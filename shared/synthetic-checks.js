@@ -29,10 +29,16 @@ export function falseFields(object, keys) {
   return keys.filter((key) => object?.[key] !== true);
 }
 
-export async function checkHealth({ base, fetcher }) {
+/** @param {{ base: string, fetcher: typeof fetch, env?: Record<string, string> }} options */
+export async function checkHealth({ base, fetcher, env = {} }) {
   const health = await readJson(await fetcher(`${base}/api/health`), "health");
   const off = falseFields(health, ["ok", "browserRun", "waitlistDb", "emailNotifications"]);
   if (off.length) fail(`/api/health has ${off.join(", ")} not true`);
+  const servedSha = String(health.build?.sha || "unknown");
+  const expectedSha = String(env.EXPECTED_SHA || "").trim();
+  if (expectedSha && servedSha !== expectedSha) {
+    fail(`/api/health serves build ${servedSha.slice(0, 12)}, not the deployed ${expectedSha.slice(0, 12)}`);
+  }
   const deep = await readJson(await fetcher(`${base}/api/deep-health`), "deep-health");
   const bindings = falseFields(deep.bindings, Object.keys(deep.bindings || {}));
   const billing = falseFields(deep.billing, ["checkoutReady", "webhookReady", "webhookSelfTest"]);
@@ -41,7 +47,17 @@ export async function checkHealth({ base, fetcher }) {
       `/api/deep-health not ready: ${[...bindings, ...billing, deep.schema?.criticalOk === true ? "" : "schema"].filter(Boolean).join(", ") || deep.status}`
     );
   }
-  return `version ${health.version}`;
+  return `version ${health.version}, build ${servedSha.slice(0, 12)}`;
+}
+
+/** @param {{ base: string, fetcher: typeof fetch, env?: Record<string, string> }} options */
+export async function checkServedVersion({ base, fetcher, env = {} }) {
+  const expected = String(env.EXPECTED_VERSION_ID || "").trim();
+  if (!expected) fail("no Worker version id to compare with (SMOKE_EXPECTED_VERSION_ID is empty)");
+  const health = await readJson(await fetcher(`${base}/api/health`), "health");
+  const served = String(health.build?.versionId || "");
+  if (served !== expected) fail(`/api/health serves Worker version ${served || "unknown"}, not ${expected}`);
+  return `Worker version ${served} (build ${String(health.build?.sha || "unknown").slice(0, 12)}) is serving`;
 }
 
 export async function checkPage({ base, fetcher }) {
@@ -50,6 +66,24 @@ export async function checkPage({ base, fetcher }) {
   if (response.status !== 200) fail(`/check answered HTTP ${response.status}`);
   if (!html.includes(CHECK_PAGE_MARKER)) fail("/check HTML is missing its heading");
   return "heading present";
+}
+
+/** @param {{ base: string, fetcher: typeof fetch }} options */
+export async function checkAdminReachable({ base, fetcher }) {
+  const response = await fetcher(`${base}/admin/summary`);
+  if (response.status !== 401 && response.status !== 429) {
+    fail(`/admin/summary without a token answered HTTP ${response.status} instead of 401`);
+  }
+  return `refuses a request without a token (HTTP ${response.status})`;
+}
+
+/** @param {(options: any) => Promise<string>} check */
+export function skippedInMaintenance(check) {
+  return async (/** @type {any} */ options) => {
+    const health = await readJson(await options.fetcher(`${options.base}/api/health`), "health");
+    if (health.maintenance === true) return "skipped: maintenance mode is on, so this answers 503 on purpose";
+    return check(options);
+  };
 }
 
 async function mcpCall(base, fetcher, token, method, id) {

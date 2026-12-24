@@ -48,6 +48,8 @@ import { resumeHostWork, stopHostWork } from "../lib/site-lifecycle.js";
 import { publishedClientSummary, SUMMARY_ITEMS } from "../lib/client-summary.js";
 import { clientEmailState, clientScheduleFor, sendReportToClients } from "../lib/client-send.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
+import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { ignoreRulesFor } from "../lib/ignored-issues.js";
 import {
   checkQuotaSet,
   constantTimeEqual,
@@ -873,8 +875,9 @@ export async function createProposal(request, env, params) {
   const parsed = await parseJsonBody(request, ProposalBody);
   if (parsed.error) return json(parsed.error, 400);
   const row = await ownerReportRow(env, String(params.id || ""), gate.access);
-  const report = row ? parseJson(await reportJsonForRow(env, row), null) : null;
-  if (!report) return json({ error: "Report not found." }, 404);
+  const stored = row ? parseJson(await reportJsonForRow(env, row), null) : null;
+  if (!stored) return json({ error: "Report not found." }, 404);
+  const report = applyIgnoredIssues(stored, await ignoreRulesFor(env, row.owner_email || gate.owner, row.target_host));
   const input = parsed.data;
   const items = proposalItems(report, input.items || []);
   if (!items.length) return json({ error: "Pick at least one fix for the scope." }, 400);

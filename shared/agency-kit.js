@@ -203,11 +203,12 @@ const PAGE_CSS = `<style>
   .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
-function page({ title, branding, origin, body, t = clientTranslator("en"), label = "", social = null }) {
+function page({ title, branding, origin, body, t = clientTranslator("en"), label = "", social = null, scheme }) {
   const brand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   return fullHtml({
     title,
     branding: brand,
+    scheme,
     language: t.language,
     social: social ? socialMeta({ branding: brand, ...social }) : "",
     body: `${PAGE_CSS}<main class="shell">${brandHeader(brand, t, label)}${body}</main>`
@@ -265,6 +266,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     origin,
     t,
     label: t("proposalEyebrow"),
+    scheme: "auto",
     social: {
       title: client && !namedInTitle ? t("proposalTitle", { title: proposal.title, client }) : proposal.title,
       description: [ogScore, ogPrice].filter(Boolean).join(" · ") || t("proposalBy", { agency: brand.agencyName })

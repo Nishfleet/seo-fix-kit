@@ -210,6 +210,32 @@ async function claimPullRequest(env, ownerEmail, reportId, repoId) {
   };
 }
 
+async function recordPullRequest(env, { ownerEmail, reportId, repoId, repo, branch, pull, plan }) {
+  const statement = env.WAITLIST_DB.prepare(
+    `INSERT INTO github_fix_pull_requests (id, owner_email, report_id, repo_id, repo_full_name, branch, pr_number,
+      pr_url, files_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    crypto.randomUUID(),
+    ownerEmail,
+    reportId,
+    repoId,
+    repo.fullName,
+    branch,
+    pull.number,
+    pull.url,
+    JSON.stringify(plan.files.map((file) => file.path)),
+    new Date().toISOString()
+  );
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await statement.run();
+      return;
+    } catch (error) {
+      console.error("github pull request record failed", attempt, error?.message);
+    }
+  }
+}
+
 async function templateOps(env, access, reportId, report) {
   try {
     return opsFromDrafts(
@@ -321,23 +347,15 @@ async function openClaimedPullRequest(request, env, params, context, grant, repo
     }
     const branch = fixBranchName(context.report, params.id, new Date());
     const pull = await openPullRequest(token, repo, plan, branch);
-    await env.WAITLIST_DB.prepare(
-      `INSERT INTO github_fix_pull_requests (id, owner_email, report_id, repo_id, repo_full_name, branch, pr_number,
-        pr_url, files_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(
-        crypto.randomUUID(),
-        access.ownerEmail,
-        params.id,
-        repoId,
-        repo.fullName,
-        branch,
-        pull.number,
-        pull.url,
-        JSON.stringify(plan.files.map((file) => file.path)),
-        new Date().toISOString()
-      )
-      .run();
+    await recordPullRequest(env, {
+      ownerEmail: access.ownerEmail,
+      reportId: params.id,
+      repoId,
+      repo,
+      branch,
+      pull,
+      plan
+    });
     return jsonNoStore({
       ok: true,
       pullRequest: {

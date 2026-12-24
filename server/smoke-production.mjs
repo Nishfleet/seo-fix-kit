@@ -9,22 +9,37 @@ import {
   checkMcp,
   checkPage,
   checkPublicCheck,
+  checkAdminReachable,
+  checkServedVersion,
   checkSignIn,
   fail,
   falseFields,
-  readJson
+  readJson,
+  skippedInMaintenance
 } from "../shared/synthetic-checks.js";
 
 export {
   CHECK_PAGE_MARKER,
+  checkAdminReachable,
   checkDodoTestCheckout,
   checkHealth,
   checkMcp,
   checkPage,
   checkPublicCheck,
+  checkServedVersion,
   checkSignIn,
-  falseFields
+  falseFields,
+  skippedInMaintenance
 };
+
+/** @description The post-deploy smoke; any failure rolls back. The public page and MCP checks report skipped while maintenance mode answers 503 on purpose. */
+/** @type {Array<[string, (options: any) => Promise<string>]>} */
+export const DEPLOY_CHECKS = [
+  ["health", checkHealth],
+  ["check-page", skippedInMaintenance(checkPage)],
+  ["mcp", skippedInMaintenance(checkMcp)],
+  ["admin", checkAdminReachable]
+];
 
 /** @description How long merged work may wait before it is live. The outside watchdog fails its run (GitHub emails the owner) when the oldest unreleased commit on main is older than this, after one retry. */
 export const LIVE_LAG_LIMIT_MINUTES = 15;
@@ -105,11 +120,7 @@ export async function checkCronFreshness({ base, fetcher }) {
  * runs and of every cron lane, and live-lag (GitHub data, read with the workflow's own token). */
 export function plannedChecks(mode, env = {}) {
   if (mode === "deploy") {
-    return [
-      ["health", checkHealth],
-      ["check-page", checkPage],
-      ["mcp", checkMcp]
-    ];
+    return DEPLOY_CHECKS;
   }
   const checks = [
     ["site", checkSiteAnswers],
@@ -150,6 +161,22 @@ export async function runChecks({
   return results;
 }
 
+/** @param {{ base: string, env: Record<string, string>, fetcher?: typeof fetch, attempts?: number, delayMs?: number }} options */
+export async function runRollbackCheck({ base, env, fetcher = fetch, attempts = 10, delayMs = 6000 }) {
+  const started = Date.now();
+  let outcome = { name: "rollback", ok: false, detail: "" };
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      outcome = { name: "rollback", ok: true, detail: await checkServedVersion({ base, fetcher, env }) };
+      break;
+    } catch (error) {
+      outcome = { name: "rollback", ok: false, detail: String(error?.message || error).slice(0, 300) };
+      if (attempt < attempts) await pause(delayMs);
+    }
+  }
+  return [{ ...outcome, durationMs: Date.now() - started }];
+}
+
 /** @description Asks the Worker to send a test alert through the real alert path (push and admin email) and says what carried it. Fails when nothing did, or when the ops token is missing. */
 export async function sendTestAlert({ base, env = {}, fetcher = fetch }) {
   if (!env.OPS_TOKEN) fail("SYNTHETIC_CHECK_TOKEN is unset, so the Worker can't be asked to send a test alert");
@@ -165,16 +192,24 @@ export async function sendTestAlert({ base, env = {}, fetcher = fetch }) {
 }
 
 async function main() {
-  const mode = ["synthetic", "test-alert"].includes(process.argv[2]) ? process.argv[2] : "deploy";
+  const mode = ["synthetic", "test-alert", "rollback"].includes(process.argv[2]) ? process.argv[2] : "deploy";
   const base = String(process.env.SMOKE_BASE_URL || "https://seofixkit.com").replace(/\/+$/, "");
   const env = {
     OPS_TOKEN: process.env.SYNTHETIC_CHECK_TOKEN || "",
     MCP_TOKEN: process.env.SMOKE_MCP_TOKEN || "",
     GITHUB_TOKEN: process.env.GITHUB_TOKEN || "",
-    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY || ""
+    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY || "",
+    EXPECTED_SHA: process.env.SMOKE_EXPECTED_SHA || "",
+    EXPECTED_VERSION_ID: process.env.SMOKE_EXPECTED_VERSION_ID || ""
   };
   if (mode === "test-alert") {
     console.log(`Test alert: ${await sendTestAlert({ base, env })}`);
+    return;
+  }
+  if (mode === "rollback") {
+    const [result] = await runRollbackCheck({ base, env });
+    console.log(`${result.ok ? "ok  " : "FAIL"} rollback (${result.durationMs} ms) ${result.detail}`);
+    if (!result.ok) process.exit(1);
     return;
   }
   const results = await runChecks({

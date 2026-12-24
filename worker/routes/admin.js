@@ -35,6 +35,7 @@ import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { supportSignInMessage } from "../lib/account-emails.js";
 import { fixPackPriceCheck } from "../lib/plan-pricing.js";
 import { keptFixPackSql } from "../lib/paid-features.js";
+import { searchSyncBehind } from "../lib/traffic-alerts.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
@@ -44,8 +45,10 @@ import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summa
 import { fixRequestResponse } from "../lib/serializers.js";
 import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
 import { opsTokenValid, reliabilityAlerts, reliabilityDigest, scheduledJobsSummary } from "../lib/reliability.js";
+import { paymentReconcileAlerts, paymentReconcileSnapshot } from "../lib/payment-reconcile.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
+import { syncAlertEpisodes } from "../lib/ops-alerts.js";
 import {
   FIX_PACK_OFFER,
   dodoConfigMissing,
@@ -830,7 +833,11 @@ async function buildOpsSnapshot(env, options = {}) {
     health: await accountHealth(env),
     cancelReasons: await cancelReasonCounts(env, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
     aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
-    support: await supportStats(env)
+    support: await supportStats(env),
+    paymentReconcile: await paymentReconcileSnapshot(env).catch((error) => {
+      console.error("Payment reconcile snapshot failed", error);
+      return null;
+    })
   };
 }
 
@@ -942,7 +949,6 @@ async function sendUrgentOpsAlerts(env) {
   const emailReady = Boolean(adminEmail && isEmailConfigured(env));
   if (!emailReady && !pushAlertTargets(env).length) return;
   const now = new Date().toISOString();
-  const today = now.slice(0, 10);
   const [
     webhookErrors24h,
     notificationErrors,
@@ -1024,49 +1030,30 @@ async function sendUrgentOpsAlerts(env) {
     });
   }
   conditions.push(...(await fixPackPriceAlerts(env)));
+  const searchBehind = await searchSyncBehind(env).catch(() => 0);
+  if (searchBehind > 0) {
+    conditions.push({
+      key: "search-sync-behind",
+      line: `${searchBehind} Search Console site(s) missed their daily traffic check. The sync is behind; raise SITES_PER_TICK or move it to the queue.`
+    });
+  }
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
   conditions.push(
     ...(await reliabilityAlerts(env).catch((error) => {
       console.error("Reliability alerts failed", error);
       return [];
+    })),
+    ...(await paymentReconcileAlerts(env).catch((error) => {
+      console.error("Payment reconcile alerts failed", error);
+      return [];
     }))
   );
 
-  for (const condition of conditions) {
-    const alertKey = `alert:${condition.key}:${today}`;
-    const inserted = await env.WAITLIST_DB.prepare(
-      `INSERT INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
-        VALUES (?, 'running', '', '', '', ?, ?)
-        ON CONFLICT(digest_key) DO UPDATE SET status = 'running', error = '', updated_at = excluded.updated_at
-        WHERE ops_digest_runs.status = 'error'`
-    )
-      .bind(alertKey, now, now)
-      .run();
-    if (inserted?.meta?.changes === 0) continue;
-    try {
-      const result = await deliverOpsAlert(env, condition.line);
-      if (!result.delivered) {
-        await env.WAITLIST_DB.prepare(
-          `UPDATE ops_digest_runs SET status = 'error', error = ?, updated_at = ? WHERE digest_key = ?`
-        )
-          .bind(undeliveredReason(result), new Date().toISOString(), alertKey)
-          .run();
-        continue;
-      }
-      await env.WAITLIST_DB.prepare(
-        `UPDATE ops_digest_runs SET status = 'sent', sent_at = ?, updated_at = ? WHERE digest_key = ?`
-      )
-        .bind(new Date().toISOString(), new Date().toISOString(), alertKey)
-        .run();
-    } catch (error) {
-      await env.WAITLIST_DB.prepare(
-        `UPDATE ops_digest_runs SET status = 'error', error = ?, updated_at = ? WHERE digest_key = ?`
-      )
-        .bind(String(error?.message || "Alert failed.").slice(0, 1000), new Date().toISOString(), alertKey)
-        .run();
-    }
-  }
+  await syncAlertEpisodes(env, conditions, async (line) => {
+    const result = await deliverOpsAlert(env, line);
+    return { delivered: result.delivered, error: result.delivered ? "" : undeliveredReason(result) };
+  });
 }
 
 async function sendDailyOpsDigest(env) {

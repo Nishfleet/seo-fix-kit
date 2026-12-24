@@ -135,9 +135,11 @@ export function maintenanceRetryAfter(env) {
   return Number.isFinite(seconds) && seconds >= 30 && seconds <= 86400 ? seconds : DEFAULT_RETRY_AFTER;
 }
 
+const OPERATOR_PATH = /^\/(?:admin\/.+|beta\/admin|api\/deep-health|api\/ops\/[\w-]+)$/;
+
 /** @param {string} pathname */
 export function openDuringMaintenance(pathname) {
-  return MAINTENANCE_OPEN_PATHS.has(pathname) || STATIC_FILE.test(pathname);
+  return MAINTENANCE_OPEN_PATHS.has(pathname) || STATIC_FILE.test(pathname) || OPERATOR_PATH.test(pathname);
 }
 
 /** @param {Request} request @param {any} env */

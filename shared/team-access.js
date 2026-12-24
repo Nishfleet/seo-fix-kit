@@ -39,7 +39,7 @@ export const TEAM_ROUTE_GROUPS = [
     /^\/api\/billing(\/|$)/,
     /^\/api\/developer(\/|$)/,
     /^\/api\/beta\/[a-z-]*checkout$/,
-    /^\/api\/beta\/fix-request$/,
+    /^\/api\/beta\/fix-request(\/check-payment)?$/,
     /^\/api\/shopify\/billing(\/|$)/,
     /^\/oauth\/authorize(\/|$)/,
     /^\/api\/sso(\/|$)/
@@ -78,6 +78,7 @@ export const TEAM_ROUTE_GROUPS = [
     /^\/api\/audit(\/|$)/,
     /^\/api\/ai-visibility(\/|$)/,
     /^\/api\/large-crawls(\/|$)/,
+    /^\/api\/search\/pages$/,
     /^\/api\/agency\/(clients|intake-links|intake|leads|proposals|prospects)(\/|$)/,
     /^\/api\/outreach\/(do-not-contact|templates)(\/|$)/,
     /^\/api\/(badges|report-shares)\/[^/]+$/,

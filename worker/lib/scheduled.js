@@ -1,6 +1,7 @@
 import { releaseHeldClientReports } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
+import { runPaymentReconcile } from "./payment-reconcile.js";
 import { resumeDuePauses } from "./retention.js";
 import { expireShopifyTestPlans } from "./shopify-billing.js";
 import { sendFeedbackAsks } from "../routes/feedback.js";
@@ -129,6 +130,7 @@ function scheduledLanes(env, extra = {}) {
       ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
       ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
       ["settleUnpaidShopifyCharges", (scheduledEnv) => settleUnpaidShopifyCharges(scheduledEnv)],
+      ["runPaymentReconcile", (scheduledEnv) => runPaymentReconcile(scheduledEnv)],
       [
         "sendLifecycleEmails",
         (scheduledEnv) => sendLifecycleEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })

@@ -1,0 +1,4852 @@
+{
+  "minified-hugo-unquoted-attributes": {
+    "outcome": "report",
+    "score": 82,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 82,
+      "to": 93
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 8,
+      "guardedFalsePositives": 0,
+      "totalFindings": 10,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 18,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{hugo-minified}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{hugo-minified}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{hugo-minified}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{hugo-minified}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{hugo-minified}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{hugo-minified}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "minified-astro-one-image-without-alt": {
+    "outcome": "report",
+    "score": 77,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 77,
+      "to": 92
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 3,
+      "notices": 8,
+      "guardedFalsePositives": 0,
+      "totalFindings": 11,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 23,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{astro-minified}/",
+        "score": 82
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Images missing alt attributes on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{astro-minified}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{astro-minified}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Images missing alt attributes on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{astro-minified}/"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{astro-minified}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{astro-minified}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{astro-minified}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "spa-route-served-with-404": {
+    "outcome": "report",
+    "score": 57,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 57,
+      "to": 86
+    },
+    "summary": {
+      "critical": 2,
+      "warnings": 2,
+      "notices": 9,
+      "guardedFalsePositives": 0,
+      "totalFindings": 13,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 43,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{spa-404-fallback}/pricing",
+        "score": 61
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Broken internal links on /pricing",
+        "scoreGain": 12,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Page shows content but answers with HTTP 404 on /pricing",
+        "scoreGain": 12,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Canonical URL is not reachable on /pricing",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "Broken internal links on /pricing",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "Canonical URL is not reachable on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "Page shows content but answers with HTTP 404 on /pricing",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-404-fallback}/pricing"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "clean-home": {
+    "outcome": "report",
+    "score": 82,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 82,
+      "to": 93
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 8,
+      "guardedFalsePositives": 0,
+      "totalFindings": 10,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 18,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{clean}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{clean}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{clean}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "clean-pricing": {
+    "outcome": "report",
+    "score": 84,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 84,
+      "to": 91
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 1,
+      "notices": 11,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 16,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{clean}/pricing",
+        "score": 89
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on /pricing",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/pricing"]
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/pricing"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/pricing"]
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/pricing"]
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/pricing"]
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{clean}/pricing"]
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{clean}/pricing"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "spa-empty-root": {
+    "outcome": "report",
+    "score": 69,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 69,
+      "to": 84
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 5,
+      "notices": 6,
+      "guardedFalsePositives": 4,
+      "totalFindings": 15,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 31,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{spa-vite}/",
+        "score": 78
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Missing canonical URL on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: preferred source pages are unclear",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "AI Answer Readiness: preferred source pages are unclear",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "False positive guarded on home: H1 exists after render",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "False positive guarded on home: internal links exist after render",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "False positive guarded on home: rendered content is not thin",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "False positive guarded on home: structured data exists after render",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Missing canonical URL on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/"]
+      },
+      {
+        "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "spa-pricing": {
+    "outcome": "report",
+    "score": 63,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 63,
+      "to": 78
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 6,
+      "notices": 7,
+      "guardedFalsePositives": 4,
+      "totalFindings": 17,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 37,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{spa-vite}/pricing",
+        "score": 77
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Missing canonical URL on /pricing",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "URLs work with and without a trailing slash",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: preferred source pages are unclear",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "AI Answer Readiness: preferred source pages are unclear",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "False positive guarded on /pricing: H1 exists after render",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "False positive guarded on /pricing: internal links exist after render",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "False positive guarded on /pricing: rendered content is not thin",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "False positive guarded on /pricing: structured data exists after render",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Missing canonical URL on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{spa-vite}/pricing"]
+      },
+      {
+        "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "URLs work with and without a trailing slash",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "nextjs-ssr": {
+    "outcome": "report",
+    "score": 82,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 82,
+      "to": 93
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 8,
+      "guardedFalsePositives": 0,
+      "totalFindings": 10,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 18,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{nextjs-ssr}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{nextjs-ssr}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{nextjs-ssr}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{nextjs-ssr}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{nextjs-ssr}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{nextjs-ssr}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "shopify-product-no-description": {
+    "outcome": "report",
+    "score": 83,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 83,
+      "to": 94
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 7,
+      "guardedFalsePositives": 0,
+      "totalFindings": 9,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 17,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{shopify-like}/products/sourdough",
+        "score": 88
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Missing meta description on /products/sourdough",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on /products/sourdough",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /products/sourdough",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{shopify-like}/products/sourdough"]
+      },
+      {
+        "title": "Apple touch icon missing on /products/sourdough",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{shopify-like}/products/sourdough"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Missing meta description on /products/sourdough",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{shopify-like}/products/sourdough"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on /products/sourdough",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{shopify-like}/products/sourdough"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "wordpress-no-description": {
+    "outcome": "report",
+    "score": 77,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 77,
+      "to": 92
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 3,
+      "notices": 8,
+      "guardedFalsePositives": 0,
+      "totalFindings": 11,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 23,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{wordpress-like}/",
+        "score": 82
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Missing meta description on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{wordpress-like}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{wordpress-like}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Missing meta description on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{wordpress-like}/"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{wordpress-like}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{wordpress-like}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{wordpress-like}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "webflow-no-title-no-alt": {
+    "outcome": "report",
+    "score": 65,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 65,
+      "to": 87
+    },
+    "summary": {
+      "critical": 1,
+      "warnings": 3,
+      "notices": 8,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 35,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{webflow-like}/",
+        "score": 70
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Missing or weak title on home",
+        "scoreGain": 12,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Images missing alt attributes on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{webflow-like}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{webflow-like}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Images missing alt attributes on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{webflow-like}/"]
+      },
+      {
+        "title": "Missing or weak title on home",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{webflow-like}/"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{webflow-like}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{webflow-like}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{webflow-like}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "redirect-chain": {
+    "outcome": "report",
+    "score": 76,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 76,
+      "to": 91
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 3,
+      "notices": 9,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 24,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{redirect-chain}/old",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Long redirect chain before rendering on /old",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on /old",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "URL redirects before rendering on /old",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /old",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{redirect-chain}/old"]
+      },
+      {
+        "title": "Apple touch icon missing on /old",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{redirect-chain}/old"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Long redirect chain before rendering on /old",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{redirect-chain}/old"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{redirect-chain}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{redirect-chain}/"]
+      },
+      {
+        "title": "Social share image incomplete on /old",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{redirect-chain}/old"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "URL redirects before rendering on /old",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{redirect-chain}/old"]
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "redirect-loop": {
+    "outcome": "REDIRECT_LOOP"
+  },
+  "moved-to-new-origin": {
+    "outcome": "report",
+    "score": 83,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 83,
+      "to": 90
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 1,
+      "notices": 12,
+      "guardedFalsePositives": 0,
+      "totalFindings": 13,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 17,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{moved-to-new-origin}/pricing",
+        "score": 91
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on /pricing",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "URL redirects before rendering on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{moved-to-new-origin}/pricing"]
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{moved-to-new-origin}/pricing"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{new-origin}/pricing"]
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{new-origin}/pricing"]
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{new-origin}/pricing"]
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{moved-to-new-origin}/pricing"]
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{moved-to-new-origin}/pricing"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "URL redirects before rendering on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{moved-to-new-origin}/pricing"]
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "soft-404": {
+    "outcome": "report",
+    "score": 78,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 78,
+      "to": 93
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 3,
+      "notices": 7,
+      "guardedFalsePositives": 0,
+      "totalFindings": 10,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 22,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{soft-404}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{soft-404}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{soft-404}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{soft-404}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{soft-404}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{soft-404}/"]
+      },
+      {
+        "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "noindex": {
+    "outcome": "report",
+    "score": 66,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 66,
+      "to": 88
+    },
+    "summary": {
+      "critical": 1,
+      "warnings": 3,
+      "notices": 7,
+      "guardedFalsePositives": 0,
+      "totalFindings": 11,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 34,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{noindex}/",
+        "score": 76
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Noindex found on home",
+        "scoreGain": 12,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Sitemap lists noindex URLs",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{noindex}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{noindex}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{noindex}/"]
+      },
+      {
+        "title": "Noindex found on home",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{noindex}/"]
+      },
+      {
+        "title": "Sitemap lists noindex URLs",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{noindex}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "canonical-to-another-host": {
+    "outcome": "report",
+    "score": 76,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 76,
+      "to": 91
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 3,
+      "notices": 9,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 24,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{canonical-elsewhere}/",
+        "score": 82
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Canonical URL is not reachable on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Sitemap lists URLs whose canonical points elsewhere",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{canonical-elsewhere}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{canonical-elsewhere}/"]
+      },
+      {
+        "title": "Canonical URL is not reachable on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{canonical-elsewhere}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{canonical-elsewhere}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{canonical-elsewhere}/"]
+      },
+      {
+        "title": "Sitemap lists URLs whose canonical points elsewhere",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{canonical-elsewhere}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "ai-bots-blocked-content-signal": {
+    "outcome": "report",
+    "score": 70,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 70,
+      "to": 81
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 4,
+      "notices": 10,
+      "guardedFalsePositives": 0,
+      "totalFindings": 14,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 30,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{ai-bots-blocked}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your no-AI-training signal is overridden by robots.txt",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Some robots.txt groups have no Content-Signal",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: robots.txt blocks crawlers on key sections",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{ai-bots-blocked}/"]
+      },
+      {
+        "title": "AI Answer Readiness: robots.txt blocks crawlers on key sections",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{ai-bots-blocked}/pricing"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{ai-bots-blocked}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{ai-bots-blocked}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{ai-bots-blocked}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{ai-bots-blocked}/"]
+      },
+      {
+        "title": "Some robots.txt groups have no Content-Signal",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your no-AI-training signal is overridden by robots.txt",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "waf-cloudflare": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-cloudflare}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "Cloudflare blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-cloudflare}/"]
+      }
+    ]
+  },
+  "waf-datadome": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-datadome}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "DataDome blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-datadome}/"]
+      }
+    ]
+  },
+  "waf-akamai": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-akamai}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "Akamai blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-akamai}/"]
+      }
+    ]
+  },
+  "waf-perimeterx": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-perimeterx}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "HUMAN (PerimeterX) blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-perimeterx}/"]
+      }
+    ]
+  },
+  "waf-imperva": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-imperva}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "Imperva blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-imperva}/"]
+      }
+    ]
+  },
+  "waf-sucuri": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-sucuri}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "Sucuri blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-sucuri}/"]
+      }
+    ]
+  },
+  "waf-vercel": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-vercel}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "Vercel blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-vercel}/"]
+      }
+    ]
+  },
+  "waf-aws": {
+    "outcome": "challenge",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{waf-aws}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "AWS WAF blocked the check",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{waf-aws}/"]
+      }
+    ]
+  },
+  "cloudflare-1014": {
+    "outcome": "cdn-error",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{cloudflare-1014}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "Cloudflare error 1014 (CNAME Cross-User Banned) came back",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{cloudflare-1014}/"]
+      }
+    ]
+  },
+  "cloudflare-521": {
+    "outcome": "cdn-error",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{cloudflare-521}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "Cloudflare error 521 (Web server is down) came back",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{cloudflare-521}/"]
+      }
+    ]
+  },
+  "parked-domain": {
+    "outcome": "parked",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{parked}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "That domain is parked",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{parked}/"]
+      }
+    ]
+  },
+  "server-error-500": {
+    "outcome": "http-error",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{server-error}/",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "The site answered HTTP 500",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{server-error}/"]
+      }
+    ]
+  },
+  "not-found-404": {
+    "outcome": "http-error",
+    "score": 0,
+    "projectedScore": null,
+    "summary": {
+      "critical": 1,
+      "warnings": 0,
+      "notices": 0,
+      "guardedFalsePositives": 0,
+      "totalFindings": 1,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 12,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{clean}/this-page-is-not-here",
+        "score": 88
+      }
+    ],
+    "planGains": [],
+    "findings": [
+      {
+        "title": "That page doesn't exist",
+        "severity": "critical",
+        "count": 1,
+        "urls": ["{clean}/this-page-is-not-here"]
+      }
+    ]
+  },
+  "connection-refused": {
+    "outcome": "CONNECTION_REFUSED"
+  },
+  "huge-page": {
+    "outcome": "report",
+    "score": 76,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 76,
+      "to": 87
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 3,
+      "notices": 9,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 24,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{huge-page}/",
+        "score": 81
+      }
+    ],
+    "planGains": [
+      {
+        "title": "HTML is over Google's 2 MB limit on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Long page has too few section headings on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "HTML is over Google's 2 MB limit on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "Long page has too few section headings on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "large-page-size-reported-in-full": {
+    "outcome": "report",
+    "score": 80,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 80,
+      "to": 87
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 10,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 20,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{huge-page}/menu",
+        "score": 86
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on /menu",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Large HTML response on /menu",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /menu",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Long page has too few section headings on /menu",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/"]
+      },
+      {
+        "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{huge-page}/menu"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/menu"]
+      },
+      {
+        "title": "Apple touch icon missing on /menu",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/menu"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Large HTML response on /menu",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/menu"]
+      },
+      {
+        "title": "Long page has too few section headings on /menu",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{huge-page}/menu"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on /menu",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{huge-page}/menu"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "windows-1252-charset": {
+    "outcome": "report",
+    "score": 80,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 80,
+      "to": 91
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 10,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 20,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{latin1}/",
+        "score": 85
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Basic security headers missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: first paragraph doesn't state the facts up front",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: first paragraph doesn't state the facts up front",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{latin1}/"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{latin1}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{latin1}/"]
+      },
+      {
+        "title": "Basic security headers missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{latin1}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{latin1}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{latin1}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{latin1}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "hreflang-errors": {
+    "outcome": "report",
+    "score": 66,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 66,
+      "to": 81
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 5,
+      "notices": 9,
+      "guardedFalsePositives": 0,
+      "totalFindings": 14,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 34,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{hreflang-broken}/",
+        "score": 76
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Invalid hreflang code on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Hreflang uses relative URLs on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Hreflang points to pages that cannot be indexed",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Hreflang cluster has no x-default on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Hreflang cluster has no x-default on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "Hreflang points to pages that cannot be indexed",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Hreflang uses relative URLs on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "Invalid hreflang code on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{hreflang-broken}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "duplicate-titles-across-pages": {
+    "outcome": "report",
+    "score": 73,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 73,
+      "to": 89
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 5,
+      "notices": 16,
+      "guardedFalsePositives": 0,
+      "totalFindings": 21,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 27.5,
+        "repeated": [
+          {
+            "key": "rule:social-share-image-incomplete",
+            "count": 4,
+            "penalty": 9.5
+          },
+          {
+            "key": "rule:apple-touch-icon-missing",
+            "count": 4,
+            "penalty": 1.75
+          },
+          {
+            "key": "rule:no-customer-proof",
+            "count": 2,
+            "penalty": 1.25
+          }
+        ]
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{duplicate-titles}/",
+        "score": 87
+      },
+      {
+        "url": "{duplicate-titles}/pricing",
+        "score": 90
+      },
+      {
+        "url": "{duplicate-titles}/about",
+        "score": 94
+      },
+      {
+        "url": "{duplicate-titles}/contact",
+        "score": 93
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 9,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "scoreGain": 9,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "Social share image incomplete on /about",
+        "scoreGain": 9,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "Social share image incomplete on /contact",
+        "scoreGain": 9,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /about",
+        "scoreGain": 1,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "Apple touch icon missing on /contact",
+        "scoreGain": 1,
+        "sameIssueCount": 4
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pages don't preload on hover",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 2
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 2
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/contact"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/"]
+      },
+      {
+        "title": "Apple touch icon missing on /about",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/about"]
+      },
+      {
+        "title": "Apple touch icon missing on /contact",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/contact"]
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/pricing"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{duplicate-titles}/"]
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/pricing"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/"]
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/pricing"]
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/pricing"]
+      },
+      {
+        "title": "Pages don't preload on hover",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{duplicate-titles}/pricing"]
+      },
+      {
+        "title": "Social share image incomplete on /about",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{duplicate-titles}/about"]
+      },
+      {
+        "title": "Social share image incomplete on /contact",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{duplicate-titles}/contact"]
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{duplicate-titles}/pricing"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{duplicate-titles}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "h1-only-after-render": {
+    "outcome": "report",
+    "score": 82,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 82,
+      "to": 93
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 8,
+      "guardedFalsePositives": 1,
+      "totalFindings": 11,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 18,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{h1-after-render}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{h1-after-render}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{h1-after-render}/"]
+      },
+      {
+        "title": "False positive guarded on home: H1 exists after render",
+        "severity": "good",
+        "count": 1,
+        "urls": ["{h1-after-render}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{h1-after-render}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{h1-after-render}/"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{h1-after-render}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "site-facts-from-the-homepage-when-checking-home": {
+    "outcome": "report",
+    "score": 84,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 84,
+      "to": 95
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 6,
+      "guardedFalsePositives": 0,
+      "totalFindings": 8,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 16,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{site-consistency}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pricing page is missing from the main menu",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/"]
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{site-consistency}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/"]
+      },
+      {
+        "title": "Pricing page is missing from the main menu",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{site-consistency}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "site-facts-from-the-homepage-when-checking-pricing": {
+    "outcome": "report",
+    "score": 79,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 79,
+      "to": 90
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 11,
+      "guardedFalsePositives": 0,
+      "totalFindings": 13,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 21,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{site-consistency}/pricing",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on /pricing",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Analytics tag is missing on some pages",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Structured data opportunity on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pricing page is missing from the main menu",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: helpful structured data was not proven",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: helpful structured data was not proven",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "Analytics tag is missing on some pages",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Apple touch icon missing on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "No customer proof on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "No FAQ to answer buying objections on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "No prices shown on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "Pricing or comparison content has no HTML table on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "Pricing page is missing from the main menu",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on /pricing",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "Structured data opportunity on /pricing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{site-consistency}/pricing"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "no-robots-no-sitemap": {
+    "outcome": "report",
+    "score": 72,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 72,
+      "to": 87
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 4,
+      "notices": 8,
+      "guardedFalsePositives": 0,
+      "totalFindings": 12,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 28,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{no-robots-no-sitemap}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Robots.txt not found",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Sitemap not found",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: optional llms.txt is not reachable",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: optional llms.txt is not reachable",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{no-robots-no-sitemap}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{no-robots-no-sitemap}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{no-robots-no-sitemap}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{no-robots-no-sitemap}/"]
+      },
+      {
+        "title": "Robots.txt not found",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Sitemap not found",
+        "severity": "warning",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{no-robots-no-sitemap}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  },
+  "astro-sitemap-only-at-sitemap-index": {
+    "outcome": "report",
+    "score": 81,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 81,
+      "to": 92
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 2,
+      "notices": 9,
+      "guardedFalsePositives": 0,
+      "totalFindings": 11,
+      "scoring": {
+        "method": "deduped-template-penalty-v1",
+        "penalty": 19,
+        "repeated": []
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{astro-sitemap-index-only}/",
+        "score": 87
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Robots.txt does not list your sitemap",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{astro-sitemap-index-only}/"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{astro-sitemap-index-only}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{astro-sitemap-index-only}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{astro-sitemap-index-only}/"]
+      },
+      {
+        "title": "Robots.txt does not list your sitemap",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{astro-sitemap-index-only}/"]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
+  }
+}

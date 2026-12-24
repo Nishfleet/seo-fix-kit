@@ -53,3 +53,39 @@ test("a broken connection alerts a paying owner once per break", async () => {
   const again = await runConnectionAlerts(env, Date.parse("2026-12-06T10:00:00Z"));
   assert.deepEqual(again, [{ service: "Google", outcome: "alerted" }]);
 });
+
+test("retrying a broken Google connection five times sends one email and stops asking Google", async () => {
+  const { accessTokenFor, loadGoogleConnection } = await import("../worker/lib/google.js");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "alerts@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const at = "2026-12-05T10:00:00.000Z";
+  db.insert("google_connections", {
+    owner_email: "paid@example.com",
+    refresh_token_enc: "unreadable",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: "paid@example.com",
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const outcomes = [];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const connection = await loadGoogleConnection(env, "paid@example.com");
+    await assert.rejects(accessTokenFor(env, connection), { code: "needs_reconnect" });
+    outcomes.push(...(await runConnectionAlerts(env, Date.now() + attempt * 15 * 60_000)));
+  }
+  assert.deepEqual(outcomes, [{ service: "Google", outcome: "alerted" }]);
+  assert.equal(sent.length, 1);
+});

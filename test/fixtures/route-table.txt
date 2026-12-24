@@ -319,6 +319,7 @@ GET /dpa <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /dpa
 GET /email/client-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/client-unsubscribe/:token
 GET /email/review-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/review-unsubscribe/:token
 GET /email/unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/unsubscribe/:token
+GET /email/unsubscribe/:token/marketing <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/unsubscribe/:token/marketing
 GET /email/unsubscribe/:token/team-due <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/unsubscribe/:token/team-due
 GET /embed/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /embed/:id
 GET /es <- /* > /* > /* > /* > /* > /* > /* > /* > GET /es > /*
@@ -850,6 +851,7 @@ POST /cancel-feedback/:eventId <- /* > /* > /* > /* > /* > /* > /* > /* > /* > P
 POST /email/client-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/client-unsubscribe/:token
 POST /email/review-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/review-unsubscribe/:token
 POST /email/unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/unsubscribe/:token
+POST /email/unsubscribe/:token/marketing <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/unsubscribe/:token/marketing
 POST /email/unsubscribe/:token/team-due <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/unsubscribe/:token/team-due
 POST /feedback/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /feedback/:token
 POST /intake/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /intake/:id

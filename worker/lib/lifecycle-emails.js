@@ -43,6 +43,7 @@ import {
   winBackDiscountPercent
 } from "./retention.js";
 import { dataAllowanceForOwner } from "./spend-budget.js";
+import { reconciledUnpaidCondition } from "./payment-reconcile.js";
 import { REPORT_RETENTION_DAYS } from "./report-data.js";
 import { spendMonth } from "../../shared/spend-budget.js";
 import { teamDueMessage } from "./team-emails.js";
@@ -997,6 +998,7 @@ async function claimAndSend(
 }
 
 async function dueFixPackReminders(env, now) {
+  const checked = reconciledUnpaidCondition("f", now.getTime());
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, f.report_id, f.target_host FROM fix_requests f " +
       "WHERE f.is_test = 0 AND f.status = 'checkout_created' AND f.paid_at IS NULL " +
@@ -1004,11 +1006,13 @@ async function dueFixPackReminders(env, now) {
       "AND NOT EXISTS (SELECT 1 FROM fix_requests p WHERE p.report_id = f.report_id AND p.paid_at IS NOT NULL) " +
       "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = f.owner_email " +
       "AND l.kind = 'checkout-reminder:fix:' || f.report_id) " +
+      `AND ${checked.sql} ` +
       "ORDER BY f.checkout_created_at LIMIT 25"
   )
     .bind(
       new Date(now.getTime() - REMIND_AFTER_HOURS * HOUR).toISOString(),
-      new Date(now.getTime() - REMIND_WITHIN_HOURS * HOUR).toISOString()
+      new Date(now.getTime() - REMIND_WITHIN_HOURS * HOUR).toISOString(),
+      ...checked.values
     )
     .all();
   return results;

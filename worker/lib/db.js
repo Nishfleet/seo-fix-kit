@@ -59,6 +59,8 @@ async function cleanupExpiredRows(env) {
       [isoSecondsFromNow(-RUM_KEEP_DAYS * day).slice(0, 10)]
     ]),
     ["score_history", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
+    ["dodo_webhook_rejections", "last_at < ?", [isoSecondsFromNow(-90 * day)]],
+    ["payment_reconcile_checks", "checked_at < ?", [isoSecondsFromNow(-180 * day)]],
     ["widget_leads", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["server_errors", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["email_sends", "created_at < ?", [isoSecondsFromNow(-SEND_LOG_KEEP_DAYS * day)]],
