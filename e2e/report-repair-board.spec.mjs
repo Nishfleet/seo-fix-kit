@@ -81,7 +81,7 @@ test("Repair board opens as its own view without a fifth tab and shows one count
   const tabs = page.getByRole("tablist", { name: "Report sections" }).getByRole("tab");
   await expect(tabs).toHaveCount(4);
   await reportMenu(page, "Repair board");
-  await expect(page.getByRole("heading", { level: 2, name: "Repair board", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Repair board", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Repair board" })).toHaveCount(0);
   const board = page.locator(".team-repair-panel");
   await expect(board.locator(".issue-board-row").first()).toBeVisible();
@@ -105,7 +105,7 @@ test("Repair board opens as its own view without a fifth tab and shows one count
 
   await page.goto(`/beta/reports/${id}?look=new#share`);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 2, name: "Share and white-label", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Share and white-label", exact: true })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Report sections" })).toBeHidden();
   await expect(page.getByRole("tab", { selected: true })).toHaveCount(0);
 });

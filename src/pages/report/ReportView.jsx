@@ -753,166 +753,168 @@ export function ReportView({
       dir={translation.dictionary ? languageDirection(translation.language) : undefined}
       lang={translation.dictionary ? translation.language : undefined}
     >
-      <header className="report-header">
-        <div className="report-header-main">
-          <h1>
-            {newLook ? <HostName host={new URL(report.url).hostname} /> : new URL(report.url).hostname}
-            {newLook && pagesScanned > 0 && !reportServedError(report) && (
-              <span className="rnl-h1-pages">
-                {" "}
-                {formatCount(pagesScanned)} {pagesScanned === 1 ? "page" : "pages"}
-              </span>
+      {!subView && (
+        <header className="report-header">
+          <div className="report-header-main">
+            <h1>
+              {newLook ? <HostName host={new URL(report.url).hostname} /> : new URL(report.url).hostname}
+              {newLook && pagesScanned > 0 && !reportServedError(report) && (
+                <span className="rnl-h1-pages">
+                  {" "}
+                  {formatCount(pagesScanned)} {pagesScanned === 1 ? "page" : "pages"}
+                </span>
+              )}
+            </h1>
+            {newLook ? (
+              <p className="report-header-meta">
+                <span>Checked {report.scannedAt ? shortDate(report.scannedAt) : "just now"}</span>
+                {reportDelta?.status === "ready" && reportDelta.previous?.scannedAt && (
+                  <span>{`compared with ${shortDate(reportDelta.previous.scannedAt)}`}</span>
+                )}
+                {report.summary?.crawlLimitHit && !reportServedError(report) && (
+                  <span>{`stopped at the ${formatCount(maxPages)}-page limit`}</span>
+                )}
+                {report.storageNote && <span>{report.storageNote}</span>}
+              </p>
+            ) : (
+              <p className="report-header-meta">
+                <span>{`Audited ${scannedAt}`}</span>
+                <span>
+                  {report.summary?.crawlLimitHit
+                    ? `${formatCount(pagesScanned)} of ${formatCount(maxPages)} pages (page limit reached)`
+                    : `${formatCount(pagesScanned)} of ${formatCount(maxPages)} pages`}
+                </span>
+                {report.crawlSettings?.summary?.length > 0 && (
+                  <span>{`Crawled with ${report.crawlSettings.summary.join(", ")}`}</span>
+                )}
+                {expiresAt && <span>{`Kept until ${expiresAt}`}</span>}
+                {report.storageNote && <span>{report.storageNote}</span>}
+              </p>
             )}
-          </h1>
-          {newLook ? (
-            <p className="report-header-meta">
-              <span>Checked {report.scannedAt ? shortDate(report.scannedAt) : "just now"}</span>
-              {reportDelta?.status === "ready" && reportDelta.previous?.scannedAt && (
-                <span>{`compared with ${shortDate(reportDelta.previous.scannedAt)}`}</span>
+          </div>
+          <div className="report-header-actions">
+            <ReportMenu panelClassName={newLook ? "report-menu-panel rr4-menu" : "report-menu-panel"} sheet={newLook}>
+              {(filesReady || filesNeedFixPack) && onRerun && rerunButton("report-menu-item", true)}
+              {topThree.length > 0 && (
+                <CopyButton
+                  className="report-menu-item"
+                  label="Copy AI prompt for the top fixes"
+                  value={reportFixPrompt(report)}
+                />
               )}
-              {report.summary?.crawlLimitHit && !reportServedError(report) && (
-                <span>{`stopped at the ${formatCount(maxPages)}-page limit`}</span>
-              )}
-              {report.storageNote && <span>{report.storageNote}</span>}
-            </p>
-          ) : (
-            <p className="report-header-meta">
-              <span>{`Audited ${scannedAt}`}</span>
-              <span>
-                {report.summary?.crawlLimitHit
-                  ? `${formatCount(pagesScanned)} of ${formatCount(maxPages)} pages (page limit reached)`
-                  : `${formatCount(pagesScanned)} of ${formatCount(maxPages)} pages`}
-              </span>
-              {report.crawlSettings?.summary?.length > 0 && (
-                <span>{`Crawled with ${report.crawlSettings.summary.join(", ")}`}</span>
-              )}
-              {expiresAt && <span>{`Kept until ${expiresAt}`}</span>}
-              {report.storageNote && <span>{report.storageNote}</span>}
-            </p>
-          )}
-        </div>
-        <div className="report-header-actions">
-          <ReportMenu panelClassName={newLook ? "report-menu-panel rr4-menu" : "report-menu-panel"} sheet={newLook}>
-            {(filesReady || filesNeedFixPack) && onRerun && rerunButton("report-menu-item", true)}
-            {topThree.length > 0 && (
-              <CopyButton
-                className="report-menu-item"
-                label="Copy AI prompt for the top fixes"
-                value={reportFixPrompt(report)}
-              />
-            )}
-            <a className="report-menu-item" href={report.url} target="_blank" rel="noreferrer">
-              Visit the site
-            </a>
-            <hr />
-            {newLook && <p className="report-menu-label">Views</p>}
-            <button
-              className="report-menu-item"
-              data-menu-close
-              onClick={() => tabsRef.current?.("repair")}
-              type="button"
-            >
-              Repair board
-            </button>
-            {insightPanels.length > 0 && (
+              <a className="report-menu-item" href={report.url} target="_blank" rel="noreferrer">
+                Visit the site
+              </a>
+              <hr />
+              {newLook && <p className="report-menu-label">Views</p>}
               <button
                 className="report-menu-item"
                 data-menu-close
-                onClick={() => tabsRef.current?.("insights")}
+                onClick={() => tabsRef.current?.("repair")}
                 type="button"
               >
-                Insights
+                Repair board
               </button>
-            )}
-            <button
-              className="report-menu-item"
-              data-menu-close
-              onClick={() => tabsRef.current?.("share")}
-              type="button"
-            >
-              Share and white-label
-            </button>
-            <hr />
-            {newLook && <p className="report-menu-label">Whole report</p>}
-            <CopyButton className="report-menu-item" label="Copy link" value={shareUrl} />
-            <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/client.pdf`}>
-              Download report (PDF)
-            </DownloadLink>
-            <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/issues.xlsx`}>
-              Download report (Excel)
-            </DownloadLink>
-            <a
-              className="report-menu-item"
-              href={`/api/reports/${report.id}/brief.md`}
-              onClick={(event) => {
-                event.preventDefault();
-                setBriefError("");
-                fetchBrief(report.id).catch((error) =>
-                  setBriefError(error?.message || "The brief didn’t download. Try again.")
-                );
-              }}
-            >
-              Download brief
-            </a>
-            {!report.teaser && (
-              <TableExport
-                className="report-menu-field"
-                filename={reportExportFilename({
-                  host: report.domain || reportHost(report.url),
-                  what: "problems",
-                  date: report.scannedAt,
-                  ext: "csv"
-                })}
-                label="problems"
-                names={LIST_EXPORT_NAMES}
-                rows={issueRows(shownIssues, pointsOf)}
-                title="This list"
-              />
-            )}
-            {newLook && report.retention?.expiresAt && (
-              <p className="report-menu-note">{`Kept until ${shortDate(report.retention.expiresAt)}`}</p>
-            )}
-            {report.id && (
-              <div className="report-menu-field">
-                <ReportLanguagePicker
-                  onChange={(language, dictionary) => setTranslation({ language, dictionary })}
-                  reportId={report.id}
+              {insightPanels.length > 0 && (
+                <button
+                  className="report-menu-item"
+                  data-menu-close
+                  onClick={() => tabsRef.current?.("insights")}
+                  type="button"
+                >
+                  Insights
+                </button>
+              )}
+              <button
+                className="report-menu-item"
+                data-menu-close
+                onClick={() => tabsRef.current?.("share")}
+                type="button"
+              >
+                Share and white-label
+              </button>
+              <hr />
+              {newLook && <p className="report-menu-label">Whole report</p>}
+              <CopyButton className="report-menu-item" label="Copy link" value={shareUrl} />
+              <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/client.pdf`}>
+                Download report (PDF)
+              </DownloadLink>
+              <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/issues.xlsx`}>
+                Download report (Excel)
+              </DownloadLink>
+              <a
+                className="report-menu-item"
+                href={`/api/reports/${report.id}/brief.md`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setBriefError("");
+                  fetchBrief(report.id).catch((error) =>
+                    setBriefError(error?.message || "The brief didn’t download. Try again.")
+                  );
+                }}
+              >
+                Download brief
+              </a>
+              {!report.teaser && (
+                <TableExport
+                  className="report-menu-field"
+                  filename={reportExportFilename({
+                    host: report.domain || reportHost(report.url),
+                    what: "problems",
+                    date: report.scannedAt,
+                    ext: "csv"
+                  })}
+                  label="problems"
+                  names={LIST_EXPORT_NAMES}
+                  rows={issueRows(shownIssues, pointsOf)}
+                  title="This list"
                 />
-              </div>
+              )}
+              {newLook && report.retention?.expiresAt && (
+                <p className="report-menu-note">{`Kept until ${shortDate(report.retention.expiresAt)}`}</p>
+              )}
+              {report.id && (
+                <div className="report-menu-field">
+                  <ReportLanguagePicker
+                    onChange={(language, dictionary) => setTranslation({ language, dictionary })}
+                    reportId={report.id}
+                  />
+                </div>
+              )}
+            </ReportMenu>
+            {filesReady ? (
+              <DownloadLink className="app-button" href={fixKitDownloadUrl(report.id)}>
+                Download fix files
+              </DownloadLink>
+            ) : filesNeedFixPack ? (
+              <button
+                className="app-button"
+                onClick={() => {
+                  tabsRef.current?.("problems");
+                  const buy = document.getElementById("fix-pack-buy");
+                  document.getElementById("fix-pack")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  if (buy instanceof HTMLElement) buy.focus({ preventScroll: true });
+                }}
+                type="button"
+              >
+                {newLook ? "Get the fix files" : "Download fix files"}
+              </button>
+            ) : (
+              onRerun && rerunButton("app-button", false)
             )}
-          </ReportMenu>
-          {filesReady ? (
-            <DownloadLink className="app-button" href={fixKitDownloadUrl(report.id)}>
-              Download fix files
-            </DownloadLink>
-          ) : filesNeedFixPack ? (
-            <button
-              className="app-button"
-              onClick={() => {
-                tabsRef.current?.("problems");
-                const buy = document.getElementById("fix-pack-buy");
-                document.getElementById("fix-pack")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                if (buy instanceof HTMLElement) buy.focus({ preventScroll: true });
-              }}
-              type="button"
-            >
-              {newLook ? "Get the fix files" : "Download fix files"}
-            </button>
-          ) : (
-            onRerun && rerunButton("app-button", false)
+          </div>
+          {briefError && (
+            <p className="report-rerun-status error" role="alert">
+              {briefError}
+            </p>
           )}
-        </div>
-        {briefError && (
-          <p className="report-rerun-status error" role="alert">
-            {briefError}
-          </p>
-        )}
-        {onRerun && rerunMessage && (
-          <p className={`report-rerun-status ${rerunStatus}`} role="status">
-            {rerunMessage}
-          </p>
-        )}
-      </header>
+          {onRerun && rerunMessage && (
+            <p className={`report-rerun-status ${rerunStatus}`} role="status">
+              {rerunMessage}
+            </p>
+          )}
+        </header>
+      )}
       {newLook && (reportServedError(report) || subView) ? null : newLook ? (
         <ReportOverview
           areas={problemAreas}
@@ -1027,13 +1029,13 @@ export function ReportView({
       {checkoutParam === "cancelled" && (
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
       )}
-      {(checkoutReturned || report.fixRequest) && (
+      {(checkoutReturned || report.fixRequest) && !subView && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutReturned} />
       )}
 
-      {report.fixRequest && <FixKitDownload reportId={report.id} />}
+      {report.fixRequest && !subView && <FixKitDownload reportId={report.id} />}
 
-      {report.fixRequest && (
+      {report.fixRequest && !subView && (
         <Suspense fallback={null}>
           <CmsFixPanel
             agentFiles={{
@@ -1045,7 +1047,7 @@ export function ReportView({
           />
         </Suspense>
       )}
-      {report.fixRequest && (
+      {report.fixRequest && !subView && (
         <Suspense fallback={null}>
           <ReportAssistant reportId={report.id} />
         </Suspense>
@@ -1475,6 +1477,7 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false, reportL
   const viewRef = useRef(null);
   const focusNext = useRef("");
   const view = isView(active) ? tabs.find((tab) => tab.key === active) : null;
+  const ViewHeading = crumbSlot ? "h1" : "h2";
 
   useEffect(() => {
     const target = focusNext.current;
@@ -1591,9 +1594,9 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false, reportL
               <span aria-hidden="true">←</span> Back to report
             </button>
           )}
-          <h2 id={`report-view-${view.key}`} ref={viewRef} tabIndex={-1}>
+          <ViewHeading id={`report-view-${view.key}`} ref={viewRef} tabIndex={-1}>
             {view.title || view.label}
-          </h2>
+          </ViewHeading>
         </div>
       )}
       {children(active)}
