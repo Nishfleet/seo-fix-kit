@@ -274,7 +274,11 @@ test("an error page served instead of the site gets a specific code, gives the s
 test("every per-site bucket is marked so an error page can give it back", async () => {
   const { publicCheckQuotaChecks, paidApiCheckQuotaChecks } = await import("../worker/routes/public-check.js");
   const perSite = (checks) => checks.filter((item) => item.perSite).map((item) => item.bucket.split(":")[1]);
-  assert.deepEqual(perSite(await publicCheckQuotaChecks("net", "site.example")), ["target-hour", "target-day"]);
+  assert.deepEqual(perSite(await publicCheckQuotaChecks("net", "site.example")), [
+    "ip-target-day",
+    "target-hour",
+    "target-day"
+  ]);
   assert.deepEqual(perSite(await paidApiCheckQuotaChecks("key", "site.example")), ["key-target-hour"]);
 });
 

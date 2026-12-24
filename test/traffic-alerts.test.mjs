@@ -321,3 +321,53 @@ test("a saved drop is named after a Google update confirmed later, backdated ove
   assert.match(latest.causes.join("\n"), /December 2026 spam update/);
   assert.match(latest.causes.join("\n"), /December 2026 core update/);
 });
+
+test("the daily Search Console check skips owners without a plan, and counts paid sites it fell behind on", async () => {
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_OAUTH_CLIENT_ID: "client",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret",
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url")
+  };
+  const { saveGoogleConnection } = await import("../worker/lib/google.js");
+  const { runTrafficAlerts, searchSyncBehind } = await import("../worker/lib/traffic-alerts.js");
+  const stamp = "2026-11-01T00:00:00.000Z";
+  for (const owner of ["paid@example.com", "free@example.com"]) {
+    await saveGoogleConnection(env, owner, {
+      refreshToken: "refresh",
+      scope: "https://www.googleapis.com/auth/webmasters.readonly",
+      googleEmail: owner
+    });
+    db.insert("google_site_links", {
+      owner_email: owner,
+      target_host: `${owner.split("@")[0]}.example`,
+      gsc_site_url: `sc-domain:${owner.split("@")[0]}.example`,
+      updated_at: stamp
+    });
+  }
+  db.insert("offer_entitlements", {
+    id: "ent",
+    owner_email: "paid@example.com",
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  const now = Date.parse("2026-12-04T18:00:00.000Z");
+  assert.equal(await searchSyncBehind(env, now), 1, "only the paid site counts as behind");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("down", { status: 503 });
+  try {
+    await runTrafficAlerts(env, now);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(
+    db.rows("SELECT owner_email FROM traffic_alerts").map((row) => row.owner_email),
+    ["paid@example.com"],
+    "the free owner's site doesn't take a slot"
+  );
+  assert.equal(await searchSyncBehind(env, now), 0);
+});

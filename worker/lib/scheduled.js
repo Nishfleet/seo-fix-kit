@@ -1,6 +1,7 @@
 import { releaseHeldClientReports } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
+import { runPaymentReconcile } from "./payment-reconcile.js";
 import { resumeDuePauses } from "./retention.js";
 import { expireShopifyTestPlans } from "./shopify-billing.js";
 import { sendFeedbackAsks } from "../routes/feedback.js";
@@ -82,9 +83,9 @@ function scheduledLanes(env, extra = {}) {
       ["retryWebhookDeliveries", (scheduledEnv) => retryDueWebhookDeliveries(scheduledEnv)],
       ["sweepInterruptedFixApplications", (scheduledEnv) => sweepInterruptedFixApplications(scheduledEnv)],
       ["sweepStuckProspects", (scheduledEnv) => sweepStuckProspects(scheduledEnv)],
-      ["recheckPendingSiteClaims", recheckPendingSiteClaims],
+      ["recheckPendingSiteClaims", (scheduledEnv) => recheckPendingSiteClaims(scheduledEnv)],
       ["runDueAuditSchedules", runDueAuditSchedules],
-      ["rerunFixPackAudits", rerunFixPackAudits],
+      ["rerunFixPackAudits", (scheduledEnv) => rerunFixPackAudits(scheduledEnv)],
       ["runSelfAudit", (scheduledEnv) => runSelfAudit(scheduledEnv)],
       ["runAutopilot", (scheduledEnv) => runAutopilot(scheduledEnv)],
       ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)],
@@ -105,7 +106,7 @@ function scheduledLanes(env, extra = {}) {
     crawls: [
       ["runKeyPageWatch", (scheduledEnv) => runKeyPageWatch(scheduledEnv)],
       ...(String(env.SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED || "").toLowerCase() !== "false"
-        ? [["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]]
+        ? [["runDueLargeRenderedCrawlWorkers", (scheduledEnv) => runDueLargeRenderedCrawlWorkers(scheduledEnv)]]
         : []),
       [
         "runMetaTemplates",
@@ -121,6 +122,7 @@ function scheduledLanes(env, extra = {}) {
       ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
       ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
       ["settleUnpaidShopifyCharges", (scheduledEnv) => settleUnpaidShopifyCharges(scheduledEnv)],
+      ["runPaymentReconcile", (scheduledEnv) => runPaymentReconcile(scheduledEnv)],
       [
         "sendLifecycleEmails",
         (scheduledEnv) => sendLifecycleEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
@@ -138,7 +140,6 @@ function scheduledLanes(env, extra = {}) {
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],
       ["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)],
-      ["runAiVisibility", runAiVisibility],
       ["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)],
       ["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)],
       ["collectRankTasks", (scheduledEnv) => collectRankTasks(scheduledEnv)],
@@ -146,10 +147,11 @@ function scheduledLanes(env, extra = {}) {
       ["runAmazonSearchTracking", (scheduledEnv) => runAmazonSearchTracking(scheduledEnv)],
       ["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)],
       ["syncDueClarity", (scheduledEnv) => syncDueClarity(scheduledEnv)],
-      ["runBigQueryExports", runBigQueryExports],
-      ["translateMissingUiStrings", translateMissingUiStrings],
+      ["runBigQueryExports", (scheduledEnv) => runBigQueryExports(scheduledEnv)],
+      ["translateMissingUiStrings", (scheduledEnv) => translateMissingUiStrings(scheduledEnv)],
       ["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)],
-      ...(extra.data || [])
+      ...(extra.data || []),
+      ["runAiVisibility", (scheduledEnv, lane) => runAiVisibility(scheduledEnv, { stopAt: lane?.stopAt })]
     ]
   };
 }
@@ -276,7 +278,7 @@ async function runLaneTasks(scheduledEnv, tasks, stopAt, clock) {
     }
     let beat;
     try {
-      beat = finishedBeat(`cron:${name}`, await task(scheduledEnv));
+      beat = finishedBeat(`cron:${name}`, await task(scheduledEnv, { stopAt }));
       if (beat.state === "degraded") degraded.push(name);
     } catch (error) {
       console.error(`Scheduled task ${name} failed`, error);

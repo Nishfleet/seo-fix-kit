@@ -1,8 +1,11 @@
 import { defaultValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
+import { deadline } from "../deadline.js";
 
 const STORAGE_KEY = "seofixkit.checklist.v1";
+export const LIVE_CHECK_WAIT_MS = 60_000;
+const LIVE_CHECK_TOO_SLOW = `That site took longer than ${LIVE_CHECK_WAIT_MS / 1000} seconds to check, so we stopped waiting. Try again, or check that it loads in a browser.`;
 
 function canvasMeasure() {
   try {
@@ -151,17 +154,35 @@ function wireTool(root, tool) {
     const label = button.innerHTML;
     button.disabled = true;
     button.textContent = live.textContent = "Checking…";
+    const limit = deadline(LIVE_CHECK_WAIT_MS);
+    const cancel = form.querySelector("[data-tool-cancel]");
+    if (cancel) {
+      cancel.hidden = false;
+      cancel.onclick = limit.cancel;
+    }
     try {
       const response = await fetch("/api/tools/live", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: values.url, tool: tool.slug })
+        body: JSON.stringify({ url: values.url, tool: tool.slug }),
+        signal: limit.signal
       });
       liveData = await response.json().catch(() => ({ error: "Something went wrong. Try again." }));
+      if (!response.ok && !liveData?.error) liveData = { error: "The check didn’t run. Try again." };
       if (response.status > 499) liveData.server = 1;
     } catch {
       liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again.", server: 1 };
     }
+    limit.clear();
+    if (cancel) cancel.hidden = true;
+    if (limit.stopped() === "cancelled") {
+      button.disabled = false;
+      button.innerHTML = label;
+      button.focus();
+      live.textContent = "Check cancelled.";
+      return "Check cancelled.";
+    }
+    if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
     showFieldError(liveData?.server ? "" : liveData?.error || "");
     button.disabled = false;

@@ -37,6 +37,8 @@ const DEFAULT_DAILY_CEILING_USD = 20;
 const DEFAULT_AI_DAILY_CEILING_USD = 25;
 export const AI_SPEND_OWNER = "*ai";
 export const BROWSER_SPEND_OWNER = "*browser";
+const FREE_CHECK_PAUSE_OWNER = "*free-check-pause";
+const DEFAULT_FREE_CHECK_BROWSER_DAILY_USD = 2;
 
 export function jobScope(job) {
   let host = String(job?.target_host || "");
@@ -110,6 +112,9 @@ function ceilingFrom(raw, fallback) {
 export const dailyCeiling = (env) => ceilingFrom(env?.DATA_SPEND_DAILY_USD, DEFAULT_DAILY_CEILING_USD);
 
 export const aiDailyCeiling = (env) => ceilingFrom(env?.AI_SPEND_DAILY_USD, DEFAULT_AI_DAILY_CEILING_USD);
+
+export const freeCheckBrowserCeiling = (env) =>
+  ceilingFrom(env?.FREE_CHECK_BROWSER_DAILY_USD, DEFAULT_FREE_CHECK_BROWSER_DAILY_USD);
 
 const spendDay = (now) => new Date(now).toISOString().slice(0, 10);
 
@@ -250,6 +255,10 @@ function pooledAllowance(db, pools, limits, onRefused = () => {}) {
     },
     get left() {
       return Math.max(0, Math.min(...pools.map((pool) => pool.left)));
+    },
+    /** @returns {string} which cap has the least left: "month", "burn" or "system" */
+    get tightest() {
+      return pools.reduce((low, pool) => (pool.left < low.left ? pool : low)).kind || "";
     },
     get used() {
       return own.used;
@@ -434,9 +443,10 @@ const CEILING_COPY = {
   },
   ai: {
     what: "AI provider",
-    calls: "Estimated AI provider calls (AI visibility, report and app translation, ad copy and the other AI features)",
+    calls:
+      "Estimated AI provider calls nobody pays for (judge drafts, report and app translation, ad copy and the other AI features)",
     after:
-      "No more AI provider calls run until midnight UTC: AI features show a paused message and scheduled AI work picks up again tomorrow.",
+      "No more AI provider calls the app pays for run until midnight UTC: those AI features show a paused message and scheduled AI checks wait until tomorrow. Calls a customer's own allowance pays for carry on.",
     setting: "AI_SPEND_DAILY_USD",
     preheader: "AI calls are paused until midnight UTC."
   }
@@ -667,14 +677,17 @@ export function aiFeatureCeiling(env, feature) {
   return share === undefined ? null : aiDailyCeiling(env) * share;
 }
 
+const PAID_AI_SUFFIX = "+paid";
+const APP_PAID_AI = `vendor NOT LIKE '%${PAID_AI_SUFFIX}'`;
 const RESERVE_AI = `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at)
   SELECT ?1, ?2, ?3, 1, ?4, ?5 WHERE (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE owner_email = ?1 AND
-  month = ?2) + ?4 <= ?6 + 1e-9 AND (?7 IS NULL OR (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE
+  month = ?2 AND (?9 = 0 OR ${APP_PAID_AI})) + ?4 <= ?6 + 1e-9 AND (?7 IS NULL OR (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE
   owner_email = ?1 AND month = ?2 AND vendor LIKE ?8) + ?4 <= ?7 + 1e-9) ON CONFLICT (owner_email, month, vendor)
   DO UPDATE SET calls = calls + 1, usd = usd + excluded.usd, updated_at = excluded.updated_at`;
 const SETTLE_AI = `UPDATE vendor_spend SET usd = MAX(0, usd + ?4), updated_at = ?5 WHERE owner_email = ?1 AND
   month = ?2 AND vendor = ?3`;
 const AI_ALERT_OWNER = "*ai-alert";
+const AI_RUNAWAY_MULTIPLE = 10;
 
 export async function aiCallBreakdown(env, day, limit = 8) {
   const rows = await env.WAITLIST_DB.prepare(
@@ -714,18 +727,34 @@ async function alertAiCeilingOnce(env, day) {
       .bind(AI_ALERT_OWNER, day, new Date().toISOString())
       .run();
     if (Number(marked?.meta?.changes || 0) !== 1) return;
-    const [today, breakdown] = await Promise.all([spentUsd(env, AI_SPEND_OWNER, day), aiBreakdown(env, day)]);
+    const [today, breakdown] = await Promise.all([appPaidAiUsd(env, day), aiBreakdown(env, day)]);
     await alertCeiling(env, today, aiDailyCeiling(env), day, "ai", breakdown);
   } catch {
     return;
   }
 }
 
+async function appPaidAiUsd(env, day, { failClosed = false } = {}) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ? AND ${APP_PAID_AI}`
+  )
+    .bind(AI_SPEND_OWNER, day)
+    .first()
+    .catch(() => null);
+  if (!row && failClosed) return Infinity;
+  return Number(row?.usd) || 0;
+}
+
+/** @param {any} env
+ * @param {string} [feature]
+ * @param {number | string} [now]
+ * @returns {Promise<number>} what is left today of the AI ceiling for calls nobody pays for (judge drafts,
+ *   translation and other app-paid work). Calls a customer's allowance pays for are not counted here: their own
+ *   allowance stops them, and app-wide only the much higher runaway ceiling does. */
 export async function aiBudgetLeftUsd(env, feature = "", now = Date.now()) {
   if (!env?.WAITLIST_DB) return 0;
   const day = spendDay(now);
-  const total = await spentUsd(env, AI_SPEND_OWNER, day, { failClosed: true });
-  let left = aiDailyCeiling(env) - total;
+  let left = aiDailyCeiling(env) - (await appPaidAiUsd(env, day, { failClosed: true }));
   const featureCap = feature ? aiFeatureCeiling(env, feature) : null;
   if (featureCap !== null && Number.isFinite(left)) {
     const row = await env.WAITLIST_DB.prepare(
@@ -739,14 +768,86 @@ export async function aiBudgetLeftUsd(env, feature = "", now = Date.now()) {
   return Number.isFinite(left) ? Math.max(0, left) : 0;
 }
 
+/** @param {any} env
+ * @param {number | string} [now]
+ * @returns {Promise<number>} the app-wide AI ceiling for one UTC day that even customer-paid calls stop at: a guard
+ *   against a fault, far above normal paid use. AI_SPEND_RUNAWAY_USD sets it by hand. */
+export async function aiRunawayCeiling(env, now = Date.now()) {
+  const fixed = ceilingFrom(env?.AI_SPEND_RUNAWAY_USD, NaN);
+  if (Number.isFinite(fixed)) return fixed;
+  const paying = env?.WAITLIST_DB ? await runawayThreshold(env, new Date(now).getTime()).catch(() => 0) : 0;
+  return Math.max(AI_RUNAWAY_MULTIPLE * aiDailyCeiling(env), paying);
+}
+
+/** @param {any} env
+ * @param {number | string} [now]
+ * @returns {Promise<number>} what is left today of the runaway ceiling, counting every AI call, paid or not */
+export async function aiRunawayLeftUsd(env, now = Date.now()) {
+  if (!env?.WAITLIST_DB) return 0;
+  const spent = await spentUsd(env, AI_SPEND_OWNER, spendDay(now), { failClosed: true });
+  const left = (await aiRunawayCeiling(env, now)) - spent;
+  return Number.isFinite(left) ? Math.max(0, left) : 0;
+}
+
+/** @param {{ spent: string, limit: string, day: string }} input */
+export function buildAiRunawayEmail({ spent, limit, day }) {
+  const heading = `AI provider spend hit the ${limit} runaway ceiling`;
+  const what = `All AI provider calls, customer-paid ones included, reached ${spent} on ${day} UTC, the runaway ceiling of ${limit}.`;
+  const after =
+    "Every AI provider call is paused until midnight UTC, scheduled AI visibility checks too. Normal paid use stays far below this, so look for a fault or abuse. Raise AI_SPEND_RUNAWAY_USD to move the ceiling.";
+  return {
+    subject: heading,
+    text: `${what} ${after}`,
+    html: [
+      emailEyebrow("Ops alert", "bad"),
+      emailHeading(heading),
+      emailText(escapeHtml(what)),
+      emailText(escapeHtml(after))
+    ].join(""),
+    preheader: `${spent} spent on ${day} UTC. All AI calls are paused until midnight UTC.`
+  };
+}
+
+async function alertAiRunawayOnce(env, day, now) {
+  if (!(await markOnce(env, AI_ALERT_OWNER, day, "runaway"))) return;
+  const [today, ceiling] = await Promise.all([spentUsd(env, AI_SPEND_OWNER, day), aiRunawayCeiling(env, now)]);
+  await sendOpsAlert(env, buildAiRunawayEmail({ spent: `$${today.toFixed(2)}`, limit: `$${ceiling}`, day }));
+}
+
+/** @param {any} env
+ * @param {number | string} [now]
+ * @returns {Promise<"" | "ceiling" | "runaway">} why scheduled AI work should not start now: "ceiling" when the
+ *   day's AI spend nobody pays for is used up, "runaway" when all AI spend reached the runaway ceiling */
+export async function scheduledAiPause(env, now = Date.now()) {
+  if (!((await aiBudgetLeftUsd(env, "", now).catch(() => 0)) > 0)) return "ceiling";
+  if (!((await aiRunawayLeftUsd(env, now).catch(() => 0)) > 0)) return "runaway";
+  return "";
+}
+
+/** @param {any} env
+ * @param {string} feature
+ * @param {"ceiling" | "runaway"} reason
+ * @param {number | string} [now]
+ * @returns {Promise<boolean>} true the first time today: logs the pause and makes sure ops have been alerted */
+export async function notePausedOnce(env, feature, reason, now = Date.now()) {
+  const day = spendDay(now);
+  if (!env?.WAITLIST_DB || !(await markOnce(env, AI_ALERT_OWNER, day, `paused:${feature}`))) return false;
+  console.warn(JSON.stringify({ aiPaused: { feature, reason, day } }));
+  if (reason === "runaway") await alertAiRunawayOnce(env, day, now).catch(() => {});
+  else await alertAiCeilingOnce(env, day);
+  return true;
+}
+
 export async function reserveAiSpend(env, { provider, model, feature, bodyText, charged = false }, now = Date.now()) {
   if (!env?.WAITLIST_DB) throw new AiBudgetError(AI_PAUSED_MESSAGE, "no-counter");
   const day = spendDay(now);
-  const vendor = `${provider}:${feature}`;
+  const vendor = `${provider}:${feature}${charged ? PAID_AI_SUFFIX : ""}`;
   const usd = Number(maxAiCostUsd(provider, model, bodyText).toFixed(6));
   const featureCap = charged ? null : aiFeatureCeiling(env, feature);
+  let ceiling;
   let result;
   try {
+    ceiling = charged ? await aiRunawayCeiling(env, now) : aiDailyCeiling(env);
     result = await env.WAITLIST_DB.prepare(RESERVE_AI)
       .bind(
         AI_SPEND_OWNER,
@@ -754,19 +855,23 @@ export async function reserveAiSpend(env, { provider, model, feature, bodyText, 
         vendor,
         usd,
         new Date(now).toISOString(),
-        charged ? NO_CAP : aiDailyCeiling(env),
+        ceiling,
         featureCap,
-        `%:${feature}`
+        `%:${feature}`,
+        charged ? 0 : 1
       )
       .run();
   } catch {
     throw new AiBudgetError(AI_PAUSED_MESSAGE, "no-counter");
   }
   if (Number(result?.meta?.changes || 0) !== 1) {
-    const total = await spentUsd(env, AI_SPEND_OWNER, day, { failClosed: true });
-    const whole = total + usd > aiDailyCeiling(env) + 1e-9;
-    if (whole) await alertAiCeilingOnce(env, day);
-    throw new AiBudgetError(AI_PAUSED_MESSAGE, whole ? "ceiling" : "feature-share");
+    const total = charged
+      ? await spentUsd(env, AI_SPEND_OWNER, day, { failClosed: true })
+      : await appPaidAiUsd(env, day, { failClosed: true });
+    const whole = total + usd > ceiling + 1e-9;
+    if (whole && charged) await alertAiRunawayOnce(env, day, now).catch(() => {});
+    else if (whole) await alertAiCeilingOnce(env, day);
+    throw new AiBudgetError(AI_PAUSED_MESSAGE, !whole ? "feature-share" : charged ? "runaway" : "ceiling");
   }
   return { day, vendor, usd };
 }
@@ -778,19 +883,6 @@ export async function settleAiSpend(env, reservation, actualUsd) {
     .bind(AI_SPEND_OWNER, reservation.day, reservation.vendor, delta, new Date().toISOString())
     .run()
     .catch(() => null);
-}
-
-export async function recordAiSpend(env, { provider, model, feature, payload }, now = Date.now()) {
-  if (!env?.WAITLIST_DB || !provider) return 0;
-  const usd = estimateAiCostUsd(provider, model, payload);
-  try {
-    const today = await addGlobalSpend(env, AI_SPEND_OWNER, `${provider}:${feature}`, usd, now);
-    const ceiling = aiDailyCeiling(env);
-    if (today >= ceiling && today - usd < ceiling) await alertAiCeilingOnce(env, spendDay(now));
-  } catch {
-    return usd;
-  }
-  return usd;
 }
 
 function requestBodyText(init) {
@@ -931,6 +1023,54 @@ export function meteredAiFetch(env, feature, fetcher, { allowance = null, charge
   };
   metered[AI_METERED] = true;
   return metered;
+}
+
+export async function browserSpentTodayUsd(env, now = Date.now()) {
+  if (!env?.WAITLIST_DB) return 0;
+  return spentUsd(env, BROWSER_SPEND_OWNER, spendDay(now));
+}
+
+const FREE_CHECK_PAUSES = {
+  spend: (detail) => ({
+    what: `Browser time reached ${detail.spent} today, the free-check ceiling of ${detail.limit}.`,
+    until: "midnight UTC",
+    setting: "FREE_CHECK_BROWSER_DAILY_USD"
+  }),
+  hour: (detail) => ({
+    what: `Free page checks reached the overall cap of ${detail.limit} this hour.`,
+    until: "the top of the hour",
+    setting: "PUBLIC_CHECK_HOURLY_CAP"
+  }),
+  day: (detail) => ({
+    what: `Free page checks reached the overall cap of ${detail.limit} today.`,
+    until: "midnight UTC",
+    setting: "PUBLIC_CHECK_DAILY_CAP"
+  })
+};
+
+export function buildFreeChecksPausedEmail({ reason, day, ...detail }) {
+  const copy = FREE_CHECK_PAUSES[reason](detail);
+  const heading = "Free page checks are paused";
+  const after = `New free checks at /check get a "paused" message until ${copy.until} (${day} UTC). Paid audits and API checks keep running.`;
+  return {
+    subject: `${heading}: ${copy.what}`,
+    text: `${copy.what} ${after} Raise ${copy.setting} to move the limit.`,
+    html: [
+      emailEyebrow("Ops alert", "warn"),
+      emailHeading(heading),
+      emailText(escapeHtml(copy.what)),
+      emailText(escapeHtml(after)),
+      emailText(`Raise <code>${copy.setting}</code> to move the limit.`, { html: true })
+    ].join(""),
+    preheader: `${copy.what} Paid audits keep running.`
+  };
+}
+
+export async function alertFreeChecksPausedOnce(env, reason, detail = {}, now = Date.now()) {
+  if (!env?.WAITLIST_DB) return;
+  const day = spendDay(now);
+  if (!(await markOnce(env, FREE_CHECK_PAUSE_OWNER, day, reason))) return;
+  await sendOpsAlert(env, buildFreeChecksPausedEmail({ reason, day, ...detail }));
 }
 
 export async function recordBrowserSeconds(env, seconds, now = Date.now()) {

@@ -1,0 +1,436 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { app } from "../worker/index.js";
+import { typesetPreviewMain } from "../worker/lib/new-look-text.js";
+import { withServerLook, NEW_LOOK_HEAD_SCRIPT } from "../worker/lib/new-look.js";
+import { publicPlans } from "../worker/lib/plan-pricing.js";
+import { pricingHtml } from "../worker/routes/pages.js";
+import { toolsIndexHtml } from "../worker/routes/tools.js";
+import { integrationHtml, integrationsIndexHtml } from "../worker/routes/growth-pages.js";
+import { FREE_TOOLS, TOOL_CATEGORIES } from "../shared/free-tools/catalog.js";
+import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../shared/integrations-catalog.js";
+import { SHOPIFY_AUDIT_SAMPLE } from "../shared/shopify-audit-sample.js";
+import { DEMO_REPORT } from "../worker/routes/demo-report.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const NOT_FOUND_PAGE = `<!doctype html><html lang="en"><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main>Not found</main></body></html>`;
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+const get = (path, cookie = "") =>
+  app.fetch(
+    new Request(`${ORIGIN}${path}`, { headers: cookie ? { cookie } : {} }),
+    {
+      WAITLIST_DB: createTestD1(),
+      ASSETS: {
+        fetch: async () =>
+          new Response(NOT_FOUND_PAGE, { status: 404, headers: { "content-type": "text/html; charset=utf-8" } })
+      }
+    },
+    ctx
+  );
+
+const preview = async (path) => (await get(path, "sfk_look=new")).text();
+const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+
+const SERVED_PAGES = {
+  "/demo": [/<section class="demo-focal" aria-labelledby="demo-focal-title">/, /<details class="demo-score-fold">/],
+  "/support": [/<section class="support-top"/, /<section class="site-cta support-closer"/],
+  "/vs": [/<ol class="compare-blocks">/, /<h2>Tool by tool<\/h2>/],
+  "/vs/screaming-frog": [/<div class="vs-strengths">/, /<p class="dot-links">/],
+  "/privacy": [/<nav class="legal-toc" aria-label="On this page">/, /<h2 class="legal-subhead" id="section-1">/],
+  "/terms": [/<div class="legal-body">/, /<a href="#refunds">/],
+  "/dpa": [/<p class="eyebrow">Legal<\/p>/, /<p class="byline">Last updated:/],
+  "/status": [/>Checked \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d UTC</],
+  "/changelog": [/<ul class="week-top">/, /<details class="fold"><summary>All changes this week \(\d+\)<\/summary>/],
+  "/about": [/<section class="about-proof" aria-label="Our first repair">/],
+  "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
+  "/blog": [/<li class="post-row"><time datetime="/],
+  "/docs/webhooks": [/<ul class="event-grid" aria-label="\d+ event names">/, /<details class="fold event-notes">/],
+  "/docs": [/<body data-chat-phone="">/],
+  "/small-business-seo-audit": [
+    /<p class="lead">[^<]*<\/p><div class="hero-actions">\s*<a class="btn btn-primary" href=/,
+    /<\/section><section class="check-example" aria-label="Example result">/,
+    /<ul class="next-links"><li><a class="cta" href="[^"]+\/check">Check a page<span class="next-arrow"/
+  ],
+  "/rendered-vs-static-seo-audit": [
+    /<section class="split-view" aria-label="The same page, read two ways">/,
+    /<section class="grid three" aria-label="Raw HTML scanner compared with a real browser" style="display: none;">/,
+    /<table class="view-compare stack-table">/,
+    /<td data-head="Raw HTML \(no JavaScript\)">Missing<\/td>/,
+    /<details class="fold"><summary>How it compares with free static-vs-rendered checkers<\/summary><section class="band">/
+  ],
+  "/ai-answer-readiness": [
+    /<h2>Can an answer engine use this page\?<\/h2>/,
+    /<details class="fold"><summary>How it compares with other AI tools and studies<\/summary>/
+  ],
+  "/shopify-seo-audit": [/<section class="store-chart" aria-label="How many of 26 stores had each problem">/],
+  "/agencies": [/<section class="client-report" aria-label="Example client report">/, /<div class="hero-actions">/],
+  "/proof": [
+    /<section class="grid score-steps"/,
+    /<p class="step-change">The first audit found 7 problems\.<\/p><\/article>/,
+    /<details class="fold"><summary>Case details<\/summary><section class="receipt"/
+  ],
+  "/check": [
+    /<form class="check-form" id="check-form" aria-label="One-page URL check" data-inline="1" novalidate>/,
+    /<\/div><p class="field-error" id="url-field-error" role="alert" hidden><\/p>/,
+    /<p class="form-note" data-short="true">Public pages only, one at a time\.<\/p>/,
+    /<section class="check-example" aria-label="Example result">[\s\S]*?<\/section><section class="grid check-facts"/
+  ],
+  "/security": [/<main class="hero-light nl-prose" id="main">/],
+  "/accessibility": [/<main class="hero-light nl-prose" id="main">/],
+  "/press": [/<ul class="check-list" hidden>/, /<\/ul><ul class="brand-previews">/],
+  "/ai-prompts": [
+    /<ul class="check-list prompt-list"><li><span>/,
+    /<button type="button" class="prompt-copy" aria-label="Copy: /
+  ],
+  "/roadmap": [/<body data-chat-phone="">/, /<section class="roadmap-column"/],
+  "/blog/soft-404-errors": [/<main class="hero-light nl-article" id="main">/, /<section class="band post-end">/],
+  "/issues/llms-txt": [/<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/],
+  "/templates/technical-seo-checklist": [
+    /<pre class="code-block growth-preview"[^>]* hidden>/,
+    /<table class="csv-table"/
+  ],
+  "/issues": [],
+  "/checks": [/<p class="dot-links">/],
+  "/seo-myths": [],
+  "/glossary": [],
+  "/glossary/noindex": [],
+  "/templates": [],
+  "/agent-skills": [],
+  "/wordpress-seo-audit": [],
+  "/webflow-seo-audit": []
+};
+
+const PREVIEW_ONLY =
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|nl-prose|nav-cta|data-chat-phone/;
+
+test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
+  for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
+    const html = await preview(path);
+    assert.match(html, /<html data-look="new" data-look-final/, path);
+    for (const pattern of patterns) assert.match(html, pattern, `${path} ${pattern}`);
+  }
+});
+
+test("the same pages without the preview cookie keep their usual markup", async () => {
+  for (const path of Object.keys(SERVED_PAGES)) {
+    const html = await (await get(path)).text();
+    assert.doesNotMatch(html, PREVIEW_ONLY, path);
+  }
+  assert.match(await (await get("/vs")).text(), /<table class="view-compare">/);
+  assert.match(await (await get("/status")).text(), />Checked \d{4}-\d\d-\d\d \d\d:\d\d UTC</);
+});
+
+test("the comparison index lists every tool as a block with both strengths and hides the lists it repeats", async () => {
+  const html = await preview("/vs");
+  const blocks = html.match(/<li><div class="compare-block-head">/g) || [];
+  assert.ok(blocks.length >= 10);
+  assert.equal((html.match(/<section class="growth-section" hidden>/g) || []).length, 2);
+  assert.match(html, /<dt>SEO Fix Kit is stronger at<\/dt>/);
+  assert.match(html, /Why teams switch from Semrush Site Audit<span class="next-arrow" aria-hidden="true">→<\/span>/);
+});
+
+test("the privacy policy groups what it stores under headings that the contents list links to", async () => {
+  const html = await preview("/privacy");
+  const subheads = [...html.matchAll(/<h2 class="legal-subhead" id="(section-\d+)">([^<]+)<\/h2>/g)];
+  assert.deepEqual(
+    subheads.map((match) => match[2]),
+    ["What we store", "Cookies and browser storage", "Processors and AI", "Data we read and accounts you connect"]
+  );
+  for (const [, id] of subheads) assert.ok(html.includes(`<a href="#${id}">`), id);
+  assert.match(html, /<a href="#google-user-data">Google user data<\/a>/);
+  assert.doesNotMatch(mainOf(html), /<p>Last updated:/);
+});
+
+test("the sample report shows the score after the first fixes from the report's own numbers", async () => {
+  const html = await preview("/demo");
+  const { audit, rerun } = DEMO_REPORT;
+  assert.match(
+    html,
+    new RegExp(`aria-label="Score ${audit.score} now, about ${audit.projected.to} after these fixes"`)
+  );
+  assert.match(html, new RegExp(`the rerun scored ${rerun.score}\\.`));
+  assert.match(html, new RegExp(`<span class="demo-focal-now" style="width: ${audit.score}%;">`));
+  assert.match(html, /All \d+ pages in \d+ sections<\/a>/);
+  assert.match(html, /<span class="demo-band" role="img" aria-label="[^"]+: \d+ pages?, lowest page score \d+">/);
+  assert.match(html, /https:\/<wbr>\/<wbr>www\.<wbr>/);
+});
+
+test("help code in the preview comes with its copy button and the webhook events as a grid", async () => {
+  const html = await preview("/docs/webhooks");
+  assert.match(html, /<body data-chat-phone="">/);
+  assert.match(
+    html,
+    /<div class="code-wrap"><pre class="help-code"><code>[\s\S]*?<\/code><\/pre><button type="button" class="code-copy" aria-label="Copy code">Copy<\/button><\/div>/
+  );
+  const grid = html.match(/<ul class="event-grid"[^>]*>([\s\S]*?)<\/ul>/)?.[1] || "";
+  for (const name of ["audit.completed", "repair_action.approved", "repair_action.client_rejected", "portal.comment"])
+    assert.ok(grid.includes(`<li><code>${name}</code></li>`), name);
+});
+
+test("final preview text uses curly apostrophes and keeps the brand name on one line in headings", () => {
+  const page = `<head><title>Don't</title></head><body><main><h1>How SEO Fix Kit works</h1><p>Don&#39;t &amp; won't</p><pre class="help-code"><code>it's</code></pre><script>var a='x'</script><p translate="no">it's</p></main><footer>it's</footer></body>`;
+  const html = typesetPreviewMain(page);
+  assert.ok(html.includes("<h1>How SEO\u00a0Fix\u00a0Kit works</h1>"));
+  assert.ok(html.includes("<p>Don\u2019t &amp; won\u2019t</p>"));
+  assert.ok(html.includes("<code>it's</code>"));
+  assert.ok(html.includes("var a='x'"));
+  assert.ok(html.includes(`<p translate="no">it's</p>`));
+  assert.ok(html.includes("<title>Don't</title>"));
+  assert.ok(html.includes("<footer>it's</footer>"));
+});
+
+test("a paragraph of three or more links split by dots keeps each dot with the link before it", () => {
+  const links = `<a href="/a">a</a> · <a href="/b">b</a> · <a href="/c">c</a>`;
+  const html = typesetPreviewMain(
+    `<main><p>Other: ${links}.</p><p>${links.replace(/ · <a href="\/c">c<\/a>/, "")}</p></main>`
+  );
+  assert.ok(html.includes(`<p class="dot-links">Other: <a href="/a">a</a>\u00a0· <a href="/b">b</a>\u00a0· `));
+  assert.ok(html.includes(`<p><a href="/a">a</a> · <a href="/b">b</a></p>`));
+});
+
+test("the preview header carries the check-a-page link in the menu, on pages the script still reshapes too", async () => {
+  for (const path of ["/pricing", "/security", "/docs/first-audit", "/docs/api"]) {
+    const html = await preview(path);
+    assert.match(html, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
+    assert.doesNotMatch(await (await get(path)).text(), /nav-cta/, path);
+  }
+  const page = `<script>${NEW_LOOK_HEAD_SCRIPT}</script><header class="site-header"><nav class="site-nav" id="site-nav" aria-label="Main"><a href="/docs">Help</a>
+        </nav>
+        <div class="site-header-actions">
+          <a class="btn btn-primary btn-sm header-cta" href="/check">Check a page</a></div></header>`;
+  assert.ok(
+    withServerLook(page, { origin: "https://example.test" }).includes(
+      `<a href="/docs">Help</a>\n        <a href="https://example.test/check" class="nav-cta">Check a page</a></nav>`
+    )
+  );
+});
+
+test("the Shopify page charts the eight most common problems from the counts it lists", async () => {
+  const html = await preview("/shopify-seo-audit");
+  const stores = SHOPIFY_AUDIT_SAMPLE.completed;
+  const rows = [
+    ...html.matchAll(
+      /<li><span class="store-name">([^<]+)<\/span><span class="store-squares" aria-hidden="true">((?:<i class="(?:on)?"><\/i>)+)<\/span><span class="store-count">(\d+) of (\d+)<\/span><\/li>/g
+    )
+  ];
+  assert.equal(rows.length, 8);
+  const counts = rows.map((row) => Number(row[3]));
+  assert.deepEqual(
+    counts,
+    [...counts].sort((a, b) => b - a)
+  );
+  for (const [, , squares, count, total] of rows) {
+    assert.equal(Number(total), stores);
+    assert.equal((squares.match(/<i class="on">/g) || []).length, Number(count));
+    assert.equal((squares.match(/<i /g) || []).length, stores);
+  }
+  assert.match(html, new RegExp(`<h3>Faceted, filtered and variant URLs are crawlable: \\d+ of ${stores} stores</h3>`));
+  assert.match(html, /On 12 Nov 2026 we audited/);
+  assert.match(
+    await (await get("/shopify-seo-audit")).text(),
+    /<h3>Faceted, filtered and variant URLs are crawlable — /
+  );
+});
+
+test("a CSV template preview shows its first rows as a table and names the columns left to fill in", async () => {
+  const html = await preview("/templates/technical-seo-checklist");
+  const table = html.match(/<table class="csv-table" data-trimmed="1">([\s\S]*?)<\/table>/)?.[1] || "";
+  assert.match(
+    table,
+    /^<thead><tr><th scope="col">Area<\/th><th scope="col">Check<\/th><th scope="col">Status<\/th><\/tr><\/thead>/
+  );
+  assert.equal((table.match(/<tr>/g) || []).length, 13);
+  assert.match(
+    html,
+    /<p class="csv-note">First 12 of \d+ rows\. The download has all of them\. Blank columns to fill in: Owner, Notes\.<\/p>/
+  );
+  const markdown = await preview("/templates/seo-audit-report");
+  assert.doesNotMatch(markdown, /csv-table/);
+  assert.doesNotMatch(markdown, /growth-preview"[^>]* hidden/);
+});
+
+test("the roadmap shows four items a column and a button for the rest", async () => {
+  const html = await preview("/roadmap");
+  for (const [, column] of html.matchAll(/<section class="roadmap-column"[^>]*>([\s\S]*?)<\/section>/g)) {
+    const items = column.match(/<li class="roadmap-item"[^>]*>/g) || [];
+    const hidden = items.filter((item) => item.endsWith(" hidden>"));
+    if (items.length > 4) {
+      assert.equal(hidden.length, items.length - 4);
+      assert.ok(items.slice(0, 4).every((item) => !item.endsWith(" hidden>")));
+      assert.match(column, new RegExp(`<button type="button" class="roadmap-more">Show all ${items.length}</button>$`));
+    } else {
+      assert.equal(hidden.length, 0);
+      assert.doesNotMatch(column, /roadmap-more/);
+    }
+  }
+});
+
+test("the free check keeps its full limits note as a question when the preview shortens it", async () => {
+  const html = await preview("/check");
+  assert.match(
+    html,
+    /<details><summary>Are there limits on how often I can check\?<\/summary><p>One page per check\. Rate-limited per network and per site[^<]*<\/p><\/details><\/div>/
+  );
+  assert.match(
+    html,
+    /<td class="is-raw" data-head="Raw HTML">Missing<\/td><td class="" data-head="Real browser">Present<\/td><td class="verdict verdict-alarm">False alarm<\/td>/
+  );
+  assert.match(
+    html,
+    /<td class="is-bad" data-head="Real browser">Missing<\/td><td class="verdict verdict-bad">Real problem<\/td>/
+  );
+});
+
+const recurring = (price, interval) => ({
+  price: { price, currency: "USD", type: "recurring_price", payment_frequency_interval: interval }
+});
+const PAID_ENV = {
+  DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "fix",
+  DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: "pro",
+  DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "agency"
+};
+const PRODUCTS = {
+  fix_pack: { price: { price: 9900, currency: "USD", type: "one_time_price" } },
+  proof_monitoring: recurring(2900, "month"),
+  agency_workspace: recurring(9900, "month")
+};
+const count = (html, pattern) => (html.match(pattern) || []).length;
+const between = (html, start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+
+test("the preview pricing table arrives grouped, with priced headings, a plan picker and the recommended plan shown", () => {
+  const pricing = publicPlans(PAID_ENV, { products: PRODUCTS });
+  const html = pricingHtml(ORIGIN, pricing, [], { newLook: true });
+  const table = between(html, '<div class="compare-picker"', "</table>");
+  assert.match(table, /<table class="compare" data-grouped="true">/);
+  const groups = [...table.matchAll(/<th scope="colgroup" colspan="5">([^<]+)<\/th>/g)].map((match) => match[1]);
+  assert.deepEqual(groups.slice(0, 2), ["Audits and reports", "Fixes"]);
+  assert.equal(count(table, /<tbody class="compare-group">/g), groups.length);
+  assert.ok(!table.includes("<tbody>"));
+  assert.match(table, /Fix Pack<span>\$99 once<\/span>/);
+  assert.match(table, /Pro<span>\$29 a month<\/span>/);
+  assert.deepEqual(
+    [...table.matchAll(/<button type="button" aria-pressed="(true|false)">([^<]+)<\/button>/g)].map((m) => [
+      m[2],
+      m[1]
+    ]),
+    [
+      ["Free audit", "false"],
+      ["Fix Pack", "false"],
+      ["Pro", "true"],
+      ["Agency Workspace", "false"]
+    ]
+  );
+  const firstRow = between(table, '<tr>\n              <th scope="row">', "</tr>");
+  assert.equal(count(firstRow, /<td class="compare-off">/g), 3);
+  assert.equal(count(firstRow, /<td>/g), 1);
+  assert.doesNotMatch(html, /<noscript>/);
+});
+
+test("the preview pricing cards keep the trial steps under the cards and shorten the agency button", () => {
+  const pricing = publicPlans(PAID_ENV, { products: PRODUCTS });
+  const html = pricingHtml(ORIGIN, pricing, [], { newLook: true });
+  const cards = between(html, '<section class="plans"', "</section>");
+  assert.ok(!cards.includes("trial-timeline"));
+  assert.match(cards, />Choose Agency<\/a>/);
+  assert.match(
+    html,
+    /<\/section>\s*<section class="trial-strip" aria-label="How the 7-day free trial works"><p class="trial-strip-title">How the 7-day free trial works<\/p><ol class="trial-timeline"[\s\S]*?<p class="plan-annual">Card required\./
+  );
+  assert.match(
+    html,
+    /<section class="band case-band" aria-labelledby="case-title">\s*<p class="case-figure" aria-hidden="true"><span>85<\/span><span class="case-arrow">→<\/span><span>100<\/span><\/p>/
+  );
+
+  const plain = pricingHtml(ORIGIN, pricing);
+  assert.ok(between(plain, '<section class="plans"', "</section>").includes("trial-timeline"));
+  assert.match(plain, />Choose Agency Workspace<\/a>/);
+  assert.ok(!plain.includes("compare-picker") && !plain.includes("case-figure") && !plain.includes("nav-cta"));
+});
+
+test("preview pricing with no recommended plan shows the first plan and makes its button the primary one", () => {
+  const html = pricingHtml(ORIGIN, publicPlans({ DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "fix" }), [], { newLook: true });
+  assert.match(
+    html,
+    /<a class="btn btn-primary" href="https:\/\/seofixkit\.com\/#get-started">Audit your site free<\/a>/
+  );
+  assert.match(html, /<button type="button" aria-pressed="true">Free audit<\/button>/);
+});
+
+test("the preview tools index arrives as a filterable list under the free page check form", () => {
+  const html = toolsIndexHtml(ORIGIN, { newLook: true });
+  assert.match(
+    html,
+    /<form class="tools-check" action="\/check" method="get">[\s\S]*?<input id="tools-check-url" name="url" type="text"[^>]*>[\s\S]*?<p class="field-error" id="tools-check-error" role="alert" hidden><\/p>/
+  );
+  assert.match(
+    html,
+    /<div class="list-filter"><input type="search" placeholder="Find a tool" class="field" aria-label="Find a tool">/
+  );
+  assert.equal(
+    count(html, /class="tools-category" aria-labelledby="cat-[^"]+" data-filter-group>/g),
+    TOOL_CATEGORIES.length
+  );
+  for (const tool of FREE_TOOLS)
+    assert.ok(html.includes(`<li data-filter-item><a href="${ORIGIN}/tools/${tool.slug}"><strong>`), tool.slug);
+  assert.ok(!html.includes('class="tool-grid tools-start"') && !html.includes('<a class="card'));
+  assert.ok(!toolsIndexHtml(ORIGIN).includes("row-list"));
+});
+
+test("the preview integrations index arrives with a search box, group chips and one row per integration", () => {
+  const html = integrationsIndexHtml(ORIGIN, {}, { newLook: true });
+  const chips = [
+    ...html.matchAll(/<button type="button" data-target="([^"]*)" aria-pressed="(true|false)">([^<]+)<\/button>/g)
+  ];
+  assert.deepEqual(
+    chips.map((match) => match[3]),
+    ["All", ...INTEGRATION_CATEGORIES.map((category) => category.label)]
+  );
+  assert.deepEqual(
+    chips.map((match) => match[2]).filter((pressed) => pressed === "true"),
+    ["true"]
+  );
+  assert.match(
+    html,
+    /<div class="list-tools"><div class="list-filter"><input type="search" placeholder="Find a tool you use"/
+  );
+  INTEGRATION_CATEGORIES.forEach((category, index) =>
+    assert.ok(
+      html.includes(`aria-labelledby="int-${category.id}" data-filter-group id="group-${index + 1}"`),
+      category.id
+    )
+  );
+  assert.equal(count(html, /<li data-filter-item>/g), INTEGRATIONS.length);
+  assert.match(html, /<em>Coming soon<\/em>/);
+  assert.match(
+    html,
+    /<section class="hero enter">[\s\S]*?<p class="lead">[^<]*<\/p>\s*<div class="hero-actions">\s*<a class="btn btn-primary" href="https:\/\/seofixkit\.com\/#get-started">Create a free account/
+  );
+  assert.ok(!html.includes('<div class="growth-grid">'));
+});
+
+test("a preview integration page lists the other integrations in its group as rows", () => {
+  const html = integrationHtml(ORIGIN, "github", {}, { newLook: true });
+  const more = between(html, "<h2>More ", "</section>");
+  assert.match(
+    more,
+    /<ul class="row-list"><li data-filter-item><a href="https:\/\/seofixkit\.com\/integrations\/wordpress"><strong>WordPress<\/strong><span>/
+  );
+  assert.ok(!more.includes('<div class="growth-grid">'));
+  assert.match(html, /<div class="hero-actions">/);
+  assert.match(integrationHtml(ORIGIN, "github"), /<div class="growth-grid">/);
+});
+
+test("the preview sends pricing, tools and integration pages in their final shape and other visitors get today's pages", async () => {
+  for (const path of ["/pricing", "/tools", "/integrations", "/integrations/github"]) {
+    const html = await preview(path);
+    assert.match(html, /<html data-look="new" data-look-final/, path);
+    assert.doesNotMatch(html, /<h1>[^<]*SEO Fix Kit/, path);
+    assert.ok(html.includes('class="nav-cta"'), path);
+    const plain = await (await get(path)).text();
+    assert.doesNotMatch(plain, /data-look|nav-cta|row-list|compare-picker/, path);
+  }
+  const missing = await get("/integrations/no-such-tool", "sfk_look=new");
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /<html data-look="new" lang="en">/);
+});

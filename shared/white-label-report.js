@@ -12,7 +12,7 @@ import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
-import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "./client-look.js";
+import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT, darkReadable } from "./client-look.js";
 import { clientReportTopHtml, shortClientDate } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
 import { reportReviewThemes } from "./review-themes.js";
@@ -374,22 +374,23 @@ function socialMeta({ branding, title, description, url = "" }) {
     .join("\n    ");
 }
 
-function fullHtml({ title, branding, body, language = "en", social = "" }) {
+function fullHtml({ title, branding, body, language = "en", social = "", scheme = "light" }) {
   const brand = normalizeBrandingInput(branding);
+  const auto = scheme === "auto";
   return `<!doctype html>
-<html ${htmlLangAttributes(language)}>
+<html ${htmlLangAttributes(language)}${auto ? ' data-scheme="auto"' : ""}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="${auto ? "light dark" : "light"}" />
     ${social}
     <title>${escapeHtml(title)}</title>
     <style>
       :root {
         color-scheme: light;
         --brand: ${brand.brandColor};
-        --accent: ${brand.accentColor};
+        --accent: ${brand.accentColor};${auto ? `\n        --brand-ink: ${darkReadable(brand.brandColor)};\n        --accent-ink: ${darkReadable(brand.accentColor, 3)};` : ""}
         --ink: #18212b;
         --muted: #657282;
         --line: #dfe6ec;

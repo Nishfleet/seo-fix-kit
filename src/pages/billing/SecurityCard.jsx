@@ -94,7 +94,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
       {security.isPending ? (
         <SkeletonRows rows={2} label="Loading sign-in settings" />
       ) : security.isError ? (
-        <LoadError message={security.error?.message} onRetry={() => security.refetch()} />
+        <LoadError error={security.error} onRetry={() => security.refetch()} />
       ) : (
         <>
           <div className="settings-subhead">

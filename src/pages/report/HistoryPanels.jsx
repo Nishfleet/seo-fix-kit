@@ -40,6 +40,7 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
   const issueDelta = Number(summary.issuesDelta || 0);
   const fixedIssues = delta.fixedIssues || [];
   const newIssues = delta.newIssues || [];
+  const newCheckIssues = delta.newCheckIssues || [];
 
   return (
     <section className="report-delta-panel">
@@ -107,7 +108,13 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
           rows={[
             ["Change", "Severity", "Problem", "Page"],
             ...fixedIssues.map((issue) => ["Fixed", issue.severity, issue.title, issue.pageUrl || issue.pageLabel]),
-            ...newIssues.map((issue) => ["New", issue.severity, issue.title, issue.pageUrl || issue.pageLabel])
+            ...newIssues.map((issue) => ["New", issue.severity, issue.title, issue.pageUrl || issue.pageLabel]),
+            ...newCheckIssues.map((issue) => [
+              "New check",
+              issue.severity,
+              issue.title,
+              issue.pageUrl || issue.pageLabel
+            ])
           ]}
         />
       )}
@@ -126,6 +133,15 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
             tone="new"
           />
         </div>
+      )}
+      {!firstRun && !skipped && newCheckIssues.length > 0 && (
+        <DeltaIssueColumn
+          title="Found by new checks"
+          empty=""
+          issues={newCheckIssues}
+          tone="new"
+          note="We added these checks after your last audit, so these problems aren’t new on your site."
+        />
       )}
     </section>
   );
@@ -174,10 +190,11 @@ export function RemediationBriefPanel({ brief, developerBrief, reportId }) {
   );
 }
 
-export function DeltaIssueColumn({ title, empty, issues, tone }) {
+export function DeltaIssueColumn({ title, empty, issues, tone, note = "" }) {
   return (
     <article className={`report-delta-column ${tone}`}>
       <strong>{title}</strong>
+      {note && <p>{note}</p>}
       {issues.slice(0, 5).map((issue) => (
         <div className="report-delta-issue" key={`${issue.title}-${issue.pageUrl}-${issue.severity}`}>
           <span>{issue.severity || "notice"}</span>

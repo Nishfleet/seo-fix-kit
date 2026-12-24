@@ -1,5 +1,6 @@
 import { checkHandoffHref } from "./check-handoff.js";
 import { publicUrlError } from "./url.js";
+import { runWithin } from "../deadline.js";
 
 export { publicUrlError };
 
@@ -313,20 +314,33 @@ function failureCard(failure, retry) {
   return box;
 }
 
-async function requestCheck(url, onBusy = () => {}) {
+export const CHECK_WAIT_MS = 90_000;
+const TOO_SLOW = {
+  code: "CLIENT_TIMEOUT",
+  title: "The check took too long",
+  message: `We stopped waiting after ${CHECK_WAIT_MS / 1000} seconds without an answer.`,
+  nextStep: "Try again. If it keeps happening, make sure the page opens in a normal browser.",
+  retryable: true
+};
+
+export async function requestCheck(url, onBusy = () => {}, { waitMs = CHECK_WAIT_MS } = {}) {
   for (let attempt = 0; ; attempt += 1) {
-    let response;
-    let payload;
+    let run;
     try {
-      response = await fetch("/api/public-check", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url })
-      });
-      payload = await response.json().catch(() => ({}));
+      run = await runWithin(async (signal) => {
+        const answer = await fetch("/api/public-check", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url }),
+          signal
+        });
+        return { response: answer, payload: await answer.json().catch(() => ({})) };
+      }, waitMs);
     } catch {
       return { failure: OFFLINE };
     }
+    if (run.stopped) return { failure: TOO_SLOW };
+    const { response, payload } = run.value;
     if (response.status === 503 && payload.code === "BROWSER_BUSY" && attempt < BUSY_RETRIES) {
       const seconds = Math.min(Math.max(Number(payload.retryAfterSeconds) || 15, 5), 60);
       for (let left = seconds; left > 0; left -= 1) {
@@ -451,6 +465,7 @@ function compareBlock(mine) {
   form.append(label, row);
   section.append(form, out);
   const run = async (url) => {
+    if (button.getAttribute?.("aria-disabled") === "true") return;
     const invalid = publicUrlError(url);
     if (invalid) {
       const box = el("div", invalid, "error-box");
@@ -462,7 +477,7 @@ function compareBlock(mine) {
     }
     input.removeAttribute?.("aria-invalid");
     input.removeAttribute?.("aria-describedby");
-    button.disabled = true;
+    button.setAttribute?.("aria-disabled", "true");
     button.textContent = "Checking…";
     const wait = el("p", `Opening ${url} in a real browser. This can take up to a minute.`, "compare-wait");
     out.replaceChildren(wait);
@@ -479,7 +494,7 @@ function compareBlock(mine) {
         : compareTable(mine, payload)
     );
     announce(failure ? failure.title : compareVerdict(mine, payload) || "Comparison ready.");
-    button.disabled = false;
+    button.removeAttribute?.("aria-disabled");
     button.textContent = "Compare";
   };
   form.addEventListener("submit", (event) => {
@@ -563,7 +578,7 @@ export function mount() {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const url = urlInput.value.trim();
-    if (!url) return;
+    if (!url || button.getAttribute?.("aria-disabled") === "true") return;
     result.classList.remove("show");
     result.replaceChildren();
     const validationError = publicUrlError(url);
@@ -578,7 +593,7 @@ export function mount() {
     }
     urlInput.removeAttribute?.("aria-invalid");
     urlInput.removeAttribute?.("aria-describedby");
-    button.disabled = true;
+    button.setAttribute?.("aria-disabled", "true");
     button.textContent = "Checking…";
     const loading = loadingCard(url);
     result.replaceChildren(loading);
@@ -596,7 +611,7 @@ export function mount() {
           })
         : renderResult(payload)
     );
-    button.disabled = false;
+    button.removeAttribute?.("aria-disabled");
     button.textContent = "Check this page";
     announce(failure ? failure.title : resultSummary(payload));
     revealResult(result);

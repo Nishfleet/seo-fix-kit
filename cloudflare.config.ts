@@ -104,6 +104,10 @@ export default defineConfig(({ isPreview }) => ({
       DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: bindings.text("pdt_0Nt9otZQKkcIfv06jACHf"),
       SEOFIXKIT_TEASER_REPORTS: bindings.text("true"),
       SEOFIXKIT_LAUNCH_DATE: bindings.text("2026-12-14"),
+      // The commit and build time this bundle was built from, read by /api/health so the deploy smoke can
+      // prove the new build serves. CI builds with GITHUB_SHA set; a local build reports "unknown".
+      BUILD_SHA: bindings.text(process.env.BUILD_SHA || process.env.GITHUB_SHA || "unknown"),
+      BUILD_TIME: bindings.text(process.env.BUILD_TIME || new Date().toISOString()),
       INTERNAL_EMAIL_DOMAINS: bindings.text(
         "0509.io,0509.in,inish.in,aiconverter.app,siterep.net,tinystudio.io,tinystudio.in,seofixkit.com"
       ),

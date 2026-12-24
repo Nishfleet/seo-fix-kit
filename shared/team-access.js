@@ -1,50 +1,118 @@
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const ALWAYS = [
-  /^\/api\/beta\/(session|logout)$/,
-  /^\/api\/team\/(workspaces?|invites)$/,
-  /^\/api\/push(\/|$)/,
-  /^\/api\/saved-views(\/|$)/,
-  /^\/api\/tours(\/|$)/,
-  /^\/api\/account\/email-(preferences|language)$/
+const ID = "[^/]+";
+
+const group = (name, read, write, ...patterns) => ({ name, read, write, patterns });
+
+export const TEAM_ROUTE_GROUPS = [
+  group(
+    "session and personal settings",
+    "member",
+    "member",
+    /^\/api\/beta\/(session|logout|login)$/,
+    /^\/api\/team\/(workspaces?|invites)$/,
+    /^\/api\/push(\/|$)/,
+    /^\/api\/saved-views(\/|$)/,
+    /^\/api\/tours(\/|$)/,
+    /^\/api\/account\/email-(preferences|language)$/
+  ),
+  group(
+    "public endpoints",
+    "member",
+    "member",
+    /^\/api\/(health|health\/cron|status|deep-health|edge-check|waitlist|public-check|public-pricing|pricing-preview)$/,
+    /^\/api\/(paywall\/variants|tools\/live|rum|ops\/report|ops\/test-alert|crawler-hits)$/,
+    /^\/api\/ui-translations(\/[^/]+)?$/,
+    /^\/api\/access\/(request|track|verify|verify-code)$/,
+    /^\/api\/support\/(answers|answers\/shown|messages)$/,
+    new RegExp(`^/api/embed/${ID}/check$`),
+    new RegExp(`^/api/brief-shares/${ID}(/(draft|drafts|score))?$`),
+    new RegExp(`^/api/feeds/${ID}/${ID}$`),
+    new RegExp(`^/api/hooks/deploy/${ID}$`)
+  ),
+  group(
+    "owner settings",
+    "owner",
+    "owner",
+    /^\/api\/account(\/|$)/,
+    /^\/api\/passkeys(\/|$)/,
+    /^\/api\/billing(\/|$)/,
+    /^\/api\/developer(\/|$)/,
+    /^\/api\/beta\/[a-z-]*checkout$/,
+    /^\/api\/beta\/fix-request(\/check-payment)?$/,
+    /^\/api\/shopify\/billing(\/|$)/,
+    /^\/oauth\/authorize(\/|$)/,
+    /^\/api\/sso(\/|$)/
+  ),
+  group("owner lead finder", "viewer", "owner", /^\/api\/social-leads(\/|$)/),
+  group("own assignments", "viewer", "editor", /^\/api\/team\/my-fixes$/),
+  group("teammates", "viewer", "admin", /^\/api\/team(\/|$)/),
+  group("report domains", "viewer", "admin", /^\/api\/report-domains(\/|$)/),
+  group(
+    "connections",
+    "viewer",
+    "admin",
+    /^\/api\/(google|github|microsoft-ads|openai-ads|bing-webmaster|callrail|trackers|shopify|webhooks)(\/|$)/,
+    /^\/api\/(analytics-sources|channels|gohighlevel|review-sources|fix-connections|bigquery|post-publish)(\/|$)/,
+    /^\/api\/outreach\/mailbox(\/|$)/,
+    /^\/api\/review-requests\/sms$/,
+    new RegExp(`^/api/connect/${ID}/callback$`),
+    new RegExp(`^/api/reports/${ID}/clarity$`)
+  ),
+  group(
+    "agency settings",
+    "viewer",
+    "admin",
+    /^\/api\/agency\/(sender|widget)(\/|$)/,
+    new RegExp(`^/api/agency/(clients/${ID}/)?portal-users(/|$)`),
+    new RegExp(`^/api/agency/clients/${ID}/access$`),
+    /^\/api\/(branding|widget)$/
+  ),
+  group("site removal", "viewer", "admin", /^\/api\/sites\/(?!(?:claim|claim-bulk|verify)$)[^/]+$/),
+  group(
+    "site and report work",
+    "viewer",
+    "editor",
+    /^\/api\/reports(\/|$)/,
+    /^\/api\/sites(\/|$)/,
+    /^\/api\/audit(\/|$)/,
+    /^\/api\/ai-visibility(\/|$)/,
+    /^\/api\/large-crawls(\/|$)/,
+    /^\/api\/search\/pages$/,
+    /^\/api\/agency\/(clients|intake-links|intake|leads|proposals|prospects)(\/|$)/,
+    /^\/api\/outreach\/(do-not-contact|templates)(\/|$)/,
+    /^\/api\/(badges|report-shares)\/[^/]+$/,
+    /^\/api\/extension\/(page|recheck|fixes\/[^/]+)$/,
+    /^\/api\/wordpress\/dashboard$/
+  ),
+  group("pages and links outside the API", "viewer", "editor", /^\/(?!api\/|api$)/)
 ];
 
-const OWNER_ONLY = [
-  /^\/api\/account(\/|$)/,
-  /^\/api\/passkeys(\/|$)/,
-  /^\/api\/billing(\/|$)/,
-  /^\/api\/developer(\/|$)/,
-  /^\/api\/beta\/[a-z-]*checkout$/,
-  /^\/api\/beta\/fix-request$/,
-  /^\/api\/shopify\/billing(\/|$)/,
-  /^\/oauth\/authorize(\/|$)/,
-  /^\/api\/sso(\/|$)/
-];
+const LEVELS = { member: 0, viewer: 1, editor: 2, admin: 3, owner: 4 };
+const ROLE_LEVELS = { viewer: 1, editor: 2, admin: 3 };
 
-const ADMIN_WRITES = [
-  /^\/api\/team(\/|$)/,
-  /^\/api\/report-domains(\/|$)/,
-  /^\/api\/(google|github|microsoft-ads|openai-ads|bing-webmaster|callrail|trackers|shopify|webhooks)(\/|$)/,
-  /^\/api\/(analytics-sources|channels|gohighlevel|review-sources)(\/|$)/,
-  /^\/api\/reports\/[^/]+\/clarity$/,
-  /^\/api\/outreach\/mailbox(\/|$)/,
-  /^\/api\/fix-connections(\/|$)/,
-  /^\/api\/sites\/(?!(?:claim|claim-bulk|verify)$)[^/]+$/,
-  /^\/api\/agency\/(clients\/[^/]+\/)?portal-users(\/|$)/
-];
+const DENIED = {
+  viewer: "Only teammates in this workspace can open this.",
+  editor: "Viewers can look but not change anything in this workspace.",
+  admin: "Only the workspace owner or an admin can change teammates, connections, domains and agency settings.",
+  owner: "Only the workspace owner can open billing, account, security and API key settings."
+};
 
 export const TEAM_ROLES = ["admin", "editor", "viewer"];
 
-export function teamAccessDecision({ path = "", method = "GET", role = "editor" } = {}) {
+/** @param {string} path */
+export function teamRouteGroup(path = "") {
+  return TEAM_ROUTE_GROUPS.find((entry) => entry.patterns.some((pattern) => pattern.test(path))) || null;
+}
+
+/** @param {{ path?: string, method?: string, role?: string }} [request] */
+export function teamAccessDecision({ path = "", method = "GET", role = "viewer" } = {}) {
   const verb = String(method || "GET").toUpperCase();
-  if (ALWAYS.some((pattern) => pattern.test(path))) return { ok: true };
-  if (OWNER_ONLY.some((pattern) => pattern.test(path)))
-    return { ok: false, error: "Only the workspace owner can open billing, account, security and API key settings." };
-  if (READ_METHODS.has(verb)) return { ok: true };
-  if (role === "viewer") return { ok: false, error: "Viewers can look but not change anything in this workspace." };
-  if (role !== "admin" && ADMIN_WRITES.some((pattern) => pattern.test(path)))
-    return { ok: false, error: "Only the workspace owner or an admin can change teammates, connections and domains." };
-  return { ok: true };
+  const route = teamRouteGroup(path);
+  const needed = route ? (READ_METHODS.has(verb) ? route.read : route.write) : "owner";
+  if ((ROLE_LEVELS[role] ?? 0) >= LEVELS[needed]) return { ok: true };
+  if (role === "viewer" && !READ_METHODS.has(verb) && needed !== "owner") return { ok: false, error: DENIED.editor };
+  return { ok: false, error: DENIED[needed] };
 }
 
 export function bareSiteHost(value = "") {

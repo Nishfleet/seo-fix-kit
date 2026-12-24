@@ -16,17 +16,11 @@ import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { emailObfuscationFindings, isEmailProtectionUrl } from "./cloudflare-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
-import {
-  distinctFixes,
-  issuePatternKey,
-  scoreBreakdown,
-  scoreFindings,
-  scoreFindingKey,
-  scoreFromPenalty,
-  severityPenalty
-} from "./fix-patterns.js";
+import { issuePatternKey, scoreBreakdown, scoreFindings, SCORING_METHOD } from "./fix-patterns.js";
+import { projectedScore, withScoreGains } from "./score-gains.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { VERSION, normalizeUrl, publicAuditUrlStatus } from "./audit-basics.js";
+import { RULES_VERSION, stampRuleIds } from "./rule-ids.js";
 import { ROOT_PUBLIC_LASTMODS, ROOT_PUBLIC_PATHS, ROOT_UNDATED_PATHS, rootSitemap } from "./root-sitemap.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { articleMeta, entityAliases, entityNames, schemaNodes } from "./aeo-signals.js";
@@ -608,7 +602,7 @@ export function createAuditEngine({
       checkDeclaredImages(pages, checkUrl),
       validated
     ]);
-    let findings = buildFindings({
+    let findings = buildFindingsWithRules({
       pages,
       startUrl,
       robots,
@@ -959,11 +953,13 @@ export function createAuditEngine({
     if (siteFindings.length) {
       findings = [
         ...findings,
-        ...siteFindings.map((finding, position) => ({
-          id: `${finding.type}-${findings.length + position + 1}`,
-          confidence: "verified",
-          ...finding
-        }))
+        ...stampRuleIds(
+          siteFindings.map((finding, position) => ({
+            id: `${finding.type}-${findings.length + position + 1}`,
+            confidence: "verified",
+            ...finding
+          }))
+        )
       ];
       score = scoreFindings(findings);
       pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -1118,6 +1114,7 @@ export function createAuditEngine({
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief(report);
+    stampRules(report);
 
     return report;
   }
@@ -2838,7 +2835,7 @@ function servedErrorReport({
   const page = pages[0];
   const failure = servedPageFailure(served);
   const landed = landedAddress(page) || page.url;
-  const findings = [
+  const findings = stampRuleIds([
     {
       id: "served-error-1",
       type: "served-error",
@@ -2853,7 +2850,7 @@ function servedErrorReport({
       fix: failure.nextStep,
       source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors"
     }
-  ];
+  ]);
   const report = {
     id: `${new URL(startUrl).hostname.replace(/[^a-z0-9]+/gi, "-")}-${startedAt.toString(36)}`,
     url: startUrl,
@@ -2896,6 +2893,19 @@ function servedErrorReport({
     projectedScore: null
   };
   report.repairBrief = buildRepairBrief(report);
+  return stampRules(report);
+}
+
+/** @description The page findings, each stamped with its rule id before anything scores them. @param {any} input */
+const buildFindingsWithRules = (input) => stampRuleIds(buildFindings(input));
+
+/** @description Stamps the report with the rule set and scoring method it was made with, and each finding with its
+ * rule id (shared/rule-ids.js), so its history, ignored issues and deltas hold when a check is reworded.
+ * @param {any} report */
+function stampRules(report) {
+  stampRuleIds(report.findings || []);
+  report.rulesVersion = RULES_VERSION;
+  report.scoringMethod = SCORING_METHOD;
   return report;
 }
 
@@ -5381,6 +5391,7 @@ function buildRepairPlan(findings) {
       priority: index + 1,
       severity: finding.severity,
       title: finding.title,
+      ...(finding.ruleId ? { ruleId: finding.ruleId } : {}),
       pageUrl: finding.pageUrl || null,
       pageLabel: finding.pageLabel || null,
       proof: finding.evidence,
@@ -6731,43 +6742,6 @@ function summarize(findings, pages, maxPages) {
   };
 }
 
-export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
-  const groups = new Map();
-  for (const finding of findings) {
-    if (!finding || finding.severity === "good" || finding.advisory) continue;
-    const key = scoreFindingKey(finding);
-    const group = groups.get(key) || { count: 0, penalty: 0, critical: 0, warning: 0, notice: 0 };
-    group.count += 1;
-    if (["critical", "warning", "notice"].includes(finding.severity)) group[finding.severity] += 1;
-    groups.set(key, group);
-  }
-  for (const group of groups.values()) {
-    group.penalty =
-      severityPenalty(group.critical, "critical") +
-      severityPenalty(group.warning, "warning") +
-      severityPenalty(group.notice, "notice");
-  }
-  const gains = new Map();
-  return plan.map((item) => {
-    const key = issuePatternKey(item.title);
-    if (!gains.has(key)) {
-      let penalty = 0;
-      for (const [otherKey, group] of groups) if (otherKey !== key) penalty += group.penalty;
-      const count = groups.get(key)?.count || 0;
-      gains.set(key, { count, gain: count ? scoreFromPenalty(penalty) - score : 0 });
-    }
-    const { count, gain } = gains.get(key);
-    return count ? { ...item, scoreGain: gain, sameIssueCount: count } : item;
-  });
-}
-
-export function projectedScore(plan = [], findings = [], score = scoreFindings(findings), limit = 3) {
-  const top = distinctFixes(plan, limit);
-  const keys = new Set(top.map((item) => issuePatternKey(item.title)));
-  const after = scoreFindings(findings.filter((finding) => !keys.has(scoreFindingKey(finding))));
-  return after > score ? { fixes: top.length, from: score, to: after } : null;
-}
-
 function headingHierarchyIssue(headings = []) {
   const levels = headings
     .filter((heading) => !heading.hidden && !heading.chrome)
@@ -6899,7 +6873,7 @@ function normalizedHostname(value = "") {
 
 export const clampPageLimit = (value) => normalizeCrawlLimit(value);
 
-export { issuePatternKey };
+export { issuePatternKey, projectedScore, withScoreGains };
 
 function crawlKey(value) {
   const href = withoutHash(value);

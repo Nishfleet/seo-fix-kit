@@ -58,3 +58,14 @@ export function silentEngines(summary) {
   const silent = [...seen.entries()].filter(([, entry]) => entry.cells > 0 && entry.errors === entry.cells);
   return { silent: silent.map(([key]) => key), silentCells: silent.reduce((sum, [, entry]) => sum + entry.cells, 0) };
 }
+
+/** @param {{ planned?: number, asked?: number, reason?: string, limit?: string, resumesAt?: string } | null | undefined} trimmed
+ * @param {(iso: string) => string} dayText
+ * @returns {string} why the last check asked fewer questions than planned, or "" when it asked them all */
+export function trimmedRunText(trimmed, dayText) {
+  if (!trimmed || trimmed.reason !== "allowance" || !(trimmed.planned > trimmed.asked)) return "";
+  const ran = `${trimmed.asked} of ${trimmed.planned} questions ran this time`;
+  if (trimmed.limit === "month")
+    return `${ran}, because this month's data allowance is nearly used. The rest run when it resets on ${dayText(trimmed.resumesAt)}.`;
+  return `${ran}, because today's paid data limit for your account is nearly used. The rest run after it resets at midnight UTC.`;
+}

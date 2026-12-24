@@ -5,6 +5,7 @@ import {
   emailEyebrow,
   emailFootnote,
   emailHeading,
+  emailLink,
   emailList,
   emailText
 } from "../../shared/email-layout.js";
@@ -19,6 +20,7 @@ import { dictionaryFor, emailDateLocale, emailLocale, localizeEmail, same } from
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
+import { deliverOnce, deliveryReport, releaseExpiredEmailClaims } from "./email-claims.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { parseJson } from "./text.js";
 import { configuredEngines } from "./ai-answer-engines.js";
@@ -41,12 +43,14 @@ import {
   winBackDiscountPercent
 } from "./retention.js";
 import { dataAllowanceForOwner } from "./spend-budget.js";
+import { reconciledUnpaidCondition } from "./payment-reconcile.js";
 import { REPORT_RETENTION_DAYS } from "./report-data.js";
 import { spendMonth } from "../../shared/spend-budget.js";
 import { teamDueMessage } from "./team-emails.js";
 import { canSeeHost, dueState, utcDay, zonedDay } from "../../shared/team-access.js";
 import { workspaceSettingsFor } from "./workspace-settings.js";
 import { bulkEmailRoom } from "./email-guard.js";
+import { MONEY_KEPT_SQL } from "./paid-features.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -806,7 +810,7 @@ function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], uns
       label: "Open my report"
     },
     why: "You get this every Monday while your plan is active.",
-    stopLabel: "Turn off audit emails to stop these",
+    stopLabel: "Stop tips and offers like this",
     unsubscribeUrl
   });
   return {
@@ -833,9 +837,9 @@ async function dueWeeklyTasks(env, now) {
        SELECT x.id FROM audit_reports x WHERE x.owner_email = o.owner_email
          AND (x.expires_at IS NULL OR x.expires_at > ?) AND x.served_error IS NULL ORDER BY x.created_at DESC LIMIT 1
      )
-     WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = o.owner_email
+     WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = o.owner_email
          AND l.kind LIKE 'weekly-tasks:%' AND l.sent_at >= ?)
-       AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = o.owner_email AND p.audit_emails = 'off')
+       AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = o.owner_email AND p.marketing_emails = 'off')
      ORDER BY o.owner_email LIMIT 1000`
   )
     .bind(
@@ -913,9 +917,9 @@ async function dueDataAllowanceAlerts(env, now) {
   const month = spendMonth(now.getTime());
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT v.owner_email FROM vendor_spend v WHERE v.month = ? AND v.owner_email != '*'
-      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email AND l.kind = ?)
+      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = v.owner_email AND l.kind = ?)
       GROUP BY v.owner_email HAVING SUM(v.usd) > 0
-      ORDER BY EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email AND l.kind = ?),
+      ORDER BY EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = v.owner_email AND l.kind = ?),
         SUM(v.usd) DESC, v.owner_email LIMIT 200`
   )
     .bind(month, `data-allowance-100:${month}`, `data-allowance-80:${month}`)
@@ -929,6 +933,23 @@ async function dueDataAllowanceAlerts(env, now) {
   return due;
 }
 
+/** @description The footer link on billing, account and other transactional emails. They can't be unsubscribed from, so they carry no List-Unsubscribe header, only a way to manage the optional emails.
+ * @param {{ subject: string, html: string, text: string }} message
+ * @param {string} manageUrl
+ * @param {(text: string) => string} t
+ */
+function withManageLink(message, manageUrl, t) {
+  const label = t("Manage email preferences");
+  return {
+    ...message,
+    html: `${message.html}${emailText(emailLink(manageUrl, label, { quiet: true }), { size: 14, tone: "muted", html: true })}`,
+    text: `${message.text}\n${label}: ${manageUrl}`
+  };
+}
+
+/** @description Sends one lifecycle email at most once per owner and kind: claim, send, then confirm (see `deliverOnce`). Marketing emails wait for the owner's local send hour, follow the marketing switch and carry a one-click List-Unsubscribe that turns off marketing only. The daily due-fixes email follows its own switch. Everything else is transactional (billing notices, welcome, account and support emails): never unsubscribable, with a link to manage preferences instead.
+ * @returns {Promise<{ status: import("./email-claims.js").DeliveryStatus | "waiting", error?: string }>}
+ */
 async function claimAndSend(
   env,
   {
@@ -943,48 +964,55 @@ async function claimAndSend(
     dictionaries = new Map()
   }
 ) {
-  if (!isNudgeableEmail(ownerEmail)) return false;
-  if (marketing && settings.timeZone && !isLocalSendHour(now, settings.timeZone)) return false;
-  const claim = await env.WAITLIST_DB.prepare(
-    `INSERT OR IGNORE INTO lifecycle_emails (owner_email, kind, sent_at) VALUES (?, ?, ?)`
-  )
-    .bind(ownerEmail, kind, now.toISOString())
-    .run();
-  if (!claim.meta.changes) return false;
-  try {
-    const preferences = await emailPreferencesFor(env, ownerEmail);
-    if (!preferences) return false;
-    if (marketing && !preferences.auditEmails) return false;
-    if (teamDue && !preferences.teamDueEmails) return false;
-    const unsubscribeUrl = marketing
-      ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`
-      : teamDue
-        ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}/team-due`
-        : "";
-    const language = settings.language || "en";
-    const dictionary = await dictionaryFor(env, language, dictionaries);
-    const message = await localizeEmail((t) => build(unsubscribeUrl, t), dictionary, language, settings.locale);
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    return true;
-  } catch (error) {
-    console.error(`Lifecycle email ${kind} failed`, error);
-    return false;
-  }
+  if (!isNudgeableEmail(ownerEmail)) return { status: "waiting" };
+  if (marketing && settings.timeZone && !isLocalSendHour(now, settings.timeZone)) return { status: "waiting" };
+  return deliverOnce(env.WAITLIST_DB, {
+    ownerEmail,
+    kind,
+    now,
+    send: async () => {
+      const preferences = await emailPreferencesFor(env, ownerEmail);
+      if (!preferences) return { skipped: "no-address" };
+      if (marketing && !preferences.marketingEmails) return { skipped: "unsubscribed" };
+      if (teamDue && !preferences.teamDueEmails) return { skipped: "unsubscribed" };
+      const unsubscribeUrl = marketing
+        ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}/marketing`
+        : teamDue
+          ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}/team-due`
+          : "";
+      const manageUrl = unsubscribeUrl ? "" : `${appOrigin}/beta/settings/notifications`;
+      const language = settings.language || "en";
+      const dictionary = await dictionaryFor(env, language, dictionaries);
+      const message = await localizeEmail(
+        async (t) => {
+          const built = await build(unsubscribeUrl, t);
+          return manageUrl ? withManageLink(built, manageUrl, t) : built;
+        },
+        dictionary,
+        language,
+        settings.locale
+      );
+      await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+    }
+  });
 }
 
 async function dueFixPackReminders(env, now) {
+  const checked = reconciledUnpaidCondition("f", now.getTime());
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, f.report_id, f.target_host FROM fix_requests f " +
       "WHERE f.is_test = 0 AND f.status = 'checkout_created' AND f.paid_at IS NULL " +
       "AND f.checkout_created_at <= ? AND f.checkout_created_at >= ? " +
       "AND NOT EXISTS (SELECT 1 FROM fix_requests p WHERE p.report_id = f.report_id AND p.paid_at IS NOT NULL) " +
-      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = f.owner_email " +
+      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = f.owner_email " +
       "AND l.kind = 'checkout-reminder:fix:' || f.report_id) " +
+      `AND ${checked.sql} ` +
       "ORDER BY f.checkout_created_at LIMIT 25"
   )
     .bind(
       new Date(now.getTime() - REMIND_AFTER_HOURS * HOUR).toISOString(),
-      new Date(now.getTime() - REMIND_WITHIN_HOURS * HOUR).toISOString()
+      new Date(now.getTime() - REMIND_WITHIN_HOURS * HOUR).toISOString(),
+      ...checked.values
     )
     .all();
   return results;
@@ -1004,7 +1032,7 @@ async function duePlanReminders(env, now) {
      WHERE s.checkout_created_at <= ? AND s.checkout_created_at >= ?
        AND NOT EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = s.owner_email
          AND e.offer_key = s.offer_key AND e.status = 'active' AND e.revoked_at IS NULL)
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = s.owner_email
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = s.owner_email
          AND l.kind = 'checkout-reminder:' || s.offer_key)
      ORDER BY s.checkout_created_at LIMIT 25`
   )
@@ -1018,7 +1046,7 @@ async function dueWelcomes(env, now) {
     `SELECT owner_email, offer_key FROM offer_entitlements
      WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
        AND provider IN ('dodo', 'shopify') AND created_at >= ?
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = offer_entitlements.owner_email
          AND l.kind = 'welcome:' || offer_entitlements.offer_key)
      ORDER BY created_at LIMIT 25`
   )
@@ -1038,7 +1066,7 @@ async function dueSubscriptionEndings(env, now) {
      WHERE ((event = 'subscription_inactive' AND (from_status = 'active' OR (from_status IN ('on_hold', 'frozen')
          AND to_status IN ('cancelled', 'expired')))) OR event = 'subscription_unchanged')
        AND offer_key IN (?, ?) AND created_at >= ?
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = offer_entitlement_events.owner_email
          AND l.kind IN ('payment-failed:' || offer_entitlement_events.id, 'cancelled:' || offer_entitlement_events.id,
            'paused:' || offer_entitlement_events.id))
      ORDER BY created_at LIMIT 50`
@@ -1050,7 +1078,7 @@ async function dueSubscriptionEndings(env, now) {
     const state = lifecycleEventKind(row);
     if (state === "past_due") {
       const recent = await env.WAITLIST_DB.prepare(
-        `SELECT 1 AS sent FROM lifecycle_emails WHERE owner_email = ? AND kind LIKE 'payment-failed:%' AND sent_at >= ? LIMIT 1`
+        `SELECT 1 AS sent FROM lifecycle_emails_held WHERE owner_email = ? AND kind LIKE 'payment-failed:%' AND sent_at >= ? LIMIT 1`
       )
         .bind(row.owner_email, new Date(now.getTime() - 10 * 24 * HOUR).toISOString())
         .first();
@@ -1115,7 +1143,7 @@ async function dueRecoveries(env, now) {
     `SELECT id, owner_email, offer_key, from_status, created_at, ${CHARGE_COLUMNS} FROM offer_entitlement_events
       WHERE event = 'subscription_active' AND from_status IN ('on_hold', 'failed', 'paused')
         AND offer_key IN (?, ?) AND created_at >= ?
-        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = offer_entitlement_events.owner_email
           AND l.kind = 'recovered:' || offer_entitlement_events.id)
       ORDER BY created_at LIMIT 25`
   )
@@ -1128,7 +1156,7 @@ async function duePauseEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, resume_at FROM retention_actions
       WHERE offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL AND resume_at > ? AND resume_at <= ?
-        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = retention_actions.owner_email
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = retention_actions.owner_email
           AND l.kind = 'pause-ending:' || retention_actions.id)
       ORDER BY resume_at LIMIT 25`
   )
@@ -1141,7 +1169,7 @@ async function dueTrialEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, product_id, subscription_id, trial_ends_at, provider FROM offer_entitlements
       WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND trial_ends_at > ?
-        AND trial_ends_at <= ? AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email =
+        AND trial_ends_at <= ? AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email =
           offer_entitlements.owner_email AND (l.kind = 'trial-ending:' || offer_entitlements.id OR l.kind IN (SELECT
           'trial-ending:' || o.id FROM offer_entitlements o WHERE o.subscription_id = offer_entitlements.subscription_id)))
       ORDER BY trial_ends_at LIMIT 25`
@@ -1180,7 +1208,7 @@ async function dueApiKeyExpiries(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, label, expires_at FROM api_tokens
       WHERE status = 'active' AND revoked_at IS NULL AND expires_at > ? AND expires_at <= ?
-        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = api_tokens.owner_email
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = api_tokens.owner_email
           AND l.kind = 'api-key-expiring:' || api_tokens.id)
       ORDER BY expires_at LIMIT 50`
   )
@@ -1197,7 +1225,7 @@ async function dueRenewalNotices(env, now) {
        FROM offer_entitlements
       WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND provider = 'dodo'
         AND subscription_id IS NOT NULL AND subscription_id != ''
-        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = offer_entitlements.owner_email
           AND l.kind LIKE 'renewal-notice:' || offer_entitlements.id || ':%' AND l.sent_at >= ?)
         AND (current_period_end IS NULL OR current_period_end = '' OR current_period_end <= ?)
       ORDER BY current_period_end IS NULL OR current_period_end = '', current_period_end, created_at LIMIT 500`
@@ -1216,7 +1244,7 @@ async function dueRenewalNotices(env, now) {
     if (!key) continue;
     const kind = `renewal-notice:${row.id}:${key}`;
     const sent = await env.WAITLIST_DB.prepare(
-      "SELECT 1 AS sent FROM lifecycle_emails WHERE owner_email = ? AND kind = ?"
+      "SELECT 1 AS sent FROM lifecycle_emails_held WHERE owner_email = ? AND kind = ?"
     )
       .bind(row.owner_email, kind)
       .first();
@@ -1250,9 +1278,9 @@ const ACTIVE_PLAN_SQL = (alias) =>
 async function dueProUpsells(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, MAX(f.target_host) AS target_host FROM fix_requests f " +
-      "WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND f.refunded_at IS NULL " +
+      `WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND ${MONEY_KEPT_SQL} ` +
       `AND NOT ${ACTIVE_PLAN_SQL("f")} ` +
-      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = f.owner_email AND l.kind = 'pro-upsell') " +
+      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = f.owner_email AND l.kind = 'pro-upsell') " +
       "GROUP BY f.owner_email ORDER BY MIN(f.delivered_at) LIMIT 25"
   )
     .bind(new Date(now.getTime() - 3 * 24 * HOUR).toISOString())
@@ -1265,7 +1293,7 @@ async function dueWinBacks(env, now) {
     `SELECT x.owner_email, x.event, x.to_status, x.detail_json FROM offer_entitlement_events x
      WHERE x.event = 'subscription_inactive' AND x.from_status = 'active'
        AND x.created_at <= ? AND x.created_at >= ? AND NOT ${ACTIVE_PLAN_SQL("x")}
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = x.owner_email AND l.kind = 'win-back')
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = x.owner_email AND l.kind = 'win-back')
      ORDER BY x.created_at LIMIT 50`
   )
     .bind(
@@ -1324,7 +1352,7 @@ async function dueInactiveNudges(env, now) {
      WHERE e.offer_key IN (?, ?) AND e.status = 'active' AND e.revoked_at IS NULL AND e.created_at <= ?
        AND NOT EXISTS (SELECT 1 FROM audit_reports r WHERE r.owner_email = e.owner_email AND r.created_at >= ?)
        AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE j.owner_email = e.owner_email AND j.created_at >= ?)
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = e.owner_email AND l.kind = ?)
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = e.owner_email AND l.kind = ?)
      GROUP BY e.owner_email ORDER BY e.owner_email LIMIT 25`
   )
     .bind(
@@ -1348,8 +1376,8 @@ async function dueLaunchAnnouncements(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT email AS owner_email FROM waitlist_leads w
      WHERE w.created_at < ?
-       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = w.email AND l.kind = 'launch-announcement')
-       AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = w.email AND p.audit_emails = 'off')
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = w.email AND l.kind = 'launch-announcement')
+       AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = w.email AND p.marketing_emails = 'off')
      ORDER BY w.created_at LIMIT ?`
   )
     .bind(`${launch}T00:00:00Z`, room)
@@ -1362,7 +1390,7 @@ async function dueSupportCsats(env, now) {
     `SELECT id, email, csat_token FROM support_messages
       WHERE status = 'closed' AND replied_at IS NOT NULL AND csat_token IS NOT NULL AND csat_answer IS NULL
         AND closed_at >= ?
-        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = support_messages.email
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = support_messages.email
           AND l.kind = 'support-csat:' || support_messages.id)
       ORDER BY closed_at LIMIT 50`
   )
@@ -1376,7 +1404,7 @@ async function dueRoadmapShipped(env, now) {
     `SELECT v.owner_email, i.id, i.title, i.changelog_date FROM roadmap_votes v
       JOIN roadmap_items i ON i.id = v.item_id
       WHERE i.status = 'shipped' AND i.shipped_at >= ?
-        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = v.owner_email
           AND l.kind = 'roadmap-shipped:' || i.id)
       ORDER BY i.shipped_at, v.owner_email LIMIT 200`
   )
@@ -1393,7 +1421,7 @@ async function dueTeamFixes(env, now) {
       c.owner_email AND m.member_email = c.assignee_email AND m.status = 'active' AND (m.revoked_at IS NULL OR
       m.revoked_at = '') LEFT JOIN audit_reports r ON r.id = c.report_id WHERE c.due_on IS NOT NULL AND c.due_on <> ''
       AND c.due_on <= ? AND c.due_on >= ? AND c.status NOT IN ('fixed', 'ignored')
-      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = c.assignee_email AND l.kind = ?)
+      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = c.assignee_email AND l.kind = ?)
       ORDER BY c.assignee_email, c.due_on LIMIT 1000`
   )
     .bind(utcDay(now, 2), utcDay(now, -30), `team-due:${utcDay(now)}`)
@@ -1419,8 +1447,9 @@ async function dueTeamFixes(env, now) {
   return [...byMember].map(([memberEmail, groups]) => ({ memberEmail, ...groups })).slice(0, 200);
 }
 
-/** @description Runs every lifecycle email selector and sends what is due. `processed` counts the selectors run and
- * `failed` the ones that threw, so the scheduler's heartbeat sees a selector that keeps failing.
+/** @description Runs every lifecycle email selector and sends what is due. Every selector and email is tried; if any
+ * selector threw or any email failed or was put back for retry, it then throws so the scheduler's heartbeat records the
+ * failure. `processed` counts the selectors run.
  * @param {Record<string, any>} env
  * @param {{ now?: Date, appOrigin?: string }} [options]
  * @returns {Promise<{ sent: string[], processed: number, failed: number }>}
@@ -1663,24 +1692,31 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
       }))
   ];
   const dictionaries = new Map();
-  let failed = 0;
-  for (const job of jobs) {
+  const report = deliveryReport("Lifecycle emails");
+  await releaseExpiredEmailClaims(env.WAITLIST_DB, now);
+  for (const [index, job] of jobs.entries()) {
+    let emails;
     try {
-      const emails = await job();
-      const settings = await workspaceSettingsFor(
-        env,
-        emails.map((email) => email.ownerEmail)
-      );
-      for (const email of emails) {
-        const options = { ...email, now, appOrigin, settings: settings.get(email.ownerEmail), dictionaries };
-        if (await claimAndSend(env, options)) sent.push(`${email.kind} ${email.ownerEmail}`);
-      }
+      emails = await job();
     } catch (error) {
-      failed += 1;
-      console.error("Lifecycle emails failed", error);
+      report.jobFailed(`job ${index + 1}`, error);
+      continue;
+    }
+    const settings = await workspaceSettingsFor(
+      env,
+      emails.map((email) => email.ownerEmail)
+    );
+    for (const email of emails) {
+      const options = { ...email, now, appOrigin, settings: settings.get(email.ownerEmail), dictionaries };
+      try {
+        report.record(`${email.kind} ${email.ownerEmail}`, await claimAndSend(env, options));
+      } catch (error) {
+        report.jobFailed(email.kind, error);
+      }
     }
   }
-  return { sent, processed: jobs.length, failed };
+  report.throwIfFailed();
+  return { sent: report.sent, processed: jobs.length, failed: 0 };
 }
 
 export {

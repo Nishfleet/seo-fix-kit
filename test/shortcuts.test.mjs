@@ -102,3 +102,26 @@ test("the jump menu matches every word, puts label prefixes first and caps the l
     for (const item of filterJumpItems(items, query)) assert.ok(items.includes(item));
   }
 });
+
+test("each g shortcut is the first letter of where it goes, a report tab one of its words, and Settings g then comma", () => {
+  const go = (key) => resolveShortcut({ key, pending: "g" });
+  for (const [key, target] of Object.entries(GO_TARGETS)) {
+    if (target.label === "Settings") continue;
+    const words = target.label.toLowerCase().split(/\s+/);
+    if (target.path) assert.equal(key, words[0][0], `${target.label} is G ${key.toUpperCase()}`);
+    else
+      assert.ok(
+        words.some((word) => word[0] === key),
+        `the ${target.label} tab is G and a letter it starts`
+      );
+  }
+  assert.equal(go("r").path, "/beta/reports");
+  assert.equal(go("d").path, "/beta/developers");
+  assert.equal(go("s").path, "/beta/sites");
+  assert.equal(go(",").path, "/beta/settings");
+  assert.equal(go("a").path, "/beta/ai-visibility");
+  assert.equal(go("f").tab, "problems");
+  assert.equal(go("b").tab, "repair");
+  assert.equal(go("p").tab, "pages");
+  for (const old of ["l", "v", "e"]) assert.deepEqual(go(old), { type: "cancel" }, `G ${old} is retired`);
+});

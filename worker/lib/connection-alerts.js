@@ -65,6 +65,14 @@ export const BROKEN_SERVICES = {
     reconnect: "Connect GitLab again",
     path: "/beta/reports"
   },
+  analytics: {
+    service: "Your analytics tool",
+    feeds: "visits and conversions",
+    lead: "Your analytics tool turned away the saved key.",
+    impact: "Until you paste a new key, audits for this site go without its visits and conversions.",
+    reconnect: "Paste a new key",
+    path: "/beta/sites"
+  },
   cms: {
     service: "CMS",
     feeds: "one-click CMS fixes",
