@@ -675,7 +675,7 @@
 
 /* Round 6. A long host: the title breaks only between its dot-separated parts (each part is one unit, and only a part
    wider than the screen wraps inside itself), and on desktop "Run an audit" stays on the title row. */
-:root[data-look="new"] .nl-site-host > span {
+:root[data-look="new"] .nl-site-host > [aria-hidden="true"] > span {
   display: inline-block;
   max-width: 100%;
 }

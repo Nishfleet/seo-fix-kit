@@ -1,7 +1,7 @@
 import { listPageOwner } from "../../shared/list-page-owner.js";
 import { logServerError } from "./server-errors.js";
 import robotsParser from "robots-parser";
-import { listPageMentions, pageText } from "../../shared/ai-visibility-depth.js";
+import { listPageMentions, pageText, priceAmounts } from "../../shared/ai-visibility-depth.js";
 import { extractLinks, salePageLinks, sellsPostsSignals } from "../../shared/backlink-audit.js";
 import {
   CITED_SOURCE_LIMITS,
@@ -72,6 +72,7 @@ export async function checkListPages(
 ) {
   if (!pages?.length || !fetcher) return pages || [];
   const names = [plan.brand?.name, ...(plan.brand?.aliases || []), plan.brand?.host].filter(Boolean);
+  const currentPrices = priceAmounts(plan.facts || "");
   const memo = new Map();
   return runBounded(pages, 4, async (page) => {
     try {
@@ -82,7 +83,11 @@ export async function checkListPages(
         return { ...page, includesYou: null, rivals: [] };
       }
       const html = await readCapped(response, LIST_BYTES);
-      return { ...page, ...listPageMentions(html, names, plan.competitors || []), ...listPageOwner(html, page.url) };
+      return {
+        ...page,
+        ...listPageMentions(html, names, plan.competitors || [], { currentPrices }),
+        ...listPageOwner(html, page.url)
+      };
     } catch {
       return { ...page, includesYou: null, rivals: [] };
     }
