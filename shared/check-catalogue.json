@@ -4165,6 +4165,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Clothing products leave out size, colour or who they're for",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
     "title": "Ecommerce pages lack BreadcrumbList schema",
     "severity": "notice",
     "area": "stores",
