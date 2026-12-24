@@ -39,7 +39,7 @@ const TOOLS_STYLE = `
       .tool-textarea.is-prose { font-family: inherit; font-size: 16px; max-height: 32em; }
       @media (pointer: coarse) { .tool-textarea { font-size: 16px; } }
       .tool-textarea.is-lines { overflow-x: auto; overflow-wrap: normal; white-space: pre; }
-      :root:not(.js) .tool-panel-head .actions { display: none; }
+      :root:not(.js) :is(.tool-panel-head .actions, .tool-code-actions, [data-reset-checklist]) { display: none; }
       .tool-help { color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }

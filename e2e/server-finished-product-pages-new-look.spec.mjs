@@ -16,7 +16,7 @@ const PAGES = [
   { path: "/accessibility", shows: "h1", count: ["main.nl-prose", 1] },
   { path: "/press", shows: ".brand-previews img", count: [".brand-previews li", 6] },
   { path: "/ai-prompts", shows: ".prompt-list .prompt-copy" },
-  { path: "/roadmap", shows: ".roadmap-column .roadmap-item", hidden: ".roadmap-item[hidden]" },
+  { path: "/roadmap", shows: ".roadmap-column .roadmap-item", hidden: ".roadmap-item[data-fold]" },
   { path: "/blog/soft-404-errors", shows: ".post-end .post-back a" },
   { path: "/templates/technical-seo-checklist", shows: ".csv-table th", hidden: "pre.growth-preview" },
   { path: "/issues/llms-txt", shows: ".hero .hero-crumb a" },

@@ -147,7 +147,9 @@ export function roadmapHtml(origin, items, { signedIn = false, newLook = false }
     const folded = newLook && entries.length > SHOWN_PER_COLUMN;
     const itemMarkup = (item, index) => {
       const html = itemHtml(origin, item, signedIn);
-      return folded && index >= SHOWN_PER_COLUMN ? html.replace(/^<li class="roadmap-item"[^>]*/, "$& hidden") : html;
+      return folded && index >= SHOWN_PER_COLUMN
+        ? html.replace(/^<li class="roadmap-item"[^>]*/, "$& data-fold")
+        : html;
     };
     return `
         <section class="roadmap-column" aria-labelledby="roadmap-${column.status}">

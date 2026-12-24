@@ -201,9 +201,9 @@
   const roundFour = () => {
     for (const more of document.querySelectorAll("main .roadmap-column .roadmap-more")) {
       const items = [...more.closest(".roadmap-column").querySelectorAll(".roadmap-item")];
-      const first = items.find((item) => item.hidden);
+      const first = items.find((item) => item.hasAttribute("data-fold"));
       more.addEventListener("click", () => {
-        for (const item of items) item.hidden = false;
+        for (const item of items) item.removeAttribute("data-fold");
         more.remove();
         first?.querySelector("a")?.focus();
       });
