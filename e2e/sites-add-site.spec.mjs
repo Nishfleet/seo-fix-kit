@@ -14,7 +14,7 @@ for (const look of ["new", "old"]) {
     await page.getByLabel("Domain").fill(host);
     await page.getByRole("button", { name: "Add site", exact: true }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/beta/sites/${host.replace(/\./g, "\\.")}$`));
+    await expect(page).toHaveURL((url) => url.pathname === `/beta/sites/${host}`);
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toHaveText(host);
     await expect(heading).toBeFocused();
