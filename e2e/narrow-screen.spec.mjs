@@ -61,6 +61,14 @@ for (const path of ROOT_PUBLIC_PATHS) {
   });
 }
 
+test("/docs/api fits a 320px screen in the new look, request language tabs included", async ({ page }) => {
+  const response = await page.goto("/docs/api?look=new");
+  expect(response.status()).toBe(200);
+  await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+  await expect(page.locator("#createAudit").getByRole("tablist", { includeHidden: true })).toBeAttached();
+  await expectFitsOnScreen(page);
+});
+
 test("every signed-in section and a report fit a 320px screen", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "narrow");
   await signIn(page, request, email);

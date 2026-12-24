@@ -24,10 +24,12 @@ test.describe("API reference on a wide screen in the new look", () => {
     const navHeight = await nav.evaluate((node) => node.scrollHeight);
     await page.evaluate(async () => {
       const frame = () => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)));
-      const height = document.documentElement.scrollHeight;
-      for (let y = 0; y <= height; y += 700) {
-        window.scrollTo(0, y);
-        await frame();
+      for (const section of document.querySelectorAll("main section[id^='tag-']")) {
+        const top = section.getBoundingClientRect().top + window.scrollY;
+        for (const y of [top - 200, top + 100, top + section.offsetHeight / 2]) {
+          window.scrollTo(0, y);
+          await frame();
+        }
       }
       window.scrollTo(0, document.documentElement.scrollHeight);
       await frame();
