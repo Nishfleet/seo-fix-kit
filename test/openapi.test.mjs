@@ -14,10 +14,12 @@ const ctx = { waitUntil() {}, passThroughOnException() {} };
 const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: createTestD1() }, ctx);
 const WORKER_ONLY = SOCIAL_LEADS_ENABLED ? /\/batches\// : /\/batches\/|\/social-leads/;
 
-async function workerRoutes() {
-  const source = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
-  return [...source.matchAll(/app\.(get|post|put|patch|delete)\(\s*"(\/v1\/[^"]+)"/g)]
-    .map(([, method, path]) => `${method} ${path.replace(/:(\w+)/g, "{}")}`)
+const API_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
+
+function workerRoutes() {
+  return app.routes
+    .filter((entry) => API_METHODS.has(entry.method) && entry.path.startsWith("/v1/"))
+    .map((entry) => `${entry.method.toLowerCase()} ${entry.path.replace(/:(\w+)/g, "{}")}`)
     .filter((route) => !WORKER_ONLY.test(route));
 }
 
@@ -25,7 +27,7 @@ test("the OpenAPI spec documents every public /v1 route and nothing else", async
   const documented = sdkOperations(OPENAPI).map(
     (operation) => `${operation.method.toLowerCase()} ${operation.path.replace(/\{\w+\}/g, "{}")}`
   );
-  assert.deepEqual([...documented].sort(), [...new Set(await workerRoutes())].sort());
+  assert.deepEqual([...documented].sort(), [...new Set(workerRoutes())].sort());
   const ids = documented.map((_, index) => sdkOperations(OPENAPI)[index].id);
   assert.equal(new Set(ids).size, ids.length, "operationIds are unique");
   assert.equal(OPENAPI.info.version, VERSION);
