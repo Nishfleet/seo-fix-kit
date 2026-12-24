@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerDeveloperApi } from "./routers/developer-api.js";
 import { register as registerDeveloperApiRead } from "./routers/developer-api-read.js";
 import { register as registerReportsCore } from "./routers/reports-core.js";
 import { register as registerReportsAi } from "./routers/reports-ai.js";
@@ -91,12 +92,6 @@ const load_audits = () => import("./routes/audits.js");
 const processAuditJob = lazy(load_audits, "processAuditJob");
 const renderedFixture = lazy(load_audits, "renderedFixture");
 const load_large_crawls = () => import("./routes/large-crawls.js");
-const apiClaimLargeRenderedCrawlBatch = lazy(load_large_crawls, "apiClaimLargeRenderedCrawlBatch");
-const apiCreateLargeRenderedCrawl = lazy(load_large_crawls, "apiCreateLargeRenderedCrawl");
-const apiMarkLargeRenderedCrawlReadyToMerge = lazy(load_large_crawls, "apiMarkLargeRenderedCrawlReadyToMerge");
-const apiProcessLargeRenderedCrawlBatch = lazy(load_large_crawls, "apiProcessLargeRenderedCrawlBatch");
-const apiRetryLargeRenderedCrawl = lazy(load_large_crawls, "apiRetryLargeRenderedCrawl");
-const apiSaveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "apiSaveLargeRenderedCrawlBatchProof");
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
 const load_autopilot = () => import("./routes/autopilot.js");
@@ -106,22 +101,6 @@ const finishShopifyInstall = lazy(load_shopify_app, "finishShopifyInstall");
 const launchShopifyApp = lazy(load_shopify_app, "launchShopifyApp");
 const load_live_tools = () => import("./routes/live-tools.js");
 const runLiveTool = lazy(load_live_tools, "runLiveTool");
-const load_competitor_playbook = () => import("./routes/competitor-playbook.js");
-const apiUploadCompetitorPlaybook = lazy(load_competitor_playbook, "apiUploadCompetitorPlaybook");
-const load_content_score = () => import("./routes/content-score.js");
-const apiCreateContentBrief = lazy(load_content_score, "apiCreateContentBrief");
-const apiDraftCheck = lazy(load_content_score, "apiDraftCheck");
-const apiCustomiseContentBrief = lazy(load_content_score, "apiCustomiseContentBrief");
-const apiScoreContentDraft = lazy(load_content_score, "apiScoreContentDraft");
-const apiSaveContentDraft = lazy(load_content_score, "apiSaveContentDraft");
-const load_post_stack = () => import("./routes/post-stack.js");
-const apiPostStacks = lazy(load_post_stack, "apiPostStacks");
-const load_rank_devices = () => import("./routes/rank-devices.js");
-const apiRankDevices = lazy(load_rank_devices, "apiRankDevices");
-const load_rank_keywords = () => import("./routes/rank-keywords.js");
-const apiRankKeywords = lazy(load_rank_keywords, "apiRankKeywords");
-const load_rank_import = () => import("./routes/rank-import.js");
-const apiRankImport = lazy(load_rank_import, "apiRankImport");
 const load_fan_out = () => import("./routes/fan-out.js");
 const runReportFanOut = lazy(load_fan_out, "runReportFanOut");
 const load_report_translation = () => import("./routes/report-translation.js");
@@ -162,8 +141,7 @@ const emailPreferences = {
   showClientUnsubscribe: lazy(load_email_preferences, "showClientUnsubscribe"),
   confirmClientUnsubscribe: lazy(load_email_preferences, "confirmClientUnsubscribe"),
   showReviewUnsubscribe: lazy(load_email_preferences, "showReviewUnsubscribe"),
-  confirmReviewUnsubscribe: lazy(load_email_preferences, "confirmReviewUnsubscribe"),
-  apiUpdateLinkAlerts: lazy(load_email_preferences, "apiUpdateLinkAlerts")
+  confirmReviewUnsubscribe: lazy(load_email_preferences, "confirmReviewUnsubscribe")
 };
 const load_email_change = () => import("./routes/email-change.js");
 const emailChange = {
@@ -192,11 +170,6 @@ const cmsConnectMore = {
   startWixConnection: lazy(load_cms_connect_more, "startWixConnection"),
   finishWixConnection: lazy(load_cms_connect_more, "finishWixConnection"),
   connectWithToken: lazy(load_cms_connect_more, "connectWithToken")
-};
-const load_redirects = () => import("./routes/redirects.js");
-const redirectRoutes = {
-  apiPreviewRedirect: lazy(load_redirects, "apiPreviewRedirect"),
-  apiSetRedirect: lazy(load_redirects, "apiSetRedirect")
 };
 const load_cms_fixes = () => import("./routes/cms-fixes.js");
 const cmsFixes = {
@@ -238,26 +211,6 @@ const load_agency = () => import("./routes/agency.js");
 const agency = {
   processProspect: lazy(load_agency, "processProspect")
 };
-const load_agency_api = () => import("./routes/agency-api.js");
-const agencyApi = {
-  apiUpdateClient: lazy(load_agency_api, "apiUpdateClient"),
-  apiAddClientLog: lazy(load_agency_api, "apiAddClientLog"),
-  apiSetClientReport: lazy(load_agency_api, "apiSetClientReport"),
-  apiAddPortalUser: lazy(load_agency_api, "apiAddPortalUser"),
-  apiRemovePortalUser: lazy(load_agency_api, "apiRemovePortalUser"),
-  apiCreateIntakeLink: lazy(load_agency_api, "apiCreateIntakeLink"),
-  apiRevokeProposal: lazy(load_agency_api, "apiRevokeProposal"),
-  apiRevokeShare: lazy(load_agency_api, "apiRevokeShare"),
-  apiStartProspects: lazy(load_agency_api, "apiStartProspects"),
-  apiFindLeads: lazy(load_agency_api, "apiFindLeads"),
-  apiCreateProposal: lazy(load_agency_api, "apiCreateProposal"),
-  apiCreateShare: lazy(load_agency_api, "apiCreateShare"),
-  apiDraftClientSummary: lazy(load_agency_api, "apiDraftClientSummary"),
-  apiEditClientSummary: lazy(load_agency_api, "apiEditClientSummary"),
-  apiSendToClients: lazy(load_agency_api, "apiSendToClients")
-};
-const load_social_leads = () => import("./routes/social-leads.js");
-const socialLeads = lazy(load_social_leads, "socialLeads");
 const load_tours = () => import("./routes/tours.js");
 const tours = { listTours: lazy(load_tours, "listTours"), markTourSeen: lazy(load_tours, "markTourSeen") };
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
@@ -270,19 +223,6 @@ const extensionApi = {
   getExtensionPage: lazy(load_extension, "getExtensionPage"),
   reviewExtensionFix: lazy(load_extension, "reviewExtensionFix"),
   recheckExtensionPage: lazy(load_extension, "recheckExtensionPage")
-};
-const load_search_console_api = () => import("./routes/search-console-api.js");
-const searchConsoleApi = {
-  apiGscQuery: lazy(load_search_console_api, "apiGscQuery"),
-  apiGscInspect: lazy(load_search_console_api, "apiGscInspect"),
-  apiGscSubmitSitemap: lazy(load_search_console_api, "apiGscSubmitSitemap")
-};
-const load_bing_api = () => import("./routes/bing-api.js");
-const bingApi = {
-  apiBingUrlInfo: lazy(load_bing_api, "apiBingUrlInfo"),
-  apiBingSubmitUrls: lazy(load_bing_api, "apiBingSubmitUrls"),
-  apiBingSubmitSitemap: lazy(load_bing_api, "apiBingSubmitSitemap"),
-  apiBingAiCitations: lazy(load_bing_api, "apiBingAiCitations")
 };
 const load_passkeys = () => import("./routes/passkeys.js");
 const passkeys = {
@@ -326,30 +266,8 @@ const realVisitors = {
   rumPreflight: lazy(load_real_visitors, "rumPreflight"),
   rumScript: lazy(load_real_visitors, "rumScript")
 };
-const load_ai_search_performance = () => import("./routes/ai-search-performance.js");
-const aiSearchPerformance = {
-  apiPostAiSearchPerformance: lazy(load_ai_search_performance, "apiPostAiSearchPerformance"),
-  apiDeleteAiSearchPerformance: lazy(load_ai_search_performance, "apiDeleteAiSearchPerformance")
-};
 const load_page_search = () => import("./routes/page-search.js");
 const pageSearch = { searchPages: lazy(load_page_search, "searchPages") };
-const load_site_notes = () => import("./routes/site-notes.js");
-const siteNotes = {
-  apiPostSiteNote: lazy(load_site_notes, "apiPostSiteNote"),
-  apiRemoveSiteNote: lazy(load_site_notes, "apiRemoveSiteNote")
-};
-const load_site_segments = () => import("./routes/site-segments.js");
-const siteSegments = {
-  apiPutSiteSegments: lazy(load_site_segments, "apiPutSiteSegments")
-};
-const load_site_profile = () => import("./routes/site-profile.js");
-const siteProfile = {
-  apiPutSiteProfile: lazy(load_site_profile, "apiPutSiteProfile")
-};
-const load_site_settings = () => import("./routes/site-settings.js");
-const siteSettings = {
-  apiUpdateSiteSettings: lazy(load_site_settings, "apiUpdateSiteSettings")
-};
 const load_integrations = () => import("./routes/integrations.js");
 const integrations = {
   serveReportFeed: lazy(load_integrations, "serveReportFeed")
@@ -362,123 +280,15 @@ const deployHooks = {
   deleteDeployHook: lazy(load_deploy_hooks, "deleteDeployHook"),
   receiveDeployHook: lazy(load_deploy_hooks, "receiveDeployHook")
 };
-const load_link_opportunities = () => import("./routes/link-opportunities.js");
-const linkOpportunities = {
-  apiSaveOutreach: lazy(load_link_opportunities, "apiSaveOutreach")
-};
-const load_do_not_contact = () => import("./routes/do-not-contact.js");
-const doNotContact = {
-  apiAddToDoNotContact: lazy(load_do_not_contact, "apiAddToDoNotContact"),
-  apiRemoveFromDoNotContact: lazy(load_do_not_contact, "apiRemoveFromDoNotContact")
-};
-const load_gbp_posts = () => import("./routes/gbp-posts.js");
-const gbpPosts = {
-  createReportGbpPost: lazy(load_gbp_posts, "createReportGbpPost"),
-  cancelReportGbpPost: lazy(load_gbp_posts, "cancelReportGbpPost")
-};
-const load_gbp_edits = () => import("./routes/gbp-edits.js");
-const gbpEdits = {
-  previewReportGbpEdit: lazy(load_gbp_edits, "previewReportGbpEdit"),
-  applyReportGbpEdit: lazy(load_gbp_edits, "applyReportGbpEdit"),
-  undoReportGbpEdit: lazy(load_gbp_edits, "undoReportGbpEdit")
-};
-const load_review_replies = () => import("./routes/review-replies.js");
-const reviewReplies = {
-  draftReportReviewReplies: lazy(load_review_replies, "draftReportReviewReplies"),
-  runReportReviewThemes: lazy(load_review_replies, "runReportReviewThemes"),
-  postReportReviewReply: lazy(load_review_replies, "postReportReviewReply"),
-  putReportReviewWatch: lazy(load_review_replies, "putReportReviewWatch"),
-  undoReportAutoReply: lazy(load_review_replies, "undoReportAutoReply")
-};
 const load_review_requests = () => import("./routes/review-requests.js");
-const load_local_baseline = () => import("./routes/local-baseline.js");
-const load_amazon_search = () => import("./routes/amazon-search.js");
-const amazonSearch = {
-  save: lazy(load_amazon_search, "saveAmazonSearch"),
-  check: lazy(load_amazon_search, "checkAmazonSearch")
-};
-const localBaseline = {
-  save: lazy(load_local_baseline, "saveLocalBaseline")
-};
 const reviewRequests = {
   saveSmsSender: lazy(load_review_requests, "saveSmsSender"),
   removeSmsSender: lazy(load_review_requests, "removeSmsSender"),
-  followReviewLink: lazy(load_review_requests, "followReviewLink"),
-  sendReportReviewRequests: lazy(load_review_requests, "sendReportReviewRequests"),
-  cancelReportReviewRequests: lazy(load_review_requests, "cancelReportReviewRequests")
-};
-const load_review_sources = () => import("./routes/review-sources.js");
-const reviewSources = {
-  putReportReviewSource: lazy(load_review_sources, "putReportReviewSource"),
-  replyReportSourceReview: lazy(load_review_sources, "replyReportSourceReview"),
-  deleteReportReviewSource: lazy(load_review_sources, "deleteReportReviewSource")
-};
-const load_serp_insights = () => import("./routes/serp-insights.js");
-const serpInsights = {
-  apiSaveSerpSettings: lazy(load_serp_insights, "apiSaveSerpSettings")
-};
-const load_rank_depth = () => import("./routes/rank-depth.js");
-const rankDepth = {
-  apiSaveRankDepth: lazy(load_rank_depth, "apiSaveRankDepth")
-};
-const load_research = () => import("./routes/research.js");
-const research = {
-  apiKeywordResearch: lazy(load_research, "apiKeywordResearch"),
-  apiBacklinkDepth: lazy(load_research, "apiBacklinkDepth"),
-  apiKeywordGap: lazy(load_research, "apiKeywordGap"),
-  apiFindCompetitors: lazy(load_research, "apiFindCompetitors"),
-  apiKeywordMetrics: lazy(load_research, "apiKeywordMetrics"),
-  apiSerpResults: lazy(load_research, "apiSerpResults"),
-  apiCompetitorAds: lazy(load_research, "apiCompetitorAds")
-};
-const load_ai_visibility = () => import("./routes/ai-visibility.js");
-const aiVisibility = {
-  createAiVisibilitySite: lazy(load_ai_visibility, "createAiVisibilitySite"),
-  trackAiFollowUp: lazy(load_ai_visibility, "trackAiFollowUp"),
-  getAiPromptVolumes: lazy(load_ai_visibility, "getAiPromptVolumes"),
-  lookupAiMentions: lazy(load_ai_visibility, "lookupAiMentions"),
-  updateAiVisibilitySite: lazy(load_ai_visibility, "updateAiVisibilitySite"),
-  runAiVisibilitySiteNow: lazy(load_ai_visibility, "runAiVisibilitySiteNow"),
-  deleteAiVisibilitySite: lazy(load_ai_visibility, "deleteAiVisibilitySite"),
-  exploreAiVisibility: lazy(load_ai_visibility, "exploreAiVisibility")
+  followReviewLink: lazy(load_review_requests, "followReviewLink")
 };
 const load_repair_agent = () => import("./routes/repair-agent.js");
 const repairAgent = {
   getRepairActionImplementationPack: lazy(load_repair_agent, "getRepairActionImplementationPack")
-};
-const load_developer_api = () => import("./routes/developer-api.js");
-const load_webhook_deliveries = () => import("./routes/webhook-deliveries.js");
-const webhookDeliveries = {
-  appListWebhookDeliveries: lazy(load_webhook_deliveries, "appListWebhookDeliveries"),
-  appRedeliverWebhookEvent: lazy(load_webhook_deliveries, "appRedeliverWebhookEvent"),
-  apiRedeliverWebhookEvent: lazy(load_webhook_deliveries, "apiRedeliverWebhookEvent"),
-  appSendWebhookTestEvent: lazy(load_webhook_deliveries, "appSendWebhookTestEvent"),
-  apiSendWebhookTestEvent: lazy(load_webhook_deliveries, "apiSendWebhookTestEvent")
-};
-const developerApi = {
-  getDeveloperApiSummary: lazy(load_developer_api, "getDeveloperApiSummary"),
-  createDeveloperApiToken: lazy(load_developer_api, "createDeveloperApiToken"),
-  updateDeveloperApiToken: lazy(load_developer_api, "updateDeveloperApiToken"),
-  revokeDeveloperApiToken: lazy(load_developer_api, "revokeDeveloperApiToken"),
-  createDeveloperWebhook: lazy(load_developer_api, "createDeveloperWebhook"),
-  updateDeveloperWebhook: lazy(load_developer_api, "updateDeveloperWebhook"),
-  revokeDeveloperWebhook: lazy(load_developer_api, "revokeDeveloperWebhook"),
-  rotateDeveloperWebhookSecret: lazy(load_developer_api, "rotateDeveloperWebhookSecret"),
-  apiPageCheck: lazy(load_developer_api, "apiPageCheck"),
-  apiCreateProject: lazy(load_developer_api, "apiCreateProject"),
-  apiCreateProjectsBulk: lazy(load_developer_api, "apiCreateProjectsBulk"),
-  apiCreateWebhook: lazy(load_developer_api, "apiCreateWebhook"),
-  apiUpdateWebhook: lazy(load_developer_api, "apiUpdateWebhook"),
-  apiRevokeWebhook: lazy(load_developer_api, "apiRevokeWebhook"),
-  apiCreateAudit: lazy(load_developer_api, "apiCreateAudit"),
-  apiDeleteAudit: lazy(load_developer_api, "apiDeleteAudit"),
-  apiWriteAdCopy: lazy(load_developer_api, "apiWriteAdCopy"),
-  apiAskAudit: lazy(load_developer_api, "apiAskAudit"),
-  apiApplyAdsChanges: lazy(load_developer_api, "apiApplyAdsChanges"),
-  apiPublishAdDraft: lazy(load_developer_api, "apiPublishAdDraft"),
-  apiSaveRepairQueue: lazy(load_developer_api, "apiSaveRepairQueue"),
-  apiCreateRepairAction: lazy(load_developer_api, "apiCreateRepairAction"),
-  apiUpdateRepairAction: lazy(load_developer_api, "apiUpdateRepairAction")
 };
 const load_shares = () => import("./routes/shares.js");
 const shares = {
@@ -750,22 +560,7 @@ app.post("/api/account/email-language", route(account.saveEmailLanguage));
 app.get("/api/account/search-term-sharing", route(account.getSearchTermSharing));
 app.post("/api/account/search-term-sharing", route(account.saveSearchTermSharing));
 app.get("/api/reports", route(account.listReports));
-app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
-app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
-app.patch("/api/developer/tokens/:id", route(developerApi.updateDeveloperApiToken));
-app.delete("/api/developer/tokens/:id", route(developerApi.revokeDeveloperApiToken));
-app.post("/api/developer/webhooks", route(developerApi.createDeveloperWebhook));
-app.patch("/api/developer/webhooks/:id", route(developerApi.updateDeveloperWebhook));
-app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebhook));
-app.post("/api/developer/webhooks/:id/rotate", (c) =>
-  developerApi.rotateDeveloperWebhookSecret(c.req.raw, c.env, c.req.param())
-);
-app.get("/api/developer/webhooks/:id/deliveries", paramRoute(webhookDeliveries.appListWebhookDeliveries));
-app.post(
-  "/api/developer/webhooks/:id/deliveries/:deliveryId/redeliver",
-  paramRoute(webhookDeliveries.appRedeliverWebhookEvent)
-);
-app.post("/api/developer/webhooks/:id/test", paramRoute(webhookDeliveries.appSendWebhookTestEvent));
+registerDeveloperApi(app);
 registerAgency(app);
 app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
@@ -790,14 +585,6 @@ app.post("/cancel-feedback/:eventId", route(feedback.saveCancelFeedback));
 
 registerAiVisibility(app);
 registerDeveloperApiRead(app);
-app.post("/v1/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
-app.patch("/v1/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
-app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
-app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
-app.delete("/v1/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
-app.post("/v1/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
-app.post("/v1/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
-app.post("/v1/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
 
 app.post("/api/public-check", route(runPublicCheck));
 app.post("/api/tools/live", route(runLiveTool));
@@ -922,72 +709,6 @@ app.get(
 );
 
 registerMcp(app);
-app.post("/v1/search-console/query", route(searchConsoleApi.apiGscQuery));
-app.post("/v1/search-console/inspect", route(searchConsoleApi.apiGscInspect));
-app.post("/v1/search-console/sitemaps", route(searchConsoleApi.apiGscSubmitSitemap));
-app.post("/v1/bing/url-info", route(bingApi.apiBingUrlInfo));
-app.post("/v1/bing/submit-urls", route(bingApi.apiBingSubmitUrls));
-app.post("/v1/bing/sitemaps", route(bingApi.apiBingSubmitSitemap));
-app.post("/v1/bing/ai-citations", route(bingApi.apiBingAiCitations));
-app.post("/v1/page-check", route(developerApi.apiPageCheck));
-app.post("/v1/content-briefs", route(apiCreateContentBrief));
-app.patch("/v1/content-briefs/:id", route(apiCustomiseContentBrief));
-app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
-app.post("/v1/content-briefs/:id/draft", route(apiSaveContentDraft));
-app.post("/v1/draft-check", route(apiDraftCheck));
-app.patch("/v1/link-alerts", route(emailPreferences.apiUpdateLinkAlerts));
-app.post("/v1/sites/:host/ai-search-performance", route(aiSearchPerformance.apiPostAiSearchPerformance));
-app.delete("/v1/sites/:host/ai-search-performance", route(aiSearchPerformance.apiDeleteAiSearchPerformance));
-app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
-app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));
-app.put("/v1/sites/:host/segments", route(siteSegments.apiPutSiteSegments));
-app.put("/v1/sites/:host/profile", route(siteProfile.apiPutSiteProfile));
-app.patch("/v1/sites/:host/settings", route(siteSettings.apiUpdateSiteSettings));
-app.post("/v1/projects", route(developerApi.apiCreateProject));
-app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
-app.post("/v1/projects/:id/verify", route(access.apiVerifySite));
-app.delete("/v1/projects/:id", route(access.apiRemoveSite));
-app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
-app.patch("/v1/webhooks/:id", route(developerApi.apiUpdateWebhook));
-app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
-app.post("/v1/webhooks/:id/deliveries/:deliveryId/redeliver", paramRoute(webhookDeliveries.apiRedeliverWebhookEvent));
-app.post("/v1/webhooks/:id/test", paramRoute(webhookDeliveries.apiSendWebhookTestEvent));
-app.post("/v1/audits", route(developerApi.apiCreateAudit));
-app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
-app.post("/v1/audits/:id/ad-copy", route(developerApi.apiWriteAdCopy));
-app.post("/v1/audits/:id/ask", route(developerApi.apiAskAudit));
-app.post("/v1/audits/:id/ads-changes", route(developerApi.apiApplyAdsChanges));
-app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
-app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));
-app.post("/v1/outreach/do-not-contact", route(doNotContact.apiAddToDoNotContact));
-app.delete("/v1/outreach/do-not-contact/:entry", route(doNotContact.apiRemoveFromDoNotContact));
-app.post("/v1/audits/:id/post-stacks", route(apiPostStacks));
-app.post("/v1/audits/:id/post-stacks/check", route(apiPostStacks));
-app.put("/v1/audits/:id/post-stacks/:stack_id", route(apiPostStacks));
-app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
-app.post("/v1/audits/:id/post-stacks/:stack_id/publish", route(apiPostStacks));
-app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
-app.put("/v1/audits/:id/rank-keywords", route(apiRankKeywords));
-app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
-app.put("/v1/audits/:id/rank-depth", route(rankDepth.apiSaveRankDepth));
-app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));
-app.post("/v1/audits/:id/backlink-depth", route(research.apiBacklinkDepth));
-app.post("/v1/audits/:id/keyword-gap", route(research.apiKeywordGap));
-app.post("/v1/audits/:id/competitors", route(research.apiFindCompetitors));
-app.post("/v1/audits/:id/keyword-metrics", route(research.apiKeywordMetrics));
-app.post("/v1/audits/:id/serp-results", route(research.apiSerpResults));
-app.post("/v1/audits/:id/competitor-ads", route(research.apiCompetitorAds));
-app.post("/v1/audits/:id/competitor-playbook", route(apiUploadCompetitorPlaybook));
-app.post("/v1/audits/:id/rank-history", route(apiRankImport));
-app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
-app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
-app.patch("/v1/audits/:id/repair-actions/:actionId", route(developerApi.apiUpdateRepairAction));
-app.post("/v1/large-crawls", route(apiCreateLargeRenderedCrawl));
-app.post("/v1/large-crawls/:id/retry", route(apiRetryLargeRenderedCrawl));
-app.post("/v1/large-crawls/:id/batches/claim", route(apiClaimLargeRenderedCrawlBatch));
-app.post("/v1/large-crawls/:id/batches/process", route(apiProcessLargeRenderedCrawlBatch));
-app.post("/v1/large-crawls/:id/batches/:batchId/proof", route(apiSaveLargeRenderedCrawlBatchProof));
-app.post("/v1/large-crawls/:id/merge", route(apiMarkLargeRenderedCrawlReadyToMerge));
 
 registerAdmin(app);
 
@@ -1045,30 +766,6 @@ app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFix
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
 app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
-app.post("/v1/audits/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
-app.post("/v1/audits/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
-app.post("/v1/audits/:id/redirects/preview", paramRoute(redirectRoutes.apiPreviewRedirect));
-app.post("/v1/audits/:id/redirects", paramRoute(redirectRoutes.apiSetRedirect));
-app.post("/v1/audits/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
-app.post("/v1/audits/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
-app.post("/v1/audits/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
-app.post("/v1/audits/:id/review-themes", route(reviewReplies.runReportReviewThemes));
-app.put("/v1/audits/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
-app.put("/v1/audits/:id/review-watch", route(reviewReplies.putReportReviewWatch));
-app.delete("/v1/audits/:id/review-watch/replies/:reviewId", route(reviewReplies.undoReportAutoReply));
-app.post("/v1/audits/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
-app.delete("/v1/audits/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
-app.post("/v1/audits/:id/local-baseline", route(localBaseline.save));
-app.put("/v1/audits/:id/amazon-search", route(amazonSearch.save));
-app.post("/v1/audits/:id/amazon-search/check", route(amazonSearch.check));
-app.post("/v1/audits/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
-app.post("/v1/audits/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
-app.put("/v1/audits/:id/review-sources", route(reviewSources.putReportReviewSource));
-app.post("/v1/audits/:id/review-sources/reply", route(reviewSources.replyReportSourceReview));
-app.delete("/v1/audits/:id/review-sources/:source", route(reviewSources.deleteReportReviewSource));
-app.post("/v1/audits/:id/gbp-edits/preview", route(gbpEdits.previewReportGbpEdit));
-app.post("/v1/audits/:id/gbp-edits/apply", route(gbpEdits.applyReportGbpEdit));
-app.post("/v1/audits/:id/gbp-edits/:editId/undo", route(gbpEdits.undoReportGbpEdit));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
@@ -1078,26 +775,7 @@ app.post("/api/widget", badgeRoute(auditWidget.createAuditWidget));
 app.delete("/api/widget", badgeRoute(auditWidget.revokeAuditWidget));
 app.get("/embed/:id", badgeRoute(auditWidget.showWidgetPage));
 app.post("/api/embed/:id/check", badgeRoute(auditWidget.runWidgetCheck));
-app.patch("/v1/agency/clients/:host", badgeRoute(agencyApi.apiUpdateClient));
-app.post("/v1/agency/clients/:host/log", badgeRoute(agencyApi.apiAddClientLog));
-app.put("/v1/agency/clients/:host/report", badgeRoute(agencyApi.apiSetClientReport));
-app.post("/v1/agency/clients/:host/portal-users", badgeRoute(agencyApi.apiAddPortalUser));
-app.delete("/v1/agency/clients/:host/portal-users", badgeRoute(agencyApi.apiRemovePortalUser));
-app.post("/v1/agency/intake-links", badgeRoute(agencyApi.apiCreateIntakeLink));
-app.delete("/v1/agency/proposals/:id", badgeRoute(agencyApi.apiRevokeProposal));
-app.delete("/v1/audits/:id/shares/:share_id", badgeRoute(agencyApi.apiRevokeShare));
-app.post("/v1/agency/prospects", badgeRoute(agencyApi.apiStartProspects));
-app.post("/v1/agency/leads", badgeRoute(agencyApi.apiFindLeads));
-app.post("/v1/social-leads", route(socialLeads));
-app.put("/v1/social-leads/settings", route(socialLeads));
-app.post("/v1/social-leads/scan", route(socialLeads));
-app.patch("/v1/social-leads/:id", route(socialLeads));
 registerSocial(app);
-app.post("/v1/audits/:id/proposals", badgeRoute(agencyApi.apiCreateProposal));
-app.post("/v1/audits/:id/share", badgeRoute(agencyApi.apiCreateShare));
-app.post("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiDraftClientSummary));
-app.put("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiEditClientSummary));
-app.post("/v1/audits/:id/send-to-clients", badgeRoute(agencyApi.apiSendToClients));
 
 app.get("/fixture/rendered-page", async (c) =>
   textResponse(await renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
