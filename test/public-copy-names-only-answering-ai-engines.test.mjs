@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   answeringEngines,
@@ -71,4 +72,11 @@ test("with every engine off, the pricing table offers no AI answer tracking", as
     false
   );
   resetEngineHealth();
+});
+
+test("the home page's static FAQ markup names no AI engine as tracked, because the switched-on list changes", () => {
+  const home = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const answer = home.match(/"name": "Do you check AI search\?"[\s\S]*?"text": "([^"]+)"/)?.[1] || "";
+  assert.match(answer, /track whether AI assistants cite you/);
+  assert.doesNotMatch(answer, /ChatGPT|Perplexity|Gemini|Claude/);
 });
