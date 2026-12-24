@@ -116,3 +116,27 @@ test("a live URL check sends the address, then shows the redirect hops", async (
   await expect(output.getByText(/temporary 302 redirect/)).toBeVisible();
   expect(sent).toEqual({ url: "http://shop.example/old", tool: "redirect-checker" });
 });
+
+test("the indexability checker calls a PDF an indexable file and takes its canonical from the Link header", async ({
+  page
+}) => {
+  await page.route("**/api/tools/live", (route) =>
+    route.fulfill({
+      json: {
+        url: "https://shop.example/guide.pdf",
+        finalUrl: "https://shop.example/guide.pdf",
+        status: 200,
+        chain: [],
+        headers: { "content-type": "application/pdf", link: "<https://shop.example/guide.pdf>; rel=canonical" },
+        robotsTxt: ""
+      }
+    })
+  );
+  await page.goto("/tools/indexability-checker");
+  await page.getByLabel("Page URL").fill("https://shop.example/guide.pdf");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const output = page.locator("[data-tool-output]");
+  await expect(output.getByText("Indexable file (application/pdf)")).toBeVisible();
+  await expect(output.getByText("https://shop.example/guide.pdf").first()).toBeVisible();
+  await expect(output.getByText(/No canonical tag|has no title/)).toHaveCount(0);
+});

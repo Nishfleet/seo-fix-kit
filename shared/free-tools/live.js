@@ -1,5 +1,6 @@
 import { hasNoindex, mayBeGeneralNoindex } from "../robots-directives.js";
 import { agentDecision, parseRobots } from "./generators.js";
+import { LIVE_HEADERS } from "./live-slugs.js";
 
 const warn = (text) => ({ level: "warn", text });
 const error = (text) => ({ level: "error", text });
@@ -101,21 +102,6 @@ export function redirectCheck(_values, _measure, data) {
   });
 }
 
-const SHOWN_HEADERS = [
-  "content-type",
-  "cache-control",
-  "content-encoding",
-  "x-robots-tag",
-  "link",
-  "vary",
-  "last-modified",
-  "etag",
-  "strict-transport-security",
-  "content-security-policy",
-  "x-content-type-options",
-  "server"
-];
-
 const joinedNoindexNote = (value) =>
   `X-Robots-Tag is "${value}". If noindex is its own header line, every crawler drops this URL. Check with curl -I.`;
 
@@ -139,7 +125,7 @@ export function headerCheck(_values, _measure, data) {
       kind: "stats",
       rows: [
         { label: "Status", value: String(data.status) },
-        ...SHOWN_HEADERS.filter((name) => header(data, name)).map((name) => ({
+        ...LIVE_HEADERS.filter((name) => header(data, name)).map((name) => ({
           label: name,
           value: header(data, name).slice(0, 240)
         }))
@@ -148,10 +134,28 @@ export function headerCheck(_values, _measure, data) {
   });
 }
 
+const LINK_ENTRY = /<([^>]*)>([^<]*)/g;
+const LINK_REL = /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;,]*))/i;
+
+export function linkHeaderCanonical(link, baseUrl) {
+  for (const [, target, params] of String(link || "").matchAll(LINK_ENTRY)) {
+    const rel = LINK_REL.exec(params);
+    if (!(rel?.[1] ?? rel?.[2] ?? "").toLowerCase().split(/\s+/).includes("canonical")) continue;
+    try {
+      return new URL(target.trim(), baseUrl).href;
+    } catch {
+      return target.trim();
+    }
+  }
+  return "";
+}
+
 export function indexabilityCheck(_values, _measure, data) {
   if (!data) return waiting("check whether it can be indexed");
   if (data.error || data.botWall) return failed(data);
   const page = data.page || {};
+  const fileType = header(data, "content-type").split(";")[0].trim().toLowerCase();
+  const isFile = !fileType.includes("html");
   const blockers = [];
   if (data.status !== 200) blockers.push(error(`The URL returns ${data.status}, not 200.`));
   const metaRobots = page.metaRobots || "";
@@ -163,28 +167,31 @@ export function indexabilityCheck(_values, _measure, data) {
   if (!googlebot.allowed) blockers.push(error(`robots.txt blocks Googlebot with "Disallow: ${googlebot.rule.path}".`));
   const notes = [...blockers];
   if (!blockers.length && headerMaybe) notes.push(warn(joinedNoindexNote(header(data, "x-robots-tag"))));
-  let canonicalNote = "None";
-  if (page.canonical) {
-    canonicalNote = page.canonical;
-    if (page.canonical !== data.finalUrl)
-      notes.push(
-        warn(
-          `The canonical points at ${page.canonical}, so search engines will usually index that URL instead of this one.`
-        )
-      );
-  } else notes.push(warn("No canonical tag. Add one that points at this URL."));
+  const canonical = page.canonical || linkHeaderCanonical(header(data, "link"), data.finalUrl);
+  if (canonical && canonical !== data.finalUrl)
+    notes.push(
+      warn(`The canonical points at ${canonical}, so search engines will usually index that URL instead of this one.`)
+    );
+  if (!canonical && !isFile) notes.push(warn("No canonical tag. Add one that points at this URL."));
   if (page.canonicalCount > 1) notes.push(error(`${page.canonicalCount} canonical tags. Keep exactly one.`));
+  if (!fileType) notes.push(warn("The server sends no Content-Type header, so crawlers have to guess the file type."));
   if (data.chain?.length) notes.push(info(`These results are for ${data.finalUrl}, where the URL redirects.`));
-  if (!page.title) notes.push(warn("The page has no title."));
+  if (!page.title && !isFile) notes.push(warn("The page has no title."));
   return result({
     notes,
     preview: {
       kind: "verdict",
       ok: !blockers.length,
-      headline: blockers.length ? "Not indexable" : headerMaybe ? "Probably indexable, check the header" : "Indexable",
+      headline: blockers.length
+        ? "Not indexable"
+        : headerMaybe
+          ? "Probably indexable, check the header"
+          : isFile
+            ? `Indexable file (${fileType || "no content type"})`
+            : "Indexable",
       details: [
         { label: "Status", value: String(data.status) },
-        { label: "Canonical", value: canonicalNote },
+        { label: "Canonical", value: canonical || "None" },
         { label: "Robots meta", value: metaRobots || "None" },
         { label: "X-Robots-Tag", value: header(data, "x-robots-tag") || "None" },
         { label: "robots.txt (Googlebot)", value: googlebot.allowed ? "Allowed" : `Disallow: ${googlebot.rule.path}` }

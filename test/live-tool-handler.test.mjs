@@ -72,13 +72,13 @@ test("an address that isn't a public website is a 400 with the reason, before an
   assert.equal(quotaUsed(), 0);
 });
 
-test("a hostname that resolves to a private address is refused with a 400 and counted as private", async () => {
+test("a hostname that resolves to a private address is refused by the fetch with a 422 and counted as private", async () => {
   const { call, outcomes, quotaUsed } = harness();
   const refused = await onInternet({}, () => call(check("https://intranet.example/")));
-  assert.equal(refused.status, 400);
-  assert.equal(refused.body.error, "This URL points at a private or internal address and cannot be checked.");
+  assert.equal(refused.status, 422);
+  assert.equal(refused.body.error, "This URL points at a private or internal address and cannot be audited.");
   assert.deepEqual(outcomes(), { private: 1 });
-  assert.equal(quotaUsed(), 0);
+  assert.ok(quotaUsed() > 0);
 });
 
 test("a redirect partway down the chain to a loopback or private host is refused with a 422", async () => {
