@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerSites } from "./routers/sites.js";
 import { register as registerAgency } from "./routers/agency.js";
 import { register as registerIntegrations } from "./routers/integrations.js";
 import { register as registerBilling } from "./routers/billing.js";
@@ -76,14 +77,8 @@ installAiFetchGuard();
 const app = new Hono();
 
 const load_audits = () => import("./routes/audits.js");
-const createAuditSchedule = lazy(load_audits, "createAuditSchedule");
-const deleteAuditSchedule = lazy(load_audits, "deleteAuditSchedule");
-const updateScheduleClients = lazy(load_audits, "updateScheduleClients");
-const getAuditJob = lazy(load_audits, "getAuditJob");
-const listAuditSchedules = lazy(load_audits, "listAuditSchedules");
 const processAuditJob = lazy(load_audits, "processAuditJob");
 const renderedFixture = lazy(load_audits, "renderedFixture");
-const runPrivateAudit = lazy(load_audits, "runPrivateAudit");
 const load_large_crawls = () => import("./routes/large-crawls.js");
 const apiClaimLargeRenderedCrawlBatch = lazy(load_large_crawls, "apiClaimLargeRenderedCrawlBatch");
 const apiCreateLargeRenderedCrawl = lazy(load_large_crawls, "apiCreateLargeRenderedCrawl");
@@ -94,15 +89,6 @@ const apiMarkLargeRenderedCrawlReadyToMerge = lazy(load_large_crawls, "apiMarkLa
 const apiProcessLargeRenderedCrawlBatch = lazy(load_large_crawls, "apiProcessLargeRenderedCrawlBatch");
 const apiRetryLargeRenderedCrawl = lazy(load_large_crawls, "apiRetryLargeRenderedCrawl");
 const apiSaveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "apiSaveLargeRenderedCrawlBatchProof");
-const claimLargeRenderedCrawlBatch = lazy(load_large_crawls, "claimLargeRenderedCrawlBatch");
-const createLargeRenderedCrawl = lazy(load_large_crawls, "createLargeRenderedCrawl");
-const getLargeRenderedCrawl = lazy(load_large_crawls, "getLargeRenderedCrawl");
-const largeCrawlIssueCsv = lazy(load_large_crawls, "largeCrawlIssueCsv");
-const listLargeRenderedCrawls = lazy(load_large_crawls, "listLargeRenderedCrawls");
-const markLargeRenderedCrawlReadyToMerge = lazy(load_large_crawls, "markLargeRenderedCrawlReadyToMerge");
-const processLargeRenderedCrawlBatch = lazy(load_large_crawls, "processLargeRenderedCrawlBatch");
-const retryLargeRenderedCrawl = lazy(load_large_crawls, "retryLargeRenderedCrawl");
-const saveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "saveLargeRenderedCrawlBatchProof");
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
 const load_admin_metrics = () => import("./routes/admin-metrics.js");
@@ -528,9 +514,6 @@ const editorAiVisibility = {
 };
 const load_ai_search_performance = () => import("./routes/ai-search-performance.js");
 const aiSearchPerformance = {
-  getAiSearchPerformance: lazy(load_ai_search_performance, "getAiSearchPerformance"),
-  postAiSearchPerformance: lazy(load_ai_search_performance, "postAiSearchPerformance"),
-  deleteAiSearchPerformance: lazy(load_ai_search_performance, "deleteAiSearchPerformance"),
   apiGetAiSearchPerformance: lazy(load_ai_search_performance, "apiGetAiSearchPerformance"),
   apiPostAiSearchPerformance: lazy(load_ai_search_performance, "apiPostAiSearchPerformance"),
   apiDeleteAiSearchPerformance: lazy(load_ai_search_performance, "apiDeleteAiSearchPerformance")
@@ -539,29 +522,21 @@ const load_page_search = () => import("./routes/page-search.js");
 const pageSearch = { searchPages: lazy(load_page_search, "searchPages") };
 const load_site_notes = () => import("./routes/site-notes.js");
 const siteNotes = {
-  getSiteNotes: lazy(load_site_notes, "getSiteNotes"),
-  postSiteNote: lazy(load_site_notes, "postSiteNote"),
-  removeSiteNote: lazy(load_site_notes, "removeSiteNote"),
   apiGetSiteNotes: lazy(load_site_notes, "apiGetSiteNotes"),
   apiPostSiteNote: lazy(load_site_notes, "apiPostSiteNote"),
   apiRemoveSiteNote: lazy(load_site_notes, "apiRemoveSiteNote")
 };
 const load_ai_fix_verdict = () => import("./routes/ai-fix-verdict.js");
 const aiFixVerdict = {
-  getAiFixVerdicts: lazy(load_ai_fix_verdict, "getAiFixVerdicts"),
   apiGetAiFixVerdicts: lazy(load_ai_fix_verdict, "apiGetAiFixVerdicts")
 };
 const load_site_segments = () => import("./routes/site-segments.js");
 const siteSegments = {
-  getSiteSegments: lazy(load_site_segments, "getSiteSegments"),
-  putSiteSegments: lazy(load_site_segments, "putSiteSegments"),
   apiGetSiteSegments: lazy(load_site_segments, "apiGetSiteSegments"),
   apiPutSiteSegments: lazy(load_site_segments, "apiPutSiteSegments")
 };
 const load_site_profile = () => import("./routes/site-profile.js");
 const siteProfile = {
-  getSiteProfile: lazy(load_site_profile, "getSiteProfile"),
-  putSiteProfile: lazy(load_site_profile, "putSiteProfile"),
   apiGetSiteProfile: lazy(load_site_profile, "apiGetSiteProfile"),
   apiPutSiteProfile: lazy(load_site_profile, "apiPutSiteProfile")
 };
@@ -576,9 +551,6 @@ const callrail = {
 };
 const load_integrations = () => import("./routes/integrations.js");
 const integrations = {
-  listTrackers: lazy(load_integrations, "listTrackers"),
-  saveTracker: lazy(load_integrations, "saveTracker"),
-  deleteTracker: lazy(load_integrations, "deleteTracker"),
   listTrackerPushes: lazy(load_integrations, "listTrackerPushes"),
   pushToTracker: lazy(load_integrations, "pushToTracker"),
   createReportFeed: lazy(load_integrations, "createReportFeed"),
@@ -1076,22 +1048,7 @@ app.get("/api/account/team-sign-in", route(workspaceSecurity.getTeamSignIn));
 app.put("/api/account/team-sign-in", route(workspaceSecurity.saveTeamSignIn));
 app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decideHeldPasskey));
 app.get("/api/search/pages", route(pageSearch.searchPages));
-app.get("/api/sites", route(access.listSiteClaims));
-app.post("/api/sites/claim", route(access.createSiteClaim));
-app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
-app.post("/api/sites/verify", route(access.verifySiteClaim));
-app.delete("/api/sites/:host", route(access.removeSite));
-app.get("/api/sites/:host/notes", route(siteNotes.getSiteNotes));
-app.get("/api/sites/:host/ai-fix-verdicts", route(aiFixVerdict.getAiFixVerdicts));
-app.get("/api/sites/:host/ai-search-performance", route(aiSearchPerformance.getAiSearchPerformance));
-app.post("/api/sites/:host/ai-search-performance", route(aiSearchPerformance.postAiSearchPerformance));
-app.delete("/api/sites/:host/ai-search-performance", route(aiSearchPerformance.deleteAiSearchPerformance));
-app.post("/api/sites/:host/notes", route(siteNotes.postSiteNote));
-app.delete("/api/sites/:host/notes/:id", route(siteNotes.removeSiteNote));
-app.get("/api/sites/:host/segments", route(siteSegments.getSiteSegments));
-app.put("/api/sites/:host/segments", route(siteSegments.putSiteSegments));
-app.get("/api/sites/:host/profile", route(siteProfile.getSiteProfile));
-app.put("/api/sites/:host/profile", route(siteProfile.putSiteProfile));
+registerSites(app);
 registerIntegrations(app);
 app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
 app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
@@ -1197,12 +1154,6 @@ app.get("/v1/ai-visibility/sites/:id/cited-sources", route(aiVisibility.getAiVis
 app.post("/v1/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/v1/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
 
-app.post("/api/audit", route(runPrivateAudit));
-app.get("/api/audit/jobs/:id", route(getAuditJob));
-app.get("/api/audit/schedules", route(listAuditSchedules));
-app.post("/api/audit/schedules", route(createAuditSchedule));
-app.delete("/api/audit/schedules/:id", route(deleteAuditSchedule));
-app.put("/api/audit/schedules/:id/clients", route(updateScheduleClients));
 app.post("/api/public-check", route(runPublicCheck));
 app.post("/api/tools/live", route(runLiveTool));
 
@@ -1442,16 +1393,6 @@ app.get("/api/reports/:id/brief.md", route(reports.getSavedReport));
 app.get("/api/reports/:id/remediation-brief.json", route(reports.getSavedReport));
 app.get("/api/reports/:id/issues.xlsx", route(reports.getSavedReport));
 app.get("/api/reports/:id", route(reports.getSavedReport));
-
-app.post("/api/large-crawls", route(createLargeRenderedCrawl));
-app.get("/api/large-crawls", route(listLargeRenderedCrawls));
-app.get("/api/large-crawls/:id", route(getLargeRenderedCrawl));
-app.get("/api/large-crawls/:id/issues/:file", route(largeCrawlIssueCsv));
-app.post("/api/large-crawls/:id/retry", route(retryLargeRenderedCrawl));
-app.post("/api/large-crawls/:id/batches/claim", route(claimLargeRenderedCrawlBatch));
-app.post("/api/large-crawls/:id/batches/process", route(processLargeRenderedCrawlBatch));
-app.post("/api/large-crawls/:id/batches/:batchId/proof", route(saveLargeRenderedCrawlBatchProof));
-app.post("/api/large-crawls/:id/merge", route(markLargeRenderedCrawlReadyToMerge));
 
 app.all("/mcp", route(mcpEndpoint));
 app.get("/.well-known/mcp/server-card.json", route(mcpServerCard));
@@ -1703,9 +1644,6 @@ app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
 app.post("/api/reports/:id/split-tests", paramRoute(proof.startSplitTest));
 app.post("/api/reports/:id/split-tests/:testId/end", paramRoute(proof.endSplitTest));
 app.post("/api/reports/:id/assistant", paramRoute(aiFixes.askReportAssistant));
-app.get("/api/trackers", route(integrations.listTrackers));
-app.post("/api/trackers", route(integrations.saveTracker));
-app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
 app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPushes));
 app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
