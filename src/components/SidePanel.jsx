@@ -37,8 +37,10 @@ function slideOut(dialog, done) {
   scrim.className = "side-panel-scrim";
   scrim.setAttribute("aria-hidden", "true");
   dialog.after(scrim);
+  const { scrollX, scrollY } = window;
   dialog.close();
   dialog.show();
+  if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
   if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement))
     document.activeElement.blur();
   let timer = 0;
