@@ -373,18 +373,22 @@ export function exportBackupProblems(rows, now) {
   return [];
 }
 
-/** @param {{ state: string, at: string }} backup @param {number} now */
-export function r2BackupProblems(backup, now) {
+const BACKUP_TOKEN_CAUSE =
+  " The export can't start: the D1_REST_API_TOKEN Worker secret isn't set (docs/restore-runbook.md, the stock Workflows D1 backup).";
+
+/** @param {{ state: string, at: string }} backup @param {number} now @param {Record<string, unknown>} [env] */
+export function r2BackupProblems(backup, now, env = {}) {
+  const cause = env.D1_REST_API_TOKEN ? "" : BACKUP_TOKEN_CAUSE;
   if (backup.state === "unreadable") {
     return [
       { key: "backup-r2-unreadable", line: "The D1 backups in R2 could not be listed, so their age is unknown." }
     ];
   }
   if (backup.state === "none") {
-    return [{ key: "backup-r2-missing", line: "No daily D1 backup has ever been written to R2." }];
+    return [{ key: "backup-r2-missing", line: `No daily D1 backup has ever been written to R2.${cause}` }];
   }
   if (backup.state === "ok" && Date.parse(backup.at) < now - R2_BACKUP_MAX_AGE_MS) {
-    return [{ key: "backup-r2-stale", line: `The daily D1 backup to R2 last ran ${backup.at}.` }];
+    return [{ key: "backup-r2-stale", line: `The daily D1 backup to R2 last ran ${backup.at}.${cause}` }];
   }
   return [];
 }
@@ -455,7 +459,7 @@ export async function reliabilityAlerts(env, now = Date.now()) {
   }
   conditions.push(...heartbeatProblems(await readHeartbeats(env), now));
   const r2Backup = await latestR2Backup(env);
-  conditions.push(...r2BackupProblems(r2Backup, now));
+  conditions.push(...r2BackupProblems(r2Backup, now, env));
   return conditions;
 }
 
