@@ -1,11 +1,11 @@
 {
   "minified-hugo-unquoted-attributes": {
     "outcome": "report",
-    "score": 82,
+    "score": 84,
     "projectedScore": {
       "fixes": 3,
-      "from": 82,
-      "to": 93
+      "from": 84,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -14,8 +14,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 10,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 18,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 16.5,
         "repeated": []
       }
     },
@@ -38,57 +38,57 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -157,11 +157,11 @@
   },
   "minified-astro-one-image-without-alt": {
     "outcome": "report",
-    "score": 77,
+    "score": 79,
     "projectedScore": {
       "fixes": 3,
-      "from": 77,
-      "to": 92
+      "from": 79,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -170,8 +170,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 11,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 23,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 21.5,
         "repeated": []
       }
     },
@@ -199,57 +199,57 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -324,11 +324,11 @@
   },
   "spa-route-served-with-404": {
     "outcome": "report",
-    "score": 57,
+    "score": 59,
     "projectedScore": {
       "fixes": 3,
-      "from": 57,
-      "to": 86
+      "from": 59,
+      "to": 88
     },
     "summary": {
       "critical": 2,
@@ -337,8 +337,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 13,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 43,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 41,
         "repeated": []
       }
     },
@@ -503,11 +503,11 @@
   },
   "clean-home": {
     "outcome": "report",
-    "score": 82,
+    "score": 84,
     "projectedScore": {
       "fixes": 3,
-      "from": 82,
-      "to": 93
+      "from": 84,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -516,8 +516,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 10,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 18,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 16.5,
         "repeated": []
       }
     },
@@ -540,57 +540,57 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -659,11 +659,11 @@
   },
   "clean-pricing": {
     "outcome": "report",
-    "score": 84,
+    "score": 87,
     "projectedScore": {
       "fixes": 3,
-      "from": 84,
-      "to": 91
+      "from": 87,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -672,15 +672,15 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 16,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 12.75,
         "repeated": []
       }
     },
     "pageScores": [
       {
         "url": "{clean}/pricing",
-        "score": 89
+        "score": 90
       }
     ],
     "planGains": [
@@ -837,11 +837,11 @@
   },
   "spa-empty-root": {
     "outcome": "report",
-    "score": 69,
+    "score": 75,
     "projectedScore": {
       "fixes": 3,
-      "from": 69,
-      "to": 84
+      "from": 75,
+      "to": 85
     },
     "summary": {
       "critical": 0,
@@ -850,96 +850,96 @@
       "guardedFalsePositives": 4,
       "totalFindings": 15,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 31,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 25.5,
         "repeated": []
       }
     },
     "pageScores": [
       {
         "url": "{spa-vite}/",
-        "score": 78
+        "score": 81
       }
     ],
     "planGains": [
       {
         "title": "Missing canonical URL on home",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Social share image incomplete on home",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Unknown URLs return 200 instead of 404 (soft 404)",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: preferred source pages are unclear",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: preferred source pages are unclear",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -1038,11 +1038,11 @@
   },
   "spa-pricing": {
     "outcome": "report",
-    "score": 63,
+    "score": 72,
     "projectedScore": {
       "fixes": 3,
-      "from": 63,
-      "to": 78
+      "from": 72,
+      "to": 79
     },
     "summary": {
       "critical": 0,
@@ -1051,106 +1051,106 @@
       "guardedFalsePositives": 4,
       "totalFindings": 17,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 37,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 28.5,
         "repeated": []
       }
     },
     "pageScores": [
       {
         "url": "{spa-vite}/pricing",
-        "score": 77
+        "score": 80
       }
     ],
     "planGains": [
       {
         "title": "Missing canonical URL on /pricing",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Social share image incomplete on /pricing",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Unknown URLs return 200 instead of 404 (soft 404)",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "URLs work with and without a trailing slash",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: preferred source pages are unclear",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Apple touch icon missing on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Pricing or comparison content has no HTML table on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: preferred source pages are unclear",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
-        "scoreGain": 5,
+        "scoreGain": 2,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -1261,11 +1261,11 @@
   },
   "nextjs-ssr": {
     "outcome": "report",
-    "score": 82,
+    "score": 84,
     "projectedScore": {
       "fixes": 3,
-      "from": 82,
-      "to": 93
+      "from": 84,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -1274,8 +1274,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 10,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 18,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 16.5,
         "repeated": []
       }
     },
@@ -1298,57 +1298,57 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -1417,11 +1417,11 @@
   },
   "shopify-product-no-description": {
     "outcome": "report",
-    "score": 83,
+    "score": 84,
     "projectedScore": {
       "fixes": 3,
-      "from": 83,
-      "to": 94
+      "from": 84,
+      "to": 95
     },
     "summary": {
       "critical": 0,
@@ -1430,8 +1430,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 9,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 17,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 16,
         "repeated": []
       }
     },
@@ -1562,11 +1562,11 @@
   },
   "wordpress-no-description": {
     "outcome": "report",
-    "score": 77,
+    "score": 79,
     "projectedScore": {
       "fixes": 3,
-      "from": 77,
-      "to": 92
+      "from": 79,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -1575,8 +1575,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 11,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 23,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 21.5,
         "repeated": []
       }
     },
@@ -1604,57 +1604,57 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -1729,11 +1729,11 @@
   },
   "webflow-no-title-no-alt": {
     "outcome": "report",
-    "score": 65,
+    "score": 67,
     "projectedScore": {
       "fixes": 3,
-      "from": 65,
-      "to": 87
+      "from": 67,
+      "to": 89
     },
     "summary": {
       "critical": 1,
@@ -1742,8 +1742,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 35,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 33.5,
         "repeated": []
       }
     },
@@ -1776,57 +1776,57 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -1907,11 +1907,11 @@
   },
   "redirect-chain": {
     "outcome": "report",
-    "score": 76,
+    "score": 78,
     "projectedScore": {
       "fixes": 3,
-      "from": 76,
-      "to": 91
+      "from": 78,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -1920,8 +1920,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 24,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 22,
         "repeated": []
       }
     },
@@ -2088,11 +2088,11 @@
   },
   "moved-to-new-origin": {
     "outcome": "report",
-    "score": 83,
+    "score": 87,
     "projectedScore": {
       "fixes": 3,
-      "from": 83,
-      "to": 90
+      "from": 87,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -2101,8 +2101,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 13,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 17,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 13,
         "repeated": []
       }
     },
@@ -2120,77 +2120,77 @@
       },
       {
         "title": "URL redirects before rendering on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Apple touch icon missing on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Pricing or comparison content has no HTML table on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No prices shown on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No FAQ to answer buying objections on /pricing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -2277,11 +2277,11 @@
   },
   "soft-404": {
     "outcome": "report",
-    "score": 78,
+    "score": 79,
     "projectedScore": {
       "fixes": 3,
-      "from": 78,
-      "to": 93
+      "from": 79,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -2290,8 +2290,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 10,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 22,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 21,
         "repeated": []
       }
     },
@@ -2433,11 +2433,11 @@
   },
   "noindex": {
     "outcome": "report",
-    "score": 66,
+    "score": 67,
     "projectedScore": {
       "fixes": 3,
-      "from": 66,
-      "to": 88
+      "from": 67,
+      "to": 89
     },
     "summary": {
       "critical": 1,
@@ -2446,8 +2446,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 11,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 34,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 33,
         "repeated": []
       }
     },
@@ -2595,11 +2595,11 @@
   },
   "canonical-to-another-host": {
     "outcome": "report",
-    "score": 76,
+    "score": 78,
     "projectedScore": {
       "fixes": 3,
-      "from": 76,
-      "to": 91
+      "from": 78,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -2608,8 +2608,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 24,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 22,
         "repeated": []
       }
     },
@@ -2773,11 +2773,11 @@
   },
   "ai-bots-blocked-content-signal": {
     "outcome": "report",
-    "score": 70,
+    "score": 75,
     "projectedScore": {
       "fixes": 3,
-      "from": 70,
-      "to": 85
+      "from": 75,
+      "to": 88
     },
     "summary": {
       "critical": 0,
@@ -2786,8 +2786,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 14,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 30,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 25,
         "repeated": []
       }
     },
@@ -2800,22 +2800,22 @@
     "planGains": [
       {
         "title": "Social share image incomplete on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "No clear call to action at the top on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: robots.txt blocks crawlers on key sections",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
@@ -2875,12 +2875,12 @@
       },
       {
         "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: robots.txt blocks crawlers on key sections",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
@@ -2992,7 +2992,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3024,7 +3024,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3056,7 +3056,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3088,7 +3088,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3120,7 +3120,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3152,7 +3152,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3184,7 +3184,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3216,7 +3216,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3248,7 +3248,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3280,7 +3280,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3312,7 +3312,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3344,7 +3344,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3376,7 +3376,7 @@
       "guardedFalsePositives": 0,
       "totalFindings": 1,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
+        "method": "deduped-template-penalty-v2",
         "penalty": 12,
         "repeated": []
       }
@@ -3402,11 +3402,11 @@
   },
   "huge-page": {
     "outcome": "report",
-    "score": 76,
+    "score": 78,
     "projectedScore": {
       "fixes": 3,
-      "from": 76,
-      "to": 91
+      "from": 78,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -3415,8 +3415,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 24,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 22,
         "repeated": []
       }
     },
@@ -3590,11 +3590,11 @@
   },
   "large-page-size-reported-in-full": {
     "outcome": "report",
-    "score": 80,
+    "score": 83,
     "projectedScore": {
       "fixes": 3,
-      "from": 80,
-      "to": 91
+      "from": 83,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -3603,8 +3603,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 20,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 17.5,
         "repeated": []
       }
     },
@@ -3627,57 +3627,57 @@
       },
       {
         "title": "Large HTML response on /menu",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Apple touch icon missing on /menu",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Long page has too few section headings on /menu",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: AI agents can't ask for Markdown",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
@@ -3687,17 +3687,17 @@
       },
       {
         "title": "AI Answer Readiness: AI agents can't ask for Markdown",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -3778,11 +3778,11 @@
   },
   "windows-1252-charset": {
     "outcome": "report",
-    "score": 80,
+    "score": 83,
     "projectedScore": {
       "fixes": 3,
-      "from": 80,
-      "to": 91
+      "from": 83,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -3791,8 +3791,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 20,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 17.5,
         "repeated": []
       }
     },
@@ -3815,72 +3815,72 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Basic security headers missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: first paragraph doesn't state the facts up front",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: first paragraph doesn't state the facts up front",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -3961,11 +3961,11 @@
   },
   "hreflang-errors": {
     "outcome": "report",
-    "score": 66,
+    "score": 73,
     "projectedScore": {
       "fixes": 3,
-      "from": 66,
-      "to": 81
+      "from": 73,
+      "to": 83
     },
     "summary": {
       "critical": 0,
@@ -3974,41 +3974,41 @@
       "guardedFalsePositives": 0,
       "totalFindings": 14,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 34,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 27,
         "repeated": []
       }
     },
     "pageScores": [
       {
         "url": "{hreflang-broken}/",
-        "score": 76
+        "score": 79
       }
     ],
     "planGains": [
       {
         "title": "Invalid hreflang code on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "Hreflang uses relative URLs on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "Social share image incomplete on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "Hreflang points to pages that cannot be indexed",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "No clear call to action at the top on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
@@ -4161,11 +4161,11 @@
   },
   "duplicate-titles-across-pages": {
     "outcome": "report",
-    "score": 73,
+    "score": 77,
     "projectedScore": {
       "fixes": 3,
-      "from": 73,
-      "to": 89
+      "from": 77,
+      "to": 92
     },
     "summary": {
       "critical": 0,
@@ -4174,8 +4174,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 21,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 27.5,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 22.75,
         "repeated": [
           {
             "key": "rule:social-share-image-incomplete",
@@ -4216,22 +4216,22 @@
     "planGains": [
       {
         "title": "Social share image incomplete on home",
-        "scoreGain": 9,
+        "scoreGain": 10,
         "sameIssueCount": 4
       },
       {
         "title": "Social share image incomplete on /pricing",
-        "scoreGain": 9,
+        "scoreGain": 10,
         "sameIssueCount": 4
       },
       {
         "title": "Social share image incomplete on /about",
-        "scoreGain": 9,
+        "scoreGain": 10,
         "sameIssueCount": 4
       },
       {
         "title": "Social share image incomplete on /contact",
-        "scoreGain": 9,
+        "scoreGain": 10,
         "sameIssueCount": 4
       },
       {
@@ -4466,11 +4466,11 @@
   },
   "h1-only-after-render": {
     "outcome": "report",
-    "score": 82,
+    "score": 84,
     "projectedScore": {
       "fixes": 3,
-      "from": 82,
-      "to": 93
+      "from": 84,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -4479,8 +4479,8 @@
       "guardedFalsePositives": 1,
       "totalFindings": 11,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 18,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 16.5,
         "repeated": []
       }
     },
@@ -4503,57 +4503,57 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No analytics tag found",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Google can't confirm your site name",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -4628,10 +4628,10 @@
   },
   "site-facts-from-the-homepage-when-checking-home": {
     "outcome": "report",
-    "score": 84,
+    "score": 85,
     "projectedScore": {
       "fixes": 3,
-      "from": 84,
+      "from": 85,
       "to": 95
     },
     "summary": {
@@ -4641,8 +4641,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 8,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 16,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 15.5,
         "repeated": []
       }
     },
@@ -4665,42 +4665,42 @@
       },
       {
         "title": "Apple touch icon missing on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "Pricing page is missing from the main menu",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "The 404 page has no links back into the site",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "No customer proof on home",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI Answer Readiness: question-led sections are missing",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       },
       {
         "title": "AI agents can't send you a message",
-        "scoreGain": 1,
+        "scoreGain": 0,
         "sameIssueCount": 1
       }
     ],
@@ -4757,11 +4757,11 @@
   },
   "site-facts-from-the-homepage-when-checking-pricing": {
     "outcome": "report",
-    "score": 79,
+    "score": 82,
     "projectedScore": {
       "fixes": 3,
-      "from": 79,
-      "to": 90
+      "from": 82,
+      "to": 93
     },
     "summary": {
       "critical": 0,
@@ -4770,15 +4770,15 @@
       "guardedFalsePositives": 0,
       "totalFindings": 13,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 21,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 17.75,
         "repeated": []
       }
     },
     "pageScores": [
       {
         "url": "{site-consistency}/pricing",
-        "score": 87
+        "score": 89
       }
     ],
     "planGains": [
@@ -4946,11 +4946,11 @@
   },
   "no-robots-no-sitemap": {
     "outcome": "report",
-    "score": 72,
+    "score": 76,
     "projectedScore": {
       "fixes": 3,
-      "from": 72,
-      "to": 87
+      "from": 76,
+      "to": 89
     },
     "summary": {
       "critical": 0,
@@ -4959,8 +4959,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 12,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 28,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 24,
         "repeated": []
       }
     },
@@ -4973,22 +4973,22 @@
     "planGains": [
       {
         "title": "Social share image incomplete on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "Robots.txt not found",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "Sitemap not found",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
         "title": "No clear call to action at the top on home",
-        "scoreGain": 5,
+        "scoreGain": 3,
         "sameIssueCount": 1
       },
       {
@@ -5124,11 +5124,11 @@
   },
   "astro-sitemap-only-at-sitemap-index": {
     "outcome": "report",
-    "score": 81,
+    "score": 83,
     "projectedScore": {
       "fixes": 3,
-      "from": 81,
-      "to": 92
+      "from": 83,
+      "to": 94
     },
     "summary": {
       "critical": 0,
@@ -5137,8 +5137,8 @@
       "guardedFalsePositives": 0,
       "totalFindings": 11,
       "scoring": {
-        "method": "deduped-template-penalty-v1",
-        "penalty": 19,
+        "method": "deduped-template-penalty-v2",
+        "penalty": 17,
         "repeated": []
       }
     },
