@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerReportsAi } from "./routers/reports-ai.js";
 import { register as registerReportsContent } from "./routers/reports-content.js";
 import { register as registerReportsRank } from "./routers/reports-rank.js";
 import { register as registerAdmin } from "./routers/admin.js";
@@ -109,8 +110,6 @@ const finishShopifyInstall = lazy(load_shopify_app, "finishShopifyInstall");
 const launchShopifyApp = lazy(load_shopify_app, "launchShopifyApp");
 const load_live_tools = () => import("./routes/live-tools.js");
 const runLiveTool = lazy(load_live_tools, "runLiveTool");
-const load_log_analysis = () => import("./routes/log-analysis.js");
-const analyzeReportLogs = lazy(load_log_analysis, "analyzeReportLogs");
 const load_competitor_playbook = () => import("./routes/competitor-playbook.js");
 const apiGetCompetitorPlaybook = lazy(load_competitor_playbook, "apiGetCompetitorPlaybook");
 const apiUploadCompetitorPlaybook = lazy(load_competitor_playbook, "apiUploadCompetitorPlaybook");
@@ -213,14 +212,6 @@ const load_channels = () => import("./routes/channels.js");
 const channels = {
   getPinterestPages: lazy(load_channels, "getPinterestPages"),
   getYouTubeChannel: lazy(load_channels, "getYouTubeChannel")
-};
-const load_ai_fixes = () => import("./routes/ai-fixes.js");
-const aiFixes = {
-  getAiFixes: lazy(load_ai_fixes, "getAiFixes"),
-  generateAiFixes: lazy(load_ai_fixes, "generateAiFixes"),
-  reviewAiFixes: lazy(load_ai_fixes, "reviewAiFixes"),
-  startSchemaFromUrl: lazy(load_ai_fixes, "startSchemaFromUrl"),
-  askReportAssistant: lazy(load_ai_fixes, "askReportAssistant")
 };
 const load_cms_connect_more = () => import("./routes/cms-connect-more.js");
 const cmsConnectMore = {
@@ -399,20 +390,14 @@ const reports = {
   compareReports: lazy(load_reports, "compareReports"),
   saveReportCollaboration: lazy(load_reports, "saveReportCollaboration"),
   changeIgnoredIssue: lazy(load_reports, "changeIgnoredIssue"),
-  updateRepairProposalApproval: lazy(load_reports, "updateRepairProposalApproval"),
   getSavedReport: lazy(load_reports, "getSavedReport")
 };
 const load_crawler_hits = () => import("./routes/crawler-hits.js");
 const crawlerHits = {
-  createCrawlerBeacon: lazy(load_crawler_hits, "createCrawlerBeacon"),
-  getCrawlerHits: lazy(load_crawler_hits, "getCrawlerHits"),
-  analyzeBingAiExport: lazy(load_crawler_hits, "analyzeBingAiExport"),
   ingestCrawlerHits: lazy(load_crawler_hits, "ingestCrawlerHits")
 };
 const load_real_visitors = () => import("./routes/real-visitors.js");
 const realVisitors = {
-  createRumKey: lazy(load_real_visitors, "createRumKey"),
-  getRealVisitors: lazy(load_real_visitors, "getRealVisitors"),
   ingestRealVisitor: lazy(load_real_visitors, "ingestRealVisitor"),
   rumPreflight: lazy(load_real_visitors, "rumPreflight"),
   rumScript: lazy(load_real_visitors, "rumScript")
@@ -432,7 +417,6 @@ const aiTrafficApi = {
 };
 const load_editor_ai_visibility = () => import("./routes/editor-ai-visibility.js");
 const editorAiVisibility = {
-  getEditorAiVisibility: lazy(load_editor_ai_visibility, "getEditorAiVisibility"),
   apiGetEditorAiVisibility: lazy(load_editor_ai_visibility, "apiGetEditorAiVisibility")
 };
 const load_ai_search_performance = () => import("./routes/ai-search-performance.js");
@@ -609,12 +593,7 @@ const aiVisibility = {
 };
 const load_repair_agent = () => import("./routes/repair-agent.js");
 const repairAgent = {
-  getRepairQueue: lazy(load_repair_agent, "getRepairQueue"),
-  saveRepairQueue: lazy(load_repair_agent, "saveRepairQueue"),
-  createRepairAction: lazy(load_repair_agent, "createRepairAction"),
-  getRepairActionImplementationPack: lazy(load_repair_agent, "getRepairActionImplementationPack"),
-  getRepairActionProofReceipt: lazy(load_repair_agent, "getRepairActionProofReceipt"),
-  updateRepairAction: lazy(load_repair_agent, "updateRepairAction")
+  getRepairActionImplementationPack: lazy(load_repair_agent, "getRepairActionImplementationPack")
 };
 const load_developer_api = () => import("./routes/developer-api.js");
 const load_webhook_deliveries = () => import("./routes/webhook-deliveries.js");
@@ -1112,24 +1091,15 @@ app.post("/api/tours/:tour/seen", route(tours.markTourSeen));
 app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 app.delete("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 registerReportsContent(app);
-app.get("/api/reports/:id/repair-queue", route(repairAgent.getRepairQueue));
-app.patch("/api/reports/:id/repair-queue", route(repairAgent.saveRepairQueue));
-app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction));
-app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
-app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeacon));
-app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
+registerReportsAi(app);
 app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
 registerAgentDesk(app);
-app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
-app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
-app.get("/api/reports/:id/real-visitors", route(realVisitors.getRealVisitors));
 app.post("/api/rum", route(realVisitors.ingestRealVisitor));
 app.options("/api/rum", realVisitors.rumPreflight);
 app.get("/rum.js", realVisitors.rumScript);
 registerReportsRank(app);
 app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
-app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
 app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
@@ -1148,9 +1118,6 @@ app.get(
   "/api/reports/:id/repair-actions/:actionId/implementation.md",
   route(repairAgent.getRepairActionImplementationPack)
 );
-app.get("/api/reports/:id/repair-actions/:actionId/proof.md", route(repairAgent.getRepairActionProofReceipt));
-app.patch("/api/reports/:id/repair-actions/:actionId", route(repairAgent.updateRepairAction));
-app.patch("/api/reports/:id/repair-proposals/:proposalId", route(reports.updateRepairProposalApproval));
 app.get("/api/reports/:id/brief.md", route(reports.getSavedReport));
 app.get("/api/reports/:id/remediation-brief.json", route(reports.getSavedReport));
 app.get("/api/reports/:id/issues.xlsx", route(reports.getSavedReport));
@@ -1340,13 +1307,8 @@ app.post("/api/reports/:id/wordpress-site/redirects", paramRoute(wordpressSite.s
 app.post("/api/reports/:id/wordpress-site/schema", paramRoute(wordpressSite.saveWordPressSiteSchema));
 app.post("/api/reports/:id/wordpress-site/settings", paramRoute(wordpressSite.saveWordPressSettings));
 app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
-app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
-app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
-app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
-app.post("/api/reports/:id/ai-fixes/schema-from-url", paramRoute(aiFixes.startSchemaFromUrl));
 app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
 app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
-app.post("/api/reports/:id/assistant", paramRoute(aiFixes.askReportAssistant));
 app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPushes));
 app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
