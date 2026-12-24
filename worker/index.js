@@ -30,6 +30,7 @@ import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import {
   isSignedOutShell,
+  wantsDrawnSignIn,
   shellWithSummary,
   STREAMED_PAGES,
   wantsInlineSummary,
@@ -2117,8 +2118,11 @@ async function pendingConnectApp(c) {
 }
 
 async function betaShell(c) {
-  const shell = c.env.ASSETS.fetch(new Request(new URL("/beta-shell", c.req.url), c.req.raw));
+  const fetchShell = (path) => c.env.ASSETS.fetch(new Request(new URL(path, c.req.url), c.req.raw));
+  const drawn = wantsDrawnSignIn(c.req.raw, null);
+  let shell = fetchShell(drawn ? "/beta-signin" : "/beta-shell");
   const connectingApp = await pendingConnectApp(c);
+  if (drawn && connectingApp !== null) shell = fetchShell("/beta-shell");
   const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
   if (!wantsInlineSummary(c.req.raw)) {
     const signedOut = isSignedOutShell(c.req.raw);
