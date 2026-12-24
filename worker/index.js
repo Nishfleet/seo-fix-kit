@@ -18,6 +18,10 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerPostPublish } from "./routers/post-publish.js";
+import { register as registerSocial } from "./routers/social.js";
+import { register as registerOutreach } from "./routers/outreach.js";
+import { register as registerAiVisibility } from "./routers/ai-visibility.js";
 import { register as registerSites } from "./routers/sites.js";
 import { register as registerAgency } from "./routers/agency.js";
 import { register as registerIntegrations } from "./routers/integrations.js";
@@ -131,9 +135,6 @@ const pushShopifyRedirects = lazy(load_site_migration, "pushShopifyRedirects");
 const load_post_stack = () => import("./routes/post-stack.js");
 const apiPostStacks = lazy(load_post_stack, "apiPostStacks");
 const reportPostStacks = lazy(load_post_stack, "reportPostStacks");
-const load_post_publish = () => import("./routes/post-publish.js");
-const finishLinkedinPublishConnect = lazy(load_post_publish, "finishLinkedinPublishConnect");
-const postPublishAccounts = lazy(load_post_publish, "postPublishAccounts");
 const load_rank_devices = () => import("./routes/rank-devices.js");
 const apiRankDevices = lazy(load_rank_devices, "apiRankDevices");
 const reportRankDevices = lazy(load_rank_devices, "reportRankDevices");
@@ -580,21 +581,11 @@ const dataAssets = {
 };
 const load_outreach_mail = () => import("./routes/outreach-mail.js");
 const outreachMail = {
-  getMailbox: lazy(load_outreach_mail, "getMailbox"),
-  startMailboxConnect: lazy(load_outreach_mail, "startMailboxConnect"),
-  finishMailboxConnect: lazy(load_outreach_mail, "finishMailboxConnect"),
-  disconnectMailbox: lazy(load_outreach_mail, "disconnectMailbox"),
-  writeTemplate: lazy(load_outreach_mail, "writeTemplate"),
-  removeTemplate: lazy(load_outreach_mail, "removeTemplate"),
   sendReportOutreach: lazy(load_outreach_mail, "sendReportOutreach"),
   getReportOutreachMessages: lazy(load_outreach_mail, "getReportOutreachMessages")
 };
 const load_do_not_contact = () => import("./routes/do-not-contact.js");
 const doNotContact = {
-  getDoNotContact: lazy(load_do_not_contact, "getDoNotContact"),
-  checkDoNotContact: lazy(load_do_not_contact, "checkDoNotContact"),
-  addToDoNotContact: lazy(load_do_not_contact, "addToDoNotContact"),
-  removeFromDoNotContact: lazy(load_do_not_contact, "removeFromDoNotContact"),
   apiGetDoNotContact: lazy(load_do_not_contact, "apiGetDoNotContact"),
   apiCheckDoNotContact: lazy(load_do_not_contact, "apiCheckDoNotContact"),
   apiAddToDoNotContact: lazy(load_do_not_contact, "apiAddToDoNotContact"),
@@ -1050,18 +1041,9 @@ app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decid
 app.get("/api/search/pages", route(pageSearch.searchPages));
 registerSites(app);
 registerIntegrations(app);
-app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
-app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
-app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnect));
-app.delete("/api/outreach/mailbox", route(outreachMail.disconnectMailbox));
+registerOutreach(app);
 app.put("/api/review-requests/sms", route(reviewRequests.saveSmsSender));
 app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
-app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
-app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
-app.get("/api/outreach/do-not-contact", route(doNotContact.getDoNotContact));
-app.get("/api/outreach/do-not-contact/check", route(doNotContact.checkDoNotContact));
-app.post("/api/outreach/do-not-contact", route(doNotContact.addToDoNotContact));
-app.delete("/api/outreach/do-not-contact/:entry", route(doNotContact.removeFromDoNotContact));
 
 registerBilling(app);
 registerWebhooks(app);
@@ -1121,21 +1103,7 @@ app.post("/feedback/:token", route(feedback.saveFeedback));
 app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
 app.post("/cancel-feedback/:eventId", route(feedback.saveCancelFeedback));
 
-app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
-app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
-app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
-app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
-app.get("/api/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
-app.post("/api/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
-app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
-app.get("/api/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
-app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
-app.get("/api/ai-visibility/sites/:id/cited-sources", route(aiVisibility.getAiVisibilityCitedSources));
-app.post("/api/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
-app.post("/api/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
-app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
-app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
-app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
+registerAiVisibility(app);
 app.get("/v1/ai-visibility/sites", route(aiVisibility.getAiVisibility));
 app.get("/v1/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/trend", route(aiVisibility.getAiVisibilityTrend));
@@ -1362,11 +1330,7 @@ app.post("/api/reports/:id/post-stacks/check", route(reportPostStacks));
 app.put("/api/reports/:id/post-stacks/:stackId", route(reportPostStacks));
 app.post("/api/reports/:id/post-stacks/:stackId/index", route(reportPostStacks));
 app.post("/api/reports/:id/post-stacks/:stackId/publish", route(reportPostStacks));
-app.get("/api/post-publish", route(postPublishAccounts));
-app.put("/api/post-publish/:channel", route(postPublishAccounts));
-app.delete("/api/post-publish/:channel", route(postPublishAccounts));
-app.post("/api/post-publish/linkedin/connect", route(postPublishAccounts));
-app.get("/api/post-publish/linkedin/callback", route(finishLinkedinPublishConnect));
+registerPostPublish(app);
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.get("/api/ui-translations", route(listUiLanguages));
@@ -1735,11 +1699,7 @@ app.post("/v1/social-leads", route(socialLeads));
 app.put("/v1/social-leads/settings", route(socialLeads));
 app.post("/v1/social-leads/scan", route(socialLeads));
 app.patch("/v1/social-leads/:id", route(socialLeads));
-app.get("/api/social-leads", route(socialLeads));
-app.post("/api/social-leads", route(socialLeads));
-app.put("/api/social-leads/settings", route(socialLeads));
-app.post("/api/social-leads/scan", route(socialLeads));
-app.patch("/api/social-leads/:id", route(socialLeads));
+registerSocial(app);
 app.get("/v1/agency/proposals", badgeRoute(agencyApi.apiListProposals));
 app.post("/v1/audits/:id/proposals", badgeRoute(agencyApi.apiCreateProposal));
 app.get("/v1/audits/:id/shares", badgeRoute(agencyApi.apiListShares));
