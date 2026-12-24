@@ -1,3 +1,4 @@
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look the report list shows each change, moves with J and K, and ends with a range", async ({
@@ -54,10 +55,12 @@ test("in the new look the report list shows each change, moves with J and K, and
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/beta\/reports\/[^/?]+/);
 
-  await page.goto("/beta/reports?look=old");
-  await expect(page.getByRole("heading", { level: 2, name: "Saved reports" })).toBeVisible();
-  if (!isMobile) {
-    await expect(page.getByRole("row").filter({ hasText: "71" }).getByRole("cell").nth(3)).toHaveText("5");
+  if (!NEW_LOOK_ON) {
+    await page.goto("/beta/reports?look=old");
+    await expect(page.getByRole("heading", { level: 2, name: "Saved reports" })).toBeVisible();
+    if (!isMobile) {
+      await expect(page.getByRole("row").filter({ hasText: "71" }).getByRole("cell").nth(3)).toHaveText("5");
+    }
   }
 });
 

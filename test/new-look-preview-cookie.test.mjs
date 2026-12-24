@@ -94,7 +94,7 @@ test("?look=new turns the preview on with a cookie and ?look=old turns it off, a
   assert.equal(already.headers.get("set-cookie"), null);
 });
 
-test("a help article in the preview carries its help center sidebar from the server", async () => {
+test("a help article in the preview carries its help center sidebar from the server @old-look", async () => {
   const html = await (await get("/docs/first-audit", "sfk_look=new")).text();
   assert.match(html, /<html data-look="new" data-look-final/);
   const nav = html.match(/<nav class="side-nav side-help" aria-label="Help center">([\s\S]*?)<\/nav>/)?.[1] || "";

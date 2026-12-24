@@ -32,14 +32,13 @@ const clientReport = (look) =>
     ...(look ? { look } : {})
   });
 
-test("the default look renders the sign-in email exactly as before", () => {
-  const message = signIn();
-  const html = emailLayout({ preheader: message.preheader, body: message.html });
+test("the old look renders the sign-in email exactly as before", () => {
+  const message = signIn("old");
+  const html = emailLayout({ preheader: message.preheader, body: message.html, look: "old" });
   assert.equal(
     createHash("sha256").update(html).digest("hex"),
     "b1a83ef02f6664d7587f893377ef3bfb97b17d380e866aed836c71146055deb9"
   );
-  assert.equal(signIn("old").html, message.html);
   assert.match(
     message.html,
     /Or paste this link into your browser: <a href="[^"]+" class="sfk-link" style="color:#0f7a56;text-decoration:underline">/,
@@ -50,7 +49,6 @@ test("the default look renders the sign-in email exactly as before", () => {
     /\.sfk-muted a\.sfk-link\{color:#98f0cc!important\}/,
     "and stays a light link colour in dark mode"
   );
-  assert.equal(emailLayout({ preheader: message.preheader, body: message.html, look: "old" }), html);
 });
 
 test("the new look declares light and dark schemes and carries a dark media query", () => {
@@ -62,7 +60,7 @@ test("the new look declares light and dark schemes and carries a dark media quer
   assert.match(html, /\[data-ogsc\] \.sfk-btn-a\{color:#ffffff!important\}/);
   assert.match(html, /max-width:560px/);
   assert.match(html, /border:1px solid #dbe2eb;border-radius:8px/);
-  assert.notEqual(html, emailLayout({ preheader: message.preheader, body: signIn().html }));
+  assert.notEqual(html, emailLayout({ preheader: message.preheader, body: signIn("old").html, look: "old" }));
 });
 
 test("an agency email in the new look puts the agency colour on its button and links", () => {
@@ -82,13 +80,13 @@ test("an agency email in the new look puts the agency colour on its button and l
   assert.match(html, new RegExp(`\\.sfk-link\\{color:${emailLookColors("#5b3cc4").darkLink}!important`));
 });
 
-test("an agency email in the default look carries the agency colour, a styled PDF link and a footnote", () => {
-  const { html } = clientReport();
+test("an agency email in the old look carries the agency colour, a styled PDF link and a footnote @old-look", () => {
+  const { html } = clientReport("old");
   assert.match(html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
   assert.match(html, /class="sfk-btnb-a"[^>]*color:#ffffff/);
   assert.doesNotMatch(html, /#0f7a56|class="sfk-btn-a"/);
   assert.match(html, /your browser: <a href="[^"]+" class="sfk-ink" style="color:#5b3cc4;text-decoration:underline">/);
-  assert.match(emailLayout({ body: html }), /\.sfk-muted a\.sfk-ink\{color:#f2f1ea!important\}/);
+  assert.match(emailLayout({ body: html, look: "old" }), /\.sfk-muted a\.sfk-ink\{color:#f2f1ea!important\}/);
   assert.match(
     html,
     /<a class="sfk-ink" href="[^"]*5e1c\.pdf" style="color:#5b3cc4;font-weight:600;text-decoration:underline">/
@@ -103,7 +101,8 @@ test("an agency email in the default look carries the agency colour, a styled PD
     clientName: "Amara",
     shareUrl: "https://a.example/r",
     pdfUrl: "https://a.example/r.pdf",
-    unsubscribeUrl: "https://a.example/u"
+    unsubscribeUrl: "https://a.example/u",
+    look: "old"
   }).html;
   assert.match(pale, /class="sfk-btn" align="center" bgcolor="#0f7a56"/, "a pale colour falls back to the default");
   assert.doesNotMatch(pale, /#f5c518/);
@@ -149,7 +148,7 @@ test("both email looks head with the green app tile, the same mark as the app an
   assert.match(emailLayout({ body: "<p>hi</p>" }), /app-icon-48\.png/);
 });
 
-test("displayed domains stay whole, while long links break only at their dots and slashes", () => {
+test("displayed domains stay whole, while long links break only at their dots and slashes @old-look", () => {
   const whole = (domain) => `<span style="white-space:nowrap">${domain}</span>`;
   assert.equal(emailBreakDomains("brightsmile.example"), "brightsmile.<wbr>example");
   assert.equal(emailPlain("Report for <a.example>"), `Report for &lt;${whole("a.example")}&gt;`);
@@ -172,8 +171,8 @@ test("displayed domains stay whole, while long links break only at their dots an
   assert.match(unreachable.html, new RegExp(whole("brightsmilefamilydental\\.example")));
   assert.match(clientReport("new").html, />https:\/\/reports\.<wbr>northlight\.<wbr>example\/<wbr>r\/<wbr>5e1c<\/a>/);
   assert.doesNotMatch(clientReport("new").html, /break-all/);
-  assert.doesNotMatch(clientReport().html, /\.<wbr>|break-all/);
-  assert.match(clientReport().html, />https:\/\/reports\.northlight\.example\/<wbr>r\/<wbr>5e1c<\/a>/);
+  assert.doesNotMatch(clientReport("old").html, /\.<wbr>|break-all/);
+  assert.match(clientReport("old").html, />https:\/\/reports\.northlight\.example\/<wbr>r\/<wbr>5e1c<\/a>/);
 });
 
 test("report emails use the app's words: Clients page, problems, and plain AI share", () => {
