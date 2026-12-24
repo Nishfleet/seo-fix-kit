@@ -209,7 +209,8 @@ import { buildFindings } from "./audit/rules/index.js";
 
 export { GOOGLEBOT_HTML_BYTES, ROBOTS_MAX_BYTES } from "./audit/limits.js";
 export { isSameOriginInfraFailure, isThrottledResource } from "./audit/page-helpers.js";
-export { isTransientCanonicalProbeFailure, siteHeadingContext } from "./audit/rules/index.js";
+export { siteHeadingContext } from "./audit/rules/index.js";
+export { isTransientCanonicalProbeFailure } from "./audit/rules/page-signals.js";
 export { isSessionPath, redirectsToHomepage } from "./audit/rules/page-resources.js";
 export { brokenAssetGroups, isSlowResource, sitewideBrokenLinks } from "./audit/rules/site-links.js";
 import {
