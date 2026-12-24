@@ -2949,6 +2949,75 @@
   width: 120px;
 }
 
+/* A report sub-view (Repair board, Insights, Share) loads as its own view: the heading, the meta line and the rule
+   where the view puts them (the same sizes as .rr5-view-head), then rows, never the report summary's cards. */
+:root[data-look="new"] .nl-skel-view {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-view-head {
+  align-items: end;
+  border-bottom: 1px solid var(--line-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  justify-content: space-between;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] .nl-skel-view-title {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-view-title h1 {
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+:root[data-look="new"] .nl-skel-view-meta {
+  margin-block: 2px;
+  width: 200px;
+}
+
+:root[data-look="new"] .nl-skel-view-actions {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .nl-skel-view-action {
+  border-radius: 6px;
+  height: 32px;
+  width: 112px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-view-title h1 {
+    font-size: 24px;
+  }
+}
+
+/* Pages that load their code on first visit (Settings, AI visibility, Clients) load inside the same page frame as
+   the page itself: the real title and tab row, so neither the title nor the top bar moves when the page arrives. */
+:root[data-look="new"] .nl-skel-page .nl-skel-lede {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  width: 320px;
+}
+
+:root[data-look="new"] .nl-skel-tabstrip > a {
+  cursor: default;
+}
+
 /* Developers, webhook sites: the app's checkbox (16px, accent fill), as in the agency kit picker, with
    a full-height tap row on a phone. */
 :root[data-look="new"] .app-shell .webhook-sites input[type="checkbox"] {
