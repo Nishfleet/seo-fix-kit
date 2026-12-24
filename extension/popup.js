@@ -1,6 +1,7 @@
 /* global chrome */
 import { collectPageFacts } from "./collect.js";
 import { fullAuditUrl, pageChecks } from "./checks.js";
+import { intendedAnswer, summarisePage, summarizerState } from "./chrome-ai.js";
 import {
   APP_ORIGIN,
   accountErrorMessage,
@@ -26,6 +27,8 @@ const account = document.getElementById("account");
 const accountBody = document.getElementById("account-body");
 const accountTitle = document.getElementById("account-title");
 const dock = document.getElementById("dock");
+const chromeAi = document.getElementById("chrome-ai");
+const chromeAiBody = document.getElementById("chrome-ai-body");
 const inPanel = document.body.dataset.surface === "panel";
 
 const GROUPS = [
@@ -381,6 +384,53 @@ async function run() {
   live = { problems, counts };
   render(checks, problems);
   showLive();
+  offerChromeSummary(result.result).catch(() => {
+    chromeAi.hidden = true;
+  });
+}
+
+async function offerChromeSummary(facts) {
+  chromeAi.hidden = true;
+  chromeAiBody.replaceChildren();
+  const state = await summarizerState(globalThis);
+  if (state === "none" || !facts?.mainText) return;
+  const intended = intendedAnswer(facts);
+  const card = el("div", "account-pitch");
+  const said = el("p", "account-sub", `${intended.label}: ${intended.text}`);
+  const copy = el(
+    "p",
+    "account-copy",
+    "Chrome's built-in AI can summarise this page on your computer. Compare its summary with what the page says it's about: if they differ, the page's main point isn't clear to AI."
+  );
+  const line = el("p", "account-sub", "");
+  line.setAttribute("role", "status");
+  const start = button(
+    state === "ready" ? "Summarise with Chrome's AI" : "Download Chrome's AI and summarise",
+    async () => {
+      start.disabled = true;
+      start.textContent = "Summarising…";
+      line.classList.remove("error");
+      line.textContent = "";
+      try {
+        const points = await summarisePage(globalThis, facts.mainText, (fraction) => {
+          line.textContent = `Downloading Chrome's AI model: ${Math.round(fraction * 100)}%`;
+        });
+        const list = el("ul", "account-copy");
+        for (const point of points) list.append(el("li", "", point));
+        line.textContent = "Made on this computer by Chrome's built-in model. Nothing was sent to SEO Fix Kit.";
+        card.replaceChildren(el("p", "account-stat", "Chrome's AI says this page is about"), list, said, line);
+      } catch {
+        start.disabled = false;
+        start.textContent = "Try again";
+        line.textContent =
+          "Chrome's AI couldn't summarise this page. It needs Chrome 138 or later on a computer that can run it.";
+        line.classList.add("error");
+      }
+    }
+  );
+  card.append(copy, said, start, line);
+  chromeAiBody.append(card);
+  chromeAi.hidden = false;
 }
 
 function showLive() {

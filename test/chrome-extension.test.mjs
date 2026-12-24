@@ -31,6 +31,7 @@ test("the extension reads a live page and lists what to fix, worst first", async
     assert.equal(facts.schemaErrors, 1);
     assert.equal(facts.imagesWithoutAlt, 1);
     assert.equal(facts.nofollowInternal, 1);
+    assert.match(facts.mainText, /^Shoes More shoes/);
     const checks = pageChecks(facts);
     assert.equal(checks[0].status, "bad");
     const labels = checks.map((check) => check.label);
