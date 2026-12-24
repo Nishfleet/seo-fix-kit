@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerAdmin } from "./routers/admin.js";
 import { register as registerMcp, registerAgentDesk } from "./routers/mcp.js";
 import { register as registerPostPublish } from "./routers/post-publish.js";
 import { register as registerSocial } from "./routers/social.js";
@@ -48,7 +49,7 @@ import {
 } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
-import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
+import { betaAccessStatus } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
 import { parseLocalizedPath } from "../shared/localized-pages.js";
@@ -96,16 +97,11 @@ const apiRetryLargeRenderedCrawl = lazy(load_large_crawls, "apiRetryLargeRendere
 const apiSaveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "apiSaveLargeRenderedCrawlBatchProof");
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
-const load_admin_metrics = () => import("./routes/admin-metrics.js");
-const getRevenueMetrics = lazy(load_admin_metrics, "getRevenueMetrics");
 const load_fix_kit = () => import("./routes/fix-kit.js");
 const downloadFixKit = lazy(load_fix_kit, "downloadFixKit");
 const getFixKit = lazy(load_fix_kit, "getFixKit");
 const load_autopilot = () => import("./routes/autopilot.js");
 const autopilotSettings = lazy(load_autopilot, "autopilotSettings");
-const load_reviewer_access = () => import("./routes/reviewer-access.js");
-const grantReviewerAccess = lazy(load_reviewer_access, "grantReviewerAccess");
-const revokeReviewerAccess = lazy(load_reviewer_access, "revokeReviewerAccess");
 const load_shopify_app = () => import("./routes/shopify-app.js");
 const finishShopifyInstall = lazy(load_shopify_app, "finishShopifyInstall");
 const launchShopifyApp = lazy(load_shopify_app, "launchShopifyApp");
@@ -163,37 +159,6 @@ const getUiTranslation = lazy(load_ui_translation, "getUiTranslation");
 const listUiLanguages = lazy(load_ui_translation, "listUiLanguages");
 const load_billing = () => import("./routes/billing.js");
 const finishShopifyCharge = lazy(load_billing, "finishShopifyCharge");
-const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
-const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
-const load_admin = () => import("./routes/admin.js");
-const admin = {
-  createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
-  getAdminSummary: lazy(load_admin, "getAdminSummary"),
-  getFunnelSummary: lazy(load_admin, "getFunnelSummary"),
-  exportLeadsCsv: lazy(load_admin, "exportLeadsCsv"),
-  createInvite: lazy(load_admin, "createInvite"),
-  updateFixRequestAdmin: lazy(load_admin, "updateFixRequestAdmin"),
-  deleteAccountAdmin: lazy(load_admin, "deleteAccountAdmin"),
-  exportSubjectAdmin: lazy(load_admin, "exportSubjectAdmin"),
-  eraseSubjectAdmin: lazy(load_admin, "eraseSubjectAdmin"),
-  sendAdminTestAlert: lazy(load_admin, "sendAdminTestAlert")
-};
-const load_packaging = () => import("./routes/packaging.js");
-const packaging = {
-  listDiscountRequests: lazy(load_packaging, "listDiscountRequests"),
-  approveDiscountRequest: lazy(load_packaging, "approveDiscountRequest"),
-  declineDiscountRequest: lazy(load_packaging, "declineDiscountRequest")
-};
-const load_email_health = () => import("./routes/email-health.js");
-const emailHealthRoutes = {
-  getEmailHealth: lazy(load_email_health, "getEmailHealth"),
-  changeEmailSuppression: lazy(load_email_health, "changeEmailSuppression")
-};
-const load_shopify_refunds = () => import("./routes/shopify-refunds.js");
-const shopifyRefunds = {
-  listShopifyPurchases: lazy(load_shopify_refunds, "listShopifyPurchases"),
-  recordShopifyRefund: lazy(load_shopify_refunds, "recordShopifyRefund")
-};
 const load_heard_about = () => import("./routes/heard-about.js");
 const heardAbout = {
   getHeardAbout: lazy(load_heard_about, "getHeardAbout"),
@@ -248,10 +213,6 @@ const badges = {
 };
 const load_roadmap = () => import("./routes/roadmap.js");
 const roadmap = {
-  listRoadmapAdmin: lazy(load_roadmap, "listRoadmapAdmin"),
-  createRoadmapItem: lazy(load_roadmap, "createRoadmapItem"),
-  updateRoadmapItem: lazy(load_roadmap, "updateRoadmapItem"),
-  deleteRoadmapItem: lazy(load_roadmap, "deleteRoadmapItem"),
   showRoadmap: lazy(load_roadmap, "showRoadmap"),
   voteRoadmap: lazy(load_roadmap, "voteRoadmap")
 };
@@ -790,9 +751,7 @@ const feedback = {
   showFeedback: lazy(load_feedback, "showFeedback"),
   saveFeedback: lazy(load_feedback, "saveFeedback"),
   showCancelFeedback: lazy(load_feedback, "showCancelFeedback"),
-  saveCancelFeedback: lazy(load_feedback, "saveCancelFeedback"),
-  listFeedback: lazy(load_feedback, "listFeedback"),
-  approveFeedback: lazy(load_feedback, "approveFeedback")
+  saveCancelFeedback: lazy(load_feedback, "saveCancelFeedback")
 };
 
 const agentDeskRoutes = () => import("./routes/agent-desk.js");
@@ -1473,26 +1432,7 @@ app.post("/v1/large-crawls/:id/batches/process", route(apiProcessLargeRenderedCr
 app.post("/v1/large-crawls/:id/batches/:batchId/proof", route(apiSaveLargeRenderedCrawlBatchProof));
 app.post("/v1/large-crawls/:id/merge", route(apiMarkLargeRenderedCrawlReadyToMerge));
 
-app.post("/admin/session", route(createAdminSession));
-app.delete("/admin/session", route(revokeAdminSession));
-app.post("/admin/beta-session", route(admin.createAdminBetaSession));
-app.get("/admin/summary", route(admin.getAdminSummary));
-app.get("/admin/funnel", route(admin.getFunnelSummary));
-app.get("/admin/metrics/revenue", route(getRevenueMetrics));
-app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
-app.post("/admin/invites", route(admin.createInvite));
-app.post("/admin/ops/test-alert", route(admin.sendAdminTestAlert));
-app.post(
-  "/admin/ai-visibility/compare-models",
-  route((request, env) => compareModelsAdmin(request, env))
-);
-app.post("/admin/reviewer-access", route(grantReviewerAccess));
-app.delete("/admin/reviewer-access", route(revokeReviewerAccess));
-app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
-app.post("/admin/account-deletions", route(admin.deleteAccountAdmin));
-app.get("/admin/data-requests", route(admin.exportSubjectAdmin));
-app.post("/admin/data-requests/erase", route(admin.eraseSubjectAdmin));
-app.get("/admin/feedback", route(feedback.listFeedback));
+registerAdmin(app);
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
 
@@ -1509,13 +1449,6 @@ for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/ext
 app.get("/api/extension/page", route(extensionApi.getExtensionPage));
 app.post("/api/extension/fixes/:id", paramRoute(extensionApi.reviewExtensionFix));
 app.post("/api/extension/recheck", route(extensionApi.recheckExtensionPage));
-app.post("/admin/feedback/:token/approve", paramRoute(feedback.approveFeedback));
-app.get("/admin/support", route(support.listSupportTickets));
-app.patch("/admin/support/:id", paramRoute(support.updateSupportTicket));
-app.get("/admin/roadmap", route(roadmap.listRoadmapAdmin));
-app.post("/admin/roadmap", route(roadmap.createRoadmapItem));
-app.patch("/admin/roadmap/:id", paramRoute(roadmap.updateRoadmapItem));
-app.delete("/admin/roadmap/:id", paramRoute(roadmap.deleteRoadmapItem));
 app.get("/roadmap", (c) => {
   const look = { newLook: c.get("look") === "new" };
   if (look.newLook) c.set("lookFinal", true);
@@ -1524,13 +1457,6 @@ app.get("/roadmap", (c) => {
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
 app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
-app.get("/admin/discount-requests", route(packaging.listDiscountRequests));
-app.get("/admin/shopify-purchases", route(shopifyRefunds.listShopifyPurchases));
-app.get("/admin/email-health", route(emailHealthRoutes.getEmailHealth));
-app.post("/admin/email-suppressions", route(emailHealthRoutes.changeEmailSuppression));
-app.post("/admin/shopify-refunds", route(shopifyRefunds.recordShopifyRefund));
-app.post("/admin/discount-requests/:id/approve", paramRoute(packaging.approveDiscountRequest));
-app.post("/admin/discount-requests/:id/decline", paramRoute(packaging.declineDiscountRequest));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
 app.get("/api/fix-connections/:id/uninstall-check", paramRoute(cmsFixes.getUninstallCheck));
