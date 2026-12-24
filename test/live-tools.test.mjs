@@ -34,6 +34,25 @@ test("every live tool is in the catalog, renders a waiting state server-side and
   }
 });
 
+test("a live tool that hit its rate limit says so in the result, with no retry button and no blame on the address", () => {
+  for (const slug of LIVE_TOOL_SLUGS) {
+    const tool = FREE_TOOLS.find((item) => item.slug === slug);
+    const html = renderOutput(tool.generate({}, undefined, { error: "Too many checks. Try again later.", limited: 1 }));
+    assert.match(html, /<p class="tool-status is-failed">The check didn’t run<\/p>/, slug);
+    assert.match(html, /<span class="note-text">Too many checks\. Try again later\.<\/span><\/li>/, slug);
+    assert.doesNotMatch(html, /data-tool-retry|note under the address/, slug);
+  }
+});
+
+test("a live check that failed on our side keeps its message and its Try again button as separate pieces that wrap", () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "redirect-checker");
+  const html = renderOutput(tool.generate({}, undefined, { error: "Something broke on our side.", server: 1 }));
+  assert.match(
+    html,
+    /<li class="note-fail"><span class="note-tag">Didn’t run<\/span><span class="note-text">Something broke on our side\.<\/span><button class="btn btn-secondary btn-sm" type="button" data-tool-retry>Try again<\/button><\/li>/
+  );
+});
+
 test("a redirect chain, noindex, canonical, broken JSON-LD and blocked answer bots are all caught", async () => {
   const fetcher = fakeWeb({
     "http://shop.example/old": { status: 301, headers: { location: "https://shop.example/shoes" } },

@@ -151,6 +151,16 @@ function breakable(text) {
   return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
 }
 
+function noteBody(note) {
+  const text = note.href ? `<a href="${note.href}">${esc(note.text)}</a>` : esc(note.text);
+  if (note.level !== "fail") return text;
+  const retry =
+    note.retry === false
+      ? ""
+      : `<button class="btn btn-secondary btn-sm" type="button" data-tool-retry>Try again</button>`;
+  return `<span class="note-text">${text}</span>${retry}`;
+}
+
 function renderNotes(notes) {
   if (!notes.length) return `<p class="tool-ok"><span aria-hidden="true">✓</span> No problems found.</p>`;
   const order = { fail: -1, error: 0, warn: 1, info: 2 };
@@ -158,7 +168,7 @@ function renderNotes(notes) {
     .sort((a, b) => order[a.level] - order[b.level])
     .map(
       (note) =>
-        `<li class="note-${note.level}"><span class="note-tag">${NOTE_LABELS[note.level]}</span>${note.href ? `<a href="${note.href}">${esc(note.text)}</a>` : esc(note.text)}${note.level === "fail" ? ` <button class="btn btn-secondary btn-sm" type="button" data-tool-retry>Try again</button>` : ""}</li>`
+        `<li class="note-${note.level}"><span class="note-tag">${NOTE_LABELS[note.level]}</span>${noteBody(note)}</li>`
     )
     .join("")}</ul>`;
 }

@@ -1130,7 +1130,18 @@ export function ReportView({
                 {openProps && (
                   <SidePanel
                     className="problem-panel"
+                    step={
+                      newLook && listedGroups.length > 1
+                        ? {
+                            noun: "problem",
+                            position: `${openIndex + 1} of ${listedGroups.length}`,
+                            onPrevious: openIndex > 0 ? () => stepProblem(-1) : null,
+                            onNext: openIndex < listedGroups.length - 1 ? () => stepProblem(1) : null
+                          }
+                        : null
+                    }
                     footer={
+                      !newLook &&
                       listedGroups.length > 1 && (
                         <>
                           <button

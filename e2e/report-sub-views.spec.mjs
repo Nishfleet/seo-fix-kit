@@ -20,7 +20,7 @@ async function busyReport(page, request, testInfo, label) {
     })
   ).json();
   await page.goto(`/beta/reports/${id}?look=new`);
-  await expect(page.locator(".rnl-band-key")).toBeVisible();
+  await expect(page.locator(".rnl-bands .nl-map-key")).toBeVisible();
   return id;
 }
 
@@ -61,13 +61,13 @@ for (const [item, heading] of [
     await openView(page, item);
     const title = page.getByRole("heading", { level: 2, name: heading, exact: true });
     await expect(title).toBeVisible();
-    await expect(page.locator(".rnl-band-key")).toHaveCount(0);
+    await expect(page.locator(".rnl-bands .nl-map-key")).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Report sections" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Back to report" })).toHaveCount(1);
     const box = await title.boundingBox();
     expect(box.y + (await page.evaluate(() => window.scrollY))).toBeLessThan(450);
     await page.getByRole("button", { name: "Back to report" }).click();
-    await expect(page.locator(".rnl-band-key")).toBeVisible();
+    await expect(page.locator(".rnl-bands .nl-map-key")).toBeVisible();
     await expect(page.getByRole("tab", { name: /To fix/, selected: true })).toBeVisible();
   });
 }

@@ -32,13 +32,17 @@ export function Card({ title, action, className = "", children, fill = false }) 
   );
 }
 
-/** @param {{ main: import("react").ReactNode, side: import("react").ReactNode, sideLabel?: string }} props
+/** @param {{ main: import("react").ReactNode, side: import("react").ReactNode, sideLabel?: string, flow?: boolean,
+ *   after?: import("react").ReactNode }} props
+ * flow: the main column fills to the side column's height and the side keeps its own; after: the next section, set
+ * under main in the left column on wide screens and after the side column on narrow ones (implies flow).
  */
-export function Columns({ main, side, sideLabel = "Next steps" }) {
+export function Columns({ main, side, sideLabel = "Next steps", flow = false, after = null }) {
   return (
-    <div className="nl-cols">
+    <div className={flow || after ? "nl-cols nl-cols-flow" : "nl-cols"}>
       <div className="nl-cols-main">{main}</div>
       <SideColumn label={sideLabel}>{side}</SideColumn>
+      {after ? <div className="nl-cols-after">{after}</div> : null}
     </div>
   );
 }

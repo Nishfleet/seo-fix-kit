@@ -11,7 +11,7 @@ import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
-import { lastCheckChange, toFixOf, TREND_CHECKS, trendWait } from "../../lib/home-summary.js";
+import { fixNextRows, lastCheckChange, toFixOf, TREND_CHECKS, trendWait } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -353,8 +353,7 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
   const change = lastCheckChange(progress);
   const toFix = report ? problemGroups(openFindings(report)).length : toFixOf(progress);
   const listed = report ? fixNextList(report, Infinity) : progress.fixNext || [];
-  const scored = listed.filter((fix) => Number(fix.points) > 0);
-  const top = (scored.length ? scored : listed).slice(0, 3);
+  const top = fixNextRows(listed);
   const fixHref = (fix) =>
     latestPath && fix.issueId
       ? `${latestPath}?problem=${encodeURIComponent(fix.issueId)}`
@@ -363,6 +362,8 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
   return (
     <div className="nl-site-overview">
       <Columns
+        after={loadingPages ? <LoadingState label="Loading every page" rows={4} /> : crawlMap}
+        flow
         main={
           <Panel className={points.length >= TREND_CHECKS ? "" : "nl-site-notrend"}>
             <Card>
@@ -382,6 +383,7 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
               ) : (
                 <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
               )}
+              {notes}
             </Card>
           </Panel>
         }
@@ -413,7 +415,6 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
             ) : (
               <p className="nl-caption">Nothing to fix in the latest audit.</p>
             )}
-            {notes}
             <p className="nl-caption nl-home-next">
               {latestPath ? (
                 <Link to={latestPath}>
@@ -426,7 +427,6 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
           </Card>
         }
       />
-      {loadingPages ? <LoadingState label="Loading every page" rows={4} /> : crawlMap}
     </div>
   );
 }

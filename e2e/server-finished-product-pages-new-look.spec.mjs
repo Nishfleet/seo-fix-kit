@@ -49,7 +49,7 @@ test.describe("landing and product pages the server finishes in the new look", (
       if (hidden) await expect(page.locator(`main ${hidden}`).first(), path).toBeHidden();
       await expect(page.locator("#site-nav .nav-cta"), path).toHaveText("Check a page");
       const waiting = await page
-        .locator("main > :not(.hero)")
+        .locator("main > :not(.hero, .list-filter)")
         .evaluateAll((nodes) => nodes.filter((node) => getComputedStyle(node).visibility === "hidden").length);
       expect(waiting, path).toBe(0);
     }
