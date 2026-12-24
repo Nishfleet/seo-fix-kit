@@ -75,7 +75,6 @@ export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempoten
 export const READ_ONLY_WEB = { ...READ_ONLY, openWorldHint: true };
 
 /** @param {string} name @param {any} config */
-
 export function readOnlyVariant(name, config) {
   const variant = READ_ONLY_KEY_VARIANTS[/** @type {keyof typeof READ_ONLY_KEY_VARIANTS} */ (name)];
   if (!variant) return config;
@@ -101,3 +100,5 @@ export const WRITE_WEB = { readOnlyHint: false, destructiveHint: false, idempote
 
 export const AI_VISIBILITY_NOTE =
   " Needs an API key and the Pro or Agency Workspace plan. Sites are added and edited in the app at /beta/ai-visibility.";
+
+export const localPath = (auditId, rest) => `/v1/audits/${encodeURIComponent(auditId)}/${rest}`;
