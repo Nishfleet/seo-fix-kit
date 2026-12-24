@@ -32,6 +32,7 @@ const TOOLS_STYLE = `
       .tool-field { display: grid; gap: 6px; min-width: 0; }
       .tool-field[hidden] { display: none; }
       .tool-field-wide { grid-column: 1 / -1; }
+      .tool-run [hidden] { display: none; }
       .tool-field label { color: var(--ink); font-size: 14px; font-weight: 500; }
       .tool-field .field { width: 100%; }
       .tool-textarea { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; min-height: 0; padding: 12px 14px; resize: vertical; }
@@ -238,7 +239,7 @@ function toolPageHtml(origin, tool) {
             </div>
           </div>
           <form class="tool-form" data-tool-form novalidate ${webmcpFormAttributes(tool)}>
-        ${renderFields(tool, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide"><button class="btn btn-primary" type="submit" data-tool-run>Check</button></div>` : ""}
+        ${renderFields(tool, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button></div>` : ""}
           </form>
         </section>
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">

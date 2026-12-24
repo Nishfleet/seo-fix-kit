@@ -14,7 +14,7 @@ const workerLargeCrawlId = (prefix = "lc") => `${prefix}_${crypto.randomUUID()}`
 
 /** @param {Env} env
  * @param {QuotaCheck[]} checks
- * @returns {Promise<{ ok: true } | { ok: false, error: string, resetAt: string }>}
+ * @returns {Promise<{ ok: true } | { ok: false, error: string, resetAt: string, bucket: string }>}
  */
 async function checkQuotaSet(env, checks) {
   const updatedAt = new Date().toISOString();
@@ -29,7 +29,7 @@ async function checkQuotaSet(env, checks) {
 
     if (Number(update?.meta?.changes || 0) !== 1) {
       await releaseQuotaBuckets(env, counted);
-      return { ok: false, error: check.error, resetAt: check.resetAt.toISOString() };
+      return { ok: false, error: check.error, resetAt: check.resetAt.toISOString(), bucket: check.bucket };
     }
     counted.push(check.bucket);
   }
