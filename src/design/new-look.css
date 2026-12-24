@@ -2572,3 +2572,30 @@
   gap: 8px;
   min-height: 32px;
 }
+
+/* When a list row's own link has keyboard focus (Tab, or focus coming back after its drawer closes), the whole row
+   shows the ring, the same as a report's problem row, instead of a ring around the text alone. */
+:root[data-look="new"] .app-shell .nl-table tr.nl-click-row [data-row-link]:focus-visible {
+  outline: none !important;
+}
+
+/* Browsers don't paint a shadow on a table row, so each cell draws its share of the ring. */
+:root[data-look="new"] .nl-table tr.nl-click-row:has([data-row-link]:focus-visible) > td {
+  box-shadow:
+    inset 0 2px var(--accent),
+    inset 0 -2px var(--accent);
+}
+
+:root[data-look="new"] .nl-table tr.nl-click-row:has([data-row-link]:focus-visible) > td:first-child {
+  box-shadow:
+    inset 2px 0 var(--accent),
+    inset 0 2px var(--accent),
+    inset 0 -2px var(--accent);
+}
+
+:root[data-look="new"] .nl-table tr.nl-click-row:has([data-row-link]:focus-visible) > td:last-child {
+  box-shadow:
+    inset -2px 0 var(--accent),
+    inset 0 2px var(--accent),
+    inset 0 -2px var(--accent);
+}
