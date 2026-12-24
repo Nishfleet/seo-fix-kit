@@ -32,7 +32,7 @@ test("adding and removing a teammate each confirm with a short notice that goes 
   await expect(notices.getByText("Teammate removed")).toBeVisible();
 });
 
-test("deleting a saved view can be undone from the notice", async ({ page, request }, testInfo) => {
+test("deleting a saved view can be undone from the notice @old-look", async ({ page, request }, testInfo) => {
   const email = await signIn(page, request, testInfo, "toast-view");
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(`/beta/reports/${id}?severity=critical`);

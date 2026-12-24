@@ -19,7 +19,8 @@ const PUBLIC_PAGES = [
   "/docs",
   "/tools",
   "/support",
-  "/agencies"
+  "/agencies",
+  "/best-seo-tools-for-agencies"
 ];
 const APP_SECTIONS = ["Home", "Reports", "Sites", "Settings"];
 

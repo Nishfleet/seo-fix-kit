@@ -217,3 +217,16 @@ test("AI visibility: settings show the question mix and pull questions out of pa
   await found.getByRole("button", { name: "Add" }).click();
   await expect(questions).toHaveValue(/Do these shoes work on wet rock\?/);
 });
+
+test("AI visibility: settings show what the questions cost from the data allowance before saving", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-allowance-line");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await settings.getByLabel(/Questions to ask/).fill("best trail running shoes\ntop trail shoes for beginners");
+  const line = settings.getByTestId("allowance-line");
+  await expect(line).toContainText(/These settings ask about \d+ answers a check, about \$\d+\.\d\d a month/);
+  await expect(line).toContainText(/monthly allowance, which covers about \d+ sites? set up like this/);
+});

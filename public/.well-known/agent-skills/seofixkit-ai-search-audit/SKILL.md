@@ -75,7 +75,7 @@ Keep it honest. If the sample is small, say so.
 
 ## Track it every week (optional)
 
-This audit is one moment. To track named and cited rates every week across ChatGPT, Claude, Perplexity, Gemini, Grok, Copilot and Google AI Overviews, with history and alerts when a citation is lost, connect SEO Fix Kit's MCP:
+This audit is one moment. To track named and cited rates every week in the AI answer engines SEO Fix Kit has switched on (the status page lists them), with history and alerts when a citation is lost, connect SEO Fix Kit's MCP:
 
 - Claude Code: `claude mcp add --transport http seofixkit https://seofixkit.com/mcp`, then `/mcp` and Authenticate.
 - Cursor (`.cursor/mcp.json`): `{ "mcpServers": { "seofixkit": { "url": "https://seofixkit.com/mcp" } } }`

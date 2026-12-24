@@ -13,7 +13,7 @@ const holdScript = async (page, pattern) => {
 test.describe("keyboard focus while the home preview mounts", () => {
   test.use({ allowFailedRequests: true });
 
-  test("a Tab pressed before the new home mounts lands on its skip link", async ({ page }) => {
+  test("a Tab pressed before the new home mounts lands on its skip link @old-look", async ({ page }) => {
     await page.goto("/?look=new");
     const release = await holdScript(page, /\/assets\/NewHomePage-[^/]*\.js$/);
     await page.goto("/", { waitUntil: "load" });
@@ -26,7 +26,7 @@ test.describe("keyboard focus while the home preview mounts", () => {
     await expect(page.locator(".nh .site-header .brand")).toBeFocused();
   });
 
-  test("every Tab and Shift+Tab pressed before the new home mounts moves focus once it mounts, as if the page had been ready", async ({
+  test("every Tab and Shift+Tab pressed before the new home mounts moves focus once it mounts, as if the page had been ready @old-look", async ({
     page
   }) => {
     const label = () =>
@@ -78,7 +78,9 @@ test.describe("keyboard focus while the home preview mounts", () => {
     await expect.poll(() => page.evaluate(() => document.activeElement.outerHTML.slice(0, 120))).toBe(fourth);
   });
 
-  test("a Tab pressed before the home falls back to today's page lands on that page's skip link", async ({ page }) => {
+  test("a Tab pressed before the home falls back to today's page lands on that page's skip link @old-look", async ({
+    page
+  }) => {
     await page.goto("/?look=new");
     await page.route(/\/assets\/NewHomePage-[^/]*\.js$/, () => {});
     await page.clock.install();

@@ -687,15 +687,11 @@ async function addGlobalSpend(env, owner, vendor, usd, now) {
   return spentUsd(env, owner, day);
 }
 
-const AI_FEATURE_SHARE = Object.freeze({ "ui-translation": 0.3 });
+const DEFAULT_TRANSLATION_DAILY_USD = 2;
 
 export function aiFeatureCeiling(env, feature) {
-  if (feature === "ui-translation") {
-    const own = ceilingFrom(env?.AI_TRANSLATION_DAILY_USD, NaN);
-    if (Number.isFinite(own)) return Math.min(own, aiDailyCeiling(env));
-  }
-  const share = AI_FEATURE_SHARE[feature];
-  return share === undefined ? null : aiDailyCeiling(env) * share;
+  if (feature !== "ui-translation") return null;
+  return Math.min(ceilingFrom(env?.AI_TRANSLATION_DAILY_USD, DEFAULT_TRANSLATION_DAILY_USD), aiDailyCeiling(env));
 }
 
 const PAID_AI_SUFFIX = "+paid";

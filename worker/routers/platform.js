@@ -12,6 +12,7 @@ import { localizedSitemap } from "../routes/localized-pages.js";
 import { llmsFullText } from "../routes/help.js";
 import * as pages from "../routes/pages.js";
 import * as status from "../routes/status.js";
+import { refreshEngineHealth } from "../lib/ai-answer-engines.js";
 
 const getDeepHealth = lazy(() => import("../routes/health.js"), "getDeepHealth");
 const sendTestOpsAlert = lazy(() => import("../routes/admin.js"), "sendTestOpsAlert");
@@ -146,7 +147,10 @@ export function register(app) {
       "application/xml; charset=utf-8"
     );
   });
-  app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8"));
+  app.get("/llms.txt", async (c) => {
+    await refreshEngineHealth(c.env);
+    return textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8");
+  });
   app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c), c.env), "text/plain; charset=utf-8"));
 
   app.get("/status/feed.xml", async (c) =>

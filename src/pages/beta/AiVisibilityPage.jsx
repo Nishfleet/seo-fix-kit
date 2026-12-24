@@ -49,6 +49,7 @@ import {
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
+import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -636,7 +637,7 @@ function Questions({ summary, engines, onOpen }) {
       {current.rows.length > 0 && (
         <p aria-hidden="true" className="aiv-key">
           <span className="aiv-dot" data-state="named" /> Mentioned <span className="aiv-dot" data-state="missing" />{" "}
-          Not mentioned <span className="aiv-dot" data-state="error" /> No answer
+          Not mentioned <span className="aiv-dot" data-state="error" /> Not checked
         </p>
       )}
       {current.rows.length > ROWS_SHOWN && (
@@ -766,7 +767,7 @@ const STATUS_KEY = [
   ["named", "Named in every answer"],
   ["some", "In some"],
   ["missing", "In none"],
-  ["error", "No answer"]
+  ["error", "Not checked"]
 ];
 
 function NewQuestions({ summary, engines, onOpen, open }) {
@@ -866,7 +867,7 @@ function CountDot({ cell, engine }) {
     state === "none"
       ? "Not asked"
       : state === "error"
-        ? "No answer"
+        ? "Not checked"
         : counts && counts.answers > 1
           ? `Named in ${counts.named} of ${counts.answers} answers`
           : counts?.named
@@ -884,7 +885,7 @@ function Dot({ cell, engine }) {
   const state = !cell ? "none" : cell.error ? "error" : cell.mentioned ? "named" : "missing";
   const text = {
     none: "Not asked",
-    error: "No answer",
+    error: "Not checked",
     named: cell?.cited ? "Named and cited" : `Named #${cell?.position}`,
     missing: "Not named"
   }[state];
@@ -1030,6 +1031,9 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
           />
         )}
         <EditForm
+          allowanceUsd={data.allowanceUsd ?? null}
+          costPerSite={data.costPerSite}
+          runCap={data.runCap ?? null}
           dailyTopLimit={data.plan.dailyTopLimit || 0}
           engines={engines}
           focusQuestions
@@ -1204,7 +1208,7 @@ function QuestionDetail({ row, site }) {
             {PROVIDER_LABELS[answer.provider] || answer.provider}
             {answer.repeat > 0 && <> {`(ask ${answer.repeat + 1})`}</>}
           </strong>
-          <p>{answer.error ? <>{`No answer: ${answer.error}`}</> : answer.excerpt}</p>
+          <p>{answer.error ? <>{`Not checked: ${answer.error}`}</> : answer.excerpt}</p>
         </div>
       ))}
     </>
@@ -1471,7 +1475,7 @@ function Cell({ cell, plain = false }) {
   if (cell.error)
     return (
       <Wrap>
-        <Badge tone="neutral">No answer</Badge>
+        <Badge tone="neutral">Not checked</Badge>
       </Wrap>
     );
   return (
@@ -1514,13 +1518,19 @@ function SiteDetail({ id }) {
             ...engines.map((key) => {
               const cell = row.providers[key];
               if (!cell) return "";
-              if (cell.error) return "No answer";
+              if (cell.error) return "Not checked";
               return cell.mentioned ? (cell.cited ? "Named and cited" : `Named #${cell.position}`) : "Not named";
             }),
             ...engines.map((key) => (row.providers[key]?.competitors || []).join("; "))
           ])
         ]}
       />
+      <p className="quiet-note">
+        <a className="action-link" download href={`/api/ai-visibility/sites/${encodeURIComponent(id)}/answers.csv`}>
+          Download every answer from the last 90 days (CSV)
+        </a>{" "}
+        One dated row per answer: engine, question, named or not, your position, rivals named and the links cited.
+      </p>
       <ul className="aiv-tag-list">
         {summary.prompts.map((row) => (
           <li key={row.prompt}>
@@ -1541,14 +1551,52 @@ function SiteDetail({ id }) {
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p>{answer.error ? <>{`No answer: ${answer.error}`}</> : answer.excerpt}</p>
+          <p>{answer.error ? <>{`Not checked: ${answer.error}`}</> : answer.excerpt}</p>
         </details>
       ))}
     </div>
   );
 }
 
-function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], focusQuestions = false }) {
+/** @param {{ allowanceUsd: number | null, cap: number | null, costPerSite: any, engines: string[], prompts: number, repeats: number }} props */
+function AllowanceLine({ allowanceUsd, cap, costPerSite, engines, prompts, repeats }) {
+  if (!costPerSite?.perAnswer || !engines.length || !prompts) return null;
+  const { usd, answersPerRun } = siteMonthlyCost({
+    prompts,
+    engines,
+    repeats,
+    perAnswer: costPerSite.perAnswer,
+    runsPerMonth: costPerSite.runsPerMonth,
+    cap: cap || Infinity
+  });
+  if (!(usd > 0)) return null;
+  const coverage = allowanceCoverage(usd, allowanceUsd);
+  const lead = `These settings ask about ${answersPerRun} answers a check, about $${usd.toFixed(2)} a month from your data allowance.`;
+  if (!coverage) return <p className="app-card-subtle">{lead}</p>;
+  if (coverage.over)
+    return (
+      <StatusMessage tone="error">
+        {`${lead} That is more than your plan's $${allowanceUsd} a month, so checks would stop partway through the month. Ask fewer questions, fewer times, or on fewer engines.`}
+      </StatusMessage>
+    );
+  return (
+    <p className="app-card-subtle" data-testid="allowance-line">
+      {`${lead} That is ${coverage.share}% of your $${allowanceUsd} monthly allowance, which covers about ${coverage.sitesThatFit} site${coverage.sitesThatFit === 1 ? "" : "s"} set up like this, before keyword and rank data.`}
+    </p>
+  );
+}
+
+function EditForm({
+  site,
+  onSaved,
+  repeatLimit,
+  dailyTopLimit,
+  engines = [],
+  focusQuestions = false,
+  costPerSite = null,
+  allowanceUsd = null,
+  runCap = null
+}) {
   const queryClient = useQueryClient();
   const [brand, setBrand] = useState(site.brand.name);
   const [aliases, setAliases] = useState(site.brand.aliases.join(", "));
@@ -1568,7 +1616,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
   const [category, setCategory] = useState(site.local?.category || "");
   const [business, setBusiness] = useState(site.local?.business || "");
   const [areas, setAreas] = useState((site.local?.areas || []).join("\n"));
-  const standard = engines.filter((engine) => !engine.optIn).map((engine) => engine.key);
+  const standard = engines.filter((engine) => !engine.optIn && !engine.unpaid).map((engine) => engine.key);
   const [picked, setPicked] = useState(() => {
     const saved = (site.engines || []).filter((key) => engines.some((engine) => engine.key === key));
     return new Set(saved.length ? saved : standard);
@@ -1730,6 +1778,12 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
             <label key={engine.key}>
               <input checked={picked.has(engine.key)} onChange={() => togglePicked(engine.key)} type="checkbox" />
               {PROVIDER_LABELS[engine.key] || engine.key}
+              {engine.unpaid && (
+                <span className="app-card-subtle">
+                  {" "}
+                  · paused on our side, asked one question a check until it's back
+                </span>
+              )}
               {engine.optIn && <span className="app-card-subtle"> · pay per check, from your data allowance</span>}
               {engine.scraped && (
                 <span className="app-card-subtle">
@@ -1780,6 +1834,14 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
           </select>
         </>
       )}
+      <AllowanceLine
+        allowanceUsd={allowanceUsd}
+        cap={runCap}
+        costPerSite={costPerSite}
+        engines={[...picked]}
+        prompts={Math.min(chosen.size + (category.trim() ? lines(areas).length * 2 : 0), 25)}
+        repeats={repeats}
+      />
       <button className="app-button" disabled={save.isPending || chosen.size > 25} type="submit">
         {save.isPending ? "Saving…" : "Save"}
       </button>

@@ -31,6 +31,7 @@ import { formatSpeedValue } from "../lib/performance.js";
 import { HELP_ARTICLES } from "../../shared/help-articles.js";
 import { ogCardUrl } from "./og-cards.js";
 import { NEW_LOOK_HEAD_SCRIPT } from "../lib/new-look.js";
+import { dataForSeoOn, rankTrackingOn } from "../lib/rank-tracking.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -87,6 +88,7 @@ ${HELP_ARTICLES.map((article) => `- [${origin}/docs/${article.slug}](https://seo
 
 ## Comparisons
 ${COMPARISONS.map((item) => `- [${origin}/vs/${item.slug}](https://seofixkit.com/vs/${item.slug}): SEO Fix Kit vs ${item.rival}.`).join("\n")}
+- [${origin}/best-seo-tools-for-agencies](https://seofixkit.com/best-seo-tools-for-agencies): The best SEO tools for agencies, with who each suits, its starting price and where it beats SEO Fix Kit.
 
 ## Blog
 ${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.com/blog/${post.slug}): ${post.description}`).join("\n")}
@@ -150,8 +152,8 @@ Current product boundary:
 - Does not sell or claim completed 50,000-page rendered validation; large crawls (Pro and Agency Workspace, limits on the pricing page) run in staged batches, and a site summary is only marked ready once every batch has page-level proof.
 - 100,000+ enterprise rendered crawls and browser-container fleet autoscaling are not live yet.
 - Does not provide full-site rank, index, or orphan discovery beyond rendered crawl proof and sitemap inventory samples.
-- Backlinks come from Common Crawl's public monthly web graph for paid accounts' sites and competitors, plus imported rows and the customer's own Bing Webmaster Tools account. Paid plans can also look up any domain's backlink summary and 12-month history from DataForSEO, one paid lookup per new domain. It is not an Ahrefs-scale live index.
-- Keyword volumes come from Bing keyword data, Google Ads Keyword Planner or DataForSEO, calibrated with the customer's own Search Console. Search Console query text (never clicks, pages or account details) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts for rank checks and volumes, and to the AI answer engines (including the ChatGPT and Gemini apps via DataForSEO) when the owner adds one as an AI visibility question, ${AI_FAN_OUT_CLAUSE}; see /privacy#google-user-data. Paid plans can also run keyword research from DataForSEO Labs (related keywords and what a domain ranks for, with volume, difficulty, CPC and estimated traffic), one paid lookup per new keyword or domain. Rank tracking checks a set number of keywords per plan on Google, shown on the pricing page; it is not unlimited.
+- Backlinks come from Common Crawl's public monthly web graph for paid accounts' sites and competitors, plus imported rows and the customer's own Bing Webmaster Tools account. ${dataForSeoOn(env) ? "Paid plans can also look up any domain's backlink summary and 12-month history from DataForSEO, one paid lookup per new domain. " : ""}It is not an Ahrefs-scale live index.
+- Keyword volumes come from Bing keyword data, Google Ads Keyword Planner or DataForSEO, calibrated with the customer's own Search Console. Search Console query text (never clicks, pages or account details) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts for rank checks and volumes, and to the AI answer engines (including the ChatGPT and Gemini apps via DataForSEO) when the owner adds one as an AI visibility question, ${AI_FAN_OUT_CLAUSE}; see /privacy#google-user-data.${dataForSeoOn(env) ? " Paid plans can also run keyword research from DataForSEO Labs (related keywords and what a domain ranks for, with volume, difficulty, CPC and estimated traffic), one paid lookup per new keyword or domain." : ""}${rankTrackingOn(env) ? " Rank tracking checks a set number of keywords per plan on Google, shown on the pricing page; it is not unlimited." : " Rank tracking and keyword research are switching on soon."}
 - AI Answer Readiness in reports is site-proof only. ${trackedEnginesText(env) ? `Pro and Agency Workspace add AI visibility tracking: share of voice, citations and gaps across ${trackedEnginesText(env)}.` : "AI visibility tracking (share of voice, citations and gaps in AI answers) is switching on soon for Pro and Agency Workspace."}
 - Does not auto-publish growth content or promise rankings/traffic from growth briefs. Fixes reach a site only when the owner opens a GitHub pull request or applies a previewed CMS change (WordPress, Shopify, Webflow) with undo.
 - Does not claim llms.txt is required for Google Search or Google generative search surfaces.
@@ -751,6 +753,7 @@ const PRICING_FEATURES = [
   {
     label: "Backlinks: authority score, referring domains and the link gap against competitors",
     tableOnly: true,
+    on: (pricing) => Boolean(pricing.backlinksOn),
     values: () => ({ free: "Score and counts", fix_pack: true, proof_monitoring: true, agency_workspace: true })
   },
   {
@@ -912,7 +915,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
   const { teaser, plans } = pricing;
   const packaging = pricing.packaging || {};
   const features = [
-    ...PRICING_FEATURES,
+    ...PRICING_FEATURES.filter((feature) => !feature.on || feature.on(pricing)),
     ...(pricing.extras || []).map((extra) => ({
       label: extra.label,
       tableOnly: Boolean(extra.tableOnly),
@@ -1042,7 +1045,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>${trialStripHtml(trialPlan)}
       ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
-      <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
+      <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.${pricing.pricesUpdatedOn ? ` Plans last updated on ${escapeHtml(longDate(pricing.pricesUpdatedOn))}.` : ""}</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
       ${!newLook || plans.some((plan) => SUBSCRIPTION_KEYS.includes(plan.key)) ? `<p class="plan-note">Your first plan payment is refundable in full within 14 days. Cancel any time under Billing.</p>` : ""}
       ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI answers, research, competitor ads or AI drafts this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
@@ -1434,7 +1437,7 @@ const aiAnswerReadinessHtml = (origin, env = {}, { newLook = false } = {}) => {
     eyebrow: "AI Answer Readiness",
     heading: "Check whether AI engines can use your pages.",
     lead: newLook
-      ? "AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them."
+      ? `AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : ""}`
       : `AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : " AI visibility tracking, which asks answer engines what they say about you, is switching on soon for Pro and Agency Workspace."}`,
     softwareDescription:
       "SEO audit software with AI Answer Readiness checks built from rendered content, schema, canonical and internal-link clarity, sitemap context, and optional llms.txt reachability. Search Console data ranks the problems by clicks and impressions on the affected pages.",
