@@ -1434,7 +1434,7 @@ const aiAnswerReadinessHtml = (origin, env = {}, { newLook = false } = {}) => {
     eyebrow: "AI Answer Readiness",
     heading: "Check whether AI engines can use your pages.",
     lead: newLook
-      ? "AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them."
+      ? `AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : ""}`
       : `AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : " AI visibility tracking, which asks answer engines what they say about you, is switching on soon for Pro and Agency Workspace."}`,
     softwareDescription:
       "SEO audit software with AI Answer Readiness checks built from rendered content, schema, canonical and internal-link clarity, sitemap context, and optional llms.txt reachability. Search Console data ranks the problems by clicks and impressions on the affected pages.",

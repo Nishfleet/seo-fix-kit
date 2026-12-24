@@ -115,17 +115,26 @@ test("a plan, or a Fix Pack for that report, opens the full report", async () =>
   assert.ok(viaPlan.findings.length);
 });
 
-test("the pricing page lists a keyed feature only once its keys are set", async () => {
-  const db = createTestD1();
-  const page = async (env) => (await call(db, "/pricing", null, { ...TEASER, ...env })).text();
-  const bare = await page({});
-  for (const label of ["AI answer tracking", "Google rank tracking", "GitHub pull request", "Monthly search volume"])
-    assert.ok(!bare.includes(label), `${label} is listed with no keys set`);
+const LISTED_PLANS = {
+  DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix",
+  DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: "pdt_pro",
+  DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency"
+};
 
-  const keyed = await page({ SERPER_API_KEY: "k", AI_VISIBILITY_OPENAI_API_KEY: "k" });
-  assert.ok(keyed.includes("Google rank tracking and keyword difficulty"));
-  assert.ok(keyed.includes("AI answer tracking"));
-  assert.ok(!keyed.includes("GitHub pull request"), "GitHub PRs stay off without the GitHub App secrets");
+test("the pricing page lists a keyed feature only once its keys are set, in both looks", async () => {
+  const db = createTestD1();
+  for (const cookie of ["sfk_look=old", "sfk_look=new"]) {
+    const page = async (env) =>
+      (await call(db, "/pricing", null, { ...TEASER, ...LISTED_PLANS, ...env }, { headers: { cookie } })).text();
+    const bare = await page({});
+    for (const label of ["AI answer tracking", "Google rank tracking", "GitHub pull request", "Monthly search volume"])
+      assert.ok(!bare.includes(label), `${cookie}: ${label} is listed with no keys set`);
+
+    const keyed = await page({ SERPER_API_KEY: "k", AI_VISIBILITY_OPENAI_API_KEY: "k" });
+    assert.ok(keyed.includes("Google rank tracking and keyword difficulty"), cookie);
+    assert.ok(keyed.includes("AI answer tracking"), cookie);
+    assert.ok(!keyed.includes("GitHub pull request"), `${cookie}: GitHub PRs stay off without the GitHub App secrets`);
+  }
 });
 
 test("branded reports and the widget come with Agency Workspace, and only older Fix Packs keep them", async () => {

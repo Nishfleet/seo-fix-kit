@@ -8,7 +8,12 @@ import { WEBHOOK_RETRY_DELAYS_MINUTES } from "../worker/lib/webhooks.js";
 import { WEBHOOK_MANUAL_SENDS_PER_HOUR } from "../worker/routes/webhook-deliveries.js";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
-const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: createTestD1() }, ctx);
+const get = (path, cookie = "") =>
+  app.fetch(
+    new Request(`https://seofixkit.com${path}`, cookie ? { headers: { cookie } } : {}),
+    { WAITLIST_DB: createTestD1() },
+    ctx
+  );
 
 test("docs, changelog and every comparison page render and are in the sitemap", async () => {
   const paths = ["/docs", "/changelog", ...COMPARISONS.map((item) => `/vs/${item.slug}`)];
@@ -32,11 +37,30 @@ test("comparison pages, the free check, pricing and agencies link on to plans an
   for (const path of [...COMPARISONS.map((item) => `/vs/${item.slug}`), "/check"]) {
     assert.deepEqual(nextLinks(await (await get(path)).text()), ["/pricing", "/proof"], path);
   }
-  for (const path of ["/pricing", "/agencies"]) {
-    assert.deepEqual(nextLinks(await (await get(path)).text()), ["/proof"], path);
+  assert.deepEqual(nextLinks(await (await get("/agencies")).text()), ["/proof"], "/agencies");
+  for (const cookie of ["", "sfk_look=new"]) {
+    const html = await (await get("/pricing", cookie)).text();
+    if (/<html data-look="new"/.test(html)) {
+      assert.deepEqual(nextLinks(html), [], "the new look ends pricing on its case study, not a next-steps list");
+      assert.match(
+        html.match(/<section class="band case-band"[\s\S]*?<\/section>/)?.[0] || "",
+        /<a href="https:\/\/seofixkit\.com\/proof">Read the case study<\/a>/,
+        cookie
+      );
+    } else {
+      assert.deepEqual(nextLinks(html), ["/proof"], "/pricing");
+    }
   }
-  for (const path of ["/vs", "/docs", "/proof"]) {
+  for (const path of ["/docs", "/proof"]) {
     assert.deepEqual(nextLinks(await (await get(path)).text()), [], path);
+  }
+  for (const cookie of ["", "sfk_look=new"]) {
+    const html = await (await get("/vs", cookie)).text();
+    assert.deepEqual(
+      nextLinks(html),
+      /<html data-look="new"/.test(html) ? COMPARISONS.map((item) => `/vs/${item.slug}#switching`) : [],
+      `/vs ${cookie}`
+    );
   }
 });
 
