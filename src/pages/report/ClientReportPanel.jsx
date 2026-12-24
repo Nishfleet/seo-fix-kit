@@ -185,6 +185,20 @@ export function ClientReportPanel({ report, view = "all" }) {
     }
   }
 
+  const lockedBrandingCard = (
+    <div className="client-report-card client-report-locked">
+      <div className="client-report-card-head">
+        <strong>Your branding</strong>
+      </div>
+      <p>
+        Put your agency name, logo, colours and your own report domain on every client link and PDF. Comes with Agency
+        Workspace.
+      </p>
+      <a className="app-button-secondary" href="/beta/billing">
+        Choose it under Billing
+      </a>
+    </div>
+  );
   const brandingCard = brandingUnlocked ? (
     <form className="client-report-card" onSubmit={onBrandingSave}>
       <div className="client-report-card-head">
@@ -250,18 +264,7 @@ export function ClientReportPanel({ report, view = "all" }) {
       />
     </form>
   ) : (
-    <div className="client-report-card client-report-locked">
-      <div className="client-report-card-head">
-        <strong>Your branding</strong>
-      </div>
-      <p>
-        Put your agency name, logo, colours and your own report domain on every client link and PDF. Included with the
-        Fix Pack: buy one on any report with open problems.
-      </p>
-      <a className="app-button-secondary" href="/pricing#plans">
-        See what the Fix Pack includes
-      </a>
-    </div>
+    lockedBrandingCard
   );
   const domainCard = brandingUnlocked ? (
     <form className="client-report-card" onSubmit={onDomainCreate}>
@@ -327,18 +330,7 @@ export function ClientReportPanel({ report, view = "all" }) {
       </div>
     </form>
   ) : (
-    <div className="client-report-card client-report-locked">
-      <div className="client-report-card-head">
-        <strong>Your branding</strong>
-      </div>
-      <p>
-        Put your agency name, logo, colours and your own report domain on every client link and PDF. Included with the
-        Fix Pack: buy one on any report with open problems.
-      </p>
-      <a className="app-button-secondary" href="/pricing#plans">
-        See what the Fix Pack includes
-      </a>
-    </div>
+    lockedBrandingCard
   );
   const shareList = (
     <div className="client-share-list">
@@ -467,7 +459,7 @@ export function ClientReportPanel({ report, view = "all" }) {
         <form className="client-report-card" onSubmit={onShareCreate}>
           <div className="client-report-card-head">
             <strong>Client link</strong>
-            <button disabled={status === "loading"} type="submit">
+            <button disabled={status === "loading"} id="client-link-create" type="submit">
               Create link
             </button>
           </div>
