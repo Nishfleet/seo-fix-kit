@@ -217,8 +217,10 @@ app.use("*", async (c, next) => {
       : text;
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
-  headers.set("cache-control", "private, no-cache");
-  headers.append("vary", "Cookie");
+  if (!preview.switchedOn || preview.cookie) {
+    headers.set("cache-control", "private, no-cache");
+    headers.append("vary", "Cookie");
+  }
   if (preview.cookie)
     headers.append("set-cookie", lookCookieHeader(preview.cookie, new URL(c.req.url).protocol === "https:"));
   const previewed = new Response(c.res.body ? html : null, {
