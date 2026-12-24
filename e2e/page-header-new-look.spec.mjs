@@ -44,6 +44,7 @@ test("in the new look every page header has one subtitle style and button order,
     await page.goto(path);
     await expect(page.locator("#app-main h1")).toBeVisible();
     if (name === "Report") await expect(page.locator(".report-header-meta")).toBeVisible();
+    else if (name === "Settings") await expect(page.getByRole("tablist", { name: "Settings" })).toBeVisible();
     else if (name !== "Settings" && name !== "Developers")
       await expect(page.locator("#app-main h1 + p")).not.toHaveText("");
     const { top, sub } = await head();
