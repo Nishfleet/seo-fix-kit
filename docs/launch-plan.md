@@ -84,8 +84,11 @@ reruns to prove the fix worked. Free check, no account: seofixkit.com/check
 
 ## Founder outreach
 
-Send each prospect a link that runs the free check on their own page as
-soon as it opens, tagged so a sign-in and a sale are credited to outreach:
+Send each prospect a link that opens the free check with their own page
+already filled in, tagged so a sign-in and a sale are credited to outreach. The
+link does not start the check by itself (only links from our own pages do):
+the visitor presses "Check this page", so say
+"one click" rather than "opens the result":
 
 `https://seofixkit.com/check?url=https://their-site.com/&utm_source=outreach&utm_campaign=<their-domain>`
 
