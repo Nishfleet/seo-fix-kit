@@ -85,6 +85,7 @@ export const DATA_CONNECTION_MESSAGE =
   "Connecting Search Console, GA4 and Bing Webmaster Tools comes with Pro or Agency Workspace, or with a Fix Pack for the 30 days after you buy it, on that site.";
 
 export const FIX_PACK_RERUN_DAYS = 30;
+export const REPORT_GRANT_RERUN_DAYS = 60;
 
 /** @param {string} column */
 export const bareHostSql = (column) =>
@@ -138,9 +139,12 @@ export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
 export async function hasActiveReportGrant(env, ownerEmail, reportId) {
   if (!ownerEmail || !reportId) return false;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT 1 AS granted FROM report_grants WHERE owner_email = ? AND report_id = ? AND revoked_at IS NULL LIMIT 1`
+    `SELECT 1 AS granted FROM report_grants g WHERE g.owner_email = ? AND g.revoked_at IS NULL AND (g.report_id = ?
+      OR (g.target_host != '' AND EXISTS (SELECT 1 FROM audit_reports r WHERE r.id = ? AND r.owner_email = g.owner_email
+        AND ${bareHostSql("r.target_host")} = ${bareHostSql("g.target_host")} AND r.created_at >= g.granted_at
+        AND r.created_at <= strftime('%Y-%m-%dT%H:%M:%fZ', g.granted_at, '+${REPORT_GRANT_RERUN_DAYS} days')))) LIMIT 1`
   )
-    .bind(ownerEmail, reportId)
+    .bind(ownerEmail, reportId, reportId)
     .first();
   return Boolean(row);
 }
