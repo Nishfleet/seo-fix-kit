@@ -1,4 +1,4 @@
-import { PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from "../../shared/ai-visibility.js";
+import { PROVIDER_LABELS } from "../../shared/ai-visibility.js";
 import { performanceSnapshot } from "../../shared/gbp-performance.js";
 import {
   gridSnapshot,
@@ -10,7 +10,7 @@ import {
 import { pickListing } from "../../shared/google-listing-rules.js";
 import { cityOf } from "../../shared/local-seo-pack.js";
 import { cleanText } from "../../shared/text.js";
-import { askEngine, configuredEngines } from "./ai-answer-engines.js";
+import { answerUnitCosts, askEngine, configuredEngines, recentAnswerCosts } from "./ai-answer-engines.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson, safeHostname } from "./text.js";
 
@@ -59,16 +59,15 @@ async function saveLocalSnapshot(env, ownerEmail, site, profile, grid, now) {
 }
 
 async function localAiAnswers(env, job, { localSeo, grid, plan, fetcher, now }) {
-  const engines = configuredEngines(env).sort(
-    (a, b) => (PROVIDER_UNIT_COST_USD[a.key] ?? 1) - (PROVIDER_UNIT_COST_USD[b.key] ?? 1)
-  );
+  const engines = configuredEngines(env);
   const name = localSeo?.businessName || grid?.business?.name || "";
   if (!engines.length || !name) return null;
   const city = cityOf(localSeo?.address || grid?.business?.address || "");
   const keywords = grid?.status === "ready" ? grid.keywords.map((row) => row.keyword) : localSeo?.localKeywords || [];
   const prompts = localAiPrompts(keywords, city, LOCAL_AI_PROMPT_CAPS[plan] || 0);
   if (!prompts.length) return null;
-  const engine = engines[0];
+  const costs = answerUnitCosts(env, { measured: await recentAnswerCosts(env, now) });
+  const engine = engines.sort((a, b) => (costs[a.key] ?? 1) - (costs[b.key] ?? 1))[0];
   const ownerEmail = String(job.owner_email || "");
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
   const rivals = (grid?.rivals || []).map((rival) => rival.name).filter(Boolean);
@@ -76,7 +75,7 @@ async function localAiAnswers(env, job, { localSeo, grid, plan, fetcher, now }) 
   const rows = [];
   try {
     for (const prompt of prompts) {
-      if (!(await allowance.take(PROVIDER_UNIT_COST_USD[engine.key] ?? 0.05))) break;
+      if (!(await allowance.take(costs[engine.key] ?? 0.05))) break;
       const answer = await askEngine(env, engine, prompt, fetcher, { charged: true }).catch(() => null);
       if (!answer) continue;
       rows.push({

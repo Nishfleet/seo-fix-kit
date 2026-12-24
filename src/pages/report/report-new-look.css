@@ -2616,3 +2616,18 @@
   grid-area: dismiss;
   justify-self: start;
 }
+
+/* Pull request section on the Repair board: its heading names it, so the inner "Or get…" label goes. */
+:root[data-look="new"] .report-layout .fix-kit-code-hosts {
+  display: grid;
+  gap: 16px;
+}
+
+:root[data-look="new"] .report-layout .fix-kit-code-hosts .fix-kit-label {
+  display: none;
+}
+
+:root[data-look="new"] .report-layout .fix-kit-code-hosts .github-pr {
+  border-top: 0;
+  padding-top: 0;
+}

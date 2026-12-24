@@ -14,8 +14,10 @@ import {
   unknownEngines
 } from "../../shared/ai-visibility.js";
 import { keepSavedTags, tagPrompts } from "../../shared/ai-prompt-tags.js";
+import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import {
   DEPTH_LIMITS,
+  RUN_ANSWER_CAP,
   chatgptVerdicts,
   dailyTopFor,
   dailyTopLimit,
@@ -38,7 +40,9 @@ import {
   engineStatus,
   judgeEngine,
   recentAnswerCosts,
-  engineFailureText
+  engineFailureText,
+  enginesOff,
+  refreshEngineHealth
 } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
@@ -254,7 +258,13 @@ export async function getAiVisibility(request, env) {
   if (response) return response;
   const plan = await aiVisibilityPlan(env, access);
   const founder = access.accessMode === "founder-override";
-  const engines = engineStatus(env).map(({ secrets, ...engine }) => (founder ? { ...engine, secrets } : engine));
+  await refreshEngineHealth(env);
+  const off = enginesOff();
+  const engines = engineStatus(env).map(({ secrets, ...engine }) => ({
+    ...engine,
+    ...(engine.on && off.has(engine.key) ? { unpaid: off.get(engine.key)?.status === 402 ? "credit" : "key" } : {}),
+    ...(founder ? { secrets } : {})
+  }));
   const on = configuredEngines(env).map((engine) => engine.key);
   const tier = plan.included ? await paidPlanKey(env, access.ownerEmail, access.accessMode) : "";
   const base = {
@@ -268,6 +278,8 @@ export async function getAiVisibility(request, env) {
     ready: on.length > 0,
     demandOn: researchOn(env),
     judge: Boolean(judgeEngine(env)),
+    allowanceUsd: Number.isFinite(MONTHLY_DATA_BUDGET_USD[tier]) ? MONTHLY_DATA_BUDGET_USD[tier] : null,
+    runCap: RUN_ANSWER_CAP[tier] || null,
     costPerSite: estimateMonthlyCost({
       prompts: AI_VISIBILITY_LIMITS.defaultPrompts,
       providers: on,

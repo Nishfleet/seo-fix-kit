@@ -9,6 +9,8 @@ import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/App
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { formatDate, safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
@@ -236,11 +238,11 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
   );
 }
 
-const SecretBox = ({ title, value }) => (
+const SecretBox = ({ title, value, copyRef = undefined }) => (
   <div className="secret-box" role="status">
     <span>{title}</span>
     <code>{value}</code>
-    <CopyButton className="app-button-secondary" value={value} />
+    <CopyButton className="app-button-secondary" ref={copyRef} value={value} />
   </div>
 );
 
@@ -650,6 +652,17 @@ export function DeveloperApiPanel({
   const [creating, setCreating] = useState(false);
   const createButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const keyAccessField = useRef(/** @type {HTMLSelectElement | null} */ (null));
+  const keyForm = useRef(/** @type {HTMLFormElement | null} */ (null));
+  useEffect(() => {
+    if (!creating) return undefined;
+    function cancelOnEscape(event) {
+      if (event.key !== "Escape" || !keyForm.current?.contains(/** @type {Node} */ (event.target))) return;
+      event.preventDefault();
+      setCreating(false);
+    }
+    document.addEventListener("keydown", cancelOnEscape);
+    return () => document.removeEventListener("keydown", cancelOnEscape);
+  }, [creating]);
   const wasCreating = useRef(false);
   useEffect(() => {
     if (creating) keyAccessField.current?.focus();
@@ -674,8 +687,16 @@ export function DeveloperApiPanel({
     `  -d '{"url": "https://example.com/"}'`
   ].join("\n");
 
-  const secretShown = (tab === "keys" && apiTokenSecret) || (tab === "webhooks" && webhookSecret);
-  const secretSaysIt = Boolean(newLook && secretShown && developerStatus === "success" && developerMessage);
+  const [keyBanner, setKeyBanner] = useState({ secret: "", text: "" });
+  if (apiTokenSecret && apiTokenSecret !== keyBanner.secret && developerStatus === "success")
+    setKeyBanner({ secret: apiTokenSecret, text: developerMessage });
+  const keyBannerText =
+    (keyBanner.secret === apiTokenSecret && keyBanner.text) || "Copy this key now. You won’t be able to see it again.";
+  const newKeyCopy = useFocusResult(apiTokenSecret, createButton);
+  const keyBannerSaysIt = Boolean(tab === "keys" && apiTokenSecret && developerMessage === keyBannerText);
+  const secretSaysIt = Boolean(
+    newLook && tab === "webhooks" && webhookSecret && developerStatus === "success" && developerMessage
+  );
 
   if (loadError && !developerData && (tab === "keys" || tab === "webhooks"))
     return (
@@ -689,7 +710,7 @@ export function DeveloperApiPanel({
     <>
       <DeveloperTabs tab={tab} />
       {loadError && <LoadError message={loadError} onRetry={onRetry} />}
-      {!secretSaysIt && <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>}
+      {!secretSaysIt && !keyBannerSaysIt && <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>}
       <div
         className="settings-panel"
         id="developers-panel"
@@ -740,22 +761,24 @@ export function DeveloperApiPanel({
             <div className="developer-key-bar">
               {!loading && <span className="app-progress-label">{`${liveKeys} of ${API_KEY_LIMIT} keys`}</span>}
               {!creating && (
-                <button
+                <BusyButton
+                  busy={busy}
                   className="app-button"
-                  disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
+                  disabled={loading || liveKeys >= API_KEY_LIMIT}
                   onClick={() => setCreating(true)}
                   ref={createButton}
-                  type="button"
                 >
                   Create API key
-                </button>
+                </BusyButton>
               )}
             </div>
             {creating && (
               <form
                 className="settings-form developer-key-form"
+                ref={keyForm}
                 onSubmit={(event) => {
                   event.preventDefault();
+                  if (busy || loading || liveKeys >= API_KEY_LIMIT) return;
                   onApiTokenCreate(
                     keyExpiry ? Number(keyExpiry) : null,
                     keyAccess === "read_only",
@@ -801,25 +824,21 @@ export function DeveloperApiPanel({
                   <option value="">Never</option>
                 </select>
                 <div className="settings-form-actions">
-                  <button className="app-button" disabled={busy || loading || liveKeys >= API_KEY_LIMIT} type="submit">
+                  <BusyButton
+                    busy={busy}
+                    className="app-button"
+                    disabled={loading || liveKeys >= API_KEY_LIMIT}
+                    type="submit"
+                  >
                     Create API key
-                  </button>
+                  </BusyButton>
                   <button className="text-button" onClick={() => setCreating(false)} type="button">
                     Cancel
                   </button>
                 </div>
               </form>
             )}
-            {apiTokenSecret && (
-              <SecretBox
-                title={
-                  secretSaysIt
-                    ? `${developerMessage} Copy this key now. You won’t be able to see it again.`
-                    : "Copy this key now. You won’t be able to see it again."
-                }
-                value={apiTokenSecret}
-              />
-            )}
+            {apiTokenSecret && <SecretBox copyRef={newKeyCopy} title={keyBannerText} value={apiTokenSecret} />}
             {loading ? (
               <SkeletonRows rows={2} label="Loading API keys" />
             ) : tokens.length ? (
