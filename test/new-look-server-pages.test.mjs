@@ -93,7 +93,7 @@ const SERVED_PAGES = {
   ],
   "/issues/llms-txt": [/<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/],
   "/templates/technical-seo-checklist": [
-    /<pre class="code-block growth-preview"[^>]* hidden>/,
+    /<pre class="code-block growth-preview"[^>]* hidden role="group">/,
     /<table class="csv-table"/
   ],
   "/issues": [],
@@ -166,7 +166,7 @@ test("help code in the preview comes with its copy button and the webhook events
   const html = await preview("/docs/webhooks");
   assert.match(
     html,
-    /<div class="code-wrap"><pre class="help-code" tabindex="0" aria-label="Code example"><code>[\s\S]*?<\/code><\/pre><button type="button" class="code-copy" aria-label="Copy code">Copy<\/button><\/div>/
+    /<div class="code-wrap"><pre class="help-code" tabindex="0" aria-label="Code example" role="group"><code>[\s\S]*?<\/code><\/pre><button type="button" class="code-copy" aria-label="Copy code">Copy<\/button><\/div>/
   );
   const grid = html.match(/<ul class="event-grid"[^>]*>([\s\S]*?)<\/ul>/)?.[1] || "";
   for (const name of ["audit.completed", "repair_action.approved", "repair_action.client_rejected", "portal.comment"])
@@ -498,13 +498,19 @@ test("the glossary and the check catalogue in the preview arrive with a search b
   }
 });
 
-test("code blocks on preview pages can be reached by keyboard and carry a name", () => {
-  const page = `<html><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main><pre class="help-code"><code>curl</code></pre><pre class="api-code" tabindex="0" aria-label="Create an audit request example">x</pre><pre aria-label="Sitemap">y</pre></main><footer><pre>z</pre></footer></body></html>`;
+test("code blocks on preview pages can be reached by keyboard and carry a name their role allows", () => {
+  const page = `<html><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main><pre class="help-code"><code>curl</code></pre><pre class="api-code" tabindex="0" aria-label="Create an audit request example">x</pre><pre aria-label="Sitemap">y</pre><pre tabindex="0" role="tabpanel" aria-labelledby="t">w</pre></main><footer><pre>z</pre></footer></body></html>`;
   const html = withServerLook(page);
-  assert.match(html, /<pre class="help-code" tabindex="0" aria-label="Code example"><code>/);
-  assert.match(html, /<pre class="api-code" tabindex="0" aria-label="Create an audit request example">/);
-  assert.match(html, /<pre aria-label="Sitemap" tabindex="0">/);
+  assert.match(html, /<pre class="help-code" tabindex="0" aria-label="Code example" role="group"><code>/);
+  assert.match(html, /<pre class="api-code" tabindex="0" aria-label="Create an audit request example" role="group">/);
+  assert.match(html, /<pre aria-label="Sitemap" tabindex="0" role="group">/);
+  assert.match(html, /<pre tabindex="0" role="tabpanel" aria-labelledby="t">w/);
   assert.match(html, /<footer><pre>z<\/pre>/);
+  const labelled = [...mainOf(html).matchAll(/<pre\b[^>]*\saria-label(?:ledby)?=[^>]*>/g)].map(([tag]) => tag);
+  assert.deepEqual(
+    labelled.filter((tag) => !/\srole="/.test(tag)),
+    []
+  );
 });
 
 test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before", async () => {

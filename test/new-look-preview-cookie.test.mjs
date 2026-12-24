@@ -70,7 +70,10 @@ test("a help article in the preview carries its help center sidebar from the ser
     /<a href="https:\/\/seofixkit\.com\/docs\/first-audit" aria-current="page">Run your first audit<\/a>/
   );
   assert.ok((nav.match(/<li>/g) || []).length > 20);
-  assert.match(html, /<div class="side-body">\s*<article class="band help-article">/);
+  assert.match(
+    html,
+    /<div class="side-body"><details class="help-jump">[\s\S]*?<\/details>\s*<article class="band help-article">/
+  );
   assert.match(html, /<section class="hero enter">[\s\S]*?<p class="help-crumb eyebrow hero-crumb">/);
   assert.match(html, /<ul class="help-cards related-list">/);
 

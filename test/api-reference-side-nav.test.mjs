@@ -63,20 +63,26 @@ test("every in-page link on the preview points at an element on the page", () =>
   assert.deepEqual([...new Set(missing)], []);
 });
 
-test("in the preview each endpoint shows its heading and first sentence, with the rest in one closed fold", () => {
+test("in the preview each endpoint shows its heading and first sentence, its details in a closed fold and its request and response in an open fold of their own", () => {
   const html = preview();
   const ops = articles(html);
   assert.equal(ops.length, apiOperations().length);
   for (const [, id, body] of ops) {
     assert.match(
       body,
-      /^<h3>[\s\S]*?<\/h3><p><strong>[^<]+\.<\/strong>[\s\S]*?<\/p><details class="api-fold api-more"><summary>/,
+      /^<h3>[\s\S]*?<\/h3><p><strong>[^<]+\.<\/strong>[\s\S]*?<\/p><details class="api-fold api-more"><summary>Details[^<]*<\/summary>/,
       id
     );
-    const fold = body.slice(body.indexOf('<details class="api-fold api-more">'));
-    assert.match(fold, /<h4>Request<\/h4><div class="code-wrap" data-request/, id);
-    assert.match(fold, /<p class="api-sdk">/, id);
-    assert.equal((body.match(/<details/g) || []).length, 1, id);
+    const more = body.slice(body.indexOf('<details class="api-fold api-more">'), body.indexOf("</details>"));
+    assert.match(more, /<p class="api-sdk">/, id);
+    assert.doesNotMatch(more, /<pre/, id);
+    const examples = body.slice(body.indexOf('<details class="api-fold api-examples" open>'));
+    assert.match(
+      examples,
+      /^<details class="api-fold api-examples" open><summary>Examples?<\/summary><h4>Request<\/h4><div class="code-wrap" data-request/,
+      id
+    );
+    assert.equal((body.match(/<details/g) || []).length, 2, id);
   }
   assert.doesNotMatch(html, /class="api-nav"/);
 });

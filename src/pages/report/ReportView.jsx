@@ -1,5 +1,7 @@
 import { reportServedError } from "../../../shared/served-error.js";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
@@ -21,7 +23,7 @@ import {
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
-import { findingAnchor, formatCount, hostKey } from "../../lib/format.js";
+import { findingAnchor, formatCount, hostKey, safeHostnameLabel } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief, fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
@@ -1052,6 +1054,7 @@ export function ReportView({
       <ReportTabs
         aside={(active) => !newLook && active === "problems" && problemFilter}
         newLook={newLook}
+        reportLabel={report.url ? safeHostnameLabel(report.url) : "Report"}
         selectRef={tabsRef}
         tabs={tabs}
       >
@@ -1455,7 +1458,8 @@ function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   );
 }
 
-function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
+function ReportTabs({ tabs, children, selectRef, aside, newLook = false, reportLabel = "Report" }) {
+  const crumbSlot = useContext(BreadcrumbSlot);
   const keys = tabs.map((tab) => tab.key);
   const location = useLocation();
   const navigate = useNavigate();
@@ -1560,11 +1564,33 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
         </div>
         {aside?.(active)}
       </div>
+      {view &&
+        crumbSlot &&
+        createPortal(
+          <>
+            <span aria-hidden="true" className="app-breadcrumb-sep">
+              /
+            </span>
+            <a
+              href={`${location.pathname}${location.search}`}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                event.preventDefault();
+                leaveView();
+              }}
+            >
+              {reportLabel}
+            </a>
+          </>,
+          crumbSlot
+        )}
       {view && (
         <div className="rr5-view-head">
-          <button className="rr5-view-back" onClick={leaveView} type="button">
-            <span aria-hidden="true">←</span> Back to report
-          </button>
+          {!crumbSlot && (
+            <button className="rr5-view-back" onClick={leaveView} type="button">
+              <span aria-hidden="true">←</span> Back to report
+            </button>
+          )}
           <h2 id={`report-view-${view.key}`} ref={viewRef} tabIndex={-1}>
             {view.title || view.label}
           </h2>
