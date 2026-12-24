@@ -1970,7 +1970,7 @@
     "title": "Duplicate hreflang tag",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-rendering.js",
     "issue": "hreflang"
   },
   {
@@ -2026,14 +2026,14 @@
     "title": "Hreflang uses relative URLs",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-rendering.js",
     "issue": "hreflang"
   },
   {
     "title": "Invalid hreflang code",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-rendering.js",
     "issue": "hreflang"
   },
   {
@@ -2355,14 +2355,14 @@
     "title": "Hreflang cluster has no x-default",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-rendering.js",
     "issue": "hreflang"
   },
   {
     "title": "Hreflang is missing a self-reference",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-rendering.js",
     "issue": "hreflang"
   },
   {
@@ -4266,7 +4266,7 @@
     "title": "Structured data JSON is invalid",
     "severity": "warning",
     "area": "structured",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-rendering.js",
     "issue": "structured-data"
   },
   {
