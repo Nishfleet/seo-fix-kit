@@ -24,7 +24,7 @@ for (const width of [390, 1440]) {
 
       await fillRequest(page, { agency: "", client: "localhost", email: "sam@" });
       await page.locator(".free-fix-form .btn-primary").click();
-      await expect(page).toHaveURL(/\/agencies\/free-fix$/);
+      await expect(page).toHaveURL(/\/agencies$/);
       await expect(page).toHaveTitle(/^Error: /);
       await expect(page.locator("html")).toHaveAttribute("data-look-final", "");
       await expect(page.locator("#ff-agency-error")).toHaveText(/^Enter your agency.s website\.$/);
@@ -50,7 +50,12 @@ for (const width of [390, 1440]) {
       await expect(page.locator(".free-fix-sent")).toBeFocused();
       await expect(page.locator(".free-fix-sent")).toBeInViewport();
       await expect(page.locator(".free-fix-form")).toHaveCount(0);
-      await expect(page.locator(".free-fix-mail a")).toHaveAttribute("href", /^mailto:support@seofixkit\.com/);
+      await expect(page.locator(".free-fix-mail")).toHaveCount(0);
+      const next = page.locator(".free-fix-sent").getByRole("link", { name: "Create a free account" });
+      await expect(next).toHaveClass(/btn-primary/);
+      await expect(next).toBeInViewport({ ratio: 1 });
+      await next.click();
+      await expect(page).toHaveURL(/\/#get-started$/);
     });
   });
 }
@@ -133,7 +138,7 @@ for (const javaScriptEnabled of [true, false]) {
         });
         await page.waitForTimeout(1600);
         await page.locator(".free-fix-form .btn-primary").click();
-        await expect(page).toHaveURL(/\/agencies\/free-fix$/);
+        await expect(page).toHaveURL(javaScriptEnabled ? /\/agencies$/ : /\/agencies\/free-fix$/);
         await expect(page).toHaveTitle(/^Error: /);
         const error = page.locator("#free-fix-error");
         await expect(error).toHaveText("Too many messages from this network. Email support@seofixkit.com instead.");
@@ -169,6 +174,8 @@ test.describe("the agencies free fix request without JavaScript", () => {
     );
     await expect(page.locator(".free-fix-sent")).toBeFocused();
     await expect(page.locator(".free-fix-sent")).toBeInViewport();
+    await expect(page.locator(".free-fix-sent").getByRole("link", { name: "Create a free account" })).toBeVisible();
+    await expect(page.locator(".free-fix-mail")).toHaveCount(0);
   });
 });
 
@@ -218,7 +225,6 @@ test.describe("the agencies free fix errors after the request", () => {
     await page.goto("/agencies?look=new");
     await fillRequest(page, { agency: "", client: "fernway.example.com", email: "sam@brightleaf.example.com" });
     await page.locator(".free-fix-form .btn-primary").click();
-    await expect(page).toHaveURL(/\/agencies\/free-fix$/);
     await expect(page.locator("#ff-agency-error")).toBeVisible();
     const response = await page.goto("/agencies/free-fix");
     expect(response.status()).toBe(200);
@@ -226,5 +232,120 @@ test.describe("the agencies free fix errors after the request", () => {
     await expect(page).not.toHaveTitle(/Error/);
     await expect(page.locator("form.free-fix-form")).toHaveCount(1);
     await expect(page.locator("#free-fix")).toBeInViewport();
+  });
+});
+
+test.describe("the agencies free fix errors on screen", () => {
+  test.use({ allowFailedRequests: true });
+
+  for (const width of [390, 1440]) {
+    test(`at ${width}px the focused field with an error keeps a red ring, and each error sits closer to its own field than to the next`, async ({
+      page
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/agencies?look=new");
+      await fillRequest(page, { agency: "", client: "", email: "" });
+      await page.locator(".free-fix-form .btn-primary").click();
+      const field = page.locator("#ff-agency");
+      await expect(field).toBeFocused();
+      const red = await page.locator("#ff-agency-error").evaluate((node) => getComputedStyle(node).color);
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(field).toBeFocused();
+      await expect(field).toHaveCSS("outline-color", red);
+      for (const [input, next] of [
+        ["ff-agency", "ff-client"],
+        ["ff-client", "ff-email"],
+        ["ff-email", "ff-note"]
+      ]) {
+        const [box, error, label] = await Promise.all([
+          page.locator(`#${input}`).boundingBox(),
+          page.locator(`#${input}-error`).boundingBox(),
+          page.locator(`label[for="${next}"]`).boundingBox()
+        ]);
+        const above = error.y - (box.y + box.height);
+        const below = label.y - (error.y + error.height);
+        expect(above, input).toBeLessThanOrEqual(6);
+        expect(below - above, input).toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+
+  test("after an error the address is the agencies page again, so a reload shows a fresh form instead of posting again", async ({
+    page
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/agencies?look=new");
+    await fillRequest(page, { agency: "", client: "fernway.example.com", email: "sam@brightleaf.example.com" });
+    const posted = page.waitForRequest((request) => request.method() === "POST");
+    await page.locator(".free-fix-form .btn-primary").click();
+    await posted;
+    await expect(page.locator("#ff-agency-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/agencies$/);
+    let postedAgain = false;
+    page.on("request", (request) => {
+      if (request.method() === "POST") postedAgain = true;
+    });
+    await page.reload();
+    await expect(page.locator("form.free-fix-form")).toHaveCount(1);
+    await expect(page.locator("#ff-agency-error")).toHaveCount(0);
+    expect(postedAgain).toBe(false);
+  });
+});
+
+test.describe("the agencies page on wide screens", () => {
+  test.use({ allowFailedRequests: true });
+
+  for (const width of [1024, 1440]) {
+    test(`at ${width}px the hero has copy and the sample report on the left, the request form on the right, and both columns end near the same line`, async ({
+      page
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/agencies?look=new");
+      const [lead, report, form] = await Promise.all([
+        page.locator("main .hero .lead").boundingBox(),
+        page.locator("main .hero .client-report").boundingBox(),
+        page.locator("#free-fix").boundingBox()
+      ]);
+      expect(report.x + report.width).toBeLessThan(form.x);
+      expect(report.y).toBeGreaterThan(lead.y + lead.height);
+      expect(report.y - (lead.y + lead.height)).toBeLessThan(64);
+      expect(Math.abs(report.y + report.height - (form.y + form.height))).toBeLessThan(80);
+      await expect(page.locator("main > .client-report")).toHaveCount(0);
+    });
+
+    test(`at ${width}px the sections under the hero put the heading on the left and the list across the rest of the width`, async ({
+      page
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/agencies?look=new");
+      const hero = await page.locator("main .hero").boundingBox();
+      for (const name of ["The same fixes, on every client site, every month", "What SEO Fix Kit does"]) {
+        const band = page.locator("main > .band").filter({ has: page.getByRole("heading", { name, exact: true }) });
+        const [heading, list] = await Promise.all([
+          band.locator("h2").boundingBox(),
+          band.locator("ul, ol").first().boundingBox()
+        ]);
+        expect(list.x, name).toBeGreaterThan(heading.x + heading.width);
+        expect(Math.abs(list.y - heading.y), name).toBeLessThan(24);
+        expect(list.x + list.width, name).toBeGreaterThan(hero.x + hero.width - 2);
+      }
+    });
+  }
+
+  test("on a phone the request form still comes before the sample report", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/agencies?look=new");
+    const [form, report] = await Promise.all([
+      page.locator("#free-fix").boundingBox(),
+      page.locator("main .client-report").boundingBox()
+    ]);
+    expect(report.y).toBeGreaterThan(form.y + form.height);
+    expect(Math.round(report.width)).toBe(Math.round(form.width));
   });
 });

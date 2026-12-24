@@ -36,17 +36,21 @@
         <button class="sfk-chat-close" type="button" aria-label="Close chat">\u00d7</button>
       </header>
       <form novalidate>
-        <label for="sfk-chat-message">Your question</label>
-        <textarea id="sfk-chat-message" name="message" rows="3" maxlength="4000" required></textarea>
-        <p class="sfk-chat-field-error" id="sfk-chat-message-error" role="alert" hidden></p>
-        <div class="sfk-chat-answers" aria-live="polite"></div>
-        <label for="sfk-chat-email">Your email, for our reply</label>
-        <input id="sfk-chat-email" name="email" type="email" autocomplete="email" required />
-        <p class="sfk-chat-field-error" id="sfk-chat-email-error" role="alert" hidden></p>
-        <input class="sfk-chat-trap" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
-        <p class="sfk-chat-status" role="status"></p>
-        <button class="sfk-chat-send" type="submit">Send</button>
-        <p class="sfk-chat-note">A person reads every message and replies by email.</p>
+        <div class="sfk-chat-thread">
+          <label for="sfk-chat-message">Your question</label>
+          <textarea id="sfk-chat-message" name="message" rows="3" maxlength="4000" required></textarea>
+          <p class="sfk-chat-field-error" id="sfk-chat-message-error" role="alert" hidden></p>
+          <div class="sfk-chat-answers" aria-live="polite"></div>
+        </div>
+        <div class="sfk-chat-composer">
+          <label for="sfk-chat-email">Your email, for our reply</label>
+          <input id="sfk-chat-email" name="email" type="email" autocomplete="email" required />
+          <p class="sfk-chat-field-error" id="sfk-chat-email-error" role="alert" hidden></p>
+          <input class="sfk-chat-trap" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <p class="sfk-chat-status" role="status"></p>
+          <button class="sfk-chat-send" type="submit">Send</button>
+          <p class="sfk-chat-note">A person reads every message and replies by email.</p>
+        </div>
       </form>`;
     root.append(panel);
     form = panel.querySelector("form");
@@ -80,6 +84,8 @@
     const modal = Boolean(panel && !panel.hidden && covering.matches);
     if (modal) panel.setAttribute("aria-modal", "true");
     else panel?.removeAttribute("aria-modal");
+    root.toggleAttribute("data-modal", modal);
+    document.documentElement.toggleAttribute("data-chat-modal", modal);
     for (const node of document.body.children) {
       if (!modal || node === root || node.inert) continue;
       node.inert = true;
@@ -186,6 +192,9 @@
   }
 
   toggle.addEventListener("click", () => setOpen(!panel || panel.hidden));
+  root.addEventListener("click", (event) => {
+    if (event.target === root && root.hasAttribute("data-modal")) setOpen(false);
+  });
   for (const link of document.querySelectorAll("[data-chat-open]")) link.setAttribute("aria-haspopup", "dialog");
   document.addEventListener("click", (event) => {
     if (!event.target.closest?.("[data-chat-open]")) return;
@@ -208,6 +217,18 @@
       field.removeAttribute("aria-invalid");
       field.removeAttribute("aria-describedby");
     }
+  }
+
+  function showError(text) {
+    status.replaceChildren(
+      ...text.split(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/).map((part, index) => {
+        if (index % 2 === 0) return part;
+        const link = document.createElement("a");
+        link.href = `mailto:${part}`;
+        link.textContent = part;
+        return link;
+      })
+    );
   }
 
   async function submit(event) {
@@ -251,7 +272,7 @@
       status.textContent = "Sent. We\u2019ll reply by email.";
     } catch (error) {
       status.classList.add("is-error");
-      status.textContent = error.message || "That didn\u2019t send. Email support@seofixkit.com instead.";
+      showError(error.message || "That didn\u2019t send. Email support@seofixkit.com instead.");
     } finally {
       send.removeAttribute("aria-disabled");
     }
