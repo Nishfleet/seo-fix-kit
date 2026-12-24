@@ -14,7 +14,6 @@ import { queryClient, queryKeys } from "../../lib/queries.js";
 import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
 import { CrawlMap } from "./CrawlMap.jsx";
 import { scoreClass } from "../../lib/score-tone.js";
-import { SiteConnections } from "./SiteConnections.jsx";
 import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
 import { hostParts, useNewLook } from "../../lib/new-look.js";
@@ -26,6 +25,9 @@ import { EmptyState as LookEmptyState } from "../../components/look/Look.jsx";
 import "./sites.css";
 import "./sites-new.css";
 
+const SiteConnections = lazy(() =>
+  import("./SiteConnections.jsx").then((module) => ({ default: module.SiteConnections }))
+);
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
 );
@@ -915,7 +917,9 @@ function SitePage({ host, ...props }) {
                 <SitePages entry={entry} />
               ))}
             {current === "connections" && (
-              <SiteConnections entry={entry} reportId={reportIdOf(entry.progress?.reportPath)} />
+              <Suspense fallback={null}>
+                <SiteConnections entry={entry} reportId={reportIdOf(entry.progress?.reportPath)} />
+              </Suspense>
             )}
             {current === "settings" && <SiteSettings accountData={accountData} entry={entry} {...props} />}
           </div>
