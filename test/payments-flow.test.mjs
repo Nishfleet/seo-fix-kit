@@ -364,6 +364,30 @@ test("a Dodo checkout error shows the customer a plain message and its code, nev
   );
 });
 
+test("a Dodo checkout that fails with an empty body still logs its status for support", async () => {
+  const world = createWorld();
+  const token = await arrangeOwnerSession(world.db);
+  arrangeSavedReport(world.db);
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  let response;
+  try {
+    response = await withDodo(
+      () =>
+        send(world.env, apiRequest("/api/beta/fix-request", { method: "POST", token, body: { reportId: REPORT_ID } })),
+      { checkoutResponse: () => new Response("", { status: 502 }) }
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(response.body.error, "Checkout could not be started. Try again in a minute.");
+  assert.ok(
+    logged.some((line) => line.startsWith("Dodo request failed 502")),
+    "the status is logged even without a provider message"
+  );
+});
+
 test("signed payment.succeeded marks the fix request paid, and a replay is deduped", async () => {
   const world = createWorld();
   const token = await arrangeOwnerSession(world.db);

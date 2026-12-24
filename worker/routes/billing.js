@@ -3028,7 +3028,7 @@ async function fetchDodoJson(url, options) {
 }
 
 function dodoProviderError(response, payload, customerMessage, fallbackCode = "") {
-  if (payload?.message) console.error("Dodo request failed", response.status, payload?.code || "", payload.message);
+  console.error("Dodo request failed", response.status, payload?.code || fallbackCode, payload?.message || "");
   return Object.assign(new Error(customerMessage), { status: response.status, code: payload?.code || fallbackCode });
 }
 
