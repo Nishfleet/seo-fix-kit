@@ -320,8 +320,25 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
       ...pricingPackaging(env),
       dataCredits: configuredAddons(env).some((addon) => addon.kind === "data_credits")
     },
-    region: adjusted ? { country, name: countryName(country) } : null
+    region: adjusted ? { country, name: countryName(country) } : null,
+    pricesUpdatedOn: pricesUpdatedOn(products)
   };
+}
+
+/** @param {unknown} value @returns {boolean} whether it is a timestamp Date can read */
+const validDay = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+
+/** @description The day the newest of the shown plans was last edited in Dodo, so the pricing page can say when its
+ * prices were last updated. Empty when Dodo didn't say.
+ * @param {Record<string, any>} products
+ * @returns {string} YYYY-MM-DD, or "" */
+export function pricesUpdatedOn(products = {}) {
+  const days = Object.values(products)
+    .map((product) => product?.updatedAt)
+    .filter(validDay)
+    .map((value) => new Date(value).toISOString().slice(0, 10))
+    .sort();
+  return days.at(-1) || "";
 }
 
 async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
@@ -343,7 +360,10 @@ async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
       headers: { authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(5_000)
     });
-    const product = response.ok ? { price: (await response.json())?.price } : null;
+    const body = response.ok ? await response.json() : null;
+    const product = body
+      ? { price: body.price, ...(validDay(body.updated_at) ? { updatedAt: body.updated_at } : {}) }
+      : null;
     if (!product || !dodoProductPrice(product)) {
       await remember({ missing: true }, PRODUCT_MISS_SECONDS);
       return null;

@@ -1042,7 +1042,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>${trialStripHtml(trialPlan)}
       ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
-      <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
+      <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.${pricing.pricesUpdatedOn ? ` Plans last updated on ${escapeHtml(longDate(pricing.pricesUpdatedOn))}.` : ""}</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
       ${!newLook || plans.some((plan) => SUBSCRIPTION_KEYS.includes(plan.key)) ? `<p class="plan-note">Your first plan payment is refundable in full within 14 days. Cancel any time under Billing.</p>` : ""}
       ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI answers, research, competitor ads or AI drafts this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
