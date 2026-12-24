@@ -171,3 +171,32 @@ test("undoing a grant keeps a report the agency has since paid a Fix Pack for", 
   assert.equal((await call(`/admin/report-grants/${grant.id}`, { method: "DELETE", admin: true })).status, 200);
   assert.equal(db.rows("SELECT expires_at FROM audit_reports WHERE id = 'client-new-report'")[0].expires_at, null);
 });
+
+test("a grant also unlocks the agency's reruns of that site for 60 days, and undo locks them too", async () => {
+  const { call, db, fixKit } = world();
+  const { grant } = await (
+    await call("/admin/report-grants", { method: "POST", admin: true, body: { email: AGENCY, site: "client.example" } })
+  ).json();
+  const granted = Date.parse(grant.grantedAt);
+  report(db, "client-rerun-day-10", "client.example", granted + 10 * DAY, granted + 40 * DAY);
+  report(db, "client-rerun-day-59", "www.client.example", granted + 59 * DAY, granted + 89 * DAY);
+  report(db, "client-rerun-day-61", "client.example", granted + 61 * DAY, granted + 91 * DAY);
+  report(db, "other-rerun-day-10", "other.example", granted + 10 * DAY, granted + 40 * DAY);
+  db.insert("audit_reports", {
+    ...db.rows("SELECT * FROM audit_reports WHERE id = 'client-rerun-day-10'")[0],
+    id: "someone-else-rerun",
+    owner_email: "someone@example.com"
+  });
+
+  assert.equal(await fixKit("client-rerun-day-10"), true);
+  assert.equal(await fixKit("client-rerun-day-59"), true);
+  assert.equal(await fixKit("client-rerun-day-61"), false, "a rerun after 60 days stays locked");
+  assert.equal(await fixKit("other-rerun-day-10"), false, "a rerun of another site stays locked");
+  assert.equal(await fixKit("client-old-report"), false, "a report from before the grant stays locked");
+  assert.deepEqual(db.rows("SELECT * FROM fix_requests"), [], "reruns create no order either");
+
+  assert.equal((await call(`/admin/report-grants/${grant.id}`, { method: "DELETE", admin: true })).status, 200);
+  assert.equal(await fixKit("client-new-report"), false);
+  assert.equal(await fixKit("client-rerun-day-10"), false);
+  assert.equal(await fixKit("client-rerun-day-59"), false);
+});
