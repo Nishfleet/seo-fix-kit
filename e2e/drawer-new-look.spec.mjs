@@ -46,13 +46,15 @@ async function recordClose(dialog) {
     window.drawerLog = log;
     element.addEventListener("animationstart", (event) => {
       if (event.animationName === "side-panel-out" && !event.pseudoElement)
-        log.push(`start ${event.animationName} open=${element.open}`);
+        log.push(`start ${event.animationName} open=${element.open} modal=${element.matches(":modal")}`);
     });
     element.addEventListener("animationend", (event) => {
       if (event.animationName === "side-panel-out" && !event.pseudoElement)
         log.push(`end ${event.animationName} open=${element.open}`);
     });
-    element.addEventListener("close", () => log.push("close"));
+    element.addEventListener("close", () => {
+      if (!element.open) log.push("close");
+    });
   });
 }
 
@@ -131,7 +133,7 @@ test("in the new look a drawer slides out on Esc before it closes, then focus go
   await page.keyboard.press("Escape");
   await expect
     .poll(() => page.evaluate(() => window.drawerLog))
-    .toEqual(["start side-panel-out open=true", "end side-panel-out open=true", "close"]);
+    .toEqual(["start side-panel-out open=true modal=false", "end side-panel-out open=true", "close"]);
   await expect(problem).toHaveCount(0);
   await expect(row).toBeFocused();
 
@@ -149,9 +151,33 @@ test("in the new look a drawer slides out on Esc before it closes, then focus go
   await client.getByRole("button", { name: "Close" }).click();
   await expect
     .poll(() => page.evaluate(() => window.drawerLog))
-    .toEqual(["start side-panel-out open=true", "end side-panel-out open=true", "close"]);
+    .toEqual(["start side-panel-out open=true modal=false", "end side-panel-out open=true", "close"]);
   await expect(client).toHaveCount(0);
   await expect(clientRow).toBeFocused();
+});
+
+test("in the new look a row clicked while a drawer slides out opens that row's drawer", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-through");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const rows = page.locator(".rnl-row .finding-row-button");
+  await rows.first().click();
+  const drawer = page.locator("dialog.side-panel");
+  await expect(drawer).toBeVisible();
+  const first = await drawer.locator("h2").innerText();
+  await page.addStyleTag({
+    content: ':root[data-look="new"] .side-panel[open][data-closing] { animation-duration: 3s !important; }'
+  });
+  await drawer.getByRole("button", { name: "Close" }).click();
+  expect(await drawer.evaluate((element) => element.hasAttribute("data-closing") && !element.matches(":modal"))).toBe(
+    true
+  );
+  await rows.nth(1).click();
+  await expect(page.locator("dialog.side-panel:not([data-closing])")).toHaveCount(1);
+  await expect(page.locator("dialog.side-panel:not([data-closing]) h2")).not.toHaveText(first);
 });
 
 test("in the new look with reduced motion a drawer closes on Esc at once", async ({ page, request }, testInfo) => {

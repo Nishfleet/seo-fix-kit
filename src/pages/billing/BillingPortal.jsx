@@ -26,6 +26,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
+import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
 
 const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
@@ -489,7 +490,8 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
   const [agencyCheckoutMessage, setAgencyCheckoutMessage] = useState("");
   const [agencyUpgrade, setAgencyUpgrade] = useState(null);
-  const [yearly, setYearly] = useState(false);
+  const [chosen] = useState(() => chosenPlan(window.location.search));
+  const [yearly, setYearly] = useState(chosen?.interval === "year");
   const annualReady = billing?.provider?.annualReady || {};
   const plansQuery = useQuery({
     queryKey: queryKeys.publicPlans,
@@ -649,7 +651,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
           ))}
         {tab === "billing" && billing && (
           <>
-            <section className="app-card" aria-labelledby="plan-title">
+            <section
+              className={`app-card${chosen?.plan === "proof_monitoring" && !monitoringActive && !agencyActive ? " is-chosen-plan" : ""}`}
+              aria-labelledby="plan-title"
+            >
               <div className="app-card-head">
                 <h2 id="plan-title">
                   Your plan <HelpLink article="plans" label="Plans" />
@@ -728,7 +733,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
             </section>
 
             {(agencyOffer?.checkoutLive || agencyActive) && (
-              <section className="app-card" aria-labelledby="agency-title">
+              <section
+                className={`app-card${chosen?.plan === "agency_workspace" && !agencyActive ? " is-chosen-plan" : ""}`}
+                aria-labelledby="agency-title"
+              >
                 <div className="app-card-head">
                   <h2 id="agency-title">
                     {newLook && agencyActive ? "What your plan includes" : "Agency Workspace"}{" "}

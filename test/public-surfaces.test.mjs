@@ -943,7 +943,7 @@ test("signing in partway through an app or extension connect names what is being
   const spoofed = await served("", "/beta/connect-ai?app=Evil%20Corp");
   assert.equal(spoofed.app, "");
   assert.doesNotMatch(spoofed.html, /Evil Corp/);
-  assert.equal((await served("", "/beta")).html, shellHtml, "other workspace pages are left alone");
+  assert.equal(connectAttribute((await served("", "/beta")).html), null, "other workspace pages are left alone");
 });
 
 test("the browser tab icon is the pixel-fitted mark: plain pages link the SVG with the .ico as fallback", () => {

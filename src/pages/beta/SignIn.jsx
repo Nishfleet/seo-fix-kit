@@ -351,7 +351,8 @@ export function SignIn({
                   typeof window !== "undefined" && window.location.pathname.startsWith("/beta")
                     ? betaReturnPath(
                         window.location.pathname,
-                        handoffPageUrl(window.location.search, storageGet(CHECK_URL_KEY))
+                        handoffPageUrl(window.location.search, storageGet(CHECK_URL_KEY)),
+                        window.location.search
                       )
                     : ""
                 }
