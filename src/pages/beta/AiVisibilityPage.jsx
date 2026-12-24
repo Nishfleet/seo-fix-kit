@@ -48,6 +48,7 @@ import {
 } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
+import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -1029,6 +1030,9 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
           />
         )}
         <EditForm
+          allowanceUsd={data.allowanceUsd ?? null}
+          costPerSite={data.costPerSite}
+          runCap={data.runCap ?? null}
           dailyTopLimit={data.plan.dailyTopLimit || 0}
           engines={engines}
           focusQuestions
@@ -1547,7 +1551,45 @@ function SiteDetail({ id }) {
   );
 }
 
-function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], focusQuestions = false }) {
+/** @param {{ allowanceUsd: number | null, cap: number | null, costPerSite: any, engines: string[], prompts: number, repeats: number }} props */
+function AllowanceLine({ allowanceUsd, cap, costPerSite, engines, prompts, repeats }) {
+  if (!costPerSite?.perAnswer || !engines.length || !prompts) return null;
+  const { usd, answersPerRun } = siteMonthlyCost({
+    prompts,
+    engines,
+    repeats,
+    perAnswer: costPerSite.perAnswer,
+    runsPerMonth: costPerSite.runsPerMonth,
+    cap: cap || Infinity
+  });
+  if (!(usd > 0)) return null;
+  const coverage = allowanceCoverage(usd, allowanceUsd);
+  const lead = `These settings ask about ${answersPerRun} answers a check, about $${usd.toFixed(2)} a month from your data allowance.`;
+  if (!coverage) return <p className="app-card-subtle">{lead}</p>;
+  if (coverage.over)
+    return (
+      <StatusMessage tone="error">
+        {`${lead} That is more than your plan's $${allowanceUsd} a month, so checks would stop partway through the month. Ask fewer questions, fewer times, or on fewer engines.`}
+      </StatusMessage>
+    );
+  return (
+    <p className="app-card-subtle" data-testid="allowance-line">
+      {`${lead} That is ${coverage.share}% of your $${allowanceUsd} monthly allowance, which covers about ${coverage.sitesThatFit} site${coverage.sitesThatFit === 1 ? "" : "s"} set up like this, before keyword and rank data.`}
+    </p>
+  );
+}
+
+function EditForm({
+  site,
+  onSaved,
+  repeatLimit,
+  dailyTopLimit,
+  engines = [],
+  focusQuestions = false,
+  costPerSite = null,
+  allowanceUsd = null,
+  runCap = null
+}) {
   const queryClient = useQueryClient();
   const [brand, setBrand] = useState(site.brand.name);
   const [aliases, setAliases] = useState(site.brand.aliases.join(", "));
@@ -1769,6 +1811,14 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
           </select>
         </>
       )}
+      <AllowanceLine
+        allowanceUsd={allowanceUsd}
+        cap={runCap}
+        costPerSite={costPerSite}
+        engines={[...picked]}
+        prompts={Math.min(chosen.size + (category.trim() ? lines(areas).length * 2 : 0), 25)}
+        repeats={repeats}
+      />
       <button className="app-button" disabled={save.isPending || chosen.size > 25} type="submit">
         {save.isPending ? "Saving…" : "Save"}
       </button>
