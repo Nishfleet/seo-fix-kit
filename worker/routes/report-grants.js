@@ -1,11 +1,12 @@
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
-import { bareHostSql } from "../lib/paid-features.js";
+import { REPORT_GRANT_RERUN_DAYS, bareHostSql, hasActiveReportGrant } from "../lib/paid-features.js";
 import {
   REPORT_RETENTION_DAYS,
   preserveReportIds,
   protectedFixRequestForReport,
-  protectedRepairExecutionForReport
+  protectedRepairExecutionForReport,
+  reportRetentionDaysFor
 } from "../lib/report-data.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, normalizeEmail } from "../lib/text.js";
 import { bareHost } from "../../shared/url.js";
@@ -22,6 +23,33 @@ async function stillProtected(env, reportId) {
   if (otherGrant) return true;
   if (await protectedFixRequestForReport(env, reportId)) return true;
   return Boolean(await protectedRepairExecutionForReport(env, reportId));
+}
+
+const DAY_MS = 86_400_000;
+
+async function relockReruns(env, grant, now) {
+  const host = siteHost(grant.target_host);
+  if (!host) return;
+  const windowEnd = new Date(Date.parse(grant.granted_at) + REPORT_GRANT_RERUN_DAYS * DAY_MS).toISOString();
+  const reruns = await env.WAITLIST_DB.prepare(
+    `SELECT id, created_at FROM audit_reports WHERE owner_email = ? AND id != ? AND expires_at IS NULL
+      AND ${bareHostSql("target_host")} = ? AND created_at >= ? AND created_at <= ?`
+  )
+    .bind(grant.owner_email, grant.report_id, host, grant.granted_at, windowEnd)
+    .all();
+  const rows = reruns.results || [];
+  if (!rows.length) return;
+  const days = await reportRetentionDaysFor(env, grant.owner_email);
+  for (const row of rows) {
+    if (await stillProtected(env, row.id)) continue;
+    if (await hasActiveReportGrant(env, grant.owner_email, row.id)) continue;
+    const usual = new Date(Date.parse(row.created_at) + days * DAY_MS).toISOString();
+    await env.WAITLIST_DB.prepare(
+      `UPDATE audit_reports SET expires_at = ?, updated_at = ? WHERE id = ? AND expires_at IS NULL`
+    )
+      .bind(usual > now ? usual : isoDaysFromNow(REPORT_RETENTION_DAYS), now, row.id)
+      .run();
+  }
 }
 
 function grantView(row) {
@@ -134,6 +162,7 @@ export async function revokeReportGrant(request, env, params) {
       .bind(restored, now, grant.report_id)
       .run();
   }
+  await relockReruns(env, grant, now);
   await logAdminAction(
     request,
     env,

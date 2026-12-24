@@ -9,6 +9,7 @@ import { canSeeHost } from "../../shared/team-access.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
 import { logServerError } from "./server-errors.js";
+import { hasActiveReportGrant } from "./paid-features.js";
 
 const REPORT_RETENTION_DAYS = 30;
 
@@ -294,6 +295,10 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
   if (jobId && Number(inserted?.meta?.changes || 0) !== 1) {
     if (storedInR2) await deleteOrphanedReportBlob(env, id);
     return null;
+  }
+  if (await hasActiveReportGrant(env, access.ownerEmail, id)) {
+    await preserveReportIds(env, [id]);
+    storageReport.retention = { ...storageReport.retention, expiresAt: "", preserved: true };
   }
   await recordScoreHistory(env, {
     ownerEmail: access.ownerEmail,
