@@ -301,8 +301,14 @@ function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, now 
   }${error || firstInvalid ? FREE_FIX_URL_SCRIPT : ""}${FREE_FIX_FIELDS.map((field) => freeFixField(field, values, errors, field.name === firstInvalid)).join("")}<div class="free-fix-field"><label for="ff-note">Anything we should know (optional)</label><textarea class="field" id="ff-note" name="note" rows="3" maxlength="1000">${escapeHtml(values.note || "")}</textarea></div><div class="free-fix-trap" aria-hidden="true"><label for="ff-company">Leave this empty</label><input id="ff-company" name="company" tabindex="-1" autocomplete="off" /></div><input type="hidden" name="started" value="${startedAt}" /><button class="btn btn-primary" type="submit">${FREE_FIX_ACTION}</button></form>`;
 }
 
-const freeFixSent = (origin) =>
-  `<div class="free-fix-sent" role="status" tabindex="-1" autofocus><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p><p class="free-fix-next"><a class="btn btn-primary" href="${origin}/#get-started">Create a free account</a></p></div>`;
+const FREE_FIX_EMAIL_KEY = "sfk-free-fix-email";
+
+const FREE_FIX_KEEP_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var form=document.currentScript.previousElementSibling;sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");form.addEventListener("submit",function(){var email=(form.elements.email&&form.elements.email.value||"").trim();if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))sessionStorage.setItem("${FREE_FIX_EMAIL_KEY}",email)})}catch(e){}})()</script>`;
+
+const FREE_FIX_SHOW_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var email=sessionStorage.getItem("${FREE_FIX_EMAIL_KEY}");sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");var to=document.querySelector(".free-fix-sent [data-reply-to]");if(email&&to)to.textContent=email}catch(e){}})()</script>`;
+
+const freeFixSent = (origin, newLook = false) =>
+  `<div class="free-fix-sent" role="status" tabindex="-1" autofocus><p><strong>Request sent.</strong> We reply by email to ${newLook ? `<span data-reply-to>the address you gave</span>` : "the address you gave"}. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p><p class="free-fix-next"><a class="btn btn-primary" href="${origin}/#get-started">Create a free account</a></p></div>${newLook ? FREE_FIX_SHOW_EMAIL_SCRIPT : ""}`;
 
 function freeFixSection(origin, price, freeFix = {}, inHero = false) {
   return `
@@ -317,8 +323,8 @@ function freeFixSection(origin, price, freeFix = {}, inHero = false) {
         </ol>
         ${
           freeFix.sent
-            ? freeFixSent(origin)
-            : `${freeFixForm(origin, freeFix)}
+            ? freeFixSent(origin, inHero)
+            : `${freeFixForm(origin, freeFix)}${inHero ? FREE_FIX_KEEP_EMAIL_SCRIPT : ""}
         <p class="free-fix-mail">Prefer email? Write to <a href="mailto:support@seofixkit.com?subject=Free%20fix%20request">support@seofixkit.com</a> with your agency and the client site.</p>`
         }
       </section>`;

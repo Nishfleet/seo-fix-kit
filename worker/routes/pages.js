@@ -2233,7 +2233,7 @@ const SUPPORT_CLOSER = `<section class="site-cta support-closer" data-theme="dar
 
 const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
   policyPageHtml({
-    preview: newLook ? { eyebrow: "Support", top: SUPPORT_TOP, legal: false } : null,
+    preview: newLook ? { eyebrow: "Support", top: SUPPORT_TOP, legal: false, aside: true, end: SUPPORT_CLOSER } : null,
     origin,
     title: "Support: help with audits, billing and fixes",
     path: "/support",
@@ -2261,7 +2261,7 @@ const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
 
       <h2>Ownership and deletion</h2>
       <p>SEO Fix Kit is for sites you own or are authorized to audit. We may pause audits, delete reports or revoke access when ownership is unclear, the target looks abusive, or a crawl could overload someone else’s site. To delete your account and its data, use Delete account under Billing in your account. To get a copy of your data, use Download my data in the same place, or email us from your account address.</p>
-      <p>Last updated: December 4, 2026.</p>${newLook ? SUPPORT_CLOSER : ""}
+      <p>Last updated: December 4, 2026.</p>
     `
   });
 
@@ -2712,11 +2712,18 @@ const contentsLayout = (body, top = "") => {
       ${body}`;
 };
 
-const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = true }) => {
+const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = true, aside = false, end = "" }) => {
   const updated = LAST_UPDATED.exec(body)?.[1];
   const rest = body.replace(LAST_UPDATED, "");
-  const head = `<p class="eyebrow">${eyebrow}</p>
-      <h1>${escapeHtml(title)}</h1>${updated ? `<p class="byline">${updated}</p>` : ""}${top}`;
+  const heading = `<p class="eyebrow">${eyebrow}</p>
+      <h1>${escapeHtml(title)}</h1>${updated ? `<p class="byline">${updated}</p>` : ""}`;
+  if (aside)
+    return `<main class="hero-light nl-prose aside-page" id="main"><div class="aside-page-head">
+      ${heading}
+    </div>${top}<div class="aside-page-body">
+      ${rest}
+    </div>${end}</main>`;
+  const head = `${heading}${top}`;
   if (!legal)
     return `<main class="hero-light nl-prose" id="main">
       ${head}
