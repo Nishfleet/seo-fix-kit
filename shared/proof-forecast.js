@@ -227,10 +227,9 @@ export function splitTestGroups(pages = [], seed = "") {
   };
 }
 
-/** @param {SplitTest} [test] @param {DailyRow[]} [daily] @param {ImpactOptions} [options] */
-export function splitTestResult(test = {}, daily = [], { now = Date.now(), windowDays = IMPACT_WINDOW_DAYS } = {}) {
-  /** @description Every stored split test has a start; a missing one throws in toISOString, as it always has. */
-  const start = day(/** @type {string} */ (test.startedAt));
+/** @param {SplitTest & { startedAt: string }} test every stored split test has a start date @param {DailyRow[]} [daily] @param {ImpactOptions} [options] */
+export function splitTestResult(test, daily = [], { now = Date.now(), windowDays = IMPACT_WINDOW_DAYS } = {}) {
+  const start = day(test.startedAt);
   const end = test.endedAt ? day(test.endedAt) : addDays(day(now), -3);
   const after = Math.min(windowDays, Math.round((Date.parse(end) - Date.parse(start)) / DAY_MS));
   /** @param {string[]} urls */
