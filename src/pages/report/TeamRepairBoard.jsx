@@ -33,6 +33,7 @@ import {
 import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { SavedViews } from "./SavedViews.jsx";
 import {
   loadReportCollaboration,
@@ -217,27 +218,8 @@ export function TeamRepairBoard({ report }) {
   const [actionMessage, setMessage] = useState("");
   const [selected, setSelected] = useState(() => new Set());
   const [inviting, setInviting] = useState(false);
-  const inviteRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  const emailRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const invitedOnce = useRef(false);
-  useEffect(() => {
-    if (inviting) {
-      invitedOnce.current = true;
-      emailRef.current?.focus();
-    } else if (invitedOnce.current) inviteRef.current?.focus();
-  }, [inviting]);
+  const { opener: inviteRef, field: emailRef, region: inviteForm } = useInPlaceForm(inviting, setInviting);
   const closeInvite = () => setInviting(false);
-  const inviteForm = useRef(/** @type {HTMLFormElement | null} */ (null));
-  useEffect(() => {
-    if (!inviting) return undefined;
-    function closeOnEscape(event) {
-      if (event.key !== "Escape" || !inviteForm.current?.contains(/** @type {Node} */ (event.target))) return;
-      event.preventDefault();
-      setInviting(false);
-    }
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [inviting]);
   const loadingRows = Math.min(BOARD_PAGE, reportCounts.pageFixes);
   const metricValue = (count) => (newLook && board.isPending ? "–" : count);
   const status =

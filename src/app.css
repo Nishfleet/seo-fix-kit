@@ -6521,6 +6521,27 @@
   gap: 0.25rem;
 }
 
+/* A field in a connect form with its own inline error under it, in place of the browser's validation bubble. */
+.connect-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.connect-field-error {
+  color: var(--error);
+  font-size: var(--text-13);
+  margin: 0;
+}
+
+.connect-field [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.connect-tracker-help {
+  color: var(--ink-soft);
+  margin: 0;
+}
+
 .content-score-form .inline-fields {
   align-items: center;
   display: flex;
