@@ -99,7 +99,8 @@ const decodeHashes = (text) => {
 };
 
 /** @param {WatchFile | null | undefined} previous @param {{ domain: string, today: string, pages: WatchPage[] }} run
- * @returns {{ added: number, file: WatchFile }} */
+ * @returns {{ added: number, file: WatchFile }}
+ * @description A page in the recent list is known even when the known-URL set is full and could not take its hash. */
 export function mergeWatch(previous, { domain, today, pages }) {
   const known = new Set(previous ? decodeHashes(previous.known) : []);
   const firstRun = !previous;
@@ -110,7 +111,7 @@ export function mergeWatch(previous, { domain, today, pages }) {
   let added = 0;
   for (const page of pages) {
     const hash = fnv1a(page.url);
-    if (known.has(hash)) {
+    if (known.has(hash) || recent.has(page.url)) {
       const row = recent.get(page.url);
       if (row && page.date && page.date > (row.lastmod || "")) row.lastmod = page.date;
       continue;
