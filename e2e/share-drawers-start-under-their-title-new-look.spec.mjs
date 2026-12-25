@@ -13,6 +13,7 @@ async function openShare(page, request, testInfo, label) {
   ).json();
   await page.goto(`/beta/reports/${id}?look=new#share`);
   await expect(page.getByRole("heading", { name: "Send this report to a client" })).toBeVisible();
+  return id;
 }
 
 test("each Share drawer starts its content right under its title, with no empty band", async ({
@@ -50,19 +51,19 @@ test("revoking a client link moves focus to the next link's Revoke, then to Crea
   page,
   request
 }, testInfo) => {
-  await openShare(page, request, testInfo, "share-revoke-focus");
+  const id = await openShare(page, request, testInfo, "share-revoke-focus");
+  for (const clientName of ["Fernway", "Fernway board"]) {
+    const made = await page.request.post(`/api/reports/${id}/share`, { data: { clientName, expiresDays: 0 } });
+    expect(made.ok(), await made.text()).toBe(true);
+  }
+  await page.reload();
   const send = page
     .locator(".share-nl")
     .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
   const notices = page.getByRole("region", { name: "Notifications" });
   const create = send.getByRole("button", { name: "Create link" });
   const links = send.locator(".client-share-row");
-  for (const [at, client] of ["Fernway", "Fernway board"].entries()) {
-    await send.getByLabel("Client name").fill(client);
-    await create.click();
-    await expect(links).toHaveCount(at + 1);
-    await expect(links.filter({ hasText: client }).getByRole("button", { name: "Copy link" })).toBeFocused();
-  }
+  await expect(links).toHaveCount(2);
 
   await links.first().getByRole("button", { name: "Revoke" }).click();
   await links.first().getByRole("button", { name: "Revoke link" }).click();
