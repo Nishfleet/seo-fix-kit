@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
+import { useLocation } from "../../lib/router-hooks.js";
 import { apiFetch } from "../../api.js";
 import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
@@ -100,7 +101,8 @@ function panelBody(key, report) {
 }
 
 export default function ShareTabNew({ report, focusCreateLink = 0 }) {
-  const [open, setOpen] = useState("");
+  const location = useLocation();
+  const [open, setOpen] = useState(location.hash === "#client-summary" ? "summary" : "");
   const states = useRowStates(report);
   const row = ROWS.find((item) => item.key === open);
   if (states.loading) return <ShareViewShape label="Loading sharing options" />;

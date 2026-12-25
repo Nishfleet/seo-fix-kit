@@ -9,6 +9,18 @@ import {
   performanceOpportunityEvidence
 } from "../page-helpers.js";
 
+/** @typedef {import("../types").ResourceCheck} ResourceCheck */
+/** @typedef {{ value: number, display?: string }} LabMetric */
+/** @typedef {object} PerformanceResult
+ * @property {string} [status]
+ * @property {number | null} [performanceScore]
+ * @property {string} [category]
+ * @property {{ originFallback?: boolean, metrics?: Record<string, { percentile: number } | null | undefined> }} [fieldData]
+ * @property {Record<string, LabMetric | null | undefined>} [labMetrics]
+ * @property {(import("../types").PageSpeedOpportunity & { id?: string, savingsMs: number, savingsBytes: number })[]} [opportunities]
+ */
+
+/** @type {{ key: string, warn: number, poor: number, title: string, why: string, evidence: (metric: LabMetric) => string, fix: string }[]} */
 const LAB_VITALS = [
   {
     key: "largestContentfulPaint",
@@ -39,16 +51,20 @@ const LAB_VITALS = [
   }
 ];
 
+/** @param {(finding: import("../types").AuditFinding) => void} add
+ * @param {PerformanceResult | null | undefined} performance
+ * @param {string} label */
 function addPerformanceFindings(add, performance = {}, label) {
   if (!performance || performance.status === "skipped" || performance.status === "unavailable") return;
+  /** @param {{ severity: string, title: string, why: string, evidence: string, fix: string }} finding */
   const addPerformance = (finding) =>
     add({ type: "performance", ...finding, source: DOCS.coreWebVitals, confidence: "needs-review" });
   if (
     Number.isFinite(performance.performanceScore) &&
-    performance.performanceScore < PERFORMANCE_LIMITS.needsImprovementScore
+    Number(performance.performanceScore) < PERFORMANCE_LIMITS.needsImprovementScore
   ) {
     addPerformance({
-      severity: performance.performanceScore < PERFORMANCE_LIMITS.poorScore ? "critical" : "warning",
+      severity: Number(performance.performanceScore) < PERFORMANCE_LIMITS.poorScore ? "critical" : "warning",
       title: `Low mobile PageSpeed performance on ${label}`,
       why: "Slow pages lose visitors, and Google uses page experience as one ranking signal.",
       evidence: `Mobile PageSpeed performance score is ${performance.performanceScore}/100 (${performance.category || "unknown"}).`,
@@ -56,13 +72,14 @@ function addPerformanceFindings(add, performance = {}, label) {
     });
   }
 
+  /** @type {string[]} */
   const failing = [];
   let poor = false;
-  for (const [key, name, good, bad, unit] of [
+  for (const [key, name, good, bad, unit] of /** @type {[string, string, number, number, string][]} */ ([
     ["largestContentfulPaint", "LCP", 2500, 4000, "ms"],
     ["interactionToNextPaint", "INP", 200, 500, "ms"],
     ["cumulativeLayoutShift", "CLS", 0.1, 0.25, "ratio"]
-  ]) {
+  ])) {
     const metric = performance.fieldData?.metrics?.[key];
     if (!metric || !Number.isFinite(metric.percentile) || metric.percentile <= good) continue;
     if (metric.percentile > bad) poor = true;
@@ -86,7 +103,7 @@ function addPerformanceFindings(add, performance = {}, label) {
 
   for (const vital of LAB_VITALS) {
     const metric = performance.labMetrics?.[vital.key];
-    if (!(metric?.value > vital.warn)) continue;
+    if (!metric || !(metric.value > vital.warn)) continue;
     addPerformance({
       severity: metric.value > vital.poor ? "critical" : "warning",
       title: `${vital.title} on ${label}`,
@@ -107,6 +124,7 @@ function addPerformanceFindings(add, performance = {}, label) {
   }
 }
 
+/** @type {[RegExp, string][]} */
 const PERFORMANCE_FIXES = [
   [
     /render-blocking/,
@@ -173,6 +191,7 @@ const PERFORMANCE_FIXES = [
   ]
 ];
 
+/** @param {{ id?: string }} opportunity */
 function performanceOpportunityFix(opportunity) {
   const id = opportunity.id || "";
   return (
@@ -184,6 +203,7 @@ function performanceOpportunityFix(opportunity) {
 const SESSION_PATH =
   /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:log-?out|sign-?out|log-?in|sign-?in|account|my-account|cart|checkout|wp-admin|admin|wp-login\.php|register|sign-?up)(?:\/|$|\.|\?)/i;
 
+/** @param {string} [value] */
 export function isSessionPath(value = "") {
   try {
     return SESSION_PATH.test(new URL(value).pathname);
@@ -192,10 +212,12 @@ export function isSessionPath(value = "") {
   }
 }
 
+/** @param {string} from
+ * @param {string | undefined} to */
 export function redirectsToHomepage(from, to) {
   try {
     const source = new URL(from);
-    const target = new URL(to);
+    const target = new URL(String(to));
     if (target.pathname !== "/" || target.search || source.origin !== target.origin) return false;
     const path = source.pathname.replace(/\/+$/, "").toLowerCase();
     if (!path || /^\/[a-z]{2}(?:-[a-z]{2})?$/.test(path)) return false;
@@ -207,6 +229,7 @@ export function redirectsToHomepage(from, to) {
   }
 }
 
+/** @param {import("../types").RedirectStep[]} [chain] */
 function formatRedirectChain(chain = []) {
   if (!chain.length) return "No redirect chain recorded.";
   return chain
@@ -215,6 +238,8 @@ function formatRedirectChain(chain = []) {
     .join("; ");
 }
 
+/** @param {string} value
+ * @param {string} origin */
 function sameOriginUrl(value, origin) {
   try {
     return new URL(value).origin === origin;
@@ -224,7 +249,22 @@ function sameOriginUrl(value, origin) {
 }
 
 /** @description One page's resource findings: performance and the resource waterfall, then broken and redirected links, broken and oversized images, mixed content and redirect chains. They come right after the page's sign-in check, in this order.
- * @param {any} context the page, its rendered facts and label, the site-wide link facts, the performance results, and the page's add() and issue() */
+ * @param {object} context the page, its rendered facts and label, the site-wide link facts, the performance results, and the page's add() and issue()
+ * @param {(finding: import("../types").AuditFinding) => void} context.add
+ * @param {ResourceCheck[]} context.externalChecks
+ * @param {number} context.externalNoAnswer
+ * @param {boolean} context.externalUnreachable
+ * @param {URL} context.finalUrlObject
+ * @param {(check: ResourceCheck) => boolean} context.isBrokenInternal
+ * @param {import("../types").AddIssue} context.issue
+ * @param {string} context.label
+ * @param {import("../types").CrawledPage} context.page
+ * @param {Map<string, PerformanceResult>} context.pagePerformance
+ * @param {import("../types").AuditPage[]} context.pages
+ * @param {PerformanceResult | null | undefined} context.performance
+ * @param {(check: ResourceCheck) => boolean} context.refusedByBotWall
+ * @param {import("../types").RenderedPageFacts} context.rendered
+ * @param {Set<string>} context.sitewideBrokenUrls */
 export function pageResourceFindings({
   add,
   externalChecks,
@@ -277,14 +317,14 @@ export function pageResourceFindings({
       !(!check.status && shownInBrowser.has(check.url))
   );
   const oversizedImages = imageChecks.filter(
-    (check) => !isBrokenResource(check) && check.contentLength > RESOURCE_LIMITS.largeImageBytes
+    (check) => !isBrokenResource(check) && Number(check.contentLength) > RESOURCE_LIMITS.largeImageBytes
   );
-  const nonHttpsResources = [
+  const nonHttpsResources = /** @type {{ href?: string, src?: string }[]} */ ([
     ...(rendered.links || []).filter((link) =>
       sameOriginUrl(String(link.href || "").replace(/^http:/, "https:"), finalUrlObject.origin)
     ),
     ...(rendered.images || [])
-  ].filter(
+  ]).filter(
     (resource) => finalUrlObject.protocol === "https:" && (resource.href || resource.src || "").startsWith("http:")
   );
   if (page === pages[0]) {
@@ -388,7 +428,7 @@ export function pageResourceFindings({
       { confidence: "needs-review" }
     );
 
-  if (page.redirectChain?.length > 1)
+  if (Number(page.redirectChain?.length) > 1)
     issue(
       "warning",
       "Long redirect chain before rendering",

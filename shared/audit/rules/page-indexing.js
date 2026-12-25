@@ -29,7 +29,7 @@ function buildAppleTouchIconSnippet(url, declaredImages = []) {
 }
 
 /** @description One page's indexing and sharing findings: noindex, social preview image, Apple touch icon, image alt text, the page content rules, missing structured data and plain HTTP. They come right after the page's on-page basics, in this order.
- * @param {{ add: (finding: import("../types").AuditFinding) => void, currentYear?: number, declaredImages: import("../types").ResourceCheck[], finalUrlObject: URL, issue: import("../types").AddIssue, label: string, page: import("../types").CrawledPage, rendered: import("../types").RenderedPageFacts & Required<Pick<import("../types").RenderedPageFacts, "openGraph" | "twitter" | "images" | "imagesMissingAlt" | "schemaTypes">> }} context */
+ * @param {{ add: (finding: import("../types").AuditFinding) => void, currentYear?: number, declaredImages: import("../types").ResourceCheck[], finalUrlObject: URL, issue: import("../types").AddIssue, label: string, page: import("../types").CrawledPage, rendered: import("../types").CompleteRenderedFacts }} context */
 export function pageIndexingFindings({
   add,
   currentYear,

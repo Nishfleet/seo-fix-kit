@@ -521,7 +521,7 @@ export function TeamRepairBoard({ report }) {
         <div className="client-report-card-head">
           <strong>Teammates</strong>
           {!inviting && (
-            <button {...inviteOpener} onClick={() => setInviting(true)} type="button">
+            <button {...inviteOpener} className="app-button-secondary" onClick={() => setInviting(true)} type="button">
               Invite
             </button>
           )}

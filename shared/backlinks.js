@@ -25,22 +25,30 @@ export function backlinkTargetDomains(stored = {}, extra = "") {
 export const NEWS_LINKS_DAYS = 120;
 export const NEWS_LINKS_KEEP = 1000;
 
+/** @param {string} domain */
 export function newsLinksKey(domain) {
   return `${BACKLINKS_PREFIX}/news/${domain}.json.gz`;
 }
 
+/** @param {string} crawl */
 export function backlinksProgressKey(crawl) {
   return `${BACKLINKS_PREFIX}/${crawl}/progress.json`;
 }
 
+/** @param {string} domain */
 export function backlinksLiveKey(domain) {
   return `${BACKLINKS_LIVE_PREFIX}/${domain}.json.gz`;
 }
 
+/** @param {string} crawl
+ * @param {string} domain */
 export function backlinksKey(crawl, domain) {
   return `${BACKLINKS_PREFIX}/${crawl}/${domain}.json.gz`;
 }
 
+/** @param {unknown} value
+ * @param {string} [base]
+ * @returns {URL | null} */
 function cleanUrl(value, base = undefined) {
   try {
     const url = new URL(String(value || "").trim(), base);
@@ -57,6 +65,7 @@ const ASSET_HOST_LABEL =
 const ASSET_PATH =
   /\.(?:png|jpe?g|gif|webp|avif|svg|ico|bmp|tiff?|heic|mp4|webm|mov|m4v|mp3|wav|ogg|woff2?|ttf|otf|eot|css|js|mjs|map|wasm)$/i;
 
+/** @param {unknown} value */
 export function isAssetUrl(value) {
   let url;
   try {
@@ -73,12 +82,22 @@ export function isAssetUrl(value) {
   return ASSET_PATH.test(url.pathname);
 }
 
+/** @param {unknown} value */
 const cleanAnchor = (value) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 200);
 
+/** @typedef {{ path?: unknown, url?: unknown, href?: unknown, text?: unknown, alt?: unknown, title?: unknown, rel?: unknown }} WatLink */
+/** @typedef {{ Envelope?: { "WARC-Header-Metadata"?: { "WARC-Type"?: string, "WARC-Target-URI"?: unknown }, "Payload-Metadata"?: { "HTTP-Response-Metadata"?: { "HTML-Metadata"?: { Links?: WatLink[], Head?: { Base?: unknown }, Base?: unknown } } } } }} WatRecord */
+/** @typedef {{ source: string, target: string, anchor?: string, nofollow?: boolean, authority?: number | null, vendorRank?: number | null, isNew?: boolean, firstSeen?: string, verified?: string | null, verifiedAt?: string | null, vendor?: boolean, news?: boolean, bing?: boolean, discovered?: boolean, sources?: string[] }} BacklinkEntry */
+/** @typedef {{ links: BacklinkEntry[], lostLinks?: BacklinkEntry[], [field: string]: unknown }} BacklinkSet */
+/** @typedef {{ sourceUrl?: string, targetUrl?: string, anchorText?: string }} BingLinkRow */
+
+/** @param {WatRecord | null | undefined} record a Common Crawl WAT record, or one shaped like it
+ * @param {Set<string>} targets
+ * @param {Map<string, number> | null} [assetCounts] */
 export function pageBacklinks(record, targets, assetCounts = null) {
   const envelope = record?.Envelope || {};
   const warc = envelope["WARC-Header-Metadata"] || {};
@@ -115,9 +134,13 @@ export function pageBacklinks(record, targets, assetCounts = null) {
   return out;
 }
 
+/** @param {{ domains?: Record<string, string> } | null | undefined} current
+ * @param {Iterable<unknown>} inputs
+ * @param {string} today */
 export function mergeBacklinkTargets(current, inputs, today) {
   const cutoff = new Date(Date.parse(today) - BACKLINK_TARGET_DAYS * 86_400_000).toISOString().slice(0, 10);
   const staleAfter = new Date(Date.parse(today) - 7 * 86_400_000).toISOString().slice(0, 10);
+  /** @type {Record<string, string>} */
   const domains = {};
   for (const [domain, seen] of Object.entries(current?.domains || {})) if (seen >= cutoff) domains[domain] = seen;
   let changed = Object.keys(domains).length !== Object.keys(current?.domains || {}).length;
@@ -133,7 +156,11 @@ export function mergeBacklinkTargets(current, inputs, today) {
   return { changed, file: { updatedAt: today, domains: Object.fromEntries(kept) } };
 }
 
+/** @template {{ source: string, target: string }} T
+ * @param {T[]} links
+ * @param {number} cap */
 export function diverseLinks(links, cap) {
+  /** @type {Map<string, T[]>} */
   const bySource = new Map();
   for (const link of links) {
     const domain = registrableDomain(new URL(link.source).hostname);
@@ -161,6 +188,7 @@ export function diverseLinks(links, cap) {
 export const VENDOR_BACKLINKS_LIMIT = 100;
 const VENDOR_NEW_DAYS = 30;
 
+/** @param {unknown} value */
 const vendorDate = (value) => {
   const at = Date.parse(
     String(value || "")
@@ -170,11 +198,14 @@ const vendorDate = (value) => {
   return Number.isFinite(at) ? new Date(at).toISOString() : "";
 };
 
+/** @typedef {{ url_from?: unknown, url_to?: unknown, first_seen?: unknown, domain_from_rank?: unknown, anchor?: unknown, dofollow?: unknown }} DataForSeoBacklink */
+
+/** @param {{ tasks?: { result?: { items?: unknown, total_count?: unknown }[] }[] } | null | undefined} payload DataForSEO's backlinks answer */
 export function parseDataForSeoBacklinks(payload, now = Date.now()) {
   const result = payload?.tasks?.[0]?.result?.[0];
   if (!result) return null;
   const links = (Array.isArray(result.items) ? result.items : [])
-    .map((item) => {
+    .map((/** @type {DataForSeoBacklink} */ item) => {
       const source = cleanUrl(item?.url_from)?.href;
       const target = cleanUrl(item?.url_to)?.href;
       if (!source || !target) return null;
@@ -195,8 +226,10 @@ export function parseDataForSeoBacklinks(payload, now = Date.now()) {
   return { total: Math.max(0, Number(result.total_count) || 0), links };
 }
 
+/** @param {BacklinkEntry} link */
 const rankOf = (link) => link.authority ?? link.vendorRank ?? -1;
 
+/** @returns {BacklinkSet} */
 const emptyBacklinks = () => ({
   crawl: "",
   previousCrawl: "",
@@ -214,6 +247,9 @@ const emptyBacklinks = () => ({
   topTargets: []
 });
 
+/** @param {BacklinkSet | null | undefined} backlinks
+ * @param {{ links?: BacklinkEntry[], total?: number, checkedAt?: string } | null | undefined} vendor
+ * @param {Set<string>} [gone] */
 export function mergeVendorBacklinks(backlinks, vendor, gone = new Set()) {
   if (!vendor?.links) return backlinks;
   const base = backlinks || emptyBacklinks();
@@ -243,6 +279,7 @@ export const LINK_SOURCES = Object.freeze({
 });
 export const BING_LINKS_SHOWN = 50;
 
+/** @param {unknown} url */
 export const linkKey = (url) => {
   const clean = cleanUrl(url);
   return clean
@@ -250,6 +287,7 @@ export const linkKey = (url) => {
     : "";
 };
 
+/** @param {BacklinkEntry} link */
 function firstSources(link) {
   if (link.bing) return ["bing"];
   if (link.vendor) return ["dataforseo"];
@@ -258,6 +296,8 @@ function firstSources(link) {
   return link.verified === "live" ? ["common-crawl", "crawler"] : ["common-crawl"];
 }
 
+/** @param {BacklinkSet | null | undefined} backlinks
+ * @param {{ vendorLinks?: { source: string }[] | null, bingRows?: BingLinkRow[] | null, authority?: Map<string, number>, gone?: Iterable<string> }} [sources] */
 export function withLinkSources(
   backlinks,
   { vendorLinks = [], bingRows = [], authority = new Map(), gone = new Set() } = {}
@@ -269,6 +309,7 @@ export function withLinkSources(
   if (!backlinks && !extra.length) return backlinks;
   const base = backlinks || emptyBacklinks();
   const vendorKeys = new Set((vendorLinks || []).map((link) => linkKey(link.source)).filter(Boolean));
+  /** @type {Map<string, BacklinkEntry & { sources: string[] }>} */
   const byKey = new Map();
   const links = base.links.map((link) => {
     const sources = new Set(link.sources || firstSources(link));
@@ -277,6 +318,7 @@ export function withLinkSources(
     byKey.set(linkKey(link.source), entry);
     return entry;
   });
+  /** @type {(BacklinkEntry & { sources: string[] })[]} */
   const added = [];
   for (const row of extra) {
     const key = linkKey(row.sourceUrl);
@@ -287,8 +329,8 @@ export function withLinkSources(
     }
     if (added.length >= BING_LINKS_SHOWN) continue;
     const entry = {
-      source: cleanUrl(row.sourceUrl).href,
-      target: cleanUrl(row.targetUrl).href,
+      source: cleanUrl(row.sourceUrl)?.href ?? "",
+      target: cleanUrl(row.targetUrl)?.href ?? "",
       anchor: String(row.anchorText || "").slice(0, 200),
       nofollow: false,
       authority: authority.get(registrableDomain(row.sourceUrl)) ?? null,
@@ -302,6 +344,7 @@ export function withLinkSources(
     added.push(entry);
   }
   const all = [...links, ...added];
+  /** @type {Record<string, number>} */
   const sourceCounts = {};
   for (const source of Object.keys(LINK_SOURCES)) {
     const total = all.filter((link) => link.sources.includes(source)).length;

@@ -38,6 +38,7 @@ export function homePage(template, html, { newLook = false, homeStyles = [] } = 
   return template
     .replace('<html lang="en">', `<html lang="en" data-theme="light"${newLook ? ' data-home="new"' : ""}>`)
     .replace("</head>", `${links}</head>`)
+    .replace("<body>", html.includes('class="site-header"') ? "<body data-site-header>" : "<body>")
     .replace(EMPTY_ROOT, `<div id="root">${html}</div>`);
 }
 
