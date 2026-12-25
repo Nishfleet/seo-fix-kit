@@ -149,7 +149,11 @@ them again to return to the newest, and log the date and timings here.
 3. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS, the sender
    in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox).
 4. Hard bounces and complaints suppress the address automatically through the
-   `seofixkit-email-events` queue. Suppressed addresses get no lifecycle,
+   `seofixkit-email-events` queue (dead letters go to
+   `seofixkit-email-events-dlq`). That needs both queues to exist and an
+   Email Sending event subscription on seofixkit.com that sends
+   `message.bounced` and `message.complained` to `seofixkit-email-events`
+   (dashboard: Queues, then Subscriptions). Suppressed addresses get no lifecycle,
    alert or client mail, but sign-in and payment emails are still attempted.
    Add or lift one by hand with `POST /admin/email-suppressions`
    (`{"email": "...", "action": "suppress" | "unsuppress"}`).

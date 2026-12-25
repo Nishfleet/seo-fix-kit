@@ -15,7 +15,13 @@ test("a PR preview deploys to its own Worker with no production data, email, que
   const serialized = JSON.stringify(preview);
   assert.notEqual(preview.worker.name, "seo-fix-kit");
   assert.ok(!serialized.includes(PRODUCTION_DB), "no production D1 id");
-  for (const name of ["seofixkit-reports", "seofixkit-backups", "seofixkit-audit-jobs", "d1-backup-workflow"]) {
+  for (const name of [
+    "seofixkit-reports",
+    "seofixkit-backups",
+    "seofixkit-audit-jobs",
+    "seofixkit-email-events",
+    "d1-backup-workflow"
+  ]) {
     assert.ok(!serialized.includes(name), `no ${name}`);
   }
   for (const binding of ["EMAIL", "AUDIT_QUEUE", "BACKUP_BUCKET", "BACKUP_WORKFLOW", "SHOPIFY_EGRESS"]) {
@@ -31,6 +37,14 @@ test("the production Worker keeps its data, email, queue and backup bindings", a
   for (const binding of ["REPORTS", "EMAIL", "AUDIT_QUEUE", "BACKUP_BUCKET", "BACKUP_WORKFLOW"]) {
     assert.ok(production.worker.env[binding], `${binding} is bound`);
   }
+});
+
+test("the production Worker reads bounce and complaint events from the email events queue", async () => {
+  const { EMAIL_EVENTS_QUEUE } = await import("../worker/lib/email-guard.js");
+  const production = await configFor(false);
+  const consumer = production.worker.triggers.find((trigger) => JSON.stringify(trigger).includes(EMAIL_EVENTS_QUEUE));
+  assert.ok(consumer, `a queue consumer for ${EMAIL_EVENTS_QUEUE}`);
+  assert.match(JSON.stringify(consumer), /seofixkit-email-events-dlq/);
 });
 
 test("CI deploys a preview only once staging resources are named", () => {

@@ -93,6 +93,12 @@ export default defineConfig(({ isPreview }) => ({
             maxConcurrency: 20,
             maxRetries: 2,
             name: "seofixkit-audit-jobs"
+          }),
+          triggers.queue({
+            deadLetterQueue: "seofixkit-email-events-dlq",
+            maxBatchSize: 10,
+            maxRetries: 3,
+            name: "seofixkit-email-events"
           })
         ],
     env: {
