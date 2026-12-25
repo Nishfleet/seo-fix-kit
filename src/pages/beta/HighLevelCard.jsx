@@ -5,8 +5,9 @@ import { apiFetch } from "../../api.js";
 import { Badge, LoadError } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSummary } from "../../lib/requests.js";
+import { highLevelStatusQuery } from "../../lib/integration-status-queries.js";
 
-const KEY = ["gohighlevel"];
+const KEY = highLevelStatusQuery.queryKey;
 const OUTCOMES = {
   connected: ["success", "HighLevel is connected. Pick a site for each sub-account below."],
   "no-locations": ["error", "HighLevel connected, but no sub-accounts have the app installed yet."],
@@ -148,10 +149,7 @@ function LocationRow({ location, hosts }) {
 }
 
 export function HighLevelCard() {
-  const status = useQuery({
-    queryKey: KEY,
-    queryFn: () => apiFetch("/api/gohighlevel", { requireOkFlag: false })
-  });
+  const status = useQuery(highLevelStatusQuery);
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary });
   const connect = useMutation({
     mutationFn: () => apiFetch("/api/gohighlevel/connect", { method: "POST", body: {} }),

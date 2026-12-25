@@ -6,7 +6,8 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { shortDate } from "../../lib/look-date.js";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchAccountRecovery, removeRecoveryContact, saveRecoveryContact } from "../../lib/requests.js";
+import { removeRecoveryContact, saveRecoveryContact } from "../../lib/requests.js";
+import { accountRecoveryQuery } from "../../lib/settings-tab-queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 
 const ROW_STYLE = {
@@ -20,7 +21,7 @@ const ROW_STYLE = {
 /** @description Settings, Security: someone the owner trusts to take the account over if they lose their email. */
 export default function RecoveryContactCard() {
   const queryClient = useQueryClient();
-  const recovery = useQuery({ queryKey: queryKeys.accountRecovery, queryFn: fetchAccountRecovery });
+  const recovery = useQuery(accountRecoveryQuery);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [codeFor, setCodeFor] = useState("");

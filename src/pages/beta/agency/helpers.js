@@ -4,7 +4,7 @@ import { apiFetch } from "../../../api.js";
 export const TREND_CHECKS = 3;
 
 export const enc = encodeURIComponent;
-export const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
+export const get = (path) => apiFetch(path, { fallbackError: "This didn’t load." });
 export const send = (method, path, body) =>
   apiFetch(path, { method, body, fallbackError: "That didn’t save. Try again." });
 export const KEYS = {

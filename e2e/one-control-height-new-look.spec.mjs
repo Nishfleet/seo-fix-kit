@@ -6,7 +6,7 @@ const controlHeights = (page) =>
   page.evaluate(() =>
     [
       ...document.querySelectorAll(
-        '.app-main :is(.app-button, .app-button-secondary, .danger-button, button[type="submit"]:not(.text-button), input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"]), select)'
+        '.app-main :is(.app-button, .app-button-secondary, .danger-button, .site-remove > .text-button, button[type="submit"]:not(.text-button), input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"]), select)'
       )
     ]
       .filter((node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden")
@@ -35,7 +35,8 @@ test("phone buttons beside fields share one height: every field and button on a 
     ["Repair board", `/beta/reports/${id}#repair`, page.getByRole("button", { name: "Show 12 more" })],
     ["Settings", "/beta/settings", page.getByRole("button", { name: "Save language and region" })],
     ["Webhooks", "/beta/developers/webhooks", page.getByRole("button", { name: "Add", exact: true })],
-    ["Clients", "/beta/agency", page.getByRole("button", { name: "Add a client" })]
+    ["Clients", "/beta/agency", page.getByRole("button", { name: "Add a client" })],
+    ["Site settings", "/beta/sites/orbitbikes.example#settings", page.getByRole("button", { name: "Remove" })]
   ];
   for (const [
     name,
@@ -54,4 +55,20 @@ test("phone buttons beside fields share one height: every field and button on a 
       `${name}: controls that are not ${height} high`
     ).toEqual([]);
   }
+});
+
+test("the desktop topbar search is as high as the Help button beside it", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "phones have no topbar");
+  await signIn(page, request, testInfo, "topbar-height");
+  await page.goto("/beta/reports");
+  const search = page.locator(".nl-topbar .nl-search");
+  const help = page.locator(".nl-topbar .nl-topbar-actions .nl-icon-button").first();
+  await expect(search).toBeVisible();
+  await expect(help).toBeVisible();
+  const [searchBox, helpBox] = await Promise.all([search.boundingBox(), help.boundingBox()]);
+  expect(searchBox?.height).toBe(helpBox?.height);
 });

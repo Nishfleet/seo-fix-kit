@@ -4,18 +4,16 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { useNewLook } from "../../lib/new-look.js";
+import { SEARCH_TERM_SHARING_PATH, searchTermSharingQuery } from "../../lib/settings-tab-queries.js";
 
-const KEY = ["search-term-sharing"];
-const PATH = "/api/account/search-term-sharing";
+const KEY = searchTermSharingQuery.queryKey;
+const PATH = SEARCH_TERM_SHARING_PATH;
 
 /** @param {{ asRow?: boolean }} props */
 export default function SearchTermSharingCard({ asRow = false }) {
   const newLook = useNewLook() && asRow;
   const queryClient = useQueryClient();
-  const setting = useQuery({
-    queryKey: KEY,
-    queryFn: () => apiFetch(PATH, { fallbackError: "This setting didn’t load. Try again." })
-  });
+  const setting = useQuery(searchTermSharingQuery);
   const save = useMutation({
     mutationFn: (/** @type {boolean} */ on) =>
       apiFetch(PATH, { method: "POST", body: { on }, fallbackError: "That didn’t save. Try again." }),

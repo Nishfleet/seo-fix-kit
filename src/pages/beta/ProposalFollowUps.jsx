@@ -5,7 +5,7 @@ import { Link } from "../../lib/router.jsx";
 export default function ProposalFollowUps() {
   const proposals = useQuery({
     queryKey: ["agency", "proposals"],
-    queryFn: () => apiFetch("/api/agency/proposals", { fallbackError: "This didn’t load. Try again." }),
+    queryFn: () => apiFetch("/api/agency/proposals", { fallbackError: "This didn’t load." }),
     retry: false
   });
   const due = (proposals.data?.proposals || []).filter((row) => row.followUpDue);

@@ -80,7 +80,12 @@ test.describe("first report tour", () => {
         nextHeight: next ? Math.round(next.getBoundingClientRect().height) : 0
       };
     });
-    expect(look).toEqual({ radius: "8px", background: "rgb(255, 255, 255)", nextRadius: "6px", nextHeight: 32 });
+    expect(look, "Next is one control high: 32 px on desktop, 40 px on a phone").toEqual({
+      radius: "8px",
+      background: "rgb(255, 255, 255)",
+      nextRadius: "6px",
+      nextHeight: testInfo.project.name === "mobile" ? 40 : 32
+    });
     await testInfo.attach("tour-new-look", { body: await page.screenshot(), contentType: "image/png" });
   });
 });
