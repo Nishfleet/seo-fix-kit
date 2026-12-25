@@ -1,8 +1,4 @@
 TS2322: Type 'string[]' is not assignable to type 'never[]'.
-TS2339: Property 'data' does not exist on type '{ data: { host: string; gscSiteUrl: string; ga4PropertyId: string; }; } | { error: { error: string; field?: stri
-TS2339: Property 'data' does not exist on type '{ data: { host: string; gscSiteUrl: string; ga4PropertyId: string; }; } | { error: { error: string; field?: stri
-TS2339: Property 'error' does not exist on type '{ data: { host: string; gscSiteUrl: string; ga4PropertyId: string; }; } | { error: { error: string; field?: str
-TS2339: Property 'error' does not exist on type '{ data: { host: string; gscSiteUrl: string; ga4PropertyId: string; }; } | { error: { error: string; field?: str
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'accessToken' implicitly has an 'any' type.
 TS7006: Parameter 'connection' implicitly has an 'any' type.

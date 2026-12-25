@@ -1,31 +1,3 @@
-TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email: string; inviteCode:
-TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email?: string | null | un
-TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferrer
-TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferrer
-TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; step: string; email: strin
-TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; token: string; }; } | { er
-TS2339: Property 'data' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: str
-TS2339: Property 'data' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: str
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email: string; inviteCode
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email: string; inviteCode
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email?: string | null | u
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email?: string | null | u
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; step: string; email: stri
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; token: string; }; } | { e
-TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; token: string; }; } | { e
-TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: st
-TS2339: Property 'error' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: st
 TS2339: Property 'fetcher' does not exist on type '{ privateAddressResolver?: ((hostname: unknown, fetcher?: ((input: string | URL, init?: RequestInit<CfPropert
 TS2339: Property 'fetcher' does not exist on type '{ privateAddressResolver?: ((hostname: unknown, fetcher?: ((input: string | URL, init?: RequestInit<CfPropert
 TS2339: Property 'firstReferrer' does not exist on type '{}'.

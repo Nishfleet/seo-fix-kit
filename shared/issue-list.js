@@ -86,17 +86,22 @@ export const ISSUE_SORTS = [
   { key: "title", label: "A to Z" }
 ];
 
+/** @type {Record<string, number>} */
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 
+/** @param {any} [finding] @returns {string} */
 export function issueCategory(finding = {}) {
   const text = issuePatternKey(finding.title);
   for (const rule of CATEGORY_RULES) if (rule.pattern.test(text)) return rule.key;
   return "other";
 }
 
+/** @param {any} finding @returns {string} */
 const pageOf = (finding) => finding.finalUrl || finding.pageUrl || "";
 
+/** @param {any[]} [issues] @returns {Map<string, number>} */
 export function patternPageCounts(issues = []) {
+  /** @type {Map<string, Set<unknown>>} */
   const pages = new Map();
   for (const issue of issues) {
     const key = issuePatternKey(issue.title);
@@ -116,6 +121,7 @@ export function visibleIssueList(
   { query = "", category = "all", severity = "all", sort = "priority", points = NO_POINTS } = {}
 ) {
   const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  /** @param {any} issue */
   const matches = (issue) => {
     if (severity !== "all" && issue.severity !== severity) return false;
     if (!issueInArea(issue, category)) return false;
@@ -127,16 +133,18 @@ export function visibleIssueList(
   if (sort === "priority") return filtered;
   const order = new Map(issues.map((issue, index) => [issue, index]));
   const counts = patternPageCounts(issues);
-  const tie = (a, b) => order.get(a) - order.get(b);
-  const by = {
+  /** @param {any} a @param {any} b */
+  const tie = (a, b) => /** @type {number} */ (order.get(a)) - /** @type {number} */ (order.get(b));
+  const by = /** @type {Record<string, (a: any, b: any) => number>} */ ({
     severity: (a, b) => (SEVERITY_RANK[a.severity] ?? 3) - (SEVERITY_RANK[b.severity] ?? 3),
     pages: (a, b) => (counts.get(issuePatternKey(b.title)) || 0) - (counts.get(issuePatternKey(a.title)) || 0),
     points: (a, b) => points(b) - points(a),
     title: (a, b) => String(a.title || "").localeCompare(String(b.title || ""))
-  }[sort];
+  })[sort];
   return by ? [...filtered].sort((a, b) => by(a, b) || tie(a, b)) : filtered;
 }
 
+/** @param {any} finding @param {any[]} [issues] @returns {string[]} */
 export function affectedUrls(finding, issues = []) {
   const key = issuePatternKey(finding.title);
   const urls = issues
@@ -146,8 +154,10 @@ export function affectedUrls(finding, issues = []) {
   return [...new Set(urls.length ? urls : [pageOf(finding)].filter(Boolean))];
 }
 
+/** @type {Record<string, string>} */
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice", good: "Passed" };
 
+/** @param {string} severity @returns {string} */
 export const severityLabel = (severity) => SEVERITY_LABEL[severity] || severity || "";
 
 export const POINTS_HEADER = "Points if fixed (whole problem)";
@@ -166,6 +176,7 @@ function firstRowPoints(points) {
   };
 }
 
+/** @param {any[]} [issues] @returns {any[]} */
 export function bySeverity(issues = []) {
   return issues
     .map((issue, index) => ({ issue, index }))
@@ -202,11 +213,12 @@ export function issuesCsv(issues = [], points = NO_POINTS) {
 /** @param {any[]} [issues] @param {PointsOf} [points] @param {{ maxSheets?: number }} [options] */
 export function issueSheets(issues = [], points = NO_POINTS, { maxSheets = 150 } = {}) {
   const ordered = bySeverity(issues);
+  /** @type {Map<string, any[]>} */
   const groups = new Map();
   for (const issue of ordered) {
     const key = issuePatternKey(issue.title);
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(issue);
+    /** @type {any[]} */ (groups.get(key)).push(issue);
   }
   return [
     { name: "Problems", rows: issueRows(ordered, points) },

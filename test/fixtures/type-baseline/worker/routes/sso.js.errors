@@ -1,9 +1,5 @@
 TS18047: 'current.verification' is possibly 'null'.
-TS2339: Property 'data' does not exist on type '{ data: { requireSso: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { requireSso: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'email' does not exist on type '{ email: string; hostedDomain: string; subject: string; } | undefined'.
-TS2339: Property 'error' does not exist on type '{ data: { requireSso: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { requireSso: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; } | { ok: boolean; }'.
 TS2339: Property 'hostedDomain' does not exist on type '{ email: string; hostedDomain: string; subject: string; } | undefined'.
 TS2339: Property 'name' does not exist on type '{}'.

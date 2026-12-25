@@ -27,6 +27,7 @@ export const LOCAL_DIRECTORIES = Object.freeze([
   ["Reddit", /(^|\.)reddit\.com$/]
 ]);
 
+/** @param {any} input @returns {{ business: string, category: string, areas: string[] } | null | undefined} */
 export function cleanLocal(input) {
   if (input === undefined) return undefined;
   if (!input || typeof input !== "object") return null;
@@ -34,14 +35,15 @@ export function cleanLocal(input) {
   const areas = [
     ...new Set(
       (Array.isArray(input.areas) ? input.areas : String(input.areas || "").split("\n"))
-        .map((area) => cleanText(area, LOCAL_LIMITS.areaLength))
-        .filter((area) => area.length >= 2)
+        .map((/** @type {unknown} */ area) => cleanText(area, LOCAL_LIMITS.areaLength))
+        .filter((/** @type {string} */ area) => area.length >= 2)
     )
   ].slice(0, LOCAL_LIMITS.areas);
   if (!category || !areas.length) return null;
   return { business: cleanText(input.business, LOCAL_LIMITS.business), category, areas };
 }
 
+/** @param {{ category?: string, areas?: string[] } | null | undefined} local @returns {Array<{ text: string, area: string }>} */
 export function localPrompts(local) {
   if (!local?.category || !local.areas?.length) return [];
   return local.areas.flatMap((area) => [
@@ -50,10 +52,14 @@ export function localPrompts(local) {
   ]);
 }
 
+/** @param {any} site @param {number} [limit] @returns {{ prompts: string[], areas: string[] | null }} */
 export function sitePrompts(site, limit = 25) {
+  /** @type {string[]} */
   const prompts = [];
+  /** @type {string[]} */
   const areas = [];
   const seen = new Set();
+  /** @param {unknown} text @param {string} [area] */
   const add = (text, area = "") => {
     const key = String(text || "")
       .trim()
@@ -68,11 +74,18 @@ export function sitePrompts(site, limit = 25) {
   return { prompts, areas: areas.some(Boolean) ? areas : null };
 }
 
+/** @param {number} part @param {number} whole @returns {number} */
 const rate = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
+/** @typedef {{ area: string, answers: number, named: number, cited: number, aiMode: { answers: number, named: number } }} AreaRow */
+
+/** @param {any[]} [samples] @param {{ prompts?: any, areas?: any }} [plan] */
 export function areaBreakdown(samples = [], plan = {}) {
   if (!Array.isArray(plan.areas)) return [];
-  const areaOf = new Map(plan.prompts.map((prompt, index) => [prompt, plan.areas[index] || ""]));
+  const areaOf = new Map(
+    plan.prompts.map((/** @type {string} */ prompt, /** @type {number} */ index) => [prompt, plan.areas[index] || ""])
+  );
+  /** @type {Map<string, AreaRow>} */
   const areas = new Map();
   for (const sample of samples) {
     const area = areaOf.get(sample.prompt);
@@ -88,14 +101,19 @@ export function areaBreakdown(samples = [], plan = {}) {
     areas.set(area, row);
   }
   return plan.areas
-    .filter((area, index, list) => area && list.indexOf(area) === index && areas.has(area))
-    .map((area) => {
-      const row = areas.get(area);
+    .filter(
+      (/** @type {string} */ area, /** @type {number} */ index, /** @type {string[]} */ list) =>
+        area && list.indexOf(area) === index && areas.has(area)
+    )
+    .map((/** @type {string} */ area) => {
+      const row = /** @type {AreaRow} */ (areas.get(area));
       return { ...row, mentionRate: rate(row.named, row.answers), citationRate: rate(row.cited, row.answers) };
     });
 }
 
+/** @param {any[]} [samples] @returns {Array<{ name: string, answers: number }>} */
 export function citedDirectories(samples = []) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const sample of samples) {
     if (sample.error) continue;
@@ -120,8 +138,10 @@ export function citedDirectories(samples = []) {
     .sort((a, b) => b.answers - a.answers || a.name.localeCompare(b.name));
 }
 
+/** @param {any[]} [previous] @param {any[]} [current] @returns {Array<{ area: string, before: number, now: number }>} */
 export function areaDrops(previous = [], current = []) {
   const before = new Map((Array.isArray(previous) ? previous : []).map((row) => [row.area, row]));
+  /** @type {Array<{ area: string, before: number, now: number }>} */
   const drops = [];
   for (const row of Array.isArray(current) ? current : []) {
     const was = before.get(row.area);

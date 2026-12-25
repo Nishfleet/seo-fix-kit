@@ -11,18 +11,23 @@ import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js"
 import { logServerError } from "./server-errors.js";
 import { hasActiveReportGrant } from "./paid-features.js";
 
+/** @typedef {{ ownerEmail: string, memberEmail?: string, accessMode?: string, inviteId?: string | null, allowedHosts?: unknown, sessionHash?: string }} ReportAccess */
+
 const REPORT_RETENTION_DAYS = 30;
 
 const PAID_REPORT_RETENTION_DAYS = 365;
 const REPORT_KEEPING_OFFERS = ["proof_monitoring", "agency_workspace"];
 
 const REPORT_KEEPING_STATUSES = ["active", "paused", "on_hold"];
+/** @param {string} ownerColumn @returns {string} */
 const keepingPlanSql = (ownerColumn) =>
   `EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = ${ownerColumn} AND e.offer_key IN (${REPORT_KEEPING_OFFERS.map(
     (key) => `'${key}'`
   ).join(", ")}) AND e.status IN (${REPORT_KEEPING_STATUSES.map((status) => `'${status}'`).join(", ")}))`;
+/** @param {string} column @param {number} days @returns {string} */
 const isoFromSql = (column, days) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column}, '+${days} days')`;
 
+/** @param {Env} env @param {unknown} reportId @param {Date} [now] @returns {Promise<boolean>} */
 async function keepPaidPlanReport(env, reportId, now = new Date()) {
   try {
     const result = await env.WAITLIST_DB.prepare(
@@ -38,6 +43,7 @@ async function keepPaidPlanReport(env, reportId, now = new Date()) {
   }
 }
 
+/** @param {Env} env @param {unknown} ownerEmail @returns {Promise<number>} */
 async function reportRetentionDaysFor(env, ownerEmail) {
   if (!ownerEmail) return REPORT_RETENTION_DAYS;
   try {
@@ -50,6 +56,7 @@ async function reportRetentionDaysFor(env, ownerEmail) {
   }
 }
 
+/** @param {Env} env @param {Date} [now] */
 async function reconcileReportRetention(env, now = new Date()) {
   const nowIso = now.toISOString();
   const freeCap = new Date(now.getTime() + REPORT_RETENTION_DAYS * 86400000).toISOString();
@@ -76,6 +83,7 @@ async function reconcileReportRetention(env, now = new Date()) {
   return { kept: changes[0], cappedReports: changes[1], keptJobs: changes[2], cappedJobs: changes[3] };
 }
 
+/** @param {Env} env @param {unknown} reportId @param {ReportAccess} access @returns {Promise<Record<string, any> | null>} */
 async function ownerReportRow(env, reportId, access) {
   if (!isSafeReportId(reportId)) return null;
   const row = await env.WAITLIST_DB.prepare(
@@ -116,6 +124,7 @@ const PRESERVED_FIX_REQUEST_STATUSES = ["paid", "in_progress", "delivered", "ref
 const PRESERVED_REPAIR_PROPOSAL_APPROVAL_STATUSES = ["approved"];
 const PRESERVED_REPAIR_PROPOSAL_DELIVERY_STATUSES = ["in_progress", "delivered"];
 
+/** @param {Env} env @param {any} fixRequest */
 async function preserveFixRequestReports(env, fixRequest) {
   const ids = [fixRequest?.report_id, fixRequest?.final_report_id]
     .map((value) => String(value || ""))
@@ -124,6 +133,7 @@ async function preserveFixRequestReports(env, fixRequest) {
   await preserveReportIds(env, [...ids, ...proposalIds]);
 }
 
+/** @param {Env} env @param {unknown} fixRequestId @returns {Promise<string[]>} */
 async function repairProposalReportIdsForFixRequest(env, fixRequestId) {
   if (!fixRequestId) return [];
   try {
@@ -141,6 +151,7 @@ async function repairProposalReportIdsForFixRequest(env, fixRequestId) {
   }
 }
 
+/** @param {Env} env @param {unknown[]} [reportIds] */
 async function preserveReportIds(env, reportIds = []) {
   const ids = [...new Set(reportIds.map((value) => String(value || "")).filter((value) => isSafeReportId(value)))];
   if (!ids.length) return { reportChanges: 0, jobChanges: 0 };
@@ -159,6 +170,7 @@ async function preserveReportIds(env, reportIds = []) {
   return { reportChanges: Number(reports?.meta?.changes || 0), jobChanges: Number(jobs?.meta?.changes || 0) };
 }
 
+/** @param {Env} env @param {unknown} reportId */
 async function protectedFixRequestForReport(env, reportId) {
   if (!isSafeReportId(reportId)) return null;
   const placeholders = PRESERVED_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
@@ -170,6 +182,7 @@ async function protectedFixRequestForReport(env, reportId) {
     .first();
 }
 
+/** @param {Env} env @param {unknown} reportId */
 async function protectedRepairExecutionForReport(env, reportId) {
   if (!isSafeReportId(reportId)) return null;
   const approvalPlaceholders = PRESERVED_REPAIR_PROPOSAL_APPROVAL_STATUSES.map(() => "?").join(", ");
@@ -197,6 +210,7 @@ async function protectedRepairExecutionForReport(env, reportId) {
   }
 }
 
+/** @param {Env} env @param {unknown} reportId @returns {Promise<boolean>} */
 async function preserveProtectedFixRequestReport(env, reportId) {
   if (!isSafeReportId(reportId)) return false;
   const protectedFixRequest = await protectedFixRequestForReport(env, reportId);
@@ -206,6 +220,7 @@ async function preserveProtectedFixRequestReport(env, reportId) {
   return preserved.reportChanges === 1;
 }
 
+/** @param {any} report @param {any} previousReport @param {any} reportDelta */
 function safeHomeDigest(report, previousReport, reportDelta) {
   try {
     return buildHomeDigest(report, previousReport, reportDelta);
@@ -214,7 +229,8 @@ function safeHomeDigest(report, previousReport, reportDelta) {
   }
 }
 
-/** @description Inserts the saved report row, gated on the audit job still belonging to the owner when a job id is given. */
+/** @description Inserts the saved report row, gated on the audit job still belonging to the owner when a job id is given.
+ * @param {Env} env @param {string} columns @param {unknown[]} values @param {string} jobId @param {string} ownerEmail */
 async function insertAuditReportRow(env, columns, values, jobId, ownerEmail) {
   return jobId
     ? env.WAITLIST_DB.prepare(
@@ -228,6 +244,7 @@ async function insertAuditReportRow(env, columns, values, jobId, ownerEmail) {
         .run();
 }
 
+/** @param {any} report @param {Env} env @param {ReportAccess} access @param {string} origin @param {{ jobId?: string }} [options] */
 async function saveAuditReportWithContext(report, env, access, origin, { jobId = "" } = {}) {
   const id = makePrivateReportId(report.url);
   const now = new Date().toISOString();
@@ -318,6 +335,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
   return storageReport;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} targetHost @param {any} report */
 async function refreshAgentDesk(env, ownerEmail, targetHost, report) {
   await env.WAITLIST_DB.prepare(
     `UPDATE agent_desks SET index_json = ?, indexed_at = ?, updated_at = ? WHERE target_host = ? AND owner_email = ?`
@@ -329,6 +347,7 @@ async function refreshAgentDesk(env, ownerEmail, targetHost, report) {
 
 const SCORE_HISTORY_DAYS = 366;
 
+/** @param {Env} env @param {Record<string, any>} row */
 async function recordScoreHistory(env, row) {
   if (!row.ownerEmail) return;
   try {
@@ -362,6 +381,7 @@ async function recordScoreHistory(env, row) {
 
 const R2_REPORT_MARKER = "r2:";
 
+/** @param {unknown} reportId @returns {string} */
 const reportR2Key = (reportId) => `reports/${reportId}.json`;
 
 const REPORT_DATA_UNAVAILABLE_MESSAGE =
@@ -369,15 +389,18 @@ const REPORT_DATA_UNAVAILABLE_MESSAGE =
 const REPORT_DATA_RETRY_MESSAGE = "We couldn't load this report just now. Try again in a minute.";
 const REPORT_READ_RETRY_MS = 150;
 
+/** @param {string} code @param {number} httpStatus @param {string} message @param {unknown} [cause] */
 function reportDataError(code, httpStatus, message, cause) {
   return Object.assign(new Error(message, cause ? { cause } : undefined), { code, httpStatus });
 }
 
+/** @param {Env} env @param {any} row */
 async function reportDataUnavailable(env, row) {
   await logServerError(env, `report-blob-missing:${String(row?.id || "").slice(0, 120)}`, "Report blob missing in R2");
   return reportDataError("REPORT_DATA_UNAVAILABLE", 409, REPORT_DATA_UNAVAILABLE_MESSAGE);
 }
 
+/** @param {Env} env @param {string} key @param {(ms: number) => Promise<unknown>} [sleep] @returns {Promise<string>} */
 async function readReportBlob(env, key, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))) {
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -393,6 +416,7 @@ async function readReportBlob(env, key, sleep = (ms) => new Promise((resolve) =>
   }
 }
 
+/** @param {Env} env @param {any} row @returns {Promise<string>} */
 async function reportJsonForRow(env, row) {
   const raw = String(row?.report_json || "");
   if (!raw.startsWith(R2_REPORT_MARKER)) return raw;
@@ -400,6 +424,7 @@ async function reportJsonForRow(env, row) {
   return readReportBlob(env, raw.slice(R2_REPORT_MARKER.length));
 }
 
+/** @template {Record<string, any> | null | undefined} T @param {Env} env @param {T} row @returns {Promise<T>} */
 async function hydrateReportRow(env, row) {
   if (row && String(row.report_json || "").startsWith(R2_REPORT_MARKER)) {
     row.report_json = await reportJsonForRow(env, row);
@@ -407,10 +432,13 @@ async function hydrateReportRow(env, row) {
   return row;
 }
 
+/** @param {Env} env @param {any[]} [rows] */
 async function deleteReportRowsWithBlobs(env, rows = []) {
   const candidateRows = rows.filter((row) => isSafeReportId(row.id));
   if (!candidateRows.length) return { deletedIds: [], protectedIds: [], preservedIds: [], failedBlobDeletes: [] };
+  /** @type {any[]} */
   const deletedRows = [];
+  /** @type {unknown[]} */
   const protectedIds = [];
   const placeholders = PRESERVED_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   for (const row of candidateRows) {
@@ -433,11 +461,12 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
         : ""
     }))
     .filter((row) => row.key);
+  /** @type {Array<{ reportId: unknown, key: string, error: string }>} */
   const failedBlobDeletes = [];
   if (env.REPORTS && deletedRows.length) {
     const derivedKeys = deletedRows.flatMap((row) => [
       ...reportDerivedBlobKeys(row.id),
-      ...row.shareIds.map((shareId) => `report-pdfs/shares/${shareId}.pdf`)
+      ...row.shareIds.map((/** @type {any} */ shareId) => `report-pdfs/shares/${shareId}.pdf`)
     ]);
     try {
       await env.REPORTS.delete(derivedKeys);
@@ -446,7 +475,7 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
         await recordReportBlobDeletionFailure(env, {
           reportId: "",
           key,
-          error: cleanText(error?.message || "Report file deletion failed.", 500)
+          error: cleanText(/** @type {any} */ (error)?.message || "Report file deletion failed.", 500)
         });
       }
     }
@@ -459,7 +488,7 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
         const failure = {
           reportId: row.id,
           key: row.key,
-          error: cleanText(error?.message || "Report blob deletion failed.", 500)
+          error: cleanText(/** @type {any} */ (error)?.message || "Report blob deletion failed.", 500)
         };
         failedBlobDeletes.push(failure);
         await recordReportBlobDeletionFailure(env, failure);
@@ -469,6 +498,7 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
   return { deletedIds: deletedRows.map((row) => row.id), protectedIds, preservedIds: protectedIds, failedBlobDeletes };
 }
 
+/** @param {unknown} reportId @returns {string[]} */
 const reportDerivedBlobKeys = (reportId) => [
   `report-pdfs/owner/${reportId}.pdf`,
   `competitor-playbooks/${reportId}.json`,
@@ -486,6 +516,7 @@ const REPORT_SCOPED_TABLES = [
   "gitlab_merge_requests"
 ];
 
+/** @param {Env} env @param {any} row @param {string} protectedStatusPlaceholders */
 async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceholders) {
   const now = new Date().toISOString();
   const cleanupAllowedPredicate = `EXISTS (
@@ -544,9 +575,13 @@ async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceho
   const results = await env.WAITLIST_DB.batch(statements);
   const deleted = results[results.length - 1];
   const shares = results[results.length - 2]?.results || [];
-  return { deleted: Number(deleted?.meta?.changes || 0) === 1, shareIds: shares.map((share) => String(share.id)) };
+  return {
+    deleted: Number(deleted?.meta?.changes || 0) === 1,
+    shareIds: shares.map((share) => String(/** @type {any} */ (share).id))
+  };
 }
 
+/** @param {Env} env @param {{ key?: string, reportId?: string, error?: string }} [failure] */
 async function recordReportBlobDeletionFailure(env, failure = {}) {
   if (!failure.key) return;
   const now = new Date().toISOString();
@@ -561,6 +596,7 @@ async function recordReportBlobDeletionFailure(env, failure = {}) {
 }
 
 // upstream: https://developers.cloudflare.com/d1/platform/limits/ — D1 rejects a value near its row-size limit.
+/** @param {Env} env @param {string} reportId */
 async function deleteOrphanedReportBlob(env, reportId) {
   const key = reportR2Key(reportId);
   try {
@@ -569,13 +605,14 @@ async function deleteOrphanedReportBlob(env, reportId) {
     await recordReportBlobDeletionFailure(env, {
       reportId,
       key,
-      error: String(error?.message || "Report blob deletion failed.").slice(0, 500)
+      error: String(/** @type {any} */ (error)?.message || "Report blob deletion failed.").slice(0, 500)
     });
   }
 }
 
 const REPORT_STORAGE_MAX_BYTES = 1_500_000;
 
+/** @param {any} storageReport @returns {{ report: any, json: string, trimmed: boolean }} */
 function fitReportForStorage(storageReport) {
   const encoder = new TextEncoder();
   let report = storageReport;
@@ -603,6 +640,7 @@ function fitReportForStorage(storageReport) {
   return { report, json, trimmed: true };
 }
 
+/** @param {any} [report] */
 const compactAuditReportForStorage = (report = {}) => ({
   ...report,
   pages: Array.isArray(report.pages) ? report.pages.slice(0, 1000).map(compactAuditPageForStorage) : [],
@@ -610,6 +648,7 @@ const compactAuditReportForStorage = (report = {}) => ({
   resourceWaterfall: compactResourceWaterfallForStorage(report.resourceWaterfall)
 });
 
+/** @param {any} [page] */
 const compactAuditPageForStorage = (page = {}) => ({
   ...page,
   static: compactRenderedFactsForStorage(page.static),
@@ -619,6 +658,7 @@ const compactAuditPageForStorage = (page = {}) => ({
   resourceWaterfall: compactResourceWaterfallForStorage(page.resourceWaterfall)
 });
 
+/** @param {any} [facts] */
 function compactRenderedFactsForStorage(facts = {}) {
   if (!facts || typeof facts !== "object") return facts;
   const compact = { ...facts };
@@ -638,6 +678,7 @@ function compactRenderedFactsForStorage(facts = {}) {
   return compact;
 }
 
+/** @param {any} [checks] @param {number} [limit] */
 function compactResourceChecksForStorage(checks = [], limit = 60) {
   if (!Array.isArray(checks)) return [];
   return checks.slice(0, limit).map((check) => ({
@@ -653,6 +694,7 @@ function compactResourceChecksForStorage(checks = [], limit = 60) {
   }));
 }
 
+/** @param {any} [waterfall] */
 function compactResourceWaterfallForStorage(waterfall = null) {
   if (!waterfall || typeof waterfall !== "object") return waterfall || null;
   return {
@@ -666,14 +708,17 @@ function compactResourceWaterfallForStorage(waterfall = null) {
   };
 }
 
+/** @param {unknown} [items] @param {number} [limit] @returns {unknown[]} */
 function compactListForStorage(items = [], limit = 50) {
   if (!Array.isArray(items)) return [];
   return items.slice(0, limit).map(compactValueForStorage);
 }
 
+/** @param {unknown} value @returns {unknown} */
 function compactValueForStorage(value) {
   if (typeof value === "string") return cleanText(value, 500);
   if (!value || typeof value !== "object") return value;
+  /** @type {Record<string, unknown>} */
   const compact = {};
   for (const [key, item] of Object.entries(value)) {
     if (key === "bodyText" || key === "resourceTimings") continue;
@@ -682,6 +727,7 @@ function compactValueForStorage(value) {
   return compact;
 }
 
+/** @param {Env} env @param {ReportAccess} access @param {string} targetHost @param {string} now */
 async function latestSavedReportForDelta(env, access, targetHost, now) {
   if (!access.ownerEmail || !targetHost) return null;
   const row = await env.WAITLIST_DB.prepare(
@@ -693,6 +739,7 @@ async function latestSavedReportForDelta(env, access, targetHost, now) {
   return parseJson(row ? await reportJsonForRow(env, row) : "", null);
 }
 
+/** @param {string} url @returns {string} */
 function makePrivateReportId(url) {
   const host = new URL(url).hostname
     .replace(/^www\./, "")

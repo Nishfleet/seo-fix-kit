@@ -1,5 +1,8 @@
 import { registrableDomain } from "./link-graph.js";
 
+/** @typedef {{ url: string, domain: string, title: string }} OverviewReference */
+
+/** @param {any} row @returns {OverviewReference | null} */
 function reference(row) {
   const url = String(row?.url || row?.link || "");
   const domain = registrableDomain(url) || registrableDomain(`https://${String(row?.domain || "")}/`);
@@ -7,6 +10,7 @@ function reference(row) {
   return { url: url.slice(0, 500), domain, title: String(row?.title || row?.source || "").slice(0, 200) };
 }
 
+/** @param {any[]} rows @returns {OverviewReference[]} */
 function uniqueReferences(rows) {
   const seen = new Set();
   const out = [];
@@ -21,20 +25,27 @@ function uniqueReferences(rows) {
   return out.slice(0, 20);
 }
 
+/** @param {any} item @returns {any[]} */
 function collectDataForSeoReferences(item) {
-  const nested = Array.isArray(item?.items) ? item.items.flatMap((child) => child?.references || []) : [];
+  const nested = Array.isArray(item?.items)
+    ? item.items.flatMap((/** @type {any} */ child) => child?.references || [])
+    : [];
   return [...(Array.isArray(item?.references) ? item.references : []), ...nested];
 }
 
 export const OVERVIEW_FULL_TEXT = 4000;
 
+/** @param {any} item @param {number} [limit] @returns {string} */
 function overviewText(item, limit = 600) {
   const own = String(item?.markdown || item?.text || "");
-  const nested = Array.isArray(item?.items) ? item.items.map((child) => child?.text || "").join("\n") : "";
+  const nested = Array.isArray(item?.items)
+    ? item.items.map((/** @type {any} */ child) => child?.text || "").join("\n")
+    : "";
   const text = own || nested;
   return limit > 600 ? text.trim().slice(0, limit) : text.replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
+/** @param {any} payload */
 export function parseDataForSeoSerp(payload) {
   const items = payload?.tasks?.[0]?.result?.[0]?.items;
   const rows = Array.isArray(items) ? items : [];
@@ -65,6 +76,7 @@ export function parseDataForSeoSerp(payload) {
 
 const SITE_CARD_TYPES = /site|navigation|brand/i;
 
+/** @param {any} row @returns {boolean} */
 function isAnswer(row) {
   if (!row || typeof row !== "object") return false;
   if (row.type === "ai_overview") return true;
@@ -72,6 +84,7 @@ function isAnswer(row) {
   return Boolean(overviewText(row)) || collectDataForSeoReferences(row).length > 0;
 }
 
+/** @param {any[]} rows */
 function siteCardOf(rows) {
   const card = rows.find(
     (row) =>
@@ -91,6 +104,7 @@ function siteCardOf(rows) {
   };
 }
 
+/** @param {any} payload */
 export function parseDataForSeoAiMode(payload) {
   const items = payload?.tasks?.[0]?.result?.[0]?.items;
   const rows = Array.isArray(items) ? items : [];
@@ -106,6 +120,7 @@ export function parseDataForSeoAiMode(payload) {
   };
 }
 
+/** @param {string} query @param {any} answer @param {string} domain @param {string[]} [competitors] */
 export function brandSiteCard(query, answer, domain, competitors = []) {
   const card = answer?.siteCard || { shown: false, domain: "" };
   const owner = !card.shown
@@ -125,6 +140,7 @@ export function brandSiteCard(query, answer, domain, competitors = []) {
   };
 }
 
+/** @param {any} payload */
 export function parseSerperOverview(payload) {
   const block = payload?.aiOverview || payload?.ai_overview || null;
   if (!block) return null;
@@ -142,14 +158,16 @@ export function parseSerperOverview(payload) {
   };
 }
 
+/** @param {any} overview @param {string} domain @returns {{ cited: boolean, rank: number, url: string }} */
 export function overviewCitation(overview, domain) {
   if (!overview?.shown) return { cited: false, rank: 0, url: "" };
-  const index = overview.references.findIndex((ref) => ref.domain === domain);
+  const index = overview.references.findIndex((/** @type {OverviewReference} */ ref) => ref.domain === domain);
   return index < 0
     ? { cited: false, rank: 0, url: "" }
     : { cited: true, rank: index + 1, url: overview.references[index].url };
 }
 
+/** @param {any[]} rows */
 export function aiOverviewSummary(rows) {
   const known = rows.filter((row) => row.aiOverview);
   const shown = known.filter((row) => row.aiOverview.shown);

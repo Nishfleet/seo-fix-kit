@@ -1,5 +1,4 @@
 TS2322: Type 'string[]' is not assignable to type 'never[]'.
-TS2345: Argument of type '{ reportId: any; }' is not assignable to parameter of type 'null | undefined'.
 TS7006: Parameter 'block' implicitly has an 'any' type.
 TS7006: Parameter 'code' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

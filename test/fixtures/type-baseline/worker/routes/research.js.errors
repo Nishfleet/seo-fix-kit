@@ -1,9 +1,11 @@
-TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
 TS2322: Type 'any[]' is not assignable to type 'never[]'.
 TS2322: Type 'any[]' is not assignable to type 'never[]'.
 TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
 TS2339: Property 'libraries' does not exist on type '{ domain: string; links: { meta: string; google: string; }; serpCopy: any[]; transparency: null; transparen
 TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
 TS2741: Property 'seed' is missing in type '{ mode: any; target: string; market: any; }' but required in type '{ market: any; mode: any; seed: any; target: any;
 TS2741: Property 'seed' is missing in type '{ mode: any; target: string; market: any; }' but required in type '{ market: any; mode: any; seed: any; target: any;
 TS2741: Property 'target' is missing in type '{ mode: any; seed: string; market: any; }' but required in type '{ market: any; mode: any; seed: any; target: any;

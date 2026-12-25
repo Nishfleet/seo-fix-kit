@@ -1,12 +1,3 @@
-TS2339: Property 'data' does not exist on type '{ data: { name: string; archived?: boolean | null | undefined; language?: string | null | undefined; timeZone?: 
-TS2339: Property 'data' does not exist on type '{ data: { name: string; archived?: boolean | null | undefined; language?: string | null | undefined; timeZone?: 
-TS2339: Property 'data' does not exist on type '{ data: { name: string; archived?: boolean | null | undefined; language?: string | null | undefined; timeZone?: 
-TS2339: Property 'data' does not exist on type '{ data: { note: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { note: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { name: string; archived?: boolean | null | undefined; language?: string | null | undefined; timeZone?:
-TS2339: Property 'error' does not exist on type '{ data: { name: string; archived?: boolean | null | undefined; language?: string | null | undefined; timeZone?:
-TS2339: Property 'error' does not exist on type '{ data: { note: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { note: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS7006: Parameter 'client' implicitly has an 'any' type.
 TS7006: Parameter 'client' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
