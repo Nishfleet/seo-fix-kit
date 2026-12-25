@@ -166,7 +166,7 @@ const SPEND_FEATURES = [
   [/-(?:labs|serp|serp-results|clickstream|content)$/, "Keyword and traffic research"],
   [/-content-score$/, "Content scores"],
   [/citation/, "Local citation checks"],
-  [/^anthropic-|^review-themes$|-ai-drafts$/, "AI drafts"],
+  [/^anthropic-|^gemini-video-facts$|^review-themes$|-ai-drafts$/, "AI drafts"],
   [/-social-leads$/, "Social lead searches"],
   [/^reserved$/, "Lookups still running"]
 ];

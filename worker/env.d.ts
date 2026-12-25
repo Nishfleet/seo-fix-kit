@@ -146,6 +146,9 @@ interface EnvSecrets {
   MSADS_TENANT?: string;
   KEYWORD_VOLUME_COUNTRY?: string;
   KEYWORD_PLANNER_ENABLED?: string;
+  /** "true" turns on facts from YouTube videos for outreach (needs AI_VISIBILITY_GEMINI_API_KEY with credit). */
+  VIDEO_FACTS_ENABLED?: string;
+  VIDEO_FACTS_GEMINI_MODEL?: string;
   GOOGLE_ADS_ENABLED?: string;
   MICROSOFT_ADS_CLIENT_ID?: string;
   MICROSOFT_ADS_CLIENT_SECRET?: string;
