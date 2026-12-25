@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { mergeRepairQueueWithCollaboration } from "../../lib/repair-board.js";
 import { queryKeys } from "../../lib/queries.js";
-import { loadReportCollaboration, loadRepairQueue, loadTeam } from "../../lib/requests.js";
+import { loadCmsFixes, loadReportCollaboration, loadRepairQueue, loadTeam } from "../../lib/requests.js";
 import { storageGet, storageSet } from "../../storage.js";
 
 /** @param {string} reportId */
@@ -35,12 +35,16 @@ export function useRepairBoard(reportId) {
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient
  * @param {string} reportId
- * @returns {Promise<unknown>} starts the Repair board's requests alongside the report's first render, so the board
+ * @returns {Promise<unknown>} starts the Repair board's requests, its CMS panel's included, alongside the report's first render, so the board
  *   isn't left loading until that render has finished; a board already in the cache is kept */
 export function warmRepairBoard(queryClient, reportId) {
-  return queryClient
-    .ensureQueryData({ queryKey: queryKeys.repairBoard(reportId), queryFn: () => fetchRepairBoard(reportId) })
-    .catch(() => {});
+  return Promise.all([
+    queryClient.ensureQueryData({
+      queryKey: queryKeys.repairBoard(reportId),
+      queryFn: () => fetchRepairBoard(reportId)
+    }),
+    queryClient.ensureQueryData({ queryKey: queryKeys.cmsFixes(reportId), queryFn: () => loadCmsFixes(reportId) })
+  ]).catch(() => {});
 }
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient
