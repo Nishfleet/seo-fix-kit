@@ -248,7 +248,8 @@ async function siteContacts(env, domainInput, { fetcher, privateAddressResolver,
       const page = await get(url);
       return page?.ok ? contactsFromHtml(page.html, page.url) : null;
     });
-    const all = [first, ...more.filter(Boolean)];
+    const all = [first, .../** @type {(typeof first)[]} */ (more.filter(Boolean))];
+    /** @param {"emails" | "pages" | "socials"} key @param {number} limit */
     const unique = (key, limit) => [...new Set(all.flatMap((row) => row[key]))].slice(0, limit);
     return {
       domain,

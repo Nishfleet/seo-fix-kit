@@ -18,7 +18,7 @@ const MAX_SITEMAP_BYTES = 20_000_000;
 /** @typedef {{ loc: string, lastmod: string, images: number, videos: number, news: NewsEntry | null, alternates: SitemapAlternate[] }} SitemapUrl */
 /** @typedef {{ type: string, urls: SitemapUrl[], sitemaps: { loc: string, lastmod: string }[], error: string }} ParsedSitemap */
 /** @typedef {{ source: string, parent?: string, ignoredVia?: string }} SitemapOrigin */
-/** @typedef {{ url: string, ok?: boolean, status?: number, source: string, parent?: string, contentType?: string, html?: boolean, challenged?: boolean, nestedIndex?: boolean, ignoredVia?: string, type: string, urlCount: number, oversized: boolean, partial?: boolean, childSitemapCount: number, newsCount?: number, error: string, ignoredUrlCount?: number }} SitemapEntry */
+/** @typedef {{ url: string, ok?: boolean, status?: number | null, source: string, parent?: string, contentType?: string, html?: boolean, challenged?: boolean, nestedIndex?: boolean, ignoredVia?: string, type: string, urlCount: number, oversized: boolean, partial?: boolean, childSitemapCount: number, newsCount?: number, error: string, ignoredUrlCount?: number }} SitemapEntry */
 /** @typedef {{ url: string, lastmod: string, news?: NewsEntry, alternates?: SitemapAlternate[] }} InventoryUrl */
 /** @typedef {{ url?: string, ok?: boolean } | null} SitemapCheck */
 /** @typedef {{ allowPrivate?: boolean, privateAddressResolver?: PrivateDnsGuard | null }} FetchAccess */

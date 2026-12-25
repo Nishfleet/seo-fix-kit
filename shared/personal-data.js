@@ -1,3 +1,7 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {ReturnType<typeof findPersonalData>} PersonalData */
+/** @typedef {{ url: string, dataFile?: boolean, facts?: PersonalData | null }} DocumentFacts */
+
 export const LIST_THRESHOLD = 10;
 export const DATA_FILE_PATTERN = /\.(csv|tsv|xlsx|xls)$/i;
 export const MAX_DOCUMENT_PROBES = 6;
@@ -7,6 +11,7 @@ const EMAIL = /\b[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,24}\
 const PHONE = /(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,4}[\s.-]\d{2,4}[\s.-]?\d{2,4}(?:[\s.-]\d{2,4})?/g;
 const ASSET_EMAIL = /\.(png|jpe?g|gif|webp|svg|avif|css|js)$/i;
 
+/** @param {string} digits */
 function luhn(digits) {
   let sum = 0;
   for (let i = 0; i < digits.length; i += 1) {
@@ -40,6 +45,7 @@ const VERHOEFF_P = [
   [7, 0, 4, 6, 9, 1, 3, 2, 5, 8]
 ];
 
+/** @param {string} digits */
 function verhoeff(digits) {
   let check = 0;
   [...digits].reverse().forEach((digit, index) => {
@@ -48,8 +54,10 @@ function verhoeff(digits) {
   return check === 0;
 }
 
+/** @param {string} digits */
 function cpfValid(digits) {
   if (/^(\d)\1{10}$/.test(digits)) return false;
+  /** @param {number} length */
   const check = (length) => {
     let sum = 0;
     for (let i = 0; i < length; i += 1) sum += Number(digits[i]) * (length + 1 - i);
@@ -59,14 +67,17 @@ function cpfValid(digits) {
   return check(9) && check(10);
 }
 
+/** @param {string} value */
 function dniValid(value) {
   const letters = "TRWAGMYFPDXBNJZSQVHLCKE";
   const body = value.slice(0, -1).replace(/^X/, "0").replace(/^Y/, "1").replace(/^Z/, "2");
   return letters[Number(body) % 23] === value.slice(-1);
 }
 
+/** @param {string} text @param {number} index @param {RegExp} pattern @param {number} [span] */
 const near = (text, index, pattern, span = 80) => pattern.test(text.slice(Math.max(0, index - span), index + span));
 
+/** @type {{ kind: string, label: string, pattern: RegExp, context?: RegExp, valid?: (value: string) => boolean }[]} */
 export const ID_RULES = [
   {
     kind: "us-ssn",
@@ -113,6 +124,7 @@ export const ID_RULES = [
   }
 ];
 
+/** @param {unknown} [email] */
 export function redactEmail(email = "") {
   const [user, domain = ""] = String(email).split("@");
   const parts = domain.split(".");
@@ -120,6 +132,7 @@ export function redactEmail(email = "") {
   return `${user.slice(0, 1)}•••@${(parts[0] || "").slice(0, 1)}•••.${tld}`;
 }
 
+/** @param {unknown} [value] */
 export function redactNumber(value = "") {
   const text = String(value);
   let keep = 2;
@@ -137,7 +150,9 @@ export function redactNumber(value = "") {
     .join("");
 }
 
+/** @param {string} text */
 function phoneCandidates(text) {
+  /** @type {Set<string>} */
   const found = new Set();
   for (const match of text.matchAll(PHONE)) {
     const raw = match[0].trim();
@@ -152,8 +167,10 @@ function phoneCandidates(text) {
   return found;
 }
 
+/** @param {unknown} [text] @param {{ links?: unknown[] }} [options] */
 export function findPersonalData(text = "", { links = [] } = {}) {
   const body = String(text || "").slice(0, 3_000_000);
+  /** @type {Set<string>} */
   const emails = new Set();
   for (const match of body.matchAll(EMAIL)) {
     const email = match[0].toLowerCase();
@@ -170,8 +187,10 @@ export function findPersonalData(text = "", { links = [] } = {}) {
       if (digits.length >= 9 && digits.length <= 15) phones.add(digits);
     }
   }
+  /** @type {{ kind: string, label: string, count: number, samples: string[] }[]} */
   const ids = [];
   for (const rule of ID_RULES) {
+    /** @type {Set<string>} */
     const values = new Set();
     for (const match of body.matchAll(rule.pattern)) {
       if (rule.context && !near(body, match.index, rule.context)) continue;
@@ -195,19 +214,23 @@ export function findPersonalData(text = "", { links = [] } = {}) {
   };
 }
 
+/** @param {PersonalData | null | undefined} facts @param {number} [threshold] */
 export function hasPersonalData(facts, threshold = LIST_THRESHOLD) {
   return Boolean(facts && (facts.emails >= threshold || facts.phones >= threshold || facts.ids?.length));
 }
 
+/** @param {Uint8Array<ArrayBuffer>} bytes */
 const latin1 = (bytes) => {
   let text = "";
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return text;
 };
 
+/** @param {Uint8Array<ArrayBuffer>} bytes @param {"deflate" | "deflate-raw"} format */
 async function inflate(bytes, format) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
   const reader = stream.getReader();
+  /** @type {Uint8Array[]} */
   const chunks = [];
   let size = 0;
   try {
@@ -231,7 +254,9 @@ async function inflate(bytes, format) {
   return out;
 }
 
+/** @param {string} content */
 function pdfStrings(content) {
+  /** @type {string[]} */
   const parts = [];
   for (const match of content.matchAll(/\[((?:\\.|[^\]\\])*)\]\s*TJ|\(((?:\\.|[^\\)])*)\)\s*(?:Tj|'|")/g)) {
     const chunk =
@@ -241,6 +266,7 @@ function pdfStrings(content) {
   return parts.join(" ");
 }
 
+/** @param {Uint8Array<ArrayBuffer>} bytes */
 export async function pdfText(bytes) {
   const raw = latin1(bytes);
   const texts = [pdfStrings(raw)];
@@ -259,6 +285,7 @@ export async function pdfText(bytes) {
   return texts.join(" ");
 }
 
+/** @param {Uint8Array<ArrayBuffer>} bytes */
 export async function xlsxText(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
@@ -272,6 +299,7 @@ export async function xlsxText(bytes) {
   const entries = view.getUint16(end + 10, true);
   let offset = view.getUint32(end + 16, true);
   const decoder = new TextDecoder();
+  /** @type {string[]} */
   const texts = [];
   for (let n = 0; n < entries && offset + 46 <= bytes.length; n += 1) {
     if (view.getUint32(offset, true) !== 0x02014b50) break;
@@ -293,6 +321,7 @@ export async function xlsxText(bytes) {
   return texts.join(" ");
 }
 
+/** @param {string} url @param {Uint8Array<ArrayBuffer>} bytes */
 export async function documentText(url, bytes) {
   const path = (() => {
     try {
@@ -310,7 +339,9 @@ export async function documentText(url, bytes) {
   return new TextDecoder().decode(bytes);
 }
 
+/** @param {AuditPage[]} [pages] */
 export function dataFileTargets(pages = []) {
+  /** @type {Set<string>} */
   const urls = new Set();
   for (const page of pages)
     for (const link of page.static?.internalLinks || []) {
@@ -324,16 +355,19 @@ export function dataFileTargets(pages = []) {
   return [...urls];
 }
 
+/** @param {string | undefined} url */
 const pathOf = (url) => {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(String(url));
     return parsed.pathname + parsed.search;
   } catch {
     return url;
   }
 };
 
+/** @param {PersonalData} facts @param {number} [threshold] */
 function describe(facts, threshold = LIST_THRESHOLD) {
+  /** @type {string[]} */
   const parts = [];
   if (facts.emails >= threshold) parts.push(`${facts.emails} email addresses (e.g. ${facts.emailSamples.join(", ")})`);
   if (facts.phones >= threshold) parts.push(`${facts.phones} phone numbers (e.g. ${facts.phoneSamples.join(", ")})`);
@@ -341,6 +375,7 @@ function describe(facts, threshold = LIST_THRESHOLD) {
   return parts.join(", ");
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "issue",
   severity,
@@ -353,14 +388,16 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+/** @param {{ pages?: AuditPage[], documents?: DocumentFacts[] }} [input] */
 export function personalDataFindings({ pages = [], documents = [] } = {}) {
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
-  const withIds = [
+  const withIds = /** @type {{ url: string | undefined, facts: PersonalData }[]} */ ([
     ...pages
       .filter((page) => page.personalData?.ids?.length)
       .map((page) => ({ url: page.finalUrl || page.url, facts: page.personalData })),
     ...documents.filter((doc) => doc.facts?.ids?.length)
-  ];
+  ]);
   if (withIds.length) {
     findings.push(
       finding(
@@ -379,9 +416,11 @@ export function personalDataFindings({ pages = [], documents = [] } = {}) {
       )
     );
   }
-  const lists = pages.filter(
-    (page) =>
-      page.personalData && (page.personalData.emails >= LIST_THRESHOLD || page.personalData.phones >= LIST_THRESHOLD)
+  const lists = /** @type {(AuditPage & { personalData: PersonalData })[]} */ (
+    pages.filter(
+      (page) =>
+        page.personalData && (page.personalData.emails >= LIST_THRESHOLD || page.personalData.phones >= LIST_THRESHOLD)
+    )
   );
   if (lists.length) {
     findings.push(
@@ -398,7 +437,9 @@ export function personalDataFindings({ pages = [], documents = [] } = {}) {
       )
     );
   }
-  const files = documents.filter((doc) => doc.dataFile && hasPersonalData(doc.facts, 3));
+  const files = /** @type {(DocumentFacts & { facts: PersonalData })[]} */ (
+    documents.filter((doc) => doc.dataFile && hasPersonalData(doc.facts, 3))
+  );
   if (files.length) {
     findings.push(
       finding(
@@ -417,8 +458,11 @@ export function personalDataFindings({ pages = [], documents = [] } = {}) {
       )
     );
   }
-  const pdfs = documents.filter(
-    (doc) => !doc.dataFile && (doc.facts?.emails >= LIST_THRESHOLD || doc.facts?.phones >= LIST_THRESHOLD)
+  const pdfs = /** @type {(DocumentFacts & { facts: PersonalData })[]} */ (
+    documents.filter(
+      (doc) =>
+        !doc.dataFile && (Number(doc.facts?.emails) >= LIST_THRESHOLD || Number(doc.facts?.phones) >= LIST_THRESHOLD)
+    )
   );
   if (pdfs.length) {
     findings.push(

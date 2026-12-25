@@ -1,3 +1,11 @@
+/** @typedef {{ year?: number, month?: number, day?: number }} ApiDate */
+/** @typedef {{ dailyMetric?: string, timeSeries?: { datedValues?: { date?: ApiDate, value?: string | number }[] } }} MetricSeries */
+/** @typedef {{ multiDailyMetricTimeSeries?: { dailyMetricTimeSeries?: MetricSeries[] }[] }} MetricsReply */
+/** @typedef {{ searchKeywordsCounts?: { searchKeyword?: string, insightsValue?: { value?: string | number, threshold?: string | number } }[] }} KeywordsReply */
+/** @typedef {ReturnType<typeof performanceRanges>} PerformanceRanges */
+/** @typedef {NonNullable<ReturnType<typeof summarizePerformance>>} PerformanceSummary */
+
+/** @type {Readonly<Record<string, string>>} */
 export const PERFORMANCE_METRICS = Object.freeze({
   BUSINESS_IMPRESSIONS_DESKTOP_MAPS: "views",
   BUSINESS_IMPRESSIONS_DESKTOP_SEARCH: "views",
@@ -18,12 +26,14 @@ const ACTIONS = ["calls", "websiteClicks", "directions", "messages", "bookings"]
 const FIELDS = ["views", ...ACTIONS];
 
 const blank = () => Object.fromEntries(FIELDS.map((field) => [field, 0]));
+/** @param {Date} date */
 const ymd = (date) => ({
   year: date.getUTCFullYear(),
   month: date.getUTCMonth() + 1,
   day: date.getUTCDate()
 });
 
+/** @param {number} [now] */
 export function performanceRanges(now = Date.now()) {
   const end = new Date(now - 3 * DAY_MS);
   const start = new Date(end.getTime() - (2 * PERFORMANCE_WINDOW_DAYS - 1) * DAY_MS);
@@ -39,13 +49,14 @@ export function performanceRanges(now = Date.now()) {
   };
 }
 
+/** @param {{ start: ApiDate, end: ApiDate, yearStart?: ApiDate }} ranges */
 export function performanceQuery({ start, end, yearStart }) {
   const params = new URLSearchParams();
   for (const metric of Object.keys(PERFORMANCE_METRICS)) params.append("dailyMetrics", metric);
-  for (const [prefix, date] of [
+  for (const [prefix, date] of /** @type {[string, ApiDate][]} */ ([
     ["dailyRange.startDate", yearStart || start],
     ["dailyRange.endDate", end]
-  ]) {
+  ])) {
     params.set(`${prefix}.year`, String(date.year));
     params.set(`${prefix}.month`, String(date.month));
     params.set(`${prefix}.day`, String(date.day));
@@ -53,6 +64,7 @@ export function performanceQuery({ start, end, yearStart }) {
   return params.toString();
 }
 
+/** @param {{ monthStart: ApiDate, monthEnd: ApiDate }} ranges */
 export function keywordQuery({ monthStart, monthEnd }) {
   const params = new URLSearchParams({ pageSize: "100" });
   params.set("monthlyRange.startMonth.year", String(monthStart.year));
@@ -62,9 +74,12 @@ export function keywordQuery({ monthStart, monthEnd }) {
   return params.toString();
 }
 
+/** @param {{ count: number | null, below: number | null }} row */
 const termWeight = (row) => row.count ?? (row.below ? row.below - 1 : 0);
+/** @param {number} now @param {number} before */
 const pct = (now, before) => (before ? Math.round(((now - before) / before) * 100) : null);
 
+/** @param {MetricsReply | null | undefined} series @param {KeywordsReply | null | undefined} keywords @param {PerformanceRanges} ranges */
 export function summarizePerformance(series, keywords, ranges) {
   const rows = (series?.multiDailyMetricTimeSeries || []).flatMap((item) => item.dailyMetricTimeSeries || []);
   if (!rows.length && !keywords?.searchKeywordsCounts?.length) return null;
@@ -72,11 +87,12 @@ export function summarizePerformance(series, keywords, ranges) {
   const current = blank();
   const previous = blank();
   for (const row of rows) {
-    const field = PERFORMANCE_METRICS[row.dailyMetric];
+    const field = PERFORMANCE_METRICS[String(row.dailyMetric)];
     if (!field) continue;
     for (const point of row.timeSeries?.datedValues || []) {
+      /** @type {ApiDate} */
       const date = point.date || {};
-      const time = Date.UTC(date.year, (date.month || 1) - 1, date.day || 1);
+      const time = Date.UTC(Number(date.year), (date.month || 1) - 1, date.day || 1);
       const age = Math.round((endTime - time) / DAY_MS);
       const value = Number(point.value || 0);
       if (!Number.isFinite(value) || age < 0) continue;
@@ -85,6 +101,7 @@ export function summarizePerformance(series, keywords, ranges) {
     }
   }
   const yearOverYear = yearOverYearOf(rows, ranges);
+  /** @param {Record<string, number>} totals */
   const actions = (totals) => ACTIONS.reduce((sum, field) => sum + totals[field], 0);
   current.actions = actions(current);
   previous.actions = actions(previous);
@@ -110,14 +127,16 @@ export function summarizePerformance(series, keywords, ranges) {
 }
 
 const YEAR_FIELDS = ["calls", "websiteClicks", "directions"];
+/** @param {number} year @param {number} month */
 const monthKey = (year, month) => year * 12 + (month - 1);
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** @param {number} from @param {number} to */
 const monthSpan = (from, to) =>
   `${MONTH_NAMES[from % 12]}${Math.floor(from / 12) === Math.floor(to / 12) ? "" : ` ${Math.floor(from / 12)}`}–${MONTH_NAMES[to % 12]} ${Math.floor(to / 12)}`;
 
-/** @param {any[]} rows the daily metric series
- * @param {any} ranges performanceRanges output
- * @returns {any} calls, website clicks and directions for the last three full months against the same months a year before */
+/** @param {MetricSeries[]} rows the daily metric series
+ * @param {PerformanceRanges | null | undefined} ranges performanceRanges output
+ * @description Calls, website clicks and directions for the last three full months against the same months a year before. */
 function yearOverYearOf(rows, ranges) {
   if (!ranges?.monthStart || !ranges?.monthEnd) return null;
   const from = monthKey(ranges.monthStart.year, ranges.monthStart.month);
@@ -126,10 +145,10 @@ function yearOverYearOf(rows, ranges) {
   const prior = Object.fromEntries(YEAR_FIELDS.map((field) => [field, 0]));
   let priorDays = 0;
   for (const row of rows) {
-    const field = PERFORMANCE_METRICS[row.dailyMetric];
+    const field = PERFORMANCE_METRICS[String(row.dailyMetric)];
     if (!YEAR_FIELDS.includes(field)) continue;
     for (const point of row.timeSeries?.datedValues || []) {
-      const key = monthKey(point.date?.year, point.date?.month);
+      const key = monthKey(Number(point.date?.year), Number(point.date?.month));
       const value = Number(point.value || 0);
       if (!Number.isFinite(value)) continue;
       if (key >= from && key <= to) recent[field] += value;
@@ -155,11 +174,13 @@ function yearOverYearOf(rows, ranges) {
   };
 }
 
+/** @param {PerformanceSummary | null | undefined} performance @param {string} [name] */
 export function performanceFindings(performance, name = "Your listing") {
   if (!performance || performance.metricsMissing) return [];
   const { current, previous } = performance;
   if (previous.actions < DROP_MIN_ACTIONS || current.actions > previous.actions * (1 - DROP_SHARE)) return [];
   const drops = ACTIONS.filter((field) => previous[field] >= 5 && current[field] < previous[field] * (1 - DROP_SHARE));
+  /** @type {Record<string, string>} */
   const label = {
     calls: "calls",
     websiteClicks: "website clicks",
@@ -171,7 +192,7 @@ export function performanceFindings(performance, name = "Your listing") {
     {
       type: "issue",
       severity: "warning",
-      title: `Calls, clicks and directions from your Google profile fell ${Math.abs(pct(current.actions, previous.actions))}%`,
+      title: `Calls, clicks and directions from your Google profile fell ${Math.abs(Number(pct(current.actions, previous.actions)))}%`,
       why: "These are the customers your Business Profile sends you. A fall this size usually follows a ranking drop in Maps, a profile edit, a suspension warning, or a competitor taking your spot.",
       evidence: `${name}, last ${performance.days} days to ${performance.through}: ${current.actions} actions against ${previous.actions} in the ${performance.days} days before. ${drops
         .map((field) => `${label[field]} ${previous[field]} → ${current[field]}`)
@@ -185,9 +206,10 @@ export function performanceFindings(performance, name = "Your listing") {
   ];
 }
 
+/** @param {Partial<PerformanceSummary> | null | undefined} performance */
 export function performanceSnapshot(performance) {
   if (!performance || performance.metricsMissing || !performance.current) return null;
-  const totals = Object.fromEntries(FIELDS.map((field) => [field, Number(performance.current[field]) || 0]));
+  const totals = Object.fromEntries(FIELDS.map((field) => [field, Number(performance.current?.[field]) || 0]));
   return {
     through: String(performance.through || ""),
     days: Number(performance.days) || PERFORMANCE_WINDOW_DAYS,
@@ -195,9 +217,11 @@ export function performanceSnapshot(performance) {
   };
 }
 
+/** @param {{ site?: string, checkedAt?: string, profile?: { performance?: { through?: string, days?: unknown, views?: unknown, calls?: unknown, websiteClicks?: unknown, directions?: unknown, messages?: unknown, bookings?: unknown } | null } | null }} [input] */
 export function profilePerformanceRow({ site = "", checkedAt = "", profile = null } = {}) {
   const stored = profile?.performance;
   if (!stored || typeof stored !== "object") return null;
+  /** @param {unknown} value */
   const count = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0);
   return {
     checked_at: String(checkedAt),

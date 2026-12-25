@@ -40,6 +40,26 @@ export async function ignoreRulesFor(env, ownerEmail, targetHost) {
   }
 }
 
+/** @param {{ pattern?: string, pageUrl?: string }} rule
+ * @returns {{ pattern: string, pageUrl: string }} the rule's pattern and page as they are stored */
+export const savedRuleKey = (rule) => ({
+  pattern: cleanText(rule.pattern, 300),
+  pageUrl: String(rule.pageUrl || "").slice(0, 2000)
+});
+
+/** @param {{ WAITLIST_DB: D1Database }} env
+ * @param {{ ownerEmail: string, targetHost: string, rule: { pattern?: string, pageUrl?: string } }} target
+ * @returns {Promise<boolean>} whether the owner already ignores this rule's problem on its page */
+export async function hasIgnoreRule(env, { ownerEmail, targetHost, rule }) {
+  const key = savedRuleKey(rule);
+  const found = await env.WAITLIST_DB.prepare(
+    `SELECT 1 FROM ignored_issues WHERE owner_email = ? AND target_host = ? AND pattern = ? AND page_url = ? LIMIT 1`
+  )
+    .bind(normalizeEmail(ownerEmail), String(targetHost).toLowerCase(), key.pattern, key.pageUrl)
+    .first();
+  return Boolean(found);
+}
+
 export async function saveIgnoreRule(env, { ownerEmail, targetHost, rule, byEmail }) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO ignored_issues (owner_email, target_host, pattern, page_url, note, created_by_email, created_at, rule_id)
@@ -49,8 +69,8 @@ export async function saveIgnoreRule(env, { ownerEmail, targetHost, rule, byEmai
     .bind(
       normalizeEmail(ownerEmail),
       String(targetHost).toLowerCase(),
-      cleanText(rule.pattern, 300),
-      String(rule.pageUrl || "").slice(0, 2000),
+      savedRuleKey(rule).pattern,
+      savedRuleKey(rule).pageUrl,
       cleanText(rule.note || "", 300),
       normalizeEmail(byEmail || "") || null,
       new Date().toISOString(),

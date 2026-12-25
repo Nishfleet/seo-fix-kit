@@ -401,3 +401,14 @@ test("a malformed address gives a browser the branded page and a JSON caller a c
     });
   }
 });
+
+test("with maintenance on, an embedded badge still draws and an embedded widget says it is back shortly", async () => {
+  const env = { MAINTENANCE_MODE: "true", WAITLIST_DB: createTestD1() };
+  const badge = await call("/badge/abc123.svg", { env, accept: "image/svg+xml" });
+  assert.match(badge.headers.get("content-type"), /image\/svg\+xml/);
+  assert.match(await badge.text(), /<svg/);
+  const widget = await call("/embed/widget-1", { env });
+  assert.equal(widget.status, 503);
+  assert.equal(widget.headers.get("retry-after"), "600");
+  assert.match(await widget.text(), /Back shortly/);
+});

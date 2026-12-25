@@ -8,6 +8,10 @@ import { HELP_ARTICLES } from "../../shared/help-articles.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { FREE_TOOLS, defaultValues } from "../../shared/free-tools/catalog.js";
 import { renderOutput } from "../../shared/free-tools/render.js";
+import { CHECK_CATALOGUE, checkCatalogueSummary } from "../../shared/check-catalogue.js";
+import { SEO_MYTHS } from "../../shared/seo-myths.js";
+import { AGENT_SKILL_GROUPS, AGENT_SKILLS } from "../../shared/agent-skills.js";
+import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
 
 export const EXAMPLE_SITE = {
   host: "fernwaysupply.example",
@@ -513,5 +517,148 @@ export function heroArtFor(path) {
   if (path === "/accessibility") return accessibilityArt();
   if (path === "/pricing") return pricingArt();
   if (path === "/proof") return proofArt();
-  return "";
+  return referenceArtFor(path);
 }
+
+const fixedPattern = (pattern) => pattern.replace(/[BW]/g, "G");
+
+const loopArt = () => {
+  const counts = squareCounts(site.pages);
+  const fixed = squareCounts(fixedPattern(site.pages));
+  return figure({
+    kind: "loop",
+    label: `Example audit loop for ${site.host}: ${pageCount} pages loaded in a real browser, ${counts.bad} losing points and ${counts.warn} with warnings; ${plural(site.problems.length, "problem")} kept with evidence and a false alarm ruled out; the rerun after the fixes shows ${fixed.fixed} pages fixed and the score going from ${site.score} to ${after}`,
+    head: `<span>${site.host}</span><span>One square per page</span>`,
+    body: `<div class="art-loop-step"><p class="art-loop-label"><b>Audit</b><span>${pageCount} pages in a real browser</span></p>${crawlMap(site.pages)}<p class="art-legend"><span><i class="sq-bad"></i>${counts.bad} losing points</span><span><i class="sq-warn"></i>${counts.warn} warnings</span><span><i></i>${counts.fine} fine</span></p></div><p class="art-loop-kept">${plural(site.problems.length, "problem")} kept, each with evidence. 1 false alarm ruled out.</p><div class="art-loop-step art-loop-rerun"><p class="art-loop-label"><b>Rerun</b><span>after the fixes</span></p>${crawlMap(fixedPattern(site.pages))}<p class="art-legend"><span><i class="sq-fixed"></i>${fixed.fixed} fixed</span><span><i></i>${fixed.fine} fine</span></p></div><p class="art-foot"><span>Score after the rerun</span><strong>${site.score} → ${after}</strong></p>`,
+    note: MADE_UP
+  });
+};
+
+const MYTH_SWAPS = [
+  ["keyword-density", "Keyword density", "Title and H1 name different topics"],
+  ["text-to-html-ratio", "Text-to-HTML ratio", "Large HTML response"],
+  ["sitemap-priority", "Sitemap priority", "Sitemap can't be read"],
+  ["toxic-links", "Toxic link score", "Hidden links to spam sites, a sign the site was hacked"]
+];
+
+const SEVERITY_TONE = { critical: "bad", warning: "warn", notice: "notice" };
+
+export const mythSwaps = () =>
+  MYTH_SWAPS.map(([id, label, title]) => {
+    const myth = SEO_MYTHS.find((item) => item.id === id);
+    const check = CHECK_CATALOGUE.find((item) => item.title === title);
+    return myth && check && myth.checks.includes(title) ? { label, title, tone: SEVERITY_TONE[check.severity] } : null;
+  }).filter(Boolean);
+
+const mythsArt = () => {
+  const swaps = mythSwaps();
+  if (!swaps.length) return "";
+  return figure({
+    kind: "myths",
+    label: `${plural(swaps.length, "SEO myth")} the audit does not flag, each with the check it runs instead: ${swaps.map((swap) => `${swap.label}, instead ${swap.title}`).join("; ")}`,
+    head: "<span>Not flagged</span><span>Checked instead</span>",
+    body: `<ul class="art-swaps">${swaps
+      .map(
+        (swap) =>
+          `<li><s>${esc(swap.label)}</s><span><i class="art-sev sq-${swap.tone}"></i>${esc(swap.title)}</span></li>`
+      )
+      .join("")}</ul><p class="art-foot"><span>Checks in the audit</span><strong>${CHECK_CATALOGUE.length}</strong></p>`
+  });
+};
+
+const skillsArt = () =>
+  figure({
+    kind: "skills",
+    label: `${AGENT_SKILLS.length} agent skills in ${AGENT_SKILL_GROUPS.length} groups, one square per skill: ${AGENT_SKILL_GROUPS.map((group) => `${group.title} ${group.skills.length}`).join(", ")}`,
+    head: `<span>npx skills add seofixkit.com</span><span>One square per skill</span>`,
+    body: `<ul class="art-tally">${AGENT_SKILL_GROUPS.map(
+      (group) =>
+        `<li><span>${esc(group.title)}</span><span class="art-map">${"<i></i>".repeat(group.skills.length)}</span><b>${group.skills.length}</b></li>`
+    ).join(
+      ""
+    )}</ul><p class="art-foot"><span>Free and MIT licensed</span><strong>${plural(AGENT_SKILLS.length, "skill")}</strong></p>`
+  });
+
+const chatArt = () => {
+  const prompt = PROMPT_LIBRARY.find((item) => item.name === "audit_site");
+  const ask = prompt?.examples.find((example) => /summari[sz]e/.test(example)) || prompt?.examples[0];
+  if (!prompt || !ask) return "";
+  return figure({
+    kind: "chat",
+    label: `Example: asked “${ask}”, an assistant runs ${prompt.name} and answers that ${site.host} scored ${site.score}, with ${plural(site.problems.length, "problem")} worth ${site.score} → ${after}`,
+    head: `<span>AI assistant with SEO Fix Kit</span><span>${esc(prompt.name)}</span>`,
+    body: `<p class="art-ask">${esc(ask)}</p><p class="art-reply">${site.host} scored ${site.score}. Three problems are worth fixing, worst first:</p><ul class="art-answer">${site.problems
+      .map((problem) =>
+        problemRow({
+          tone: problem.tone,
+          name: problem.name,
+          meta: plural(problem.pages, "page"),
+          end: `+${problem.points} pts`
+        })
+      )
+      .join("")}</ul><p class="art-foot"><span>Fix all three</span><strong>${site.score} → ${after}</strong></p>`,
+    note: "Example answer with made-up numbers"
+  });
+};
+
+const barSvg = (parts, total) => {
+  let x = 0;
+  return `<svg class="art-bar" viewBox="0 0 ${total} 8" preserveAspectRatio="none">${parts
+    .map(([tone, value]) => {
+      const rect = `<rect class="bar-${tone}" x="${x}" y="0" width="${value}" height="8" />`;
+      x += value;
+      return rect;
+    })
+    .join("")}</svg>`;
+};
+
+export const catalogueAreas = (summary = checkCatalogueSummary(), shown = 4) => {
+  const areas = [...summary.areas].sort((one, two) => two.count - one.count);
+  const rest = areas.slice(shown);
+  return [
+    ...areas.slice(0, shown).map((area) => ({ label: area.title, count: area.count })),
+    ...(rest.length
+      ? [
+          {
+            label: plural(rest.length, "more area"),
+            count: rest.reduce((sum, area) => sum + area.count, 0),
+            rest: true
+          }
+        ]
+      : [])
+  ];
+};
+
+const catalogueArt = () => {
+  const summary = checkCatalogueSummary();
+  const rows = catalogueAreas(summary);
+  const top = Math.max(...rows.filter((row) => !row.rest).map((row) => row.count));
+  return figure({
+    kind: "catalogue",
+    label: `${summary.total} checks: ${summary.critical} critical, ${summary.warning} warnings and ${summary.notice} notices, across ${plural(summary.areas.length, "area")}. Largest: ${rows.map((row) => `${row.label} ${row.count}`).join(", ")}`,
+    head: `<span>${summary.total} checks</span><span>${plural(summary.areas.length, "area")}</span>`,
+    body: `${barSvg(
+      [
+        ["bad", summary.critical],
+        ["warn", summary.warning],
+        ["notice", summary.notice]
+      ],
+      summary.total
+    )}<p class="art-legend"><span><i class="sq-bad"></i>${summary.critical} critical</span><span><i class="sq-warn"></i>${summary.warning} warnings</span><span><i class="sq-notice"></i>${summary.notice} notices</span></p><ul class="art-areas">${rows
+      .map(
+        (row) =>
+          `<li><span>${esc(row.label)}</span>${row.rest ? "<i></i>" : `<svg class="art-bar" viewBox="0 0 ${top} 6" preserveAspectRatio="none"><rect x="0" y="0" width="${row.count}" height="6" /></svg>`}<b>${row.count}</b></li>`
+      )
+      .join("")}</ul>`
+  });
+};
+
+const REFERENCE_ART = {
+  "/methodology": loopArt,
+  "/seo-myths": mythsArt,
+  "/agent-skills": skillsArt,
+  "/ai-prompts": chatArt,
+  "/checks": catalogueArt
+};
+
+export const referenceArtFor = (path) => REFERENCE_ART[path]?.() || "";

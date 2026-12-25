@@ -1,3 +1,7 @@
+/** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {ReturnType<typeof carouselFacts>} CarouselFacts */
+
 const LIST = 4;
 const MIN_LINKED = 3;
 
@@ -13,48 +17,73 @@ const VERTICAL = {
 const EEA = new Set(
   "at be bg hr cy cz dk ee fi fr de gr hu ie it lv lt lu mt nl pl pt ro sk si es se is li no tr za".split(" ")
 );
+/** @type {Record<string, string>} */
 const CCTLD = { el: "gr", uk: "", eu: "eu" };
 
-const text = (value) =>
-  typeof value === "string"
+/** @param {unknown} value @returns {string} */
+const text = (value) => {
+  const node = /** @type {JsonNode} */ (value);
+  return typeof value === "string"
     ? value.trim()
     : value && typeof value === "object"
-      ? text(value.name || value.url || value["@id"])
+      ? text(node.name || node.url || node["@id"])
       : "";
-const imageOf = (value) =>
-  Array.isArray(value) ? imageOf(value[0]) : typeof value === "string" ? value : value?.url || value?.contentUrl || "";
+};
+/** @param {unknown} value @returns {unknown} */
+const imageOf = (value) => {
+  const node = /** @type {JsonNode | null | undefined} */ (value);
+  return Array.isArray(value)
+    ? imageOf(value[0])
+    : typeof value === "string"
+      ? value
+      : node?.url || node?.contentUrl || "";
+};
+/** @param {unknown} value @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
-const typesOf = (node) => asList(node?.["@type"]).map((type) => String(type).replace(/^https?:\/\/schema\.org\//i, ""));
+/** @param {unknown} node */
+const typesOf = (node) =>
+  asList(/** @type {JsonNode | null | undefined} */ (node)?.["@type"]).map((type) =>
+    String(type).replace(/^https?:\/\/schema\.org\//i, "")
+  );
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
+/** @param {string[]} items @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
+/** @param {string | undefined} value */
 const keyOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}`.toLowerCase();
   } catch {
     return String(value || "").toLowerCase();
   }
 };
 
+/** @param {import("./aeo-signals.js").SchemaNode[] | null} [nodes] */
 export function carouselFacts(nodes = []) {
+  /** @type {{ listItem: boolean, position: boolean, type: string, url: string, name: boolean, image: boolean }[][]} */
   const lists = [];
+  /** @type {Set<string>} */
   const entities = new Set();
   for (const { types, node } of nodes || []) {
     for (const type of types) if (ENTITY.test(type)) entities.add(type);
     if (!types.includes("itemlist") || lists.length >= 5) continue;
     const items = asList(node.itemListElement)
       .slice(0, 60)
-      .map((element) => {
-        const item = element?.item && typeof element.item === "object" ? element.item : element;
+      .map((value) => {
+        const element = /** @type {JsonNode | null | undefined} */ (value);
+        const item = /** @type {JsonNode | null | undefined} */ (
+          element?.item && typeof element.item === "object" ? element.item : element
+        );
         const itemTypes = typesOf(item);
         return {
           listItem: typesOf(element).some((type) => /^ListItem$/i.test(type)),
@@ -70,13 +99,17 @@ export function carouselFacts(nodes = []) {
   return { lists, entities: [...entities].slice(0, 10) };
 }
 
+/** @param {string} [value] */
 const regionOfLang = (value = "") => String(value).toLowerCase().split(/[-_]/)[1] || "";
 
+/** @param {AuditPage[]} [pages] */
 export function carouselRegion(pages = []) {
   const home = pages[0];
   if (!home) return "";
   try {
-    const tld = new URL(home.finalUrl || home.url).hostname.split(".").pop().toLowerCase();
+    const tld = /** @type {string} */ (
+      new URL(String(home.finalUrl || home.url)).hostname.split(".").pop()
+    ).toLowerCase();
     const mapped = tld in CCTLD ? CCTLD[tld] : tld;
     if (mapped === "eu" || EEA.has(mapped)) return mapped;
   } catch {
@@ -93,20 +126,25 @@ export function carouselRegion(pages = []) {
   return "";
 }
 
+/** @param {string} type */
 const verticalOf = (type) => Object.entries(VERTICAL).find(([, pattern]) => pattern.test(type))?.[0] || "";
 
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function carouselFindings({ pages = [] } = {}) {
   const region = carouselRegion(pages);
   if (!region) return [];
-  const html = pages.filter((page) => page.isHtml !== false && page.carouselFacts);
+  const html = /** @type {(AuditPage & { carouselFacts: CarouselFacts })[]} */ (
+    pages.filter((page) => page.isHtml !== false && page.carouselFacts)
+  );
   if (!html.length) return [];
   const host = (() => {
     try {
-      return new URL(html[0].finalUrl || html[0].url).hostname.replace(/^www\./, "");
+      return new URL(String(html[0].finalUrl || html[0].url)).hostname.replace(/^www\./, "");
     } catch {
       return "";
     }
   })();
+  /** @param {string} url */
   const sameHost = (url) => {
     try {
       return new URL(url).hostname.replace(/^www\./, "") === host;
@@ -115,11 +153,13 @@ export function carouselFindings({ pages = [] } = {}) {
     }
   };
 
+  /** @type {{ page: AuditPage, faults: string[] }[]} */
   const problems = [];
   for (const page of html) {
     for (const items of page.carouselFacts.lists) {
       const entityItems = items.filter((item) => ENTITY.test(item.type));
       if (!entityItems.length) continue;
+      /** @type {string[]} */
       const faults = [];
       const urls = entityItems.map((item) => item.url).filter(Boolean);
       if (urls.length < entityItems.length) faults.push("items without a url");
@@ -132,6 +172,7 @@ export function carouselFindings({ pages = [] } = {}) {
     }
   }
 
+  /** @type {Map<string, string>} */
   const detail = new Map();
   for (const page of html)
     for (const type of page.carouselFacts.entities) {
@@ -152,6 +193,7 @@ export function carouselFindings({ pages = [] } = {}) {
 
   if (!problems.length && !missing.length) return [];
   const verticals = [...new Set([...detail.values()])];
+  /** @type {string[]} */
   const evidence = [];
   if (problems.length)
     evidence.push(
