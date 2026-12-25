@@ -246,6 +246,7 @@ export const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   return publicProductPageHtml({
     origin,
     mainClass: newLook ? "nl-article" : "",
+    withContents: newLook,
     extraStyle: BLOG_CODE_STYLE,
     path: `/blog/${post.slug}`,
     headLinks: blogFeedLink(origin),

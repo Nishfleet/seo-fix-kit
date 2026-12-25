@@ -55,10 +55,12 @@ test.describe("preview pages the server sends in their final shape", () => {
     await expect(table.locator("thead th:visible").nth(1)).toContainText("Fix Pack");
   });
 
-  test("the tools index shows the page check form and rows of tools without the preview script", async ({ page }) => {
+  test("the tools index ends on the page check form and shows rows of tools without the preview script", async ({
+    page
+  }) => {
     await noPreviewScript(page, "/tools");
-    await expect(page.locator("main form.tools-check")).toHaveAttribute("action", "/check");
-    await expect(page.getByLabel("Free page check: see a page the way a browser does")).toBeVisible();
+    await expect(page.locator("main form[action$='/check']")).toHaveCount(1);
+    await expect(page.locator("main .site-cta form")).toHaveAttribute("action", /\/check$/);
     await expect(page.locator("main .list-filter")).toBeHidden();
     await expect(page.locator("main .tools-start, main .tool-grid, main a.card")).toHaveCount(0);
     const rows = page.locator("main .tools-category[data-filter-group] .row-list > li[data-filter-item]");

@@ -292,12 +292,6 @@ export function CrawlDemo() {
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const [allRows, setAllRows] = useState(false);
-  const fixCode = useRef(null);
-
-  const edge = () => {
-    const pre = fixCode.current;
-    if (pre) pre.toggleAttribute("data-more", pre.scrollWidth - pre.scrollLeft - pre.clientWidth > 4);
-  };
 
   const paint = (amount) => {
     progress.current = amount;
@@ -318,11 +312,8 @@ export function CrawlDemo() {
     const node = root.current;
     colours.current = readColours(node);
     paint(1);
-    if (fixCode.current) fixCode.current.tabIndex = 0;
-    edge();
     const observer = new ResizeObserver(() => {
       paint(progress.current);
-      edge();
     });
     observer.observe(node);
     return () => observer.disconnect();
@@ -449,7 +440,7 @@ export function CrawlDemo() {
             Add the price to the product schema
             <span className="crawl-demo-badge">{shown === "open" ? "Fix ready" : "Shipped"}</span>
           </p>
-          <pre aria-label="Fix code" onScroll={edge} ref={fixCode} role="region">
+          <pre aria-label="Fix code" role="region">
             <code>
               <span className="crawl-demo-file">sections/main-product.liquid</span>
               {"\n"}

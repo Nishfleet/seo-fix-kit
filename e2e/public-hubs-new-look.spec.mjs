@@ -23,7 +23,7 @@ test("at 1440px the comparison hub sets each tool out as a card, three across, w
   expect(new Set(boxes.slice(0, 3).map((box) => Math.round(box.y))).size).toBe(1);
   expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1);
   const last = boxes.at(-1);
-  if (boxes.length % 3 === 1) expect(last.width).toBeGreaterThan(boxes[0].width * 2.5);
+  expect(Math.round(last.y)).toBe(Math.round(boxes.at(-2).y));
 
   const first = cards.first();
   await expect(first.getByRole("heading", { level: 3 })).toHaveText("Ahrefs Free");

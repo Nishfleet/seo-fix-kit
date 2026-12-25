@@ -78,9 +78,9 @@ const codeBlocks = (page) =>
       }))
   );
 
-for (const [width, path, overflowing] of [
+for (const [width, path, overflowing, fold] of [
   [1440, "/docs/api#createAudit", "#createAudit pre.api-code"],
-  [390, "/docs/api", "#start pre.api-code"]
+  [390, "/docs/api#createAudit", "#createAudit pre.api-code", "#createAudit .api-examples > summary"]
 ]) {
   test(`at ${width}px a code line wider than its block shows a scroll shadow and scrolls from the keyboard`, async ({
     browser,
@@ -88,6 +88,7 @@ for (const [width, path, overflowing] of [
   }, testInfo) => {
     oneProject(testInfo);
     const { context, page } = await open(browser, baseURL, path, width);
+    if (fold) await page.locator(fold).click();
     const block = page.locator(overflowing).first();
     await block.scrollIntoViewIfNeeded();
     const blocks = await codeBlocks(page);

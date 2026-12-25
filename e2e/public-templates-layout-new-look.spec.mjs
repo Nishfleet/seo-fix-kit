@@ -211,12 +211,11 @@ for (const motion of ["reduce", "no-preference"]) {
     expect(await rows.evaluateAll((nodes) => nodes.filter((node) => node.checkVisibility()).length)).toBe(3);
     await expect(demo.locator(".crawl-demo-legend")).toBeVisible();
     await expect(demo.locator(".crawl-demo-fix")).toBeVisible();
-    const lines = await demo
-      .locator(".crawl-demo-fix ins")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => new Set([...node.getClientRects()].map((rect) => Math.round(rect.top))).size)
-      );
-    expect(lines).toEqual([1, 1]);
+    const code = await demo.locator(".crawl-demo-fix pre").evaluate((node) => ({
+      cut: node.scrollWidth > node.clientWidth,
+      signs: [...node.querySelectorAll("ins")].map((line) => line.textContent.trim().charAt(0))
+    }));
+    expect(code).toEqual({ cut: false, signs: ["+", "+"] });
     const card = await demo.locator(".crawl-demo-card").boundingBox();
     expect(card.height).toBeLessThan(640);
     const more = page.getByRole("button", { name: "See all sections of the crawl map" });
