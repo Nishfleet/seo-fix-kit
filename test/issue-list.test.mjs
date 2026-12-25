@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ISSUE_CATEGORIES,
+  ISSUE_GROUPS,
   ISSUE_SORTS,
   affectedUrls,
   issueCategory,
+  issueInArea,
   issuesCsv,
   visibleIssueList
 } from "../shared/issue-list.js";
@@ -78,4 +80,40 @@ test("issues CSV has one row per issue and never starts a cell with a formula", 
   const rows = csv.trim().split("\r\n");
   assert.equal(rows.length, issues.length + 1);
   for (const row of rows) assert.doesNotMatch(row, /(^|,)"?[=+@]/);
+});
+
+test("the Lens-ready group gathers image problems from every area, and each keeps its own area", () => {
+  assert.deepEqual(
+    ISSUE_GROUPS.map((group) => group.key),
+    ["lens"]
+  );
+  const lens = [
+    "Images missing alt attributes on /shop",
+    "Image alt text is too long",
+    "Image file names and alt text say nothing",
+    "Images are not in an image sitemap",
+    "Key images load only as CSS backgrounds",
+    "Lazy-loaded images have no real src",
+    "noimageindex keeps this page's images out of Google Images",
+    "Broken images",
+    "Licensable image markup is incomplete",
+    "Image rights metadata is stripped from the files",
+    "Product images are smaller than Google Shopping's new 500 x 500 minimum"
+  ].map((title) => ({ title, severity: "warning" }));
+  const other = [
+    "Images are much larger than they display",
+    "Images below the fold load straight away",
+    "Title is missing"
+  ].map((title) => ({ title, severity: "warning" }));
+  for (const issue of lens) assert.equal(issueInArea(issue, "lens"), true, issue.title);
+  for (const issue of other) assert.equal(issueInArea(issue, "lens"), false, issue.title);
+  const areas = new Set(lens.map((issue) => issueCategory(issue)));
+  assert.ok(areas.size > 1, "they come from more than one area");
+  assert.ok(!areas.has("lens"), "lens is a group, never an area");
+  const shown = visibleIssueList([...lens, ...other], { category: "lens" });
+  assert.deepEqual(
+    shown.map((issue) => issue.title),
+    lens.map((issue) => issue.title)
+  );
+  assert.equal(issueInArea(lens[1], issueCategory(lens[1])), true, "the area filter still finds it");
 });

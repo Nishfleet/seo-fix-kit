@@ -15,9 +15,11 @@ import { fixFirst, issueArea, openFindings, problemGroups } from "../../../share
 import { reportExportFilename } from "../../../shared/table-csv.js";
 import {
   ISSUE_CATEGORIES,
+  ISSUE_GROUPS,
   ISSUE_SORTS,
   affectedUrls,
   issueCategory,
+  issueInArea,
   issueRows,
   visibleIssueList
 } from "../../../shared/issue-list.js";
@@ -189,10 +191,16 @@ export function ReportView({
   const issueCategories = useMemo(() => {
     const counts = new Map();
     for (const issue of issues) counts.set(issueCategory(issue), (counts.get(issueCategory(issue)) || 0) + 1);
-    return ISSUE_CATEGORIES.filter((item) => counts.has(item.key)).map((item) => ({
+    const areas = ISSUE_CATEGORIES.filter((item) => counts.has(item.key)).map((item) => ({
       ...item,
       count: counts.get(item.key)
     }));
+    const groups = ISSUE_GROUPS.map(({ key, label }) => ({
+      key,
+      label,
+      count: issues.filter((issue) => issueInArea(issue, key)).length
+    })).filter((group) => group.count);
+    return [...areas, ...groups];
   }, [issues]);
   const visibleIssues = useMemo(
     () =>
@@ -638,7 +646,7 @@ export function ReportView({
   }));
   const problemCategories = issueCategories.map((item) => ({
     ...item,
-    count: problemGroups(issues.filter((issue) => issueCategory(issue) === item.key)).length
+    count: problemGroups(issues.filter((issue) => issueInArea(issue, item.key))).length
   }));
   const clearProblemFilters = () => {
     setSection(null);
