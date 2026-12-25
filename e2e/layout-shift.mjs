@@ -52,21 +52,39 @@ export const shiftSinceStart = (page, { outside = "" } = {}) =>
     outside
   );
 
-/** @description Waits for every finite, running, time-driven animation on the page to finish. Scroll-driven and paused animations never finish on their own, so they are left out. @param {import("@playwright/test").Page} page */
-export const settle = (page) =>
-  page.evaluate(() =>
+/** @description Waits for every running, time-driven animation on the page to reach its own end. Each wait is capped at
+ * the animation's remaining time (at most four seconds) plus one, so an animation the browser stops ticking (a starved renderer, a scroll
+ * or paused timeline) can't hang the test; any that overrun are logged by name and target so the cause is visible.
+ * @param {import("@playwright/test").Page} page */
+export const settle = async (page) => {
+  const overran = await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter(
-          (animation) =>
-            animation.timeline === document.timeline &&
-            animation.playState === "running" &&
-            animation.effect?.getComputedTiming().endTime !== Infinity
-        )
-        .map((animation) => animation.finished.catch(() => undefined))
-    )
+        .filter((animation) => animation.timeline === document.timeline && animation.playState === "running")
+        .map((animation) => {
+          const timing = animation.effect?.getComputedTiming();
+          const remaining = Number(timing?.endTime) - Number(animation.currentTime ?? 0);
+          if (!Number.isFinite(remaining)) return null;
+          const name =
+            /** @type {any} */ (animation).animationName ||
+            /** @type {any} */ (animation).transitionProperty ||
+            "script";
+          const target = /** @type {any} */ (animation.effect)?.target;
+          const label = `${name} on ${target?.tagName?.toLowerCase() ?? "?"}.${String(target?.className ?? "")}`;
+          const finished = animation.finished.then(
+            () => null,
+            () => null
+          );
+          const overrun = new Promise((resolve) =>
+            setTimeout(() => resolve(label), Math.min(Math.max(remaining, 0), 4000) + 1000)
+          );
+          return Promise.race([finished, overrun]);
+        })
+    ).then((labels) => labels.filter(Boolean))
   );
+  if (overran.length) console.warn(`settle: animations still running past their end: ${overran.join(", ")}`);
+};
 
 /** @description Holds every request matching `url` until the returned function is called.
  * @param {import("@playwright/test").Page} page @param {string | RegExp} url
