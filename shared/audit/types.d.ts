@@ -11,6 +11,7 @@ import type { presenceFacts } from "../presence-rules.js";
 import type { scrollFacts } from "../cache-scroll-rules.js";
 import type { historyFacts } from "../skillpack-rules.js";
 import type { spamFacts } from "../seo-spam-rules.js";
+import type { articleMeta } from "../aeo-signals.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -311,6 +312,7 @@ export interface AuditPage {
   storeFacts?: { products?: { hasOffer?: boolean; currency?: string }[] };
   resourceWaterfall?: Partial<ResourceWaterfall>;
   schemaFacts?: { brand?: BrandMarkupFacts };
+  schemaArticle?: ReturnType<typeof articleMeta>;
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
