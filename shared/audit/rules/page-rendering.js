@@ -2,7 +2,10 @@ import { hreflangSlip } from "../../iso-codes.js";
 import { DOCS } from "../limits.js";
 import { canonicalKey } from "../page-helpers.js";
 
+/** @param {import("../types").HreflangTag[]} hreflangs
+ * @param {string} pageUrl */
 function validateHreflang(hreflangs = [], pageUrl = "") {
+  /** @type {import("../types").AuditFinding[]} */
   const issues = [];
   if (!hreflangs.length) return issues;
 

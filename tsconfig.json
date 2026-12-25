@@ -14,6 +14,9 @@
   },
   "include": [
     "shared/audit/limits.js",
+    "shared/audit/resources.js",
+    "shared/audit/rules/page-rendering.js",
+    "shared/robots-directives.js",
     "shared/audit/page-helpers.js",
     "shared/audit/pagespeed.js",
     "shared/audit/finalize-report.js",
