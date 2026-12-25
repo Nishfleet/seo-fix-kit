@@ -1193,17 +1193,6 @@
   line-height: 1.35;
 }
 
-/* With the Fix Pack offer beside it the score card is narrower, so its section squares draw at the phone size and a
-   big section keeps to one line. */
-:root[data-look="new"] .rnl-hero .rnl-band-row .nl-band {
-  gap: 1px;
-}
-
-:root[data-look="new"] .rnl-hero .rnl-band-row .nl-band i {
-  height: 6px;
-  width: 6px;
-}
-
 /* The offer card fills its column, so Buy Fix Pack sits at the card's foot instead of over an empty gap. */
 :root[data-look="new"] .nl-card > .rnl-offer {
   display: flex;
@@ -1384,8 +1373,9 @@
   color: var(--accent);
   font-size: 14px;
   font-weight: 500;
+  margin-block: -4px;
   min-height: 0;
-  padding: 0;
+  padding: 4px 0;
 }
 
 @media (hover: hover) {

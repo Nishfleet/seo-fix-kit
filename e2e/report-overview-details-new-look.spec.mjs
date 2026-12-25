@@ -10,7 +10,7 @@ const box = async (locator) => {
   return found;
 };
 
-test("in the new look a locked report's score card lines up with the cards beside it and keeps each section's squares on one line", async ({
+test("in the new look a locked report's score card lines up with the cards beside it", async ({
   page,
   request,
   isMobile
@@ -23,17 +23,13 @@ test("in the new look a locked report's score card lines up with the cards besid
   expect(Math.round((await box(scoreTitle)).y), "the two card titles share one line").toBe(
     Math.round((await box(areasTitle)).y)
   );
-  const products = page.locator(".rnl-hero .rnl-band-row", { hasText: "/products" }).locator(".nl-band");
-  const rows = await products.evaluate(
-    (band) => new Set([...band.children].map((square) => Math.round(square.getBoundingClientRect().top))).size
-  );
-  expect(rows, "the biggest section's squares keep to one line").toBe(1);
   const offer = page.locator(".nl-side .nl-card", { has: page.locator("#fix-pack") });
   const buy = page.locator("#fix-pack-buy");
   const [card, button] = await Promise.all([box(offer), box(buy)]);
   const padding = await offer.evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom));
+  const margin = await buy.evaluate((element) => parseFloat(getComputedStyle(element).marginBottom));
   expect(
-    Math.abs(card.y + card.height - padding - (button.y + button.height)),
+    Math.abs(card.y + card.height - padding - (button.y + button.height + margin)),
     "Buy Fix Pack sits at the foot of its card, with no empty space under it"
   ).toBeLessThanOrEqual(2);
 });
