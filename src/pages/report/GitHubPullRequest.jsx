@@ -2,13 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { queryKeys } from "../../lib/queries.js";
-import {
-  disconnectGitHub,
-  loadFixPullRequests,
-  loadGitHubConnection,
-  openFixPullRequest,
-  startGitHubConnect
-} from "../../lib/requests.js";
+import { disconnectGitHub, openFixPullRequest, startGitHubConnect } from "../../lib/requests.js";
+import { fixPullRequestsQuery, gitHubConnectionQuery } from "./report-view-queries.js";
 import { formatDay } from "../../lib/format.js";
 
 const RETURN_MESSAGES = {
@@ -31,12 +26,8 @@ function returnMessage() {
 
 export function GitHubPullRequest({ reportId }) {
   const queryClient = useQueryClient();
-  const connection = useQuery({ queryKey: queryKeys.github, queryFn: loadGitHubConnection });
-  const history = useQuery({
-    queryKey: queryKeys.fixPullRequests(reportId),
-    queryFn: () => loadFixPullRequests(reportId),
-    enabled: Boolean(connection.data?.configured)
-  });
+  const connection = useQuery(gitHubConnectionQuery());
+  const history = useQuery({ ...fixPullRequestsQuery(reportId), enabled: Boolean(connection.data?.configured) });
   const repos = connection.data?.repos || [];
   const [repoId, setRepoId] = useState("");
   const [arrived] = useState(returnMessage);

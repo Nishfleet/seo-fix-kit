@@ -5,6 +5,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { contentScoreQuery } from "./report-view-queries.js";
 
 const ContentEditor = lazy(() => import("./ContentEditor.jsx"));
 
@@ -110,15 +111,9 @@ function ScoreCard({ score }) {
 export default function ContentScorePanel({ reportId, siteUrl }) {
   const queryClient = useQueryClient();
   const path = `/api/reports/${encodeURIComponent(reportId)}/content-score`;
-  const key = ["content-score", reportId];
-  const saved = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const { ok, payload } = await apiRequest(path);
-      if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "Content scores didn’t load."));
-      return payload;
-    }
-  });
+  const savedScores = contentScoreQuery(reportId);
+  const key = savedScores.queryKey;
+  const saved = useQuery(savedScores);
   const [form, setForm] = useState({ keyword: "", pageUrl: siteUrl || "", competitorUrls: "" });
   const [state, setState] = useState({ status: "idle", error: "" });
   async function submit(event) {

@@ -20,6 +20,7 @@ import { useRankKeywords } from "./useRankKeywords.js";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
 import { APP_MODES, ENGINE_LABELS } from "../../../shared/engine-keywords.js";
 import { trafficEstimateLines } from "../../../shared/traffic-estimate.js";
+import { researchQuery } from "./report-view-queries.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
@@ -833,13 +834,7 @@ function useAction(path) {
 
 export default function ResearchPanel({ reportId }) {
   const base = `/api/reports/${encodeURIComponent(reportId)}`;
-  const status = useQuery({
-    queryKey: ["research", reportId],
-    queryFn: async () => {
-      const { ok, payload } = await apiRequest(`${base}/research`);
-      return ok && payload.ok ? payload : { available: false };
-    }
-  });
+  const status = useQuery(researchQuery(reportId));
   const [keywordForm, setKeywordForm] = useState({
     mode: "ranked",
     seed: "",

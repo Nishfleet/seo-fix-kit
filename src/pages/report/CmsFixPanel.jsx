@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { shortDate } from "../../lib/look-date.js";
-import { useFocusResult } from "../../lib/use-focus-result.js";
+import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
@@ -371,9 +371,7 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
 function Application({ reportId, application, onChange, onRerun, focusOnArrival = false }) {
   const [error, setError] = useState("");
   const headline = useRef(/** @type {HTMLParagraphElement | null} */ (null));
-  useEffect(() => {
-    if (focusOnArrival) headline.current?.focus();
-  }, [focusOnArrival]);
+  useFocusRequest(focusOnArrival, () => headline.current?.focus());
   const rerunStatus = application.rerun?.status || "";
   const rerunFailed =
     Boolean(application.rerun) &&
@@ -499,9 +497,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const previewButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const previewStart = useFocusResult(preview, previewButton);
   const noticeLine = useRef(/** @type {HTMLParagraphElement | null} */ (null));
-  useEffect(() => {
-    if (backToPreview) previewButton.current?.focus();
-  }, [backToPreview]);
+  useFocusRequest(backToPreview, () => previewButton.current?.focus());
   const { data } = useQuery({
     queryKey: queryKeys.cmsFixes(reportId),
     queryFn: () => loadCmsFixes(reportId),
@@ -519,9 +515,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   });
   const disconnect = useMutation({ mutationFn: () => disconnectCms(connection.id), onSuccess: refresh });
   const unlocked = Boolean(data?.unlocked);
-  useEffect(() => {
-    if (unlocked) focusInPlace(noticeLine.current, { block: "start" });
-  }, [unlocked]);
+  useFocusRequest(unlocked, () => focusInPlace(noticeLine.current, { block: "start" }));
   if (!unlocked) return null;
   const noticeNote = notice && (
     <p

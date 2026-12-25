@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { cleanFilters, filtersAreDefault } from "../../../shared/saved-views.js";
 import { queryKeys } from "../../lib/queries.js";
 import { createSavedView, deleteSavedView, fetchSavedViews } from "../../lib/requests.js";
 import { toast } from "../../lib/toast.js";
+import { useFocusRequest } from "../../lib/use-focus-result.js";
 
 const sameFilters = (scope, a, b) => JSON.stringify(cleanFilters(scope, a)) === JSON.stringify(cleanFilters(scope, b));
 
@@ -16,9 +17,7 @@ export function SavedViews({ scope, filters, onApply }) {
   const nameRef = useRef(null);
   const deleting = useRef(null);
   const drafting = Boolean(draft);
-  useEffect(() => {
-    if (drafting) nameRef.current?.focus();
-  }, [drafting]);
+  useFocusRequest(drafting, () => nameRef.current?.focus());
   const list = (views.data?.views || []).filter((view) => view.scope === scope);
   const active = list.find((view) => sameFilters(scope, view.filters, filters)) || null;
   const store = (data) => queryClient.setQueryData(queryKeys.savedViews, data);

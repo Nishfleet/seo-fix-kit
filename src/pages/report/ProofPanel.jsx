@@ -5,9 +5,10 @@ import { formatCount, formatDay } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { Link } from "../../lib/router.jsx";
 import { sitePath } from "../../lib/site-paths.js";
-import { endSplitTest, loadCmsFixes, loadProof, saveGoal, startSplitTest } from "../../lib/requests.js";
+import { endSplitTest, loadCmsFixes, saveGoal, startSplitTest } from "../../lib/requests.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { proofQuery } from "./report-view-queries.js";
 
 const GOAL_LABELS = {
   clicks: "Google clicks a month",
@@ -233,7 +234,7 @@ function SplitTestStart({ reportId, onStarted }) {
 
 export default function ProofPanel({ reportId, forecast, host = "" }) {
   const client = useQueryClient();
-  const proof = useQuery({ queryKey: queryKeys.proof(reportId), queryFn: () => loadProof(reportId), retry: false });
+  const proof = useQuery(proofQuery(reportId));
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.proof(reportId) });
   const stop = useMutation({ mutationFn: (testId) => endSplitTest(reportId, testId), onSuccess: refresh });
   const data = proof.data?.locked ? null : proof.data;

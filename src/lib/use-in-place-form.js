@@ -13,6 +13,7 @@ export function useInPlaceForm(open, setOpen) {
   const field = useRef(/** @type {HTMLElement | null} */ (null));
   const wasOpen = useRef(false);
   useEffect(() => {
+    if (open === wasOpen.current) return;
     if (open) focusInPlace(field.current);
     else if (wasOpen.current) focusInPlace(opener.current);
     wasOpen.current = open;

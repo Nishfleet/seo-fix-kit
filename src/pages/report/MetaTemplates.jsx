@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
-import { loadMetaTemplates, saveMetaTemplates } from "../../lib/requests.js";
+import { saveMetaTemplates } from "../../lib/requests.js";
+import { metaTemplatesQuery } from "./report-view-queries.js";
 import "./MetaTemplates.css";
 
 const FIELDS = [
@@ -31,8 +32,9 @@ function pathOf(url) {
 const keyOf = (pageType, field) => `${pageType}:${field}`;
 
 export default function MetaTemplates({ reportId, connectionId }) {
-  const key = [...queryKeys.cmsFixes(reportId), "templates"];
-  const { data } = useQuery({ queryKey: key, queryFn: () => loadMetaTemplates(reportId), enabled: Boolean(reportId) });
+  const templates = metaTemplatesQuery(reportId);
+  const key = templates.queryKey;
+  const { data } = useQuery({ ...templates, enabled: Boolean(reportId) });
   if (!data?.pageTypes?.length) return null;
   return <TemplateForm connectionId={connectionId} data={data} queryKey={key} reportId={reportId} />;
 }

@@ -5,6 +5,7 @@ import { Metric } from "../../components/Metric.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
+import { callRailReportQuery } from "./report-view-queries.js";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -168,10 +169,7 @@ export default function CallRailPanel() {
 }
 
 export function CallRailProofPanel({ reportId }) {
-  const report = useQuery({
-    queryKey: ["callrail-report", reportId],
-    queryFn: () => call(`/api/reports/${encodeURIComponent(reportId)}/callrail`)
-  });
+  const report = useQuery(callRailReportQuery(reportId));
   const data = report.data;
   if (!data?.connected || data.locked) return null;
   return (

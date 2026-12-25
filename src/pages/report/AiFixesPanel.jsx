@@ -3,7 +3,8 @@ import { lazy, Suspense, useState } from "react";
 import { AI_FIX_LIMITS, descriptionPixels, titlePixels } from "../../../shared/ai-page-fixes.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { queryKeys } from "../../lib/queries.js";
-import { aiFixAction, loadAiFixes } from "../../lib/requests.js";
+import { aiFixAction } from "../../lib/requests.js";
+import { aiFixesQuery } from "./report-view-queries.js";
 import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
 
@@ -143,8 +144,9 @@ export default function AiFixesPanel({ reportId }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("title");
   const [message, setMessage] = useState(null);
-  const key = [...queryKeys.cmsFixes(reportId), "ai"];
-  const { data } = useQuery({ queryKey: key, queryFn: () => loadAiFixes(reportId), enabled: Boolean(reportId) });
+  const aiFixes = aiFixesQuery(reportId);
+  const key = aiFixes.queryKey;
+  const { data } = useQuery({ ...aiFixes, enabled: Boolean(reportId) });
   const saved = (result) => {
     queryClient.setQueryData(key, (/** @type {Record<string, unknown>} */ old) => ({
       ...(old || {}),

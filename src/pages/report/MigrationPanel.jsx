@@ -8,8 +8,8 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatDate } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useNewLook } from "../../lib/new-look.js";
-import { fetchReportsPage } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { reportsPageQuery } from "./report-view-queries.js";
 
 const CONFIDENCE = { high: "Sure", medium: "Likely", low: "Check", none: "No match" };
 const SOURCE_LABELS = {
@@ -293,7 +293,7 @@ function Result({ result }) {
 }
 
 export default function MigrationPanel({ reportId, siteUrl }) {
-  const reports = useQuery({ queryKey: ["reports-page", ""], queryFn: () => fetchReportsPage(""), retry: false });
+  const reports = useQuery(reportsPageQuery());
   const choices = (reports.data?.reports || []).filter(
     (item) => item.id !== reportId && item.url && siteUrl && onSite(item.url, siteUrl)
   );

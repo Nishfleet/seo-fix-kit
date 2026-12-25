@@ -1,14 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
-import { useLocation } from "../../lib/router-hooks.js";
-import { apiFetch } from "../../api.js";
+import { useLocationSelector } from "../../lib/router-hooks.js";
 import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
-import { queryKeys } from "../../lib/queries.js";
-import { loadScoreBadge } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
-import { fetchClientTools } from "./client-tools.js";
+import { agencyProposalsQuery, clientSummaryQuery, clientToolsQuery, scoreBadgeQuery } from "./report-view-queries.js";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import "./share-tab-new.css";
 
@@ -16,21 +13,13 @@ const SummaryCard = lazy(() => import("./AgencyKitPanel.jsx").then((m) => ({ def
 const ProposalCard = lazy(() => import("./AgencyKitPanel.jsx").then((m) => ({ default: m.ProposalCard })));
 const PeerCard = lazy(() => import("./AgencyKitPanel.jsx").then((m) => ({ default: m.PeerCard })));
 
-const enc = encodeURIComponent;
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function useRowStates(report) {
-  const tools = useQuery({ queryKey: queryKeys.clientTools(report.id), queryFn: () => fetchClientTools(report.id) });
-  const summary = useQuery({
-    queryKey: ["report", report.id, "client-summary", "en"],
-    queryFn: () => apiFetch(`/api/reports/${enc(report.id)}/client-summary?language=en`)
-  });
-  const proposals = useQuery({
-    queryKey: ["agency", "proposals"],
-    queryFn: () => apiFetch("/api/agency/proposals"),
-    enabled: tools.data?.agencyActive === true
-  });
-  const badge = useQuery({ queryKey: queryKeys.scoreBadge(report.id), queryFn: () => loadScoreBadge(report.id) });
+  const tools = useQuery(clientToolsQuery(report.id));
+  const summary = useQuery(clientSummaryQuery(report.id));
+  const proposals = useQuery({ ...agencyProposalsQuery(), enabled: tools.data?.agencyActive === true });
+  const badge = useQuery(scoreBadgeQuery(report.id));
   const unlocked = tools.data?.unlocked !== false;
   const branding = tools.data?.branding || {};
   const domains = tools.data?.domains || [];
@@ -101,8 +90,8 @@ function panelBody(key, report) {
 }
 
 export default function ShareTabNew({ report, focusCreateLink = 0 }) {
-  const location = useLocation();
-  const [open, setOpen] = useState(location.hash === "#client-summary" ? "summary" : "");
+  const askedForSummary = useLocationSelector((location) => location.hash === "#client-summary");
+  const [open, setOpen] = useState(askedForSummary ? "summary" : "");
   const states = useRowStates(report);
   const row = ROWS.find((item) => item.key === open);
   if (states.loading) return <ShareViewShape label="Loading sharing options" />;

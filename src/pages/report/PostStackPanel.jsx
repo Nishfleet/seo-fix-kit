@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import {
@@ -6,7 +7,6 @@ import {
   createPostStack,
   disconnectPublishAccount,
   fetchPostStacks,
-  fetchPublishAccounts,
   nudgePostStackIndexing,
   publishPostStackPost,
   recordPostStackPost,
@@ -15,6 +15,7 @@ import {
   startLinkedinConnect
 } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { postStacksQuery, publishAccountsQuery } from "./report-view-queries.js";
 
 const NEXT_LABELS = {
   post: "Ready to post",
@@ -228,46 +229,30 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
 }
 
 export function PostStackPanel({ reportId }) {
-  const [accounts, setAccounts] = useState(null);
-  const [state, setState] = useState({ status: "loading", data: null, error: "", notice: "", busy: "" });
+  const queryClient = useQueryClient();
+  const stacks = useQuery(postStacksQuery(reportId));
+  const publishAccounts = useQuery(publishAccountsQuery());
+  const accounts = publishAccounts.data?.accounts || null;
+  const setAccounts = (/** @type {any} */ next) =>
+    queryClient.setQueryData(publishAccountsQuery().queryKey, { ...publishAccounts.data, accounts: next });
+  const [state, setState] = useState({ error: "", notice: "", busy: "" });
   const [keyword, setKeyword] = useState("");
   const [subreddit, setSubreddit] = useState("");
-
-  useEffect(() => {
-    let live = true;
-    fetchPostStacks(reportId).then(
-      (payload) => live && setState({ status: "ready", data: payload.postStacks, error: "", notice: "", busy: "" }),
-      () => live && setState({ status: "hidden", data: null, error: "", notice: "", busy: "" })
-    );
-    fetchPublishAccounts().then(
-      (payload) => live && setAccounts(payload.accounts),
-      () => {}
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
 
   /** @param {string} busy @param {() => Promise<any>} task @param {string | ((result: any) => string)} [notice] */
   async function run(busy, task, notice = "") {
     setState((current) => ({ ...current, busy, error: "", notice: "" }));
     try {
       const result = await task();
-      const payload = await fetchPostStacks(reportId);
-      setState({
-        status: "ready",
-        data: payload.postStacks,
-        error: "",
-        notice: typeof notice === "function" ? notice(result) : notice,
-        busy: ""
-      });
+      queryClient.setQueryData(postStacksQuery(reportId).queryKey, await fetchPostStacks(reportId));
+      setState({ error: "", notice: typeof notice === "function" ? notice(result) : notice, busy: "" });
     } catch (error) {
       setState((current) => ({ ...current, busy: "", error: error.message }));
     }
   }
 
-  const { data } = state;
-  if (state.status !== "ready" || !data?.site) return null;
+  const data = stacks.data?.postStacks;
+  if (!data?.site) return null;
   const draft = (value) =>
     run("create", () => createPostStack(reportId, { keyword: value, subreddit }), "Drafts are ready below.");
 

@@ -3171,6 +3171,42 @@
   }
 }
 
+/* The Insights view loads as stacked panels, each an eyebrow, heading, paragraph and content block like the panels
+   it stands in for, so the view's first panels land where the skeleton drew them. */
+:root[data-look="new"] .nl-skel-insights {
+  display: grid;
+  gap: 48px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-insight {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-insight-eyebrow {
+  height: 12px;
+  width: 120px;
+}
+
+:root[data-look="new"] .nl-skel-insight-title {
+  height: 22px;
+  width: min(320px, 80%);
+}
+
+:root[data-look="new"] .nl-skel-insight-line {
+  width: min(560px, 90%);
+}
+
+:root[data-look="new"] .nl-skel-insight-body {
+  border-radius: 6px;
+  height: 160px;
+  margin-top: 8px;
+  width: 100%;
+}
+
 /* Pages that load their code on first visit (Settings, AI visibility, Clients) load inside the same page frame as
    the page itself: the real title and tab row, so neither the title nor the top bar moves when the page arrives. */
 :root[data-look="new"] .nl-skel-page .nl-skel-lede {
