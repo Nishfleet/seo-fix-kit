@@ -15,7 +15,10 @@ export const RESOURCE_RETRY_MS = 1500;
 const THROTTLED = new Set([408, 425, 429, 503]);
 export const AUDIT_USER_AGENT = `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)`;
 
-/** @description Reads at most maxBytes from the start of a response body, then cancels the rest of the download. */
+/** @description Reads at most maxBytes from the start of a response body, then cancels the rest of the download.
+ * @param {Response} response
+ * @param {number} maxBytes
+ */
 async function readPrefix(response, maxBytes) {
   const reader = response.body?.getReader();
   const chunks = [];
@@ -38,6 +41,7 @@ async function readPrefix(response, maxBytes) {
   return bytes;
 }
 
+/** @param {Response} response */
 async function readBlockedSample(response) {
   try {
     const reader = response.body?.getReader?.();
@@ -56,7 +60,9 @@ async function readBlockedSample(response) {
   }
 }
 
+/** @param {Headers | null | undefined} headers @returns {Record<string, string>} */
 function headersToObject(headers) {
+  /** @type {Record<string, string>} */
   const output = {};
   headers?.forEach?.((value, key) => {
     output[key.toLowerCase()] = value;
@@ -67,9 +73,13 @@ function headersToObject(headers) {
   return output;
 }
 
-/** @description Builds the fetchers for one audit engine. urlGuard decides which addresses may be fetched, privateDnsGuard (when set) refuses hosts that resolve to private addresses, and clock times each request. */
+/** @description Builds the fetchers for one audit engine. urlGuard decides which addresses may be fetched, privateDnsGuard (when set) refuses hosts that resolve to private addresses, and clock times each request.
+ * @param {{ fetchImpl: import("./types").AuditFetcher, urlGuard: import("./types").UrlGuard, allowLocalAudits?: boolean, privateDnsGuard?: import("./types").PrivateDnsGuard | null, clock: import("./types").AuditClock }} options
+ */
 export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, privateDnsGuard = null, clock }) {
-  /** @description Checks a link or image with HEAD. Any error answer is confirmed with GET, because many servers answer HEAD wrongly, and a server error is asked once more after a pause (rate limits excepted, so a busy server isn't pushed harder), because a busy shared host often fails one request in a crawl and serves the next. */
+  /** @description Checks a link or image with HEAD. Any error answer is confirmed with GET, because many servers answer HEAD wrongly, and a server error is asked once more after a pause (rate limits excepted, so a busy server isn't pushed harder), because a busy shared host often fails one request in a crawl and serves the next.
+   * @param {string} url
+   */
   async function fetchResourceResult(url) {
     const checked = await fetchResource(url, "HEAD");
     if (!checked.status || checked.status < 400 || THROTTLED.has(checked.status)) return checked;
@@ -79,14 +89,16 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
     return fetchResource(url, "GET");
   }
 
+  /** @param {number} ms */
   function pause(ms) {
     return clock.sleep ? clock.sleep(ms) : new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  /** @param {string} url @param {"HEAD" | "GET"} method */
   async function fetchResource(url, method) {
     const failed = {
       ok: false,
-      status: null,
+      status: /** @type {number | null} */ (null),
       finalUrl: url,
       contentType: "",
       contentLength: 0,
@@ -126,10 +138,11 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
         error: ""
       };
     } catch (error) {
-      return { ...failed, error: error.message };
+      return { ...failed, error: /** @type {{ message?: string }} */ (error).message };
     }
   }
 
+  /** @param {string} url @param {number} maxBytes */
   async function fetchBytes(url, maxBytes) {
     if (!urlGuard(url).ok) return null;
     const { response } = await fetchPublicUrl(
@@ -148,6 +161,7 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
     return readPrefix(response, maxBytes);
   }
 
+  /** @param {{ url: string, kind?: string }[]} [targets] */
   async function probeImageMetadata(targets = []) {
     return Promise.all(
       targets.map(async (target) => {
@@ -178,8 +192,10 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
     );
   }
 
+  /** @param {string} url */
   async function siteOriginFor(url) {
     const start = new URL(url).origin;
+    /** @param {string} target */
     const usable = (target) => {
       try {
         return Boolean(target) && (allowLocalAudits || urlGuard(target).ok) ? new URL(target).origin : "";
@@ -199,13 +215,18 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
     return usable(home.url || url) || start;
   }
 
+  /** @param {string} url
+   * @param {{ userAgent?: string, headers?: Record<string, string> | null, anyType?: boolean, stopRedirect?: ((target: string) => boolean) | null, headBytes?: number }} [options]
+   * @returns {Promise<import("./types").TextFetchResult>}
+   */
   async function fetchText(
     url,
     { userAgent = "", headers = null, anyType = false, stopRedirect = null, headBytes = 0 } = {}
   ) {
+    /** @param {string | undefined} error @param {number | null} [responseTimeMs] */
     const failed = (error, responseTimeMs = null) => ({
       ok: false,
-      status: null,
+      status: /** @type {number | null} */ (null),
       url,
       contentType: "",
       body: "",
@@ -248,6 +269,7 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
       }
 
       const contentType = response.headers.get("content-type") || "";
+      /** @type {{ text: string, bytes: number, head?: Uint8Array }} */
       const read =
         anyType ||
         contentType.includes("text") ||
@@ -273,11 +295,11 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
         ...(read.head ? { head: read.head } : {})
       };
     } catch (error) {
-      return failed(error.message);
+      return failed(/** @type {{ message?: string }} */ (error).message);
     }
   }
 
-  const canonicalNoindex = memoized(async (url) => {
+  const canonicalNoindex = memoized(async (/** @type {string} */ url) => {
     try {
       if (!urlGuard(url).ok) return false;
       const { response } = await fetchPublicUrl(

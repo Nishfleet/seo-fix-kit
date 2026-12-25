@@ -13,7 +13,7 @@ import {
 /** @typedef {import("./audit/types").FirstScreen} FirstScreen */
 /** @typedef {ReturnType<typeof import("./content-signals.js").staticContentSignals>} ContentSignals */
 /** @typedef {import("./audit/types").QualityAuthor} QualityAuthor */
-/** @typedef {{ url: string, path: string, title: string, h1: string, text: string, words: number, images: { src?: string }[], externalLinks: unknown[], schemaTypes: string[], schema: { authors: QualityAuthor[], orgName: string }, article: boolean, hasAuthor: boolean, dated: boolean, newestDate: number | null, signals: ContentSignals | null, firstScreen: FirstScreen | null, indexable?: boolean }} QualityPage */
+/** @typedef {{ url: string, path: string, title: string, h1: string, text: string, words: number, images: { src?: string }[], externalLinks: unknown[], schemaTypes: unknown[], schema: { authors: QualityAuthor[], orgName: string }, article: boolean, hasAuthor: boolean, dated: boolean, newestDate: number | null, signals: ContentSignals | null, firstScreen: FirstScreen | null, indexable?: boolean }} QualityPage */
 /** @typedef {{ about?: string, authors?: string, contact?: string, editorial?: string }} SiteTrust */
 /** @typedef {QualityPage & { type: string, stockImages: number, sources: number, clickbait: boolean, affiliateUndisclosed: boolean, contradiction: string }} TypedQualityPage */
 

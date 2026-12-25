@@ -51,7 +51,7 @@ export const PAGE_TYPE_LABELS = {
 };
 
 /** @param {string} [url]
- * @param {string[]} [schemaTypes] */
+ * @param {unknown[]} [schemaTypes] */
 export function pageTypeOf(url = "", schemaTypes = []) {
   let path;
   try {

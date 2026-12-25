@@ -8,6 +8,7 @@ const OVERSIZE_MIN_PX = 800;
 const LAZY_MIN_IMAGES = 3;
 const LIST = 4;
 
+/** @param {string} [value] */
 const pathOf = (value = "") => {
   try {
     const url = new URL(value);
@@ -16,14 +17,17 @@ const pathOf = (value = "") => {
     return String(value).slice(0, 90);
   }
 };
+/** @param {string[]} items */
 const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
+/** @param {string} [cacheControl] */
 const maxAge = (cacheControl = "") => {
   if (/no-store|no-cache/i.test(cacheControl)) return 0;
   const match = cacheControl.match(/(?:s-)?max-age=(\d+)/i);
   return match ? Number(match[1]) : 0;
 };
 
+/** @param {import("./audit/types").RenderedPageFacts} [rendered] @param {string} [pageUrl] */
 export function assetSummary(rendered = {}, pageUrl = "") {
   let origin = "";
   try {
@@ -53,6 +57,7 @@ export function assetSummary(rendered = {}, pageUrl = "") {
   };
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "performance",
   severity,
@@ -66,14 +71,18 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+/** @param {Record<string, string> | null} [headers] */
 function servesNewerHttp(headers = {}) {
+  /** @param {string} name */
   const value = (name) => String(Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name)?.[1] || "");
   return (
     /\bh[23](?:-\d+)?=/i.test(value("alt-svc")) || /^cloudflare\b/i.test(value("server")) || Boolean(value("cf-ray"))
   );
 }
 
+/** @param {{ pages?: import("./audit/types").AuditPage[], hasFavicon?: boolean, faviconProblem?: string }} [input] */
 export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = "" } = {}) {
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
   const home = pages[0];
   const homeUrl = home?.finalUrl || home?.url || "";
@@ -155,7 +164,9 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
       );
   }
 
+  /** @type {string[]} */
   const oversized = [];
+  /** @type {string[]} */
   const eager = [];
   for (const page of pages) {
     if (page.renderMode !== "rendered") continue;
@@ -164,13 +175,13 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
       if (
         !image.responsive &&
         !/\.svgz?(?:$|[?#])|^data:image\/svg/i.test(String(image.src || "")) &&
-        image.displayWidth > 0 &&
-        image.naturalWidth >= OVERSIZE_MIN_PX &&
-        image.naturalWidth >= image.displayWidth * OVERSIZE_RATIO
+        Number(image.displayWidth) > 0 &&
+        Number(image.naturalWidth) >= OVERSIZE_MIN_PX &&
+        Number(image.naturalWidth) >= Number(image.displayWidth) * OVERSIZE_RATIO
       )
         oversized.push(`${pathOf(image.src)} (${image.naturalWidth}px shown at ${image.displayWidth}px)`);
     const fold = (page.rendered?.viewportHeight || 800) * 1.5;
-    const below = images.filter((image) => image.top > fold && image.loading !== "lazy" && image.src);
+    const below = images.filter((image) => Number(image.top) > fold && image.loading !== "lazy" && image.src);
     if (below.length >= LAZY_MIN_IMAGES) eager.push(`${pathOf(page.finalUrl || page.url)} (${below.length} images)`);
   }
   if (oversized.length)
@@ -241,6 +252,7 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
 
 const FAVICON_TYPES = /^(image\/|application\/octet-stream|application\/ico)/i;
 
+/** @param {{ url?: string, probe?: Partial<import("./audit/types").TextFetchResult> | null, allowed?: boolean }} [input] */
 export function faviconProblem({ url = "", probe = null, allowed = true } = {}) {
   if (!url) return "";
   if (!allowed) return `robots.txt blocks Googlebot from ${url}.`;

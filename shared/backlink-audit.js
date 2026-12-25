@@ -117,7 +117,7 @@ export function backlinkSource(value) {
   return isBacklinkSource(value) ? value : "self-serve-import";
 }
 
-/** @param {{ url?: string, origin?: string, pages?: { ok?: boolean, status?: number, url?: string, finalUrl?: string }[] }} [report] the audit report so far
+/** @param {{ url?: string, origin?: string, pages?: { ok?: boolean, status?: number | null, url?: string, finalUrl?: string }[] }} [report] the audit report so far
  * @param {unknown} [input] the backlink rows to check, as an array or CSV text
  * @param {{ source?: string, allowPrivate?: boolean, limit?: number, fetcher?: AuditFetcher, privateAddressResolver?: PrivateDnsGuard | null, keywords?: string[], spamUpdate?: { name?: string } | null }} [options] */
 export async function buildBacklinkAudit(report = {}, input = [], options = {}) {
@@ -704,7 +704,7 @@ function backlinkProof({ row, source, matchingLinks, targetStatus, riskySignals 
   return `Source ${row.sourceUrl} links to ${matchingLinks[0].href} with anchor "${matchingLinks[0].anchorText || row.anchorText || "unknown"}".`;
 }
 
-/** @param {{ ok?: boolean, status?: number, url?: string, finalUrl?: string }[]} pages
+/** @param {{ ok?: boolean, status?: number | null, url?: string, finalUrl?: string }[]} pages
  * @returns {Map<string, TargetStatus>} */
 function pageStatusMap(pages = []) {
   const map = new Map();

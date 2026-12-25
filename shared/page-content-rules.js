@@ -553,7 +553,7 @@ function videoObjectSnippet(embedUrl, title) {
   return `<script type="application/ld+json">\n${JSON.stringify(json, null, 2).replace(/</g, "\\u003c")}\n</script>`;
 }
 
-/** @param {{ status?: number, contentType?: string, url?: string } | null | undefined} probe
+/** @param {{ status?: number | null, contentType?: string, url?: string } | null | undefined} probe
  * @param {string} probeUrl */
 export function softNotFoundFinding(probe, probeUrl) {
   if (!probe || probe.status !== 200) return null;

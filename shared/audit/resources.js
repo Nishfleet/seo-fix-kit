@@ -87,8 +87,8 @@ export async function validatePageResources(rendered, checkUrl, canonicalNoindex
     canonicalCheck.noindex = await canonicalNoindex(/** @type {string} */ (rendered.canonical));
 
   return {
-    links: linkChecks.filter(Boolean),
-    images: imageChecks.filter(Boolean),
+    links: /** @type {NonNullable<(typeof linkChecks)[number]>[]} */ (linkChecks.filter(Boolean)),
+    images: /** @type {NonNullable<(typeof imageChecks)[number]>[]} */ (imageChecks.filter(Boolean)),
     canonical: canonicalCheck
   };
 }

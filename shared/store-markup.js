@@ -1,11 +1,24 @@
 import { cleanText } from "./text.js";
 
+/** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
+/** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").GoogleListings} GoogleListings */
+/** @typedef {import("./audit/types").MerchantProduct} MerchantProduct */
+/** @typedef {NonNullable<ReturnType<typeof storeMarkupFacts>>} StoreFacts */
+/** @typedef {NonNullable<ReturnType<typeof storeLegalFacts>>} StoreLegal */
+/** @typedef {ReturnType<typeof siteStore>["products"][number]} StoreProduct */
+/** @typedef {ReturnType<typeof siteStore>["org"]} StoreOrg */
+/** @typedef {(page: AuditPage) => string} PageLabel */
+/** @typedef {{ url?: string, page?: string, ok?: boolean, kind?: string, meta?: { width?: number, height?: number } | null } | null} ImageProbe */
+
 const LIST = 4;
 const MAX_PRODUCTS_PER_PAGE = 20;
 const SHOPIFY_COLLECTION_PRODUCT = /\/collections\/[^/?#]+\/products\/([^/?#]+)/i;
 const LOYALTY_WORDS =
   /\b(loyalty (program|scheme|club)|rewards? (program|club|points)|earn points|member(s|ship)? price|members save|vip club)\b/i;
 const PROS_CONS_HEADINGS = /\bpros\b[\s\S]{0,4000}\bcons\b/i;
+/** @type {Record<string, string>} */
 const CURRENCY_COUNTRY = { USD: "US", GBP: "GB", CAD: "CA", AUD: "AU", NZD: "NZ", INR: "IN", JPY: "JP", SEK: "SE" };
 const SOURCES = {
   shipping: "https://developers.google.com/search/docs/appearance/structured-data/shipping-policy",
@@ -20,15 +33,25 @@ const SOURCES = {
   imageSize: "https://support.google.com/merchants/answer/12159030"
 };
 
-const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
+/** @param {unknown} value @returns {JsonNode[]} */
+const asList = (value) =>
+  /** @type {JsonNode[]} JSON-LD items are read field by field with optional reads, and a string or number item reads every field as undefined */ (
+    Array.isArray(value) ? value : value == null ? [] : [value]
+  );
+/** @param {unknown} value */
 const present = (value) =>
   value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
+/** @param {JsonNode | null | undefined} node */
 const typesOf = (node) => asList(node?.["@type"]).map((type) => String(type).replace(/^https?:\/\/schema\.org\//, ""));
+/** @param {JsonNode | null | undefined} node @param {RegExp} pattern */
 const isType = (node, pattern) => typesOf(node).some((type) => pattern.test(type));
+/** @param {unknown} value @param {number} [max] */
 const text = (value, max = 300) => {
-  if (value && typeof value === "object") value = value.name ?? value["@id"] ?? value.url ?? "";
+  const node = /** @type {JsonNode} */ (value);
+  if (value && typeof value === "object") value = node.name ?? node["@id"] ?? node.url ?? "";
   return cleanText(String(value ?? ""), max);
 };
+/** @param {unknown} value */
 const firstUrl = (value) => {
   for (const item of asList(value)) {
     const candidate = typeof item === "object" ? item?.url || item?.contentUrl || item?.["@id"] : item;
@@ -36,9 +59,12 @@ const firstUrl = (value) => {
   }
   return "";
 };
+/** @param {string[]} items */
 const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
+/** @param {number} count @param {string} word */
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+/** @param {string} [value] */
 const pathOf = (value = "") => {
   try {
     const url = new URL(value);
@@ -47,6 +73,7 @@ const pathOf = (value = "") => {
     return String(value).slice(0, 80);
   }
 };
+/** @param {string} [value] */
 const urlKey = (value = "") => {
   try {
     const url = new URL(value);
@@ -56,6 +83,7 @@ const urlKey = (value = "") => {
   }
 };
 
+/** @param {unknown} [value] */
 export function normalizeAvailability(value = "") {
   const key = String(value || "")
     .replace(/^https?:\/\/schema\.org\//i, "")
@@ -69,6 +97,7 @@ export function normalizeAvailability(value = "") {
   return key;
 }
 
+/** @param {JsonNode} node */
 function offerOf(node) {
   const offers = asList(node.offers).filter((offer) => offer && typeof offer === "object");
   const aggregate = offers.find((offer) => isType(offer, /^AggregateOffer$/));
@@ -99,14 +128,21 @@ function offerOf(node) {
   };
 }
 
+/** @param {unknown} value */
 const hasSexualContentLabel = (value) =>
   asList(value).some((item) =>
-    /SexualContentConsideration/i.test(typeof item === "object" && item ? item["@id"] || item.name || "" : String(item))
+    /SexualContentConsideration/i.test(
+      typeof item === "object" && item ? String(item["@id"] || item.name || "") : String(item)
+    )
   );
 
+/** @param {JsonNode} node @param {boolean} inGroup */
 function productFacts(node, inGroup) {
   const offer = offerOf(node);
-  const rating = node.aggregateRating && typeof node.aggregateRating === "object" ? node.aggregateRating : null;
+  const rating =
+    node.aggregateRating && typeof node.aggregateRating === "object"
+      ? /** @type {JsonNode} */ (node.aggregateRating)
+      : null;
   const reviews = asList(node.review).filter((item) => item && typeof item === "object");
   const certifications = asList(node.hasCertification).filter((item) => item && typeof item === "object");
   return {
@@ -157,6 +193,7 @@ function productFacts(node, inGroup) {
 
 export const EBOOK_A11Y_FIELDS = ["accessibilityFeature", "accessMode", "accessibilitySummary", "accessibilityHazard"];
 
+/** @param {JsonNode} node */
 function ebookFacts(node) {
   return {
     name: text(node.name, 150),
@@ -165,14 +202,19 @@ function ebookFacts(node) {
   };
 }
 
+/** @param {string[]} [jsonTexts] */
 export function storeMarkupFacts(jsonTexts = []) {
+  /** @type {ReturnType<typeof productFacts>[]} */
   const products = [];
+  /** @type {{ name: string, variants: number, variesBy: string[], groupId: boolean }[]} */
   const groups = [];
   const org = { name: "", country: "", shipping: false, returns: false, memberProgram: false, tiers: 0, selfRated: "" };
+  /** @type {ReturnType<typeof ebookFacts>[]} */
   const ebooks = [];
   let editorialReviews = 0;
   let editorialProsCons = false;
   let sawStoreNode = false;
+  /** @param {JsonValue} node @param {boolean} [inGroup] @returns {void} */
   const visit = (node, inGroup = false) => {
     if (Array.isArray(node)) return node.forEach((item) => visit(item, inGroup));
     if (!node || typeof node !== "object") return;
@@ -185,7 +227,8 @@ export function storeMarkupFacts(jsonTexts = []) {
         groupId: present(node.productGroupID)
       });
       for (const variant of asList(node.hasVariant)) visit(variant, true);
-      for (const [key, value] of Object.entries(node)) if (key !== "hasVariant" && key !== "@context") visit(value);
+      for (const [key, value] of Object.entries(node))
+        if (key !== "hasVariant" && key !== "@context") visit(/** @type {JsonValue} */ (value));
       return;
     }
     if (isType(node, /^Product$|^IndividualProduct$|^ProductModel$/)) {
@@ -197,11 +240,12 @@ export function storeMarkupFacts(jsonTexts = []) {
       sawStoreNode = true;
       if (ebooks.length < MAX_PRODUCTS_PER_PAGE) ebooks.push(ebookFacts(node));
     }
+    const itemReviewed = /** @type {JsonNode | undefined} */ (node.itemReviewed);
     if (
       isType(node, /^Review$/) &&
-      node.itemReviewed &&
-      isType(node.itemReviewed, /^Product$/) &&
-      !present(node.itemReviewed.offers)
+      itemReviewed &&
+      isType(itemReviewed, /^Product$/) &&
+      !present(itemReviewed.offers)
     ) {
       editorialReviews += 1;
       if (present(node.positiveNotes) || present(node.negativeNotes)) editorialProsCons = true;
@@ -221,7 +265,8 @@ export function storeMarkupFacts(jsonTexts = []) {
       }
       if (present(node.aggregateRating) || present(node.review)) org.selfRated ||= typesOf(node)[0] || "Organization";
     }
-    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(value, inGroup);
+    for (const [key, value] of Object.entries(node))
+      if (key !== "@context") visit(/** @type {JsonValue} */ (value), inGroup);
   };
   for (const json of jsonTexts) {
     try {
@@ -242,6 +287,7 @@ export function storeMarkupFacts(jsonTexts = []) {
   };
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "issue",
   severity,
@@ -255,8 +301,12 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+/** @param {AuditPage[]} [pages] */
 function siteStore(pages = []) {
-  const rows = pages.filter((page) => page.isHtml !== false && page.storeFacts);
+  const rows = /** @type {(AuditPage & { storeFacts: StoreFacts })[]} */ (
+    pages.filter((page) => page.isHtml !== false && page.storeFacts)
+  );
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(page.finalUrl || page.url);
   const products = rows.flatMap((page) =>
     page.storeFacts.products.map((product) => ({ ...product, page: page.finalUrl || page.url, label: label(page) }))
@@ -279,6 +329,7 @@ function siteStore(pages = []) {
   return { rows, products, org, label };
 }
 
+/** @param {NonNullable<MerchantProduct["productAttributes"]>} [attributes] */
 const merchantPrice = (attributes = {}) => {
   const price = attributes.price || {};
   if (price.amountMicros != null) return Number(price.amountMicros) / 1e6;
@@ -286,7 +337,9 @@ const merchantPrice = (attributes = {}) => {
   return NaN;
 };
 
+/** @param {StoreProduct[]} [products] @param {MerchantProduct[]} [merchantProducts] */
 export function merchantPageMismatches(products = [], merchantProducts = []) {
+  /** @type {Map<string, StoreProduct>} */
   const byUrl = new Map();
   for (const product of products) {
     const key = urlKey(product.url || product.page);
@@ -294,6 +347,7 @@ export function merchantPageMismatches(products = [], merchantProducts = []) {
     const pageKey = urlKey(product.page);
     if (pageKey && !byUrl.has(pageKey)) byUrl.set(pageKey, product);
   }
+  /** @type {{ page: string | undefined, label: string, name: string, feedPrice: number | null, pagePrice: number | null, feedStock: string, pageStock: string }[]} */
   const rows = [];
   for (const item of merchantProducts) {
     const attributes = item?.productAttributes || {};
@@ -321,17 +375,21 @@ export function merchantPageMismatches(products = [], merchantProducts = []) {
 
 export const PRODUCT_IMAGE_MIN_PX = 500;
 
+/** @param {ImageProbe[] | null} [imageProbes] */
 export function smallProductImages(imageProbes = []) {
-  return (imageProbes || []).filter(
-    (probe) =>
-      probe?.ok &&
-      probe.kind === "product" &&
-      probe.meta?.width > 0 &&
-      probe.meta?.height > 0 &&
-      Math.min(probe.meta.width, probe.meta.height) < PRODUCT_IMAGE_MIN_PX
+  return /** @type {(NonNullable<ImageProbe> & { meta: { width: number, height: number } })[]} */ (
+    (imageProbes || []).filter(
+      (probe) =>
+        probe?.ok &&
+        probe.kind === "product" &&
+        Number(probe.meta?.width) > 0 &&
+        Number(probe.meta?.height) > 0 &&
+        Math.min(Number(probe.meta?.width), Number(probe.meta?.height)) < PRODUCT_IMAGE_MIN_PX
+    )
   );
 }
 
+/** @param {{ pages?: AuditPage[], googleListings?: GoogleListings | null, imageProbes?: ImageProbe[] | null, priceHistory?: PriceRow[] | null, now?: number }} [input] */
 export function storeMarkupFindings({
   pages = [],
   googleListings = null,
@@ -339,6 +397,7 @@ export function storeMarkupFindings({
   priceHistory = [],
   now = Date.now()
 } = {}) {
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
   const { rows, products, org, label } = siteStore(pages);
   const offered = products.filter((product) => product.hasOffer);
@@ -533,6 +592,7 @@ export function storeMarkupFindings({
       )
     );
 
+  /** @type {Map<string, string>} */
   const collectionLinks = new Map();
   for (const page of pages) {
     for (const link of [...(page.rendered?.links || []), ...(page.rendered?.internalLinks || [])]) {
@@ -612,6 +672,7 @@ export function storeMarkupFindings({
 const APPAREL_CATEGORY = /\b(apparel|clothing|clothes|shoes|footwear)\b/i;
 const APPAREL_NAME =
   /\b(t-?shirts?|tees?|shirts?|blouses?|dress(?:es)?|jeans|trousers|pants|shorts|skirts?|leggings|jackets?|coats?|hoodies?|sweaters?|jumpers?|cardigans?|sweatshirts?|socks|shoes|sneakers|trainers|boots|sandals|heels|loafers|swimsuits?|bikinis?|bras?|underwear)\b/i;
+/** @type {ReadonlyArray<readonly ["color" | "size" | "gender" | "age", string]>} */
 const WEAR_FIELDS = Object.freeze([
   ["color", "color"],
   ["size", "size"],
@@ -624,8 +685,9 @@ export function looksLikeApparel(product = {}) {
   return APPAREL_CATEGORY.test(product.category || "") || APPAREL_NAME.test(product.name || "");
 }
 
-/** @param {any[]} pages @param {(page: any) => string} label */
+/** @param {AuditPage[]} pages @param {PageLabel} label */
 function apparelFindings(pages, label) {
+  /** @type {Map<string, string[]>} */
   const missing = new Map(WEAR_FIELDS.map(([key]) => [key, []]));
   let checked = 0;
   for (const page of pages) {
@@ -661,15 +723,17 @@ const ADULT_PRODUCT =
   /\b(sex ?toys?|adult ?toys?|vibrators?|dildos?|butt ?plugs?|anal (beads|plugs?|toys?)|cock ?rings?|strap-?ons?|masturbat\w*|fleshlights?|bdsm|bondage|fetish|erotic\w*|sexual wellness|sexual pleasure|adult novelt\w*|adult (films?|dvds?|videos?|magazines?)|porn\w*|lingerie,? sexy|sexy lingerie|crotchless)\b/i;
 const ADULT_CATEGORY = /(^|>|\/)\s*(adult|mature|sex(ual)? (toys|wellness))\b/i;
 
+/** @param {{ name?: string, category?: string }} [product] */
 export function looksAdultProduct(product = {}) {
   return ADULT_CATEGORY.test(product.category || "") || ADULT_PRODUCT.test(`${product.name} ${product.category}`);
 }
 
+/** @param {StoreProduct[]} products @param {GoogleListings | null} googleListings */
 function adultLabelFindings(products, googleListings) {
   const adultInFeed = new Set(
     (googleListings?.merchant?.checked ? googleListings.merchant.products || [] : [])
       .filter((item) => item?.productAttributes?.adult === true)
-      .map((item) => urlKey(item.productAttributes.link || ""))
+      .map((item) => urlKey(item.productAttributes?.link || ""))
       .filter(Boolean)
   );
   const missing = products.filter(
@@ -703,6 +767,7 @@ function adultLabelFindings(products, googleListings) {
 }
 
 const NAME_WORD = /[\p{L}\p{N}]{4,}/gu;
+/** @param {string} [value] */
 const parentPath = (value = "") => {
   try {
     const url = new URL(value);
@@ -714,8 +779,10 @@ const parentPath = (value = "") => {
   }
 };
 
+/** @param {StoreProduct[]} [products] */
 export function expiredItemPlan(products = []) {
   const live = products.filter((product) => product.hasOffer && product.availability === "in_stock");
+  /** @param {StoreProduct} product */
   const words = (product) =>
     new Set((product.name.toLowerCase().match(NAME_WORD) || []).filter((word) => !/^\d+$/.test(word)));
   return products
@@ -753,6 +820,7 @@ export function expiredItemPlan(products = []) {
     });
 }
 
+/** @param {StoreProduct[]} products */
 function expiredItemFindings(products) {
   const plan = expiredItemPlan(products);
   if (!plan.length) return [];
@@ -768,6 +836,7 @@ function expiredItemFindings(products) {
   ];
 }
 
+/** @type {[RegExp, string[]][]} */
 const CURRENCY_SYMBOLS = [
   [/(?:US\$|USD)\s?\d/g, ["USD"]],
   [/(?:C\$|CA\$|CAD)\s?\d/g, ["CAD"]],
@@ -779,6 +848,7 @@ const CURRENCY_SYMBOLS = [
   [/(?:^|[^A-Z$])\$\s?\d/g, ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]]
 ];
 
+/** @param {unknown} [text] */
 export function visibleCurrencies(text = "") {
   const counts = CURRENCY_SYMBOLS.map(([pattern, codes]) => ({
     codes,
@@ -789,7 +859,9 @@ export function visibleCurrencies(text = "") {
   return counts.length ? counts[0].codes : [];
 }
 
+/** @param {AuditPage[]} pages @param {PageLabel} label */
 function localePriceFindings(pages, label) {
+  /** @type {string[]} */
   const mismatched = [];
   for (const page of pages) {
     const products = page.storeFacts?.products?.filter((product) => product.currency) || [];
@@ -816,6 +888,7 @@ function localePriceFindings(pages, label) {
   ];
 }
 
+/** @type {Readonly<Record<string, string>>} */
 const PRICE_SYMBOLS = Object.freeze({
   USD: "US\\$|USD|\\$",
   CAD: "C\\$|CA\\$|CAD|\\$",
@@ -843,6 +916,7 @@ export function shownPrices(text, currency) {
   if (!symbol) return [];
   const amount = "(\\d[\\d.,]*\\d|\\d)";
   const pattern = new RegExp(`(?:${symbol})\\s?${amount}|${amount}\\s?(?:${symbol})(?![A-Za-z])`, "g");
+  /** @type {number[]} */
   const out = [];
   for (const match of String(text || "").matchAll(pattern)) {
     const value = priceNumber(match[1] || match[2]);
@@ -851,7 +925,9 @@ export function shownPrices(text, currency) {
   return out;
 }
 
+/** @param {AuditPage[]} pages @param {PageLabel} label */
 function markupPriceFindings(pages, label) {
+  /** @type {string[]} */
   const mismatched = [];
   for (const page of pages) {
     const products = page.storeFacts?.products?.filter((product) => product.hasOffer) || [];
@@ -886,6 +962,7 @@ export const APP_ASSET =
   /\/wp-content\/plugins\/|cdn\.shopify\.com\/(s\/files\/[^?#]*\/assets\/|extensions\/)|\/apps\/|\/cdn\/shop\/t\/\d+\/assets\//i;
 const LIQUID_MISSING = /Liquid error[^:]*:\s*(?:Could not find asset\s+)?(?:snippets\/)?([\w.-]+\.liquid)?/gi;
 
+/** @param {import("./audit/types").RenderedPageFacts} [rendered] */
 export function leftoverAppCode(rendered = {}) {
   const missingAssets = (rendered.assetHeaders || [])
     .filter(
@@ -902,8 +979,11 @@ export function leftoverAppCode(rendered = {}) {
     : null;
 }
 
+/** @param {AuditPage[]} pages @param {PageLabel} label */
 function leftoverCodeFindings(pages, label) {
-  const hits = pages.filter((page) => page.leftoverCode);
+  const hits = /** @type {(AuditPage & { leftoverCode: NonNullable<ReturnType<typeof leftoverAppCode>> })[]} */ (
+    pages.filter((page) => page.leftoverCode)
+  );
   if (!hits.length) return [];
   const assets = [...new Set(hits.flatMap((page) => page.leftoverCode.missingAssets))];
   const liquid = [...new Set(hits.flatMap((page) => page.leftoverCode.liquidErrors))];
@@ -925,6 +1005,9 @@ function leftoverCodeFindings(pages, label) {
   ];
 }
 
+/** @typedef {{ pages?: AuditPage[], url?: string, origin?: string, crawlerAccess?: { ai?: { agent?: string, allowed?: boolean }[] } }} StoreReport */
+
+/** @param {StoreReport} [report] */
 export function expiredItemsCsvRows(report = {}) {
   const plan = expiredItemPlan(siteStore(report.pages || []).products);
   if (!plan.length) return [];
@@ -941,10 +1024,12 @@ export function expiredItemsCsvRows(report = {}) {
   ];
 }
 
+/** @param {StoreProduct} product @param {StoreOrg} org */
 function feedCountry(product, org) {
   return product.shipCountry || org.country || CURRENCY_COUNTRY[product.currency] || "";
 }
 
+/** @param {StoreReport} [report] */
 function feedProducts(report = {}) {
   const { products, org } = siteStore(report.pages || []);
   const seen = new Set();
@@ -959,26 +1044,32 @@ function feedProducts(report = {}) {
   };
 }
 
+/** @param {StoreReport} [report] */
 export function storeProducts(report = {}) {
   return feedProducts(report).products;
 }
 
+/** @param {unknown[][]} rows */
 const tsv = (rows) =>
   `${rows.map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n")}\n`;
+/** @param {StoreProduct} product */
 const priceCell = (product) =>
   product.price ? `${product.price}${product.currency ? ` ${product.currency}` : ""}` : "";
+/** @param {string | undefined} value */
 const hostOf = (value) => {
   try {
-    return new URL(value).hostname.replace(/^www\./, "");
+    return new URL(String(value)).hostname.replace(/^www\./, "");
   } catch {
     return "";
   }
 };
 
+/** @param {StoreReport} [report] */
 export function storeFeedFiles(report = {}) {
   const { products, org } = feedProducts(report);
   if (!products.length) return [];
   const seller = org.name || hostOf(report.url || report.origin);
+  /** @param {StoreProduct} product @param {number} index */
   const id = (product, index) => product.sku || product.gtin || `item-${index + 1}`;
   const chatgpt = tsv([
     [
@@ -1048,11 +1139,12 @@ export const STORE_FEED_DESCRIPTIONS = {
 
 export const FREE_LISTING_UNCLICKED_IMPRESSIONS = 100;
 
+/** @param {GoogleListings | null} [googleListings] */
 export function freeListingSummary(googleListings = null) {
   const report = googleListings?.merchant?.freeListings;
   if (!report?.checked) return null;
   const links = new Map(
-    (googleListings.merchant.products || [])
+    (googleListings?.merchant?.products || [])
       .filter((item) => item?.offerId)
       .map((item) => [String(item.offerId).toLowerCase(), item.productAttributes?.link || ""])
   );
@@ -1065,7 +1157,7 @@ export function freeListingSummary(googleListings = null) {
       label: link ? pathOf(link) : row.offerId,
       clicks: Number(row.clicks) || 0,
       impressions: Number(row.impressions) || 0,
-      ctr: row.impressions ? Math.round((row.clicks / row.impressions) * 1000) / 10 : 0
+      ctr: row.impressions ? Math.round((Number(row.clicks) / Number(row.impressions)) * 1000) / 10 : 0
     };
   });
   const clicks = rows.reduce((sum, row) => sum + row.clicks, 0);
@@ -1084,6 +1176,7 @@ export function freeListingSummary(googleListings = null) {
   };
 }
 
+/** @param {GoogleListings | null} googleListings */
 function freeListingFindings(googleListings) {
   const summary = freeListingSummary(googleListings);
   if (!summary?.unclicked.length) return [];
@@ -1104,12 +1197,14 @@ function freeListingFindings(googleListings) {
   ];
 }
 
+/** @param {StoreReport} [report] @param {{ googleListings?: GoogleListings | null }} [options] */
 export function buildStoreMarkupAudit(report = {}, { googleListings = null } = {}) {
   const pages = report.pages || [];
   const { products, org } = siteStore(pages);
   const offered = products.filter((product) => product.hasOffer);
   const freeListings = freeListingSummary(googleListings);
   if (!offered.length) return freeListings ? { status: "listings", freeListings } : { status: "skipped" };
+  /** @param {number} count */
   const share = (count) => count / offered.length;
   const productPages = pages.filter((page) => /\/products?\//i.test(page.finalUrl || page.url || ""));
   const productPagesWithSchema = productPages.filter((page) => page.storeFacts?.products?.length).length;
@@ -1205,6 +1300,7 @@ const LOWEST_PRICE_TEXT =
   /lowest price|lowest.{0,40}30|niedrigste[rn]?\s+(?:gesamt)?preis|tiefstpreis|prix le plus bas|precio más bajo|prezzo più basso|laagste prijs|najniższa cena|preço mais baixo|lägsta pris|laveste pris|alhaisin hinta|nejnižší cena|najnižšia cena|legalacsonyabb ár|cel mai mic preț|(?:price|preis|prix|precio|prezzo|prijs|cena|preço|pris|hinta)[^.\n]{0,40}30[- ](?:days|tage[n]?|jours|días|giorni|dagen|dni|dias|dagar|dage|päivän|dní)|30[- ](?:days|tage[n]?|jours|días|giorni|dagen|dni|dias|dagar|dage|päivän|dní)[^.\n]{0,40}(?:price|preis|prix|precio|prezzo|prijs|cena|preço|pris|hinta)/i;
 const REFERENCE_PRICE_LABEL =
   /\b(?:UVP|RRP|MSRP|PVP|SRP)\b|unverbindliche|empfohlene[rn]? (?:Verkaufs)?preis|prix (?:de vente )?conseillé|precio (?:de venta )?recomendado|prezzo (?:di vendita )?consigliato|adviesprijs|list price|recommended retail/i;
+/** @type {[string, RegExp][]} */
 const REVIEW_WIDGETS = [
   ["Judge.me", /cdn\.judge\.me|class=["'][^"']*\bjdgm-|id=["']judgeme_/i],
   ["Yotpo", /(?:cdn-widgetsrepository|staticw2)\.yotpo\.com|class=["'][^"']*\byotpo[-_ ]/i],
@@ -1220,6 +1316,7 @@ const REVIEW_WIDGETS = [
 const REVIEW_VERIFICATION =
   /verified (?:buyer|purchase|purchaser|customer|owner|review)|reviews? (?:are|is) (?:checked|verified|moderated|collected)|how (?:we|reviews are) (?:verif|check|collect|moderat)|review (?:policy|guidelines)|verifizierte?[rns]? (?:kauf|käufer|bewertung)|avis vérifiés?|achat vérifié|compra verificada|acquisto verificato|geverifieerde|zweryfikowan/i;
 
+/** @param {unknown} [value] */
 const moneyAmount = (value = "") => {
   const match = String(value)
     .replace(/<[^>]+>/g, " ")
@@ -1232,11 +1329,13 @@ const moneyAmount = (value = "") => {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 };
 
+/** @param {string} [lang] @param {string} [currency] */
 export function isEuOrUkLocale(lang = "", currency = "") {
   const region = String(lang || "").split(/[-_]/)[1] || "";
   return isEuLocale(lang, currency) || region.toUpperCase() === "GB" || String(currency).toUpperCase() === "GBP";
 }
 
+/** @param {string} [lang] @param {string} [currency] */
 export function isEuLocale(lang = "", currency = "") {
   const [primary = "", region = ""] = String(lang || "")
     .toLowerCase()
@@ -1250,7 +1349,7 @@ const SHOWN_IN_3D =
   /\b(sofas?|couch(?:es)?|armchairs?|chairs?|tables?|desks?|beds?|mattress(?:es)?|wardrobes?|dressers?|bookcases?|shelv(?:es|ing)|cabinets?|lamps?|rugs?|stools?|sideboards?|sneakers|trainers|shoes|boots|sandals|heels|loafers)\b/i;
 const SHOWN_IN_3D_CATEGORY = /\b(furniture|home (?:&|and) garden|shoes|footwear)\b/i;
 
-/** @param {any[]} pages @param {(page: any) => string} label */
+/** @param {AuditPage[]} pages @param {PageLabel} label */
 function model3dFindings(pages, label) {
   const candidates = pages.filter((page) =>
     (page.storeFacts?.products || []).some(
@@ -1274,8 +1373,10 @@ function model3dFindings(pages, label) {
   ];
 }
 
+/** @param {{ html?: string, bodyText?: string, lang?: string, links?: ({ href?: string } | null)[] }} [page] */
 export function storeLegalFacts({ html = "", bodyText = "", lang = "", links = [] } = {}) {
   const source = String(html || "").slice(0, 1_500_000);
+  /** @type {number[]} */
   const struck = [];
   for (const match of source.matchAll(STRUCK_PRICE)) {
     const inner = match[2] ?? match[3] ?? "";
@@ -1311,15 +1412,21 @@ export function storeLegalFacts({ html = "", bodyText = "", lang = "", links = [
   return Object.keys(facts).length > 1 ? facts : null;
 }
 
+/** @typedef {{ url?: string, price?: unknown, at?: string } | null} PriceRow */
+
+/** @param {AuditPage[]} pages @param {PriceRow[] | null} priceHistory @param {number} now @param {PageLabel} label */
 function saleClaimFindings(pages, priceHistory, now, label) {
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
-  const saleRows = pages
-    .filter((page) => page.storeLegal?.sale)
-    .map((page) => {
-      const product = page.storeFacts?.products?.find((item) => item.hasOffer) || null;
-      return { page, product, sale: page.storeLegal.sale };
-    })
-    .filter(({ product, sale }) => product || (sale.struck.length && sale.percentOff));
+  const saleRows =
+    /** @type {(AuditPage & { storeLegal: StoreLegal & { sale: NonNullable<StoreLegal["sale"]> } })[]} */ (
+      pages.filter((page) => page.storeLegal?.sale)
+    )
+      .map((page) => {
+        const product = page.storeFacts?.products?.find((item) => item.hasOffer) || null;
+        return { page, product, sale: page.storeLegal.sale };
+      })
+      .filter(({ product, sale }) => product || (sale.struck.length && sale.percentOff));
   const euMissing = saleRows.filter(
     ({ page, product, sale }) => !sale.lowestPriceText && isEuLocale(page.storeLegal.lang, product?.currency)
   );
@@ -1335,14 +1442,16 @@ function saleClaimFindings(pages, priceHistory, now, label) {
       )
     );
   const cutoff = now - 30 * 86_400_000;
+  /** @type {Map<string, number[]>} */
   const history = new Map();
   for (const row of priceHistory || []) {
     const key = urlKey(row?.url || "");
     const price = Number(row?.price);
-    if (!key || !(price > 0) || !(Date.parse(row.at) >= cutoff)) continue;
+    if (!key || !(price > 0) || !(Date.parse(String(row?.at)) >= cutoff)) continue;
     if (!history.has(key)) history.set(key, []);
-    history.get(key).push(price);
+    history.get(key)?.push(price);
   }
+  /** @type {{ page: AuditPage, reference: number, lowest: number, currency: string }[]} */
   const inflated = [];
   for (const { page, product, sale } of saleRows) {
     const current = Number(String(product?.price || "").replace(/[^\d.]/g, ""));
@@ -1353,7 +1462,7 @@ function saleClaimFindings(pages, priceHistory, now, label) {
     const seen = (history.get(urlKey(page.finalUrl || page.url)) || []).filter((price) => price > current + 0.005);
     if (!seen.length) continue;
     const lowest = Math.min(...seen);
-    if (lowest < reference - 0.005) inflated.push({ page, reference, lowest, currency: product.currency || "" });
+    if (lowest < reference - 0.005) inflated.push({ page, reference, lowest, currency: product?.currency || "" });
   }
   if (inflated.length)
     findings.push(
@@ -1375,8 +1484,10 @@ We publish all reviews, good and bad, unless they break our rules: abuse, person
 Reviews marked "Verified buyer" are tied to an order. Reviews that were imported from another site or received as part of a free sample say so.
 To report a review, email us at [your email].`;
 
+/** @param {AuditPage[]} pages */
 const sellsProducts = (pages) => pages.some((page) => page.storeFacts?.products?.some((product) => product.hasOffer));
 
+/** @param {AuditPage[]} pages @param {PageLabel} label */
 function reviewVerificationFindings(pages, label) {
   if (!sellsProducts(pages)) return [];
   const withReviews = pages.filter(
@@ -1407,10 +1518,13 @@ function reviewVerificationFindings(pages, label) {
   ];
 }
 
+/** @param {unknown} json */
 const jsonLdScript = (json) =>
   `<script type="application/ld+json">\n${JSON.stringify(json, null, 2).replace(/</g, "\\u003c")}\n</script>`;
 
+/** @param {AuditPage[]} pages @param {PageLabel} label */
 function ebookAccessibilityFindings(pages, label) {
+  /** @type {{ page: AuditPage, url: string | undefined, book: { name: string, id?: string }, fields: string[] }[]} */
   const rows = [];
   for (const page of pages) {
     const url = page.finalUrl || page.url;
