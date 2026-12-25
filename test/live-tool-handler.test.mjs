@@ -13,6 +13,8 @@ import {
 } from "../shared/public-check/url.js";
 import { publicAuditUrlStatus } from "../shared/audit-basics.js";
 import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
+import { headerCheck } from "../shared/free-tools/live.js";
+import { renderOutput } from "../shared/free-tools/render.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const PRIVATE_HOSTS = new Set(["intranet.example"]);
@@ -281,4 +283,22 @@ test("every public URL field uses one message set for an empty, invalid, private
   for (const text of quoted) assert.equal(text, URL_EMPTY_MESSAGE);
   const home = await readFile(new URL("../src/pages/home/NewHomePage.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(home, /Enter a full address|Enter the address of a public page/);
+});
+
+test("the header checker flags a 4xx or 5xx status as a thing to fix with a red status tile", () => {
+  for (const status of [404, 410, 500, 503]) {
+    const result = headerCheck({}, null, {
+      finalUrl: "https://shop.example/gone",
+      status,
+      headers: { "content-type": "text/html", "content-encoding": "br", "cache-control": "no-cache" }
+    });
+    assert.ok(result.notes.some((note) => note.level === "error" && note.text.includes(String(status))));
+    const html = renderOutput(result);
+    assert.match(html, /1 thing to fix/);
+    assert.match(html, new RegExp(`<div class="stat-bad"><dt>Status</dt><dd>${status}</dd></div>`));
+  }
+  const fine = renderOutput(
+    headerCheck({}, null, { finalUrl: "https://shop.example/", status: 200, headers: { "content-type": "text/html" } })
+  );
+  assert.doesNotMatch(fine, /stat-bad|thing to fix/);
 });

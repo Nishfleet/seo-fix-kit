@@ -11,15 +11,39 @@ export function SkeletonRows({ rows = 3, label = "Loading" }) {
   );
 }
 
-/** @param {{ message?: string, error?: unknown, what?: string, onRetry?: () => unknown }} props */
-export function LoadError({ message, error, what, onRetry }) {
+/** @description New-look placeholders shaped like the cards a page will draw: one card per entry, each with a heading
+ * bar and that many lines.
+ * @param {{ cards: number[], label: string }} props */
+export function CardSkeletons({ cards, label }) {
+  return cards.map((rows, index) => (
+    <section
+      aria-hidden={index ? true : undefined}
+      aria-label={index ? undefined : label}
+      className="app-card nl-skel-section"
+      key={index}
+    >
+      <div aria-hidden="true" className="app-card-head">
+        <span className="nl-loading-bar nl-skel-head" />
+      </div>
+      <div aria-hidden="true" className="nl-loading">
+        {Array.from({ length: rows }, (_, row) => (
+          <span className="nl-loading-bar" key={row} style={{ width: `${72 - (row % 4) * 18}%` }} />
+        ))}
+      </div>
+    </section>
+  ));
+}
+
+/** @param {{ message?: string, error?: unknown, what?: string, onRetry?: () => unknown, retryLabel?: string }} props
+ * `retryLabel` names what the button does when another retry action shares the screen, such as "Reload reports". */
+export function LoadError({ message, error, what, onRetry, retryLabel = "Try again" }) {
   const text = error === undefined ? message : loadErrorText(error, what);
   return (
     <div className="app-load-error" role="alert">
-      <p>{text || "This didn’t load. Check your connection and try again."}</p>
+      <p>{text || "This didn’t load. Check your connection."}</p>
       {onRetry && (
         <button className="app-button-secondary" onClick={onRetry} type="button">
-          Try again
+          {retryLabel}
         </button>
       )}
     </div>

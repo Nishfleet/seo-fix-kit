@@ -4,12 +4,13 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { queryKeys } from "../../lib/queries.js";
-import { deletePushSubscription, fetchPushSettings, savePushSubscription, sendTestPush } from "../../lib/requests.js";
+import { pushSettingsQuery } from "../../lib/settings-tab-queries.js";
+import { deletePushSubscription, savePushSubscription, sendTestPush } from "../../lib/requests.js";
 import { currentPushSubscription, deviceLabel, pushSupport, subscribeToPush } from "../../lib/push.js";
 
 export default function PushCard() {
   const queryClient = useQueryClient();
-  const settings = useQuery({ queryKey: queryKeys.pushSettings, queryFn: fetchPushSettings });
+  const settings = useQuery(pushSettingsQuery);
   const [support] = useState(pushSupport);
   const [endpoint, setEndpoint] = useState("");
   const [note, setNote] = useState({ tone: "idle", text: "" });

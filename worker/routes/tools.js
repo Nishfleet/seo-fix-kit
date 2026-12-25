@@ -45,6 +45,7 @@ const TOOLS_STYLE = `
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
       .tool-status.has-errors { color: var(--error); }
+      [data-tool-output] .tool-status { scroll-margin-top: calc(var(--header-height, 64px) + 16px); }
       .tool-status.is-waiting { color: var(--ink-muted); }
       .tool-status.is-failed { color: var(--ink); }
       .tool-status.is-failed::before { background: var(--ink-muted); }
@@ -107,6 +108,8 @@ const TOOLS_STYLE = `
       .tool-stats div { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
       .tool-stats dt { color: var(--ink-muted); font-size: 12px; }
       .tool-stats dd { color: var(--ink); font-size: 20px; font-weight: 600; margin: 4px 0 0; overflow-wrap: anywhere; }
+      .tool-stats div.stat-bad { background: var(--error-surface); border-color: var(--error-line); }
+      .tool-stats .stat-bad dd { color: var(--error); }
       .tool-summary { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
       .tool-tables { display: grid; gap: 16px; margin: 0 0 16px; }
       .tool-tables h3 { font-size: 14px; margin: 0 0 6px; }

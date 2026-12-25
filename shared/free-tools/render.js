@@ -128,7 +128,7 @@ function renderPreview(preview, measure) {
           <dl class="tool-measure">${preview.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${breakable(d.value)}</code>`}</dd></div>`).join("")}</dl>
         </div>`;
     case "stats":
-      return `<dl class="tool-stats">${preview.rows.map((row) => `<div><dt>${esc(row.label)}</dt><dd>${esc(row.value)}</dd></div>`).join("")}</dl>`;
+      return `<dl class="tool-stats">${preview.rows.map((row) => `<div${row.tone ? ` class="stat-${esc(row.tone)}"` : ""}><dt>${esc(row.label)}</dt><dd>${esc(row.value)}</dd></div>`).join("")}</dl>`;
     case "tables":
       return `${preview.summary ? `<p class="tool-summary">${esc(preview.summary)}</p>` : ""}
         <div class="tool-tables">${preview.tables

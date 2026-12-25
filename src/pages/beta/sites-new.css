@@ -634,7 +634,7 @@
   color: var(--bad);
   font-size: 14px;
   font-weight: 600;
-  min-height: 32px;
+  min-height: var(--control-h);
   padding: 0 12px;
   width: fit-content;
 }

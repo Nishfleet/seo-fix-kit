@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import "../billing/settings.css";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
-import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Badge, CardSkeletons, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
@@ -13,7 +13,8 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { formatDate, safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
+import { fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
+import { emailPreferencesQuery } from "../../lib/settings-tab-queries.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -22,10 +23,9 @@ import { sentenceCase } from "../../lib/sentence-case.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
-import { IntegrationsList } from "./IntegrationsList.jsx";
 import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
 
-const HighLevelCard = lazy(() => import("./HighLevelCard.jsx").then((module) => ({ default: module.HighLevelCard })));
+const IntegrationsTab = lazy(() => import("./IntegrationsTab.jsx"));
 
 const MyFixes = lazy(() => import("./MyFixes.jsx"));
 
@@ -324,7 +324,7 @@ function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
 
 export function EmailUpdatesCard() {
   const queryClient = useQueryClient();
-  const preferences = useQuery({ queryKey: queryKeys.emailPreferences, queryFn: fetchEmailPreferences });
+  const preferences = useQuery(emailPreferencesQuery);
   const save = useMutation({
     mutationFn: saveEmailPreferences,
     onSuccess: (data) => queryClient.setQueryData(queryKeys.emailPreferences, data)
@@ -708,29 +708,16 @@ export function DeveloperApiPanel({
       >
         {tab === "widget" && <AuditWidgetCard />}
         {tab === "integrations" && (
-          <Suspense fallback={<SkeletonRows rows={2} label="Loading integrations" />}>
-            {newLook && <IntegrationsList />}
-            <HighLevelCard />
-            {!newLook && (
-              <section className="app-card" aria-labelledby="site-connections-title">
-                <div className="app-card-head">
-                  <div>
-                    <h2 id="site-connections-title">Site connections</h2>
-                    <p className="app-card-subtle">Data sources and publishing, set up for each site.</p>
-                  </div>
-                </div>
-                <p className="app-card-text">
-                  Search Console, Analytics, Bing Webmaster Tools and your CMS connect from each site on the{" "}
-                  <Link className="inline-link" to="/beta/sites">
-                    Sites
-                  </Link>{" "}
-                  page. GitHub pull requests connect from a report’s fixes.{" "}
-                  <a className="inline-link" href="/integrations">
-                    See every integration
-                  </a>
-                </p>
-              </section>
-            )}
+          <Suspense
+            fallback={
+              newLook ? (
+                <CardSkeletons cards={[7]} label="Loading integrations" />
+              ) : (
+                <SkeletonRows rows={2} label="Loading integrations" />
+              )
+            }
+          >
+            <IntegrationsTab />
           </Suspense>
         )}
         {tab === "docs" && <QuickStart code={quickStart} />}

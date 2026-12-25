@@ -1,18 +1,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDate } from "../../lib/format.js";
-import { queryKeys } from "../../lib/queries.js";
-import { fetchAuditLog } from "../../lib/requests.js";
+import { auditLogQuery } from "../../lib/settings-tab-queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 export default function ActivityCard() {
-  const log = useInfiniteQuery({
-    queryKey: queryKeys.auditLog,
-    queryFn: ({ pageParam }) => fetchAuditLog(pageParam),
-    initialPageParam: "",
-    getNextPageParam: (page) => page.nextBefore || undefined
-  });
+  const log = useInfiniteQuery(auditLogQuery);
   const events = log.data?.pages.flatMap((page) => page.events) || [];
 
   return (
