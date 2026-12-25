@@ -62,7 +62,7 @@ test("without JavaScript the wide header stays one row and every nav link can be
   const header = await page.locator(".site-header").boundingBox();
   expect(header.height).toBeLessThanOrEqual(66);
   await expect(page.locator(".site-menu-summary")).toBeHidden();
-  const items = page.locator(".site-nav > a:not(.nav-cta), .site-nav-trigger");
+  const items = page.locator(".site-nav > a:not(.nav-cta, .nav-signup), .site-nav-trigger");
   const count = await items.count();
   expect(count).toBeGreaterThanOrEqual(5);
   for (let index = 0; index < count; index += 1) await expect(items.nth(index)).toBeInViewport();

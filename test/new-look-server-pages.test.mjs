@@ -254,9 +254,63 @@ test("the preview header carries the check-a-page link in the menu, on pages the
           <a class="btn btn-primary btn-sm header-cta" href="/check">Check a page</a></div></header>`;
   assert.ok(
     withServerLook(page, { origin: "https://example.test" }).includes(
-      `<a href="/docs">Help</a>\n        <a href="https://example.test/check" class="nav-cta">Check a page</a></nav>`
+      `<a href="/docs">Help</a>\n        <a href="https://example.test/#get-started" class="nav-signup">Start free</a><a href="https://example.test/check" class="nav-cta">Check a page</a></nav>`
     )
   );
+});
+
+test("the preview header ends on a filled Start free button and the phone menu on Start free, both to the sign-up form", async () => {
+  const html = await preview("/pricing");
+  assert.match(
+    html,
+    /<a href="https:\/\/seofixkit\.com\/#get-started" class="nav-signup">Start free<\/a><a href="https:\/\/seofixkit\.com\/check" class="nav-cta">/
+  );
+  assert.match(
+    html,
+    /<a class="btn btn-primary btn-sm header-cta" href="https:\/\/seofixkit\.com\/check">Check a page<\/a><a class="btn btn-primary btn-sm header-signup" href="https:\/\/seofixkit\.com\/#get-started">Start free<\/a>/
+  );
+  if (!NEW_LOOK_ON) assert.doesNotMatch(await forOthers("/pricing"), /header-signup|nav-signup/);
+});
+
+test("support in the preview puts its contact card beside the text, with the closing band after both", async () => {
+  const html = await preview("/support");
+  const main = mainOf(html);
+  assert.match(main, /^<main[^>]* class="hero-light nl-prose aside-page" id="main"><div class="aside-page-head">/);
+  const order = ["aside-page-head", 'class="support-top"', "aside-page-body", "support-closer"].map((name) =>
+    main.indexOf(name)
+  );
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+    "head, contact card, text, closing band"
+  );
+  assert.ok(!order.includes(-1));
+});
+
+test("the comparison hub folds which to pick under each card, keeping every tool's advice", async () => {
+  const { COMPARISONS } = await import("../shared/acquisition-pages.js");
+  const html = await preview("/vs");
+  const folds =
+    html.match(/<details class="compare-pick"><summary>Which to pick<\/summary><p>[^<]+<\/p><\/details>/g) || [];
+  assert.equal(folds.length, COMPARISONS.length);
+});
+
+test("the agencies confirmation in the preview can name the reply address, read once from this tab's session", async () => {
+  const { agenciesHtml } = await import("../worker/routes/company-pages.js");
+  const sent = agenciesHtml(ORIGIN, {}, {}, { newLook: true, freeFix: { sent: true } });
+  assert.match(sent, /We reply by email to <span data-reply-to>the address you gave<\/span>\./);
+  assert.match(
+    sent,
+    /sessionStorage\.getItem\("sfk-free-fix-email"\);sessionStorage\.removeItem\("sfk-free-fix-email"\)/
+  );
+  const form = agenciesHtml(ORIGIN, {}, {}, { newLook: true });
+  assert.match(
+    form,
+    /<\/form><script nonce="__SFK_NONCE__">\(function\(\)\{try\{var form=document\.currentScript\.previousElementSibling;/
+  );
+  const old = agenciesHtml(ORIGIN, {}, {}, { freeFix: { sent: true } });
+  assert.match(old, /We reply by email to the address you gave\./);
+  assert.doesNotMatch(old, /sfk-free-fix-email/);
 });
 
 test("the Shopify page charts the eight most common problems from the counts it lists", async () => {
