@@ -104,6 +104,11 @@ class SeoFixKit:
         """Get a client intake link. POST /v1/agency/intake-links"""
         return self.request("POST", f"/v1/agency/intake-links", body=body, query=None)
 
+    def revoke_intake_link(self, params=None):
+        """Turn off an intake link. DELETE /v1/agency/intake-links/{intake_link_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/agency/intake-links/{_need(params, 'intake_link_id')}", body=None, query=None)
+
     def revoke_proposal(self, params=None):
         """Withdraw a proposal. DELETE /v1/agency/proposals/{proposal_id}"""
         params = params or {}

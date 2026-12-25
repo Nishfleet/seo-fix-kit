@@ -28,6 +28,8 @@ import { prospectRows } from "../shared/agency-prospects.js";
 import { tableCsv } from "../shared/table-csv.js";
 
 const ORIGIN = "https://seofixkit.com";
+const BROWSER =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const OWNER = "agency@example.com";
 const now = () => new Date().toISOString();
 const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
@@ -301,6 +303,44 @@ test("agency features are locked without Agency Workspace", async () => {
   assert.equal((await call("GET", "/api/agency/prospects")).status, 402);
 });
 
+test("a link preview, mail scanner, HEAD or prefetch does not count as the client opening a proposal", async () => {
+  const { db, call, sent } = world();
+  const created = await call("POST", "/api/reports/client-report-0001/proposals", {
+    title: "SEO repair plan",
+    clientName: "Client Co",
+    items: ["Missing title"],
+    price: 500,
+    currency: "usd"
+  });
+  const { proposal } = await created.json();
+  const path = `/p/${proposal.id}`;
+  const robots = [
+    "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Microsoft Office/16.0 (Windows NT 10.0; Microsoft Outlook 16.0.17928; Pro)",
+    "WhatsApp/2.23.20.0",
+    "TelegramBot (like TwitterBot)",
+    "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "curl/8.5.0",
+    ""
+  ];
+  for (const agent of robots) {
+    assert.equal((await call("GET", path, null, { cookie: "", "user-agent": agent })).status, 200);
+  }
+  await call("HEAD", path, null, { cookie: "", "user-agent": BROWSER });
+  await call("GET", path, null, { cookie: "", "user-agent": BROWSER, "sec-purpose": "prefetch;prerender" });
+  await call("GET", path, null, { cookie: "", "user-agent": BROWSER, purpose: "prefetch" });
+  const before = db.rows(`SELECT first_viewed_at, view_count FROM agency_proposals`)[0];
+  assert.equal(before.first_viewed_at, null);
+  assert.equal(before.view_count, 0);
+  assert.equal(sent.filter((message) => message.subject?.includes("opened your proposal")).length, 0);
+  await call("GET", path, null, { cookie: "", "user-agent": BROWSER });
+  const after = db.rows(`SELECT first_viewed_at, view_count FROM agency_proposals`)[0];
+  assert.ok(after.first_viewed_at);
+  assert.equal(after.view_count, 1);
+});
+
 test("a proposal page shows scope and price, and tells the agency once on the client's first view", async () => {
   const { db, call, sent } = world();
   const created = await call("POST", "/api/reports/client-report-0001/proposals", {
@@ -332,7 +372,7 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   assert.equal(db.rows(`SELECT first_viewed_at FROM agency_proposals`)[0].first_viewed_at, null);
   await call("GET", `/p/${proposal.id}?preview=1`, null, { cookie: "" });
   assert.equal(opened(), 0);
-  await Promise.all([1, 2, 3].map(() => call("GET", `/p/${proposal.id}`, null, { cookie: "" })));
+  await Promise.all([1, 2, 3].map(() => call("GET", `/p/${proposal.id}`, null, { cookie: "", "user-agent": BROWSER })));
   assert.equal(opened(), 1);
   const row = db.rows(`SELECT first_viewed_at, view_count FROM agency_proposals`)[0];
   assert.ok(row.first_viewed_at);
@@ -1399,4 +1439,26 @@ test("two overlapping releases of a held report email the client once", async ()
     sent.map((message) => message.to),
     ["owner@client.example"]
   );
+});
+
+test("a shared report counts as opened only on a real visit by someone other than the agency", async () => {
+  const { db, call } = world();
+  const created = await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" });
+  const share = await created.json();
+  const path = `/r/${share.share.id}`;
+  const viewed = () => db.rows(`SELECT last_viewed_at FROM report_share_links`)[0].last_viewed_at;
+  const opened = async () =>
+    (await (await call("GET", "/api/agency/clients/client.example/log")).json()).entries.some(
+      (entry) => entry.text === "Client opened the shared report"
+    );
+  assert.equal((await call("GET", path, null, { cookie: "", "user-agent": "Slackbot-LinkExpanding 1.0" })).status, 200);
+  await call("GET", path, null, { cookie: "", "user-agent": "Mozilla/5.0 (compatible; Mimecast/1.0)" });
+  await call("HEAD", path, null, { cookie: "", "user-agent": BROWSER });
+  await call("GET", path, null, { cookie: "", "user-agent": BROWSER, "sec-purpose": "prefetch" });
+  await call("GET", path, null, { "user-agent": BROWSER });
+  assert.equal(viewed(), null);
+  assert.equal(await opened(), false);
+  await call("GET", path, null, { cookie: "", "user-agent": BROWSER });
+  assert.ok(viewed());
+  assert.equal(await opened(), true);
 });

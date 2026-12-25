@@ -4,7 +4,7 @@ import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-f
 import { scheduleClientResponse } from "../lib/client-reports.js";
 import * as agency from "./agency.js";
 import { findLeads } from "./agency-leads.js";
-import { createIntakeLink } from "./agency-onboarding.js";
+import { createIntakeLink, revokeIntakeLink } from "./agency-onboarding.js";
 import { updateScheduleClients } from "./audits.js";
 import { resolveApiAuditReport, teaserLock } from "./developer-api.js";
 import { createReportShare, listReportShares } from "./shares.js";
@@ -248,11 +248,19 @@ export async function apiRemovePortalUser(request, env, params) {
     .bind(now, allowed.access.ownerEmail, host, email)
     .run();
   if (!Number(updated?.meta?.changes || 0)) return notFound("That portal login was not found.");
+  await agency.endOrphanPortalSessions(env, allowed.access.ownerEmail, { email });
   await agency.logWork(env, allowed.access.ownerEmail, host, "portal", `Removed ${email}'s portal login`);
   return jsonNoStore({ ok: true, host, email, removed: true });
 }
 
 export const apiCreateIntakeLink = plainRoute(createIntakeLink, "/api/agency/intake-links");
+
+export async function apiRevokeIntakeLink(request, env, params) {
+  const allowed = await gate(request, env);
+  if (allowed.response) return allowed.response;
+  const id = String(params.id || "");
+  return revokeIntakeLink(inner(request, allowed.access, `/api/agency/intake-links/${enc(id)}`, "DELETE"), env, { id });
+}
 
 export async function apiRevokeShare(request, env, params) {
   const allowed = await gate(request, env);

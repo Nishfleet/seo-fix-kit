@@ -1176,10 +1176,11 @@ export const HELP_ARTICLES = [
     body: [
       "Leads come from OpenStreetMap, with website, phone, email and address where the business listed them. You get 25 new searches a day, and repeating a search within 7 days is free.",
       "You can check 50 prospect sites a day. Download the list as CSV to load it into your CRM.",
-      "A proposal page shows the scope, the price, the score the site would reach after the work and your booking link, in your branding. You get an email and a `proposal.viewed` webhook the first time the client opens it. Withdraw a proposal any time from the Agency page.",
+      "A proposal page shows the scope, the price, the score the site would reach after the work and your booking link, in your branding. You get an email and a `proposal.viewed` webhook the first time the client opens it in a browser; link previews in Slack or chat apps and mail link scanners don't count. Withdraw a proposal any time from the Agency page.",
       "Each proposal has a next step and a date, two weeks out unless you pick another. The client sees both on the proposal. If the date passes and you haven't marked the client's answer, Home and the Proposals tab remind you to follow up. We never email your client about it. Mark **Client said yes** or **Client said no** from the proposal's menu.",
       "The intake form asks for goals, competitors, keywords and location. The answers land on the Agency page, ready to start the first audit.",
-      "Agents can run the same flow with `find_leads`, `start_prospects`, `create_proposal` and `create_intake_link`. These tools come with Agency Workspace."
+      "If an intake link was shared too widely or brings in junk answers, use **New link** in Clients > Settings or on the client's panel. The old link stops taking answers. **Turn off link** stops it with no replacement.",
+      "Agents can run the same flow with `find_leads`, `start_prospects`, `create_proposal`, `create_intake_link` and `revoke_intake_link`. These tools come with Agency Workspace."
     ],
     related: ["client-reporting", "audit-widget", "agency-white-label"]
   },
