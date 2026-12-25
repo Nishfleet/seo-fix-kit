@@ -1,0 +1,23 @@
+import { useCallback, useState } from "react";
+import { toast } from "./toast.js";
+
+/** @typedef {(tone: string, text: string, options?: { undo?: (() => void) | null }) => void} ShowResult */
+
+/** @param {boolean} inToast when true, confirmations go to the toast and only errors stay inline, so nothing is
+ * inserted above the content the person is working on
+ * @returns {[string, string, ShowResult]} the inline tone, the inline text, and the function that reports a result */
+export function useActionResult(inToast) {
+  const [result, setResult] = useState({ tone: "idle", text: "" });
+  const show = useCallback(
+    /** @type {ShowResult} */ (tone, text, { undo = null } = {}) => {
+      if (!inToast || tone === "error") {
+        setResult({ tone, text });
+        return;
+      }
+      setResult({ tone: tone === "loading" ? "loading" : "idle", text: "" });
+      if (tone === "success" && text) toast(text, { undo });
+    },
+    [inToast]
+  );
+  return [result.tone, result.text, show];
+}
