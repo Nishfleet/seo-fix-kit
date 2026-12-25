@@ -707,10 +707,12 @@ test("the preview changelog lists each change of the week once, and every day ke
 });
 
 test("the skip link in the preview lands focus inside the page, and other visitors get today's markup @old-look", async () => {
-  assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light" id="main">/);
+  assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light nl-plans-first" id="main">/);
   assert.match(
     await forOthers("/pricing"),
-    NEW_LOOK_ON ? /<main tabindex="-1" class="hero-light" id="main">/ : /<main class="hero-light" id="main">/
+    NEW_LOOK_ON
+      ? /<main tabindex="-1" class="hero-light nl-plans-first" id="main">/
+      : /<main class="hero-light" id="main">/
   );
 });
 
