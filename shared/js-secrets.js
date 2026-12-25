@@ -1,8 +1,14 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {{ kind: string, label: string, impact: string, rotate: string, pattern: RegExp, group?: number, context?: RegExp, contextAlso?: RegExp, alsoWhen?: { pattern: RegExp, context: RegExp } }} SecretRule */
+/** @typedef {ReturnType<typeof scanForSecrets>[number]} SecretHit */
+
 export const JS_SCAN_MAX_SCRIPTS = 15;
 export const JS_MAP_MAX_PROBES = 6;
 
+/** @param {string} text @param {number} index @param {RegExp} pattern @param {number} [span] */
 const near = (text, index, pattern, span = 400) => pattern.test(text.slice(Math.max(0, index - span), index + span));
 
+/** @type {SecretRule[]} */
 const SECRET_RULES = [
   {
     kind: "stripe-live",
@@ -176,14 +182,18 @@ const SECRET_RULES = [
   }
 ];
 
+/** @param {string} [value] */
 export function redactSecret(value = "") {
   const text = String(value);
   const keep = Math.min(text.length - 4, Math.max(4, Math.min(12, Math.floor(text.length / 5))));
   return `${text.slice(0, keep)}… (${text.length} characters)`;
 }
 
+/** @param {SecretRule} rule @param {string} text */
 function matchesFor(rule, text) {
+  /** @type {string[]} */
   const found = [];
+  /** @param {RegExp} pattern @param {number | undefined} group @param {RegExp | null | undefined} needContext */
   const collect = (pattern, group, needContext) => {
     for (const match of text.matchAll(pattern)) {
       const value = group ? match[group] : match[0];
@@ -198,9 +208,11 @@ function matchesFor(rule, text) {
   return [...new Set(found)];
 }
 
+/** @param {string} [text] @param {string} [source] */
 export function scanForSecrets(text = "", source = "") {
   const body = String(text || "");
   if (!body) return [];
+  /** @type {{ kind: string, label: string, prefix: string, source: string }[]} */
   const hits = [];
   for (const rule of SECRET_RULES) {
     for (const value of matchesFor(rule, body).slice(0, 3)) {
@@ -212,6 +224,7 @@ export function scanForSecrets(text = "", source = "") {
   return hits;
 }
 
+/** @param {string} [body] @param {string} [scriptUrl] */
 export function sourceMapCandidate(body = "", scriptUrl = "") {
   const tail = String(body || "").slice(-2000);
   const declared = [...tail.matchAll(/\/[/*][#@]\s*sourceMappingURL=([^\s*'"]+)/g)].pop()?.[1] || "";
@@ -223,20 +236,25 @@ export function sourceMapCandidate(body = "", scriptUrl = "") {
   }
 }
 
+/** @param {{ status?: number | null, body?: string } | null | undefined} result */
 export function isSourceMap(result) {
   if (!result || result.status !== 200) return false;
   const body = String(result.body || "").trimStart();
   return body.startsWith("{") && /"mappings"\s*:/.test(body.slice(0, 200_000)) && /"sources"\s*:/.test(body);
 }
 
+/** @param {string} [host] */
 const siteOf = (host = "") => String(host).toLowerCase().split(".").slice(-2).join(".");
 
+/** @param {AuditPage | null | undefined} home @param {string} origin */
 export function firstPartyScripts(home, origin) {
   if (!home) return [];
   const site = siteOf(new URL(origin).hostname);
-  const urls = [...(home.rendered?.scripts || []), ...(home.static?.scripts || [])]
-    .map((script) => script?.src)
-    .filter(Boolean);
+  const urls = /** @type {string[]} filter(Boolean) drops the scripts without a src */ (
+    [...(home.rendered?.scripts || []), ...(home.static?.scripts || [])]
+      .map((script) => /** @type {{ src?: string }} a bare string has no src, so it reads undefined */ (script)?.src)
+      .filter(Boolean)
+  );
   return [...new Set(urls)]
     .filter((url) => {
       try {
@@ -249,6 +267,7 @@ export function firstPartyScripts(home, origin) {
     .slice(0, JS_SCAN_MAX_SCRIPTS);
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "issue",
   severity,
@@ -261,9 +280,11 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+/** @param {{ secrets?: SecretHit[], sourceMaps?: string[] }} [scan] */
 export function jsSecretFindings({ secrets = [], sourceMaps = [] } = {}) {
   const findings = [];
   if (secrets.length) {
+    /** @type {Map<string, SecretHit[]>} */
     const byKind = new Map();
     for (const hit of secrets) {
       const list = byKind.get(hit.kind) || [];
@@ -280,7 +301,7 @@ export function jsSecretFindings({ secrets = [], sourceMaps = [] } = {}) {
           .map((rule) =>
             byKind
               .get(rule.kind)
-              .map((hit) => `${rule.label} ${hit.prefix} in ${hit.source}`)
+              ?.map((hit) => `${rule.label} ${hit.prefix} in ${hit.source}`)
               .join("; ")
           )
           .join("; ") + ".",

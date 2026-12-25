@@ -276,6 +276,23 @@ export default [
     }
   },
   {
+    // CI hands each e2e shard its tests through playwright --test-list, whose lines
+    // join describe and test titles with "›" (e2e/shard-plan.mjs). A title holding
+    // that character can't be listed, so the merge queue's shard planner stops
+    // before any test runs. Refuse it here so a pull request's lint finds it first.
+    files: ["e2e/**/*.mjs"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression:matches([callee.name='test'], [callee.object.name='test']) > :matches(Literal[value=/›/], TemplateLiteral:has(TemplateElement[value.raw=/›/]))",
+          message: 'A test title can\'t contain "›": the --test-list separator CI uses to hand shards their tests.'
+        }
+      ]
+    }
+  },
+  {
     files: ["worker/lib/paid-features.js"],
     rules: { "no-restricted-syntax": ["error", FETCH_BINDING_BAND] }
   },

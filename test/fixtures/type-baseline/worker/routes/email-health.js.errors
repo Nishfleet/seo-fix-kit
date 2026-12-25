@@ -1,6 +1,3 @@
-TS2339: Property 'data' does not exist on type '{ data: { email: string; action: "suppress" | "unsuppress"; }; } | { error: { error: string; field?: string | un
-TS2339: Property 'error' does not exist on type '{ data: { email: string; action: "suppress" | "unsuppress"; }; } | { error: { error: string; field?: string | u
-TS2339: Property 'error' does not exist on type '{ data: { email: string; action: "suppress" | "unsuppress"; }; } | { error: { error: string; field?: string | u
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.

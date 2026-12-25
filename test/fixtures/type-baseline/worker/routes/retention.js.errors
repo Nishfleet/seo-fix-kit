@@ -1,9 +1,4 @@
-TS2339: Property 'data' does not exist on type '{ data: { offer: "discount" | "downgrade" | "pause" | "yearly"; reason: string; months?: number | null | undefin
-TS2339: Property 'data' does not exist on type '{ data: { reason?: string | null | undefined; comment: string; offerShown: string; }; } | { error: { error: stri
-TS2339: Property 'error' does not exist on type '{ data: { offer: "discount" | "downgrade" | "pause" | "yearly"; reason: string; months?: number | null | undefi
-TS2339: Property 'error' does not exist on type '{ data: { offer: "discount" | "downgrade" | "pause" | "yearly"; reason: string; months?: number | null | undefi
-TS2339: Property 'error' does not exist on type '{ data: { reason?: string | null | undefined; comment: string; offerShown: string; }; } | { error: { error: str
-TS2339: Property 'error' does not exist on type '{ data: { reason?: string | null | undefined; comment: string; offerShown: string; }; } | { error: { error: str
+TS2322: Type 'number | undefined' is not assignable to type 'number'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS7006: Parameter '_unsubscribeUrl' implicitly has an 'any' type.

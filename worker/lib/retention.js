@@ -6,6 +6,7 @@ import { safeFetch } from "../../shared/url-safety.js";
 
 const DAY = 86_400_000;
 const PLAN_KEYS = [OFFER_KEYS.AGENCY_WORKSPACE, OFFER_KEYS.MONITORING];
+/** @type {Record<string, string>} */
 const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPACE]: "Agency Workspace" };
 
 export const READ_ONLY_GRACE_DAYS = 14;
@@ -15,6 +16,7 @@ export const RENEWAL_NOTICE_DAYS = { min: 25, max: 35 };
 
 export { CANCEL_REASONS };
 
+/** @type {Record<string, string>} */
 const DODO_FEEDBACK = {
   price: "too_expensive",
   missing: "missing_features",
@@ -26,10 +28,12 @@ const DODO_FEEDBACK = {
   other: "other"
 };
 
+/** @param {string} offerKey @returns {string} */
 export function planName(offerKey) {
   return PLAN_NAMES[offerKey] || "plan";
 }
 
+/** @param {string | null | undefined} text @returns {any} */
 function parseDetail(text) {
   try {
     return JSON.parse(text || "{}") || {};
@@ -38,6 +42,7 @@ function parseDetail(text) {
   }
 }
 
+/** @param {{ event?: unknown, detail_json?: string | null, to_status?: unknown }} [row] @returns {string} */
 export function lifecycleEventKind(row = {}) {
   const event = String(row.event || "");
   const detail = parseDetail(row.detail_json);
@@ -46,6 +51,7 @@ export function lifecycleEventKind(row = {}) {
   if (event === "subscription_unchanged") return eventType === "subscription.past_due" ? "past_due" : "";
   if (event !== "subscription_inactive") return "";
   const status = String(row.to_status || "").toLowerCase();
+  /** @param {string} text */
   const pick = (text) =>
     /on_hold|frozen/.test(text)
       ? "on_hold"
@@ -61,9 +67,17 @@ export function lifecycleEventKind(row = {}) {
   return pick(status) || pick(eventType);
 }
 
+/** @typedef {{ id: string, offerKey: string, since: string, provider: string, state?: string }} LifecycleMark */
+
+/** @param {any[]} [events]
+ * @returns {{ issue: LifecycleMark | null, paused: LifecycleMark | null, ended: LifecycleMark | null }}
+ */
 export function lifecycleStateFromEvents(events = []) {
+  /** @type {LifecycleMark | null} */
   let issue = null;
+  /** @type {LifecycleMark | null} */
   let paused = null;
+  /** @type {LifecycleMark | null} */
   let ended = null;
   for (const row of [...events].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
     const kind = lifecycleEventKind(row);
@@ -81,7 +95,7 @@ export function lifecycleStateFromEvents(events = []) {
     } else if (kind === "past_due" || kind === "on_hold" || kind === "failed") {
       issue =
         issue && issue.offerKey === mark.offerKey
-          ? { ...issue, state: kind, provider: mark.provider }
+          ? { .../** @type {LifecycleMark} */ (issue), state: kind, provider: mark.provider }
           : { ...mark, state: kind };
       paused = null;
       ended = null;
@@ -120,24 +134,29 @@ export function pickSaveOffer({
   return null;
 }
 
+/** @param {Partial<Env>} [env] @returns {number} */
 export function saveDiscountPercent(env = {}) {
   const value = Number(env.SEOFIXKIT_SAVE_DISCOUNT_PERCENT || 0);
   return Number.isInteger(value) && value > 0 && value <= 50 ? value : 0;
 }
 
+/** @param {Partial<Env>} [env] @returns {number} */
 export function winBackDiscountPercent(env = {}) {
   const value = Number(env.SEOFIXKIT_WINBACK_DISCOUNT_PERCENT || 0);
   return Number.isInteger(value) && value > 0 && value <= 50 ? value : 0;
 }
 
+/** @param {Partial<Env>} [env] @returns {boolean} */
 export function pauseOfferOn(env = {}) {
   return String(env.SEOFIXKIT_PAUSE_OFFER || "true").toLowerCase() !== "false";
 }
 
+/** @param {Partial<Env>} [env] @returns {boolean} */
 export function dodoRetentionReady(env = {}) {
   return Boolean(dodoApiKey(env) && dodoBaseUrl(env));
 }
 
+/** @type {Record<string, { month: string, year: string }>} */
 const PLAN_ENV = {
   [OFFER_KEYS.MONITORING]: {
     month: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID",
@@ -149,25 +168,31 @@ const PLAN_ENV = {
   }
 };
 
-const envText = (env, name) => String(env?.[name] || "").trim();
+/** @param {Partial<Env> | null | undefined} env @param {string} name @returns {string} */
+const envText = (env, name) => String(env?.[/** @type {keyof Env} */ (name)] || "").trim();
 
+/** @param {Partial<Env>} [env] @param {string} [offerKey] @returns {{ month: string[], year: string[] }} */
 export function planProductIds(env = {}, offerKey = "") {
   const names = PLAN_ENV[offerKey] || PLAN_ENV[OFFER_KEYS.MONITORING];
   return { month: regionalProductIds(env, names.month), year: regionalProductIds(env, names.year) };
 }
 
+/** @param {Partial<Env>} [env] @returns {string[]} */
 export function allPlanProductIds(env = {}) {
   return PLAN_KEYS.flatMap((key) => Object.values(planProductIds(env, key)).flat());
 }
 
+/** @param {Partial<Env>} env @param {string} productId @returns {string} */
 export function planForProduct(env, productId) {
   return PLAN_KEYS.find((key) => Object.values(planProductIds(env, key)).flat().includes(productId)) || "";
 }
 
+/** @param {Partial<Env>} env @param {string} offerKey @param {string} productId @returns {"year" | "month"} */
 export function intervalForProduct(env, offerKey, productId) {
   return productId && planProductIds(env, offerKey).year.includes(productId) ? "year" : "month";
 }
 
+/** @param {Partial<Env>} env @param {string} productId @returns {string | undefined} */
 function productTier(env, productId) {
   const names = Object.values(PLAN_ENV).flatMap((plan) => [plan.month, plan.year]);
   return Object.keys(PRICE_TIERS).find(
@@ -175,6 +200,9 @@ function productTier(env, productId) {
   );
 }
 
+/** @param {Partial<Env>} env @param {string} offerKey @param {"month" | "year"} interval @param {string} [currentProductId]
+ * @returns {string}
+ */
 export function matchingProductId(env, offerKey, interval, currentProductId = "") {
   const names = PLAN_ENV[offerKey] || PLAN_ENV[OFFER_KEYS.MONITORING];
   const tier = productTier(env, currentProductId);
@@ -183,6 +211,7 @@ export function matchingProductId(env, offerKey, interval, currentProductId = ""
   return (tier && envText(env, regionalEnvName(names[interval], tier))) || base;
 }
 
+/** @param {{ interval?: string, periodEnd?: string, createdAt?: string, now?: Date }} [subscription] @returns {string} */
 export function renewalNoticeKey({ interval = "month", periodEnd = "", createdAt = "", now = new Date() } = {}) {
   const today = now.getTime();
   if (interval === "year") {
@@ -201,6 +230,7 @@ export function renewalNoticeKey({ interval = "month", periodEnd = "", createdAt
   return days >= RENEWAL_NOTICE_DAYS.min && days <= RENEWAL_NOTICE_DAYS.max ? `month:${year}` : "";
 }
 
+/** @param {string} since @param {Date} [now] @returns {number} */
 export function dunningFollowUpDay(since, now = new Date()) {
   const start = Date.parse(since);
   if (!Number.isFinite(start)) return 0;
@@ -208,6 +238,7 @@ export function dunningFollowUpDay(since, now = new Date()) {
   return [...DUNNING_FOLLOW_UP_DAYS].reverse().find((day) => days >= day && days < day + 3) || 0;
 }
 
+/** @param {string | number | Date} iso @param {number} months @returns {string} */
 export function addMonths(iso, months) {
   const date = new Date(iso);
   const day = date.getUTCDate();
@@ -218,6 +249,13 @@ export function addMonths(iso, months) {
   return date.toISOString();
 }
 
+/** @typedef {{ fetchImpl?: (input: string, init?: RequestInit) => Promise<Response> }} DodoCallOptions */
+
+/** @param {Partial<Env>} env
+ * @param {string} path
+ * @param {DodoCallOptions & { method?: string, body?: unknown }} [options]
+ * @returns {Promise<any>}
+ */
 export async function dodoCall(env, path, { method = "GET", body, fetchImpl = safeFetch } = {}) {
   const response = await fetchImpl(`${dodoBaseUrl(env)}${path}`, {
     method,
@@ -240,8 +278,10 @@ export async function dodoCall(env, path, { method = "GET", body, fetchImpl = sa
   return payload || {};
 }
 
+/** @param {string} id @returns {string} */
 const subscriptionPath = (id) => `/subscriptions/${encodeURIComponent(id)}`;
 
+/** @param {Partial<Env>} env @param {string} subscriptionId @param {DodoCallOptions} [options] */
 export async function fetchDodoSubscription(env, subscriptionId, options = {}) {
   const payload = await dodoCall(env, subscriptionPath(subscriptionId), options);
   return {
@@ -262,12 +302,17 @@ export async function fetchDodoSubscription(env, subscriptionId, options = {}) {
   };
 }
 
+/** @param {Partial<Env>} env @param {string} id @param {DodoCallOptions} [options] @returns {Promise<any>} */
 export const pauseDodoSubscription = (env, id, options = {}) =>
   dodoCall(env, subscriptionPath(id), { ...options, method: "PATCH", body: { status: "paused" } });
 
+/** @param {Partial<Env>} env @param {string} id @param {DodoCallOptions} [options] @returns {Promise<any>} */
 export const resumeDodoSubscription = (env, id, options = {}) =>
   dodoCall(env, subscriptionPath(id), { ...options, method: "PATCH", body: { status: "active" } });
 
+/** @param {Partial<Env>} env @param {string} id @param {{ reason?: string, comment?: string }} [feedback] @param {DodoCallOptions} [options]
+ * @returns {Promise<any>}
+ */
 export const scheduleDodoCancel = (env, id, { reason = "", comment = "" } = {}, options = {}) =>
   dodoCall(env, subscriptionPath(id), {
     ...options,
@@ -280,6 +325,9 @@ export const scheduleDodoCancel = (env, id, { reason = "", comment = "" } = {}, 
     }
   });
 
+/** @param {Partial<Env>} env @param {string} id @param {{ reason?: string, comment?: string }} [feedback] @param {DodoCallOptions} [options]
+ * @returns {Promise<any>}
+ */
 export const cancelDodoNow = (env, id, { reason = "", comment = "" } = {}, options = {}) =>
   dodoCall(env, subscriptionPath(id), {
     ...options,
@@ -292,9 +340,13 @@ export const cancelDodoNow = (env, id, { reason = "", comment = "" } = {}, optio
     }
   });
 
+/** @param {Partial<Env>} env @param {string} id @param {DodoCallOptions} [options] @returns {Promise<any>} */
 export const undoDodoCancel = (env, id, options = {}) =>
   dodoCall(env, subscriptionPath(id), { ...options, method: "PATCH", body: { cancel_at_next_billing_date: false } });
 
+/** @typedef {{ productId: string, discountCodes?: string[], effectiveAt?: string, proration?: string, onPaymentFailure?: string }} PlanChange */
+
+/** @param {PlanChange} change */
 const changePlanBody = ({
   productId,
   discountCodes,
@@ -310,9 +362,11 @@ const changePlanBody = ({
   ...(onPaymentFailure ? { on_payment_failure: onPaymentFailure } : {})
 });
 
+/** @param {Partial<Env>} env @param {string} id @param {PlanChange} change @param {DodoCallOptions} [options] @returns {Promise<any>} */
 export const changeDodoPlan = (env, id, change, options = {}) =>
   dodoCall(env, `${subscriptionPath(id)}/change-plan`, { ...options, method: "POST", body: changePlanBody(change) });
 
+/** @param {Partial<Env>} env @param {string} id @param {PlanChange} change @param {DodoCallOptions} [options] */
 export async function previewDodoPlanChange(env, id, change, options = {}) {
   const payload = await dodoCall(env, `${subscriptionPath(id)}/change-plan/preview`, {
     ...options,
@@ -329,16 +383,22 @@ export async function previewDodoPlanChange(env, id, change, options = {}) {
   };
 }
 
+/** @param {number} minor @param {string} currency @returns {string} */
 export function moneyLabel(minor, currency) {
   if (!Number.isFinite(minor) || !currency) return "";
   try {
     const format = new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() });
-    return format.format(minor / 10 ** format.resolvedOptions().maximumFractionDigits);
+    return format.format(minor / 10 ** /** @type {number} */ (format.resolvedOptions().maximumFractionDigits));
   } catch {
     return "";
   }
 }
 
+/** @param {Partial<Env>} env
+ * @param {{ percent: number, name: string, productIds: string[], ownerEmail: string, kind: string, cycles?: number }} discount
+ * @param {DodoCallOptions} [options]
+ * @returns {Promise<string>}
+ */
 export async function createDodoPercentDiscount(
   env,
   { percent, name, productIds, ownerEmail, kind, cycles = 1 },
@@ -362,6 +422,7 @@ export async function createDodoPercentDiscount(
   return String(payload.code);
 }
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<Record<string, any> | null>} */
 export async function currentPlanRow(env, ownerEmail) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, status, provider, product_id, subscription_id, current_period_end, created_at, revoked_at
@@ -373,13 +434,14 @@ export async function currentPlanRow(env, ownerEmail) {
     .bind(ownerEmail, ...PLAN_KEYS)
     .all();
   if (!results.length) return null;
-  return [...results].sort(
+  return [.../** @type {Array<Record<string, any>>} */ (results)].sort(
     (a, b) =>
       Number(Boolean(a.revoked_at)) - Number(Boolean(b.revoked_at)) ||
       PLAN_KEYS.indexOf(a.offer_key) - PLAN_KEYS.indexOf(b.offer_key)
   )[0];
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} sinceIso */
 export async function ownerLifecycleEvents(env, ownerEmail, sinceIso) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, event, from_status, to_status, detail_json, created_at FROM offer_entitlement_events
@@ -423,6 +485,7 @@ export async function resolveOpenPauses(env, ownerEmail, nowIso) {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function openPause(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, subscription_id, resume_at FROM retention_actions
@@ -433,6 +496,7 @@ export async function openPause(env, ownerEmail) {
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} sinceIso */
 export async function latestCancelReason(env, ownerEmail, sinceIso) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT reason FROM (
@@ -447,6 +511,11 @@ export async function latestCancelReason(env, ownerEmail, sinceIso) {
   return row?.reason || "";
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, offerKey: string, subscriptionId: string, reason?: string, comment?: string, offer?: string,
+ *   offerShown?: string, outcome: string, resumeAt?: string | null, discountCode?: string | null, now: string }} row
+ * @returns {Promise<string>}
+ */
 export async function recordRetentionAction(env, row) {
   const id = crypto.randomUUID();
   await env.WAITLIST_DB.prepare(
@@ -478,6 +547,7 @@ export async function recordRetentionAction(env, row) {
   return id;
 }
 
+/** @param {Env} env @param {{ now?: Date } & DodoCallOptions} [options] @returns {Promise<string[]>} */
 export async function resumeDuePauses(env, { now = new Date(), fetchImpl } = {}) {
   if (!dodoRetentionReady(env)) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
@@ -490,8 +560,11 @@ export async function resumeDuePauses(env, { now = new Date(), fetchImpl } = {})
   )
     .bind(now.toISOString())
     .all();
+  /** @type {string[]} */
   const resumed = [];
-  for (const row of results) {
+  for (const row of /** @type {Array<{ id: string, owner_email: string, subscription_id: string, still_paused: unknown }>} */ (
+    results
+  )) {
     if (!Number(row.still_paused)) {
       await env.WAITLIST_DB.prepare("UPDATE retention_actions SET resolved_at = ? WHERE id = ?")
         .bind(now.toISOString(), row.id)
@@ -505,12 +578,18 @@ export async function resumeDuePauses(env, { now = new Date(), fetchImpl } = {})
         .run();
       resumed.push(row.owner_email);
     } catch (error) {
-      console.error("Paused plan did not resume", error?.message);
+      console.error(
+        "Paused plan did not resume",
+        /** @type {{ message?: unknown } | null | undefined} */ (error)?.message
+      );
     }
   }
   return resumed;
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {string | null | undefined} reportId @param {Date} [now]
+ * @returns {Promise<boolean>}
+ */
 export async function readOnlyGraceCovers(env, ownerEmail, reportId, now = new Date()) {
   if (!ownerEmail || !reportId) return false;
   const graceStart = new Date(now.getTime() - READ_ONLY_GRACE_DAYS * DAY).toISOString();
@@ -527,6 +606,7 @@ export async function readOnlyGraceCovers(env, ownerEmail, reportId, now = new D
   return Boolean(row);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} productId @param {Date} [now] */
 export async function winBackCheckoutCode(env, ownerEmail, productId, now = new Date()) {
   const plans = allPlanProductIds(env);
   if (!ownerEmail || !productId || !plans.includes(productId)) return "";

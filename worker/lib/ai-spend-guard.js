@@ -13,11 +13,13 @@ export class AiBudgetError extends Error {
   }
 }
 
+/** @param {any} error @returns {boolean} */
 export const isAiBudgetError = (error) => error?.name === "AiBudgetError" || error?.code === "AI_BUDGET_PAUSED";
 
 export const AI_METERED = Symbol.for("seofixkit.aiMetered");
 export const AI_SPEND_RESERVED = Symbol.for("seofixkit.aiSpendReserved");
 
+/** @param {string | URL | { url: string }} input @returns {URL | null} */
 export function requestUrl(input) {
   try {
     return new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -26,21 +28,25 @@ export function requestUrl(input) {
   }
 }
 
+/** @param {string | URL | { url: string }} input @returns {string} */
 export const aiProviderOf = (input) => {
   const url = requestUrl(input);
-  return url ? AI_PROVIDER_HOSTS[url.hostname] || "" : "";
+  return url ? AI_PROVIDER_HOSTS[/** @type {keyof typeof AI_PROVIDER_HOSTS} */ (url.hostname)] || "" : "";
 };
 
+/** @param {{ fetch: any }} [target] */
 export function installAiFetchGuard(target = globalThis) {
+  /** @type {any} */
   const original = target.fetch;
   if (typeof original !== "function" || original[AI_METERED]) return;
+  /** @this {unknown} @param {any} input @param {any} init @returns {Promise<Response>} */
   const guarded = function (input, init) {
     if (aiProviderOf(input) && !init?.[AI_SPEND_RESERVED]) {
       return Promise.reject(new AiBudgetError("AI provider calls must go through the spend meter.", "unmetered"));
     }
     return original.call(this, input, init);
   };
-  guarded[AI_METERED] = true;
+  /** @type {any} */ (guarded)[AI_METERED] = true;
   target.fetch = guarded;
 }
 

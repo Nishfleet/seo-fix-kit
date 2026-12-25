@@ -43,19 +43,6 @@ TS2339: Property 'code' does not exist on type '{}'.
 TS2339: Property 'code' does not exist on type '{}'.
 TS2339: Property 'code' does not exist on type '{}'.
 TS2339: Property 'code' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { interval?: "month" | "year" | null | undefined; confirm?: boolean | null | undefined; }; } | { error: 
-TS2339: Property 'data' does not exist on type '{ data: { interval?: "month" | "year" | null | undefined; confirm?: boolean | null | undefined; }; } | { error: 
-TS2339: Property 'data' does not exist on type '{ data: { reportId: string; note: string; testMode: boolean; isTest: boolean; issueId: string; issue_id: string;
-TS2339: Property 'data' does not exist on type '{ data: { reportId: string; note: string; testMode: boolean; isTest: boolean; issueId: string; issue_id: string;
-TS2339: Property 'data' does not exist on type '{ data: { targetHost: string; host: string; targetUrl?: string | null | undefined; url?: string | null | undefin
-TS2339: Property 'error' does not exist on type '{ data: { interval?: "month" | "year" | null | undefined; confirm?: boolean | null | undefined; }; } | { error:
-TS2339: Property 'error' does not exist on type '{ data: { interval?: "month" | "year" | null | undefined; confirm?: boolean | null | undefined; }; } | { error:
-TS2339: Property 'error' does not exist on type '{ data: { reportId: string; note: string; testMode: boolean; isTest: boolean; issueId: string; issue_id: string
-TS2339: Property 'error' does not exist on type '{ data: { reportId: string; note: string; testMode: boolean; isTest: boolean; issueId: string; issue_id: string
-TS2339: Property 'error' does not exist on type '{ data: { reportId: string; note: string; testMode: boolean; isTest: boolean; issueId: string; issue_id: string
-TS2339: Property 'error' does not exist on type '{ data: { reportId: string; note: string; testMode: boolean; isTest: boolean; issueId: string; issue_id: string
-TS2339: Property 'error' does not exist on type '{ data: { targetHost: string; host: string; targetUrl?: string | null | undefined; url?: string | null | undefi
-TS2339: Property 'error' does not exist on type '{ data: { targetHost: string; host: string; targetUrl?: string | null | undefined; url?: string | null | undefi
 TS2339: Property 'issueId' does not exist on type 'never'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.

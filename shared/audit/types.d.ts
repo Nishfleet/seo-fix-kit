@@ -122,6 +122,7 @@ export interface PageView {
   headTags?: HeadTags;
   metaRefresh?: string;
   viewport?: string;
+  favicon?: string;
   framework?: FrameworkFacts | null;
   schemaJson?: string[];
 }
@@ -255,6 +256,34 @@ export interface RenderedPageFacts extends PageView {
   assetHeaders?: AssetHeader[];
   fontsWithoutDisplay?: string[];
   viewportHeight?: number;
+  tls?: TlsDetails | null;
+  libraries?: { name: string; version: string }[];
+  ads?: AdFacts;
+}
+
+/** @description The ad tags, consent signals and calls to action the rendered-page collector finds on a page. */
+export interface AdFacts {
+  googleAdsIds?: string[];
+  conversionEvents?: number;
+  consentDefault?: boolean;
+  consentV2?: boolean;
+  inlinePixels?: string[];
+  consentCommands?: number;
+  consentState?: boolean;
+  globals?: string[];
+  forms?: number;
+  phoneLinks?: number;
+  emailLinks?: number;
+  ctaCount?: number;
+  ctaSample?: string[];
+  adRequests?: string[];
+}
+
+/** @description The certificate end, in seconds since 1970, the TLS version and the issuer of the connection the rendered page loaded over. */
+export interface TlsDetails {
+  validTo: number | null;
+  protocol: string;
+  issuer: string;
 }
 
 /** @description A script, stylesheet, image or font the rendered page loaded, with the caching and compression headers it came with. */
@@ -373,12 +402,14 @@ export interface TextFetchResult extends FetchedText {
   responseTimeMs: number | null;
   contentLength: number;
   stoppedAt?: string;
+  unanswered?: boolean;
   htmlBytes?: number;
   head?: Uint8Array;
 }
 
 export interface AuditPage {
   url?: string;
+  canonical?: string;
   clientRedirect?: { from?: string; to?: string; kind?: string };
   redirected?: boolean;
   unanswered?: boolean;
@@ -430,6 +461,9 @@ export interface AuditPage {
   personalData?: ReturnType<typeof findPersonalData>;
   merchantGaps?: string[];
 }
+
+/** @description A page record that has its address, as every crawled page does. */
+export type AddressedPage = AuditPage & { url: string };
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
 export interface PlatformLimit {

@@ -1,6 +1,6 @@
 import { lazy, paramRoute, route } from "../lib/route-kit.js";
 import * as support from "../routes/support.js";
-import { createAdminSession, revokeAdminSession } from "../lib/auth.js";
+import { adminAccessStatus, adminDeniedJson, createAdminSession, revokeAdminSession } from "../lib/auth.js";
 
 const load_admin = () => import("../routes/admin.js");
 const load_answer_model_compare = () => import("../routes/answer-model-compare.js");
@@ -59,6 +59,19 @@ const ROUTES = [
   ["post", "/admin/discount-requests/:id/decline", paramRoute, lazy(load_packaging, "declineDiscountRequest")]
 ];
 
+const OPEN_ADMIN_ROUTES = new Set(["POST /admin/session", "DELETE /admin/session"]);
+
+/** @param {any} c
+ * @param {() => Promise<void>} next */
+async function requireAdmin(c, next) {
+  if (OPEN_ADMIN_ROUTES.has(`${c.req.method} ${c.req.path}`)) return next();
+  const admin = await adminAccessStatus(c.req.raw, c.env, `admin-route ${c.req.method} ${c.req.path}`);
+  if (!admin.ok) return adminDeniedJson(admin);
+  return next();
+}
+
+/** @param {any} app */
 export function register(app) {
+  app.use("/admin/*", requireAdmin);
   for (const [method, path, wrap, handler] of ROUTES) app[method](path, wrap(handler));
 }

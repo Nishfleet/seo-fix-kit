@@ -14,8 +14,10 @@ const pathOf = (value = "") => {
   }
 };
 
+/** @param {string} value @returns {string} */
 const escapeRegex = (value) => value.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {unknown} [pattern] @returns {(path: string) => boolean} */
 export function segmentMatcher(pattern = "") {
   const value = String(pattern || "").trim();
   if (!value) return () => false;
@@ -25,6 +27,7 @@ export function segmentMatcher(pattern = "") {
   return (path) => regex.test(path);
 }
 
+/** @param {any} input @returns {{ error: string, segments?: undefined } | { segments: Array<{ name: string, pattern: string }>, error?: undefined }} */
 export function cleanSegments(input) {
   const rows = Array.isArray(input) ? input : Array.isArray(input?.segments) ? input.segments : null;
   if (!rows) return { error: "Send a list of segments, each with a name and a URL pattern." };
@@ -50,7 +53,9 @@ export function cleanSegments(input) {
   return { segments };
 }
 
+/** @param {any[]} [pageSummaries] @returns {Array<{ name: string, pattern: string }>} */
 export function autoSegments(pageSummaries = []) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const page of pageSummaries) {
     const folder = pathOf(page.finalUrl || page.url).split(/[/?]/)[1];
@@ -64,12 +69,13 @@ export function autoSegments(pageSummaries = []) {
     .map(([folder]) => ({ name: `/${folder}/`, pattern: `/${folder}/` }));
 }
 
+/** @param {any} [report] */
 export function segmentBaseline(report = {}) {
   if (!report?.id) return null;
   return {
     reportId: report.id,
     scannedAt: report.scannedAt || report.createdAt || "",
-    pages: (report.pageSummaries || []).slice(0, BASELINE_PAGES).map((page) => ({
+    pages: (report.pageSummaries || []).slice(0, BASELINE_PAGES).map((/** @type {any} */ page) => ({
       path: pathOf(page.finalUrl || page.url),
       score: Number(page.score) || 0,
       critical: Number(page.critical) || 0,
@@ -79,8 +85,10 @@ export function segmentBaseline(report = {}) {
   };
 }
 
+/** @param {{ losing: number, pages: number }} a @param {{ losing: number, pages: number }} b @returns {number} */
 export const compareSections = (a, b) => b.losing - a.losing || b.pages - a.pages;
 
+/** @param {any[]} [rows] @returns {number | null} */
 export function segmentScore(rows = []) {
   if (!rows.length) return null;
   const average = Math.floor(rows.reduce((sum, row) => sum + (Number(row.score) || 0), 0) / rows.length);
@@ -88,6 +96,7 @@ export function segmentScore(rows = []) {
   return troubled ? Math.min(average, 99) : average;
 }
 
+/** @param {any[]} [rows] */
 function totals(rows = []) {
   return {
     pages: rows.length,
@@ -99,9 +108,13 @@ function totals(rows = []) {
   };
 }
 
+/** @param {any[]} rows @param {Array<{ name: string, pattern: string }>} segments @param {(row: any) => string} pathFor
+ * @returns {{ groups: any[][], other: any[] }}
+ */
 function assign(rows, segments, pathFor) {
   const matchers = segments.map((segment) => segmentMatcher(segment.pattern));
-  const groups = segments.map(() => []);
+  const groups = segments.map(() => /** @type {any[]} */ ([]));
+  /** @type {any[]} */
   const other = [];
   for (const row of rows) {
     const index = matchers.findIndex((matches) => matches(pathFor(row)));
@@ -110,9 +123,14 @@ function assign(rows, segments, pathFor) {
   return { groups, other };
 }
 
+/** @param {any[]} [pageSummaries]
+ * @param {Array<{ name: string, pattern: string }>} [segments]
+ * @param {{ pages?: any[] } | null} [baseline]
+ */
 export function summarizeSegments(pageSummaries = [], segments = [], baseline = null) {
   const now = assign(pageSummaries, segments, (page) => pathOf(page.finalUrl || page.url));
   const before = baseline?.pages ? assign(baseline.pages, segments, (page) => page.path) : null;
+  /** @param {string} name @param {string} pattern @param {any[]} current @param {any[] | null} previous */
   const row = (name, pattern, current, previous) => {
     const stats = totals(current);
     const prior = previous ? totals(previous) : null;
@@ -129,7 +147,7 @@ export function summarizeSegments(pageSummaries = [], segments = [], baseline = 
       change:
         prior && prior.pages && stats.pages
           ? {
-              score: stats.score - prior.score,
+              score: /** @type {number} */ (stats.score) - /** @type {number} */ (prior.score),
               issues: issues - (prior.critical + prior.warnings + prior.notices),
               pages: stats.pages - prior.pages
             }
@@ -143,6 +161,7 @@ export function summarizeSegments(pageSummaries = [], segments = [], baseline = 
   return rows;
 }
 
+/** @template {{ name: string, losing: number, pages: number }} T @param {T[]} [rows] @returns {T[]} */
 export function inSectionOrder(rows = []) {
   const named = rows.filter((row) => row.name !== OTHER_SEGMENT).sort(compareSections);
   return [...named, ...rows.filter((row) => row.name === OTHER_SEGMENT)];

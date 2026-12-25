@@ -24,8 +24,10 @@ const POLL_MS = 14 * 60_000;
 const TIMEOUT_MS = 10_000;
 const INDICATORS = ["none", "minor", "major", "critical", "maintenance", "unknown"];
 const GOOGLE_PRODUCTS = /gemini|vertex ai|identity|oauth|google cloud console|generative/i;
+/** @type {Record<string, string>} */
 const GOOGLE_SEVERITY = { high: "major", medium: "minor", low: "minor" };
 
+/** @param {unknown} name @param {unknown} impact @param {unknown} url */
 function incident(name, impact, url) {
   return {
     name: cleanText(name, 160),
@@ -34,25 +36,29 @@ function incident(name, impact, url) {
   };
 }
 
+/** @param {any} status @param {any} unresolved */
 export function parseStatuspage(status, unresolved) {
   const indicator = INDICATORS.includes(status?.status?.indicator) ? status.status.indicator : "unknown";
   const incidents = (Array.isArray(unresolved?.incidents) ? unresolved.incidents : [])
     .slice(0, 3)
-    .map((item) => incident(item?.name, item?.impact, item?.shortlink));
+    .map((/** @type {any} */ item) => incident(item?.name, item?.impact, item?.shortlink));
   return { indicator, description: cleanText(status?.status?.description || "", 160), incidents };
 }
 
 const RSS_ACTIVE_MS = 3 * 60 * 60_000;
+/** @type {Record<string, string>} */
 const RSS_ENTITIES = { amp: "&", lt: "<", gt: ">" };
 
+/** @param {string} item @param {string} tag @returns {string} */
 function rssField(item, tag) {
   const match = item.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`));
   return (match?.[1] || "")
     .replace(/<!\[CDATA\[|\]\]>/g, "")
-    .replace(/&(amp|lt|gt);/g, (_, name) => RSS_ENTITIES[name])
+    .replace(/&(amp|lt|gt);/g, (_, /** @type {string} */ name) => RSS_ENTITIES[name])
     .trim();
 }
 
+/** @param {unknown} xml @param {number} [now] */
 export function parseRssIncidents(xml, now = Date.now()) {
   if (!/<rss[\s>]/.test(String(xml || ""))) {
     return { indicator: "unknown", description: "Status feed was unreadable.", incidents: [] };
@@ -73,15 +79,19 @@ export function parseRssIncidents(xml, now = Date.now()) {
   };
 }
 
+/** @param {unknown} list */
 export function parseGoogleIncidents(list) {
   if (!Array.isArray(list)) return { indicator: "unknown", description: "Status feed was unreadable.", incidents: [] };
   const active = list.filter(
-    (item) =>
+    (/** @type {any} */ item) =>
       item &&
       !item.end &&
-      (item.affected_products || []).some((product) => GOOGLE_PRODUCTS.test(String(product?.title || "")))
+      (item.affected_products || []).some((/** @type {any} */ product) =>
+        GOOGLE_PRODUCTS.test(String(product?.title || ""))
+      )
   );
   if (!active.length) return { indicator: "none", description: "All Systems Operational", incidents: [] };
+  /** @param {string} value */
   const rank = (value) => INDICATORS.indexOf(GOOGLE_SEVERITY[value] || "minor");
   const worst = active.reduce((top, item) => (rank(item.severity) > rank(top.severity) ? item : top), active[0]);
   return {
@@ -99,6 +109,9 @@ export function parseGoogleIncidents(list) {
   };
 }
 
+/** @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher @param {string} url @param {string} [read]
+ * @returns {Promise<any>}
+ */
 async function getFeed(fetcher, url, read = "json") {
   const response = await fetcher(url, {
     headers: {
@@ -111,6 +124,10 @@ async function getFeed(fetcher, url, read = "json") {
   return read === "json" ? response.json() : response.text();
 }
 
+/** @param {{ feed?: string, rss?: string, base?: string }} upstream
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {number} now
+ */
 async function readFeed(upstream, fetcher, now) {
   if (upstream.feed) return parseGoogleIncidents(await getFeed(fetcher, upstream.feed));
   if (upstream.rss) return parseRssIncidents(await getFeed(fetcher, upstream.rss, "text"), now);
@@ -124,13 +141,22 @@ async function readFeed(upstream, fetcher, now) {
   return parseStatuspage(status, unresolved);
 }
 
+/** @param {Env | null | undefined} env
+ * @param {{ fetcher?: (input: string, init?: RequestInit) => Promise<Response>, now?: number }} [options]
+ * @returns {Promise<Array<{ provider: string, indicator: string }>>}
+ */
 export async function pollUpstreamStatus(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!env?.WAITLIST_DB) return [];
   const iso = new Date(now).toISOString();
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT provider, indicator, checked_at FROM upstream_status`
   ).all();
-  const previous = new Map(results.map((row) => [row.provider, row]));
+  const previous = new Map(
+    /** @type {Array<{ provider: string, indicator: string, checked_at: string | null }>} */ (results).map((row) => [
+      row.provider,
+      row
+    ])
+  );
   const due = UPSTREAMS.filter((upstream) => {
     const checked = Date.parse(previous.get(upstream.key)?.checked_at || "");
     return !Number.isFinite(checked) || now - checked >= POLL_MS;
@@ -143,7 +169,10 @@ export async function pollUpstreamStatus(env, { fetcher = safeFetch, now = Date.
         return {
           upstream,
           indicator: "unknown",
-          description: cleanText(`Status feed did not answer: ${error?.message || "error"}`, 160),
+          description: cleanText(
+            `Status feed did not answer: ${/** @type {{ message?: string } | null | undefined} */ (error)?.message || "error"}`,
+            160
+          ),
           incidents: []
         };
       }
@@ -164,6 +193,7 @@ export async function pollUpstreamStatus(env, { fetcher = safeFetch, now = Date.
   return states.map(({ upstream, indicator }) => ({ provider: upstream.key, indicator }));
 }
 
+/** @param {string | null | undefined} text @returns {any[]} */
 function parseIncidents(text) {
   try {
     const list = JSON.parse(text || "[]");
@@ -173,14 +203,21 @@ function parseIncidents(text) {
   }
 }
 
+/** @typedef {{ key: string, name: string, affects: string, indicator: string, description: string, incidents: any[], checkedAt: string, since: string }} UpstreamRow */
+
+/** @param {Env} env @returns {Promise<UpstreamRow[]>} */
 export async function readUpstreamStatus(env) {
   try {
     const { results = [] } = await env.WAITLIST_DB.prepare(
       `SELECT provider, indicator, description, incidents_json, checked_at, changed_at FROM upstream_status`
     ).all();
-    const rows = new Map(results.map((row) => [row.provider, row]));
+    const rows = new Map(
+      /** @type {Array<{ provider: string, indicator: string, description: string, incidents_json: string | null, checked_at: string, changed_at: string }>} */ (
+        results
+      ).map((row) => [row.provider, row])
+    );
     return UPSTREAMS.filter((upstream) => rows.has(upstream.key)).map((upstream) => {
-      const row = rows.get(upstream.key);
+      const row = /** @type {NonNullable<ReturnType<typeof rows.get>>} */ (rows.get(upstream.key));
       const incidents = parseIncidents(row.incidents_json);
       return {
         key: upstream.key,
@@ -198,8 +235,10 @@ export async function readUpstreamStatus(env) {
   }
 }
 
+/** @param {UpstreamRow[]} [rows] @returns {UpstreamRow[]} */
 export const upstreamTrouble = (rows = []) => rows.filter((row) => !["none", "unknown"].includes(row.indicator));
 
+/** @param {UpstreamRow[]} [rows] @returns {string[]} */
 export function upstreamDigestLines(rows = []) {
   return rows
     .filter((row) => row.indicator !== "none")

@@ -3,7 +3,7 @@ import robotsParser from "robots-parser";
 
 /** @typedef {import("./audit/types").FetchedText} RobotsFile */
 /** @typedef {{ agent: string, product: string, purpose?: string, usageToken?: boolean, store?: boolean, languages?: string[] }} Crawler */
-/** @typedef {{ url?: string, status?: number, error?: unknown, plainFailed?: boolean, headers?: Record<string, unknown>, body?: string }} ProbeResult */
+/** @typedef {{ url?: string, status?: number | null, error?: unknown, plainFailed?: boolean, headers?: Record<string, unknown>, body?: string }} ProbeResult */
 /** @typedef {{ search?: boolean, "ai-input"?: boolean, "ai-train"?: boolean }} ContentSignal */
 
 /** @type {Crawler[]} */

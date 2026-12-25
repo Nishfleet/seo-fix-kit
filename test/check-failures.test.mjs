@@ -426,3 +426,34 @@ test("a check whose browser couldn't start gives its advice once", async () => {
   assert.equal(advice.length, 1, `${body.error} | ${body.nextStep}`);
   assert.match(body.nextStep, /didn’t use up any of your checks/);
 });
+
+test("the free check waits at most a few seconds for PageSpeed Insights", async () => {
+  const { FREE_CHECK_PAGESPEED_WAIT_MS } = await import("../worker/routes/public-check.js");
+  let options;
+  await check("https://site.example/", {
+    audit: async (_url, _env, given) => {
+      options = given;
+      throw new Error("stop after the options are seen");
+    }
+  });
+  assert.equal(options.maxPages, 1);
+  assert.equal(options.pageSpeedWaitMs, FREE_CHECK_PAGESPEED_WAIT_MS);
+  assert.ok(FREE_CHECK_PAGESPEED_WAIT_MS <= 10_000, "well inside the 12-second budget");
+});
+
+test("a PageSpeed answer that comes too late falls back to the browser's own load times", async () => {
+  const { pageSpeedWithin, collectPerformanceInsights } = await import("../shared/audit/performance.js");
+  const { PAGESPEED_REASONS } = await import("../shared/failure-modes.js");
+  const never = new Promise(() => {});
+  const started = Date.now();
+  const late = await pageSpeedWithin(never, 30);
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(late.error.message, PAGESPEED_REASONS.timeout);
+  const performance = await collectPerformanceInsights(null, Promise.resolve(late));
+  assert.equal(performance.status, "unavailable");
+  assert.equal(performance.source, "rendered-lab");
+
+  const quick = { raw: { lighthouseResult: {} } };
+  assert.equal(await pageSpeedWithin(Promise.resolve(quick), 30), quick);
+  assert.equal(await pageSpeedWithin(Promise.resolve(quick), undefined), quick, "no cap means wait in full");
+});

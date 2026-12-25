@@ -3,9 +3,11 @@ import { escapeHtml } from "../../../shared/html.js";
 import { trackedEnginesText } from "../../lib/ai-answer-engines.js";
 import { previewFold, publicProductPageHtml } from "./layout.js";
 
+/** @param {string} attrs @param {string} label @returns {string} */
 const nextLinkItem = (attrs, label) =>
   `<li><a${attrs}>${label}<span class="next-arrow" aria-hidden="true">→</span></a></li>`;
 
+/** @param {string} origin @param {string} label @param {boolean} newLook @returns {string} */
 const startBand = (origin, label, newLook) =>
   newLook
     ? `
@@ -20,9 +22,11 @@ const startBand = (origin, label, newLook) =>
         <p><a href="${origin}/demo">See a sample report</a> · <a href="${origin}/methodology">How it works</a> · <a href="${origin}/pricing">Pricing</a></p>
       </section>`;
 
+/** @param {string} verdict @returns {string} */
 const verdictClass = (verdict) =>
   `verdict verdict-${verdict === "Real problem" ? "bad" : verdict === "False alarm" ? "alarm" : "ok"}`;
 
+/** @param {string} text @param {number} index @param {string[]} cells @param {string} verdict @param {string[]} heads @returns {string} */
 const exampleCardCell = (text, index, cells, verdict, heads) => {
   const last = index === cells.length - 1;
   const muted = !last && cells.length > 1 && text !== cells[cells.length - 1];
@@ -30,6 +34,7 @@ const exampleCardCell = (text, index, cells, verdict, heads) => {
   return `<td class="${tone}" data-head="${escapeHtml(heads[index])}">${escapeHtml(text)}</td>`;
 };
 
+/** @param {{ label: string, title: string, heads: string[], rows: string[][], note: string }} card @returns {string} */
 const exampleCardHtml = ({ label, title, heads, rows, note }) => {
   const body = rows
     .map(([name, ...rest]) => {
@@ -73,6 +78,7 @@ const SMALL_BUSINESS_EXAMPLE = {
   note: "Three of the four items a generic checklist would hand you are already fine once the page loads. The one real problem goes into your report with the pages it affects, a fix and a rerun to confirm it."
 };
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export const smallBusinessSeoAuditHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
@@ -140,8 +146,10 @@ const SPLIT_VIEW = `<section class="split-view" aria-label="The same page, read 
 
 const RENDERED_VIEW_HEADS = ["Signal", "Raw HTML (no JavaScript)", "Real browser (rendered)"];
 
+/** @param {boolean} newLook @param {number} index @returns {string} */
 const stackHead = (newLook, index) => (newLook ? ` data-head="${RENDERED_VIEW_HEADS[index]}"` : "");
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export const renderedVsStaticAuditHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
@@ -263,6 +271,7 @@ const AI_READINESS_EXAMPLE = {
   note: "Readiness is worked out from the rendered page. llms.txt is optional, so its absence is not a problem. With Search Console connected, problems on pages with more clicks come first."
 };
 
+/** @param {string} origin @param {Partial<Env>} [env] @param {{ newLook?: boolean }} [options] */
 export const aiAnswerReadinessHtml = (origin, env = {}, { newLook = false } = {}) => {
   const engines = trackedEnginesText(env);
   return publicProductPageHtml({
@@ -374,9 +383,12 @@ export const aiAnswerReadinessHtml = (origin, env = {}, { newLook = false } = {}
 
 const STORE_COUNT_HEADING = /<h3>([^<]*)<\/h3>|<(?:p|li)><strong>([^<]*)<\/strong>/g;
 
+/** @param {number} stores @returns {RegExp} */
 const storeCountPattern = (stores) => new RegExp(`^(.*?)(?:\\s+—|:)\\s+(\\d+) of ${stores}`);
 
+/** @param {string} body @param {number} stores @returns {Array<[string, number]>} */
 const storeCounts = (body, stores) => {
+  /** @type {Array<[string, number]>} */
   const found = [];
   for (const [, heading, strong] of body.matchAll(STORE_COUNT_HEADING)) {
     const match = (heading ?? strong).trim().match(storeCountPattern(stores));
@@ -385,17 +397,25 @@ const storeCounts = (body, stores) => {
   return found;
 };
 
+/** @param {string} body @param {number} stores @returns {string} */
 const storeChartBody = (body, stores) =>
-  body.replace(STORE_COUNT_HEADING, (whole, heading, strong) => {
-    const text = heading ?? strong;
-    return storeCountPattern(stores).test(text.trim()) ? whole.replace(text, text.trim().replace(" — ", ": ")) : whole;
-  });
+  body.replace(
+    STORE_COUNT_HEADING,
+    (/** @type {string} */ whole, /** @type {string | undefined} */ heading, /** @type {string} */ strong) => {
+      const text = heading ?? strong;
+      return storeCountPattern(stores).test(text.trim())
+        ? whole.replace(text, text.trim().replace(" — ", ": "))
+        : whole;
+    }
+  );
 
+/** @param {string} lead @returns {string} */
 const storeChartLead = (lead) =>
   lead
     .replace("On 2026-11-12", "On 12 Nov 2026")
     .replace(" and the fix — no store is named,", " and the fix. No store is named,");
 
+/** @param {string} body @param {number} stores @returns {string} */
 const storeChart = (body, stores) => {
   const found = storeCounts(body, stores);
   if (found.length < 4) return "";
@@ -413,6 +433,7 @@ const storeChart = (body, stores) => {
   return `<section class="store-chart" aria-label="How many of ${stores} stores had each problem"><p class="check-example-label">${stores} public Shopify stores, audited 12 Nov 2026</p><h2>How many stores had each problem</h2><ol>${rows}</ol><p class="check-example-note">One square per store. Each count, with the evidence and the fix, is further down this page.</p></section>`;
 };
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
   const s = SHOPIFY_AUDIT_SAMPLE;
   const lead =

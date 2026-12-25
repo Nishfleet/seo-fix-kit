@@ -62,14 +62,10 @@ TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'values' implicitly has an 'any' type.
 TS7006: Parameter 'values' implicitly has an 'any' type.
 TS7034: Variable 'value' implicitly has type 'any[]' in some locations where its type cannot be determined.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ APPOINTMENT: "Book an appointment"; ONLINE
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ description: "Description"; websiteUri: "W
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ description: string; websiteUri: string; regularHou
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ description: string; websiteUri: string; regularHou
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ description: string; websiteUri: string; regularHou
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ whatsapp: "WhatsApp"; sms: "Text messag
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ whatsapp: "attributes/url_whatsapp"; sm
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ whatsapp: "attributes/url_whatsapp"; sm
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ profile: string; "profile.description": string; 
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

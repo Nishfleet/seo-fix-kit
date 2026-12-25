@@ -1,15 +1,9 @@
 TS2339: Property 'action' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
-TS2339: Property 'data' does not exist on type '{ data: { issueIds: string[]; action: "assign" | "draft" | "due" | "ignore" | "status"; assigneeEmail?: string |
-TS2339: Property 'error' does not exist on type '{ data: { issueIds: string[]; action: "assign" | "draft" | "due" | "ignore" | "status"; assigneeEmail?: string 
-TS2339: Property 'error' does not exist on type '{ data: { issueIds: string[]; action: "assign" | "draft" | "due" | "ignore" | "status"; assigneeEmail?: string 
 TS2339: Property 'events' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
-TS2339: Property 'update' does not exist on type '{ ok: boolean; update: { existing: any; status: string; actionMode: string; rerunStatus: any; rerunReportId: a
-TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'finding' implicitly has an 'any' type.
 TS7006: Parameter 'issueId' implicitly has an 'any' type.
 TS7006: Parameter 'issueIds' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
@@ -22,4 +16,3 @@ TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'saved' implicitly has an 'any' type.
 TS7006: Parameter 'status' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ assign: () => { assigneeEmail: string; }; status: (

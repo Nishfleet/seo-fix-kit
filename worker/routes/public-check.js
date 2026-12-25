@@ -47,6 +47,7 @@ const PublicCheckBody = body({ url: z.string().nullish() });
 export const PUBLIC_CHECK_LIMITS = { ipHour: 6, ipDay: 15, ipTargetDay: 5, targetHour: 20, targetDay: 60 };
 
 export const PUBLIC_CHECK_DEADLINE_MS = 60_000;
+export const FREE_CHECK_PAGESPEED_WAIT_MS = 8_000;
 
 const PAUSED_COPY = {
   hour: "So many pages are being checked right now that free checks are paused until the top of the hour.",
@@ -465,7 +466,12 @@ async function pageCheck(
     const run = await runWithin(
       (signal) =>
         auditWhenBrowserFrees(() =>
-          audit(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin, signal })
+          audit(validated.url, env, {
+            maxPages: 1,
+            appOrigin: new URL(request.url).origin,
+            pageSpeedWaitMs: FREE_CHECK_PAGESPEED_WAIT_MS,
+            signal
+          })
         ),
       deadlineMs
     );

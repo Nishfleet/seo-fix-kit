@@ -213,7 +213,9 @@ export function siteSignalFacts(html = "", markup = "", base = "") {
           .match(/<meta\b(?=[^>]*name\s*=\s*["']?apple-itunes-app\b)[^>]*>/i)?.[0]
           .match(/app-id\s*=\s*(\d{5,12})/i)
           ?.slice(1) || []),
-        ...appStoreLinks.map((href) => href.match(/apps\.apple\.com\/.*?\/id(\d{5,12})/i)?.[1]).filter(Boolean)
+        .../** @type {string[]} filter(Boolean) drops the links with no id */ (
+          appStoreLinks.map((href) => href.match(/apps\.apple\.com\/.*?\/id(\d{5,12})/i)?.[1]).filter(Boolean)
+        )
       ])
     ].slice(0, 3),
     app: {
@@ -320,12 +322,17 @@ export function appLinkProblem(probe = {}) {
   return "";
 }
 
-/** @param {AuditPage[]} [pages] */
+/** @param {import("./audit/types").AddressedPage[]} [pages] */
 export function ampProbeTargets(pages = []) {
   return pages
     .filter((page) => page.static?.hygiene?.technical?.signals?.amphtml)
     .slice(0, MAX_AMP_PROBES)
-    .map((page) => ({ page: page.finalUrl || page.url, amp: page.static?.hygiene?.technical?.signals?.amphtml }));
+    .map((page) => ({
+      page: page.finalUrl || page.url,
+      amp: /** @type {string} the filter above keeps pages with an amphtml link */ (
+        page.static?.hygiene?.technical?.signals?.amphtml
+      )
+    }));
 }
 
 /** @param {AuditPage[]} [pages]

@@ -114,7 +114,9 @@ export function listPageOwner(html, pageUrl = "") {
 /** @param {{ writer?: string | null, earns?: string[] }} page @returns {string} one line for the list row and the
  * pitch: "by Jane Doe · earns from affiliate links", or "" when neither is known */
 export function listOwnerText(page = {}) {
-  const earns = (page.earns || []).map((key) => EARNS_LABELS[key]).filter(Boolean);
+  const earns = (page.earns || [])
+    .map((key) => EARNS_LABELS[/** @type {keyof typeof EARNS_LABELS} */ (key)])
+    .filter(Boolean);
   const parts = [
     ...(page.writer ? [`by ${page.writer}`] : []),
     ...(earns.length

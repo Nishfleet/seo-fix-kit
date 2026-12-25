@@ -185,7 +185,7 @@ export function spamFacts(html = "", base = "") {
   };
 }
 
-/** @param {AuditPage[]} [pages] */
+/** @param {import("./audit/types").AddressedPage[]} [pages] */
 export function cloakProbeTargets(pages = []) {
   return pages
     .filter((page) => (page.status ?? page.rendered?.status) === 200)

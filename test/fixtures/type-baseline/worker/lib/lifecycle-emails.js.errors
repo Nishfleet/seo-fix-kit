@@ -1,3 +1,7 @@
+TS18047: 'issue' is possibly 'null'.
+TS18047: 'issue' is possibly 'null'.
+TS18047: 'issue' is possibly 'null'.
+TS18047: 'issue' is possibly 'null'.
 TS2322: Type '[string, string]' is not assignable to type 'never'.
 TS2322: Type '[string, string]' is not assignable to type 'never'.
 TS2322: Type 'string[]' is not assignable to type 'never'.
@@ -11,6 +15,7 @@ TS2322: Type '{ contacted: number; replied: number; live: number; lost: number; 
 TS2322: Type '{ fixed: number; since: string; scoreBefore: number; scoreNow: number; } | null' is not assignable to type 'null | undefined'.
 TS2322: Type '{ percent: number; expiresAt: string; } | null' is not assignable to type 'null | undefined'.
 TS2322: Type '{ title: string; fix: string; scoreGain: number; }[]' is not assignable to type 'never[]'.
+TS2322: Type '{}' is not assignable to type 'string'.
 TS2339: Property 'expiresAt' does not exist on type 'never'.
 TS2339: Property 'findings' does not exist on type '{}'.
 TS2339: Property 'findings' does not exist on type '{}'.
@@ -55,6 +60,7 @@ TS2560: Value of type '(text: any) => any' has no properties in common with type
 TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
 TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
 TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
+TS2740: Type 'Record<string, any>' is missing the following properties from type 'Env': WAITLIST_DB, REPORTS, BACKUP_BUCKET, BACKUP_WORKFLOW, and 14 more.
 TS7005: Variable 'sent' implicitly has an 'any[]' type.
 TS7006: Parameter '_unsubscribeUrl' implicitly has an 'any' type.
 TS7006: Parameter '_unsubscribeUrl' implicitly has an 'any' type.

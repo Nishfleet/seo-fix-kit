@@ -41,10 +41,13 @@ const DEFAULT_BULK_DAILY_CAP = 150;
 const RESERVED_SHARE = 0.4;
 const SEND_LOG_DAYS = 30;
 
+/** @param {unknown} tag @returns {string} */
 const baseTag = (tag) => String(tag || "").split(":")[0];
 
+/** @param {unknown} tag @returns {boolean} */
 export const isBulkTag = (tag) => BULK_EMAIL_TAGS.has(baseTag(tag));
 
+/** @param {unknown} email @returns {Promise<string>} */
 export async function recipientHash(email) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizeEmail(email)));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -117,10 +120,12 @@ export function canRetryNow(error) {
   );
 }
 
+/** @param {string} code @param {string} message */
 function guardError(code, message) {
   return Object.assign(new Error(message), { code });
 }
 
+/** @param {Partial<Env>} env @returns {number} */
 function bulkDailyCap(env) {
   const configured = Number(env.SEOFIXKIT_BULK_EMAIL_DAILY_CAP);
   const cap = Number.isFinite(configured) && configured >= 0 ? Math.floor(configured) : DEFAULT_BULK_DAILY_CAP;
@@ -129,8 +134,10 @@ function bulkDailyCap(env) {
   return Math.min(cap, Math.floor(limit * (1 - RESERVED_SHARE)));
 }
 
+/** @param {Date} [now] @returns {string} */
 const today = (now = new Date()) => now.toISOString().slice(0, 10);
 
+/** @param {Partial<Env>} env @param {Date} [now] @returns {Promise<number>} */
 export async function bulkEmailRoom(env, now = new Date()) {
   const db = env?.WAITLIST_DB;
   if (!db?.prepare) return bulkDailyCap(env);
@@ -147,6 +154,7 @@ export async function bulkEmailRoom(env, now = new Date()) {
   return Math.max(0, bulkDailyCap(env) - Number(row?.bulk_sent || 0));
 }
 
+/** @param {D1Database} db @param {string[]} hashes @returns {Promise<Set<string>>} */
 async function suppressedHashes(db, hashes) {
   if (!hashes.length) return new Set();
   const { results = [] } = await db
@@ -155,11 +163,13 @@ async function suppressedHashes(db, hashes) {
     )
     .bind(...hashes)
     .all();
-  return new Set(results.map((row) => String(row.recipient_hash)));
+  return new Set(results.map((/** @type {Record<string, unknown>} */ row) => String(row.recipient_hash)));
 }
 
 /** @description Writes one send-log row per recipient. `ownerHash` is the hashed account the email was sent for, such as
  * the agency behind a client email, so a workspace's failed client emails can be found and counted.
+ * @param {Partial<Env> | null | undefined} env
+ * @param {{ tag: unknown, hashes: string[], status: string, error?: string, messageId?: string, ownerHash?: string, now?: Date }} entry
  */
 export async function logEmailSend(
   env,
@@ -193,6 +203,10 @@ export async function logEmailSend(
   }
 }
 
+/** @param {Partial<Env> | null | undefined} env
+ * @param {{ email?: unknown, hash?: string, reason: string, source: string, now?: Date }} entry
+ * @returns {Promise<boolean>}
+ */
 export async function suppressRecipient(env, { email = "", hash = "", reason, source, now = new Date() }) {
   const db = env?.WAITLIST_DB;
   const key = hash || (email ? await recipientHash(email) : "");
@@ -206,6 +220,7 @@ export async function suppressRecipient(env, { email = "", hash = "", reason, so
   return Number(result?.meta?.changes || 0) === 1;
 }
 
+/** @param {Env} env @param {unknown} email @returns {Promise<boolean>} */
 export async function unsuppressRecipient(env, email) {
   const result = await env.WAITLIST_DB.prepare(`DELETE FROM email_suppressions WHERE recipient_hash = ?`)
     .bind(await recipientHash(email))
@@ -213,6 +228,10 @@ export async function unsuppressRecipient(env, email) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
+/** @param {Partial<Env>} env
+ * @param {{ to: string | string[], tag: unknown, ownerHash?: string, now?: Date }} message
+ * @returns {Promise<{ to: string | string[], hashes: string[] }>}
+ */
 export async function screenRecipients(env, { to, tag, ownerHash = "", now = new Date() }) {
   const list = (Array.isArray(to) ? to : [to]).map((item) => String(item || "")).filter(Boolean);
   const entries = await Promise.all(list.map(async (address) => ({ address, hash: await recipientHash(address) })));
@@ -236,7 +255,7 @@ export async function screenRecipients(env, { to, tag, ownerHash = "", now = new
   const suppressed = await suppressedHashes(
     db,
     entries.map((entry) => entry.hash)
-  ).catch(() => new Set());
+  ).catch(() => /** @type {Set<string>} */ (new Set()));
   const kept = entries.filter((entry) => !suppressed.has(entry.hash));
   const dropped = entries.filter((entry) => suppressed.has(entry.hash));
   if (dropped.length) {
@@ -257,6 +276,9 @@ export async function screenRecipients(env, { to, tag, ownerHash = "", now = new
   };
 }
 
+/** @param {Partial<Env> | null | undefined} env
+ * @param {{ tag: unknown, hashes: string[], error: unknown, ownerHash?: string, now?: Date }} failure
+ */
 export async function recordSendFailure(env, { tag, hashes, error, ownerHash = "", now = new Date() }) {
   const code = emailErrorCode(error);
   await logEmailSend(env, { tag, hashes, status: "failed", error: code || "error", ownerHash, now });
@@ -267,17 +289,22 @@ export async function recordSendFailure(env, { tag, hashes, error, ownerHash = "
   }
 }
 
+/** @param {unknown} type @returns {string} */
 const eventKind = (type) =>
   String(type || "")
     .split(".")
     .slice(-2)
     .join(".");
 
+/** @param {any} payload @returns {string[]} */
 function eventRecipients(payload) {
   const value = payload?.recipient ?? payload?.recipients ?? payload?.to ?? [];
-  return (Array.isArray(value) ? value : [value]).map((item) => String(item?.address || item || "")).filter(Boolean);
+  return (Array.isArray(value) ? value : [value])
+    .map((/** @type {any} */ item) => String(item?.address || item || ""))
+    .filter(Boolean);
 }
 
+/** @param {Env} env @param {any} event @param {Date} [now] @returns {Promise<{ suppressed: number }>} */
 export async function handleEmailEvent(env, event, now = new Date()) {
   const kind = eventKind(event?.type);
   const payload = event?.payload && typeof event.payload === "object" ? event.payload : event || {};
@@ -285,9 +312,11 @@ export async function handleEmailEvent(env, event, now = new Date()) {
   const hard = kind === "message.bounced" && bounceType !== "soft" && bounceType !== "transient";
   const complained = kind === "message.complained";
   const messageId = String(payload?.messageId || payload?.message_id || "");
-  const status = { "message.bounced": "bounced", "message.complained": "complained", "message.delivered": "delivered" }[
-    kind
-  ];
+  const status = /** @type {Record<string, string>} */ ({
+    "message.bounced": "bounced",
+    "message.complained": "complained",
+    "message.delivered": "delivered"
+  })[kind];
   if (status && messageId) {
     await env.WAITLIST_DB.prepare(`UPDATE email_sends SET status = ? WHERE message_id = ? AND status = 'sent'`)
       .bind(status, messageId)
@@ -309,18 +338,23 @@ export async function handleEmailEvent(env, event, now = new Date()) {
   return { suppressed };
 }
 
+/** @param {Env} env @param {MessageBatch<unknown>} batch */
 export async function handleEmailEvents(env, batch) {
   for (const message of batch.messages) {
     try {
       await handleEmailEvent(env, message.body);
       message.ack();
     } catch (error) {
-      console.error("Email event failed", error?.message || error);
+      console.error(
+        "Email event failed",
+        /** @type {{ message?: unknown } | null | undefined} */ (error)?.message || error
+      );
       message.retry();
     }
   }
 }
 
+/** @param {Env} env @param {Date} [now] */
 export async function emailHealth(env, now = new Date()) {
   const day = today(now);
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
@@ -333,6 +367,7 @@ export async function emailHealth(env, now = new Date()) {
     env.WAITLIST_DB.prepare(`SELECT reason, COUNT(*) AS count FROM email_suppressions GROUP BY reason`).all(),
     bulkEmailRoom(env, now)
   ]);
+  /** @type {Record<string, number>} */
   const last24h = {};
   for (const row of byStatus.results || []) {
     const key = `${Number(row.bulk) ? "bulk" : "other"}_${row.status}`;
@@ -343,7 +378,9 @@ export async function emailHealth(env, now = new Date()) {
     .first();
   return {
     last24h,
-    suppressions: Object.fromEntries((suppressions.results || []).map((row) => [row.reason, Number(row.count || 0)])),
+    suppressions: Object.fromEntries(
+      (suppressions.results || []).map((row) => [/** @type {string} */ (row.reason), Number(row.count || 0)])
+    ),
     bulkRoomToday: room,
     dailyLimitHitToday: Boolean(limitHit)
   };
