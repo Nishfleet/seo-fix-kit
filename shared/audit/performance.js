@@ -4,9 +4,15 @@ import { PAGESPEED_REASONS, pageSpeedFailureReason, retryOnceOnTransient } from 
 import { pathSection } from "./crawl.js";
 import { buildRenderedPerformanceSummary, parsePageSpeedResult, shouldRunPageSpeed } from "./pagespeed.js";
 
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").CrawledPage} CrawledPage */
+/** @typedef {import("./pagespeed.js").PageSpeedResponse} PageSpeedResponse */
+/** @typedef {{ pageSpeedFetcher?: ((url: string) => PageSpeedResponse | Promise<PageSpeedResponse>) | null, pageSpeedApiKey?: string, pageSpeedSleep?: ((ms: number) => Promise<unknown>) | null }} PageSpeedFetchOptions */
+
 export const PAGESPEED_TOP_PAGES = 6;
 
 /** @description The home page's performance block: PageSpeed Insights when it answered, otherwise the rendered-browser measurements with the reason. */
+/** @param {AuditPage | null | undefined} homePage @param {Promise<{ raw?: PageSpeedResponse, error?: unknown } | null>} pageSpeedPending */
 export async function collectPerformanceInsights(homePage, pageSpeedPending) {
   const fallback = buildRenderedPerformanceSummary(homePage);
   const pageSpeed = await pageSpeedPending;
@@ -31,14 +37,17 @@ export async function collectPerformanceInsights(homePage, pageSpeedPending) {
     return {
       status: "unavailable",
       source: "rendered-lab",
-      reason: error.message || "PageSpeed Insights did not return performance data.",
+      reason:
+        /** @type {{ message?: string }} */ (error).message || "PageSpeed Insights did not return performance data.",
       ...fallback
     };
   }
 }
 
 /** @description PageSpeed Insights for the best-linked indexable page of each site section, up to PAGESPEED_TOP_PAGES, keyed by page URL. */
+/** @param {string} startUrl @param {CrawledPage[]} pages @param {{ pageSpeed?: boolean, disabled?: boolean }} options @param {(url: string) => Promise<PageSpeedResponse> | undefined} pageSpeedFor */
 export async function collectTopPagePerformance(startUrl, pages, options, pageSpeedFor) {
+  /** @type {Map<string, ReturnType<typeof parsePageSpeedResult> & { status: string }>} */
   const results = new Map();
   if (!shouldRunPageSpeed(startUrl, options)) return results;
   const seenSections = new Set();
@@ -63,10 +72,12 @@ export async function collectTopPagePerformance(startUrl, pages, options, pageSp
 }
 
 /** @description Asks PageSpeed Insights (mobile) about one URL, with the agentic-browsing category when the API accepts it, retrying once on a transient failure. options.pageSpeedFetcher replaces the request in tests. */
+/** @param {(input: string, init?: RequestInit) => Promise<Response>} fetchImpl @param {string} url @param {PageSpeedFetchOptions} [options] @returns {Promise<PageSpeedResponse>} */
 export async function fetchPageSpeedInsights(fetchImpl, url, options = {}) {
   if (typeof options.pageSpeedFetcher === "function") {
     return options.pageSpeedFetcher(url);
   }
+  /** @param {boolean} agentic */
   const request = (agentic) => {
     const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
     endpoint.searchParams.set("url", url);
@@ -84,6 +95,7 @@ export async function fetchPageSpeedInsights(fetchImpl, url, options = {}) {
       signal: AbortSignal.timeout(45_000)
     });
   };
+  /** @param {boolean} agentic */
   const send = (agentic) =>
     retryOnceOnTransient(() => request(agentic), { sleep: options.pageSpeedSleep }).catch((error) => {
       throw error?.name === "TimeoutError" ? new Error(PAGESPEED_REASONS.timeout, { cause: error }) : error;

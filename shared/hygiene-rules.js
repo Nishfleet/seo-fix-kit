@@ -9,6 +9,18 @@ import { complianceFacts } from "./compliance-rules.js";
 import { aiActFacts } from "./ai-act-rules.js";
 import { isFlashcardQuiz } from "./site-audit-rules.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
+/** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
+/** @typedef {import("./audit/types").HygieneFacts} HygieneFacts */
+/** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
+/** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
+/** @typedef {ReturnType<typeof htmlHygiene>} HtmlHygiene */
+/** @typedef {ReturnType<typeof baseTagFacts>} BaseTagFacts */
+/** @typedef {AuditPage & { static: StaticPageFacts & { hygiene: HtmlHygiene } }} HygienePage */
+/** @typedef {NonNullable<RenderedPageFacts["domHygiene"]> & { domNodes: number, autoplaySound: number }} RenderedDomHygiene */
+/** @typedef {AuditPage & { rendered: RenderedPageFacts & { domHygiene: RenderedDomHygiene } }} RenderedDomPage */
+
 const LIST = 4;
 const LONG_H1 = 70;
 const LONG_ALT = 100;
@@ -17,15 +29,18 @@ const MANY_EXTERNAL_LINKS = 100;
 const MANY_DOM_NODES = 1400;
 const LOCALHOST = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?=[:/]|$)/i;
 
+/** @param {string} tag @param {string} name */
 const attr = (tag, name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i"))?.[1] ?? null;
+/** @param {string | undefined} url */
 const pathOf = (url) => {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(/** @type {string} */ (url));
     return `${parsed.pathname}${parsed.search}` || "/";
   } catch {
     return String(url || "");
   }
 };
+/** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, LIST).join(", ");
@@ -41,6 +56,7 @@ export const RETIRED_RICH_RESULT_TYPES = new Map([
   ["Dataset", "Not a Google Search result; only Google Dataset Search reads it"],
   ["CourseInstance", "Course info results (removed 2025)"]
 ]);
+/** @type {[string, (node: JsonNode) => boolean, string][]} */
 const RETIRED_BY_SHAPE = [
   [
     "Course",
@@ -58,17 +74,21 @@ const RETIRED_BY_SHAPE = [
   ["Vehicle", (node) => node.offers !== undefined, "Vehicle listing results (removed 2025)"]
 ];
 
+/** @param {string[]} [jsonTexts] the page's JSON-LD blocks */
 export function retiredMarkup(jsonTexts = []) {
+  /** @type {Map<string, string>} */
   const found = new Map();
+  /** @param {JsonValue} node */
   const visit = (node) => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!node || typeof node !== "object") return;
     const types = [node["@type"]].flat().filter(Boolean).map(String);
     for (const type of types) {
-      if (RETIRED_RICH_RESULT_TYPES.has(type)) found.set(type, RETIRED_RICH_RESULT_TYPES.get(type));
+      if (RETIRED_RICH_RESULT_TYPES.has(type))
+        found.set(type, /** @type {string} */ (RETIRED_RICH_RESULT_TYPES.get(type)));
       for (const [name, matches, label] of RETIRED_BY_SHAPE) if (type === name && matches(node)) found.set(type, label);
     }
-    Object.entries(node).forEach(([key, value]) => key !== "@context" && visit(value));
+    Object.entries(node).forEach(([key, value]) => key !== "@context" && visit(/** @type {JsonValue} */ (value)));
   };
   for (const text of jsonTexts) {
     try {
@@ -80,6 +100,7 @@ export function retiredMarkup(jsonTexts = []) {
   return found;
 }
 
+/** @param {string} tag @param {string} name */
 const quotedAttr = (tag, name) => {
   const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
@@ -131,6 +152,7 @@ export function baseTagFacts(markup = "", pageUrl = "") {
     .filter((match) => !comments.some(([start, end]) => match.index >= start && match.index < end))
     .map((match) => quotedAttr(match[0], "href"))
     .filter((href) => href !== null);
+  /** @type {{ count: number, raw: string[], href: string, issues: string[] }} */
   const facts = { count: tags.length, raw: tags.slice(0, 5), href: pageUrl, issues: [] };
   if (!tags.length) return facts;
   const first = tags[0].trim();
@@ -181,6 +203,7 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
   const longAlts = [...markup.matchAll(/<img\b[^>]*>/gi)]
     .map((match) => attr(match[0], "alt") || "")
     .filter((alt) => alt.length > LONG_ALT);
+  /** @param {string} value */
   const resolved = (value) => {
     try {
       const url = new URL(value, base);
@@ -254,17 +277,26 @@ export function snippetRestriction(value = "") {
   return "";
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function hygieneFindings({ pages = [] } = {}) {
+  /** @type {ReturnType<typeof finding>[]} */
   const findings = [];
   const html = pages.filter((page) => page.isHtml !== false && page.static);
   if (!html.length) return findings;
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(page.finalUrl || page.url);
+  /** @param {AuditPage[]} picked */
   const where = (picked) => listed(picked.map(label));
-  const having = (pick) => html.filter((page) => pick(page.static?.hygiene || {}, page));
+  /** @param {(item: HtmlHygiene, page: AuditPage) => unknown} pick @returns {HygienePage[]} */
+  const having = (pick) =>
+    /** @type {HygienePage[]} */ (
+      html.filter((page) => pick(/** @type {HtmlHygiene} */ (page.static?.hygiene || {}), page))
+    );
 
   const h1s = html.map((page) => ({ page, h1: (page.rendered?.h1s || page.static?.h1s || [])[0] || "" }));
   const longH1 = h1s.filter(({ h1 }) => h1.length > LONG_H1);
@@ -279,6 +311,7 @@ export function hygieneFindings({ pages = [] } = {}) {
       )
     );
 
+  /** @type {Map<string, AuditPage[]>} */
   const byH1 = new Map();
   for (const { page, h1 } of h1s) {
     const key = h1.trim().toLowerCase();
@@ -466,7 +499,8 @@ export function hygieneFindings({ pages = [] } = {}) {
         ? new Map(page.schemaFacts.retired)
         : retiredMarkup(page.static?.schemaJson || []);
       for (const type of page.static?.schemaTypes || [])
-        if (RETIRED_RICH_RESULT_TYPES.has(type)) labels.set(type, RETIRED_RICH_RESULT_TYPES.get(type));
+        if (RETIRED_RICH_RESULT_TYPES.has(type))
+          labels.set(type, /** @type {string} */ (RETIRED_RICH_RESULT_TYPES.get(type)));
       return { page, labels };
     })
     .filter((item) => item.labels.size);
@@ -484,8 +518,11 @@ export function hygieneFindings({ pages = [] } = {}) {
     );
   }
 
-  const baseIssues = html.filter((page) => page.static?.baseTag?.issues?.length);
+  const baseIssues = /** @type {(AuditPage & { static: StaticPageFacts & { baseTag: BaseTagFacts } })[]} */ (
+    html.filter((page) => page.static?.baseTag?.issues?.length)
+  );
   if (baseIssues.length) {
+    /** @type {Record<string, string>} */
     const reason = {
       empty: "empty href",
       malformed: "malformed href",
@@ -550,7 +587,9 @@ export function hygieneFindings({ pages = [] } = {}) {
       )
     );
 
-  const rendered = html.filter((page) => page.renderMode === "rendered" && page.rendered?.domHygiene);
+  const rendered = /** @type {RenderedDomPage[]} */ (
+    html.filter((page) => page.renderMode === "rendered" && page.rendered?.domHygiene)
+  );
   const bigDom = rendered.filter((page) => page.rendered.domHygiene.domNodes > MANY_DOM_NODES);
   if (bigDom.length)
     findings.push(
@@ -571,7 +610,7 @@ export function hygieneFindings({ pages = [] } = {}) {
         "warning",
         "Duplicate IDs break labels for assistive tech",
         "When a label or aria-labelledby points at an ID that appears twice, screen readers announce the wrong element or nothing at all (WCAG 1.3.1 and 4.1.2).",
-        `${listed(dupIds.map((page) => `${label(page)} (id="${page.rendered.domHygiene.duplicateIds[0]}")`))}.`,
+        `${listed(dupIds.map((page) => `${label(page)} (id="${page.rendered.domHygiene.duplicateIds?.[0]}")`))}.`,
         "Give every element an ID used only once on the page, especially ones that labels and ARIA attributes refer to."
       )
     );
@@ -595,7 +634,7 @@ export function hygieneFindings({ pages = [] } = {}) {
         "warning",
         "JavaScript errors on page load",
         "An uncaught error can stop the rest of the page's scripts, leaving menus, forms or content broken for visitors and for Google's renderer.",
-        `${listed(errors.map((page) => `${label(page)}: ${page.rendered.domHygiene.jsErrors[0]}`))}.`,
+        `${listed(errors.map((page) => `${label(page)}: ${page.rendered.domHygiene.jsErrors?.[0]}`))}.`,
         "Open the page with the browser console showing, fix the first error listed, and reload until it is clean."
       )
     );

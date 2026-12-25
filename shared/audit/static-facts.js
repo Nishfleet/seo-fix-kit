@@ -12,6 +12,9 @@ import { qualityTextFacts } from "../quality-audit.js";
 import { videoSourcesFromMarkup } from "../video-sources.js";
 import { countWords } from "../word-count.js";
 
+/** @typedef {import("../vertical-rules.js").JsonNode} JsonNode */
+
+/** @type {Record<string, string>} */
 const REGION_TAGS = { nav: "nav", header: "header", footer: "footer", aside: "sidebar" };
 
 function linkRegions(markup = "") {
@@ -22,6 +25,7 @@ function linkRegions(markup = "") {
   }));
 }
 
+/** @param {string} html the raw HTML as fetched @param {string} url the address it came from @param {{ status?: number }} [fetchResult] */
 export function extractStaticFacts(html, url, fetchResult = {}) {
   const page = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
@@ -78,11 +82,15 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       href: absolute(attr(tag, "href"), base.href),
       media: attr(tag, "media") || ""
     }));
+  /** @param {unknown} value */
   const schemaTypesFor = (value) => {
+    /** @type {unknown[]} */
     const types = [];
+    /** @param {unknown} item */
     const visit = (item) => {
       if (!item || typeof item !== "object") return;
-      const type = item["@type"];
+      const node = /** @type {JsonNode} */ (item);
+      const type = node["@type"];
       if (Array.isArray(type)) types.push(...type.filter(Boolean));
       else if (type) types.push(type);
       for (const key of [
@@ -96,7 +104,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
         "breadcrumb",
         "video"
       ]) {
-        const child = item[key];
+        const child = node[key];
         if (Array.isArray(child)) child.forEach(visit);
         else visit(child);
       }
@@ -105,6 +113,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     else visit(value);
     return types;
   };
+  /** @type {{ level: string, text: string }[]} */
   const headings = [];
   for (const match of staticMarkup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
     headings.push({
@@ -132,6 +141,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
 
   const afterHead = staticMarkup.slice(staticMarkup.search(/<\/head>/i) + 1 || 0);
   const bodyMarkup = /<\/head>/i.test(staticMarkup) ? afterHead : "";
+  /** @param {string} markup @param {RegExp} pattern */
   const tagsIn = (markup, pattern) => [...markup.matchAll(pattern)].map((match) => match[0]);
   const canonicalPattern = /<link\b(?=[^>]*rel=["']?[^"'>]*\bcanonical\b)[^>]*>/gi;
   const descriptionPattern = /<meta\b(?=[^>]*name=["']?description\b)[^>]*>/gi;
@@ -190,8 +200,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
           .filter(Boolean)
       )
     ].slice(0, 10),
-    internalLinks: links.filter((link) => new URL(link.href).origin === page.origin),
-    externalLinks: links.filter((link) => new URL(link.href).origin !== page.origin),
+    internalLinks: links.filter((link) => new URL(/** @type {string} */ (link.href)).origin === page.origin),
+    externalLinks: links.filter((link) => new URL(/** @type {string} */ (link.href)).origin !== page.origin),
     images,
     imagesMissingAlt: images.filter((image) => !image.hasAlt),
     scripts,
@@ -273,10 +283,12 @@ const TAG_NAME = /^<\s*[^\s/>]+/;
 
 const TAG_ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 
+/** @param {unknown} tag one opening tag, such as <a href="/"> @returns {Map<string, string>} */
 export function tagAttributes(tag) {
   const source = String(tag || "");
   const end = source.indexOf(">");
   const inside = (end < 0 ? source : source.slice(0, end)).replace(TAG_NAME, "");
+  /** @type {Map<string, string>} */
   const attributes = new Map();
   for (const match of inside.matchAll(TAG_ATTRIBUTE)) {
     const name = match[1].toLowerCase();
@@ -285,28 +297,34 @@ export function tagAttributes(tag) {
   return attributes;
 }
 
+/** @param {unknown} tag @param {string} name */
 export function attr(tag, name) {
   return tagAttributes(tag).get(String(name || "").toLowerCase()) || null;
 }
 
+/** @param {unknown} tag @param {string} name */
 function hasAttr(tag, name) {
   return tagAttributes(tag).has(String(name || "").toLowerCase());
 }
 
+/** @param {unknown} tag */
 const relTokens = (tag) =>
   String(attr(tag, "rel") || "")
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
 
+/** @param {unknown} markup @param {string} name @returns {string[]} */
 export const tagsNamed = (markup, name) =>
   [...String(markup || "").matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map((match) => match[0]);
 
+/** @param {unknown} html */
 const jsonLdBlocks = (html) =>
   [...String(html || "").matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
     .filter((match) => String(attr(`<script ${match[1]}>`, "type") || "").toLowerCase() === "application/ld+json")
     .map((match) => match[2]);
 
+/** @param {unknown} head @param {string} key @param {string} value */
 export function meta(head, key, value) {
   for (const match of String(head || "").matchAll(/<meta\b[^>]*>/gi)) {
     if (String(attr(match[0], key) || "").toLowerCase() === value) return attr(match[0], "content");
@@ -314,7 +332,9 @@ export function meta(head, key, value) {
   return null;
 }
 
+/** @param {unknown} head @param {string} key @param {string} value */
 function metaAll(head, key, value) {
+  /** @type {string[]} */
   const found = [];
   for (const match of String(head || "").matchAll(/<meta\b[^>]*>/gi)) {
     if (String(attr(match[0], key) || "").toLowerCase() !== value) continue;
@@ -329,6 +349,7 @@ function metaAll(head, key, value) {
  * @param {string} head The page's head markup.
  * @returns {string | null} */
 function largestIcon(head) {
+  /** @type {string | null} */
   let best = null;
   let bestSize = -1;
   for (const match of String(head || "").matchAll(/<link\b[^>]*>/gi)) {
@@ -351,6 +372,7 @@ function iconSize(sizes, href, type) {
   return widths.length ? Math.max(...widths) : 0;
 }
 
+/** @param {unknown} head @param {string} rel */
 function linkRel(head, rel) {
   const wanted = String(rel || "").toLowerCase();
   for (const match of String(head || "").matchAll(/<link\b[^>]*>/gi)) {
@@ -359,6 +381,7 @@ function linkRel(head, rel) {
   return null;
 }
 
+/** @param {string | null | undefined} value @param {string} base */
 export function absolute(value, base) {
   try {
     return value ? new URL(value, base).href : null;
@@ -370,6 +393,7 @@ export function absolute(value, base) {
 const BLOCK_TAG =
   /<\/?(?:p|div|li|ul|ol|dl|dt|dd|tr|table|h[1-6]|br|hr|section|article|header|footer|main|nav|aside|address|blockquote|form|fieldset|figure|figcaption|details|summary)\b[^>]*>/gi;
 
+/** @param {unknown} markup */
 function blockText(markup) {
   return decodeEntities(stripTags(String(markup || "").replace(BLOCK_TAG, "\n")))
     .trim()
@@ -379,10 +403,12 @@ function blockText(markup) {
     .join(" ");
 }
 
+/** @param {unknown} value */
 export function stripTags(value) {
   return String(value || "").replace(/<[^>]*>/g, " ");
 }
 
+/** @param {unknown} value */
 export function decodeEntities(value) {
   return String(value || "")
     .replace(/&quot;/g, '"')
