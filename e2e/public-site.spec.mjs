@@ -1217,6 +1217,21 @@ test.describe("new public look", () => {
     await expect(page.locator("#email")).toBeFocused();
   });
 
+  test("after signing up on the old home page the message names the address the link went to @old-look", async ({
+    page
+  }) => {
+    await page.route("**/api/access/request", (route) =>
+      route.fulfill({
+        json: { ok: true, status: "sent", message: "Check your email. We sent you a sign-in link and a code." }
+      })
+    );
+    await page.goto("/?look=old");
+    const form = page.locator("form:has(#email)").first();
+    await form.locator("#email").fill("you@shop.example");
+    await form.getByRole("button", { name: "Start free" }).click();
+    await expect(form.locator(".form-message")).toContainText("you@shop.example");
+  });
+
   test("the home page's phone menu ends on the main action", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto("/?look=new");

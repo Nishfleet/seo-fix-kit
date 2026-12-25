@@ -308,7 +308,9 @@ export function NewHomePage() {
           <div className="home-wrap reveal">
             <h2 id="final-title">Audit the whole site, free.</h2>
             <p className="home-copy">
-              Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score.
+              {plans.data?.teaser === false
+                ? "Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score."
+                : "Create a free account to audit up to 1,000 pages of a site you verify, see your score and how many problems we found, and track it. Unlock a report to see each fix."}
             </p>
             <AccessForm Sent={AccessSent} focusOnArrival={false} />
           </div>
