@@ -4,12 +4,15 @@ import { BULK_LIMIT } from "../../../shared/bulk-limits.js";
 import { cleanDueOn, dueOnBounds } from "../../../shared/team-access.js";
 import { TRACKERS } from "../../../shared/trackers.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { MenuButton } from "../../components/MenuButton.jsx";
 import { bulkReach, bulkReachNote, bulkResultMessage } from "../../lib/bulk-reach.js";
 import { useMediaQuery } from "../../lib/media-query.js";
+import { usePublishedHeight } from "../../lib/use-published-height.js";
 import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const PHONE_LAYOUT = "(max-width: 720px)";
+const NO_DATES = "None of the picked problems has a due date.";
 
 /** @param {string} reportId @param {string[]} ids @param {Record<string, string | null>} change
  * @returns {Promise<{ changed: number, skipped: number, ignored: string[] }>} the counts over every request, and the
@@ -57,8 +60,11 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
   const [toolsOpen, setToolsOpen] = useState(false);
   const phone = useMediaQuery(PHONE_LAYOUT);
   const dueRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  usePublishedHeight(barRef, "--bulk-bar-h");
   const noteId = useId();
   const dueErrorId = useId();
+  const noDatesId = useId();
   const dueRange = dueOnBounds();
   const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers, staleTime: 60_000 });
   const connected = /** @type {{ trackers?: { provider: string }[] }} */ (trackers.data)?.trackers || [];
@@ -156,192 +162,269 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
   }
 
   function ignore() {
+    const team = new Set(reach.team);
+    const groups = statusesToRestore(
+      issues
+        .filter((issue) => team.has(issue.issueId))
+        .map((issue) => ({ issueId: issue.issueId, status: issue.queueStatus || issue.status })),
+      "ignored"
+    );
     bulk("ignore", {}, reach.team, (payload) =>
-      payload.ignored.length
+      payload.ignored.length || groups.size
         ? undoing("Put back {count}. Future reports list them again.", async () => {
-            return (await bulkInParts(reportId, payload.ignored, { action: "unignore" })).changed;
+            const unignored = payload.ignored.length
+              ? (await bulkInParts(reportId, payload.ignored, { action: "unignore" })).changed
+              : 0;
+            let reopened = 0;
+            for (const [previous, groupIds] of groups) {
+              reopened += (await bulkInParts(reportId, groupIds, { action: "status", status: previous })).changed;
+            }
+            return Math.max(unignored, reopened);
           })
         : null
     );
   }
+
+  const clearDueLabel =
+    busy === "clearDue"
+      ? "Clearing…"
+      : fewer(reach.dated.length) && reach.dated.length
+        ? `Clear ${plural(reach.dated.length, "due date")}`
+        : "Clear due";
+  const draftLabel =
+    busy === "draft"
+      ? "Drafting…"
+      : fewer(draftCount) && draftCount
+        ? `Draft ${draftCount === 1 ? "1 fix" : `${draftCount} fixes`}`
+        : "Draft fixes";
+  const ignoreLabel = fewer(teamCount) && teamCount ? `Ignore ${plural(teamCount, "problem")}` : "Ignore";
+  const draft = () => bulk("draft", {}, reach.draftable);
+  const writeAi = () =>
+    run(
+      "ai",
+      () => generateAiFixDrafts(reportId, pageUrls),
+      (payload) => `AI wrote ${plural(Number(payload.written || 0), "draft")}. Review them in the AI fixes tab.`
+    );
+  /** @param {string} provider */
+  const sendTo = (provider) => {
+    const name = TRACKERS[provider]?.label || provider;
+    run(
+      "tracker",
+      () => pushIssuesToTracker(reportId, provider, ids),
+      (payload) =>
+        `Sent ${plural((payload.created || []).length, "problem")} to ${name}.${
+          payload.skipped ? " Problems already sent were skipped." : ""
+        }`
+    );
+  };
+  const noDates = !reach.dated.length;
+  const moreItems = [
+    {
+      key: "clearDue",
+      label: clearDueLabel,
+      onSelect: clearDue,
+      disabled: Boolean(busy) || noDates,
+      hint: noDates ? NO_DATES : undefined
+    },
+    {
+      key: "draft",
+      label: draftLabel,
+      onSelect: draft,
+      disabled: Boolean(busy) || !draftCount,
+      describedBy: draftCount ? undefined : noteId
+    },
+    ...(pageUrls.length > 0
+      ? [
+          {
+            key: "ai",
+            label: busy === "ai" ? "Writing…" : "Write AI fixes",
+            onSelect: writeAi,
+            disabled: Boolean(busy)
+          }
+        ]
+      : []),
+    ...connected.map((tracker) => ({
+      key: `tracker-${tracker.provider}`,
+      label: `Send to ${TRACKERS[tracker.provider]?.label || tracker.provider}`,
+      onSelect: () => sendTo(tracker.provider),
+      disabled: Boolean(busy)
+    })),
+    {
+      key: "ignore",
+      label: ignoreLabel,
+      confirm: `Ignore ${plural(teamCount, "problem")}`,
+      onSelect: ignore,
+      disabled: Boolean(busy) || !teamCount,
+      describedBy: teamNote
+    }
+  ];
 
   return (
     <div
       aria-label={`${plural(ids.length, "problem")} selected`}
       className="bulk-bar"
       data-open={toolsOpen || !phone ? "" : undefined}
+      ref={barRef}
       role="toolbar"
     >
-      <strong className="bulk-bar-count">{ids.length} selected</strong>
-      {phone && (
-        <button
-          aria-expanded={toolsOpen}
-          className="app-button-secondary bulk-bar-toggle"
-          onClick={() => setToolsOpen((open) => !open)}
-          type="button"
-        >
-          {toolsOpen ? "Hide actions" : "Actions"}
-        </button>
-      )}
-      <label className="bulk-bar-field">
-        <span>Assign</span>
-        <select
-          aria-describedby={teamNote}
-          disabled={Boolean(busy) || !teamCount}
-          onChange={(event) =>
-            bulk("assign", { assigneeEmail: event.target.value === "none" ? "" : event.target.value })
-          }
-          value=""
-        >
-          <option disabled value="">
-            {fewer(teamCount) ? `Assign ${teamCount} to…` : "Assign to…"}
-          </option>
-          <option value="none">Nobody</option>
-          {members.map((member) => (
-            <option key={member.id || member.email} value={member.email}>
-              {member.name || member.email}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="bulk-bar-field">
-        <span>Status</span>
-        <select disabled={Boolean(busy)} onChange={(event) => changeStatus(event.target.value)} value="">
-          <option disabled value="">
-            Set status…
-          </option>
-          <option value="open">Open</option>
-          <option value="in_progress">In progress</option>
-          <option value="ignored">Ignored</option>
-        </select>
-      </label>
-      <form className="bulk-bar-due" noValidate onSubmit={setDue}>
-        <label className="bulk-bar-field">
-          <span>Due</span>
-          <input
-            aria-describedby={[dueError ? dueErrorId : "", teamNote || ""].filter(Boolean).join(" ") || undefined}
-            aria-invalid={dueError ? true : undefined}
-            aria-label="Due date"
-            disabled={Boolean(busy) || !teamCount}
-            max={dueRange.max}
-            min={dueRange.min}
-            onChange={(event) => {
-              setDueDraft(event.target.value);
-              if (dueError) setDueError("");
-            }}
-            ref={dueRef}
-            type="date"
-            value={dueDraft}
-          />
-        </label>
-        <button
-          aria-describedby={teamNote}
-          className="app-button-secondary"
-          disabled={Boolean(busy) || !teamCount}
-          type="submit"
-        >
-          {busy === "due" ? "Setting…" : fewer(teamCount) ? `Set due on ${teamCount}` : "Set due"}
-        </button>
-        <button
-          className="app-button-secondary"
-          disabled={Boolean(busy) || !reach.dated.length}
-          onClick={clearDue}
-          type="button"
-        >
-          {busy === "clearDue"
-            ? "Clearing…"
-            : fewer(reach.dated.length) && reach.dated.length
-              ? `Clear ${plural(reach.dated.length, "due date")}`
-              : "Clear due"}
-        </button>
-        {dueError && (
-          <p className="connect-field-error bulk-bar-error" id={dueErrorId}>
-            {dueError}
-          </p>
+      <div className="bulk-bar-row">
+        <strong className="bulk-bar-count">
+          {ids.length}
+          <span className="bulk-bar-count-word"> selected</span>
+        </strong>
+        {phone && (
+          <button
+            aria-expanded={toolsOpen}
+            className="app-button-secondary bulk-bar-toggle"
+            onClick={() => setToolsOpen((open) => !open)}
+            type="button"
+          >
+            {toolsOpen ? "Hide actions" : "Actions"}
+          </button>
         )}
-      </form>
-      {connected.length > 0 && (
         <label className="bulk-bar-field">
-          <span>Send to</span>
+          <span>Assign</span>
           <select
-            disabled={Boolean(busy)}
-            onChange={(event) => {
-              const provider = event.target.value;
-              const name = TRACKERS[provider]?.label || provider;
-              run(
-                "tracker",
-                () => pushIssuesToTracker(reportId, provider, ids),
-                (payload) =>
-                  `Sent ${plural((payload.created || []).length, "problem")} to ${name}.${
-                    payload.skipped ? " Problems already sent were skipped." : ""
-                  }`
-              );
-            }}
+            aria-describedby={teamNote}
+            disabled={Boolean(busy) || !teamCount}
+            onChange={(event) =>
+              bulk("assign", { assigneeEmail: event.target.value === "none" ? "" : event.target.value })
+            }
             value=""
           >
             <option disabled value="">
-              Send to…
+              {fewer(teamCount) ? `Assign ${teamCount} to…` : "Assign to…"}
             </option>
-            {connected.map((tracker) => (
-              <option key={tracker.provider} value={tracker.provider}>
-                {TRACKERS[tracker.provider]?.label || tracker.provider}
+            <option value="none">Nobody</option>
+            {members.map((member) => (
+              <option key={member.id || member.email} value={member.email}>
+                {member.name || member.email}
               </option>
             ))}
           </select>
         </label>
-      )}
-      <div className="bulk-bar-actions">
-        <button
-          aria-describedby={draftCount ? undefined : noteId}
-          className="app-button-secondary"
-          disabled={Boolean(busy) || !draftCount}
-          onClick={() => bulk("draft", {}, reach.draftable)}
-          type="button"
-        >
-          {busy === "draft"
-            ? "Drafting…"
-            : fewer(draftCount) && draftCount
-              ? `Draft ${draftCount === 1 ? "1 fix" : `${draftCount} fixes`}`
-              : "Draft fixes"}
-        </button>
-        {pageUrls.length > 0 && (
+        <label className="bulk-bar-field">
+          <span>Status</span>
+          <select disabled={Boolean(busy)} onChange={(event) => changeStatus(event.target.value)} value="">
+            <option disabled value="">
+              Set status…
+            </option>
+            <option value="open">Open</option>
+            <option value="in_progress">In progress</option>
+            <option value="ignored">Ignored</option>
+          </select>
+        </label>
+        <form className="bulk-bar-due" noValidate onSubmit={setDue}>
+          <label className="bulk-bar-field">
+            <span>Due</span>
+            <input
+              aria-describedby={[dueError ? dueErrorId : "", teamNote || ""].filter(Boolean).join(" ") || undefined}
+              aria-invalid={dueError ? true : undefined}
+              aria-label="Due date"
+              disabled={Boolean(busy) || !teamCount}
+              max={dueRange.max}
+              min={dueRange.min}
+              onChange={(event) => {
+                setDueDraft(event.target.value);
+                if (dueError) setDueError("");
+              }}
+              ref={dueRef}
+              type="date"
+              value={dueDraft}
+            />
+          </label>
           <button
+            aria-describedby={teamNote}
             className="app-button-secondary"
-            disabled={Boolean(busy)}
-            onClick={() =>
-              run(
-                "ai",
-                () => generateAiFixDrafts(reportId, pageUrls),
-                (payload) =>
-                  `AI wrote ${plural(Number(payload.written || 0), "draft")}. Review them in the AI fixes tab.`
-              )
-            }
-            type="button"
+            disabled={Boolean(busy) || !teamCount}
+            type="submit"
           >
-            {busy === "ai" ? "Writing…" : "Write AI fixes"}
+            {busy === "due" ? "Setting…" : fewer(teamCount) ? `Set due on ${teamCount}` : "Set due"}
           </button>
-        )}
-        <ConfirmButton
-          className="app-button-secondary"
-          confirmLabel={`Ignore ${plural(teamCount, "problem")}`}
-          describedBy={teamNote}
-          disabled={Boolean(busy) || !teamCount}
-          label={fewer(teamCount) && teamCount ? `Ignore ${plural(teamCount, "problem")}` : "Ignore"}
-          onConfirm={ignore}
-        />
-        <button className="text-button bulk-bar-clear" onClick={onClear} type="button">
-          Clear
-        </button>
-      </div>
-      {(reachNote || failure) && (
-        <p className="bulk-bar-note" id={noteId}>
-          {failure && (
-            <span className="connect-field-error" role="status">
-              {`${failure} `}
-            </span>
+          {phone && (
+            <button
+              aria-describedby={noDates ? noDatesId : undefined}
+              className="app-button-secondary"
+              disabled={Boolean(busy) || noDates}
+              onClick={clearDue}
+              type="button"
+            >
+              {clearDueLabel}
+            </button>
           )}
-          {reachNote}
-        </p>
+        </form>
+        {phone && connected.length > 0 && (
+          <label className="bulk-bar-field">
+            <span>Send to</span>
+            <select disabled={Boolean(busy)} onChange={(event) => sendTo(event.target.value)} value="">
+              <option disabled value="">
+                Send to…
+              </option>
+              {connected.map((tracker) => (
+                <option key={tracker.provider} value={tracker.provider}>
+                  {TRACKERS[tracker.provider]?.label || tracker.provider}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="bulk-bar-actions">
+          {phone ? (
+            <>
+              <button
+                aria-describedby={draftCount ? undefined : noteId}
+                className="app-button-secondary"
+                disabled={Boolean(busy) || !draftCount}
+                onClick={draft}
+                type="button"
+              >
+                {draftLabel}
+              </button>
+              {pageUrls.length > 0 && (
+                <button className="app-button-secondary" disabled={Boolean(busy)} onClick={writeAi} type="button">
+                  {busy === "ai" ? "Writing…" : "Write AI fixes"}
+                </button>
+              )}
+              <ConfirmButton
+                className="app-button-secondary"
+                confirmLabel={`Ignore ${plural(teamCount, "problem")}`}
+                describedBy={teamNote}
+                disabled={Boolean(busy) || !teamCount}
+                label={ignoreLabel}
+                onConfirm={ignore}
+              />
+            </>
+          ) : (
+            <MenuButton items={moreItems} label="More actions" />
+          )}
+          <button className="text-button bulk-bar-clear" onClick={onClear} type="button">
+            Clear
+          </button>
+        </div>
+      </div>
+      {(dueError || reachNote || failure || (phone && noDates)) && (
+        <div className="bulk-bar-messages">
+          {phone && noDates && (
+            <p className="bulk-bar-note" id={noDatesId}>
+              {NO_DATES}
+            </p>
+          )}
+          {dueError && (
+            <p className="connect-field-error bulk-bar-error" id={dueErrorId}>
+              {dueError}
+            </p>
+          )}
+          {(reachNote || failure) && (
+            <p className="bulk-bar-note" id={noteId}>
+              {failure && (
+                <span className="connect-field-error" role="status">
+                  {`${failure} `}
+                </span>
+              )}
+              {reachNote}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
