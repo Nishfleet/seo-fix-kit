@@ -5,6 +5,24 @@ import { bareHost, withoutHash } from "./url.js";
 import { normalizeHttpUrl } from "./url-safety.js";
 import { canonicalHeader } from "./site-signal-rules.js";
 
+/** @typedef {import("./large-crawl-types").LargeCrawlJob} LargeCrawlJob */
+/** @typedef {import("./large-crawl-types").LargeCrawlBatch} LargeCrawlBatch */
+/** @typedef {import("./large-crawl-types").LargeCrawlFrontierRow} LargeCrawlFrontierRow */
+/** @typedef {import("./large-crawl-types").LargeCrawlProof} LargeCrawlProof */
+/** @typedef {import("./large-crawl-types").LargeCrawlJobInput} LargeCrawlJobInput */
+/** @typedef {import("./large-crawl-types").LargeCrawlBatchInput} LargeCrawlBatchInput */
+/** @typedef {import("./large-crawl-types").LargeCrawlFrontierInput} LargeCrawlFrontierInput */
+/** @typedef {import("./large-crawl-types").LargeCrawlProofInput} LargeCrawlProofInput */
+/** @typedef {import("./large-crawl-types").LargeCrawlIdFactory} LargeCrawlIdFactory */
+/** @typedef {import("./large-crawl-types").LargeCrawlRenderedPage} LargeCrawlRenderedPage */
+/** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
+
+/** @typedef {string | unknown[] | null | undefined} SeedUrlsInput seed URLs as a caller sends them: a list, or text with one per line or comma */
+
+/** @typedef {{ url?: unknown, loc?: unknown, source?: string, discoveredFrom?: string, depth?: number }} CrawlSourceEntry a sitemap, inventory or seed entry. Some lists hold bare URL strings, which have none of these fields, so a read of any of them on a string gives undefined and the caller falls back to the string itself. */
+
+/** @typedef {{ url: string, source: string, discoveredFrom: string }} NormalizedSource */
+
 export const LARGE_RENDERED_CRAWL_TARGET_PAGES = CRAWLRAVEN_PUBLIC_CRAWL_PAGES;
 export const LARGE_RENDERED_CRAWL_BATCH_SIZE = SELF_SERVE_MAX_CRAWL_PAGES;
 export const LARGE_RENDERED_CRAWL_MAX_RETRIES = 3;
@@ -13,6 +31,8 @@ export const LARGE_RENDERED_CRAWL_MAX_CONCURRENCY = 8;
 export const LARGE_RENDERED_CRAWL_MIN_DELAY_MS = 250;
 export const LARGE_RENDERED_CRAWL_RETENTION_DAYS = 30;
 
+/** @param {{ url?: string | null, targetUrl?: string, target_url?: string, targetPages?: number | null, target_pages?: number, maxPages?: number, max_pages?: number, maxConcurrency?: number | null, max_concurrency?: number, crawlDelayMs?: number | null, crawl_delay_ms?: number, seedUrls?: SeedUrlsInput, seed_urls?: SeedUrlsInput }} [input]
+ * @param {string} [targetUrl] */
 export function normalizeLargeRenderedCrawlRequest(input = {}, targetUrl = "") {
   const normalizedTarget = normalizeHttpUrl(input.url || input.targetUrl || input.target_url || targetUrl || "");
   const targetHost = bareHost(normalizedTarget);
@@ -47,6 +67,8 @@ export function normalizeLargeRenderedCrawlRequest(input = {}, targetUrl = "") {
   };
 }
 
+/** @param {{ id?: string, ownerEmail?: string, accessMode?: string, targetUrl?: string, targetPages?: number, batchSize?: number, maxConcurrency?: number, crawlDelayMs?: number, inventoryUrls?: (string | CrawlSourceEntry)[], seedUrls?: SeedUrlsInput, now?: string, idFactory?: LargeCrawlIdFactory }} [options]
+ * @returns {{ job: LargeCrawlJob, batches: LargeCrawlBatch[], frontierRows: LargeCrawlFrontierRow[], proofRows: LargeCrawlProof[] }} */
 export function createLargeRenderedCrawlJob({
   id = "",
   ownerEmail = "",
@@ -115,6 +137,7 @@ export function createLargeRenderedCrawlJob({
   };
 }
 
+/** @param {LargeCrawlJobInput} [job] @param {LargeCrawlBatchInput[]} [batches] @param {LargeCrawlFrontierInput[]} [frontierRows] @param {LargeCrawlProofInput[]} [proofRows] */
 export function largeRenderedCrawlResponse(job = {}, batches = [], frontierRows = [], proofRows = []) {
   const progress = largeRenderedCrawlProgress(job, batches, frontierRows, proofRows);
   return {
@@ -141,6 +164,7 @@ export function largeRenderedCrawlResponse(job = {}, batches = [], frontierRows 
   };
 }
 
+/** @param {LargeCrawlJobInput} [job] @param {LargeCrawlBatchInput[]} [batches] @param {LargeCrawlFrontierInput[]} [frontierRows] @param {LargeCrawlProofInput[]} [proofRows] */
 export function largeRenderedCrawlProgress(job = {}, batches = [], frontierRows = [], proofRows = []) {
   const totalBatches = Number(job.totalBatchCount || job.total_batch_count || batches.length || 0);
   const completedBatches =
@@ -177,6 +201,8 @@ export function largeRenderedCrawlProgress(job = {}, batches = [], frontierRows 
   };
 }
 
+/** @param {Partial<LargeCrawlJob>} [job] @param {LargeCrawlBatch[]} [batches] sorted in place by batch index @param {string} [now]
+ * @returns {{ ok: false, error: string } | { ok: true, job: Partial<LargeCrawlJob>, batch: LargeCrawlBatch }} */
 export function claimNextLargeRenderedCrawlBatch(job = {}, batches = [], now = new Date().toISOString()) {
   if (!["queued", "running", "retrying"].includes(job.status || "queued")) {
     return { ok: false, error: "Large crawl job is not runnable." };
@@ -201,6 +227,7 @@ export function claimNextLargeRenderedCrawlBatch(job = {}, batches = [], now = n
   };
 }
 
+/** @param {Partial<LargeCrawlJob>} [job] @param {LargeCrawlBatch[]} [batches] @param {LargeCrawlFrontierRow[]} [frontierRows] @param {string} [now] */
 export function retryLargeRenderedCrawlFailures(
   job = {},
   batches = [],
@@ -230,6 +257,8 @@ export function retryLargeRenderedCrawlFailures(
   };
 }
 
+/** @param {Partial<LargeCrawlJob>} [job] @param {Partial<LargeCrawlBatch>} [batch] @param {Partial<LargeCrawlFrontierRow>} [frontierRow] @param {LargeCrawlRenderedPage} [page] @param {string} [now]
+ * @returns {LargeCrawlProof} */
 export function largeRenderedCrawlProofFromPage(
   job = {},
   batch = {},
@@ -237,7 +266,7 @@ export function largeRenderedCrawlProofFromPage(
   page = {},
   now = new Date().toISOString()
 ) {
-  const rendered = page.rendered || page.static || {};
+  const rendered = /** @type {RenderedPageFacts} */ (page.rendered || page.static || {});
   const canonical =
     rendered.canonical || canonicalHeader(page.headers?.link || "", page.finalUrl || page.url || "")[0] || "";
   return {
@@ -271,6 +300,7 @@ export function largeRenderedCrawlProofFromPage(
   };
 }
 
+/** @param {LargeCrawlJobInput} [job] @param {LargeCrawlBatchInput[]} [batches] @param {LargeCrawlFrontierInput[]} [frontierRows] @param {LargeCrawlProofInput[]} [proofRows] */
 export function largeRenderedCrawlMergeReadiness(job = {}, batches = [], frontierRows = [], proofRows = []) {
   const progress = largeRenderedCrawlProgress(job, batches, frontierRows, proofRows);
   const blockers = [];
@@ -286,6 +316,7 @@ export function largeRenderedCrawlMergeReadiness(job = {}, batches = [], frontie
   return { ready: blockers.length === 0, blockers, progress };
 }
 
+/** @param {{ jobId: string, targetUrl: string, inventoryUrls?: (string | CrawlSourceEntry)[], seedUrls?: SeedUrlsInput, targetPages: number, batchSize: number, now: string, idFactory: LargeCrawlIdFactory }} options */
 function buildLargeCrawlFrontier({
   jobId,
   targetUrl,
@@ -297,11 +328,12 @@ function buildLargeCrawlFrontier({
   idFactory
 }) {
   const targetHost = bareHost(targetUrl);
+  /** @type {(string | NormalizedSource)[]} */
   const sources = [...normalizeSeedUrls(seedUrls, targetUrl), ...normalizeInventoryUrls(inventoryUrls)];
   if (targetUrl) sources.unshift(targetUrl);
   const seen = new Set();
   const rows = [];
-  for (const item of sources) {
+  for (const item of /** @type {CrawlSourceEntry[]} */ (sources)) {
     if (rows.length >= targetPages) break;
     const url = normalizeHttpUrl(item.url || item);
     if (!url || bareHost(url) !== targetHost || seen.has(url)) continue;
@@ -325,6 +357,8 @@ function buildLargeCrawlFrontier({
   return { jobId, rows: assignFrontierBatches(rows, jobId, batchSize, idFactory, now) };
 }
 
+/** @param {{ jobId: string, frontierRows?: LargeCrawlFrontierRow[], targetPages: number, batchSize: number, now: string, idFactory: LargeCrawlIdFactory }} options
+ * @returns {LargeCrawlBatch[]} */
 function buildLargeCrawlBatches({ jobId, frontierRows = [], targetPages, batchSize, now, idFactory }) {
   const totalBatches = Math.ceil(Math.min(frontierRows.length || targetPages, targetPages) / batchSize);
   return Array.from({ length: totalBatches }, (_, index) => {
@@ -353,15 +387,25 @@ function buildLargeCrawlBatches({ jobId, frontierRows = [], targetPages, batchSi
   });
 }
 
+/** @param {Omit<LargeCrawlFrontierRow, "batchIndex">[]} rows @param {string} jobId @param {number} batchSize @param {LargeCrawlIdFactory} idFactory @param {string} now
+ * @returns {LargeCrawlFrontierRow[]} */
 function assignFrontierBatches(rows, jobId, batchSize, idFactory, now) {
+  /** @type {Map<number, string>} */
   const batchIds = new Map();
   return rows.map((row, index) => {
     const batchIndex = Math.floor(index / batchSize) + 1;
     if (!batchIds.has(batchIndex)) batchIds.set(batchIndex, idFactory("lcb"));
-    return { ...row, crawlJobId: jobId, batchId: batchIds.get(batchIndex), batchIndex, updatedAt: now };
+    return {
+      ...row,
+      crawlJobId: jobId,
+      batchId: /** @type {string} */ (batchIds.get(batchIndex)),
+      batchIndex,
+      updatedAt: now
+    };
   });
 }
 
+/** @param {LargeCrawlBatchInput} [batch] */
 const largeRenderedCrawlBatchResponse = (batch = {}) => ({
   id: batch.id || "",
   batchIndex: Number(batch.batchIndex || batch.batch_index || 0),
@@ -376,6 +420,7 @@ const largeRenderedCrawlBatchResponse = (batch = {}) => ({
   updatedAt: batch.updatedAt || batch.updated_at || ""
 });
 
+/** @param {LargeCrawlFrontierInput} [row] */
 const largeRenderedCrawlFrontierResponse = (row = {}) => ({
   id: row.id || "",
   batchId: row.batchId || row.batch_id || "",
@@ -385,6 +430,7 @@ const largeRenderedCrawlFrontierResponse = (row = {}) => ({
   lastError: row.lastError || row.last_error || ""
 });
 
+/** @param {LargeCrawlProofInput} [row] */
 const largeRenderedCrawlProofResponse = (row = {}) => ({
   id: row.id || "",
   batchId: row.batchId || row.batch_id || "",
@@ -396,8 +442,10 @@ const largeRenderedCrawlProofResponse = (row = {}) => ({
   renderedAt: row.renderedAt || row.rendered_at || ""
 });
 
+/** @param {(string | CrawlSourceEntry)[] | null} [items]
+ * @returns {NormalizedSource[]} */
 const normalizeInventoryUrls = (items = []) =>
-  (items || [])
+  /** @type {CrawlSourceEntry[]} */ (items || [])
     .map((item) => ({
       url: normalizeHttpUrl(item.url || item.loc || item),
       source: item.source || "sitemap",
@@ -405,21 +453,25 @@ const normalizeInventoryUrls = (items = []) =>
     }))
     .filter((item) => item.url);
 
+/** @param {SeedUrlsInput} [items] @param {string} [targetUrl]
+ * @returns {NormalizedSource[]} */
 function normalizeSeedUrls(items = [], targetUrl = "") {
   const values = Array.isArray(items) ? items : String(items || "").split(/\r?\n|,/);
   const targetHost = bareHost(targetUrl);
   return values
-    .map((value) => normalizeHttpUrl(value?.url || value))
+    .map((value) => normalizeHttpUrl(/** @type {CrawlSourceEntry | null | undefined} */ (value)?.url || value))
     .filter((url) => url && (!targetHost || bareHost(url) === targetHost))
     .map((url) => ({ url, source: "seed", discoveredFrom: "manual-seed" }));
 }
 
+/** @param {unknown} value @param {number} min @param {number} max */
 function clampNumber(value, min, max) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return min;
   return Math.min(Math.max(Math.round(parsed), min), max);
 }
 
+/** @param {string} value @param {number} days */
 function isoDaysFromDate(value, days) {
   const start = new Date(value);
   const base = Number.isNaN(start.getTime()) ? Date.now() : start.getTime();
@@ -434,6 +486,8 @@ function defaultIdFactory(prefix = "id") {
 const NON_PAGE_EXTENSION =
   /\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|tiff?|pdf|zip|gz|rar|7z|mp[34]|m4[av]|mov|avi|webm|wav|ogg|css|js|mjs|json|xml|txt|csv|xlsx?|docx?|pptx?|woff2?|ttf|eot|dmg|exe)$/i;
 
+/** @param {{ jobId: string, targetUrl: string, pages?: { depth?: number, links?: unknown[] }[], known?: Set<string>, remaining?: number, batchIndex: number, batchSize?: number, priorityStart?: number, now?: string, idFactory?: LargeCrawlIdFactory }} options
+ * @returns {{ rows: LargeCrawlFrontierRow[], batch: LargeCrawlBatch | null }} */
 export function discoveredLargeCrawlRows({
   jobId,
   targetUrl,
@@ -456,7 +510,7 @@ export function discoveredLargeCrawlRows({
     const depth = Number(page.depth || 0) + 1;
     for (const link of page.links || []) {
       if (rows.length >= limit) break;
-      const url = normalizeHttpUrl(link?.href || link);
+      const url = normalizeHttpUrl(/** @type {{ href?: unknown } | null | undefined} */ (link)?.href || link);
       if (!url || bareHost(url) !== targetHost) continue;
       const normalizedUrl = withoutHash(url);
       if (seen.has(normalizedUrl) || NON_PAGE_EXTENSION.test(new URL(normalizedUrl).pathname)) continue;

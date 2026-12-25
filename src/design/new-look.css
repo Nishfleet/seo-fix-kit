@@ -953,6 +953,62 @@
   }
 }
 
+/* A destructive step, such as an armed confirm ("Ignore 3 problems"), keeps the secondary shape in the error colour
+   so it never reads like the buttons around it. */
+:root[data-look="new"] .app-shell .app-button-secondary.danger-text {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line-1));
+  color: var(--bad);
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .app-button-secondary.danger-text:hover:not(:disabled) {
+    background: var(--bad-soft);
+  }
+}
+
+/* The bulk bar: one row of controls one control high, and its text buttons as tall as the controls beside them. */
+:root[data-look="new"] .app-shell .bulk-bar .bulk-bar-clear {
+  min-height: var(--control-h);
+  padding-inline: 8px;
+}
+
+@media (min-width: 721px) {
+  :root[data-look="new"] .app-shell .bulk-bar {
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  :root[data-look="new"] .app-shell .bulk-bar-actions {
+    gap: 8px;
+  }
+
+  :root[data-look="new"] .app-shell .bulk-bar-due {
+    align-items: center;
+  }
+
+  /* Assign and Status name themselves in their first option, so their labels stay for screen readers only; Due keeps
+     its label beside the date. */
+  :root[data-look="new"] .app-shell .bulk-bar-field {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+  }
+
+  :root[data-look="new"] .app-shell .bulk-bar-field:has(select) span {
+    block-size: 1px;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+  }
+
+  :root[data-look="new"] .app-shell .bulk-bar-field :is(select, input) {
+    min-height: var(--control-h);
+    min-width: 0;
+  }
+}
+
 /* A panel groups cards without a frame of its own: each card is one white card with a 1px hairline, radius 8, on
    the white page. Never a tinted shell holding an inner card. */
 :root[data-look="new"] .nl-panel {

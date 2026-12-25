@@ -14,7 +14,7 @@ import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { siteMarket } from "./site-market.js";
-import { dataForSeoOn, rankDevicesFor, rankPlaceFor, rankPlanFor } from "./rank-tracking.js";
+import { dataForSeoOn, rankDevicesFor, rankPlaceFor, rankPlanFor } from "./rank-settings.js";
 import { searchConsoleKeywordMoves } from "./google.js";
 import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
@@ -253,7 +253,9 @@ export async function collectRankTasks(env, { fetcher = safeFetch, now = Date.no
     ).results || [];
   if (!rows.length) return { collected: 0 };
   const outcomes = await runBounded(rows, COLLECT_CONCURRENCY, (row) =>
-    collectOne(env, row, fetcher, now).catch(() => ({ status: "posted" }))
+    collectOne(env, row, fetcher, now).catch(
+      () => /** @type {{ status: string, snapshot?: undefined }} */ ({ status: "posted" })
+    )
   );
   const groups = new Map();
   const updates = [];

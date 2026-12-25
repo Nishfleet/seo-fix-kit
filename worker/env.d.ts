@@ -29,9 +29,18 @@ interface EnvVars {
   SEOFIXKIT_VAT_INVOICES?: string;
   SEOFIXKIT_INVOICE_BILLING_EMAIL?: string;
   AGENCY_BOOKING_URL?: string;
+  /** "true" opens large crawls to every account, "false" pauses them; unset leaves them to Pro and Agency plans. */
+  SEOFIXKIT_LARGE_CRAWL_ENABLED?: string;
+  /** Scheduled large crawl worker limits: crawls per run, URLs per chunk, pages per run and the time budget. */
+  SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES?: string;
+  SEOFIXKIT_LARGE_CRAWL_WORKER_URLS?: string;
+  SEOFIXKIT_LARGE_CRAWL_WORKER_PAGES?: string;
+  SEOFIXKIT_LARGE_CRAWL_WORKER_BUDGET_MS?: string;
 }
 
 interface EnvSecrets {
+  /** Lets an outside renderer save large crawl proof, and signs the proof token handed out with each batch lease. */
+  SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN?: string;
   DODO_SEOFIXKIT_API_KEY?: string;
   DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID?: string;
   DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID?: string;
@@ -118,6 +127,8 @@ interface EnvSecrets {
   // Keyword search volumes (worker/lib/keyword-volumes.js, docs/keyword-volumes.md).
   MSADS_DEVELOPER_TOKEN?: string;
   SERPER_API_KEY?: string;
+  LITESCRAPE_API_KEY?: string;
+  LITESCRAPE_LIVE?: string;
   CRUX_API_KEY?: string;
   CLOUDFLARE_RADAR_TOKEN?: string;
   TRAFFIC_TRANCO?: string;

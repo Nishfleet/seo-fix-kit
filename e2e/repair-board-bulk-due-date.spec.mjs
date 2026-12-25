@@ -50,7 +50,9 @@ test("typing a bulk due date saves nothing until it is set", async ({ page }, te
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ action: "due", dueOn: "2027-01-05" });
   expect(sent[0].issueIds).toHaveLength(2);
-  await expect(rows.locator(".due-chip").filter({ hasText: "Jan 5" })).toHaveCount(1);
+  await expect(rows.locator(".due-chip").filter({ hasText: "Jan 5" }), "both picked fixes take the date").toHaveCount(
+    2
+  );
 });
 
 test("a bulk due date far in the past is refused in the bar and keeps the selection", async ({ page }, testInfo) => {
@@ -84,7 +86,7 @@ test("clearing the due date in bulk empties it on every selected fix, and Undo p
   for (let at = 0; at < 2; at += 1) await rows.nth(at).getByRole("checkbox").check();
   const again = page.getByRole("toolbar", { name: "2 problems selected" });
   await openBulkActions(again, testInfo);
-  await again.getByRole("button", { name: "Clear due date" }).click();
+  await again.getByRole("button", { name: "Clear due", exact: true }).click();
   await expect(notices).toContainText(`Cleared the due date on ${datedCount} problem`);
   await expect(chips).toHaveCount(0);
   expect(sent.at(-1)).toMatchObject({ action: "due", dueOn: null });

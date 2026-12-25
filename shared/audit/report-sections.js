@@ -13,7 +13,14 @@ import { DOCS } from "./limits.js";
 import { landedAddress, pathLabel, sitemapLooksHtml } from "./page-helpers.js";
 import { byteLength, robotsBodyForFixes, robotsStatusText } from "./crawl.js";
 
-/** @description Builds the report's first shape from the crawl: identity, timing, pages, performance, discovery files and the fix pack. */
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").FetchedText} FetchedText */
+/** @typedef {{ title: string, body: string, detail: string }} ReportWarning */
+/** @typedef {{ count?: number, reason?: string, browserLost?: boolean, errorPages?: number }} FailedPages */
+
+/** @description Builds the report's first shape from the crawl: identity, timing, pages, performance, discovery files and the fix pack.
+ * @param {{ clock: import("./types").AuditClock, findings: import("./types").AuditFinding[], fixPack: unknown, llmsTxt?: Partial<import("./types").TextFetchResult>, maxPages: number, origin: string, pagePerformance: Awaited<ReturnType<typeof import("./performance.js").collectTopPagePerformance>>, pages: AuditPage[], performance: unknown, robots: FetchedText | null, sideHome?: AuditPage | null, siteHome?: AuditPage | null, sitemap?: FetchedText | null, startUrl: string, startedAt: number }} context
+ */
 export function buildBaseReport({
   clock,
   findings,
@@ -41,7 +48,7 @@ export function buildBaseReport({
     summary: null,
     crawlDepth: crawlDepthSummary(maxPages),
     renderCoverage: renderCoverage(pages),
-    warnings: [],
+    warnings: /** @type {ReportWarning[]} */ ([]),
     docs: DOCS,
     performance,
     pagePerformance: [...pagePerformance].map(([url, result]) => ({
@@ -61,13 +68,16 @@ export function buildBaseReport({
     ...(sideHome && siteHome === sideHome
       ? { siteHome: { url: landedAddress(sideHome), agentHead: sideHome.static?.agent?.head || null } }
       : {}),
-    repairPlan: [],
+    repairPlan: /** @type {import("./types").RepairPlanItem[]} */ ([]),
     repairBrief: "",
     fixPack
   };
 }
 
-/** @description Warns about pages the crawl left out (robots.txt, redirects, busy browsers, error pages, failures), records custom extraction and crawl settings, and notes a custom user agent on blocked-page fixes. */
+/** @description Warns about pages the crawl left out (robots.txt, redirects, busy browsers, error pages, failures), records custom extraction and crawl settings, and notes a custom user agent on blocked-page fixes.
+ * @param {{ warnings: ReportWarning[], partial?: { reason: string, pagesNotAudited: number }, customExtraction?: NonNullable<ReturnType<typeof buildCustomExtraction>>, crawlSettings?: import("../crawl-settings.js").CrawlSettings & { summary: string[] } }} report
+ * @param {{ crawlSettings: import("../crawl-settings.js").CrawlSettings, extractionRules: import("../custom-extraction.js").ExtractionRule[], failedPages?: FailedPages | null, findings: import("./types").AuditFinding[], options: { crawlAuthUsed?: unknown }, pages: AuditPage[], robots: FetchedText | null, robotsAgent: string, robotsRedirects: { from: string, to: string }[], robotsSkipped: Set<string>, startUrl: string, tabs: { rawOnly?: boolean } }} context
+ */
 export function addCrawlWarnings(
   report,
   {
@@ -140,7 +150,10 @@ export function addCrawlWarnings(
   for (const page of pages) delete page.extraction;
 }
 
-/** @description Adds the content-policy, quality, buying-psychology and carbon sections, clears the per-page facts they used, and returns the ones whose findings join the site list. */
+/** @description Adds the content-policy, quality, buying-psychology and carbon sections, clears the per-page facts they used, and returns the ones whose findings join the site list.
+ * @param {{ contentPolicy?: ReturnType<typeof contentPolicyFindings>["summary"], qualityAudit?: Partial<ReturnType<typeof buildQualityAudit>>, buyingPsychology?: NonNullable<ReturnType<typeof buildBuyingPsychology>["summary"]>, carbon?: Omit<NonNullable<ReturnType<typeof carbonSummary>>, "heaviest"> & { heaviestPath: string } }} report
+ * @param {{ imageProbes?: import("../quality-audit.js").ImageProbe[], options: { searchQualityPages?: import("../quality-audit.js").QualitySearch | null, rankTracking?: import("../content-signals.js").RankTracking | null, searchPerformance?: { totals?: { sessions?: number } } }, origin: string, pages: AuditPage[], policyRules: import("../content-policy.js").PolicyRule[] }} context
+ */
 export function addPageQualitySections(report, { imageProbes, options, origin, pages, policyRules }) {
   const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
   for (const page of pages) delete page.policyHits;
@@ -159,7 +172,9 @@ export function addPageQualitySections(report, { imageProbes, options, origin, p
   }
   const buyingPsychology = buildBuyingPsychology({
     pages,
-    skipTitles: (qualityAudit.findings || []).some((finding) => /testimonials or customer logos/i.test(finding.title))
+    skipTitles: (qualityAudit.findings || []).some((finding) =>
+      /testimonials or customer logos/i.test(String(finding.title))
+    )
       ? ["No customer proof on home"]
       : []
   });
@@ -170,12 +185,13 @@ export function addPageQualitySections(report, { imageProbes, options, origin, p
     const { heaviest, ...stored } = carbon;
     report.carbon = {
       ...stored,
-      heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
+      heaviestPath: heaviest ? new URL(String(heaviest.page.finalUrl || heaviest.page.url)).pathname : ""
     };
   }
   return { contentPolicy, qualityAudit, buyingPsychology };
 }
 
+/** @param {Partial<import("./types").TextFetchResult>} [file] */
 export function discoveryFileSummary(file = {}) {
   const body = String(file.body || "");
   const lead = body.replace(/^\s*(?:<!--[\s\S]*?-->\s*|<\?xml[^>]*>\s*)*/, "");
@@ -198,6 +214,7 @@ export function discoveryFileSummary(file = {}) {
   };
 }
 
+/** @param {FailedPages} failedPages */
 function failedPagesWarning({ count, reason, browserLost }) {
   return {
     title: `${count} ${count === 1 ? "page" : "pages"} could not be loaded`,

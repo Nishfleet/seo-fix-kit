@@ -43,6 +43,12 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { reportInsights } from "../lib/agency-insights.js";
 import { publishedClientSummary } from "../lib/client-summary.js";
 import { isRealView } from "../lib/real-view.js";
+import {
+  primaryVerifiedReportDomain,
+  reportBrandingForOwner,
+  reportBrandingFromRow,
+  savedBrandingForOwner
+} from "../lib/report-branding.js";
 
 const senderName = (branding, language) => {
   const name = branding?.agencyName;
@@ -472,18 +478,6 @@ async function unlockClientReport(request, env) {
   );
 }
 
-async function reportBrandingForOwner(env, ownerEmail) {
-  if (!(await hasAgencyExtras(env, ownerEmail))) return defaultBranding();
-  return savedBrandingForOwner(env, ownerEmail);
-}
-
-async function savedBrandingForOwner(env, ownerEmail) {
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM report_branding WHERE owner_email = ? LIMIT 1`)
-    .bind(ownerEmail)
-    .first();
-  return row ? normalizeBrandingInput(reportBrandingFromRow(row), defaultBranding()) : defaultBranding();
-}
-
 async function listReportDomains(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -726,17 +720,6 @@ async function reportDomainForHost(env, hostValue, { verifiedOnly = false } = {}
   return row?.id ? row : null;
 }
 
-async function primaryVerifiedReportDomain(env, ownerEmail) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM report_domains WHERE owner_email = ? AND status = 'verified' AND revoked_at IS NULL ORDER BY
-      verified_at DESC, updated_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail)
-    .first();
-  if (!row?.id || !(await hasAgencyExtras(env, ownerEmail))) return null;
-  return row;
-}
-
 async function clientReportHostAccess(env, request, share) {
   const host = cleanReportDomain(new URL(request.url).host);
   if (!host || workerAppHost(host, env)) return { ok: true };
@@ -752,15 +735,6 @@ async function clientReportHostAccess(env, request, share) {
     };
   return { ok: true, domain };
 }
-
-const reportBrandingFromRow = (row = {}) => ({
-  agencyName: row?.agency_name || "",
-  logoUrl: row?.logo_url || "",
-  brandColor: row?.brand_color || "",
-  accentColor: row?.accent_color || "",
-  customDomain: row?.custom_domain || "",
-  footerText: row?.footer_text || ""
-});
 
 function reportShareResponse(row = {}, origin = "", customDomain = null, env = {}) {
   const shareOrigin = customDomain?.domain ? `https://${customDomain.domain}` : origin;

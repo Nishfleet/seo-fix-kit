@@ -1,4 +1,3 @@
-TS2345: Argument of type '(video: { id: any; title: string; embeddedOn: any; linksBack: boolean; searchTerms: never[]; }) => Promise<void>' is not assignable to
 TS7006: Parameter 'a' implicitly has an 'any' type.
 TS7006: Parameter 'accessToken' implicitly has an 'any' type.
 TS7006: Parameter 'accessToken' implicitly has an 'any' type.
