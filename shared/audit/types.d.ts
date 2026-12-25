@@ -17,6 +17,7 @@ import type { carouselFacts } from "../carousel-rules.js";
 import type { assetSummary } from "../speed-rules.js";
 import type { findPersonalData } from "../personal-data.js";
 import type { schemaVocabProblems } from "../schema-vocab-rules.js";
+import type { leftoverAppCode, storeLegalFacts, storeMarkupFacts } from "../store-markup.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -406,7 +407,9 @@ export interface AuditPage {
   localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
   redirectChain?: RedirectStep[];
-  storeFacts?: { products?: { hasOffer?: boolean; currency?: string; image?: string }[] };
+  storeFacts?: NonNullable<ReturnType<typeof storeMarkupFacts>>;
+  storeLegal?: NonNullable<ReturnType<typeof storeLegalFacts>>;
+  leftoverCode?: ReturnType<typeof leftoverAppCode>;
   verticalFacts?: VerticalFacts | null;
   orgSameAs?: { profiles: string[]; invalid: string[] } | null;
   resourceWaterfall?: Partial<ResourceWaterfall>;
@@ -607,7 +610,14 @@ export interface GoogleReviews {
 /** @description A Merchant Center product, with the fields the listing rules read. */
 export interface MerchantProduct {
   name?: string;
-  productAttributes?: { link?: string };
+  offerId?: string;
+  productAttributes?: {
+    link?: string;
+    title?: string;
+    availability?: string;
+    adult?: boolean;
+    price?: { amountMicros?: string | number; value?: string | number };
+  };
   attributes?: { link?: string };
   productStatus?: { itemLevelIssues?: { severity?: string; code?: string; description?: string }[] };
 }
@@ -615,7 +625,15 @@ export interface MerchantProduct {
 /** @description What the connected Google accounts returned for the audited site. */
 export interface GoogleListings {
   business?: { checked?: boolean; locations?: GoogleLocation[] } | null;
-  merchant?: { checked?: boolean; products?: MerchantProduct[] } | null;
+  merchant?: {
+    checked?: boolean;
+    products?: MerchantProduct[];
+    freeListings?: {
+      checked?: boolean;
+      days?: number;
+      products?: { offerId?: string; title?: string; clicks?: number; impressions?: number }[];
+    };
+  } | null;
 }
 
 /** @description What the site's DNS TXT records say about its email setup and claimed accounts. */
