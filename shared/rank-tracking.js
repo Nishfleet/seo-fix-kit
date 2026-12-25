@@ -7,6 +7,7 @@ export const RANK_TRACKING_CAPS = Object.freeze(
   )
 );
 
+/** @type {Record<string, string | undefined>} */
 const LANGUAGE_CODES = {
   English: "en",
   German: "de",
@@ -21,11 +22,16 @@ const LANGUAGE_CODES = {
   Finnish: "fi"
 };
 
+/** @param {string | null | undefined} language */
 export function languageCode(language) {
-  return LANGUAGE_CODES[language] || "en";
+  return LANGUAGE_CODES[String(language)] || "en";
 }
 
+/** @typedef {{ position: number, url: string, domain: string, title: string }} OrganicResult */
+
+/** @param {{ organic?: unknown } | null | undefined} payload @returns {OrganicResult[]} */
 export function parseOrganic(payload) {
+  /** @type {({ position?: unknown, link?: unknown, title?: unknown } | null)[]} */
   const rows = Array.isArray(payload?.organic) ? payload.organic : [];
   return rows
     .map((row, index) => ({
@@ -39,11 +45,13 @@ export function parseOrganic(payload) {
     .slice(0, 10);
 }
 
+/** @param {{ position: number, url: string, domain: string }[]} organic @param {string} domain */
 export function positionOf(organic, domain) {
   const hit = organic.find((row) => row.domain === domain);
   return hit ? { position: hit.position, url: hit.url } : { position: 0, url: "" };
 }
 
+/** @param {unknown[]} authorities */
 export function keywordDifficulty(authorities) {
   let total = 0;
   let weights = 0;
@@ -56,6 +64,7 @@ export function keywordDifficulty(authorities) {
   return weights ? Math.round(total / weights) : null;
 }
 
+/** @param {{ position: number, difficulty: number | null }[]} rows */
 export function rankSummary(rows) {
   const ranked = rows.filter((row) => row.position > 0);
   const known = rows.filter((row) => row.difficulty !== null);
@@ -70,6 +79,7 @@ export function rankSummary(rows) {
   };
 }
 
+/** @param {{ status?: string, summary: { tracked: number, top3: number, top10: number }, aiOverviews?: { shown: number, cited: number } | null } | null | undefined} tracking */
 export function rankTrackingTeaser(tracking) {
   if (tracking?.status !== "ready") return null;
   const { tracked, top3, top10 } = tracking.summary;

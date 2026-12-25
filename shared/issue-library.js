@@ -483,12 +483,15 @@ export const ISSUE_LIBRARY = [
 
 const BY_SLUG = new Map(ISSUE_LIBRARY.map((entry) => [entry.slug, entry]));
 
+/** @param {unknown} slug */
 export const issueEntry = (slug) => BY_SLUG.get(String(slug || "")) || null;
 
 export const ISSUE_PATHS = ["/issues", ...ISSUE_LIBRARY.map((entry) => `/issues/${entry.slug}`)];
 
+/** @param {string} [title] */
 export const issueLibraryFor = (title) => issueEntry(issueSlugFor(title));
 
+/** @param {(typeof ISSUE_LIBRARY)[number]} entry @param {string} origin */
 export function issueMarkdown(entry, origin) {
   return `# ${entry.name}
 

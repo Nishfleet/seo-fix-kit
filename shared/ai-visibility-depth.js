@@ -1,6 +1,23 @@
 import { cleanText } from "./text.js";
 import { rateChange } from "./rate-range.js";
 
+/** @typedef {{ name: string, host?: string }} BrandRef */
+/** @typedef {{ url: string, title?: string }} Citation */
+/** @typedef {{ url?: string, title?: string }} RetrievedPage */
+/** @typedef {{ url: string, title: string }} CitedPage */
+/** @typedef {{ who?: string, aspect: string, polarity: string, note?: string }} AspectOpinion */
+/** @typedef {{ claim: string, fact: string }} WrongFact */
+/** @typedef {{ sentiment?: string | null, objections?: string[], wrongFacts?: WrongFact[], aspects?: AspectOpinion[] }} SampleDepth */
+/** @typedef {{ provider: string, prompt: string, model?: string | null, error?: unknown, mentioned?: boolean, cited?: boolean, citations?: Citation[] | null, citedHosts?: string[] | null, via?: string, persona?: string, place?: string, fanOut?: string[] | null, retrieved?: (RetrievedPage | null)[] | null, searched?: boolean | null, searches?: string[] | null, sourcesListed?: boolean, brands?: string[] | null, coding?: boolean, depth?: SampleDepth | null }} AnswerSample */
+/** @typedef {(page: RetrievedPage) => string} HostOf */
+/** @typedef {(host: string, other: string) => boolean} HostMatch */
+/** @typedef {{ error?: unknown, answers?: number, named?: number, mentioned?: boolean, cited?: boolean, competitors?: string[] }} PromptCell */
+/** @typedef {{ prompt: string, providers?: Record<string, PromptCell | null> }} PromptRow */
+/** @typedef {{ name: string, host?: string, isBrand?: boolean, mentions?: number, share: number }} ShareRow */
+/** @typedef {{ answers?: number, mentionRate?: number, prompts?: PromptRow[], shareOfVoice?: ShareRow[], engines?: string[] }} VisibilitySummary */
+/** @typedef {{ answers?: number, mentions?: number, mentionRate?: number, citationRate?: number, share?: number }} TrendRates */
+/** @typedef {TrendRates & { byEngine?: Record<string, TrendRates>, shifts?: { provider: string }[] }} TrendPoint */
+
 export const DEPTH_LIMITS = Object.freeze({
   personas: 3,
   places: 3,
@@ -28,14 +45,17 @@ export const REPEAT_LIMIT = Object.freeze({ proof_monitoring: 2, agency_workspac
 
 export const RANKING_ENGINES = new Set(["brave"]);
 
+/** @param {string} value */
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {unknown[]} names */
 function namePattern(names) {
   const clean = names.map((name) => cleanText(name, 80)).filter((name) => name.length >= 2);
   if (!clean.length) return null;
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${clean.map(escape).join("|")})(?![\\p{L}\\p{N}])`, "iu");
 }
 
+/** @param {unknown} text */
 export function sentences(text) {
   return String(text || "")
     .replace(/\[(\d+)\]/g, "")
@@ -45,6 +65,7 @@ export function sentences(text) {
     .filter(Boolean);
 }
 
+/** @param {unknown} text @param {unknown[]} names */
 export function brandSentences(text, names) {
   const pattern = namePattern(names);
   return pattern ? sentences(text).filter((sentence) => pattern.test(sentence)) : [];
@@ -56,10 +77,12 @@ const NEGATIVE =
   /\b(expensive|pricey|overpriced|costly|limited|lacks?|lacking|missing|slow|buggy|clunky|confusing|complicated|difficult|hard to|poor|weak|outdated|unreliable|complaints?|critici[sz]ed|issues?|problems?|drawbacks?|downsides?|cons?\b|steep|frustrat\w*|worse|worst|avoid|scam|not recommended|no longer|discontinued|shut down|hidden fees?)\b/gi;
 const CAVEAT = /\b(however|but|although|though|downside|drawback|cons?\b|caveat|keep in mind|note that|criticism)\b/i;
 
+/** @param {RegExp} pattern @param {unknown} text */
 function hits(pattern, text) {
   return (String(text).match(pattern) || []).length;
 }
 
+/** @param {unknown} text @param {unknown[]} names */
 export function scoreSentiment(text, names) {
   const own = brandSentences(text, names);
   if (!own.length) return null;
@@ -77,7 +100,9 @@ export function scoreSentiment(text, names) {
   return "neutral";
 }
 
+/** @param {unknown} text @param {unknown[]} names */
 export function findObjections(text, names) {
+  /** @type {string[]} */
   const out = [];
   const seen = new Set();
   for (const sentence of brandSentences(text, names)) {
@@ -92,6 +117,7 @@ export function findObjections(text, names) {
   return out;
 }
 
+/** @type {string[]} */
 export const SENTIMENTS = ["positive", "neutral", "mixed", "negative"];
 
 export const ASPECTS = Object.freeze({
@@ -107,8 +133,10 @@ export const ASPECTS = Object.freeze({
   other: "Other"
 });
 
+/** @type {string[]} */
 export const POLARITIES = ["positive", "neutral", "negative"];
 
+/** @param {{ brand: BrandRef, facts?: string, answer: unknown, rivals?: (string | null | undefined)[] }} input */
 export function judgePrompt({ brand, facts, answer, rivals = [] }) {
   const names = rivals.filter(Boolean).slice(0, 10);
   const system =
@@ -130,19 +158,32 @@ export function judgePrompt({ brand, facts, answer, rivals = [] }) {
   return { system, user };
 }
 
+/** @typedef {{ brand?: string, rivals?: string[] }} AspectNames */
+
+/** @param {unknown} list @param {AspectNames} [names] */
 function cleanAspects(list, { brand = "", rivals = [] } = {}) {
+  /** @type {Map<string, string>} */
   const known = new Map();
   for (const name of rivals) known.set(String(name).toLowerCase(), name);
   if (brand) known.set(brand.toLowerCase(), "");
   const seen = new Set();
+  /** @type {AspectOpinion[]} */
   const out = [];
-  for (const item of Array.isArray(list) ? list : []) {
+  const items =
+    /** @type {({ brand?: unknown, aspect?: unknown, polarity?: unknown, note?: unknown } | null)[]} model output, each field checked below */ (
+      Array.isArray(list) ? list : []
+    );
+  for (const item of items) {
     const name = cleanText(item?.brand, 80).toLowerCase();
     if (!name || !known.has(name)) continue;
-    const aspect = Object.hasOwn(ASPECTS, item?.aspect) ? item.aspect : null;
-    const polarity = POLARITIES.includes(item?.polarity) ? item.polarity : null;
+    const aspect = Object.hasOwn(ASPECTS, /** @type {PropertyKey} hasOwn coerces the key */ (item?.aspect))
+      ? /** @type {string} a key of ASPECTS */ (item?.aspect)
+      : null;
+    const polarity = /** @type {unknown[]} widened so any value compares */ (POLARITIES).includes(item?.polarity)
+      ? /** @type {string} POLARITIES holds it */ (item?.polarity)
+      : null;
     if (!aspect || !polarity) continue;
-    const who = known.get(name);
+    const who = /** @type {string} the has test above found the name */ (known.get(name));
     const key = `${who}\0${aspect}\0${polarity}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -152,11 +193,13 @@ function cleanAspects(list, { brand = "", rivals = [] } = {}) {
   return out;
 }
 
+/** @param {unknown} text @param {AspectNames} [names] */
 export function parseJudgeReply(text, names = {}) {
   const raw = String(text || "");
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
+  /** @type {Record<string, unknown> | null} */
   let parsed;
   try {
     parsed = JSON.parse(raw.slice(start, end + 1));
@@ -164,16 +207,18 @@ export function parseJudgeReply(text, names = {}) {
     return null;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const sentiment = SENTIMENTS.includes(parsed.sentiment) ? parsed.sentiment : null;
+  const sentiment = /** @type {unknown[]} widened so any value compares */ (SENTIMENTS).includes(parsed.sentiment)
+    ? /** @type {string} SENTIMENTS holds it */ (parsed.sentiment)
+    : null;
   const objections = [
     ...new Set(
       (Array.isArray(parsed.objections) ? parsed.objections : [])
-        .map((item) => cleanText(item, DEPTH_LIMITS.objectionLength))
+        .map((/** @type {unknown} */ item) => cleanText(item, DEPTH_LIMITS.objectionLength))
         .filter((item) => item.length >= 3)
     )
   ].slice(0, DEPTH_LIMITS.objections);
   const wrongFacts = (Array.isArray(parsed.wrongFacts) ? parsed.wrongFacts : [])
-    .map((item) => ({
+    .map((/** @type {{ claim?: unknown, fact?: unknown } | null} */ item) => ({
       claim: cleanText(item?.claim, DEPTH_LIMITS.claimLength),
       fact: cleanText(item?.fact, DEPTH_LIMITS.claimLength)
     }))
@@ -182,6 +227,7 @@ export function parseJudgeReply(text, names = {}) {
   return { sentiment, objections, wrongFacts, aspects: cleanAspects(parsed.aspects, names) };
 }
 
+/** @param {unknown} text @param {unknown[]} names @param {ReturnType<typeof parseJudgeReply>} [judged] */
 export function answerDepth(text, names, judged = null) {
   const fallbackSentiment = scoreSentiment(text, names);
   if (fallbackSentiment === null) return { sentiment: null, objections: [], wrongFacts: [], judged: false };
@@ -197,16 +243,24 @@ export function answerDepth(text, names, judged = null) {
   return { sentiment: fallbackSentiment, objections: findObjections(text, names), wrongFacts: [], judged: false };
 }
 
+/** @typedef {{ path?: string, url?: string, title?: string, h1?: string, description?: string }} PageSummary */
+
+/** @param {{ pageSummaries?: unknown } | null | undefined} report @param {{ name?: string } | null} [brand] */
 export function siteFacts(report, brand) {
+  /** @type {PageSummary[]} */
   const pages = Array.isArray(report?.pageSummaries) ? report.pageSummaries : [];
+  /** @param {RegExp} pattern */
   const pick = (pattern) => pages.find((page) => pattern.test(String(page.path || page.url || "")));
-  const chosen = [
-    pages.find((page) => /^\/?$/.test(String(page.path || "")) || page.path === "Home") || pages[0],
-    pick(/about|company|team/i),
-    pick(/pric|plans?\b/i),
-    pick(/features?|product|services?/i),
-    pick(/faq|help/i)
-  ].filter(Boolean);
+  const chosen = /** @type {PageSummary[]} filter(Boolean) drops missing picks */ (
+    [
+      pages.find((page) => /^\/?$/.test(String(page.path || "")) || page.path === "Home") || pages[0],
+      pick(/about|company|team/i),
+      pick(/pric|plans?\b/i),
+      pick(/features?|product|services?/i),
+      pick(/faq|help/i)
+    ].filter(Boolean)
+  );
+  /** @type {string[]} */
   const lines = [];
   const seen = new Set();
   for (const page of chosen) {
@@ -219,16 +273,19 @@ export function siteFacts(report, brand) {
   return text ? `${brand?.name ? `${brand.name} site pages\n` : ""}${text}`.slice(0, DEPTH_LIMITS.autoFacts) : "";
 }
 
+/** @param {unknown} ownerFacts @param {unknown} autoFacts */
 export function combinedFacts(ownerFacts, autoFacts) {
   return [cleanText(ownerFacts, DEPTH_LIMITS.facts), String(autoFacts || "").slice(0, DEPTH_LIMITS.autoFacts)]
     .filter(Boolean)
     .join("\n\n");
 }
 
+/** @param {unknown} list @param {number} max @param {number} length */
 export function cleanList(list, max, length) {
+  /** @type {string[]} */
   const out = [];
   const seen = new Set();
-  for (const entry of Array.isArray(list) ? list : []) {
+  for (const entry of /** @type {unknown[]} */ (Array.isArray(list) ? list : [])) {
     const clean = cleanText(entry, length);
     const key = clean.toLowerCase();
     if (clean.length < 2 || seen.has(key)) continue;
@@ -239,6 +296,7 @@ export function cleanList(list, max, length) {
   return out;
 }
 
+/** @param {number} count @param {string[]} [personas] @param {string[]} [places] */
 export function promptVariants(count, personas = [], places = []) {
   const who = personas.length ? personas : [""];
   const where = places.length ? places : [""];
@@ -246,6 +304,7 @@ export function promptVariants(count, personas = [], places = []) {
   return Array.from({ length: count }, (_, index) => combos[index % combos.length]);
 }
 
+/** @param {string} prompt @param {{ persona?: string, place?: string } | null} [variant] */
 export function askedPrompt(prompt, variant) {
   const persona = cleanText(variant?.persona, DEPTH_LIMITS.personaLength);
   const place = cleanText(variant?.place, DEPTH_LIMITS.placeLength);
@@ -255,11 +314,16 @@ export function askedPrompt(prompt, variant) {
   return `${who}${place ? ` based in ${place}` : ""}. ${prompt}`;
 }
 
+/** @param {string} plan */
 export function repeatLimit(plan) {
-  return REPEAT_LIMIT[plan] || 1;
+  return /** @type {Readonly<Record<string, number | undefined>>} */ (REPEAT_LIMIT)[plan] || 1;
 }
 
+/** @typedef {{ p: number, e: number, r: number }} RunItem */
+
+/** @param {{ prompts: number, engines: { key: string }[], repeats?: number, cap?: number }} input */
 export function buildRunItems({ prompts, engines, repeats = 1, cap = Infinity }) {
+  /** @type {RunItem[]} */
   const items = [];
   for (let p = 0; p < prompts; p += 1) for (let e = 0; e < engines.length; e += 1) items.push({ p, e, r: 0 });
   const sampled = engines
@@ -284,17 +348,20 @@ export function probeEnginesOff(items, engines, off) {
   return items.filter((item) => !off.has(engines[item.e]?.key) || (item.p === 0 && item.r === 0));
 }
 
+/** @param {{ prompts: number, engines: unknown[], cap?: number, day?: number }} input */
 export function dailyRunItems({ prompts, engines, cap = 0, day = 0 }) {
   const count = engines.length;
   const fit = Math.min(count, Math.floor(cap / Math.max(1, prompts)));
   if (!prompts || !count || fit < 1) return [];
   const start = ((Math.floor(day) % count) + count) % count;
   const picked = Array.from({ length: fit }, (_, offset) => (start + offset) % count).sort((a, b) => a - b);
+  /** @type {RunItem[]} */
   const items = [];
   for (let p = 0; p < prompts; p += 1) for (const e of picked) items.push({ p, e, r: 0 });
   return items;
 }
 
+/** @template P, E @param {{ items?: RunItem[], prompts: P[], engines: E[] } | null | undefined} plan @param {number} index */
 export function planItem(plan, index) {
   if (Array.isArray(plan?.items) && plan.items[index]) {
     const item = plan.items[index];
@@ -305,7 +372,9 @@ export function planItem(plan, index) {
   return { prompt: plan?.prompts?.[promptIndex], promptIndex, engine: plan?.engines?.[index % engines], repeat: 0 };
 }
 
+/** @param {AnswerSample[]} samples */
 export function inclusionConsistency(samples) {
+  /** @type {Map<string, { answers: number, named: number }>} */
   const pairs = new Map();
   for (const sample of samples) {
     if (sample.error) continue;
@@ -349,6 +418,7 @@ const PLATFORMS = [
 
 export const PLATFORM_LABELS = Object.freeze(Object.fromEntries(PLATFORMS.map(({ key, label }) => [key, label])));
 
+/** @param {unknown} host */
 export function sourcePlatform(host) {
   const clean = String(host || "")
     .toLowerCase()
@@ -357,7 +427,9 @@ export function sourcePlatform(host) {
   return found ? found.key : "";
 }
 
+/** @param {AnswerSample[]} samples @param {HostOf} hostOf */
 function citationRows(samples, hostOf) {
+  /** @type {{ url: string, title: string, host: string, sample: AnswerSample }[]} */
   const rows = [];
   for (const sample of samples) {
     if (sample.error) continue;
@@ -372,6 +444,7 @@ function citationRows(samples, hostOf) {
 const TRACKING_PARAM = /^(utm_[a-z]+|ref|ref_src|ref_url|fbclid|gclid|msclkid|share|share_id|si|context)$/i;
 const QUORA_OTHER = /^(profile|topic|search|q|spaces|unanswered|answer|answers|about|contact)$/i;
 
+/** @param {string} [value] */
 export function citationKey(value = "") {
   let url;
   try {
@@ -393,11 +466,13 @@ export function citationKey(value = "") {
   return `${host}${url.pathname.replace(/\/+$/, "") || "/"}${query}`;
 }
 
+/** @param {string} value */
 function quoraQuestionUrl(value) {
   const url = new URL(value);
   return `${url.origin}/${url.pathname.split("/")[1]}`;
 }
 
+/** @param {string} [value] */
 function cleanCitationUrl(value = "") {
   try {
     const url = new URL(value);
@@ -409,7 +484,9 @@ function cleanCitationUrl(value = "") {
   }
 }
 
+/** @param {AnswerSample[]} samples @param {HostOf} hostOf */
 export function platformSources(samples, hostOf) {
+  /** @type {Map<string, { platform: string, label: string, count: number, urls: Map<string, { url: string, title: string, count: number, prompts: Set<string> }> }>} */
   const byPlatform = new Map();
   for (const row of citationRows(samples, hostOf)) {
     const key = sourcePlatform(row.host);
@@ -454,6 +531,7 @@ const FORUM_THREAD = [
   { forum: "Quora", host: /(^|\.)quora\.com$/, path: /^\/(?!(profile|topic|search|q|spaces|unanswered)(\/|$))[^/]+/i }
 ];
 
+/** @param {string} url @param {string} host */
 function forumOf(url, host) {
   let path = "";
   try {
@@ -465,7 +543,9 @@ function forumOf(url, host) {
   return found ? found.forum : "";
 }
 
+/** @param {AnswerSample[]} samples @param {HostOf} hostOf */
 export function forumThreads(samples, hostOf) {
+  /** @type {Map<string, { url: string, forum: string, title: string, count: number, named: number, prompts: Set<string>, engines: Set<string> }>} */
   const threads = new Map();
   for (const row of citationRows(samples, hostOf)) {
     const forum = forumOf(row.url, row.host);
@@ -513,6 +593,7 @@ export const FORUM_REPLY_RULES =
   "write no sales pitch. checks lists up to 3 things, each under 20 words, to confirm in the thread before posting " +
   "(for example the subreddit's self-promotion rule or what earlier replies already said).";
 
+/** @param {{ brand: BrandRef, facts?: string, thread: { forum: string, title?: string, url: string, prompts: string[] } }} input */
 export function forumReplyPrompt({ brand, facts, thread }) {
   const system =
     "You draft a reply a company's own staff member could post in a public forum thread that AI answer engines cite. " +
@@ -529,11 +610,13 @@ export function forumReplyPrompt({ brand, facts, thread }) {
   return { system, user };
 }
 
+/** @param {unknown} text */
 export function parseForumReply(text) {
   const raw = String(text || "");
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
+  /** @type {Record<string, unknown> | null} */
   let parsed;
   try {
     parsed = JSON.parse(raw.slice(start, end + 1));
@@ -542,8 +625,8 @@ export function parseForumReply(text) {
   }
   const reply = cleanText(parsed?.reply, 1200);
   if (!reply) return null;
-  const checks = (Array.isArray(parsed.checks) ? parsed.checks : [])
-    .map((item) => cleanText(item, 160))
+  const checks = (Array.isArray(parsed?.checks) ? parsed.checks : [])
+    .map((/** @type {unknown} */ item) => cleanText(item, 160))
     .filter(Boolean)
     .slice(0, 3);
   return { reply, checks };
@@ -552,6 +635,7 @@ export function parseForumReply(text) {
 const LIST_PATTERN =
   /\b(best|top[ -]?\d+|top (?:picks|tools|apps|options|choices)|alternatives?|vs\.?|versus|compared|comparison|reviews?|ranked|ranking)\b/i;
 
+/** @param {{ url: string, title?: string }} citation */
 export function looksLikeList(citation) {
   let path;
   try {
@@ -562,7 +646,9 @@ export function looksLikeList(citation) {
   return LIST_PATTERN.test(`${citation.title || ""} ${path}`);
 }
 
+/** @param {AnswerSample[]} samples @param {HostOf} hostOf @param {{ ownHost: string, competitorHosts?: (string | undefined)[], matches: HostMatch }} options */
 export function listPageCandidates(samples, hostOf, { ownHost, competitorHosts = [], matches }) {
+  /** @type {Map<string, { url: string, host: string, title: string, count: number, prompts: Set<string>, engines: Set<string> }>} */
   const pages = new Map();
   for (const row of citationRows(samples, hostOf)) {
     if (matches(row.host, ownHost) || competitorHosts.some((host) => host && matches(row.host, host))) continue;
@@ -593,6 +679,7 @@ export function listPageCandidates(samples, hostOf, { ownHost, competitorHosts =
     }));
 }
 
+/** @param {string} html @param {string} tag */
 function dropBlocks(html, tag) {
   const lower = html.toLowerCase();
   let out = "";
@@ -609,6 +696,7 @@ function dropBlocks(html, tag) {
   }
 }
 
+/** @param {unknown} html */
 export function pageText(html) {
   const source = dropBlocks(dropBlocks(String(html || ""), "script"), "style");
   let text = "";
@@ -639,14 +727,21 @@ function listSpots(html, brands) {
   const headings = [...dropBlocks(dropBlocks(String(html || ""), "script"), "style").matchAll(LIST_HEADING)].map(
     (match) => pageText(match[2]).trim()
   );
+  /** @type {{ key: string, number: number | null }[]} */
   const named = [];
   for (const heading of headings) {
     const owners = brands.filter((brand) => brand.pattern?.test(heading)).map((brand) => brand.key);
     if (owners.length === 1) named.push({ key: owners[0], number: Number(HEADING_NUMBER.exec(heading)?.[1]) || null });
   }
   const numbered = named.length > 0 && named.every((item) => item.number);
+  /** @type {Map<string, number>} */
   const spots = new Map();
-  for (const item of named) if (!spots.has(item.key)) spots.set(item.key, numbered ? item.number : spots.size + 1);
+  for (const item of named)
+    if (!spots.has(item.key))
+      spots.set(
+        item.key,
+        numbered ? /** @type {number} numbered means every heading has one */ (item.number) : spots.size + 1
+      );
   return { spots, numbered };
 }
 
@@ -661,6 +756,7 @@ const BRAND_SECTION_CHARS = 500;
 /** @description The price amounts written in a text, like 49 and 1299 from "$49/mo" and "€1,299".
  * @param {string} text @returns {number[]} */
 export function priceAmounts(text = "") {
+  /** @type {number[]} */
   const amounts = [];
   for (const match of String(text).matchAll(PRICE_AMOUNT)) {
     const value = Number(String(match[1]).replace(/,/g, ""));
@@ -689,6 +785,7 @@ function stalePrice(text, brand, rivals, current) {
   return stated.length ? { stated, current } : null;
 }
 
+/** @param {string} html @param {unknown[]} brandNames @param {{ name: string, host?: string }[]} [competitors] @param {{ currentPrices?: number[] }} [options] */
 export function listPageMentions(html, brandNames, competitors = [], { currentPrices = [] } = {}) {
   const text = pageText(html);
   const brand = namePattern(brandNames);
@@ -714,12 +811,14 @@ export function listPageMentions(html, brandNames, competitors = [], { currentPr
 
 /** @description One line on how the site stands across the cited "best X" lists that could be read: how many list
  * it, its average spot where it has one, and a score that counts a first spot as 1, a second as 1/2, a third as 1/3.
- * @param {any[]} listPages summary.listPages after the pages were read
+ * @param {{ includesYou?: boolean, yourSpot?: number | null }[]} listPages summary.listPages after the pages were read
  * @returns {{ checked: number, onLists: number, ranked: number, averageSpot: number | null, score: number } | null} */
 export function listStanding(listPages = []) {
   const checked = listPages.filter((page) => typeof page.includesYou === "boolean");
   if (!checked.length) return null;
-  const spots = checked.map((page) => page.yourSpot).filter((spot) => Number.isFinite(spot) && spot > 0);
+  const spots = /** @type {number[]} the filter keeps finite numbers */ (
+    checked.map((page) => page.yourSpot).filter((spot) => Number.isFinite(spot) && Number(spot) > 0)
+  );
   return {
     checked: checked.length,
     onLists: checked.filter((page) => page.includesYou).length,
@@ -731,13 +830,21 @@ export function listStanding(listPages = []) {
   };
 }
 
+/** @typedef {{ count: number, engines: Set<string>, prompts: Set<string> }} SeenTally */
+
+/** @param {AnswerSample[]} samples */
 export function depthSummary(samples) {
   const answered = samples.filter((sample) => !sample.error && sample.mentioned);
+  /** @type {Record<string, number>} */
   const counts = Object.fromEntries(SENTIMENTS.map((key) => [key, 0]));
+  /** @type {Map<string, { text: string } & SeenTally>} */
   const objections = new Map();
+  /** @type {Map<string, WrongFact & SeenTally>} */
   const wrongFacts = new Map();
+  /** @type {Record<string, Record<string, number>>} */
   const byEngine = {};
   for (const sample of answered) {
+    /** @type {SampleDepth} */
     const depth = sample.depth || {};
     if (depth.sentiment && counts[depth.sentiment] !== undefined) {
       counts[depth.sentiment] += 1;
@@ -762,6 +869,7 @@ export function depthSummary(samples) {
     }
   }
   const scored = SENTIMENTS.reduce((sum, key) => sum + counts[key], 0);
+  /** @template {SeenTally & { text?: string, claim?: string }} R @param {Map<string, R>} map @param {number} limit */
   const flatten = (map, limit) =>
     [...map.values()]
       .sort((a, b) => b.count - a.count || String(a.text || a.claim).localeCompare(String(b.text || b.claim)))
@@ -798,23 +906,34 @@ export function depthSummary(samples) {
 const ASPECT_EXAMPLES = 2;
 const DRIVERS = 6;
 
+/** @param {number} part @param {number} whole */
 const rate = (part, whole) => (whole ? Math.round((part * 100) / whole) : 0);
 
+/** @typedef {"positive" | "neutral" | "negative"} Polarity */
+/** @typedef {Record<Polarity, number>} PolarityCounts */
+/** @typedef {PolarityCounts & { aspect: string, who: string, engines: Record<string, PolarityCounts>, notes: string[] }} AspectCell */
+/** @typedef {PolarityCounts & { mentions: number, negativeRate: number, byEngine: Record<string, PolarityCounts>, notes: string[] }} AspectBrandCell */
+/** @typedef {{ aspect: string, label: string, negative: number, mentions: number, negativeRate: number, engines: string[], rival: string | null, rivalNegativeRate: number | null, gap: number | null, examples: string[] }} AspectDriver */
+
+/** @param {AnswerSample[]} samples @param {{ brand?: string, rivals?: string[] }} [names] */
 export function aspectSummary(samples, { brand = "You", rivals = [] } = {}) {
+  /** @type {Map<string, AspectCell>} */
   const cells = new Map();
+  /** @param {string} aspect @param {string} who */
   const cell = (aspect, who) => {
     const key = `${aspect}\0${who}`;
     if (!cells.has(key)) cells.set(key, { aspect, who, positive: 0, neutral: 0, negative: 0, engines: {}, notes: [] });
-    return cells.get(key);
+    return /** @type {AspectCell} set just above when missing */ (cells.get(key));
   };
   for (const sample of samples) {
     if (sample.error) continue;
     for (const item of sample.depth?.aspects || []) {
       if (!Object.hasOwn(ASPECTS, item.aspect) || !POLARITIES.includes(item.polarity)) continue;
+      const polarity = /** @type {Polarity} the test above checked POLARITIES */ (item.polarity);
       const row = cell(item.aspect, item.who || "");
-      row[item.polarity] += 1;
+      row[polarity] += 1;
       row.engines[sample.provider] ||= { positive: 0, neutral: 0, negative: 0 };
-      row.engines[sample.provider][item.polarity] += 1;
+      row.engines[sample.provider][polarity] += 1;
       if (
         item.polarity === "negative" &&
         item.note &&
@@ -825,10 +944,12 @@ export function aspectSummary(samples, { brand = "You", rivals = [] } = {}) {
     }
   }
   if (!cells.size) return null;
+  /** @param {string} who */
   const label = (who) => who || brand;
   const brands = [brand, ...rivals.filter((name) => [...cells.values()].some((row) => row.who === name))];
   const rows = Object.keys(ASPECTS)
     .map((aspect) => {
+      /** @type {Record<string, AspectBrandCell>} */
       const byBrand = {};
       for (const row of cells.values()) {
         if (row.aspect !== aspect) continue;
@@ -843,32 +964,34 @@ export function aspectSummary(samples, { brand = "You", rivals = [] } = {}) {
           notes: row.notes
         };
       }
-      return { aspect, label: ASPECTS[aspect], byBrand };
+      return { aspect, label: /** @type {Readonly<Record<string, string>>} */ (ASPECTS)[aspect], byBrand };
     })
     .filter((row) => Object.keys(row.byBrand).length);
-  const drivers = rows
-    .map((row) => {
-      const own = row.byBrand[brand];
-      if (!own?.negative) return null;
-      const rivalRows = Object.entries(row.byBrand).filter(([name, value]) => name !== brand && value.mentions);
-      const best = rivalRows.sort((a, b) => a[1].negativeRate - b[1].negativeRate)[0] || null;
-      return {
-        aspect: row.aspect,
-        label: row.label,
-        negative: own.negative,
-        mentions: own.mentions,
-        negativeRate: own.negativeRate,
-        engines: Object.entries(own.byEngine)
-          .filter(([, value]) => value.negative > 0)
-          .map(([engine]) => engine)
-          .sort(),
-        rival: best ? best[0] : null,
-        rivalNegativeRate: best ? best[1].negativeRate : null,
-        gap: best ? own.negativeRate - best[1].negativeRate : null,
-        examples: own.notes
-      };
-    })
-    .filter(Boolean)
+  const drivers = /** @type {AspectDriver[]} filter(Boolean) drops aspects without a negative */ (
+    rows
+      .map((row) => {
+        const own = row.byBrand[brand];
+        if (!own?.negative) return null;
+        const rivalRows = Object.entries(row.byBrand).filter(([name, value]) => name !== brand && value.mentions);
+        const best = rivalRows.sort((a, b) => a[1].negativeRate - b[1].negativeRate)[0] || null;
+        return {
+          aspect: row.aspect,
+          label: row.label,
+          negative: own.negative,
+          mentions: own.mentions,
+          negativeRate: own.negativeRate,
+          engines: Object.entries(own.byEngine)
+            .filter(([, value]) => value.negative > 0)
+            .map(([engine]) => engine)
+            .sort(),
+          rival: best ? best[0] : null,
+          rivalNegativeRate: best ? best[1].negativeRate : null,
+          gap: best ? own.negativeRate - best[1].negativeRate : null,
+          examples: own.notes
+        };
+      })
+      .filter(Boolean)
+  )
     .sort((a, b) => b.negative - a.negative || (b.gap ?? -101) - (a.gap ?? -101) || a.label.localeCompare(b.label))
     .slice(0, DRIVERS);
   return { brands, rows, drivers };
@@ -876,6 +999,10 @@ export function aspectSummary(samples, { brand = "You", rivals = [] } = {}) {
 
 export const SENTIMENT_DROP = Object.freeze({ points: 15, minScored: 5, minEngineScored: 3 });
 
+/** @typedef {NonNullable<ReturnType<typeof depthSummary>["sentiment"]>} SentimentSummary */
+/** @typedef {{ sentiment?: SentimentSummary | null, aspects?: { drivers?: AspectDriver[] } | null } | null | undefined} SentimentRun */
+
+/** @param {SentimentRun} previous @param {SentimentRun} current */
 export function sentimentDrop(previous, current) {
   const before = previous?.sentiment;
   const now = current?.sentiment;
@@ -892,9 +1019,13 @@ export function sentimentDrop(previous, current) {
         row.now.scored >= SENTIMENT_DROP.minEngineScored &&
         row.now.negativeRate - row.before.negativeRate >= SENTIMENT_DROP.points
     )
-    .map((row) => ({ engine: row.engine, before: row.before.negativeRate, now: row.now.negativeRate }))
+    .map((row) => ({
+      engine: row.engine,
+      before: /** @type {SentimentSummary} the filter above kept rows with a before */ (row.before).negativeRate,
+      now: row.now.negativeRate
+    }))
     .sort((a, b) => b.now - b.before - (a.now - a.before));
-  const driver = current.aspects?.drivers?.[0] || null;
+  const driver = current?.aspects?.drivers?.[0] || null;
   return {
     before: before.negativeRate,
     now: now.negativeRate,
@@ -906,8 +1037,10 @@ export function sentimentDrop(previous, current) {
 
 export const VISIBILITY_DROP = Object.freeze({ points: 10, minAnswers: 5, samePrompts: 0.8 });
 
+/** @param {VisibilitySummary | null | undefined} summary @returns {PromptRow[]} */
 const promptRows = (summary) => (Array.isArray(summary?.prompts) ? summary.prompts : []);
 
+/** @param {VisibilitySummary} summary @param {Set<string>} prompts @param {Set<string>} engines */
 function likeForLike(summary, prompts, engines) {
   const rivals = (Array.isArray(summary.shareOfVoice) ? summary.shareOfVoice : []).filter((row) => !row.isBrand);
   let answers = 0;
@@ -918,16 +1051,18 @@ function likeForLike(summary, prompts, engines) {
   for (const row of promptRows(summary)) {
     if (!prompts.has(row.prompt)) continue;
     for (const [engine, cell] of Object.entries(row.providers || {})) {
-      if (!engines.has(engine) || !cell || cell.error || !(cell.answers > 0)) continue;
-      answers += cell.answers;
+      if (!engines.has(engine) || !cell || cell.error || !(Number(cell.answers) > 0)) continue;
+      answers += /** @type {number} the test above saw a positive count */ (cell.answers);
       named += Number(cell.named) || 0;
       cells += 1;
       if (cell.mentioned) brandCells += 1;
       for (const name of Array.isArray(cell.competitors) ? cell.competitors : [])
-        if (rivalCells.has(name)) rivalCells.set(name, rivalCells.get(name) + 1);
+        if (rivalCells.has(name))
+          rivalCells.set(name, /** @type {number} the has test passed */ (rivalCells.get(name)) + 1);
     }
   }
   const total = brandCells + [...rivalCells.values()].reduce((sum, count) => sum + count, 0);
+  /** @param {number} count */
   const share = (count) => (total ? Math.round((count * 100) / total) : 0);
   return {
     answers,
@@ -940,16 +1075,19 @@ function likeForLike(summary, prompts, engines) {
         host: row.host || "",
         isBrand: false,
         mentions: rivalCells.get(row.name),
-        share: share(rivalCells.get(row.name))
+        share: share(/** @type {number} every rival was counted from 0 */ (rivalCells.get(row.name)))
       }))
     ]
   };
 }
 
+/** @param {VisibilitySummary} previous @param {VisibilitySummary} current
+ * @returns {{ before: VisibilitySummary, now: VisibilitySummary, engines?: string[] } | null} */
 function comparable(previous, current) {
   const beforePrompts = promptRows(previous);
   const nowPrompts = promptRows(current);
   if (!beforePrompts.length || !nowPrompts.length) {
+    /** @param {VisibilitySummary} summary */
     const engines = (summary) => [...(summary?.engines || [])].sort().join(",");
     return engines(previous) === engines(current) ? { before: previous, now: current } : null;
   }
@@ -957,6 +1095,7 @@ function comparable(previous, current) {
   const shared = new Set(nowPrompts.map((row) => row.prompt).filter((prompt) => past.has(prompt)));
   const union = new Set([...past, ...nowPrompts.map((row) => row.prompt)]);
   if (shared.size < union.size * VISIBILITY_DROP.samePrompts) return null;
+  /** @param {PromptRow[]} rows */
   const enginesOf = (rows) => new Set(rows.flatMap((row) => Object.keys(row.providers || {})));
   const pastEngines = enginesOf(beforePrompts);
   const engines = new Set([...enginesOf(nowPrompts)].filter((engine) => pastEngines.has(engine)));
@@ -968,6 +1107,7 @@ function comparable(previous, current) {
   };
 }
 
+/** @param {VisibilitySummary | null | undefined} previous @param {VisibilitySummary | null | undefined} current */
 export function visibilityDrop(previous, current) {
   const pair = comparable(previous || {}, current || {});
   if (!pair) return null;
@@ -984,6 +1124,7 @@ export function visibilityDrop(previous, current) {
   const nowRows = Array.isArray(pair.now.shareOfVoice) ? pair.now.shareOfVoice : [];
   const ownBefore = pastRows.find((row) => row.isBrand);
   const ownNow = nowRows.find((row) => row.isBrand);
+  /** @param {ShareRow[]} rows */
   const mentions = (rows) => rows.reduce((sum, row) => sum + (Number(row.mentions) || 0), 0);
   const shareMargin = Math.hypot(
     marginOfError(ownBefore?.share || 0, mentions(pastRows)),
@@ -1002,7 +1143,12 @@ export function visibilityDrop(previous, current) {
               row.share - ownNow.share - (was.share - ownBefore.share) >= VISIBILITY_DROP.points &&
               row.share - ownNow.share - (was.share - ownBefore.share) > shareMargin
           )
-          .map(({ row, was }) => ({ name: row.name, host: row.host || "", before: was.share, now: row.share }))
+          .map(({ row, was }) => ({
+            name: row.name,
+            host: row.host || "",
+            before: /** @type {ShareRow} the filter above kept rows with was */ (was).share,
+            now: row.share
+          }))
           .sort((a, b) => b.now - a.now)
       : [];
   if (!mentionDrop && !overtakenBy.length) return null;
@@ -1020,6 +1166,9 @@ export function visibilityDrop(previous, current) {
   };
 }
 
+/** @typedef {{ visibilityDrop?: ReturnType<typeof visibilityDrop>, areaDrops?: { area: string }[], areas?: { area: string, answers?: number }[] } | null | undefined} AreaSummary */
+
+/** @param {AreaSummary} summary */
 export function visibilityAlertNeeded(summary) {
   if (!summary?.visibilityDrop) return false;
   const drops = Array.isArray(summary.areaDrops) ? summary.areaDrops : [];
@@ -1027,19 +1176,24 @@ export function visibilityAlertNeeded(summary) {
   return !drops.length || !areas.length || !areas.every((row) => drops.some((drop) => drop.area === row.area));
 }
 
+/** @param {AreaSummary} summary */
 export function areaAlertVisibility(summary) {
   return summary?.visibilityDrop && !visibilityAlertNeeded(summary) ? summary.visibilityDrop : null;
 }
 
+/** @param {AnswerSample[]} samples */
 export function variantBreakdown(samples) {
+  /** @param {"persona" | "place"} key */
   const tally = (key) => {
+    /** @type {Map<string, { name: string, answers: number, named: number }>} */
     const rows = new Map();
     for (const sample of samples) {
-      if (sample.error || !sample[key]) continue;
-      const row = rows.get(sample[key]) || { name: sample[key], answers: 0, named: 0 };
+      const name = sample[key];
+      if (sample.error || !name) continue;
+      const row = rows.get(name) || { name, answers: 0, named: 0 };
       row.answers += 1;
       if (sample.mentioned) row.named += 1;
-      rows.set(sample[key], row);
+      rows.set(name, row);
     }
     return [...rows.values()]
       .map((row) => ({ ...row, mentionRate: Math.round((row.named * 100) / row.answers) }))
@@ -1050,7 +1204,9 @@ export function variantBreakdown(samples) {
   return personas.length || places.length ? { personas, places } : null;
 }
 
+/** @param {AnswerSample[]} samples */
 export function servedModels(samples) {
+  /** @type {Record<string, Set<string>>} */
   const out = {};
   for (const sample of samples) {
     if (sample.error || !sample.model) continue;
@@ -1059,12 +1215,16 @@ export function servedModels(samples) {
   return Object.fromEntries(Object.entries(out).map(([key, set]) => [key, [...set].sort()]));
 }
 
-/** @param {Array<{ models?: Record<string, string[]> }>} points trend points, oldest first
- * @returns {Array<any>} each point with the engines whose served model differs from the one they last answered
- *   with (a check where an engine gave no answer doesn't hide the change), and modelChanged when there is any */
+/** @template {{ models?: Record<string, string[] | null> }} P
+ * @param {P[]} points trend points, oldest first
+ * @returns {(P & { shifts: { provider: string, from: string, to: string }[], modelChanged: boolean })[]} each point
+ *   with the engines whose served model differs from the one they last answered with (a check where an engine gave
+ *   no answer doesn't hide the change), and modelChanged when there is any */
 export function modelShifts(points) {
+  /** @type {Record<string, string[]>} */
   const lastSeen = {};
   return points.map((point) => {
+    /** @type {{ provider: string, from: string, to: string }[]} */
     const shifts = [];
     for (const [provider, models] of Object.entries(point.models || {})) {
       if (!models?.length) continue;
@@ -1077,9 +1237,15 @@ export function modelShifts(points) {
   });
 }
 
+/** @typedef {{ source: string, prompt: string, replacedBy: string[], lostPage?: CitedPage, replacedPages?: CitedPage[], methodChange?: { from: string, to: string }, withinNoise?: boolean }} LostCitation */
+
+/** @param {AnswerSample[]} previous @param {AnswerSample[]} current @param {string} [host] */
 export function lostCitations(previous, current, host = "") {
+  /** @param {AnswerSample} sample */
   const key = (sample) => `${sample.provider}\u0000${sample.prompt}`;
+  /** @type {Map<string, AnswerSample>} */
   const cited = new Map();
+  /** @type {Map<string, { asks: number, cited: number }>} */
   const tallies = new Map();
   for (const sample of previous) {
     if (sample.error) continue;
@@ -1091,6 +1257,7 @@ export function lostCitations(previous, current, host = "") {
     }
     tallies.set(key(sample), tally);
   }
+  /** @type {Map<string, { cited: boolean, sample: AnswerSample, asks: number }>} */
   const answeredNow = new Map();
   for (const sample of current) {
     if (sample.error) continue;
@@ -1099,10 +1266,12 @@ export function lostCitations(previous, current, host = "") {
     row.asks += 1;
     answeredNow.set(key(sample), row);
   }
+  /** @type {LostCitation[]} */
   const out = [];
   for (const [pair, before] of cited) {
     const now = answeredNow.get(pair);
     if (!now || now.cited) continue;
+    /** @type {LostCitation} */
     const row = {
       source: before.provider,
       prompt: before.prompt,
@@ -1112,7 +1281,7 @@ export function lostCitations(previous, current, host = "") {
     const replacedPages = citationPages(now.sample.citations, host, false).slice(0, 3);
     if (lostPage) row.lostPage = lostPage;
     if (replacedPages.length) row.replacedPages = replacedPages;
-    const tally = tallies.get(pair);
+    const tally = /** @type {{ asks: number, cited: number }} every cited pair was tallied */ (tallies.get(pair));
     if ((before.via || "api") !== (now.sample.via || "api")) {
       row.methodChange = { from: before.via || "api", to: now.sample.via || "api" };
       row.withinNoise = true;
@@ -1124,19 +1293,21 @@ export function lostCitations(previous, current, host = "") {
 
 export const NOISE_CHANCE = 0.25;
 
+/** @param {number} citedBefore @param {number} asksBefore @param {number} asksNow */
 export function lossWithinNoise(citedBefore, asksBefore, asksNow) {
   if (!(asksBefore > 0) || !(asksNow > 0)) return false;
   const rate = Math.min(1, Math.max(0, citedBefore / asksBefore));
   return (1 - rate) ** asksNow >= NOISE_CHANCE;
 }
 
+/** @param {unknown} rate @param {number} answers */
 export function marginOfError(rate, answers) {
   if (!(answers > 0)) return 100;
   const share = Math.min(1, Math.max(0, Number(rate) / 100));
   return Math.round(196 * Math.sqrt(Math.max(share * (1 - share), 0.25 / answers) / answers) * 10) / 10;
 }
 
-/** @param {Array<any>} trend trend points, oldest first (trendPoint)
+/** @param {TrendPoint[]} trend trend points, oldest first (trendPoint)
  * @param {string} [metric] mentionRate, citationRate or share
  * @param {string} [engine] one engine's rates instead of all engines together
  * @returns {{ metric: string, change: number, before: { low: number, high: number } | null, now: { low: number,
@@ -1145,12 +1316,16 @@ export function marginOfError(rate, answers) {
  *   name counted, the rates out of the answers.
  */
 export function trendMove(trend = [], metric = "share", engine = "") {
+  /** @param {TrendPoint} point */
   const at = (point) => (engine ? point.byEngine?.[engine] : point);
-  const points = trend.filter((point) => at(point)?.answers > 0);
+  const points = trend.filter((point) => Number(at(point)?.answers) > 0);
   if (points.length < 2) return null;
-  const [previous, latest] = points.slice(-2).map(at);
+  const [previous, latest] = /** @type {Record<string, unknown>[]} the filter above kept points with rates */ (
+    points.slice(-2).map(at)
+  );
+  /** @param {Record<string, unknown>} point */
   const whole = (point) => (metric === "share" ? (point.mentions ?? point.answers) : point.answers);
-  const shifts = (points.at(-1).shifts || []).filter((shift) => !engine || shift.provider === engine);
+  const shifts = (points.at(-1)?.shifts || []).filter((shift) => !engine || shift.provider === engine);
   return {
     metric,
     ...rateChange(Number(previous[metric]) || 0, whole(previous), Number(latest[metric]) || 0, whole(latest)),
@@ -1158,9 +1333,11 @@ export function trendMove(trend = [], metric = "share", engine = "") {
   };
 }
 
+/** @param {Citation[] | null | undefined} citations @param {string} host @param {boolean} own */
 function citationPages(citations, host, own) {
   const domain = String(host || "").replace(/^www\./, "");
   const seen = new Set();
+  /** @type {CitedPage[]} */
   const out = [];
   for (const citation of Array.isArray(citations) ? citations : []) {
     let hostname;
@@ -1179,6 +1356,7 @@ function citationPages(citations, host, own) {
 
 export const WIN_BACK_LIMIT = 3;
 
+/** @param {{ brand: BrandRef, facts?: string, lost: { prompt: string, lostPage?: CitedPage, replacedPages?: CitedPage[], replacedBy?: string[] } }} input */
 export function winBackPrompt({ brand, facts, lost }) {
   const system =
     "You help a site win back a citation an AI answer engine dropped. Reply with one JSON object only, no prose, " +
@@ -1202,11 +1380,13 @@ export function winBackPrompt({ brand, facts, lost }) {
   return { system, user };
 }
 
+/** @param {unknown} text */
 export function parseWinBack(text) {
   const raw = String(text || "");
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
+  /** @type {Record<string, unknown> | null} */
   let parsed;
   try {
     parsed = JSON.parse(raw.slice(start, end + 1));
@@ -1216,17 +1396,21 @@ export function parseWinBack(text) {
   const heading = cleanText(parsed?.heading, 120);
   const answer = cleanText(parsed?.answer, 900);
   if (!heading || !answer) return null;
-  const faq = (Array.isArray(parsed.faq) ? parsed.faq : [])
-    .map((item) => ({ q: cleanText(item?.q, 160), a: cleanText(item?.a, 400) }))
+  const faq = (Array.isArray(parsed?.faq) ? parsed.faq : [])
+    .map((/** @type {{ q?: unknown, a?: unknown } | null} */ item) => ({
+      q: cleanText(item?.q, 160),
+      a: cleanText(item?.a, 400)
+    }))
     .filter((item) => item.q && item.a)
     .slice(0, 3);
-  const steps = (Array.isArray(parsed.steps) ? parsed.steps : [])
-    .map((item) => cleanText(item, 160))
+  const steps = (Array.isArray(parsed?.steps) ? parsed.steps : [])
+    .map((/** @type {unknown} */ item) => cleanText(item, 160))
     .filter(Boolean)
     .slice(0, 3);
   return { heading, answer, faq, steps, schema: faqSchema(heading, answer, faq) };
 }
 
+/** @param {string} heading @param {string} answer @param {{ q: string, a: string }[]} [faq] */
 export function faqSchema(heading, answer, faq = []) {
   const entries = [{ q: heading, a: answer }, ...faq];
   return JSON.stringify(
@@ -1244,15 +1428,20 @@ export function faqSchema(heading, answer, faq = []) {
   );
 }
 
+/** @typedef {{ keyword: string, market?: string | null, checkedAt?: unknown, aiSources?: string[] | null }} OverviewSnapshot */
+
+/** @param {OverviewSnapshot[]} snapshots @param {string} domain @param {string} [since] */
 export function lostOverviewCitations(snapshots, domain, since = "") {
+  /** @type {Map<string, (OverviewSnapshot & { aiSources: string[] })[]>} */
   const byKeyword = new Map();
   for (const row of snapshots) {
     if (!Array.isArray(row.aiSources)) continue;
     const key = `${row.keyword}\u0000${row.market || ""}`;
     const list = byKeyword.get(key) || [];
-    list.push(row);
+    list.push(/** @type {OverviewSnapshot & { aiSources: string[] }} the isArray test above */ (row));
     byKeyword.set(key, list);
   }
+  /** @type {{ source: string, prompt: string, replacedBy: string[] }[]} */
   const out = [];
   for (const list of byKeyword.values()) {
     list.sort((a, b) => String(b.checkedAt).localeCompare(String(a.checkedAt)));
@@ -1273,13 +1462,16 @@ export function lostOverviewCitations(snapshots, domain, since = "") {
 
 const QUESTION =
   /^(who|what|which|where|when|why|how|is|are|can|should|do|does|best|top)\b|\b(vs\.?|versus|alternatives?|best|review)\b/i;
+/** @param {unknown} text */
 const ideaKey = (text) =>
   String(text || "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** @param {AnswerSample[]} samples */
 export function appSearches(samples) {
+  /** @type {Map<string, { prompt: string, engines: Set<string>, searches: Map<string, string> }>} */
   const rows = new Map();
   for (const sample of samples) {
     if (sample.error || !sample.fanOut?.length) continue;
@@ -1298,8 +1490,13 @@ export function appSearches(samples) {
   }));
 }
 
+/** @typedef {{ url: string, title: string, host: string, name?: string, prompts: Set<string>, engines: Set<string> }} RetrievedRow */
+
+/** @param {AnswerSample[]} samples @param {{ ownHost?: string, rivals?: BrandRef[], hostOf: HostOf, matches: HostMatch }} options */
 export function retrievedNotCited(samples, { ownHost = "", rivals = [], hostOf, matches }) {
+  /** @type {Map<string, RetrievedRow>} */
   const own = new Map();
+  /** @type {Map<string, RetrievedRow>} */
   const theirs = new Map();
   for (const sample of samples) {
     if (sample.error || !sample.retrieved?.length) continue;
@@ -1323,6 +1520,7 @@ export function retrievedNotCited(samples, { ownHost = "", rivals = [], hostOf, 
       bucket.set(page.url, row);
     }
   }
+  /** @param {Map<string, RetrievedRow>} bucket */
   const out = (bucket) =>
     [...bucket.values()]
       .map((row) => ({ ...row, prompts: [...row.prompts].slice(0, 5), engines: [...row.engines].sort() }))
@@ -1331,8 +1529,14 @@ export function retrievedNotCited(samples, { ownHost = "", rivals = [], hostOf, 
   return own.size || theirs.size ? { own: out(own), rivals: out(theirs) } : null;
 }
 
+/** @param {AnswerSample[]} samples @param {(string | null | undefined)[]} [tracked] */
 export function appBrands(samples, tracked = []) {
-  const names = new Set(tracked.filter(Boolean).map((name) => name.toLowerCase()));
+  const names = new Set(
+    /** @type {string[]} filter(Boolean) drops missing names */ (tracked.filter(Boolean)).map((name) =>
+      name.toLowerCase()
+    )
+  );
+  /** @type {Map<string, { name: string, answers: number, tracked: boolean }>} */
   const counts = new Map();
   for (const sample of samples) {
     if (sample.error) continue;
@@ -1351,6 +1555,7 @@ export const CHATGPT_VERDICTS = Object.freeze(["found_not_cited", "not_found", "
 const AI_VERDICT_ROWS = 25;
 const VERDICT_STAGE = Object.freeze({ unknown: 0, no_search: 1, not_found: 2, found_not_cited: 3, cites: 4 });
 
+/** @param {AnswerSample | null | undefined} sample @param {(page: RetrievedPage | null) => boolean} isOwn */
 export function chatgptSampleVerdict(sample, isOwn) {
   if (!sample || sample.error) return "unknown";
   if (sample.cited) return "cites";
@@ -1365,8 +1570,10 @@ export function chatgptSampleVerdict(sample, isOwn) {
   return "unknown";
 }
 
+/** @param {string[]} list */
 const quoted = (list) => list.map((query) => `“${query}”`).join(", ");
 
+/** @param {{ verdict: string, pages: CitedPage[], searches: string[], winBack?: boolean }} row */
 export function chatgptNextStep(row) {
   if (row.verdict === "cites") return "ChatGPT cites you here. Keep the cited page current and watch for drops.";
   if (row.verdict === "found_not_cited") {
@@ -1382,11 +1589,17 @@ export function chatgptNextStep(row) {
   return "No ChatGPT search data for this question yet. It shows after a check where ChatGPT reports what it searched and read.";
 }
 
+/** @typedef {{ prompt: string, stage: number, answers: number, counts: Record<string, number>, via: Set<string>, searches: Map<string, string>, pages: Map<string, CitedPage> }} VerdictTally */
+
+/** @param {AnswerSample[]} samples @param {{ ownHost?: string, hostOf: HostOf, matches: HostMatch }} options */
 export function chatgptVerdicts(samples, { ownHost = "", hostOf, matches }) {
+  /** @param {RetrievedPage | null | undefined} page @returns {page is CitedPage} */
   const isOwn = (page) => Boolean(ownHost && page?.url && matches(hostOf(page), ownHost));
+  /** @type {Map<string, VerdictTally>} */
   const rows = new Map();
   for (const sample of samples) {
     if (sample.provider !== "openai" || sample.coding) continue;
+    /** @type {VerdictTally} */
     const row = rows.get(sample.prompt) || {
       prompt: sample.prompt,
       stage: -1,
@@ -1414,7 +1627,9 @@ export function chatgptVerdicts(samples, { ownHost = "", hostOf, matches }) {
     rows.set(sample.prompt, row);
   }
   if (!rows.size) return null;
+  /** @type {Record<number, string>} */
   const verdictOf = Object.fromEntries(Object.entries(VERDICT_STAGE).map(([key, stage]) => [stage, key]));
+  /** @type {Record<string, number>} */
   const totals = Object.fromEntries(CHATGPT_VERDICTS.map((key) => [key, 0]));
   const list = [...rows.values()].map((row) => {
     const verdict = verdictOf[row.stage];
@@ -1434,10 +1649,13 @@ export function chatgptVerdicts(samples, { ownHost = "", hostOf, matches }) {
   return { rows: list.slice(0, AI_VERDICT_ROWS), totals };
 }
 
+/** @typedef {NonNullable<ReturnType<typeof chatgptVerdicts>>} ChatgptVerdicts */
+
+/** @param {ChatgptVerdicts | null | undefined} verdicts @param {({ draft?: unknown, source?: string, prompt?: string } | null)[] | null} [lostCitations] */
 export function withWinBacks(verdicts, lostCitations = []) {
   if (!verdicts?.rows) return verdicts ?? null;
   const drafted = new Set(
-    (lostCitations || []).filter((row) => row?.draft && row.source === "openai").map((row) => row.prompt)
+    (lostCitations || []).filter((row) => row?.draft && row.source === "openai").map((row) => row?.prompt)
   );
   if (!drafted.size) return verdicts;
   return {
@@ -1462,6 +1680,9 @@ export function forumQuestion(title) {
     : "";
 }
 
+/** @typedef {{ text: string, source: string, detail: string }} PromptIdea */
+
+/** @param {{ tracked?: unknown[], brandNames?: unknown[], searchQueries?: { query?: string, impressions?: number }[], fanOut?: { query?: string, seed?: string }[], peopleAlsoAsk?: { text?: string, keyword?: string }[], forumThreads?: { title?: string, forum?: string }[] }} input */
 export function promptIdeas({
   tracked = [],
   brandNames = [],
@@ -1472,7 +1693,9 @@ export function promptIdeas({
 }) {
   const brand = namePattern(brandNames);
   const seen = new Set(tracked.map(ideaKey));
+  /** @type {PromptIdea[]} */
   const out = [];
+  /** @param {unknown} text @param {string} source @param {string} [detail] */
   const add = (text, source, detail = "") => {
     const clean = cleanText(text, 200).replace(/\s+\?$/, "?");
     const key = ideaKey(clean);
@@ -1493,6 +1716,7 @@ export function promptIdeas({
   return out.slice(0, DEPTH_LIMITS.ideas);
 }
 
+/** @type {Readonly<Record<string, string | undefined>>} */
 const USE_CASES = Object.freeze({
   price: "a small budget",
   quality: "the best results",
@@ -1511,6 +1735,7 @@ const STOP_WORDS = new Set(
   )
 );
 
+/** @param {unknown} text @param {RegExp | null} brand */
 const meaningfulWords = (text, brand) => [
   ...new Set(
     ideaKey(brand ? String(text).replace(new RegExp(brand.source, "giu"), " ") : text)
@@ -1519,6 +1744,7 @@ const meaningfulWords = (text, brand) => [
   )
 ];
 
+/** @param {{ local?: { category?: unknown } | null, tracked?: unknown[] }} [input] */
 export function brandCategory({ local = null, tracked = [] } = {}) {
   if (local?.category) return cleanText(local.category, 60).toLowerCase();
   for (const text of tracked) {
@@ -1531,9 +1757,11 @@ export function brandCategory({ local = null, tracked = [] } = {}) {
   return "";
 }
 
+/** @param {string[]} words @param {PageSummary[]} pages */
 function answeringPage(words, pages) {
   if (!words.length) return null;
   const need = Math.ceil(words.length / 2);
+  /** @type {{ hits: number, url: string, title: string } | null} */
   let best = null;
   for (const page of pages) {
     const text = ` ${ideaKey([page.title, page.h1, page.description, page.path || page.url].join(" "))} `;
@@ -1544,6 +1772,7 @@ function answeringPage(words, pages) {
   return best && { url: best.url, title: best.title };
 }
 
+/** @param {unknown} objection @param {string} brandName @param {RegExp | null} brand */
 export function objectionPrompt(objection, brandName, brand) {
   const clean = cleanText(objection, DEPTH_LIMITS.objectionLength)
     .replace(/^(?:but|however|although|though|still|also|that)[,\s]+/i, "")
@@ -1554,6 +1783,7 @@ export function objectionPrompt(objection, brandName, brand) {
   return `Is it true that ${brand.test(clean.split(/\s+/)[0]) ? clean : lead}?`;
 }
 
+/** @param {{ brandNames?: unknown[], tracked?: unknown[], objections?: (string | { text?: string, count?: number } | null)[], aspects?: ReturnType<typeof aspectSummary>, category?: unknown, pages?: PageSummary[] }} input */
 export function brandedPromptIdeas({
   brandNames = [],
   tracked = [],
@@ -1566,9 +1796,11 @@ export function brandedPromptIdeas({
   const brand = namePattern(brandNames);
   if (!brandName) return [];
   const seen = new Set(tracked.map(ideaKey));
+  /** @type {(PromptIdea & { objection?: string, answered?: boolean, page?: CitedPage | null })[]} */
   const out = [];
   for (const row of objections) {
     const objection = typeof row === "string" ? row : row?.text;
+    const count = /** @type {{ count?: number } | null} a string has no count */ (row)?.count;
     const text = objectionPrompt(objection, brandName, brand);
     const key = ideaKey(text);
     if (!key || seen.has(key)) continue;
@@ -1577,7 +1809,7 @@ export function brandedPromptIdeas({
     out.push({
       text,
       source: "objection",
-      detail: row?.count ? `raised in ${row.count} answer${row.count === 1 ? "" : "s"}` : "",
+      detail: count ? `raised in ${count} answer${count === 1 ? "" : "s"}` : "",
       objection: cleanText(objection, DEPTH_LIMITS.objectionLength),
       answered: Boolean(page),
       page: page || null
@@ -1586,10 +1818,11 @@ export function brandedPromptIdeas({
   const clean = cleanText(category, 60).toLowerCase();
   if (clean) {
     const own = aspects?.brands?.[0];
-    const strengths = (aspects?.rows || [])
-      .map((row) => ({ aspect: row.aspect, cell: row.byBrand?.[own] }))
-      .filter(({ aspect, cell }) => USE_CASES[aspect] && cell && cell.positive > cell.negative)
-      .sort((a, b) => b.cell.positive - a.cell.positive);
+    const strengths = /** @type {{ aspect: string, cell: AspectBrandCell }[]} the filter keeps rows with a cell */ (
+      (aspects?.rows || [])
+        .map((row) => ({ aspect: row.aspect, cell: row.byBrand?.[String(own)] }))
+        .filter(({ aspect, cell }) => USE_CASES[aspect] && cell && cell.positive > cell.negative)
+    ).sort((a, b) => b.cell.positive - a.cell.positive);
     for (const { aspect, cell } of strengths) {
       const text = `What is the best ${clean} for ${USE_CASES[aspect]}?`;
       const key = ideaKey(text);
@@ -1598,13 +1831,14 @@ export function brandedPromptIdeas({
       out.push({
         text,
         source: "use_case",
-        detail: `AI praised your ${ASPECTS[aspect].toLowerCase()} ${cell.positive} time${cell.positive === 1 ? "" : "s"}`
+        detail: `AI praised your ${/** @type {Readonly<Record<string, string>>} */ (ASPECTS)[aspect].toLowerCase()} ${cell.positive} time${cell.positive === 1 ? "" : "s"}`
       });
     }
   }
   return out.slice(0, DEPTH_LIMITS.ideas);
 }
 
+/** @type {({ key: string, label: string, test: (host: string) => boolean, words?: undefined } | { key: string, label: string, words: RegExp, test?: undefined })[]} */
 const FORMATS = [
   {
     key: "forum",
@@ -1640,6 +1874,7 @@ export const FORMAT_LABELS = Object.freeze({
   other: "Other pages"
 });
 
+/** @param {{ url: string, title?: string }} citation @param {string} host */
 export function citationFormat(citation, host) {
   const clean = String(host || "")
     .toLowerCase()
@@ -1655,12 +1890,20 @@ export function citationFormat(citation, host) {
   return found ? found.key : "other";
 }
 
+/** @param {AnswerSample[]} samples @param {HostOf} hostOf @param {{ ownHost: string, matches: HostMatch }} options */
 export function contentFormats(samples, hostOf, { ownHost, matches }) {
+  /** @type {Map<string, { format: string, label: string, count: number, own: number, examples: { url: string, title: string, host: string }[] }>} */
   const tally = new Map();
   let total = 0;
   for (const row of citationRows(samples, hostOf)) {
     const key = citationFormat(row, row.host);
-    const entry = tally.get(key) || { format: key, label: FORMAT_LABELS[key], count: 0, own: 0, examples: [] };
+    const entry = tally.get(key) || {
+      format: key,
+      label: /** @type {Readonly<Record<string, string>>} */ (FORMAT_LABELS)[key],
+      count: 0,
+      own: 0,
+      examples: []
+    };
     entry.count += 1;
     total += 1;
     if (matches(row.host, ownHost)) entry.own += 1;
@@ -1678,17 +1921,22 @@ export const DAILY_TOP_LIMIT = Object.freeze({ proof_monitoring: 3, agency_works
 export const DAILY_ANSWER_CAP = Object.freeze({ proof_monitoring: 12, agency_workspace: 20, founder: 30 });
 export const DAILY_QUIET_HOURS = Object.freeze({ afterFull: 18, beforeFull: 6 });
 
+/** @param {string} plan */
 export function dailyTopLimit(plan) {
-  return DAILY_TOP_LIMIT[plan] || 0;
+  return /** @type {Readonly<Record<string, number | undefined>>} */ (DAILY_TOP_LIMIT)[plan] || 0;
 }
 
+/** @param {unknown} requested @param {string} plan @param {number} prompts */
 export function dailyTopFor(requested, plan, prompts) {
   return Math.max(0, Math.min(Math.floor(Number(requested)) || 0, dailyTopLimit(plan), prompts));
 }
 
+/** @template {{ provider: string, prompt: string }} S @param {S[][]} runsNewestFirst @returns {S[]} */
 export function latestSamples(runsNewestFirst) {
+  /** @param {S} sample */
   const key = (sample) => `${sample.provider}\u0000${sample.prompt}`;
   const claimed = new Set();
+  /** @type {S[]} */
   const out = [];
   for (const samples of runsNewestFirst) {
     const keys = new Set();
@@ -1702,8 +1950,14 @@ export function latestSamples(runsNewestFirst) {
   return out;
 }
 
+/** @typedef {{ prompts?: { prompt: string, providers: Record<string, PromptCell> }[], mentionRate?: number, citationRate?: number, lostCitations?: unknown[] }} DailySummary */
+/** @typedef {{ summary?: DailySummary | null, finishedAt?: string | null, startedAt?: string | null }} DailyRun */
+
+/** @param {DailyRun[]} runsNewestFirst @param {number} [days] */
 export function dailyView(runsNewestFirst, days = 7) {
-  const done = runsNewestFirst.filter((run) => run.summary).slice(0, days);
+  const done = /** @type {(DailyRun & { summary: DailySummary })[]} the filter keeps runs with a summary */ (
+    runsNewestFirst.filter((run) => run.summary)
+  ).slice(0, days);
   if (!done.length) return null;
   const oldestFirst = [...done].reverse();
   const prompts = done[0].summary.prompts || [];
@@ -1734,6 +1988,7 @@ export function dailyView(runsNewestFirst, days = 7) {
 
 export const EXPLORE_DAILY_ANSWERS = Object.freeze({ proof_monitoring: 20, agency_workspace: 60, founder: 100 });
 
+/** @param {string[]} engineKeys @param {Record<string, number | undefined>} unitCosts */
 export function exploreEstimate(engineKeys, unitCosts) {
   const costUsd = engineKeys.reduce((sum, key) => sum + (unitCosts[key] || 0), 0);
   return { answers: engineKeys.length, costUsd: Math.round(costUsd * 1000) / 1000 };

@@ -1,3 +1,8 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").PageHeading} PageHeading */
+/** @typedef {ReturnType<typeof buildGeoReadinessAudit>} GeoReadinessAudit */
+
+/** @param {{ pages?: AuditPage[] }} [report] */
 function buildGeoReadinessAudit(report = {}) {
   const home = report.pages?.[0]?.rendered || {};
   if (!report.pages?.[0]?.finalUrl || !report.pages?.[0]?.rendered) {
@@ -96,6 +101,7 @@ const geoGuidance = () => ({
     "Focus on text in the HTML, plain statements of who you are and what you sell, accurate schema, internal links, and answers you can back up."
 });
 
+/** @param {GeoReadinessAudit | null} [audit] */
 function geoReadinessBriefLines(audit = null) {
   if (!audit || audit.status !== "ready") return [];
   const lines = [
@@ -111,6 +117,7 @@ function geoReadinessBriefLines(audit = null) {
   return lines;
 }
 
+/** @param {PageHeading[]} [headings] */
 function hasAnswerReadySections(headings = []) {
   const joined = headings
     .map((heading) => heading.text || "")
@@ -129,6 +136,7 @@ function hasAnswerReadySections(headings = []) {
   ].some((needle) => joined.includes(needle));
 }
 
+/** @param {string[]} [schemaTypes] */
 function hasUsefulSchema(schemaTypes = []) {
   const useful = new Set([
     "Organization",

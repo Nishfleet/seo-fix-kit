@@ -1,5 +1,11 @@
 import { robotsRuleMatches } from "../robots-match.js";
 
+/** @typedef {Record<string, unknown>} ToolValues */
+/** @typedef {{ level: "warn" | "error" | "info", text: string }} ToolNote */
+/** @typedef {(text: string, font?: string) => number} TextMeasure */
+/** @typedef {{ type: string, path: string }} RobotsRule */
+/** @typedef {{ agents: string[], rules: RobotsRule[] }} RobotsGroup */
+
 const AVERAGE_WPM_READING = 238;
 const AVERAGE_WPM_SPEAKING = 150;
 
@@ -11,6 +17,7 @@ export const SERP_LIMITS = {
   descriptionFont: "14px Arial"
 };
 
+/** @type {Record<string, number | undefined>} */
 const ARIAL_WIDTHS = {
   " ": 0.278,
   "!": 0.278,
@@ -99,6 +106,7 @@ const ARIAL_WIDTHS = {
   z: 0.5
 };
 
+/** @param {string} text @param {string} [font] */
 export function estimateTextWidth(text, font = SERP_LIMITS.titleFont) {
   const size = Number.parseFloat(font) || 16;
   let width = 0;
@@ -106,6 +114,7 @@ export function estimateTextWidth(text, font = SERP_LIMITS.titleFont) {
   return Math.round(width);
 }
 
+/** @param {string} text @param {number} maxPx @param {string} [font] @param {TextMeasure} [measure] */
 export function truncateToWidth(text, maxPx, font, measure = estimateTextWidth) {
   const value = String(text).trim();
   if (measure(value, font) <= maxPx) return { text: value, truncated: false };
@@ -130,8 +139,10 @@ export function truncateToWidth(text, maxPx, font, measure = estimateTextWidth) 
   return { text: `${fitted} ...`, truncated: true };
 }
 
+/** @param {unknown} value */
 const clean = (value) => String(value ?? "").trim();
 
+/** @param {unknown} value */
 export function lines(value) {
   return String(value ?? "")
     .split(/\r?\n/)
@@ -139,11 +150,14 @@ export function lines(value) {
     .filter((line) => line && !line.startsWith("#"));
 }
 
+/** @param {unknown} value */
 const escapeAttr = (value) =>
   String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** @param {unknown} value */
 const escapeXml = (value) => escapeAttr(value).replace(/'/g, "&apos;");
 
+/** @param {string | URL} value */
 export function isAbsoluteUrl(value) {
   try {
     const url = new URL(value);
@@ -153,12 +167,13 @@ export function isAbsoluteUrl(value) {
   }
 }
 
+/** @template [P=null] @param {{ code?: string, language?: string, filename?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
 const result = ({
   code = "",
   language = "text",
   filename = "",
   notes = [],
-  preview = null,
+  preview,
   empty = false,
   unusable = false
 }) => ({
@@ -166,15 +181,19 @@ const result = ({
   language,
   filename,
   notes,
-  preview,
+  preview: preview ?? null,
   ...(empty ? { empty } : {}),
   ...(unusable ? { unusable } : {})
 });
 
+/** @param {string} text @returns {ToolNote} */
 const warn = (text) => ({ level: "warn", text });
+/** @param {string} text @returns {ToolNote} */
 const error = (text) => ({ level: "error", text });
+/** @param {string} text @returns {ToolNote} */
 const info = (text) => ({ level: "info", text });
 
+/** @param {string} label @param {string} value @param {{ min: number, max: number }} limits */
 function lengthNotes(label, value, { min, max }) {
   const length = clean(value).length;
   if (!length) return [error(`Add a ${label}.`)];
@@ -184,12 +203,14 @@ function lengthNotes(label, value, { min, max }) {
   return [];
 }
 
+/** @param {string} label @param {unknown} value */
 function urlNote(label, value) {
   const url = clean(value);
   if (url && !isAbsoluteUrl(url)) return [error(`The ${label} must be a full address starting with https://.`)];
   return [];
 }
 
+/** @param {ToolValues} values */
 export function metaTags(values) {
   const title = clean(values.title);
   const description = clean(values.description);
@@ -234,6 +255,7 @@ export function metaTags(values) {
   });
 }
 
+/** @param {ToolValues} values @param {TextMeasure} [measure] */
 export function serpPreview(values, measure = estimateTextWidth) {
   const title = clean(values.title);
   const description = clean(values.description);
@@ -280,6 +302,7 @@ export function serpPreview(values, measure = estimateTextWidth) {
   });
 }
 
+/** @param {string} image @param {string} pageUrl */
 function previewImage(image, pageUrl) {
   if (!image || isAbsoluteUrl(image)) return image;
   if (/\s/.test(image) || /^[a-z][a-z\d+.-]*:/i.test(image) || !/[/.]/.test(image) || !isAbsoluteUrl(pageUrl))
@@ -288,6 +311,7 @@ function previewImage(image, pageUrl) {
   return isAbsoluteUrl(resolved) ? resolved : "";
 }
 
+/** @param {ToolValues} values */
 export function openGraph(values) {
   const title = clean(values.title);
   const description = clean(values.description);
@@ -353,25 +377,33 @@ export const SCHEMA_TYPES = [
   { value: "WebSite", label: "Website (site name)" }
 ];
 
+/** @param {string} line */
 function splitPair(line) {
   const index = line.indexOf("|");
   return index === -1 ? [line.trim(), ""] : [line.slice(0, index).trim(), line.slice(index + 1).trim()];
 }
 
+/** @param {unknown} text */
 export function parseFaq(text) {
+  /** @type {{ q: string, a: string }[]} */
   const entries = [];
   for (const line of String(text ?? "").split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     if (trimmed.endsWith("?") || !entries.length) entries.push({ q: trimmed, a: "" });
-    else entries.at(-1).a = `${entries.at(-1).a} ${trimmed}`.trim();
+    else {
+      const last = /** @type {{ q: string, a: string }} the test above found entries */ (entries.at(-1));
+      last.a = `${last.a} ${trimmed}`.trim();
+    }
   }
   return entries;
 }
 
+/** @param {object} object @returns {Record<string, unknown>} */
 function compact(object) {
+  /** @type {Record<string, unknown>} */
   const out = {};
-  for (const [key, value] of Object.entries(object)) {
+  for (const [key, value] of Object.entries(/** @type {Record<string, unknown>} plain JSON-LD data */ (object))) {
     if (value === "" || value === undefined || value === null) continue;
     if (Array.isArray(value) && !value.length) continue;
     if (typeof value === "object" && !Array.isArray(value)) {
@@ -384,6 +416,7 @@ function compact(object) {
   return out;
 }
 
+/** @param {ToolValues} values */
 const postalAddress = (values) => ({
   "@type": "PostalAddress",
   streetAddress: clean(values.street),
@@ -393,6 +426,7 @@ const postalAddress = (values) => ({
   addressCountry: clean(values.country)
 });
 
+/** @param {ToolValues} values */
 export function schemaMarkup(values) {
   const type = clean(values.schemaType) || "Organization";
   const name = clean(values.name);
@@ -402,6 +436,7 @@ export function schemaMarkup(values) {
   const sameAs = lines(values.sameAs);
   const notes = [];
   let data;
+  /** @param {string} label @param {unknown} value */
   const need = (label, value) => {
     if (!clean(value)) notes.push(error(`${type} needs ${label} for Google to use it.`));
   };
@@ -606,6 +641,7 @@ export const AI_TRAINING_BOTS = [
   "Bytespider"
 ];
 
+/** @param {ToolValues} values */
 export function robotsTxt(values) {
   const disallow = lines(values.disallow);
   const allow = lines(values.allow);
@@ -652,8 +688,11 @@ export function robotsTxt(values) {
   });
 }
 
+/** @param {unknown} text */
 export function parseRobots(text) {
+  /** @type {RobotsGroup[]} */
   const groups = [];
+  /** @type {RobotsGroup | null} */
   let current = null;
   let lastWasAgent = false;
   for (const raw of String(text ?? "").split(/\r?\n/)) {
@@ -679,6 +718,7 @@ export function parseRobots(text) {
   return groups;
 }
 
+/** @param {string} value */
 function pathAndQuery(value) {
   try {
     const url = new URL(value);
@@ -688,10 +728,12 @@ function pathAndQuery(value) {
   }
 }
 
+/** @param {RobotsGroup[]} groups @param {string} agent @param {string} path */
 export function robotsDecision(groups, agent, path) {
   const token = agent.toLowerCase();
   // upstream: https://www.rfc-editor.org/rfc/rfc9309 — the longest matching user-agent group wins; "*" is the fallback.
   let best = 0;
+  /** @type {RobotsRule[]} */
   let rules = [];
   let matchedAgent = "";
   for (const group of groups) {
@@ -708,6 +750,7 @@ export function robotsDecision(groups, agent, path) {
     for (const group of groups) if (group.agents.includes("*")) rules.push(...group.rules);
     matchedAgent = rules.length || groups.some((g) => g.agents.includes("*")) ? "*" : "";
   }
+  /** @type {RobotsRule | null} */
   let winner = null;
   for (const rule of rules) {
     if (!robotsRuleMatches(rule.path, path)) continue;
@@ -721,6 +764,7 @@ export function robotsDecision(groups, agent, path) {
 export const TRAINING_USAGE_TOKEN = "__usage_ai-training";
 const USAGE_TOKEN_AGENTS = new Set(["claudebot"]);
 
+/** @param {RobotsGroup[]} groups @param {string} agent @param {string} path @returns {ReturnType<typeof robotsDecision> & { usageToken?: boolean }} */
 export function agentDecision(groups, agent, path) {
   const own = robotsDecision(groups, agent, path);
   if (!USAGE_TOKEN_AGENTS.has(agent.toLowerCase()) || (own.matchedAgent && own.matchedAgent !== "*")) return own;
@@ -728,6 +772,7 @@ export function agentDecision(groups, agent, path) {
   return usage.matchedAgent === TRAINING_USAGE_TOKEN && !usage.allowed ? { ...usage, usageToken: true } : own;
 }
 
+/** @param {ToolValues} values */
 export function robotsTest(values) {
   const groups = parseRobots(values.robots);
   const agent = clean(values.userAgent) || "Googlebot";
@@ -764,6 +809,7 @@ export function robotsTest(values) {
   });
 }
 
+/** @param {ToolValues} values */
 export function llmsTxt(values) {
   const name = clean(values.siteName);
   const summary = clean(values.summary).replace(/\s+/g, " ");
@@ -805,6 +851,7 @@ export function llmsTxt(values) {
   return result({ code: `${out.join("\n").trim()}\n`, language: "markdown", filename: "llms.txt", notes });
 }
 
+/** @param {string} code @param {string} typed */
 function unknownSubtag(code, typed) {
   const [language, ...rest] = code.split("-");
   const typedParts = typed.split(/[-_]/);
@@ -826,6 +873,7 @@ function unknownSubtag(code, typed) {
 
 const HREFLANG_PATTERN = /^(x-default|[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|\d{3}))?)$/;
 
+/** @param {unknown} code */
 export function normalizeHreflang(code) {
   const parts = clean(code).split(/[-_]/);
   if (parts[0].toLowerCase() === "x" && parts[1]?.toLowerCase() === "default") return "x-default";
@@ -838,12 +886,14 @@ export function normalizeHreflang(code) {
     .join("-");
 }
 
+/** @param {string} typed @param {string} url */
 function hreflangEntry(typed, url) {
   const normal = normalizeHreflang(typed);
   const valid = HREFLANG_PATTERN.test(normal);
   return { typed: clean(typed), code: valid ? normal : clean(typed), valid, url };
 }
 
+/** @param {ToolValues} values */
 export function hreflang(values) {
   const entries = lines(values.entries).map((line) => {
     const [code, url] = splitPair(line);
@@ -902,6 +952,7 @@ export function hreflang(values) {
   });
 }
 
+/** @param {string} value */
 function redirectPath(value) {
   if (isAbsoluteUrl(value)) {
     const url = new URL(value);
@@ -911,8 +962,10 @@ function redirectPath(value) {
 }
 
 const UNSAFE_REDIRECT_CHARS = /[\s;{}"'<>`\\]/;
+/** @param {string} to */
 const safeRedirectTarget = (to) => (to.startsWith("/") || isAbsoluteUrl(to)) && !UNSAFE_REDIRECT_CHARS.test(to);
 
+/** @param {unknown} text @param {unknown} [defaultStatus] */
 export function parseRedirects(text, defaultStatus = "301") {
   return lines(text).map((line) => {
     const parts = line.split(/\s+|,|\t/).filter(Boolean);
@@ -921,6 +974,7 @@ export function parseRedirects(text, defaultStatus = "301") {
   });
 }
 
+/** @param {ToolValues} values */
 export function redirects(values) {
   const rules = parseRedirects(values.rules, values.status || "301");
   const platform = values.platform || "apache";
@@ -944,7 +998,7 @@ export function redirects(values) {
       let next = target;
       while (sources.has(next) && !hops.includes(next) && hops.length < 20) {
         hops.push(next);
-        next = redirectPath(sources.get(next));
+        next = redirectPath(/** @type {string} the loop test checked sources has next */ (sources.get(next)));
       }
       if (hops.includes(next)) notes.push(error(`Redirect loop: ${[...hops, next].join(" → ")}.`));
       else notes.push(warn(`Chain: ${[...hops, next].join(" → ")}. Point ${rule.from} straight at ${next}.`));
@@ -959,6 +1013,7 @@ export function redirects(values) {
   let code;
   let filename;
   let language = "text";
+  /** @param {string} path */
   const regexEscape = (path) => path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   switch (platform) {
     case "nginx":
@@ -1007,6 +1062,7 @@ export function redirects(values) {
 
 const UNSAFE_IN_LOC = /[^\x21-\x7e]|[\\^`{|}"<>]/;
 
+/** @param {string} value */
 function sitemapLoc(value) {
   if (!isAbsoluteUrl(value)) return "";
   return new URL(value).href.replace(new RegExp(UNSAFE_IN_LOC.source, "gu"), (char) =>
@@ -1014,6 +1070,7 @@ function sitemapLoc(value) {
   );
 }
 
+/** @param {ToolValues} values */
 export function sitemapXml(values) {
   const urls = lines(values.urls);
   const lastmod = clean(values.lastmod);
@@ -1067,16 +1124,17 @@ export function sitemapXml(values) {
   });
 }
 
+/** @param {ToolValues} values */
 export function utmLink(values) {
   const base = clean(values.url);
   const notes = [];
-  const params = [
+  const params = /** @type {const} */ ([
     ["utm_source", values.source],
     ["utm_medium", values.medium],
     ["utm_campaign", values.campaign],
     ["utm_term", values.term],
     ["utm_content", values.content]
-  ].map(([key, value]) => [key, values.lowercase === false ? clean(value) : clean(value).toLowerCase()]);
+  ]).map(([key, value]) => [key, values.lowercase === false ? clean(value) : clean(value).toLowerCase()]);
   if (!isAbsoluteUrl(base)) {
     notes.push(error("Add the full page address, starting with https://."));
     return result({ notes });
@@ -1088,7 +1146,7 @@ export function utmLink(values) {
     else url.searchParams.delete(key);
   }
   for (const key of ["utm_source", "utm_medium", "utm_campaign"]) {
-    if (!params.find(([name]) => name === key)[1])
+    if (!(/** @type {string[]} params holds every utm key */ (params.find(([name]) => name === key))[1]))
       notes.push(error(`Add ${key.replace("utm_", "the ")}. Analytics needs source, medium and campaign.`));
   }
   if (params.some(([, value]) => /[A-Z]/.test(value)))
@@ -1107,6 +1165,7 @@ const STOP_WORDS = new Set(
   )
 );
 
+/** @param {unknown} text @returns {string[]} */
 export function words(text) {
   return (
     String(text ?? "")
@@ -1116,12 +1175,14 @@ export function words(text) {
   );
 }
 
+/** @param {number} count @param {number} wpm */
 function minutes(count, wpm) {
   const total = count / wpm;
   if (total < 1) return count ? "under 1 min" : "0 min";
   return `${Math.round(total)} min`;
 }
 
+/** @param {ToolValues} values */
 export function wordCount(values) {
   const text = String(values.text ?? "");
   const list = words(text);
@@ -1160,15 +1221,23 @@ export function wordCount(values) {
 const KEYWORD_SHOWN_MAX = 60;
 export const DENSITY_MIN_WORDS = 80;
 
+/** @param {ToolValues} values */
 export function keywordDensity(values) {
   const list = words(values.text);
   const total = list.length;
   const notes = [];
+  /** @param {number} size */
   const count = (size) => {
+    /** @type {Map<string, number>} */
     const counts = new Map();
     for (let i = 0; i + size <= list.length; i += 1) {
       const gram = list.slice(i, i + size);
-      if (STOP_WORDS.has(gram[0]) || STOP_WORDS.has(gram.at(-1)) || gram.every((w) => /^\d+$/.test(w))) continue;
+      if (
+        STOP_WORDS.has(gram[0]) ||
+        STOP_WORDS.has(/** @type {string} gram holds size words */ (gram.at(-1))) ||
+        gram.every((w) => /^\d+$/.test(w))
+      )
+        continue;
       const key = gram.join(" ");
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -1225,6 +1294,7 @@ export function keywordDensity(values) {
   return result({ notes, preview: { kind: "tables", summary, tables, total }, empty: !total });
 }
 
+/** @param {ToolValues} values */
 export function disavow(values) {
   const notes = [];
   const empty = !lines(values.entries).length;

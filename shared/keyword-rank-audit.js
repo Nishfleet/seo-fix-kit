@@ -3,6 +3,21 @@ import { cleanText, positiveNumber, splitDelimitedLine } from "./text.js";
 import { bareHost, withoutHash } from "./url.js";
 import { normalizeKeyword, volumeIndex, volumeLabel } from "./keyword-volume.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./keyword-volume.js").KeywordVolumes} KeywordVolumes */
+/** @typedef {import("./keyword-volume.js").SkippedKeywordVolumes} SkippedKeywordVolumes */
+/** @typedef {import("./keyword-volume.js").KeywordVolumeRow} KeywordVolumeRow */
+/** @typedef {Record<string, unknown>} RawKeywordRow */
+/** @typedef {{ keywordRows?: unknown, keyword_rows?: unknown, keywordRankRows?: unknown, keyword_rank_rows?: unknown, keywordCsv?: unknown, keyword_csv?: unknown, searchConsoleRows?: unknown, search_console_rows?: unknown, gscRows?: unknown, gsc_rows?: unknown }} KeywordInput */
+/** @typedef {{ id: string, query: string, normalizedQuery: string, pageUrl: string, clicks: number, impressions: number, ctr: number, position: number, previousClicks: number, previousImpressions: number, previousCtr: number, previousPosition: number, source: string }} KeywordRow */
+/** @typedef {{ ok: false, error: string, rows?: undefined } | { ok: true, rows: KeywordRow[], error?: undefined }} ParsedKeywordRows */
+/** @typedef {ReturnType<typeof enrichKeywordRow> & { searchVolume?: number, searchVolumeLow?: number, searchVolumeHigh?: number, searchVolumeConfidence?: string }} AuditKeywordRow */
+/** @typedef {ReturnType<typeof buildKeywordChecks>} KeywordChecks */
+/** @typedef {{ severity: string, title: string, proof: string, fix: string, acceptance?: string, estimatedEffort?: string, workType?: string }} KeywordRepairInput */
+/** @typedef {{ url?: string, pages?: AuditPage[], summary?: { crawlLimitHit?: boolean } | null }} KeywordReport */
+/** @typedef {{ allowPrivate?: boolean, limit?: number, volumes?: KeywordVolumes | SkippedKeywordVolumes | null, supersededRepairs?: string[] }} KeywordAuditOptions */
+/** @typedef {ReturnType<typeof buildKeywordRankAudit>} KeywordRankAudit */
+
 const MAX_KEYWORD_ROWS = 250;
 const LOW_CTR_THRESHOLD = 0.02;
 const LOW_CTR_MIN_IMPRESSIONS = 100;
@@ -34,6 +49,7 @@ const STOP_WORDS = new Set([
   "with"
 ]);
 
+/** @param {KeywordInput} [input] @param {string} [targetUrl] @param {{ allowPrivate?: boolean, limit?: number }} [options] @returns {ParsedKeywordRows} */
 export function parseKeywordRows(input = {}, targetUrl = "", options = {}) {
   const raw =
     input.keywordRows ??
@@ -47,9 +63,12 @@ export function parseKeywordRows(input = {}, targetUrl = "", options = {}) {
     input.gscRows ??
     input.gsc_rows ??
     "";
+  /** @type {RawKeywordRow[]} */
   const rows = Array.isArray(raw) ? raw : parseKeywordText(raw);
   const ctrLooksFractional = ctrValuesLookFractional(rows);
+  /** @type {KeywordRow[]} */
   const normalized = [];
+  /** @type {Set<string>} */
   const seen = new Set();
   const targetHost = bareHost(targetUrl);
   const limit = Math.min(Math.max(Number(options.limit || MAX_KEYWORD_ROWS), 1), MAX_KEYWORD_ROWS);
@@ -114,6 +133,7 @@ export function parseKeywordRows(input = {}, targetUrl = "", options = {}) {
   return { ok: true, rows: normalized };
 }
 
+/** @param {Partial<KeywordRow>[] | null} [rows] */
 export function keywordRowsKey(rows = []) {
   return (rows || [])
     .map((row) =>
@@ -132,6 +152,7 @@ export function keywordRowsKey(rows = []) {
     .join("\n");
 }
 
+/** @param {Partial<KeywordRow>[] | null} [rows] */
 export function keywordRowsSummary(rows = []) {
   return {
     keyword_rows_count: (rows || []).length,
@@ -142,6 +163,7 @@ export function keywordRowsSummary(rows = []) {
   };
 }
 
+/** @param {KeywordReport} [report] @param {unknown[]} [input] @param {KeywordAuditOptions} [options] */
 export function buildKeywordRankAudit(report = {}, input = [], options = {}) {
   const parsed = parseKeywordRows({ keywordRows: input }, report.url || "", {
     allowPrivate: options.allowPrivate,
@@ -149,7 +171,7 @@ export function buildKeywordRankAudit(report = {}, input = [], options = {}) {
   });
   if (!parsed.ok || !parsed.rows.length) {
     return {
-      status: "skipped",
+      status: /** @type {const} */ ("skipped"),
       source: "self-serve-keyword-import",
       summary: { imported: 0 },
       rows: [],
@@ -167,7 +189,7 @@ export function buildKeywordRankAudit(report = {}, input = [], options = {}) {
   const summary = keywordSummary(rows, checks, repairOpportunities);
 
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     source: "self-serve-keyword-import",
     note: "The keyword audit uses the Search Console or rank-tracker data you import, checked against your loaded pages. It is not a keyword volume, rank-tracking, or backlink database.",
     summary,
@@ -177,6 +199,7 @@ export function buildKeywordRankAudit(report = {}, input = [], options = {}) {
   };
 }
 
+/** @param {Partial<KeywordRankAudit>} [audit] */
 export function keywordRankAuditBriefLines(audit = {}) {
   if (audit.status !== "ready" || !audit.rows?.length) return [];
   const lines = [
@@ -211,8 +234,10 @@ export function keywordRankAuditBriefLines(audit = {}) {
   return lines;
 }
 
+/** @param {Partial<KeywordRankAudit>} [audit] */
 export function keywordRankAuditSummaryCopy(audit = {}) {
   if (audit.status !== "ready") return "";
+  /** @type {Partial<NonNullable<typeof audit.summary>>} */
   const summary = audit.summary || {};
   return [
     `Imported ${summary.imported || 0} keyword rows across ${summary.queries || 0} queries.`,
@@ -220,6 +245,7 @@ export function keywordRankAuditSummaryCopy(audit = {}) {
   ].join(" ");
 }
 
+/** @param {unknown} [input] @returns {RawKeywordRow[]} */
 function parseKeywordText(input = "") {
   const text = String(input || "").trim();
   if (!text) return [];
@@ -241,16 +267,18 @@ function parseKeywordText(input = "") {
     return headers.reduce((row, header, index) => {
       row[header] = cells[index] || "";
       return row;
-    }, {});
+    }, /** @type {Record<string, string>} */ ({}));
   });
 }
 
+/** @param {string} [value] */
 function normalizeHeader(value = "") {
   const key = String(value)
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+  /** @type {Record<string, string>} */
   const aliases = {
     query: "query",
     keyword: "query",
@@ -279,6 +307,7 @@ function normalizeHeader(value = "") {
   return aliases[key] || key;
 }
 
+/** @param {KeywordRow} row @param {Map<string, AuditPage>} pageMap */
 function enrichKeywordRow(row, pageMap) {
   const key = withoutHash(row.pageUrl || "");
   const page = key ? pageMap.get(key) : null;
@@ -306,6 +335,7 @@ function enrichKeywordRow(row, pageMap) {
   };
 }
 
+/** @param {ReturnType<typeof enrichKeywordRow>} row @param {Map<string, KeywordVolumeRow>} volumes @returns {AuditKeywordRow} */
 function withVolume(row, volumes) {
   const volume = volumes.get(normalizeKeyword(row.query));
   if (!volume) return row;
@@ -318,11 +348,13 @@ function withVolume(row, volumes) {
   };
 }
 
+/** @param {AuditKeywordRow} row */
 function volumeProof(row) {
   if (!row.searchVolume) return "";
   return ` Estimated Google searches: ${volumeLabel({ monthly: row.searchVolume, low: row.searchVolumeLow, high: row.searchVolumeHigh, confidence: row.searchVolumeConfidence })}.`;
 }
 
+/** @param {AuditKeywordRow[]} rows */
 function buildKeywordChecks(rows) {
   const lowCtrRows = rows
     .filter(
@@ -401,8 +433,11 @@ function buildKeywordChecks(rows) {
   };
 }
 
+/** @param {KeywordChecks} checks @param {Set<string>} [superseded] @param {{ crawlComplete?: boolean }} [options] */
 function keywordRepairOpportunities(checks, superseded = new Set(), { crawlComplete = false } = {}) {
+  /** @type {(KeywordRepairInput & { priority: number, confidence: string, estimatedEffort: string, workType: string, acceptance: string, source: string })[]} */
   const repairs = [];
+  /** @param {KeywordRepairInput} item */
   const addRepair = (item) => {
     repairs.push({
       priority: repairs.length + 1,
@@ -531,6 +566,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
   return repairs;
 }
 
+/** @param {AuditKeywordRow[]} rows @param {KeywordChecks} checks @param {unknown[]} repairOpportunities */
 function keywordSummary(rows, checks, repairOpportunities) {
   const landingPages = new Set(rows.map((row) => withoutHash(row.pageUrl || "")).filter(Boolean));
   const matchedLandingPages = new Set(
@@ -569,7 +605,9 @@ function keywordSummary(rows, checks, repairOpportunities) {
   };
 }
 
+/** @param {AuditPage[] | null} [pages] */
 function renderedPageMap(pages = []) {
+  /** @type {Map<string, AuditPage>} */
   const map = new Map();
   for (const page of pages || []) {
     for (const value of [page.url, page.finalUrl, page.rendered?.finalUrl, page.static?.finalUrl]) {
@@ -580,11 +618,14 @@ function renderedPageMap(pages = []) {
   return map;
 }
 
+/** @param {{ impressions?: number, position?: number }} left @param {{ impressions?: number, position?: number }} right */
 const opportunitySort = (left, right) =>
   positiveNumber(right.impressions) - positiveNumber(left.impressions) ||
   positiveNumber(left.position) - positiveNumber(right.position);
 
+/** @template T @param {T[] | null | undefined} items @param {(item: T) => unknown} keyFn */
 function groupBy(items, keyFn) {
+  /** @type {Map<unknown, T[]>} */
   const grouped = new Map();
   for (const item of items || []) {
     const key = keyFn(item);
@@ -596,14 +637,17 @@ function groupBy(items, keyFn) {
   return grouped;
 }
 
+/** @param {{ impressions?: number }[]} [rows] */
 const sumImpressions = (rows = []) => rows.reduce((sum, row) => sum + positiveNumber(row.impressions), 0);
 
+/** @param {string} [value] */
 const meaningfulTokens = (value = "") =>
   normalizeSearchText(value)
     .split(" ")
     .filter((token) => token.length >= 3 && !STOP_WORDS.has(token))
     .slice(0, 8);
 
+/** @param {string[]} [tokens] @param {string} [text] */
 function tokenCoverage(tokens = [], text = "") {
   if (!tokens.length) return 0;
   const haystack = normalizeSearchText(text);
@@ -612,8 +656,10 @@ function tokenCoverage(tokens = [], text = "") {
   return matched / tokens.length;
 }
 
+/** @param {unknown} [value] */
 const normalizeQuery = (value = "") => normalizeSearchText(value).slice(0, 180);
 
+/** @param {unknown} [value] */
 const normalizeSearchText = (value = "") =>
   String(value || "")
     .toLowerCase()
@@ -622,6 +668,7 @@ const normalizeSearchText = (value = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {unknown} value */
 function parseMetric(value) {
   if (value === null || value === undefined || value === "") return 0;
   const cleaned = String(value).replace(/,/g, "").replace(/%/g, "").trim();
@@ -630,6 +677,7 @@ function parseMetric(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** @param {unknown} value @param {number} clicks @param {number} impressions @param {boolean} [looksFractional] */
 function parseCtr(value, clicks, impressions, looksFractional = false) {
   if (value !== null && value !== undefined && value !== "") {
     const text = String(value).trim();
@@ -641,6 +689,7 @@ function parseCtr(value, clicks, impressions, looksFractional = false) {
   return impressions > 0 ? clicks / impressions : 0;
 }
 
+/** @param {RawKeywordRow[]} [rows] */
 const ctrValuesLookFractional = (rows = []) =>
   rows.some((row) => {
     const values = [row.ctr || row.currentCtr || row.current_ctr, row.previousCtr || row.previous_ctr];
@@ -653,8 +702,10 @@ const ctrValuesLookFractional = (rows = []) =>
     });
   });
 
+/** @param {unknown} value */
 const metricKey = (value) => (Number.isFinite(Number(value)) ? String(Number(value)) : "");
 
+/** @param {string} [value] */
 function safePathLabel(value = "") {
   try {
     const url = new URL(value);
@@ -664,10 +715,13 @@ function safePathLabel(value = "") {
   }
 }
 
+/** @param {unknown} value */
 const formatCount = (value) => Math.round(positiveNumber(value)).toLocaleString("en-US");
 
+/** @param {unknown} value */
 const formatPercent = (value) => `${Math.round(positiveNumber(value) * 1000) / 10}%`;
 
+/** @param {unknown} value */
 function formatPosition(value) {
   const number = positiveNumber(value);
   return number ? (Math.round(number * 10) / 10).toString() : "n/a";

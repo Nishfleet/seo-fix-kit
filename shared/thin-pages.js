@@ -2,6 +2,7 @@ export const THIN_PAGE_MIN_WORDS = 200;
 export const THIN_PAGE_BOILERPLATE_PAGES = 5;
 export const THIN_PAGE_SECTIONS = ["/glossary/", "/integrations/", "/issues/", "/templates/", "/blog/", "/vs/"];
 
+/** @param {string} path */
 export const judgedForThinness = (path) => THIN_PAGE_SECTIONS.some((prefix) => path.startsWith(prefix));
 
 const BLOCK_TAGS =
@@ -30,6 +31,7 @@ export function textBlocks(html) {
   ];
 }
 
+/** @param {string} text */
 const wordsIn = (text) => text.split(" ").filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 /** @param {Map<string, string>} pages every public page's HTML by path. A block of text that appears on
@@ -37,7 +39,9 @@ const wordsIn = (text) => text.split(" ").filter((word) => /[\p{L}\p{N}]/u.test(
  * @returns {Map<string, number>} each page's unique words
  */
 export function uniqueWordCounts(pages) {
+  /** @type {Map<string, number>} */
   const seen = new Map();
+  /** @type {Map<string, string[]>} */
   const blocks = new Map();
   for (const [path, html] of pages) {
     const list = textBlocks(html);
@@ -49,7 +53,10 @@ export function uniqueWordCounts(pages) {
     counts.set(
       path,
       list
-        .filter((block) => seen.get(block) < THIN_PAGE_BOILERPLATE_PAGES)
+        .filter(
+          (block) =>
+            /** @type {number} the loop above counted every block */ (seen.get(block)) < THIN_PAGE_BOILERPLATE_PAGES
+        )
         .reduce((sum, block) => sum + wordsIn(block), 0)
     );
   }

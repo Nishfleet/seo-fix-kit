@@ -6,6 +6,7 @@ import { EXPLORE_DAILY_ANSWERS } from "./ai-visibility-depth.js";
 import { DAILY_DEPTH, RANK_ADDON_DAILY, SEARCH_CONSOLE_MOVE, rankPlan } from "./rank-plan.js";
 
 const TIER = Object.fromEntries(CRAWL_DEPTH_TIERS.map((tier) => [tier.id, tier]));
+/** @param {number} count */
 const pages = (count) => count.toLocaleString("en-US");
 
 export const HELP_CATEGORIES = [
@@ -1866,32 +1867,47 @@ export const HELP_ARTICLES = [
 
 const BY_SLUG = new Map(HELP_ARTICLES.map((article) => [article.slug, article]));
 
+/** @param {unknown} slug */
 export const helpArticle = (slug) => BY_SLUG.get(String(slug || "")) || null;
 
 export const HELP_PATHS = HELP_ARTICLES.map((article) => `/docs/${article.slug}`);
 
 for (const article of HELP_ARTICLES) article.updated ||= UPDATED;
 
+/** @typedef {{ heading?: string, steps?: string[], list?: string[], code?: string, whenOff?: string, whenOn?: string, text?: string, note?: string, install?: string, label?: string }} HelpBlock */
+/** @typedef {{ [link: string]: unknown, features?: Record<string, boolean | undefined> }} HelpInstalls */
+
+/** @param {string | HelpBlock} block @param {string} origin @param {HelpInstalls} [installs] */
 const markdownBlock = (block, origin, installs = {}) => {
+  /** @param {string} text */
   const links = (text) => text.replace(/\]\((\/[^)\s]*)\)/g, `](${origin}$1)`);
   if (typeof block === "string") return links(block);
   if (block.heading) return `## ${block.heading}`;
   if (block.steps) return block.steps.map((step, index) => `${index + 1}. ${links(step)}`).join("\n");
   if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
   if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
-  if (block.whenOff) return installs.features?.[block.whenOff] === false ? `> ${links(block.text)}` : "";
-  if (block.whenOn) return installs.features?.[block.whenOn] === false ? "" : links(block.text);
+  if (block.whenOff)
+    return installs.features?.[block.whenOff] === false
+      ? `> ${links(/** @type {string} whenOff blocks carry text */ (block.text))}`
+      : "";
+  if (block.whenOn)
+    return installs.features?.[block.whenOn] === false
+      ? ""
+      : links(/** @type {string} whenOn blocks carry text */ (block.text));
   if (block.note) return `> ${links(block.note)}`;
   if (block.install) return installs[block.install] ? `[${block.label}](${installs[block.install]})` : "";
   return "";
 };
 
+/** @param {(typeof HELP_ARTICLES)[number]} article @param {string} origin @param {HelpInstalls} [installs] */
 export function helpArticleMarkdown(article, origin, installs = {}) {
   const parts = [`# ${article.title}`, article.summary];
   if (article.steps) parts.push(markdownBlock({ steps: article.steps }, origin));
   for (const block of article.body) parts.push(markdownBlock(block, origin, installs));
   if (!parts.at(-1)) parts.pop();
-  const related = (article.related || []).map(helpArticle).filter(Boolean);
+  const related = /** @type {(typeof HELP_ARTICLES)[number][]} filter(Boolean) drops unknown slugs */ (
+    (article.related || []).map(helpArticle).filter(Boolean)
+  );
   if (related.length)
     parts.push(`## Related\n${related.map((item) => `- [${item.title}](${origin}/docs/${item.slug})`).join("\n")}`);
   parts.push(`Source: ${origin}/docs/${article.slug} (updated ${article.updated})`);

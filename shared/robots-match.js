@@ -1,3 +1,4 @@
+/** @param {string | null | undefined} rulePath @param {string} path */
 export function robotsRuleMatches(rulePath, path) {
   if (!rulePath) return false;
   const target = String(path);

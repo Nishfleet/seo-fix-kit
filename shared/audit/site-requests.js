@@ -9,7 +9,18 @@ import { isPrivateHost } from "../url-safety.js";
 import { isSiteHomePage, isSiteHomeUrl } from "./page-helpers.js";
 import { discoverSitemap } from "./crawl.js";
 
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").FetchedText} FetchedText */
+/** @typedef {import("./types").UrlGuard} UrlGuard */
+/** @typedef {import("./types").PrivateDnsGuard} PrivateDnsGuard */
+/** @typedef {import("./crawl-site.js").RenderTabs} RenderTabs */
+/** @typedef {ReturnType<typeof import("./crawl.js").createCrawlPolicy>} CrawlPolicy */
+/** @typedef {{ competitorUrls?: unknown, competitor_urls?: unknown, competitors?: unknown }} CompetitorUrlInput */
+/** @typedef {{ appOrigin?: string, fetchText: (url: string) => Promise<FetchedText>, options: { appOrigin?: string, skipSiteProbes?: boolean }, origin: string, startUrl: string, startedAt: number }} SiteFetchInput */
+/** @typedef {{ allowLocalAudits?: boolean, browserPending?: unknown, competitorsPending?: Promise<unknown> | null, crawlPending: Promise<{ checkpoint?: unknown, pages: AuditPage[] }>, crawlPolicy: CrawlPolicy, fetchImpl: (input: string, init?: RequestInit) => Promise<Response>, inspectPage: (url: string, tabs: RenderTabs, extraction: never[], options: { polite?: CrawlPolicy["polite"] }) => Promise<AuditPage | null>, maxPages: number, options: CompetitorUrlInput & { crawlInventoryMaxUrls?: number, crawlInventoryMaxSitemaps?: number, skipCompetitors?: boolean }, origin: string, privateDnsGuard?: PrivateDnsGuard | null, robotsPending: Promise<FetchedText | null>, sitemapPending: Promise<{ url?: string, ok?: boolean } | null>, startConsentProbe: () => Promise<unknown>, startUrl: string, stopAt?: number | null, tabs: RenderTabs & { close(): unknown }, urlGuard?: UrlGuard }} SideTaskInput */
+
 /** @description Starts fetching robots.txt, the sitemap, llms.txt, a missing-page probe and the host variants. Our own app origin is answered from what we serve instead. */
+/** @param {SiteFetchInput} input */
 export function startSiteFetches({ appOrigin, fetchText, options, origin, startUrl, startedAt }) {
   const isAppOrigin = origin === (options.appOrigin || appOrigin);
   const robotsPending = isAppOrigin
@@ -44,6 +55,7 @@ export function startSiteFetches({ appOrigin, fetchText, options, origin, startU
 }
 
 /** @description Starts the tasks that run beside the crawl or wait for it to finish without a checkpoint, and returns their pending results with the promise that the browser has been released. */
+/** @param {SideTaskInput} input */
 export function startSideTasks({
   allowLocalAudits,
   browserPending,
@@ -126,6 +138,7 @@ export function startSideTasks({
   return { siteHomePending, consentPending, inventoryPending, competitorSitemapsPending, browserReleased };
 }
 
+/** @param {CompetitorUrlInput} [body] @param {string} [targetUrl] @param {UrlGuard} [urlGuard] @returns {{ ok: true, urls: string[] } | { ok: false, error: string }} */
 export function parseAuditCompetitorUrls(body = {}, targetUrl = "", urlGuard = publicAuditUrlStatus) {
   const input = body.competitorUrls ?? body.competitor_urls ?? body.competitors ?? "";
   const raw = Array.isArray(input)
@@ -159,15 +172,18 @@ export function parseAuditCompetitorUrls(body = {}, targetUrl = "", urlGuard = p
   return { ok: true, urls };
 }
 
+/** @param {unknown} [values] @param {string} [targetUrl] @param {UrlGuard} [urlGuard] */
 export function normalizeCompetitorUrlsList(values = [], targetUrl = "", urlGuard = publicAuditUrlStatus) {
   const result = parseAuditCompetitorUrls({ competitorUrls: values }, targetUrl, urlGuard);
   return result.ok ? result.urls : [];
 }
 
+/** @param {unknown} [values] */
 export function competitorUrlsKey(values = []) {
   return normalizeCompetitorUrlsList(values).map(normalizedHostname).sort().join(",");
 }
 
+/** @param {string} [value] */
 function normalizedHostname(value = "") {
   try {
     return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
