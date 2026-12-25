@@ -645,6 +645,7 @@ async function updateRepairProposalApproval(request, env) {
   const updated = await env.WAITLIST_DB.prepare("SELECT * FROM repair_proposals WHERE id = ? LIMIT 1")
     .bind(proposalId)
     .first();
+  if (!updated) return json({ error: "Repair proposal not found." }, 404);
   return jsonNoStore({ ok: true, proposal: repairProposalResponse(updated) });
 }
 
