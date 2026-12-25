@@ -976,8 +976,15 @@
   gap: 8px;
 }
 
-.bulk-bar-toggle {
-  display: none;
+.bulk-bar-note {
+  color: var(--ink-muted);
+  flex: 1 1 100%;
+  font-size: 12px;
+  margin: 0;
+}
+
+.bulk-bar-due .bulk-bar-error {
+  align-self: center;
 }
 
 @media (max-width: 720px) {
@@ -997,12 +1004,9 @@
     flex: 1 1 auto;
   }
 
-  .bulk-bar-toggle {
-    display: inline-flex;
-  }
-
   /* Closed on the phone: one row of count, Actions and Clear; the fields open below when asked for. */
-  .bulk-bar:not([data-open]) :is(.bulk-bar-field, .bulk-bar-due, .bulk-bar-actions > :not(.text-button)) {
+  .bulk-bar:not([data-open])
+    :is(.bulk-bar-field, .bulk-bar-due, .bulk-bar-note, .bulk-bar-actions > :not(.text-button)) {
     display: none;
   }
 

@@ -49,9 +49,10 @@ import {
 } from "../../lib/requests.js";
 import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repair-board-data.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { preloadableLazy } from "../../lib/preloadable-lazy.js";
 
 const NO_ITEMS = [];
-const BulkBar = lazy(() => import("./BulkBar.jsx"));
+const { Component: BulkBar, preload: preloadBulkBar } = preloadableLazy(() => import("./BulkBar.jsx"));
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
 const BOARD_PAGE = 12;
@@ -308,6 +309,10 @@ export function TeamRepairBoard({ report }) {
   const moreToSelect = allShownSelected && visibleIssues.length > shownIssues.length;
   const allListedSelected = listedSelected > 0 && listedSelected === visibleIssues.length;
   const countLine = boardCountLine(shownIssues.length, visibleIssues.length);
+  const hasRows = shownIssues.length > 0;
+  useEffect(() => {
+    if (hasRows) preloadBulkBar().catch(() => {});
+  }, [hasRows]);
 
   function toggleSelected(issueId) {
     setSelected((current) => {
