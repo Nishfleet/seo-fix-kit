@@ -4435,7 +4435,7 @@ export const OPENAPI = {
         operationId: "getSerpInsights",
         summary: "Get Google results insights",
         description:
-          "What the saved Google results pages for the audit's tracked keywords show, with no new data calls: result features per keyword, People also ask questions the ranking page doesn't answer, wrong or switching ranking pages, disagreements with Search Console, share of voice against competitors, keyword groups with each group's weekly history (tagHistory) and the rank drop alert threshold. Without a paid plan this returns a summary with teaser: true and upgrade_url.",
+          "What the saved Google results pages for the audit's tracked keywords show, with no new data calls: result features per keyword, People also ask questions the ranking page doesn't answer, wrong or switching ranking pages, what kind of page holds each keyword's top 10 against the site's own (pageTypes), disagreements with Search Console, share of voice against competitors, keyword groups with each group's weekly history (tagHistory) and the rank drop alert threshold. Without a paid plan this returns a summary with teaser: true and upgrade_url.",
         tags: ["Links"],
         responses: {
           200: {

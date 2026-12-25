@@ -105,6 +105,6 @@ test("in the new look every breadcrumb is grey", async ({ page, request }, testI
   const ink3 = await page.evaluate(() =>
     getComputedStyle(document.querySelector(".app-shell")).getPropertyValue("--ink-3").trim()
   );
-  expect(ink3).toBe("#627189");
-  expect(siteColour).toBe("rgb(98, 113, 137)");
+  expect(ink3).toBe("#5b6a82");
+  expect(siteColour).toBe("rgb(91, 106, 130)");
 });

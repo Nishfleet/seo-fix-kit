@@ -281,20 +281,35 @@ function summaryEmailParts(summary) {
   return { html, text };
 }
 
+const HOLD_DAYS = 3;
+
+/** @description The email that asks an agency to review a client summary. `missing` says why there is no summary to
+ * show: "unreachable" when the site couldn't be reached this time, "unfinished" when the summary draft failed. A held
+ * report still waits for the agency either way.
+ */
 export function summaryReviewMessage({
   clientName,
   host,
-  headline,
+  headline = "",
   reviewUrl,
   held = false,
   fallback = "send",
+  missing = "",
   look = EMAIL_LOOK
 }) {
   const who = clientName || host;
   const subject = held ? `Approve the report for ${who}` : `Review the client summary for ${who}`;
-  const lead = `This week’s report for ${who} is in, and we drafted a plain-language summary for your client: “${headline}”.`;
+  const lead =
+    missing === "unreachable"
+      ? `This week’s check for ${who} couldn’t reach the site, so there’s no summary for your client this time.`
+      : missing
+        ? `This week’s report for ${who} is in, but the plain-language summary for your client didn’t finish.`
+        : `This week’s report for ${who} is in, and we drafted a plain-language summary for your client: “${headline}”.`;
+  const ending = fallback === "skip" ? "we won’t send this one" : "we’ll send it without the summary";
   const next = held
-    ? `We’re holding the report email until you approve it. Edit anything you want, then press Approve and send. If you don’t within ${72 / 24} days, ${fallback === "skip" ? "we won’t send this one" : "we’ll send it without the summary"}.`
+    ? missing
+      ? `We’re holding the report email until you say so. Open the report to write a summary, or send it as it is. If you don’t within ${HOLD_DAYS} days, ${ending}.`
+      : `We’re holding the report email until you approve it. Edit anything you want, then press Approve and send. If you don’t within ${HOLD_DAYS} days, ${ending}.`
     : "Read it, edit anything you want, and publish it. Your client only sees it once you publish.";
   const html = [
     emailEyebrow(held ? "Waiting for your approval" : "Summary ready to review", "good", { look }),
@@ -497,7 +512,8 @@ export async function sendClientReports(
         unsubscribeUrl,
         replyTo: schedule.owner_email,
         brand,
-        sender
+        sender,
+        owner: schedule.owner_email
       });
     } catch (error) {
       console.error("Client report email failed", schedule.id, error);

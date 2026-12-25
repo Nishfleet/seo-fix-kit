@@ -1,0 +1,181 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import StatusMessage from "../../../StatusMessage.jsx";
+import { LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
+import { disableAuditWidget, enableAuditWidget } from "../../../lib/requests.js";
+import { queryKeys } from "../../../lib/queries.js";
+import { LoadingState } from "../../../components/look/Look.jsx";
+import { get, send, KEYS } from "./helpers.js";
+
+export function WidgetTab() {
+  const queryClient = useQueryClient();
+  const widget = useQuery({ queryKey: KEYS.widget, queryFn: () => get("/api/agency/widget") });
+  const save = useMutation({
+    mutationFn: (/** @type {string[]} */ areas) => send("PUT", "/api/agency/widget", { areas }),
+    onSuccess: (data) =>
+      queryClient.setQueryData(KEYS.widget, (/** @type {Record<string, unknown>} */ old) => ({
+        ...old,
+        areas: data.areas
+      }))
+  });
+  if (widget.isPending) return <SkeletonRows rows={2} label="Loading the lead widget" />;
+  if (widget.isError) return <LoadError error={widget.error} onRetry={() => widget.refetch()} />;
+  const chosen = new Set(widget.data.areas);
+  const toggle = (area) => {
+    const next = new Set(chosen);
+    if (next.has(area)) next.delete(area);
+    else next.add(area);
+    save.mutate([...next]);
+  };
+  return (
+    <>
+      <section className="app-card" aria-labelledby="agency-widget-checks">
+        <div className="app-card-head">
+          <h2 id="agency-widget-checks">Problems your widget shows</h2>
+        </div>
+        <p className="app-card-text">
+          Pick the areas you sell. Visitors see their top problems from these areas only. Leave all off to show the
+          biggest problems from any area.
+        </p>
+        {!widget.data.active && (
+          <StatusMessage tone="info">
+            Turn the widget on under <a href="/beta/developers/widget">Developers, Audit widget</a> first.
+          </StatusMessage>
+        )}
+        <fieldset className="agency-areas">
+          <legend className="sr-only">Areas</legend>
+          {widget.data.allAreas.map((area) => (
+            <label key={area}>
+              <input checked={chosen.has(area)} onChange={() => toggle(area)} type="checkbox" />
+              {area}
+            </label>
+          ))}
+        </fieldset>
+        {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+      </section>
+      <section className="app-card" aria-labelledby="agency-widget-crm">
+        <div className="app-card-head">
+          <h2 id="agency-widget-crm">Send leads to your CRM</h2>
+        </div>
+        <p className="app-card-text">
+          Every lead is emailed to you. To send it to HubSpot, Pipedrive, a Google Sheet or anything else, add a webhook
+          under <a href="/beta/developers/widget">Developers, Audit widget</a>. It gets a signed lead.created event with
+          the email, site, score and top problems. In Zapier, paste a “Catch Hook” URL there. A Slack or Teams webhook
+          posts the lead to your channel.
+        </p>
+      </section>
+    </>
+  );
+}
+
+export function WidgetNew() {
+  const queryClient = useQueryClient();
+  const widget = useQuery({ queryKey: KEYS.widget, queryFn: () => get("/api/agency/widget") });
+  const save = useMutation({
+    mutationFn: (/** @type {string[]} */ areas) => send("PUT", "/api/agency/widget", { areas }),
+    onSuccess: (data) =>
+      queryClient.setQueryData(KEYS.widget, (/** @type {Record<string, unknown>} */ old) => ({
+        ...old,
+        areas: data.areas
+      }))
+  });
+  const power = useMutation({
+    mutationFn: (/** @type {boolean} */ on) => (on ? enableAuditWidget() : disableAuditWidget()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS.widget });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auditWidget });
+    }
+  });
+  if (widget.isPending) return <LoadingState label="Loading the lead widget" rows={4} />;
+  if (widget.isError) return <LoadError error={widget.error} onRetry={() => widget.refetch()} />;
+  const chosen = new Set(widget.data.areas);
+  const toggle = (area) => {
+    const next = new Set(chosen);
+    if (next.has(area)) next.delete(area);
+    else next.add(area);
+    save.mutate([...next]);
+  };
+  return (
+    <div className="agency-nl-rows">
+      <div className="agency-nl-setting">
+        <div>
+          <h3 id="agency-widget-title">Widget</h3>
+          <p>An audit box on your site that turns visitors into leads.</p>
+          <p className="agency-nl-switch-state">
+            {widget.data.active
+              ? "On. Visitors can run an audit from the box on your site."
+              : "Off. Visitors can't run an audit from the box."}
+          </p>
+        </div>
+        <div className="agency-nl-setting-control">
+          <button
+            aria-checked={widget.data.active}
+            aria-labelledby="agency-widget-title"
+            className={`app-switch${widget.data.active ? " on" : ""}`}
+            disabled={power.isPending}
+            onClick={() => power.mutate(!widget.data.active)}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+          {widget.data.active && (
+            <a className="agency-nl-text-link" href="/beta/developers/widget">
+              Embed code and style
+            </a>
+          )}
+          {power.error && <StatusMessage tone="error">{power.error.message}</StatusMessage>}
+        </div>
+      </div>
+      <div className="agency-nl-setting">
+        <div>
+          <h3>Problems it shows</h3>
+          <p>Pick the areas you sell. With none picked, visitors see their biggest problems from any area.</p>
+        </div>
+        <div className="agency-nl-setting-control">
+          <div className="agency-nl-area-groups">
+            {areaGroups(widget.data.allAreas).map(({ title, areas }) => (
+              <fieldset className="agency-nl-areas" disabled={save.isPending} key={title}>
+                <legend>{title}</legend>
+                {areas.map((area) => (
+                  <label key={area}>
+                    <input checked={chosen.has(area)} onChange={() => toggle(area)} type="checkbox" />
+                    {area}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
+          {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+        </div>
+      </div>
+      <div className="agency-nl-setting">
+        <div>
+          <h3>Where leads go</h3>
+          <p>Every lead is emailed to you with their site, score and top problems.</p>
+        </div>
+        <div className="agency-nl-setting-control agency-nl-setting-stack">
+          <a className="agency-nl-text-link" href="/beta/developers/widget">
+            Send them to a CRM with a webhook
+          </a>
+          <span className="agency-nl-muted">
+            HubSpot, Pipedrive, a Google Sheet, Zapier’s Catch Hook, Slack or Teams. Each gets a signed lead.created
+            event.
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const AREA_GROUPS = [
+  { title: "Getting found", areas: ["Indexing", "Search snippets", "Google listings", "Structured data", "Links"] },
+  { title: "Site health", areas: ["Speed", "Security", "Page structure", "Content quality"] },
+  { title: "AI and ads", areas: ["AI crawler access", "AI answers", "Paid ads"] }
+];
+
+function areaGroups(all) {
+  const known = new Set(AREA_GROUPS.flatMap((group) => group.areas));
+  const groups = AREA_GROUPS.map((group) => ({ ...group, areas: group.areas.filter((area) => all.includes(area)) }));
+  const rest = all.filter((area) => !known.has(area));
+  return [...groups, { title: "Other", areas: rest }].filter((group) => group.areas.length);
+}

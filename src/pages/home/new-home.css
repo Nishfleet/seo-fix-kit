@@ -256,6 +256,12 @@
   }
 }
 
+@media not (pointer: coarse) {
+  .nh .landing-form-alt a {
+    padding-block: 4px;
+  }
+}
+
 .nh .landing-form-alt a:hover,
 .nh .landing-form .inline-link:hover {
   text-decoration: underline;
@@ -1550,4 +1556,43 @@
   border-radius: 0 0 12px 12px;
   margin-top: 0;
   padding: 0 clamp(16px, 2.4vw, 24px) 4px;
+}
+
+/* Phones: the crawl map shows its first three sections, the fix and the rerun, about half a screen; the other sections
+   and the legend are a tap away behind "See all sections". Wider screens show the whole map and no such button. */
+.nh .crawl-demo > figcaption {
+  align-items: center;
+}
+
+.nh .crawl-demo-more {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--accent-hover);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: var(--weight-semibold);
+  margin: 0 auto 0 -8px;
+  min-height: 44px;
+  padding: 12px 8px;
+}
+
+@media (max-width: 720px) {
+  .nh .crawl-demo:not([data-rows="all"]) :is(.crawl-demo-row:nth-child(n + 4), .crawl-demo-legend) {
+    display: none;
+  }
+}
+
+@media (min-width: 720.02px) {
+  .nh .crawl-demo-more,
+  .nh .crawl-demo > figcaption:not(:has(.crawl-demo-toggle)) {
+    display: none;
+  }
+
+  .nh .crawl-demo:not(:has(.crawl-demo-toggle)) .crawl-demo-card {
+    border-radius: 12px;
+    padding-bottom: clamp(16px, 2.4vw, 24px);
+  }
 }

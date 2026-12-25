@@ -25,18 +25,24 @@ const DIRECTIVES = new Set([
   "noydir"
 ]);
 
+/** @param {string} token */
 const isRule = (token) => {
   const name = token.split(":")[0].trim().toLowerCase();
   return DIRECTIVES.has(name) || SETTINGS.has(name);
 };
 
+/** @typedef {{ agent: string, name: string, value: string, carried: boolean }} RobotsEntry */
+
+/** @param {string} [value] @returns {RobotsEntry[]} */
 export function robotsEntries(value = "") {
   const entries = [];
   for (const line of String(value || "").split(/\r?\n/)) entries.push(...lineEntries(line));
   return entries;
 }
 
+/** @param {string} line @returns {RobotsEntry[]} */
 function lineEntries(line) {
+  /** @type {RobotsEntry[]} */
   const entries = [];
   let current = "";
   for (const raw of line.split(",")) {
@@ -61,6 +67,7 @@ function lineEntries(line) {
   return entries;
 }
 
+/** @param {RobotsEntry} entry @param {string} agent */
 const applies = (entry, agent) => !entry.agent || entry.agent === String(agent || "").toLowerCase();
 
 export function robotsDirectives(value = "", agent = "googlebot") {

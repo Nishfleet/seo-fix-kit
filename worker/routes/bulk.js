@@ -1,6 +1,7 @@
 import { BULK_LIMIT } from "../../shared/bulk-limits.js";
 import { ignoreRuleFor } from "../../shared/ignored-issues.js";
 import { normalizeRepairQueuePatchItems, reportWithAuditRow } from "../../shared/repair-action-rules.js";
+import { cleanDueOn } from "../../shared/team-access.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { saveIgnoreRule } from "../lib/ignored-issues.js";
@@ -79,6 +80,10 @@ export async function bulkUpdate(request, env, ctx = null) {
   const parsed = await parseJsonBody(request, BulkBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
+  if (input.action === "due") {
+    const due = cleanDueOn(input.dueOn);
+    if (!due.ok) return jsonNoStore({ error: due.error }, 400);
+  }
   const reportId = reportIdOf(request);
   const row = await ownerReportRow(env, reportId, access);
   if (!row) return json({ error: "Report not found." }, 404);
