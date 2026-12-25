@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS account_recovery_requests (
   cancelled_at TEXT,
   -- Set while a finish runs; a finish that died part way can be retried after ten minutes.
   finishing_at TEXT,
+  -- JSON list of the Dodo subscriptions a finish set to end, so a finish that dies part way, or a cancel, can turn
+  -- them back on.
+  renewals_stopped TEXT,
   completed_at TEXT
 );
 

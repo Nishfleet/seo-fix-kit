@@ -334,10 +334,27 @@ async function cancelWaitingRecovery(env, accountEmail, now) {
   }
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `UPDATE account_recovery_requests SET status = 'cancelled', cancelled_at = ? WHERE account_email = ? AND
-      status IN ('asked', 'waiting', 'finishing') RETURNING contact_email, status`
+      status IN ('asked', 'waiting', 'finishing') RETURNING id, contact_email, status, renewals_stopped`
   )
     .bind(now.toISOString(), accountEmail)
     .all();
+  for (const row of results) {
+    const stopped = stoppedRenewals(row);
+    if (!stopped.length) continue;
+    const left = await undoRenewalStops(env, stopped);
+    await recordStopped(env, row.id)(stopped.filter((plan) => left.includes(planLabel(plan))));
+    if (left.length) {
+      await notifyAdminBillingAlert(env, {
+        reason: "recovery_cancelled_renewals_left_off",
+        ownerEmail: accountEmail,
+        detail: { contact: row.contact_email, "still set to end": left.join("; ") },
+        eventType: "account recovery",
+        webhookId: row.id,
+        advice:
+          "The owner cancelled a recovery whose finish had set these plans to end. The owner keeps the account. Turn their renewal back on in Dodo (cancel_at_next_billing_date false)."
+      }).catch(() => null);
+    }
+  }
   return results;
 }
 
@@ -618,7 +635,10 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
       webhookId: row.id,
       advice
     }).catch(() => null);
-  const billing = await stopRenewals(env, oldEmail);
+  const billing = await stopRenewals(env, oldEmail, {
+    alreadyStopped: stoppedRenewals(row),
+    record: recordStopped(env, row.id)
+  });
   if (!billing.ok) {
     await release();
     await alert(
@@ -637,6 +657,7 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
    * @returns {Promise<void>} */
   const abandon = async (why) => {
     const notUndone = await undoRenewalStops(env, billing.scheduled);
+    await recordStopped(env, row.id)(billing.scheduled.filter((plan) => notUndone.includes(planLabel(plan))));
     await release();
     await alert(
       "recovery_finish_failed",
@@ -740,7 +761,8 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
  * @returns {Promise<{ ok: boolean, plans: Array<{ offerKey: string, endsAt: string }>,
  *   scheduled: Array<{ offerKey: string, subscriptionId: string }>, paused: Array<{ offerKey: string,
  *   subscriptionId: string }>, failed: string[], notUndone: string[] }>} */
-export async function stopRenewals(env, ownerEmail) {
+export async function stopRenewals(env, ownerEmail, { alreadyStopped = [], record = async () => {} } = {}) {
+  const ours = new Set(alreadyStopped.map((plan) => plan.subscriptionId));
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT offer_key, status, provider, subscription_id, current_period_end FROM offer_entitlements WHERE
       owner_email = ? AND status IN ('active', 'paused') AND revoked_at IS NULL AND subscription_id IS NOT NULL AND
@@ -764,7 +786,10 @@ export async function stopRenewals(env, ownerEmail) {
     try {
       const live = await fetchDodoSubscription(env, row.subscription_id);
       if (!live.cancelAtPeriodEnd && live.status !== "cancelled") {
+        await record([...scheduled, plan]);
         await scheduleDodoCancel(env, row.subscription_id, { comment: "Account recovered by its recovery contact" });
+        scheduled.push(plan);
+      } else if (live.cancelAtPeriodEnd && ours.has(row.subscription_id)) {
         scheduled.push(plan);
       }
       plans.push({ offerKey: row.offer_key, endsAt: live.nextBillingDate || row.current_period_end || "" });
@@ -774,7 +799,9 @@ export async function stopRenewals(env, ownerEmail) {
     }
   }
   if (!failed.length) return { ok: true, plans, scheduled, paused, failed, notUndone: [] };
-  return { ok: false, plans, scheduled: [], paused, failed, notUndone: await undoRenewalStops(env, scheduled) };
+  const notUndone = await undoRenewalStops(env, scheduled);
+  await record(scheduled.filter((plan) => notUndone.includes(planLabel(plan))));
+  return { ok: false, plans, scheduled: [], paused, failed, notUndone };
 }
 
 /** @param {any} env
@@ -783,10 +810,31 @@ export async function stopRenewals(env, ownerEmail) {
 async function undoRenewalStops(env, scheduled) {
   const left = [];
   for (const plan of scheduled) {
-    await undoDodoCancel(env, plan.subscriptionId).catch(() => left.push(`${plan.offerKey} (${plan.subscriptionId})`));
+    await undoDodoCancel(env, plan.subscriptionId).catch(() => left.push(planLabel(plan)));
   }
   return left;
 }
+
+const planLabel = (plan) => `${plan.offerKey} (${plan.subscriptionId})`;
+
+/** @param {any} row a recovery request
+ * @returns {Array<{ offerKey: string, subscriptionId: string }>} the renewals a finish of it stopped */
+function stoppedRenewals(row) {
+  try {
+    const list = JSON.parse(row?.renewals_stopped || "[]");
+    return Array.isArray(list) ? list.filter((plan) => plan?.subscriptionId) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** @param {any} env
+ * @param {string} id
+ * @returns {(list: Array<{ offerKey: string, subscriptionId: string }>) => Promise<any>} saves the list on the row */
+const recordStopped = (env, id) => (list) =>
+  env.WAITLIST_DB.prepare("UPDATE account_recovery_requests SET renewals_stopped = ? WHERE id = ?")
+    .bind(list.length ? JSON.stringify(list) : null, id)
+    .run();
 
 /** @description Scheduled: tells each contact once that their recovery can be finished.
  * @param {any} env

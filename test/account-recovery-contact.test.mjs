@@ -670,3 +670,68 @@ test("the owner cancelling during the finish stops the move in the same transact
     dodo.restore();
   }
 });
+
+test("a finish that died after stopping renewals is put right: a retry finishes it, and an owner's cancel turns them back on", async () => {
+  for (const ending of ["retry", "cancel"]) {
+    const w = world();
+    Object.assign(w.env, DODO);
+    paidPlan(w);
+    const ownerSession = session(w.db);
+    let scheduled = true;
+    const dodo = dodoWith((c) => {
+      if (c.method === "GET") return liveSub({ cancel_at_next_billing_date: scheduled });
+      if (c.body && "cancel_at_next_billing_date" in c.body) scheduled = c.body.cancel_at_next_billing_date;
+      return null;
+    });
+    try {
+      const { finish } = await readyToFinish(w);
+      w.db.exec(
+        `UPDATE account_recovery_requests SET status = 'finishing', finishing_at = '2000-01-01T00:00:00.000Z',
+          renewals_stopped = '[{"offerKey":"proof_monitoring","subscriptionId":"sub_old_owner"}]'`
+      );
+      if (ending === "retry") {
+        const done = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+        assert.equal(done.status, 200, done.text);
+        assert.equal(scheduled, true, "still ends at the paid date");
+        assert.match(String(lastTo(w, CONTACT).text), /won't renew/, "the new holder still hears the end date");
+      } else {
+        const cancelled = await call(w.env, "/api/account/recovery/cancel", { method: "POST", token: ownerSession });
+        assert.equal(cancelled.status, 200, cancelled.text);
+        assert.equal(scheduled, false, "the owner's plan renews again");
+        assert.equal(w.db.rows("SELECT renewals_stopped FROM account_recovery_requests")[0].renewals_stopped, null);
+      }
+    } finally {
+      dodo.restore();
+    }
+  }
+});
+
+test("a retry after a dead finish that then fails turns the earlier stopped renewal back on too", async () => {
+  const w = world();
+  Object.assign(w.env, DODO, { SEOFIXKIT_ADMIN_EMAIL: "ops@seofixkit.com" });
+  paidPlan(w);
+  let scheduled = true;
+  const dodo = dodoWith((c) => {
+    if (c.method === "GET") return liveSub({ cancel_at_next_billing_date: scheduled });
+    if (c.body && "cancel_at_next_billing_date" in c.body) scheduled = c.body.cancel_at_next_billing_date;
+    return null;
+  });
+  try {
+    const { finish } = await readyToFinish(w);
+    w.db.exec(
+      `UPDATE account_recovery_requests SET status = 'finishing', finishing_at = '2000-01-01T00:00:00.000Z',
+        renewals_stopped = '[{"offerKey":"proof_monitoring","subscriptionId":"sub_old_owner"}]'`
+    );
+    const realBatch = w.db.batch.bind(w.db);
+    w.db.batch = async () => {
+      throw new Error("D1 went away");
+    };
+    const failed = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+    w.db.batch = realBatch;
+    assert.notEqual(failed.status, 200);
+    assert.equal(scheduled, false, "the renewal the dead finish stopped is back on");
+    assert.equal(w.db.rows("SELECT status FROM account_recovery_requests")[0].status, "waiting");
+  } finally {
+    dodo.restore();
+  }
+});
