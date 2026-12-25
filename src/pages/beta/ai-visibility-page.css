@@ -883,7 +883,7 @@
 
 :root[data-look="new"] .aiv-drawer-body .aiv-verdict-pick input {
   flex: 0 1 200px;
-  min-height: 32px;
+  min-height: var(--control-h);
   padding-block: 4px;
   width: auto;
 }

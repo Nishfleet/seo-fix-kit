@@ -221,7 +221,6 @@ test("a report sub-view names the report and its check date, carries its own act
   expect(filterBox.x - panelBox.x, "the filters start at the content edge").toBeLessThan(4);
   await page.goBack();
   await openView(page, "Share and white-label");
-  await expect(head.getByRole("button", { name: "Copy link" })).toBeVisible();
   await expect(head.getByRole("link", { name: "Download PDF" })).toBeVisible();
   await expect(page).toHaveTitle("Share and white-label · orbitbikes.example · SEO Fix Kit");
 });

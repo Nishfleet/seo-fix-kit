@@ -780,7 +780,7 @@
   color: var(--ink);
   font: inherit;
   font-size: 13px;
-  height: 32px;
+  height: var(--control-h);
   padding: 0 12px;
   width: 240px;
 }
@@ -1189,8 +1189,8 @@
 }
 
 :root[data-look="new"] .report-layout .rnl-search input {
-  height: 32px;
-  min-height: 32px;
+  height: var(--control-h);
+  min-height: var(--control-h);
 }
 
 :root[data-look="new"] .report-layout .report-tabs {
