@@ -261,3 +261,11 @@ test(
     assert.ok(report.paidAds.adCopy.headlines.includes("Boiler repair in Austin"));
   }
 );
+
+test("an AdsBot block is reported even when the robots file came back without its address", () => {
+  const body = "User-agent: AdsBot-Google\nDisallow: /\n\nUser-agent: *\nDisallow: /cart\n";
+  const withUrl = adsBotAccess({ ok: true, body, url: "https://a.example/robots.txt" }, ["https://a.example/x"]);
+  const withoutUrl = adsBotAccess({ ok: true, body }, ["https://a.example/x"]);
+  assert.equal(withUrl.blocked.length, 1);
+  assert.deepEqual(withoutUrl.blocked, withUrl.blocked);
+});
