@@ -86,7 +86,7 @@ test("the proof page shows first, latest and lowest scores with dates in both lo
   const history = await ownScoreHistory(env(seeded()), { now: NOW });
   for (const newLook of [false, true]) {
     const html = proofCaseHtml(ORIGIN, null, [], { newLook }, history);
-    assert.match(html, /<h2>Our own site, audited every day<\/h2>/);
+    assert.match(html, /<h2( id="own-history-title")?>Our own site, audited every day<\/h2>/);
     assert.ok(html.includes(`<dt>First recorded</dt><dd>81/100, 9 problems, ${shownDay(day(40))}</dd>`));
     assert.ok(html.includes(`<dt>Latest</dt><dd>95/100, 2 problems, ${shownDay(day(1))}</dd>`));
     assert.ok(html.includes(`<dt>Lowest</dt><dd>72/100, 14 problems, ${shownDay(day(10))}</dd>`));
@@ -102,6 +102,21 @@ test("the proof page shows first, latest and lowest scores with dates in both lo
   assert.match(markdown, new RegExp(`- Lowest: 72/100, 14 problems \\(${day(10)}\\)`));
   assert.match(markdown, new RegExp(`\\| ${weekStart(day(1))} \\| 95 \\| 2 \\|`));
   assert.match(markdown, /How the audit works: https:\/\/seofixkit\.com\/methodology/);
+});
+
+test("in the new look the own-site section is named by its visible heading, and the old look keeps its label", async () => {
+  const history = await ownScoreHistory(env(seeded()), { now: NOW });
+  const fresh = proofCaseHtml(ORIGIN, null, [], { newLook: true }, history);
+  assert.match(
+    fresh,
+    /<section class="receipt own-history" aria-labelledby="own-history-title">\s*<h2 id="own-history-title">Our own site, audited every day<\/h2>/
+  );
+  assert.doesNotMatch(fresh, /aria-label="Our own site/);
+  const old = proofCaseHtml(ORIGIN, null, [], {}, history);
+  assert.match(
+    old,
+    /<section class="receipt own-history" aria-label="Our own site, audited every day">\s*<h2>Our own site, audited every day<\/h2>/
+  );
 });
 
 test("without history the proof page and its markdown carry no own-site section", () => {

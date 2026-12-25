@@ -10,6 +10,7 @@ import {
   isSameOriginInfraFailure
 } from "../page-helpers.js";
 
+/** @param {import("../types").ResourceCheck | null | undefined} check */
 export function isTransientCanonicalProbeFailure(check) {
   if (!check || check.kind !== "internal") return false;
   if (isSameOriginInfraFailure(check)) return true;
@@ -17,7 +18,7 @@ export function isTransientCanonicalProbeFailure(check) {
 }
 
 /** @description One page's canonical and trust findings: the canonical target's status and redirects, a canonical pointing off-site, hidden text or prompt links aimed at AI, and robots meta notes. They come right after the page's raw-against-rendered findings, in this order.
- * @param {any} context */
+ * @param {{ issue: import("../types").AddIssue, now?: number, page: import("../types").CrawledPage, refusedByBotWall: (check: import("../types").ResourceCheck) => boolean, rendered: import("../types").RenderedPageFacts }} context */
 export function pageSignalFindings({ issue, now, page, refusedByBotWall, rendered }) {
   const canonicalProbeFailedTransiently =
     isTransientCanonicalProbeFailure(page.canonicalCheck) ||

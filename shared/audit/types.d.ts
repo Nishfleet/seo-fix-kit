@@ -14,6 +14,69 @@ export interface HreflangTag {
 /** @description A script or stylesheet as a page lists it: an element record, or a bare address. */
 export type PageAsset = string | { src?: string; href?: string };
 
+export interface PageHeading {
+  level?: string;
+  text?: string;
+  hidden?: boolean;
+  chrome?: boolean;
+}
+
+/** @description One <img> as the rendered-page collector records it. */
+export interface PageImage {
+  src?: string;
+  alt?: string;
+  hasAlt?: boolean;
+  role?: string;
+  ariaHidden?: boolean;
+  width?: string | null;
+  height?: string | null;
+  loading?: string;
+  fetchpriority?: string;
+  displayWidth?: number;
+  top?: number;
+}
+
+/** @description A link as the page collectors record it. */
+export interface PageLink {
+  href: string;
+  text?: string;
+  rel?: string;
+  position?: string;
+  nav?: boolean;
+}
+
+/** @description How many of each head tag a page has, and which ones sit in the body. */
+export interface HeadTags {
+  canonicals?: string[];
+  title?: number;
+  description?: number;
+  robots?: number;
+  inBody?: string[];
+}
+
+/** @description One sampled accessibility check: how many elements failed and a few of them. */
+export interface AccessibilitySample {
+  count?: number;
+  examples: (string | { text?: string; ratio?: number; needed?: number })[];
+}
+
+/** @description The accessibility checks the rendered-page collector runs. */
+export interface AccessibilityReport {
+  [check: string]: AccessibilitySample | boolean | number | undefined;
+  zoomBlocked?: boolean;
+  focusOutlineRemoved?: boolean;
+  noMainLandmark?: boolean;
+}
+
+/** @description One structured-data block whose rich-result properties are missing or invalid. */
+export interface SchemaProblem {
+  type: string;
+  missing: string[];
+  invalid?: string[];
+  doc: string;
+  format?: string;
+}
+
 export interface PageView {
   canonical?: string;
   generator?: string;
@@ -29,6 +92,11 @@ export interface PageView {
   bodyText?: string;
   lang?: string;
   hreflangs?: HreflangTag[];
+  headings?: PageHeading[];
+  robots?: string;
+  source?: string;
+  headTags?: HeadTags;
+  metaRefresh?: string;
 }
 
 /** @description Page facts the snippet builders read, plus the address and site name a caller may add. */
@@ -41,8 +109,14 @@ export type TechnicalFacts = Partial<ReturnType<typeof technicalFacts>>;
 
 export interface StaticPageFacts extends PageView {
   schemaTypes?: string[];
-  internalLinks?: { href: string }[];
-  hygiene?: { technical?: TechnicalFacts };
+  internalLinks?: PageLink[];
+  links?: PageLink[];
+  hygiene?: { technical?: TechnicalFacts; emailProtection?: { links: number; hidden: number } };
+  aiManipulation?: {
+    hidden?: { where?: string; text?: string }[];
+    promptLinks?: { host?: string; prompt?: string }[];
+  };
+  botRobots?: { googlebot?: string; bingbot?: string; "googlebot-news"?: string };
 }
 
 export interface PageOverlay {
@@ -57,9 +131,14 @@ export interface RenderedPageFacts extends PageView {
   loadDurationMs?: number;
   loadSettled?: boolean;
   schemaTypes?: string[];
-  internalLinks?: { href: string }[];
-  images?: { src?: string; alt?: string }[];
-  links?: { href?: string; text?: string; rawHref?: string }[];
+  internalLinks?: PageLink[];
+  externalLinks?: PageLink[];
+  images?: PageImage[];
+  imagesMissingAlt?: PageImage[];
+  tableCount?: number;
+  googlebotRobots?: string;
+  accessibility?: AccessibilityReport;
+  links?: { href?: string; text?: string; rawHref?: string; position?: string }[];
   twitter?: { image?: string };
   appleTouchIcon?: string;
   videoEmbeds?: string[];
@@ -75,6 +154,8 @@ export interface WaterfallSummary {
 /** @description One checked link, image, script or other resource. */
 export interface ResourceCheck {
   url: string;
+  pageUrl?: string;
+  contentType?: string;
   key?: string;
   kind?: string;
   ok?: boolean;
@@ -83,6 +164,14 @@ export interface ResourceCheck {
   redirected?: boolean;
   finalUrl?: string;
   contentLength?: number;
+  guarded?: boolean;
+}
+
+/** @description A script or stylesheet the rendered page asked for that answered with an error. */
+export interface BrokenAsset {
+  url: string;
+  type?: string;
+  status?: number;
 }
 
 /** @description What checking one address returns: the fetch outcome and every redirect it followed. */
@@ -110,23 +199,31 @@ export interface PageSpeedOpportunity {
 
 /** @description A fetched file such as a sitemap, as the engine's fetcher returns it. */
 export interface FetchedText {
+  url?: string;
   ok?: boolean;
   status?: number;
   body?: string;
   contentType?: string;
+  error?: string;
 }
 
 export interface AuditPage {
   url?: string;
-  clientRedirect?: unknown;
+  clientRedirect?: { from?: string; to?: string; kind?: string };
+  redirected?: boolean;
+  unanswered?: boolean;
+  robotsBlocked?: boolean;
+  canonicalCheck?: ResourceCheck & { noindex?: boolean };
+  schemaProblems?: SchemaProblem[];
   finalUrl?: string;
   isHtml?: boolean;
   status?: number;
+  wordCount?: number;
   renderMode?: string;
   rawUnavailable?: boolean;
   transferSize?: number;
   headers?: Record<string, string>;
-  indexability?: { indexable?: boolean; reasons: { label: string }[] };
+  indexability?: { indexable?: boolean; reasons: { code: string; label: string }[] };
   linkChecks?: ResourceCheck[];
   imageChecks?: ResourceCheck[];
   responseTimeMs?: number;
@@ -136,6 +233,8 @@ export interface AuditPage {
   static?: StaticPageFacts;
   rendered?: RenderedPageFacts;
   plainWall?: string;
+  brokenAssets?: BrokenAsset[];
+  storeFacts?: { products?: { hasOffer?: boolean }[] };
   resourceWaterfall?: {
     summary?: WaterfallSummary;
     resources?: { url?: string }[];
@@ -167,6 +266,16 @@ export interface AuditFinding {
   platformLimit?: PlatformLimit | null;
   [field: string]: unknown;
 }
+
+/** @description Adds one page finding from its severity, title, why, evidence and fix, plus any extra fields. */
+export type AddIssue = (
+  severity: string,
+  title: string,
+  why: string,
+  evidence: string,
+  fix: string,
+  extra?: Record<string, unknown>
+) => void;
 
 /** @description One step of the repair plan, in priority order. */
 export interface RepairPlanItem {

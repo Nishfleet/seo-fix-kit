@@ -1,4 +1,5 @@
 import { agencyFunnel } from "../lib/agency-funnel.js";
+import { clientEmailAlerts, clientEmailDigestLines, clientEmailHealth } from "../lib/client-email-health.js";
 import { aiEngineErrorAlerts, aiEngineUnpaidAlerts } from "../lib/ai-answer-engines.js";
 import { cancelReasonCounts } from "./feedback.js";
 import { supportStats } from "./support.js";
@@ -1060,6 +1061,12 @@ async function sendUrgentOpsAlerts(env) {
     });
   }
   conditions.push(...(await googleTokenAlerts(env).catch(() => [])));
+  conditions.push(
+    ...(await clientEmailAlerts(env).catch((error) => {
+      console.error("Client email alerts failed", error);
+      return [];
+    }))
+  );
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
   conditions.push(...(await toolOutcomeAlerts(env)));
@@ -1105,6 +1112,9 @@ async function sendDailyOpsDigest(env) {
   try {
     snapshot = { ...(await buildOpsSnapshot(env)), revenue: await revenueDigest(env) };
     snapshot.speed = await speedDigestLines(env).catch(() => []);
+    snapshot.clientEmail = await clientEmailHealth(env)
+      .then(clientEmailDigestLines)
+      .catch(() => []);
     snapshot.reliability = await reliabilityDigest(env).catch((error) => {
       console.error("Reliability digest failed", error);
       return null;

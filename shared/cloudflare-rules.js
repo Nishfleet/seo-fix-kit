@@ -3,6 +3,8 @@ const PROTECTED_LINK = /\/cdn-cgi\/l\/email-protection/gi;
 const PROTECTED_SPAN = /\bdata-cfemail=["'][0-9a-f]+["']/gi;
 const PLACEHOLDER = /\[email(?:&#160;|&nbsp;|\s)+protected\]/gi;
 
+/** @param {string} source
+ * @param {RegExp} pattern */
 const count = (source, pattern) => (source.match(pattern) || []).length;
 
 export function emailProtectionFacts(html = "") {
@@ -13,29 +15,33 @@ export function emailProtectionFacts(html = "") {
   };
 }
 
+/** @param {unknown} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string[]} items */
 const listed = (items) =>
   items.length > LIST ? `${items.slice(0, LIST).join("; ")} and ${items.length - LIST} more` : items.join("; ");
 
+/** @param {unknown} [value] */
 export function isEmailProtectionUrl(value = "") {
   return /\/cdn-cgi\/l\/email-protection(?:$|[?#/])/i.test(pathOf(value));
 }
 
+/** @param {{ pages?: import("./audit/types").AuditPage[] }} [context] */
 export function emailObfuscationFindings({ pages = [] } = {}) {
   const hit = pages.filter((page) => {
     const facts = page.static?.hygiene?.emailProtection;
     return page.isHtml !== false && facts && (facts.links || facts.hidden);
   });
   if (!hit.length) return [];
-  const links = hit.reduce((sum, page) => sum + (page.static.hygiene.emailProtection.links || 0), 0);
+  const links = hit.reduce((sum, page) => sum + (page.static?.hygiene?.emailProtection?.links || 0), 0);
   return [
     {
       type: "issue",

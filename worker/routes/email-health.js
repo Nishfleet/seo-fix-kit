@@ -1,4 +1,5 @@
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
+import { clientEmailHealth } from "../lib/client-email-health.js";
 import { emailHealth, suppressRecipient, unsuppressRecipient } from "../lib/email-guard.js";
 import { jsonNoStore } from "../lib/http.js";
 import { parseJsonBody, z } from "../lib/validation.js";
@@ -11,7 +12,8 @@ const SuppressionBody = z.object({
 export async function getEmailHealth(request, env) {
   const admin = await adminAccessStatus(request, env, "email-health");
   if (!admin.ok) return adminDeniedJson(admin);
-  return jsonNoStore({ ok: true, ...(await emailHealth(env)) });
+  const [health, client] = await Promise.all([emailHealth(env), clientEmailHealth(env)]);
+  return jsonNoStore({ ok: true, ...health, client });
 }
 
 export async function changeEmailSuppression(request, env) {
