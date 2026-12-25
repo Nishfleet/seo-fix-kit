@@ -63,3 +63,38 @@ test("a locked report names each problem but holds back its page, evidence and f
   for (const hidden of ["/about/", "/team/", "No description tag", "Add one"])
     assert.ok(!json.includes(hidden), hidden);
 });
+
+test("a locked problem whose name would show a page, a link or quoted page text stays unnamed", () => {
+  const titles = [
+    "Broken link to https://agency.example/old-offer",
+    "/pricing lost its title",
+    "Redirect chain (/a → /b → /c)",
+    'Anchor text over-optimization risk: "cheap seo london"',
+    "Get added to “Best plumbers in Leeds”",
+    "Missing H1 on /team/"
+  ];
+  const summary = teaserSummary({
+    findings: titles.map((title, index) => ({ id: `f${index}`, severity: "warning", title }))
+  });
+  const shown = [...summary.problems.map((row) => row.title), ...summary.locked.map((row) => row.title)];
+  assert.deepEqual(
+    shown.filter((title) => title && title !== "Missing H1"),
+    []
+  );
+  assert.equal(summary.problems.find((row) => row.title === "Missing H1")?.pages, 1);
+});
+
+test("plain problem names, including ones with numbers and apostrophes, are still shown", () => {
+  const summary = teaserSummary({
+    findings: [
+      { id: "a", severity: "critical", title: "Page shows content but answers with HTTP 404" },
+      { id: "b", severity: "notice", title: "Your llms.txt isn't linked the way llms.txt v2 asks" },
+      { id: "c", severity: "warning", title: "HTML is over Google's 2 MB limit" }
+    ]
+  });
+  assert.deepEqual(summary.problems.map((row) => row.title).sort(), [
+    "HTML is over Google's 2 MB limit",
+    "Page shows content but answers with HTTP 404",
+    "Your llms.txt isn't linked the way llms.txt v2 asks"
+  ]);
+});

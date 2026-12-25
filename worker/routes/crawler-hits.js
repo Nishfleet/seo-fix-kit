@@ -4,6 +4,7 @@ import { siteKey } from "../../shared/chart-notes.js";
 import { saveAiSearchImport } from "./ai-search-performance.js";
 import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../../shared/crawler-beacon.js";
 import { crawlToVisitFor } from "../lib/ai-traffic.js";
+import { citedSiteUrls } from "../lib/own-ai-citations.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -14,7 +15,6 @@ const MAX_BEACON_BYTES = 64_000;
 export const CRAWLER_PATHS_PER_SITE_DAY = 2_000;
 export const OTHER_PATH = "(other)";
 const TOKEN_PREFIX = "sfk_beacon_";
-const CITED_WINDOW_DAYS = 90;
 
 const reportIdFrom = (request, suffix) => {
   const match = new URL(request.url).pathname.match(new RegExp(`^/api/reports/([^/]+)/${suffix}$`));
@@ -92,34 +92,6 @@ const onCloudflare = (report = {}) =>
     const headers = page.headers || page.static?.headers || {};
     return /cloudflare/i.test(String(headers.server || "")) || Boolean(headers["cf-ray"]);
   });
-
-async function citedSiteUrls(env, ownerEmail, host) {
-  const bare = host.replace(/^www\./, "");
-  const site = await env.WAITLIST_DB.prepare(
-    `SELECT id FROM ai_visibility_sites WHERE owner_email = ? AND target_host IN (?, ?) LIMIT 1`
-  )
-    .bind(ownerEmail, bare, `www.${bare}`)
-    .first()
-    .catch(() => null);
-  if (!site) return null;
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT citations_json FROM ai_visibility_samples WHERE site_id = ? AND cited = 1 AND created_at >= ? LIMIT 5000`
-  )
-    .bind(site.id, new Date(Date.now() - CITED_WINDOW_DAYS * 86_400_000).toISOString())
-    .all();
-  const urls = [];
-  for (const row of rows.results || []) {
-    for (const citation of parseJson(row.citations_json, [])) {
-      try {
-        const hostname = new URL(citation.url).hostname.replace(/^www\./, "");
-        if (hostname === bare || hostname.endsWith(`.${bare}`)) urls.push(citation.url);
-      } catch {
-        continue;
-      }
-    }
-  }
-  return urls;
-}
 
 async function ingestCrawlerHits(request, env) {
   const auth = request.headers.get("authorization") || "";

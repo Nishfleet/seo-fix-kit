@@ -59,9 +59,11 @@ test("a focused field with an error draws its focus ring in the error colour", a
   const token = form.getByLabel("Access token");
   await expect(token).toBeFocused();
   const bad = await errorColour(token);
-  expect(await ringColour(token), "the ring on an invalid field is red, not the green of a valid one").toBe(bad);
+  await expect
+    .poll(() => ringColour(token), { message: "the ring on an invalid field is red, not the green of a valid one" })
+    .toBe(bad);
   expect(await ringColour(token)).not.toBe(validRing);
-  expect(await token.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(bad);
+  await expect(token).toHaveCSS("border-top-color", bad);
 });
 
 test("Connect GitLab reads as pressed while its form is open", async ({ page, request }, testInfo) => {

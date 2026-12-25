@@ -183,7 +183,7 @@ test("in the new look the Share tab leads with a client link and opens each sett
   await send.getByLabel("Expires after (days)").fill("30");
   await send.getByLabel("Client name").fill("Bright Smile Family Dental");
   await send.getByRole("button", { name: "Create link" }).click();
-  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Client link created.");
   await expect(send.locator(".client-share-row")).toContainText("Bright Smile Family Dental");
   await expect(send.locator(".client-share-row")).toContainText("Expires");
 
@@ -193,7 +193,7 @@ test("in the new look the Share tab leads with a client link and opens each sett
   const branding = page.getByRole("dialog", { name: "Branding" });
   await branding.getByLabel("Agency name").fill("Northlight Digital");
   await branding.getByRole("button", { name: "Save branding" }).click();
-  await expect(branding.getByRole("status")).toContainText("Branding saved.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Branding saved.");
   await branding.getByRole("button", { name: "Close" }).click();
   await expect(share.getByRole("button", { name: /^Branding/ })).toContainText("Northlight Digital");
 });
@@ -216,7 +216,7 @@ test("in the new look a client's report link passes the contrast check and lists
     .locator(".share-nl")
     .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
   await send.getByRole("button", { name: "Create link" }).click();
-  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Client link created.");
   const href = await send.locator(".client-share-row a[href*='/r/']").first().getAttribute("href");
 
   await page.goto(href);
@@ -448,7 +448,7 @@ test("a client can listen to the report summary with the browser's own voice, an
     .locator(".share-nl")
     .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
   await send.getByRole("button", { name: "Create link" }).click();
-  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Client link created.");
   const href = await send.locator(".client-share-row a[href*='/r/']").first().getAttribute("href");
 
   await page.addInitScript(() => {
@@ -500,7 +500,7 @@ test("the Listen button stays hidden where the browser can't speak", async ({ pa
     .locator(".share-nl")
     .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
   await send.getByRole("button", { name: "Create link" }).click();
-  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Client link created.");
   const href = await send.locator(".client-share-row a[href*='/r/']").first().getAttribute("href");
   await page.addInitScript(() => {
     Object.defineProperty(window, "speechSynthesis", { value: undefined, configurable: true });

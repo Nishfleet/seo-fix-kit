@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useActionResult } from "../../lib/use-action-result.js";
 import {
   repairActionImplementationPackAvailable,
   repairActionImplementationPackUrl,
@@ -231,8 +232,7 @@ export function TeamRepairBoard({ report }) {
   );
   const [savingIssueId, setSavingIssueId] = useState("");
   const [actingIssueId, setActingIssueId] = useState("");
-  const [actionStatus, setStatus] = useState("idle");
-  const [actionMessage, setMessage] = useState("");
+  const [actionStatus, actionMessage, showResult] = useActionResult(newLook);
   const [selected, setSelected] = useState(() => new Set());
   const [selectionCleared, setSelectionCleared] = useState(0);
   const selectionList = useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -331,13 +331,12 @@ export function TeamRepairBoard({ report }) {
     setSelectionCleared((count) => count + 1);
   }
 
-  async function onBulkDone(nextMessage, tone) {
+  async function onBulkDone(nextMessage, tone, undo = null) {
     if (tone === "success") {
       clearSelection();
-      await reloadBoard(nextMessage);
+      await reloadBoard(nextMessage, undo);
     } else {
-      setStatus("error");
-      setMessage(nextMessage);
+      showResult("error", nextMessage);
     }
   }
 
@@ -347,13 +346,12 @@ export function TeamRepairBoard({ report }) {
     setIssues((current) => current.map((issue) => (issue.issueId === issueId ? { ...issue, ...nextPatch } : issue)));
   }
 
-  async function reloadBoard(nextMessage = "Repair board updated.") {
+  async function reloadBoard(nextMessage = "Repair board updated.", undo = null) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: boardKey, exact: true }),
       queryClient.invalidateQueries({ queryKey: queryKeys.repairQueue(report.id), exact: true })
     ]);
-    setStatus("success");
-    setMessage(nextMessage);
+    showResult("success", nextMessage, { undo });
   }
 
   async function onMemberCreate(event) {
@@ -364,8 +362,7 @@ export function TeamRepairBoard({ report }) {
       emailRef.current?.focus();
       return;
     }
-    setStatus("loading");
-    setMessage("Adding teammate…");
+    showResult("loading", "Adding teammate…");
     try {
       const { all, hosts, ...member } = draftMember;
       await createTeamMember({ ...member, hosts: hostsPayload({ all, hosts }) });
@@ -373,8 +370,7 @@ export function TeamRepairBoard({ report }) {
       await reloadBoard(newLook ? "Invite sent." : "Teammate added.");
       closeInvite();
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The teammate wasn’t added. Check the email and try again.");
+      showResult("error", error.message || "The teammate wasn’t added. Check the email and try again.");
     }
   }
 
@@ -385,34 +381,29 @@ export function TeamRepairBoard({ report }) {
   async function onMemberUpdate(event) {
     event.preventDefault();
     if (!editing) return;
-    setStatus("loading");
-    setMessage("Saving teammate…");
+    showResult("loading", "Saving teammate…");
     try {
       await updateTeamMember(editing.id, { role: editing.role, hosts: hostsPayload(editing) });
       setEditing(null);
       await reloadBoard("Teammate updated.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The teammate wasn’t updated. Try again.");
+      showResult("error", error.message || "The teammate wasn’t updated. Try again.");
     }
   }
 
   async function onMemberRevoke(id) {
-    setStatus("loading");
-    setMessage("Removing teammate…");
+    showResult("loading", "Removing teammate…");
     try {
       await revokeTeamMember(id);
       await reloadBoard("Teammate removed.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The teammate wasn’t removed. Try again.");
+      showResult("error", error.message || "The teammate wasn’t removed. Try again.");
     }
   }
 
   async function onIssueSave(issue) {
     setSavingIssueId(issue.issueId);
-    setStatus("loading");
-    setMessage("Saving…");
+    showResult("loading", "Saving…");
     try {
       const queueItem = { issueId: issue.issueId, actionMode: issue.actionMode };
       if (manualRepairQueueStatus(issue.status)) {
@@ -439,8 +430,7 @@ export function TeamRepairBoard({ report }) {
       await Promise.all(writes);
       await reloadBoard("Saved.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "That fix didn’t save. Try again.");
+      showResult("error", error.message || "That fix didn’t save. Try again.");
     } finally {
       setSavingIssueId("");
     }
@@ -458,8 +448,7 @@ export function TeamRepairBoard({ report }) {
 
   async function onActionDraft(issue) {
     setActingIssueId(issue.issueId);
-    setStatus("loading");
-    setMessage("Drafting a change…");
+    showResult("loading", "Drafting a change…");
     try {
       const payload = await createRepairAction(report.id, {
         issueId: issue.issueId,
@@ -468,11 +457,9 @@ export function TeamRepairBoard({ report }) {
         proposedChange: issue.proposedChange || ""
       });
       await applyActionResult(payload, "Draft saved.");
-      setStatus("success");
-      setMessage("Draft saved for review.");
+      showResult("success", "Draft saved for review.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The draft wasn’t created. Try again.");
+      showResult("error", error.message || "The draft wasn’t created. Try again.");
     } finally {
       setActingIssueId("");
     }
@@ -481,16 +468,13 @@ export function TeamRepairBoard({ report }) {
   async function onActionUpdate(issue, patch, { pendingMessage, successMessage }) {
     if (!issue.latestAction?.id) return;
     setActingIssueId(issue.issueId);
-    setStatus("loading");
-    setMessage(pendingMessage);
+    showResult("loading", pendingMessage);
     try {
       const payload = await updateRepairAction(report.id, issue.latestAction.id, patch);
       await applyActionResult(payload, "Draft updated.");
-      setStatus("success");
-      setMessage(successMessage);
+      showResult("success", successMessage);
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The draft wasn’t updated. Try again.");
+      showResult("error", error.message || "The draft wasn’t updated. Try again.");
     } finally {
       setActingIssueId("");
     }
@@ -499,8 +483,7 @@ export function TeamRepairBoard({ report }) {
   async function onActionRerun(issue, rerunState) {
     const rerunReportId = issue.lastRerunReportId || issue.rerunReportId || "";
     if (!rerunReportId) {
-      setStatus("error");
-      setMessage("Paste the rerun report ID first.");
+      showResult("error", "Paste the rerun report ID first.");
       return;
     }
     await onActionUpdate(

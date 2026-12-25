@@ -35,6 +35,16 @@ export function useRepairBoard(reportId) {
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient
  * @param {string} reportId
+ * @returns {Promise<unknown>} starts the Repair board's requests alongside the report's first render, so the board
+ *   isn't left loading until that render has finished; a board already in the cache is kept */
+export function warmRepairBoard(queryClient, reportId) {
+  return queryClient
+    .ensureQueryData({ queryKey: queryKeys.repairBoard(reportId), queryFn: () => fetchRepairBoard(reportId) })
+    .catch(() => {});
+}
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient
+ * @param {string} reportId
  * @returns {Promise<unknown>} settles once every view of the report's repair work has been fetched again */
 export function refreshRepairWork(queryClient, reportId) {
   return Promise.all(

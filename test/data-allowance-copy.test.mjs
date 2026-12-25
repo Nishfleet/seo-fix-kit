@@ -64,12 +64,18 @@ test("allowance copy says what it covers and no longer claims everything else ke
     "src/components/DataAllowanceMeter.jsx",
     "src/pages/billing/BillingExtras.jsx",
     "worker/lib/plan-pricing.js",
-    "worker/routes/pages.js"
+    "worker/routes/pages/pricing.js"
   ]) {
     const source = fs.readFileSync(file, "utf8");
     assert.doesNotMatch(source, /Everything else (?:in your reports )?keeps working/, file);
     assert.doesNotMatch(source, /AI Overviews and the Maps grid(?: pause|\.)/, file);
     assert.match(source, /AI answers|ALLOWANCE_COVERS/, `${file} names AI answers`);
+  }
+  const pageFiles = fs.readdirSync("worker/routes/pages").map((name) => `worker/routes/pages/${name}`);
+  for (const file of ["worker/routes/pages.js", ...pageFiles]) {
+    const source = fs.readFileSync(file, "utf8");
+    assert.doesNotMatch(source, /Everything else (?:in your reports )?keeps working/, file);
+    assert.doesNotMatch(source, /AI Overviews and the Maps grid(?: pause|\.)/, file);
   }
   for (const file of [
     "src/pages/beta/AiVisibilityPage.jsx",

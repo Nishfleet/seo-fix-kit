@@ -28,6 +28,7 @@ import { shownNextStepOn } from "../../../shared/proposal-shown-day.js";
 import { useRestoreFocus } from "../../lib/use-restore-focus.js";
 
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { SENDER_DOMAINS_ENABLED } from "../../../shared/feature-switches.js";
 
 /** @description A trend needs three checks: two only draw a straight line between them (the rule Sites follows). */
 const TREND_CHECKS = 3;
@@ -298,7 +299,7 @@ function PageMenu({ data, archivedCount, onArchived, onSettings }) {
           }}
           type="button"
         >
-          Client emails and sending domain
+          {SENDER_DOMAINS_ENABLED ? "Client emails and sending domain" : "Client emails and intake form"}
         </button>
         {archivedCount > 0 && (
           <button
@@ -918,7 +919,7 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
         )}
         <Section label="More" value={client.archived ? "Restore client" : "Intake link, archive"}>
           <div className="agency-actions">
-            {!client.archived && <IntakeLink host={client.host} url={client.intakeUrl} />}
+            {!client.archived && <IntakeLink host={client.host} manage url={client.intakeUrl} />}
             <button
               className="text-button"
               disabled={update.isPending}
@@ -1977,30 +1978,70 @@ function AccessChecklist({ host, items }) {
   );
 }
 
-function IntakeLink({ host = "", url = "", variant = "" }) {
+function IntakeLink({ host = "", url = "", variant = "", manage = false }) {
   const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.clients });
   const create = useMutation({
-    mutationFn: () => send("POST", "/api/agency/intake-links", { host }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.clients })
+    mutationFn: (/** @type {boolean} */ rotate) =>
+      send("POST", "/api/agency/intake-links", { host, ...(rotate ? { rotate } : {}) }),
+    onSuccess: refresh
   });
-  const link = url || create.data?.url;
+  const revoke = useMutation({
+    mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/intake-links/${enc(id)}`),
+    onSuccess: () => {
+      create.reset();
+      return refresh();
+    }
+  });
+  const link = revoke.isSuccess && !create.data ? "" : create.data?.url || url;
+  const linkId = link.split("/intake/")[1] || "";
   const className = variant === "menu" ? "agency-menu-item" : host ? "text-button" : "app-button-secondary";
   const noun = host ? "intake form link" : "new client form link";
+  const busy = create.isPending || revoke.isPending;
   const sending = useRef(false);
-  const start = () => {
+  const start = (rotate = false) => {
     if (sending.current) return;
     sending.current = true;
-    create.mutate(undefined, {
+    revoke.reset();
+    create.mutate(rotate, {
       onSettled: () => {
         sending.current = false;
       }
     });
   };
-  if (link) return <CopyButton className={className} label={`Copy ${noun}`} value={link} />;
+  const error = create.error || revoke.error;
+  if (!link) {
+    return (
+      <>
+        <button className={className} disabled={busy} onClick={() => start(false)} type="button">
+          {create.isPending ? "Creating…" : `Get ${noun}`}
+        </button>
+        {revoke.isSuccess && (
+          <StatusMessage>Link turned off. Anyone who has it now sees that it is gone.</StatusMessage>
+        )}
+        {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      </>
+    );
+  }
+  if (!manage) return <CopyButton className={className} label={`Copy ${noun}`} value={link} />;
   return (
-    <button className={className} disabled={create.isPending} onClick={start} type="button">
-      {create.isPending ? "Creating…" : `Get ${noun}`}
-    </button>
+    <>
+      <CopyButton className={className} label={`Copy ${noun}`} value={link} />
+      <ConfirmButton
+        confirmLabel="Turn off the old link and make a new one"
+        disabled={busy}
+        label={create.isPending ? "Making a new link…" : "New link"}
+        onConfirm={() => start(true)}
+      />
+      <ConfirmButton
+        confirmLabel="Turn this link off"
+        disabled={busy || !linkId}
+        label={revoke.isPending ? "Turning off…" : "Turn off link"}
+        onConfirm={() => revoke.mutate(linkId)}
+      />
+      {create.data?.rotated && <StatusMessage>New link made. The old one no longer takes answers.</StatusMessage>}
+      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+    </>
   );
 }
 
@@ -2080,6 +2121,7 @@ function IntakeAnswers({ submission }) {
 function SettingsTab() {
   const queryClient = useQueryClient();
   const sender = useQuery({ queryKey: KEYS.sender, queryFn: () => get("/api/agency/sender") });
+  const clients = useQuery({ queryKey: KEYS.clients, queryFn: () => get("/api/agency/clients") });
   const [form, setForm] = useState(/** @type {Record<string, string> | null} */ (null));
   const save = useMutation({
     mutationFn: () => send("PUT", "/api/agency/sender", form),
@@ -2107,6 +2149,21 @@ function SettingsTab() {
   const dnsError = !current.verified && (verify.data?.error || current.lastError);
   return (
     <>
+      {clients.data?.unlocked && (
+        <section className="app-card" aria-labelledby="agency-intake-link">
+          <div className="app-card-head">
+            <div>
+              <h2 id="agency-intake-link">New client form</h2>
+              <p className="app-card-subtle">
+                If the link was shared too widely or brings in junk answers, turn it off or make a new one.
+              </p>
+            </div>
+          </div>
+          <div className="agency-actions">
+            <IntakeLink manage url={clients.data.intakeUrl} />
+          </div>
+        </section>
+      )}
       <section className="app-card" aria-labelledby="agency-sender">
         <div className="app-card-head">
           <div>
@@ -2130,15 +2187,17 @@ function SettingsTab() {
               <label htmlFor="sender-reply">Replies go to</label>
               <input id="sender-reply" placeholder="you@youragency.com" type="email" {...field("replyTo")} />
             </div>
-            <div>
-              <label htmlFor="sender-address">Send from your domain (optional)</label>
-              <input
-                id="sender-address"
-                placeholder="reports@youragency.com"
-                type="email"
-                {...field("senderAddress")}
-              />
-            </div>
+            {SENDER_DOMAINS_ENABLED && (
+              <div>
+                <label htmlFor="sender-address">Send from your domain (optional)</label>
+                <input
+                  id="sender-address"
+                  placeholder="reports@youragency.com"
+                  type="email"
+                  {...field("senderAddress")}
+                />
+              </div>
+            )}
           </div>
           <div className="agency-actions">
             <button className="app-button" disabled={save.isPending || !form} type="submit">
@@ -2159,8 +2218,14 @@ function SettingsTab() {
             </div>
           )}
         </dl>
+        {!SENDER_DOMAINS_ENABLED && !current.active && (
+          <p className="app-card-subtle">
+            Want client emails to come from your own domain? Email{" "}
+            <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> and we will tell you when it is ready.
+          </p>
+        )}
       </section>
-      {current.senderAddress && (
+      {SENDER_DOMAINS_ENABLED && current.senderAddress && (
         <section className="app-card" aria-labelledby="agency-sender-domain">
           <div className="app-card-head">
             <h2 id="agency-sender-domain">Your sending domain</h2>

@@ -39,8 +39,8 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
   with competitors on links and Google results. Every tool carries MCP annotations, and most only read. Tools that
   change something act only for the signed-in account: they start audits and lookups, save notes, settings and
   tracked keywords, submit sitemaps to Google or Bing, and post or send for the owner through accounts they connected
-  (review replies, Business Profile posts, review requests, paused ads, post stack drafts, client reports). The 13
-  marked destructive change a live site, ad account or Business Profile, or remove data: `apply_cms_fixes`, `rollback_cms_fix`, `set_redirect`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_share` and `revoke_proposal`. Free accounts get
+  (review replies, Business Profile posts, review requests, paused ads, post stack drafts, client reports). The 14
+  marked destructive change a live site, ad account or Business Profile, or remove data: `apply_cms_fixes`, `rollback_cms_fix`, `set_redirect`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_intake_link`, `revoke_share` and `revoke_proposal`. Free accounts get
   previews; full results need a Fix Pack, Pro or Agency Workspace.
 - Category: Marketing / SEO / Developer tools.
 - Logo: `https://seofixkit.com/brand/app-icon-512.png` (512 px PNG) and `https://seofixkit.com/brand/mark.svg`.
@@ -141,7 +141,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
   under "Google user data" in `/privacy`.
 - Writes: these tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
   - Destructive (`destructiveHint: true`), changing a live site, ad account or Business Profile, or removing data:
-    `apply_cms_fixes`, `rollback_cms_fix`, `set_redirect`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_share` and `revoke_proposal`.
+    `apply_cms_fixes`, `rollback_cms_fix`, `set_redirect`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_intake_link`, `revoke_share` and `revoke_proposal`.
   - Post, publish, send or submit outside SEO Fix Kit, through accounts the owner connected: `post_review_reply`,
     `schedule_gbp_post`, `send_review_requests`, `publish_ad_draft`, `publish_post`, `gsc_submit_sitemap`,
     `bing_submit_urls`, `bing_submit_sitemap`, `publish_client_summary`, `send_client_report` and
