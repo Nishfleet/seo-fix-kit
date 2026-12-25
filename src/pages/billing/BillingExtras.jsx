@@ -8,10 +8,9 @@ import { DataAllowanceBar, dollars } from "../../components/DataAllowanceMeter.j
 import { SettingsHint } from "./SettingsHint.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
 import { newLookOn } from "../../lib/new-look.js";
+import { billingExtrasQuery } from "../../lib/billing-extras-query.js";
 
-const extrasKey = ["billing-extras"];
-
-const fetchExtras = () => apiFetch("/api/billing/extras", { fallbackError: "Usage didn’t load." });
+const extrasKey = billingExtrasQuery.queryKey;
 
 async function openAddonCheckout(addon) {
   const payload = await apiFetch("/api/billing/addon-checkout", {
@@ -144,7 +143,7 @@ function NonprofitCard({ status }) {
 }
 
 export default function BillingExtras({ checkoutReturn = "" }) {
-  const query = useQuery({ queryKey: extrasKey, queryFn: fetchExtras, retry: false });
+  const query = useQuery(billingExtrasQuery);
   const extras = query.data;
   if (query.isError) return <PanelLoadError className="app-card" query={query} title="Paid data and add-ons" />;
   if (!extras) return null;

@@ -23,6 +23,7 @@ import {
   issueRows,
   visibleIssueList
 } from "../../../shared/issue-list.js";
+import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { findingAnchor, formatCount, hostKey, safeHostnameLabel } from "../../lib/format.js";
@@ -1443,7 +1444,7 @@ export function ReportView({
 
             <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share", newLook)}>
               {newLook ? (
-                <Suspense fallback={null}>
+                <Suspense fallback={<ShareViewShape label="Loading sharing options" />}>
                   <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
                 </Suspense>
               ) : (
