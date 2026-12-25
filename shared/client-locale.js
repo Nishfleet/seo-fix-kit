@@ -7,19 +7,30 @@ import { COMMENT_EN } from "./comments.js";
 export const CLIENT_LANGUAGES = UI_LANGUAGES;
 export const SEND_HOUR = 8;
 
+/** @typedef {Record<string, unknown>} ClientVars */
+/** @typedef {Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }} PluralForms */
+/** @typedef {string | ((vars: ClientVars) => string)} ClientString */
+/** @typedef {Record<string, ClientString>} ClientTable */
+
+/** @param {unknown} count @param {string} word */
 const plural = (count, word) => `${count} ${word}${Number(count) === 1 ? "" : "s"}`;
+/** @param {string} template @param {ClientVars} vars */
 const fill = (template, vars) => template.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ""));
+/** @param {string} lang @param {unknown} count @param {PluralForms} forms */
 const pluralForm = (lang, count, forms) =>
   forms[new Intl.PluralRules(lang).select(Number(String(count).replace(/,/g, "")))] ?? forms.other;
+/** @param {string} lang @param {string} template @param {Record<string, PluralForms>} forms @returns {(vars: ClientVars) => string} */
 const countLine = (lang, template, forms) => (vars) =>
   fill(
     template.replace(/\{(\w+)\}/g, (match, key) => (forms[key] ? pluralForm(lang, vars[key], forms[key]) : match)),
     vars
   );
+/** @param {string} lang @param {string} name @param {PluralForms} forms */
 const counted = (lang, name, forms) => countLine(lang, `{${name}}`, { [name]: forms });
 
 const EN = {
   aiTrafficEyebrow: "AI traffic",
+  /** @param {ClientVars} vars */
   aiTrafficTitle: ({ count }) => `${count} ${count === "1" ? "visit" : "visits"} from AI assistants`,
   aiTrafficTitleNoVisits: "How AI engines reach the site",
   aiSessions: "AI assistant sessions",
@@ -35,6 +46,7 @@ const EN = {
   aiColRatio: "Crawls per visit",
   aiCrawlsTitle: "AI crawler visits, last {days} days",
   aiCrawlerSource: "AI crawler beacon",
+  /** @param {ClientVars} vars */
   aiTrafficLine: ({ sessions, events }) =>
     `AI assistants sent ${sessions} ${sessions === "1" ? "visit" : "visits"}, with ${events} key ${events === "1" ? "event" : "events"}.`,
   reportEyebrow: "Client SEO audit report",
@@ -57,8 +69,10 @@ const EN = {
   executiveSummary: "Executive summary",
   problemsToFix: "Problems to fix",
   noProblems: "No priority problems found",
+  /** @param {ClientVars} vars */
   summaryClean: ({ pages }) =>
     `The audit reviewed ${plural(pages, "page")} and found no priority technical SEO problems. Run it again after big changes to content, templates or platform.`,
+  /** @param {ClientVars} vars */
   summaryIssues: ({ pages, critical, warnings }) =>
     `The audit reviewed ${plural(pages, "page")} and found ${plural(critical, "critical issue")} plus ${plural(warnings, "warning")}. The fix list below puts the biggest problems first.`,
   print: "Print or save PDF",
@@ -148,6 +162,7 @@ const EN = {
   loginPreheader: "Your sign-in link works for {minutes} minutes.",
   loginCta: "Sign in to your SEO reports",
   loginNote: "The link works for {minutes} minutes. If you didn't ask for it, ignore this email.",
+  /** @param {{ delta?: number }} vars */
   scoreChange: ({ delta }) => (delta ? ` (${delta > 0 ? "up" : "down"} ${Math.abs(delta)})` : ""),
   reportSubject: "{host} SEO report: score {score}{change}",
   reportHeading: "Your SEO report for {host}",
@@ -156,9 +171,12 @@ const EN = {
     "The latest check of {host} got an error page instead of the site, so it wasn’t scored and no problems were marked fixed or new.",
   unreachableNext: "Next step: {step}",
   notScored: "Not scored",
+  /** @param {ClientVars} vars */
   greeting: ({ name }) => `Hi${name ? ` ${name}` : ""},`,
   reportLine: "Here is this week's SEO report for {host}. The site scores {score} out of 100{change}.",
+  /** @param {ClientVars} vars */
   fixedLine: ({ count }) => `${plural(count, "problem")} fixed since the last report.`,
+  /** @param {ClientVars} vars */
   openLine: ({ count }) => `${plural(count, "problem")} still open, in priority order in the report.`,
   aiLine:
     "AI answers: you’re named in {mention}% and your site is linked in {citation}%. Of all mentions of you and your competitors, {share}% are you.",
@@ -190,7 +208,9 @@ const EN = {
 };
 
 const NEUTRAL = {
+  /** @param {{ delta?: number }} vars */
   scoreChange: ({ delta }) => (delta ? ` (${delta > 0 ? "+" : "−"}${Math.abs(delta)})` : ""),
+  /** @param {ClientVars} vars */
   greeting: ({ name, hello }) => `${hello}${name ? ` ${name}` : ""},`
 };
 
@@ -2787,10 +2807,15 @@ const STRINGS = {
 };
 
 const LOOK_EN = {
+  /** @param {ClientVars} vars */
   countCritical: ({ count }) => `${Number(count).toLocaleString("en")} critical`,
+  /** @param {ClientVars} vars */
   countWarnings: ({ count }) => `${Number(count).toLocaleString("en")} ${count === 1 ? "warning" : "warnings"}`,
+  /** @param {ClientVars} vars */
   countNotices: ({ count }) => `${Number(count).toLocaleString("en")} ${count === 1 ? "notice" : "notices"}`,
+  /** @param {ClientVars} vars */
   pagesCheckedLine: ({ pages }) => `${Number(pages).toLocaleString("en")} ${pages === 1 ? "page" : "pages"} checked`,
+  /** @param {ClientVars} vars */
   pagesCheckedOf: ({ pages, max }) =>
     `${Number(pages).toLocaleString("en")} ${pages === 1 ? "page" : "pages"} checked, of up to ${Number(max).toLocaleString("en")} allowed for this audit`,
   sinceDate: "{change} since {date}",
@@ -3337,8 +3362,10 @@ const LOOK_ROWS = {
 const CLIENT_PAGE_EN = {
   bandsTitle: "Pages by section",
   bandOther: "Other pages",
+  /** @param {ClientVars} vars */
   bandLosing: ({ losing, pages }) =>
     `${Number(losing).toLocaleString("en")} of ${Number(pages).toLocaleString("en")} ${pages === 1 ? "page" : "pages"} losing points`,
+  /** @param {ClientVars} vars */
   bandPages: ({ pages }) => `${Number(pages).toLocaleString("en")} ${pages === 1 ? "page" : "pages"}`,
   keyWarning: "Warning",
   keyNotices: "Notices only",
@@ -3350,6 +3377,7 @@ const CLIENT_PAGE_EN = {
   latestScore: "Latest score",
   colDate: "Date",
   colReport: "Report",
+  /** @param {ClientVars} vars */
   olderAudits: ({ count }) =>
     `Progress includes ${Number(count).toLocaleString("en")} older ${count === 1 ? "audit whose report has" : "audits whose reports have"} expired.`,
   acc_title: "The page has its own title that names its topic and isn't cut off in search results.",
@@ -4115,6 +4143,7 @@ const CLIENT_PAGE_ROWS = {
   ]
 };
 
+/** @param {string} lang @param {ClientVars} vars */
 const localNumbers = (lang, vars) =>
   Object.fromEntries(
     Object.entries(vars).map(([key, value]) => [
@@ -4122,11 +4151,16 @@ const localNumbers = (lang, vars) =>
       typeof value === "number" ? value.toLocaleString(lang, { numberingSystem: "latn" }) : value
     ])
   );
+/** @description A score row doubles as the forms table of its summary lines: their templates only name the row's plural-form keys (pages, critical, warnings), never its summaryClean or summaryIssues text, so a named key always holds plural forms.
+ * @param {string} lang @param {string} template @param {Record<string, PluralForms | string | undefined>} forms @returns {(vars: ClientVars) => string} */
 const localLine = (lang, template, forms) => (vars) =>
   fill(
-    template.replace(/\{(\w+)\}/g, (match, key) => (forms[key] ? pluralForm(lang, vars[key], forms[key]) : match)),
+    template.replace(/\{(\w+)\}/g, (match, key) =>
+      forms[key] ? pluralForm(lang, vars[key], /** @type {PluralForms} */ (forms[key])) : match
+    ),
     localNumbers(lang, vars)
   );
+/** @typedef {{ countCritical: PluralForms, countWarnings: PluralForms, countNotices: PluralForms, pagesCheckedLine: PluralForms, pagesCheckedOf: PluralForms, pages?: PluralForms, critical?: PluralForms, warnings?: PluralForms, summaryClean: string, summaryIssues: string }} ScoreRow */
 const SCORE_VARS = {
   countCritical: "count",
   countWarnings: "count",
@@ -4134,14 +4168,19 @@ const SCORE_VARS = {
   pagesCheckedLine: "pages",
   pagesCheckedOf: "pages"
 };
+/** @param {string} lang @param {ScoreRow} row */
 const scoreLines = (lang, row) => ({
   ...Object.fromEntries(
-    Object.entries(SCORE_VARS).map(([key, name]) => [key, localLine(lang, `{${name}}`, { [name]: row[key] })])
+    Object.entries(SCORE_VARS).map(([key, name]) => [
+      key,
+      localLine(lang, `{${name}}`, { [name]: row[/** @type {keyof typeof SCORE_VARS} */ (key)] })
+    ])
   ),
   summaryClean: localLine(lang, row.summaryClean, row),
   summaryIssues: localLine(lang, row.summaryIssues, row)
 });
 
+/** @type {Record<string, ScoreRow>} */
 const SCORE_ROWS = {
   es: {
     countCritical: { one: "{count} crítico", other: "{count} críticos" },
@@ -4375,23 +4414,33 @@ const SCORE_ROWS = {
   }
 };
 
+/** @type {Record<string, string>} */
 const COLON = { fr: " : ", ja: "：", zh: "：" };
 
+/** @description Every language's table by its code, as the lookups below index it. */
+const TABLES = /** @type {Record<string, ClientTable>} */ (STRINGS);
+/** @description The English table, with the page, look, comment and client page strings merged in below. */
+const EN_TABLE = /** @type {ClientTable} */ (EN);
+/** @description The language-neutral overrides a translated table falls back to before English. */
+const NEUTRAL_TABLE = /** @type {ClientTable} */ (NEUTRAL);
+
 Object.assign(EN, PAGE_EN, LOOK_EN, COMMENT_EN, CLIENT_PAGE_EN);
-for (const [code, table] of Object.entries(PAGE_STRINGS)) Object.assign(STRINGS[code], table);
+for (const [code, table] of Object.entries(PAGE_STRINGS)) Object.assign(TABLES[code], table);
 for (const [code, row] of Object.entries(CLIENT_PAGE_ROWS))
-  Object.assign(STRINGS[code], Object.fromEntries(CLIENT_PAGE_KEYS.map((key, index) => [key, row[index]])));
+  Object.assign(TABLES[code], Object.fromEntries(CLIENT_PAGE_KEYS.map((key, index) => [key, row[index]])));
 for (const [code, row] of Object.entries(LOOK_ROWS))
   Object.assign(
-    STRINGS[code],
+    TABLES[code],
     Object.fromEntries(LOOK_KEYS.map((key, index) => [key, row[index]])),
     scoreLines(code, SCORE_ROWS[code])
   );
 
+/** @param {unknown} code */
 export function clientColon(code) {
   return COLON[clientLanguage(code)] || ": ";
 }
 
+/** @param {...unknown} codes */
 export function clientLanguage(...codes) {
   for (const code of codes) {
     const value = String(code || "").toLowerCase();
@@ -4400,6 +4449,7 @@ export function clientLanguage(...codes) {
   return "en";
 }
 
+/** @param {unknown} header */
 export function requestLanguage(header) {
   const codes = String(header || "")
     .split(",")
@@ -4408,23 +4458,32 @@ export function requestLanguage(header) {
   return clientLanguage(...codes);
 }
 
+/** @param {unknown} code */
 export function hasClientStrings(code) {
   return code === "en" || Object.hasOwn(STRINGS, String(code || ""));
 }
 
+/** @param {unknown} code */
 export function clientDirection(code) {
   return languageDirection(String(code || "").split("-")[0]);
 }
 
+/** @param {unknown} code */
 export function htmlLangAttributes(code) {
   const lang = clientLanguage(code);
   return `lang="${lang}"${clientDirection(lang) === "rtl" ? ' dir="rtl"' : ""}`;
 }
 
+/** @param {unknown} code @param {string} key @param {ClientVars} [vars] @returns {string} */
 export function clientText(code, key, vars = {}) {
   const language = clientLanguage(code);
-  const table = STRINGS[language] || {};
-  const value = Object.hasOwn(table, key) ? table[key] : language === "en" ? EN[key] : (NEUTRAL[key] ?? EN[key]);
+  /** @type {ClientTable} */
+  const table = TABLES[language] || {};
+  const value = Object.hasOwn(table, key)
+    ? table[key]
+    : language === "en"
+      ? EN_TABLE[key]
+      : (NEUTRAL_TABLE[key] ?? EN_TABLE[key]);
   if (value === undefined) return key;
   const context = { hello: table.hello || "Hi", ...vars };
   return typeof value === "function" ? value(context) : fill(value, context);
@@ -4434,14 +4493,19 @@ export function clientText(code, key, vars = {}) {
 export const clientLayoutText = (t) => (/** @type {string} */ text) =>
   text === emailPasteLinkLine() ? t("pasteLink") : text;
 
+/** @typedef {((key: string, vars?: ClientVars) => string) & { language: string, dir: string }} ClientTranslator */
+
+/** @param {unknown} code @returns {ClientTranslator} */
 export function clientTranslator(code) {
   const language = clientLanguage(code);
+  /** @param {string} key @param {ClientVars} [vars] */
   const t = (key, vars) => clientText(language, key, vars);
   t.language = language;
   t.dir = clientDirection(language);
   return t;
 }
 
+/** @param {unknown} value */
 export function isTimeZone(value) {
   const zone = String(value || "");
   if (!zone || zone.length > 64) return false;
@@ -4453,10 +4517,12 @@ export function isTimeZone(value) {
   }
 }
 
+/** @param {unknown} value */
 export function cleanTimeZone(value) {
   return isTimeZone(value) ? String(value) : "";
 }
 
+/** @param {unknown} value */
 export function cleanLocale(value) {
   const tag = String(value || "").trim();
   if (!tag || tag.length > 35) return "";
@@ -4467,10 +4533,12 @@ export function cleanLocale(value) {
   }
 }
 
+/** @param {string | number | Date | null | undefined} value @param {{ locale?: unknown, timeZone?: unknown, time?: boolean }} [options] */
 export function formatClientDate(value, { locale = "en", timeZone = "UTC", time = true } = {}) {
   if (!value) return "";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
+  /** @type {Intl.DateTimeFormatOptions & { timeZone: string }} */
   const options = {
     dateStyle: "medium",
     ...(time ? { timeStyle: "short" } : {}),
@@ -4485,6 +4553,7 @@ export function formatClientDate(value, { locale = "en", timeZone = "UTC", time 
   }
 }
 
+/** @param {Date} date @param {string} locale @param {string} timeZone */
 function zoneLabel(date, locale, timeZone) {
   const part = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" })
     .formatToParts(date)
@@ -4492,6 +4561,7 @@ function zoneLabel(date, locale, timeZone) {
   return part?.value || timeZone;
 }
 
+/** @param {number} ms @param {string} timeZone */
 function zonedParts(ms, timeZone) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -4503,31 +4573,37 @@ function zonedParts(ms, timeZone) {
     minute: "2-digit",
     second: "2-digit"
   }).formatToParts(new Date(ms));
+  /** @param {Intl.DateTimeFormatPartTypes} type */
   const get = (type) => Number(parts.find((item) => item.type === type)?.value || 0);
   return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour"), minute: get("minute") };
 }
 
+/** @param {number} ms @param {string} timeZone */
 function offsetMs(ms, timeZone) {
   const local = zonedParts(ms, timeZone);
   const asUtc = Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute);
   return asUtc - Math.floor(ms / 60_000) * 60_000;
 }
 
+/** @param {number} year @param {number} month @param {number} day @param {number} hour @param {string} timeZone */
 function zonedTime(year, month, day, hour, timeZone) {
   const guess = Date.UTC(year, month - 1, day, hour);
   const first = guess - offsetMs(guess, timeZone);
   return guess - offsetMs(first, timeZone);
 }
 
+/** @param {string | number | Date} now @param {unknown} timeZone */
 export function localHour(now, timeZone) {
   const zone = cleanTimeZone(timeZone) || "UTC";
   return zonedParts(new Date(now).getTime(), zone).hour;
 }
 
+/** @param {string | number | Date} now @param {unknown} timeZone @param {number} [hour] */
 export function isLocalSendHour(now, timeZone, hour = SEND_HOUR) {
   return localHour(now, timeZone) === hour;
 }
 
+/** @param {string | number | Date} value @param {unknown} timeZone @param {number} [hour] */
 export function localSendTime(value, timeZone, hour = SEND_HOUR) {
   const zone = cleanTimeZone(timeZone) || "UTC";
   const from = new Date(value).getTime() - 12 * 3_600_000;
