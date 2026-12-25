@@ -1,6 +1,13 @@
 import { hasNoindex } from "./robots-directives.js";
 import { pageKey } from "./search-data.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {{ query: string, page: string, clicks: number, impressions: number, position: number }} QueryPageRow */
+/** @typedef {{ url?: string, indexed?: boolean, googleCanonical?: string, problems?: string[] }} GoldenInspection */
+/** @typedef {ReturnType<typeof siteCtrCurve>} CtrCurve */
+/** @typedef {ReturnType<typeof goldenPages>} GoldenPages */
+/** @typedef {{ url?: string, pageUrl?: string, queries?: { query?: string }[] }} GoldenHintPage */
+
 export const GOLDEN_MAX_POSITION = 10;
 export const GOLDEN_CURVE_POSITIONS = 20;
 export const GOLDEN_BUCKET_MIN_IMPRESSIONS = 100;
@@ -11,11 +18,16 @@ export const GOLDEN_MIN_DAYS_AFTER = 7;
 const FALLBACK_CTR = [0.28, 0.155, 0.11, 0.08, 0.06, 0.045, 0.035, 0.028, 0.023, 0.02];
 const DAY_MS = 86_400_000;
 
+/** @param {number} rank */
 const fallbackCtr = (rank) => (rank <= FALLBACK_CTR.length ? FALLBACK_CTR[rank - 1] : 0.01);
+/** @param {unknown} position */
 const rankOf = (position) => Math.min(GOLDEN_CURVE_POSITIONS, Math.max(1, Math.round(Number(position) || 0)));
+/** @param {number} value */
 const round1 = (value) => Math.round(value * 10) / 10;
+/** @param {number} value */
 const round4 = (value) => Math.round(value * 10000) / 10000;
 
+/** @param {QueryPageRow[]} [rows] */
 export function siteCtrCurve(rows = []) {
   const buckets = Array.from({ length: GOLDEN_CURVE_POSITIONS }, () => ({ clicks: 0, impressions: 0 }));
   for (const row of rows) {
@@ -39,7 +51,9 @@ export function siteCtrCurve(rows = []) {
   let ceiling = 1;
   for (let index = 0; index < GOLDEN_CURVE_POSITIONS; index += 1) {
     const fromSite = measured[index] !== null;
-    const raw = fromSite ? measured[index] : fallbackCtr(index + 1) * scale;
+    const raw = fromSite
+      ? /** @type {number} fromSite means it is not null */ (measured[index])
+      : fallbackCtr(index + 1) * scale;
     const ctr = Math.min(ceiling, raw);
     ceiling = ctr;
     points.push({
@@ -52,8 +66,10 @@ export function siteCtrCurve(rows = []) {
   return { points, measuredPositions: measured.filter((ctr) => ctr !== null).length, scale: round4(scale) };
 }
 
+/** @param {Partial<CtrCurve> | null | undefined} curve @param {number} position */
 export const curveCtr = (curve, position) => curve?.points?.[rankOf(position) - 1]?.ctr || 0;
 
+/** @param {GoldenInspection | undefined} inspection */
 function inspectionGate(inspection) {
   if (!inspection) return null;
   if (!inspection.indexed) return inspection.problems?.[0] || "Google has not indexed it";
@@ -65,9 +81,11 @@ function inspectionGate(inspection) {
 
 const notBrand = (/** @type {string} */ query) => query === null;
 
+/** @param {QueryPageRow[]} [rows] @param {{ brandMatch?: (query: string) => boolean, inspections?: GoldenInspection[], minImpressions?: number }} [options] */
 export function goldenPages(rows = [], { brandMatch = notBrand, inspections = [], minImpressions = 100 } = {}) {
   const nonBrand = rows.filter((row) => !brandMatch(row.query));
   const curve = siteCtrCurve(nonBrand);
+  /** @type {Map<string, { url: string, impressions: number, clicks: number, weighted: number, expected: number, queries: { query: string, impressions: number, clicks: number, position: number }[] }>} */
   const pages = new Map();
   for (const row of nonBrand) {
     if (!(row.position >= 1) || row.position > GOLDEN_MAX_POSITION || !(row.impressions > 0)) continue;
@@ -120,6 +138,7 @@ export function goldenPages(rows = [], { brandMatch = notBrand, inspections = []
   };
 }
 
+/** @param {AuditPage | null | undefined} page */
 function crawlGate(page) {
   if (!page) return null;
   const status = Number(page.status ?? 200);
@@ -138,8 +157,10 @@ function crawlGate(page) {
   return null;
 }
 
+/** @param {Partial<GoldenPages> | null | undefined} golden @param {(AuditPage | null | undefined)[] | null} [crawled] */
 export function gateGoldenPages(golden, crawled = []) {
   if (!golden?.pages) return golden || null;
+  /** @type {Map<string, AuditPage | null | undefined>} */
   const byKey = new Map();
   for (const page of crawled || []) {
     for (const url of [page?.url, page?.finalUrl]) {
@@ -159,7 +180,9 @@ export function gateGoldenPages(golden, crawled = []) {
   return { ...golden, pages, blocked: blocked.slice(0, GOLDEN_PAGE_LIMIT) };
 }
 
+/** @param {{ searchOpportunities?: { goldenPages?: { pages?: GoldenHintPage[] } | null } | null } | null} [report] */
 export function goldenQueryHints(report = {}) {
+  /** @type {Map<string, string[]>} */
   const hints = new Map();
   for (const page of report?.searchOpportunities?.goldenPages?.pages || []) {
     const queries = (page.queries || []).map((query) => String(query.query || "")).filter(Boolean);
@@ -169,9 +192,12 @@ export function goldenQueryHints(report = {}) {
   return hints;
 }
 
+/** @param {string | undefined} day */
 const dayNumber = (day) => Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+/** @param {number} ms */
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+/** @param {{ pageUrl?: string, clicks?: unknown, impressions?: unknown }} baseline @param {{ appliedAt?: string | null, daily?: { page?: string, day?: string, clicks?: unknown, impressions?: unknown }[], now?: number, lagDays?: number }} [options] */
 export function measureGoldenPage(baseline, { appliedAt = null, daily = [], now = Date.now(), lagDays = 3 } = {}) {
   const before = {
     clicks: Number(baseline.clicks) || 0,

@@ -389,6 +389,7 @@ export interface TextFetchResult extends FetchedText {
 
 export interface AuditPage {
   url?: string;
+  canonical?: string;
   clientRedirect?: { from?: string; to?: string; kind?: string };
   redirected?: boolean;
   unanswered?: boolean;
