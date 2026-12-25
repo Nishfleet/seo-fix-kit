@@ -3,6 +3,7 @@ import { groupNotes, NOTE_GLYPH, NOTE_KIND_LABEL } from "../../shared/chart-note
 import { upcomingGoogleUpdates } from "../../shared/google-updates.js";
 import { Link } from "../lib/router.jsx";
 import { useChartWidth } from "../lib/use-chart-width.js";
+import { useFieldErrors } from "../lib/use-field-errors.jsx";
 import "./chart-notes.css";
 
 const SHOWN = 6;
@@ -162,21 +163,33 @@ export function AddNoteForm({ onAdd, busy, error }) {
   const today = new Date().toISOString().slice(0, 10);
   const [day, setDay] = useState(today);
   const [text, setText] = useState("");
+  const id = useId();
+  const checks = useFieldErrors();
   return (
     <form
+      {...checks.formProps}
       className="chart-notes-form"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         onAdd({ day, text }).then((ok) => ok && setText(""));
-      }}
+      })}
     >
       <label>
         Date
-        <input max={today} onChange={(event) => setDay(event.target.value)} required type="date" value={day} />
+        <input
+          {...checks.fieldProps(`${id}-day`, "Date")}
+          max={today}
+          onChange={(event) => setDay(event.target.value)}
+          required
+          type="date"
+          value={day}
+        />
       </label>
+      {checks.errorFor(`${id}-day`)}
       <label>
         Note
         <input
+          {...checks.fieldProps(`${id}-text`, "Note")}
           maxLength={200}
           onChange={(event) => setText(event.target.value)}
           placeholder="Launched the new homepage"
@@ -184,6 +197,7 @@ export function AddNoteForm({ onAdd, busy, error }) {
           value={text}
         />
       </label>
+      {checks.errorFor(`${id}-text`)}
       <button className="app-button-secondary" disabled={busy} type="submit">
         {busy ? "Adding…" : "Add note"}
       </button>

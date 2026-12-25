@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 
@@ -16,6 +17,9 @@ const stamp = (value) =>
   value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "";
 
 function ConnectCallRail({ onSaved }) {
+  const checks = useFieldErrors();
+  const keyId = useId();
+  const accountId = useId();
   const [form, setForm] = useState({ apiKey: "", accountId: "", companyId: "" });
   const [choices, setChoices] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -46,10 +50,11 @@ function ConnectCallRail({ onSaved }) {
     setBusy(false);
   }
   return (
-    <form className="content-score-form" onSubmit={submit}>
+    <form {...checks.formProps} className="content-score-form" onSubmit={checks.guard(submit)}>
       <label>
         CallRail API key
         <input
+          {...checks.fieldProps(keyId, "CallRail API key")}
           autoComplete="off"
           onChange={(event) => {
             setChoices(null);
@@ -60,23 +65,28 @@ function ConnectCallRail({ onSaved }) {
           value={form.apiKey}
         />
       </label>
+      {checks.errorFor(keyId)}
       <small>In CallRail, open Settings, then API keys, and create a v3 key. We only read calls.</small>
       {choices?.accounts?.length > 1 && (
-        <label>
-          Account
-          <select
-            onChange={(event) => check({ ...form, accountId: event.target.value, companyId: "" })}
-            required
-            value={form.accountId}
-          >
-            <option value="">Pick an account</option>
-            {choices.accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name || account.id}
-              </option>
-            ))}
-          </select>
-        </label>
+        <>
+          <label>
+            Account
+            <select
+              {...checks.fieldProps(accountId, "Account")}
+              onChange={(event) => check({ ...form, accountId: event.target.value, companyId: "" })}
+              required
+              value={form.accountId}
+            >
+              <option value="">Pick an account</option>
+              {choices.accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name || account.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          {checks.errorFor(accountId)}
+        </>
       )}
       {choices?.companies?.length > 1 && (
         <label>

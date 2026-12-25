@@ -1,6 +1,6 @@
 import "./migration.css";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { redirectExport } from "../../../shared/redirect-export.js";
 import { onSite } from "../../../shared/url.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
@@ -10,6 +10,7 @@ import { shortDate } from "../../lib/look-date.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { fetchReportsPage } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const CONFIDENCE = { high: "Sure", medium: "Likely", low: "Check", none: "No match" };
 const SOURCE_LABELS = {
@@ -293,6 +294,8 @@ function Result({ result }) {
 }
 
 export default function MigrationPanel({ reportId, siteUrl }) {
+  const checks = useFieldErrors();
+  const id = useId();
   const reports = useQuery({ queryKey: ["reports-page", ""], queryFn: () => fetchReportsPage(""), retry: false });
   const choices = (reports.data?.reports || []).filter(
     (item) => item.id !== reportId && item.url && siteUrl && onSite(item.url, siteUrl)
@@ -332,10 +335,11 @@ export default function MigrationPanel({ reportId, siteUrl }) {
           its new page, and show what changed on every page before you launch.
         </p>
       </div>
-      <form className="content-score-form" onSubmit={submit}>
+      <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(submit)(event)}>
         <label>
           New or staging site
           <select
+            {...checks.fieldProps(`${id}-compare`, "New or staging site")}
             disabled={!choices.length}
             onChange={(event) => setCompareId(event.target.value)}
             required
@@ -351,6 +355,7 @@ export default function MigrationPanel({ reportId, siteUrl }) {
             ))}
           </select>
         </label>
+        {checks.errorFor(`${id}-compare`)}
         <label>
           More old addresses, one per line (optional)
           <textarea

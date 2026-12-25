@@ -5,46 +5,63 @@ import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.
 import { createTeamMember, loadTeam, revokeTeamMember } from "../../lib/requests.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { toast } from "../../lib/toast.js";
+import { useNewLook } from "../../lib/new-look.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 
 const TEAM_KEY = ["settings-team"];
 const ROLES = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
 
 function AddTeammate({ onDone }) {
+  const newLook = useNewLook();
   const [open, setOpen] = useState(false);
+  const { openerProps, region, field } = useInPlaceForm(open, setOpen);
+  const checks = useFieldErrors();
   const [draft, setDraft] = useState({ email: "", name: "", role: "editor" });
   const add = useMutation({
     mutationFn: () => createTeamMember({ ...draft, hosts: [] }),
     onSuccess: () => {
-      toast(`Added ${draft.email.trim()} as ${(ROLES[draft.role] || draft.role).toLowerCase()}`);
+      toast(
+        newLook ? "Invite sent." : `Added ${draft.email.trim()} as ${(ROLES[draft.role] || draft.role).toLowerCase()}`
+      );
       setDraft({ email: "", name: "", role: "editor" });
       setOpen(false);
       onDone();
     }
   });
+  const openForm = () => {
+    checks.clear();
+    add.reset();
+    setOpen(true);
+  };
   if (!open)
     return (
-      <button className="app-button" onClick={() => setOpen(true)} type="button">
-        Add a teammate
+      <button {...openerProps} className="app-button" onClick={openForm} type="button">
+        {newLook ? "Invite" : "Add a teammate"}
       </button>
     );
   return (
     <form
+      {...checks.formProps}
       className="settings-form"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         add.mutate();
-      }}
+      })}
+      ref={region}
     >
       <label htmlFor="settings-team-email">Email</label>
       <input
+        {...checks.fieldProps("settings-team-email", "Email")}
         autoCapitalize="none"
-        id="settings-team-email"
         inputMode="email"
         onChange={(event) => setDraft({ ...draft, email: event.target.value })}
+        ref={field}
         required
         type="email"
         value={draft.email}
       />
+      {checks.errorFor("settings-team-email")}
       <label htmlFor="settings-team-name">Name (optional)</label>
       <input
         id="settings-team-name"
@@ -68,7 +85,7 @@ function AddTeammate({ onDone }) {
       </p>
       <div className="settings-form-actions">
         <button className="app-button" disabled={add.isPending} type="submit">
-          {add.isPending ? "Adding…" : "Add teammate"}
+          {newLook ? (add.isPending ? "Sending…" : "Send invite") : add.isPending ? "Adding…" : "Add teammate"}
         </button>
         <button className="text-button" onClick={() => setOpen(false)} type="button">
           Cancel

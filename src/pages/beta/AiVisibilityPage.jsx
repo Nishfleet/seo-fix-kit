@@ -38,6 +38,7 @@ import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { InlineNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useNewLook } from "../../lib/new-look.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { shortDate as lookDate } from "../../lib/look-date.js";
 import {
   silentEngines,
@@ -255,16 +256,17 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
       onAdded();
     }
   });
+  const checks = useFieldErrors();
   const submit = (event) => {
     event.preventDefault();
     add.mutate({ url, ...(competitors.trim() ? { competitors: competitorsFromText(competitors) } : {}) });
   };
   return (
-    <form className="aiv-form" onSubmit={submit}>
+    <form {...checks.formProps} className="aiv-form" onSubmit={checks.guard(submit)}>
       <label htmlFor="aiv-url">Your site</label>
       <input
+        {...checks.fieldProps("aiv-url", "Your site")}
         autoCapitalize="none"
-        id="aiv-url"
         inputMode="url"
         onChange={(event) => setUrl(event.target.value)}
         placeholder="example.com"
@@ -272,6 +274,7 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
         spellCheck={false}
         value={url}
       />
+      {checks.errorFor("aiv-url")}
       <label htmlFor="aiv-competitors">Competitors (optional, comma separated)</label>
       <input
         autoCapitalize="none"

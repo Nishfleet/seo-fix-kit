@@ -468,7 +468,7 @@
 
 /* An email or invite code that can't be sent is named under its field, in the page's words, not the browser's bubble. */
 .signin-plain .signin-form .signin-field-error {
-  margin: 6px 0 0;
+  margin: 6px 0 12px;
 }
 
 /* Every link and text button on the page gives a finger at least 40px of height. The legal links stay inline in their
