@@ -203,12 +203,13 @@ const REFERENCE_PAGES = ["/methodology", "/seo-myths", "/agent-skills", "/ai-pro
 test("reference pages each open with one labelled picture and nothing inside it to focus", () => {
   for (const path of REFERENCE_PAGES) {
     const art = heroArtFor(path);
-    assert.equal((art.match(/<figure class="hero-art/g) || []).length, 1, path);
-    assert.match(art, /^<figure class="hero-art [^"]+" role="img" aria-label="[^"]{40,}" data-hero-art>/, path);
+    assert.equal((art.match(/class="hero-art /g) || []).length, 1, path);
+    assert.match(art, /^<div class="hero-art [^"]+" role="img" aria-label="[^"]{40,}" data-hero-art>/, path);
+    assert.doesNotMatch(art, /<figure\b/, path);
     assert.doesNotMatch(art, /<(a|button|input|select|textarea|pre)\b|tabindex=|role="status"|aria-live/, path);
   }
-  assert.match(heroArtFor("/methodology"), /<figcaption class="art-note">Example/);
-  assert.match(heroArtFor("/ai-prompts"), /<figcaption class="art-note">Example/);
+  assert.match(heroArtFor("/methodology"), /<p class="art-note">Example/);
+  assert.match(heroArtFor("/ai-prompts"), /<p class="art-note">Example/);
 });
 
 test("the audit loop's rerun map turns exactly the losing and warning pages green, and the score adds up", () => {

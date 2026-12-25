@@ -7450,7 +7450,7 @@
    action (the install line, the first prompt to copy) would drop out of the first screen, the picture waits for a
    wider screen. */
 @media (max-width: 760px) {
-  :root[data-look="new"] body[data-site-header] main > .has-art > figure.hero-art:is(.art-is-skills, .art-is-chat),
+  :root[data-look="new"] body[data-site-header] main > .has-art > .hero-art:is(.art-is-skills, .art-is-chat),
   :root[data-look="new"] body[data-site-header] main .hero-art.art-is-catalogue :is(.art-card > .art-bar, .art-legend),
   :root[data-look="new"] body[data-site-header] main .hero-art :is(.art-loop-kept, .art-loop-rerun),
   :root[data-look="new"] body[data-site-header] main .hero-art .art-swaps li:nth-child(n + 3) {
@@ -7463,7 +7463,7 @@
     padding-top: 0;
   }
 
-  :root[data-look="new"] body[data-site-header] main figure.hero-art.art-is-loop > figcaption.art-note {
+  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-loop > .art-note {
     display: block;
   }
 }
