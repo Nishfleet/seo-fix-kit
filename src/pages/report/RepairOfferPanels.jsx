@@ -131,7 +131,7 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
     queryClient.invalidateQueries({ queryKey: queryKeys.report(reportId), exact: true });
     setSprintCheckoutStatus("idle");
     setDecided((current) => ({ id: proposal.id, at: current.at + 1 }));
-    showMessage(action === "approve" ? "Repair approved." : "Repair dismissed.");
+    showMessage(action === "approve" ? "Repair approved." : newLookOn() ? "Repair ignored." : "Repair dismissed.");
   }
 
   async function startRepairSprintCheckout() {
@@ -223,7 +223,7 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
                   onClick={() => updateProposal(proposal, "dismiss")}
                   type="button"
                 >
-                  Dismiss
+                  Ignore
                 </button>
               )}
             </div>

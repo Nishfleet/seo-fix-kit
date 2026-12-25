@@ -2130,8 +2130,12 @@
   margin: 0;
 }
 
-:root[data-look="new"] .report-layout .repair-filters .table-export-summary {
-  min-height: 42px;
+/* Export sits in the filter row at the height of its selects: the 32 px button height on desktop, and the 40 px field
+   height phones give inputs and selects. */
+@media (max-width: 860px) {
+  :root[data-look="new"] .report-layout .repair-filters .table-export-summary {
+    min-height: 40px;
+  }
 }
 
 :root[data-look="new"] .report-layout .table-export-menu .report-menu > summary.table-export-summary {
@@ -2599,7 +2603,7 @@
   }
 }
 
-/* Approve and Dismiss keep their own columns, so a row that has only one of them still lines up with the rest. */
+/* Approve and Ignore keep their own columns, so a row that has only one of them still lines up with the rest. */
 :root[data-look="new"] .report-layout .repair-proposal-row .proposal-actions {
   display: grid;
   grid-template-areas: "approve dismiss";
@@ -2617,17 +2621,49 @@
   justify-self: start;
 }
 
-/* Pull request section on the Repair board: its heading names it, so the inner "Or get…" label goes. */
+/* Pull request section on the Repair board: its heading names it and says what the pull request does, so the inner
+   "Or get…" label and GitHub's own description go. */
 :root[data-look="new"] .report-layout .fix-kit-code-hosts {
   display: grid;
   gap: 16px;
 }
 
-:root[data-look="new"] .report-layout .fix-kit-code-hosts .fix-kit-label {
+:root[data-look="new"] .report-layout .fix-kit-code-hosts :is(.fix-kit-label, .github-pr-note) {
   display: none;
 }
 
 :root[data-look="new"] .report-layout .fix-kit-code-hosts .github-pr {
   border-top: 0;
   padding-top: 0;
+}
+
+/* Text in the pull request section keeps a readable measure. */
+:root[data-look="new"] .report-layout .fix-kit-code-hosts p {
+  max-width: 65ch;
+}
+
+/* GitHub and GitLab sit side by side as two matching connect buttons; a host with more to show takes the full row. */
+:root[data-look="new"] .report-layout .fix-kit-code-host-list {
+  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 8px;
+}
+
+:root[data-look="new"] .report-layout .fix-kit-code-host-list .github-pr {
+  flex: 0 0 auto;
+  justify-items: start;
+}
+
+:root[data-look="new"]
+  .report-layout
+  .fix-kit-code-host-list
+  .github-pr:has(> :not(button, .fix-kit-label, .github-pr-note)) {
+  flex-basis: 100%;
+}
+
+/* "Show 12 more" under the Repair board's rows. */
+:root[data-look="new"] .report-layout .issue-board-show-more {
+  justify-self: start;
+  margin-top: 12px;
 }

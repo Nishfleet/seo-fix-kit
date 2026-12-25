@@ -118,7 +118,7 @@ test("approving a proposed fix updates the queue row and the board's Approved co
   await expect(metric(page, "Approved")).toHaveText("1");
 });
 
-test("after Approve or Dismiss, focus lands on the proposed fix's row with its new status", async ({
+test("after Approve or Ignore, focus lands on the proposed fix's row, whose status uses the button's word", async ({
   page,
   request
 }, testInfo) => {
@@ -131,14 +131,21 @@ test("after Approve or Dismiss, focus lands on the proposed fix's row with its n
   await expect(approved.locator("summary")).toBeFocused();
   await expect(approved.locator("summary")).toContainText("Approved");
 
-  const dismissed = proposalRow(page, "Product schema has no price on /products/walnut-shelf-3");
-  await dismissed.getByRole("button", { name: "Dismiss", exact: true }).click();
-  await expect(dismissed.locator("summary")).toBeFocused();
-  await expect(dismissed.locator("summary")).toContainText("Ignored");
+  const ignored = proposalRow(page, "Product schema has no price on /products/walnut-shelf-3");
+  await ignored.getByRole("button", { name: "Ignore", exact: true }).click();
+  await expect(ignored.locator("summary")).toBeFocused();
+  await expect(ignored.locator("summary")).toContainText("Ignored");
+  await expect(page.getByText("Repair ignored.")).toBeVisible();
+  await expect(
+    page
+      .locator("#report-panel-repair")
+      .getByText(/Dismiss/)
+      .locator("visible=true")
+  ).toHaveCount(0);
   await board(page).getByRole("combobox", { name: "View" }).selectOption("ignored");
   await expect(
     queueStatus(queueRow(page, "Product schema has no price", "/products/walnut-shelf-3")),
-    "a dismissed fix reads the same in the queue"
+    "an ignored fix reads the same in the queue"
   ).toHaveText("Ignored");
 });
 

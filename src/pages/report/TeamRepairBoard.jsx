@@ -51,8 +51,23 @@ const NO_ITEMS = [];
 const BulkBar = lazy(() => import("./BulkBar.jsx"));
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
+const BOARD_PAGE = 12;
 
 const fixes = (count) => `${formatCount(count)} ${count === 1 ? "page fix" : "page fixes"}`;
+
+/** @param {string} listKey */
+function useShownRows(listKey) {
+  const fresh = { key: listKey, count: BOARD_PAGE, focus: -1 };
+  const [more, setMore] = useState(fresh);
+  if (more.key !== listKey) setMore(fresh);
+  const current = more.key === listKey ? more : fresh;
+  const firstNew = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    if (current.focus >= 0) firstNew.current?.focus();
+  }, [current.focus]);
+  const showMore = () => setMore({ key: listKey, count: current.count + BOARD_PAGE, focus: current.count });
+  return { limit: current.count, focusRow: current.focus, firstNew, showMore };
+}
 
 function boardCountLine(shown, listed) {
   return shown < listed ? `Showing 1–${formatCount(shown)} of ${fixes(listed)}` : fixes(listed);
@@ -200,7 +215,18 @@ export function TeamRepairBoard({ report }) {
     } else if (invitedOnce.current) inviteRef.current?.focus();
   }, [inviting]);
   const closeInvite = () => setInviting(false);
-  const loadingRows = Math.min(12, reportCounts.pageFixes);
+  const inviteForm = useRef(/** @type {HTMLFormElement | null} */ (null));
+  useEffect(() => {
+    if (!inviting) return undefined;
+    function closeOnEscape(event) {
+      if (event.key !== "Escape" || !inviteForm.current?.contains(/** @type {Node} */ (event.target))) return;
+      event.preventDefault();
+      setInviting(false);
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [inviting]);
+  const loadingRows = Math.min(BOARD_PAGE, reportCounts.pageFixes);
   const metricValue = (count) => (newLook && board.isPending ? "–" : count);
   const status =
     actionStatus !== "idle"
@@ -239,7 +265,9 @@ export function TeamRepairBoard({ report }) {
     [issues, statusFilter, assigneeFilter, myEmail]
   );
 
-  const shownIssues = visibleIssues.slice(0, 12);
+  const rowsShown = useShownRows(`${statusFilter}|${assigneeFilter}`);
+  const shownIssues = visibleIssues.slice(0, newLook ? rowsShown.limit : BOARD_PAGE);
+  const moreCount = Math.min(BOARD_PAGE, visibleIssues.length - shownIssues.length);
   const shownSelected = shownIssues.filter((issue) => selected.has(issue.issueId)).length;
 
   function toggleSelected(issueId) {
@@ -463,7 +491,7 @@ export function TeamRepairBoard({ report }) {
         </div>
       )}
       {(!newLook || inviting) && (
-        <form className="team-member-form" onSubmit={onMemberCreate}>
+        <form className="team-member-form" onSubmit={onMemberCreate} ref={inviteForm}>
           {!newLook && (
             <div className="client-report-card-head">
               <strong>Teammates</strong>
@@ -716,7 +744,7 @@ export function TeamRepairBoard({ report }) {
                 )}
               </label>
             )}
-            {shownIssues.map((issue) => (
+            {shownIssues.map((issue, index) => (
               <div
                 className={`issue-board-row${selected.has(issue.issueId) ? " selected" : ""}`}
                 data-shortcut-scope=""
@@ -731,7 +759,10 @@ export function TeamRepairBoard({ report }) {
                   type="checkbox"
                 />
                 <details className={`issue-board-card ${issue.status}`} data-shortcut-row="">
-                  <summary className="issue-board-summary">
+                  <summary
+                    className="issue-board-summary"
+                    ref={index === rowsShown.focusRow ? rowsShown.firstNew : undefined}
+                  >
                     <span className={`status-pill ${issue.severity}`}>{issue.severity}</span>
                     <span className="issue-board-title">
                       <h3>{newLook ? titleWithoutPath(issue) : issue.title}</h3>
@@ -1008,6 +1039,11 @@ export function TeamRepairBoard({ report }) {
                 </details>
               </div>
             ))}
+            {newLook && moreCount > 0 && (
+              <button className="app-button-secondary issue-board-show-more" onClick={rowsShown.showMore} type="button">
+                {`Show ${formatCount(moreCount)} more`}
+              </button>
+            )}
             {!newLook && visibleIssues.length > shownIssues.length && (
               <p className="quiet-note issue-board-more">
                 {`Showing the first ${shownIssues.length} of ${visibleIssues.length}. Download CSV has them all.`}
