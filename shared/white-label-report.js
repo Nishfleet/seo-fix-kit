@@ -1876,10 +1876,11 @@ function pageH1Text(page = {}) {
   return Array.isArray(value) ? value.join(", ") : String(value || "");
 }
 
-/** @param {{ displayValue?: string, category?: string, value?: unknown } | null | undefined} metric */
+/** @description PageSpeed lab metrics carry their formatted timing in display. One with no display was not measured: its value is a placeholder 0, not a timing to show.
+ * @param {LabMetric | null | undefined} metric */
 function metricValue(metric) {
   if (!metric) return "n/a";
-  return metric.displayValue || metric.category || String(metric.value ?? "n/a");
+  return metric.display || metric.displayValue || metric.category || "n/a";
 }
 
 /** @param {unknown} name */

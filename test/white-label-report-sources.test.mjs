@@ -81,3 +81,29 @@ test("white-label report labels every metric block with its source and date", ()
   assert.ok(portal.includes("<strong>50%</strong> of recommended fixes shipped"));
   assert.ok(portal.includes("Source: Site crawl · latest 2026-11-20"));
 });
+
+test("white-label report shows PageSpeed lab timings as PageSpeed formats them, and n/a for a missing one", () => {
+  const timing = (value, display) => ({ title: "", value, display, score: null });
+  const html = buildWhiteLabelReportHtml({
+    report: {
+      ...REPORT,
+      performance: {
+        status: "success",
+        analysisTimestamp: "2026-11-20T09:00:00.000Z",
+        performanceScore: 71,
+        labMetrics: {
+          largestContentfulPaint: timing(2345.678, "2.3 s"),
+          totalBlockingTime: timing(412.5, "410 ms"),
+          cumulativeLayoutShift: timing(0.0412, "0.041"),
+          speedIndex: timing(0, "")
+        }
+      }
+    }
+  });
+  const shown = (label) => html.match(new RegExp(`<strong>([^<]*)</strong><span>${label}</span>`))?.[1];
+  assert.equal(shown("LCP"), "2.3 s");
+  assert.equal(shown("TBT"), "410 ms");
+  assert.equal(shown("CLS"), "0.041");
+  assert.equal(shown("Speed Index"), "n/a");
+  assert.ok(!html.includes("2345.678"), "the raw millisecond value never reaches the client");
+});
