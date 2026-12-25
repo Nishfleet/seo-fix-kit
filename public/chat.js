@@ -6,13 +6,15 @@
   const session = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "";
   const logged = new Set();
 
+  const root = document.createElement("div");
+  root.id = "sfk-chat";
+  root.hidden = true;
   const css = document.createElement("link");
   css.rel = "stylesheet";
   css.href = "/chat.css";
+  css.onload = css.onerror = () => (root.hidden = false);
   document.head.append(css);
 
-  const root = document.createElement("div");
-  root.id = "sfk-chat";
   root.innerHTML = `<button class="sfk-chat-toggle" type="button" aria-expanded="false" aria-controls="sfk-chat-panel" aria-label="Questions? Chat with us" title="Questions? Chat with us">Chat</button>`;
   document.body.append(root);
 

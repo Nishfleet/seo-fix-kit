@@ -12,42 +12,54 @@ async function shortTargets(page, selector) {
     );
 }
 
-const TARGET_PAGES = [
-  "/",
-  "/ai-prompts",
-  "/checks",
-  "/demo",
-  "/glossary",
-  "/glossary/canonical-tag",
-  "/integrations/microsoft-clarity",
-  "/templates/technical-seo-checklist",
-  "/vs/ahrefs-webmaster-tools",
-  "/roadmap",
-  "/security",
-  "/seo-myths",
-  "/rendered-vs-static",
-  "/issues/broken-links",
-  "/docs/api"
-];
+const EXTRA_TEMPLATES = ["/glossary/canonical-tag"];
 
-async function shortStandAloneTargets(page, min) {
-  return page.evaluate((min) => {
-    const inProse = (link) => {
-      if (getComputedStyle(link).display !== "inline") return false;
-      let block = link.parentElement;
-      while (/^inline/.test(getComputedStyle(block).display)) block = block.parentElement;
-      const walker = document.createTreeWalker(block, 4);
-      for (let text = walker.nextNode(); text; text = walker.nextNode())
-        if (!text.parentElement.closest("a, button") && /[\p{L}\p{N}]/u.test(text.data)) return true;
-      return false;
-    };
-    return [...document.querySelectorAll('main :is(a[href], button, summary, [role="tab"])')]
-      .filter((node) => node.getClientRects().length && getComputedStyle(node).visibility !== "hidden")
-      .filter((node) => node.matches("summary") || !node.closest("details:not([open])"))
-      .filter((node) => !(node.matches("a") && inProse(node)))
-      .filter((node) => node.getBoundingClientRect().height < min - 0.5)
-      .map((node) => `${node.textContent.trim().slice(0, 40)} ${node.getBoundingClientRect().height.toFixed(1)}`);
-  }, min);
+async function publicTemplates(request) {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
+  const byTemplate = new Map();
+  for (const path of [...paths, ...EXTRA_TEMPLATES]) {
+    const parts = path.split("/").filter(Boolean);
+    const own = parts.length < 2 || parts[0] === "tools" || path === "/docs/api";
+    const key = own ? path : `/${parts[0]}/*`;
+    if (!byTemplate.has(key)) byTemplate.set(key, path);
+  }
+  return [...byTemplate.values()];
+}
+
+async function smallStandAloneTargets(page, query, min) {
+  return page.evaluate(
+    ([query, min]) => {
+      if (!window.matchMedia(query).matches) return [`the page does not match ${query}`];
+      const inProse = (link) => {
+        if (getComputedStyle(link).display !== "inline") return false;
+        let block = link.parentElement;
+        while (/^inline/.test(getComputedStyle(block).display)) block = block.parentElement;
+        const walker = document.createTreeWalker(block, 4);
+        for (let text = walker.nextNode(); text; text = walker.nextNode())
+          if (!text.parentElement.closest("a, button") && /[\p{L}\p{N}]/u.test(text.data)) return true;
+        return false;
+      };
+      const onPage = (box) => box.right > 0 && box.bottom > -window.scrollY && box.left < window.innerWidth;
+      return [...document.querySelectorAll('body :is(a[href], button, summary, [role="tab"])')]
+        .filter((node) => node.getClientRects().length && getComputedStyle(node).visibility !== "hidden")
+        .filter((node) => !node.closest('[inert], [aria-hidden="true"]'))
+        .filter((node) => node.matches("summary") || !node.closest("details:not([open])"))
+        .filter((node) => onPage(node.getBoundingClientRect()))
+        .filter((node) => {
+          const box = node.getBoundingClientRect();
+          return box.height < min - 0.5 || box.width < min - 0.5;
+        })
+        .filter((node) => !(node.matches("a") && inProse(node)))
+        .map((node) => {
+          const box = node.getBoundingClientRect();
+          const where = node.closest("header, footer, main")?.localName || "body";
+          const name = (node.textContent.trim() || node.getAttribute("aria-label") || "").replace(/\s+/g, " ");
+          return `${where} ${node.localName} "${name.slice(0, 40)}" ${box.width.toFixed(1)}x${box.height.toFixed(1)}`;
+        });
+    },
+    [query, min]
+  );
 }
 
 async function openTargetPage(page, path) {
@@ -55,57 +67,116 @@ async function openTargetPage(page, path) {
   if (path === "/") await page.locator("main .crawl-demo-toggle").waitFor();
 }
 
-test("on a touch phone every stand-alone button, tab and link on the public pages is at least 44px tall", async ({
+const POINTERS = [
+  {
+    name: "on a touch screen every stand-alone button, tab, fold and link on every public page is at least 44px each way",
+    context: { hasTouch: true, isMobile: true },
+    query: "(pointer: coarse)",
+    widths: [390, 820],
+    min: 44
+  },
+  {
+    name: "with a mouse every stand-alone button, tab, fold and link on every public page is at least 24px each way",
+    context: {},
+    query: "(pointer: fine)",
+    widths: [1024, 1440],
+    min: 24
+  }
+];
+
+const PARTS = 3;
+
+for (const pointer of POINTERS)
+  for (let part = 0; part < PARTS; part += 1)
+    test(`${pointer.name} (part ${part + 1} of ${PARTS})`, async ({ browser, baseURL, request }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop", "the size is set here, so one project is enough");
+      test.slow();
+      const everyTemplate = await publicTemplates(request);
+      expect(everyTemplate.length).toBeGreaterThan(40);
+      const templates = everyTemplate.filter((path, index) => index % PARTS === part);
+      const context = await browser.newContext({
+        ...pointer.context,
+        baseURL,
+        viewport: { width: pointer.widths[0], height: 900 }
+      });
+      await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
+      const page = await context.newPage();
+      const small = [];
+      for (const path of templates) {
+        for (const width of pointer.widths) {
+          await page.setViewportSize({ width, height: 900 });
+          if (width === pointer.widths[0]) await openTargetPage(page, path);
+          for (const target of await smallStandAloneTargets(page, pointer.query, pointer.min))
+            small.push(`${path} @${width}: ${target}`);
+        }
+      }
+      expect(small).toEqual([]);
+      await context.close();
+    });
+
+test("with a mouse the reference guidance link and each API error-code link are at least 24px tall", async ({
   browser,
   baseURL
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "the size is set here, so one project is enough");
-  test.slow();
-  const context = await browser.newContext({
-    baseURL,
-    hasTouch: true,
-    isMobile: true,
-    viewport: { width: 390, height: 844 }
-  });
+  const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
   await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
   const page = await context.newPage();
-  for (const path of TARGET_PAGES) {
-    await openTargetPage(page, path);
-    expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
-    expect(await shortStandAloneTargets(page, 44), path).toEqual([]);
-  }
+  await page.goto("/issues/broken-links");
+  const guidance = await page.getByRole("link", { name: "Read the reference guidance" }).boundingBox();
+  expect(guidance.height).toBeGreaterThanOrEqual(24);
+  await page.goto("/docs/api");
+  const codes = await page
+    .locator('main a[href^="#err-"]')
+    .evaluateAll((links) =>
+      links.filter((link) => link.getClientRects().length).map((link) => link.getBoundingClientRect().height)
+    );
+  expect(codes.length).toBeGreaterThan(0);
+  expect(Math.min(...codes)).toBeGreaterThanOrEqual(24);
   await context.close();
 });
 
-for (const width of [820, 1440]) {
-  test(`at ${width}px with a mouse every stand-alone link, and each API error-code link, is at least 24px tall`, async ({
-    browser,
-    baseURL
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "the size is set here, so one project is enough");
-    test.slow();
-    const context = await browser.newContext({ baseURL, viewport: { width, height: 900 } });
-    await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
-    const page = await context.newPage();
-    for (const path of TARGET_PAGES) {
-      await openTargetPage(page, path);
-      expect(await page.evaluate(() => window.matchMedia("(pointer: fine)").matches)).toBe(true);
-      expect(await shortStandAloneTargets(page, 24), path).toEqual([]);
-    }
-    await page.goto("/issues/broken-links");
-    const guidance = await page.getByRole("link", { name: "Read the reference guidance" }).boundingBox();
-    expect(guidance.height).toBeGreaterThanOrEqual(24);
-    await page.goto("/docs/api");
-    const codes = await page
-      .locator('main a[href^="#err-"]')
-      .evaluateAll((links) =>
-        links.filter((link) => link.getClientRects().length).map((link) => link.getBoundingClientRect().height)
-      );
-    expect(codes.length).toBeGreaterThan(0);
-    expect(Math.min(...codes)).toBeGreaterThanOrEqual(24);
-    await context.close();
+test("on a 320px touch phone the support email link is at least 44px tall", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 700 } });
+  const page = await context.newPage();
+  await page.goto("/support?look=new");
+  const box = await page.locator("main a.support-mail").boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await context.close();
+});
+
+test("on a 320px touch phone the other comparisons stack one link per line and end without a full stop", async ({
+  browser
+}) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 700 } });
+  const page = await context.newPage();
+  await page.goto("/vs/ahrefs-webmaster-tools?look=new");
+  const row = page.locator("main p.dot-links", { hasText: "Other comparisons" });
+  await expect(row).not.toContainText(/\.\s*$/);
+  const lefts = await row
+    .locator(".dot-item")
+    .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().left)));
+  expect(lefts.length).toBeGreaterThan(5);
+  expect(new Set(lefts).size).toBe(1);
+  await context.close();
+});
+
+test("the chat button stays hidden until its stylesheet has loaded, so it never shows as a small unstyled button", async ({
+  page
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the chat button only floats on screens 1260px and wider");
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/chat.css", async (route) => {
+    await held;
+    await route.continue();
   });
-}
+  await page.goto("/pricing?look=new");
+  await expect(page.locator("#sfk-chat")).toBeAttached();
+  await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
+  release();
+  await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeVisible();
+});
 
 test("on a touch tablet the logo, help sidebar links and check-area headers are at least 40px tall", async ({
   browser

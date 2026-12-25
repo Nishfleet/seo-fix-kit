@@ -221,14 +221,14 @@ test("final preview text uses curly apostrophes and keeps the brand name on one 
   assert.ok(html.includes("<footer>it's</footer>"));
 });
 
-test("a paragraph of three or more links split by dots becomes a row of link items with no dots in the text", () => {
+test("a paragraph of three or more links split by dots becomes a row of link items with no dots or closing full stop in the text", () => {
   const links = `<a href="/a">a</a> · <a href="/b">b</a> · <a href="/c">c</a>`;
   const html = typesetPreviewMain(
     `<main><p>Other: ${links}.</p><p>${links.replace(/ · <a href="\/c">c<\/a>/, "")}</p></main>`
   );
   assert.ok(
     html.includes(
-      `<p class="dot-links">Other: <span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a>.</span></p>`
+      `<p class="dot-links">Other: <span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a></span></p>`
     )
   );
   assert.ok(html.includes(`<p><a href="/a">a</a> · <a href="/b">b</a></p>`));
