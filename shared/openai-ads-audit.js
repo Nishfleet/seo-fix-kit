@@ -1,41 +1,62 @@
 import { cleanText } from "./text.js";
 
+/** @typedef {{ [field: string]: unknown, id?: unknown, name?: unknown, status?: unknown, campaign_id?: unknown, campaign_name?: unknown, campaign?: { id?: unknown, name?: unknown } | null }} InsightRow */
+/** @typedef {{ id: string, name: string, impressions: number, clicks: number, spend: number, conversions: number | null }} CampaignInsight */
+/** @typedef {{ id: string, name: string, status: string }} CampaignStatus */
+/** @typedef {ReturnType<typeof auditOpenaiAdsAccount>} OpenaiAdsAudit */
+
 export const OPENAI_ADS_DAYS = 30;
 const MAX_CAMPAIGNS = 50;
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** @param {unknown} value */
 const number = (value) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 };
+/** @param {number} value @param {number} [places] */
 const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
 
+/** @param {InsightRow | null | undefined} row @param {string} name @param {string} [level] */
 function metric(row, name, level = "campaign") {
   for (const source of [row, row?.metrics, row?.[level]]) {
     if (!source || typeof source !== "object") continue;
+    const fields = /** @type {Record<string, unknown>} the typeof check above makes it an object */ (source);
     for (const key of [name, `${level}.${name}`])
-      if (source[key] !== undefined && source[key] !== null) return source[key];
+      if (fields[key] !== undefined && fields[key] !== null) return fields[key];
   }
   return undefined;
 }
 
+/** @param {InsightRow | null | undefined} row @param {string} [level] */
 export function spendOf(row, level = "campaign") {
   const micros = metric(row, "spend_micros", level);
   if (micros !== undefined) return number(micros) / 1_000_000;
   const spend = metric(row, "spend", level);
   if (spend && typeof spend === "object") {
-    if (spend.amount_micros !== undefined) return number(spend.amount_micros) / 1_000_000;
-    return number(spend.amount ?? spend.value);
+    const money =
+      /** @type {{ amount_micros?: unknown, amount?: unknown, value?: unknown }} the typeof check above makes it an object */ (
+        spend
+      );
+    if (money.amount_micros !== undefined) return number(money.amount_micros) / 1_000_000;
+    return number(money.amount ?? money.value);
   }
   return number(spend);
 }
 
+/** @param {unknown} payload @returns {(InsightRow | null | undefined)[]} */
 export function insightRows(payload) {
-  const rows = Array.isArray(payload) ? payload : payload?.data || payload?.rows || payload?.insights || [];
+  const body =
+    /** @type {{ data?: unknown, rows?: unknown, insights?: unknown } | null | undefined} each read is checked with Array.isArray below */ (
+      payload
+    );
+  const rows = Array.isArray(payload) ? payload : body?.data || body?.rows || body?.insights || [];
   return Array.isArray(rows) ? rows : [];
 }
 
+/** @param {unknown} payload */
 export function parseCampaignInsights(payload) {
+  /** @type {Map<string, CampaignInsight>} */
   const byId = new Map();
   for (const row of insightRows(payload)) {
     const id = String(row?.campaign_id ?? row?.campaign?.id ?? row?.id ?? "");
@@ -59,7 +80,9 @@ export function parseCampaignInsights(payload) {
   return [...byId.values()];
 }
 
+/** @param {unknown} payload */
 export function parseCampaigns(payload) {
+  /** @type {Map<string, CampaignStatus>} */
   const byId = new Map();
   for (const row of insightRows(payload)) {
     const id = String(row?.id ?? "");
@@ -69,9 +92,11 @@ export function parseCampaigns(payload) {
   return byId;
 }
 
+/** @param {{ account?: { id?: string, name?: string, currency?: string }, campaigns?: CampaignInsight[], statuses?: Map<string, CampaignStatus> }} [input] */
 export function auditOpenaiAdsAccount({ account = {}, campaigns = [], statuses = new Map() } = {}) {
   const currency = cleanText(account.currency || "USD", 3).toUpperCase();
   const rows = campaigns.map((row) => {
+    /** @type {Partial<CampaignStatus>} */
     const known = statuses.get(row.id) || {};
     return {
       id: row.id,
@@ -96,16 +121,19 @@ export function auditOpenaiAdsAccount({ account = {}, campaigns = [], statuses =
         conversions: null,
         ctr: 0
       });
+  /** @param {"impressions" | "clicks" | "spend" | "conversions"} key */
   const sum = (key) => rows.reduce((total, row) => total + (row[key] || 0), 0);
   const tracked = rows.some((row) => row.conversions !== null);
-  const totals = {
-    impressions: sum("impressions"),
-    clicks: sum("clicks"),
-    spend: round(sum("spend")),
-    conversions: tracked ? round(sum("conversions")) : null
-  };
+  const totals =
+    /** @type {{ impressions: number, clicks: number, spend: number, conversions: number | null, ctr: number, cpc: number }} ctr and cpc are set on the next two lines */ ({
+      impressions: sum("impressions"),
+      clicks: sum("clicks"),
+      spend: round(sum("spend")),
+      conversions: tracked ? round(sum("conversions")) : null
+    });
   totals.ctr = totals.impressions ? round((totals.clicks / totals.impressions) * 100) : 0;
   totals.cpc = totals.clicks ? round(totals.spend / totals.clicks) : 0;
+  /** @param {number} value */
   const money = (value) => `${value.toFixed(2)} ${currency}`;
   const problems = [];
   const changes = [];
@@ -181,12 +209,14 @@ export function auditOpenaiAdsAccount({ account = {}, campaigns = [], statuses =
   };
 }
 
+/** @param {{ status?: string } | null | undefined} account */
 export function openaiAccountTeaser(account) {
   if (account?.status !== "ready") return null;
+  const ready = /** @type {OpenaiAdsAudit} only auditOpenaiAdsAccount builds an account with status ready */ (account);
   return {
     status: "locked",
-    problems: account.problems.length,
-    spend: account.totals.spend,
-    currency: account.currency
+    problems: ready.problems.length,
+    spend: ready.totals.spend,
+    currency: ready.currency
   };
 }

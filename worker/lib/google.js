@@ -249,7 +249,7 @@ async function inspectUrls(accessToken, siteUrl, urls) {
       return null;
     }
   });
-  const done = results.filter(Boolean);
+  const done = results.filter((entry) => entry != null);
   return done.length ? done : null;
 }
 

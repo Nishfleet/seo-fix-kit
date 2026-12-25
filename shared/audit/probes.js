@@ -50,10 +50,24 @@ import { crawlKey, isLocalhost, landedAddress, hrefOf, isHtmlResponse } from "./
 
 import { extractStaticFacts } from "./static-facts.js";
 
-/** @description Builds the site probes for one audit engine from its fetchers and settings. */
+/** @typedef {import("./types").AuditFetcher} AuditFetcher */
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").FetchedText} FetchedText */
+/** @typedef {import("./types").TextFetchResult} TextFetchResult */
+/** @typedef {ReturnType<typeof import("./fetchers.js").createFetchers>} Fetchers */
+/** @typedef {import("./types").AddressedPage} ProbedPage */
+
+/** @description Builds the site probes for one audit engine from its fetchers and settings. @param {{ fetchText: Fetchers["fetchText"], fetchBytes: Fetchers["fetchBytes"], fetchImpl: AuditFetcher, youtubeApiKey?: string, allowLocalAudits?: boolean }} fetchers */
 export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiKey = "", allowLocalAudits = false }) {
+  /** @param {string} startUrl @param {ProbedPage[]} pages @param {string[]} sitemapUrls @param {FetchedText | null} robots @param {Promise<TextFetchResult[]>} variantResultsPending @param {ProbedPage | undefined} [home] */
   async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending, home = pages[0]) {
-    const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
+    const crawled = new Set(
+      pages.flatMap((page) =>
+        /** @type {string[]} filter(Boolean) drops a missing finalUrl */ (
+          [page.url, page.finalUrl].filter(Boolean)
+        ).map(crawlKey)
+      )
+    );
     const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, 10);
     const variants = hostVariantProbes(startUrl);
     const origin = new URL(startUrl).origin;
@@ -63,7 +77,11 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
       try {
         const url = new URL(page.finalUrl || page.url);
         return (
-          page.status >= 200 && page.status < 300 && url.pathname.length > 1 && !url.search && page.isHtml !== false
+          Number(page.status) >= 200 &&
+          Number(page.status) < 300 &&
+          url.pathname.length > 1 &&
+          !url.search &&
+          page.isHtml !== false
         );
       } catch {
         return false;
@@ -87,6 +105,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
       : [];
     const docsHosts = docsProbeHosts(pages);
     const youtubeEmbedIds = youtubeEmbedsByVideo(pages);
+    /** @type {{ android?: boolean, ios?: boolean }[]} */
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
       appSignals.some((signal) => signal.android) ? "/.well-known/assetlinks.json" : "",
@@ -164,7 +183,10 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
           await Promise.all(
             origins.map(async (value) => {
               const robots = await fetchText(`${value}/robots.txt`, { anyType: true });
-              return [value, robotsRules({ ...robots, url: `${value}/robots.txt` })];
+              return /** @type {[string, ReturnType<typeof robotsRules>]} */ ([
+                value,
+                robotsRules({ ...robots, url: `${value}/robots.txt` })
+              ]);
             })
           )
         );
@@ -210,6 +232,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
           allowed: robotsAllows(robotsRules(robots), declaredFavicon)
         })
       : "";
+    /** @param {TextFetchResult} result @param {string} url @returns {Partial<ReturnType<typeof extractStaticFacts>>} */
     const factsFor = (result, url) =>
       isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
@@ -391,6 +414,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
     };
   }
 
+  /** @param {AuditPage} home @param {string} origin @param {string} homeUrl */
   async function scanPublicJavaScript(home, origin, homeUrl) {
     const scripts = firstPartyScripts(home, origin);
     const [page, ...bodies] = await Promise.all([
@@ -412,6 +436,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
     return { secrets, sourceMaps: mapUrls.filter((url, index) => isSourceMap(maps[index])) };
   }
 
+  /** @param {string} startUrl @param {ProbedPage[]} pages @param {string[]} [sitemapUrls] @param {FetchedText | null} [robots] @param {ProbedPage | undefined} [home] */
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null, home = pages[0]) {
     const homeUrl = landedAddress(home) || startUrl;
     const sections = sectionBlocks(robots, [
@@ -421,6 +446,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
     ]);
     const hrefs = [...(home?.rendered?.links || []), ...(home?.static?.links || [])].map((link) => link.href);
     const origin = new URL(homeUrl).origin;
+    /** @param {(typeof AGENT_DISCOVERY_FILES)[number]} file */
     const discoveryFile = async (file) => {
       const result = await fetchText(`${origin}${file.path}`, { headers: { accept: "application/json" } });
       if (result.status === 200 || !file.alt) return [file.key, result];
@@ -433,7 +459,11 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
       base: homeUrl
     });
     const [subdomainRobots, probes, markdown, markdownAlternate, agentFiles, productProbe] = await Promise.all([
-      Promise.all(contentSubdomains(startUrl, hrefs).map((origin) => fetchText(`${origin}/robots.txt`))),
+      Promise.all(
+        contentSubdomains(startUrl, /** @type {string[]} contentSubdomains skips any it cannot parse */ (hrefs)).map(
+          (origin) => fetchText(`${origin}/robots.txt`)
+        )
+      ),
       Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent }))),
       fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
       alternateUrl && alternateUrl !== homeUrl
@@ -515,6 +545,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
     return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents, aiHeads };
   }
 
+  /** @param {string[]} [urls] */
   async function scanPublicDocuments(urls = []) {
     const results = await Promise.all(
       urls.map(async (url) => {
@@ -535,10 +566,11 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
 }
 
 /** @description Fetches sitemap URLs the crawl didn't reach, all at once. Any that got no answer or a server error are asked again one at a time, because a small server often times out or fails under ten requests at once and then serves each page normally. One that still gets no answer is left without a status, so it can't be reported as an error page. */
+/** @param {string[]} urls @param {(url: string) => Promise<TextFetchResult>} fetchText */
 export async function probeSitemapUrls(urls, fetchText) {
   const results = await Promise.all(urls.map((url) => fetchText(url)));
   for (const [position, result] of results.entries()) {
-    const serverError = result.status >= 500 && result.status !== 503;
+    const serverError = Number(result.status) >= 500 && result.status !== 503;
     if (result.status != null && !serverError) continue;
     const again = await fetchText(urls[position]);
     results[position] = again.status == null ? { ...again, unanswered: true } : again;
