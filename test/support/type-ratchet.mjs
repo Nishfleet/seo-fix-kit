@@ -101,13 +101,21 @@ function runTsc() {
   return parseTscErrors(output);
 }
 
+/** @param {string[]} args
+ * @returns {{ mode: "raise" | "lower" | "check", files: string[] }}
+ */
+export function ratchetMode(args) {
+  const raiseAt = args.indexOf("--raise");
+  if (raiseAt >= 0) return { mode: "raise", files: args.slice(raiseAt + 1) };
+  return { mode: args.includes("--lower") ? "lower" : "check", files: [] };
+}
+
 function main() {
-  const args = process.argv.slice(2);
+  const { mode, files } = ratchetMode(process.argv.slice(2));
   const errors = runTsc();
   const total = [...errors.values()].reduce((sum, list) => sum + list.length, 0);
 
-  if (args[0] === "--raise") {
-    const files = args.slice(1);
+  if (mode === "raise") {
     if (!files.length) throw new Error(`Name the files to raise: ${RAISE_COMMAND} <file>...`);
     for (const file of files) {
       writeBaseline(file, errors.get(file) || []);
@@ -118,7 +126,7 @@ function main() {
 
   const { failures, lowerable } = compareWithBaseline(errors);
 
-  if (args[0] === "--lower") {
+  if (mode === "lower") {
     for (const file of lowerable) writeBaseline(file, errors.get(file) || []);
     console.log(`Lowered ${lowerable.length} baselines. ${total} errors remain in files that are not fully typed.`);
     return;

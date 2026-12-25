@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newErrors, parseTscErrors } from "./support/type-ratchet.mjs";
+import { newErrors, parseTscErrors, ratchetMode } from "./support/type-ratchet.mjs";
 
 test("tsc output is grouped by file, without positions, and continuation lines are ignored", () => {
   const output = [
@@ -22,4 +22,11 @@ test("only errors beyond the baseline count as new, duplicates included", () => 
   const fresh = "TS2339: Property 'y' does not exist on type '{}'.";
   assert.deepEqual(newErrors([known, known, fresh], [known]), [known, fresh]);
   assert.deepEqual(newErrors([known], [known, known]), []);
+});
+
+test("the npm form of the raise command raises, even though the script passes --lower first", () => {
+  assert.deepEqual(ratchetMode(["--lower", "--raise", "a.js", "b.js"]), { mode: "raise", files: ["a.js", "b.js"] });
+  assert.deepEqual(ratchetMode(["--raise", "a.js"]), { mode: "raise", files: ["a.js"] });
+  assert.deepEqual(ratchetMode(["--lower"]), { mode: "lower", files: [] });
+  assert.deepEqual(ratchetMode([]), { mode: "check", files: [] });
 });
