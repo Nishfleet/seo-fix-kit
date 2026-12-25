@@ -182,7 +182,7 @@ export function RemediationBriefPanel({ brief, developerBrief, reportId, proofHi
         )}
         {reportId && (
           <DownloadLink
-            className="action-link"
+            className="app-button-secondary"
             href={`/api/reports/${encodeURIComponent(reportId)}/remediation-brief.json`}
           >
             Download brief (JSON)

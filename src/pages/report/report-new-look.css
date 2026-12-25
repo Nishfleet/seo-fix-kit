@@ -2662,6 +2662,28 @@
   flex-basis: 100%;
 }
 
+/* Connect GitLab opens its form on its own row under the connect buttons, so the button that opened it stays put. */
+:root[data-look="new"] .report-layout .fix-kit-code-host-list > .gitlab-connect {
+  display: grid;
+  flex-basis: 100%;
+  gap: 16px;
+}
+
+/* The connect form's help reads at body size, and its errors in the app's error colour. */
+:root[data-look="new"] .report-layout .connect-tracker-help {
+  color: var(--ink-2);
+  font-size: var(--text-14);
+  line-height: var(--leading-body);
+}
+
+:root[data-look="new"] .report-layout .connect-field-error {
+  color: var(--bad);
+}
+
+:root[data-look="new"] .report-layout .connect-field [aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
 /* "Show 12 more" under the Repair board's rows. */
 :root[data-look="new"] .report-layout .issue-board-show-more {
   justify-self: start;
