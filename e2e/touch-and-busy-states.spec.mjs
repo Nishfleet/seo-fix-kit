@@ -32,15 +32,21 @@ async function smallStandAloneTargets(page, query, min) {
     ([query, min]) => {
       if (!window.matchMedia(query).matches) return [`the page does not match ${query}`];
       for (const fold of document.querySelectorAll("main details:not([open])")) fold.open = true;
+      const isInline = (node) => /^inline/.test(getComputedStyle(node).display);
+      const words = (text) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
       const inProse = (link) => {
         if (getComputedStyle(link).display !== "inline") return false;
         let block = link.parentElement;
-        while (/^inline/.test(getComputedStyle(block).display)) block = block.parentElement;
+        while (isInline(block)) block = block.parentElement;
         const walker = document.createTreeWalker(block, 4);
-        let words = "";
-        for (let text = walker.nextNode(); text; text = walker.nextNode())
-          if (!text.parentElement.closest("a, button")) words += text.data;
-        return (words.match(/[\p{L}\p{N}]+/gu) || []).length > 2;
+        let own = "";
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+          if (text.parentElement.closest("a, button")) continue;
+          let holder = text.parentElement;
+          while (holder !== block && isInline(holder)) holder = holder.parentElement;
+          if (holder === block) own += ` ${text.data}`;
+        }
+        return words(own) > 2 && words(own) >= words(link.textContent);
       };
       const onPage = (box) => box.right > 0 && box.bottom > -window.scrollY && box.left < window.innerWidth;
       return [...document.querySelectorAll('body :is(a[href], button, summary, [role="tab"])')]

@@ -210,15 +210,32 @@
   }
 }
 
-/* The free tools' Example and Clear rest as secondary buttons, not grey text. */
-:root[data-look="new"] body[data-site-header] main .tool-panel-head .btn-ghost {
+/* The free tools' Example and Clear, the output bar's Download and the checklist's Clear ticks rest as secondary
+   buttons, not grey text, and so does any ghost button beside a secondary one. */
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  :is(
+    .tool-panel-head .btn-ghost,
+    .tool-code-actions .btn-ghost,
+    .checklist-progress .btn-ghost,
+    .btn-secondary ~ .btn-ghost
+  ) {
   background: var(--surface-card);
   border-color: var(--border-card);
   color: var(--ink);
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] body[data-site-header] main .tool-panel-head .btn-ghost:hover {
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    :is(
+      .tool-panel-head .btn-ghost,
+      .tool-code-actions .btn-ghost,
+      .checklist-progress .btn-ghost,
+      .btn-secondary ~ .btn-ghost
+    ):hover {
     background: var(--surface-well);
   }
 }
@@ -391,7 +408,7 @@
 
 @media (max-width: 600px) {
   :root[data-look="new"] body[data-site-header] .compare :is(th, td) {
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 
@@ -1501,7 +1518,7 @@
     color: var(--ink-3);
     content: attr(data-head);
     display: block;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: var(--weight-regular);
   }
 }
@@ -2370,7 +2387,7 @@
   color: var(--ink-3);
   display: flex;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: 13px;
   gap: 4px 14px;
   margin: 0;
 }
@@ -2441,7 +2458,7 @@
 
 :root[data-look="new"] body[data-site-header] .demo-band-meta {
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -2651,9 +2668,25 @@
   color: #006b46;
 }
 
-/* Free tools: the result box keeps its own tick, notes sit on the cool well. Labels (note tags, the code card's file
-   name, the SERP preview's Desktop and Mobile captions) are at least 13px. */
-:root[data-look="new"] body[data-site-header] main :is(.note-tag, .tool-code-bar > span:first-child, .serp figcaption) {
+/* Small labels are at least 13px wherever a page's own style sets them smaller: the free tools' note tags, code file
+   names, SERP preview captions, stat names, checklist counters and auto-check tags, the pricing plan badge, severity
+   chips, the myth labels and the case study's receipt headings. e2e/text-floor-new-look.spec.mjs holds every page to
+   this. */
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  :is(
+    .note-tag,
+    .tool-code-bar > span:first-child,
+    .serp figcaption,
+    .tool-stats dt,
+    .checklist-group legend span,
+    .auto-tag,
+    .plan-badge,
+    .check-sev,
+    .myth-label,
+    .receipt:not(.own-history) > h2
+  ) {
   font-size: 13px;
 }
 
@@ -3238,7 +3271,7 @@
 :root[data-look="new"] body[data-site-header] main .side-title {
   color: var(--ink-3);
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: var(--weight-semibold);
   letter-spacing: 0.04em;
   margin: 0 0 8px;
@@ -4416,7 +4449,7 @@
   color: var(--ink-2);
   flex: none;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: var(--weight-semibold);
   letter-spacing: 0.02em;
   width: 4.6em;
@@ -4590,7 +4623,7 @@
     padding-block: 20px;
   }
 
-  :root[data-look="new"] body[data-site-header] main .api-op > p {
+  :root[data-look="new"] body[data-site-header] main :is(.api-op, .api-more) > p:not(.api-sdk) {
     font-size: 15px;
     line-height: 1.6;
     margin-bottom: 8px;
@@ -4696,7 +4729,7 @@
 :root[data-look="new"] body[data-site-header] main .help-jump nav > ul > li > span {
   color: var(--ink-3);
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: var(--weight-semibold);
   letter-spacing: 0.04em;
   margin: 14px 0 2px;
@@ -5752,13 +5785,22 @@
   }
 }
 
-/* Pointer targets: link rows, crumbs, the myth lists, an issue's closing links and arrow links are at least 24px
-   tall. */
+/* Pointer targets: link rows, crumbs, the myth lists, an issue's closing links, a help article's Markdown link, a
+   band's one-line lead-in and arrow links are at least 24px tall. Padding on an inline link leaves the lines where they
+   are. */
 @media not (pointer: coarse) {
   :root[data-look="new"]
     body[data-site-header]
     main
-    :is(p.dot-links, .hero-crumb, .myth-index li, .myth-sources li, .issue-body > p:last-child)
+    :is(
+      p.dot-links,
+      .hero-crumb,
+      .myth-index li,
+      .myth-sources li,
+      .issue-body > p:last-child,
+      p.help-meta,
+      section.band > p:only-child
+    )
     a {
     padding-block: 4px;
   }
@@ -5812,7 +5854,9 @@
     .demo-facts + p > a,
     .skill-grid li > p:last-child > a,
     :is(.pick-list, p.dot-links) + p > a,
-    td[data-label="Starting price"] > a
+    td[data-label="Starting price"] > a,
+    .growth-terms li > a,
+    p.link-line > a
   ) {
   align-items: center;
   display: inline-flex;
@@ -5846,7 +5890,9 @@
       .demo-facts + p > a,
       .skill-grid li > p:last-child > a,
       :is(.pick-list, p.dot-links) + p > a,
-      td[data-label="Starting price"] > a
+      td[data-label="Starting price"] > a,
+      .growth-terms li > a,
+      p.link-line > a
     ) {
     min-height: 44px;
   }
