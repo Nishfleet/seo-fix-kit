@@ -3,11 +3,21 @@ import { useState } from "react";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
-import { useLocation } from "../../lib/router-hooks.js";
 import "./reports-new.css";
 import "./agency.css";
 import { useNewLook } from "../../lib/new-look.js";
-import { get, KEYS, TABS, plural, sortByAttention, sortClients, focusClientRow } from "./agency/helpers.js";
+import {
+  get,
+  KEYS,
+  TABS,
+  CLIENT_SORTS,
+  plural,
+  sortByAttention,
+  sortClients,
+  focusClientRow
+} from "./agency/helpers.js";
+import { useUrlState } from "../../lib/use-url-state.js";
+import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { LockedCard, PageMenu, Attention } from "./agency/PageChrome.jsx";
 import { ClientsTab, ClientsLoading } from "./agency/ClientsTab.jsx";
 import { AddClient } from "./agency/Intake.jsx";
@@ -17,34 +27,38 @@ import { ProposalsTab, ProposalsNew } from "./agency/Proposals.jsx";
 import { WidgetTab, WidgetNew } from "./agency/Widget.jsx";
 import { SettingsTab } from "./agency/SettingsTab.jsx";
 
+const TAB_KEYS = [...TABS.map(([key]) => key), "settings"];
+const CLIENT_SORT_KEYS = Object.keys(CLIENT_SORTS);
+
 export default function AgencyPage() {
   const look = useNewLook();
   const clients = useQuery({ queryKey: KEYS.clients, queryFn: () => get("/api/agency/clients") });
-  const [tab, setTab] = useState("clients");
-  const { search } = useLocation();
-  const [openHost, setOpenHost] = useState("");
-  const [seenSearch, setSeenSearch] = useState("");
+  const [tab, setTab] = useUrlState("tab", "clients", {
+    push: true,
+    resets: ["q", "sort", "page"],
+    values: TAB_KEYS
+  });
+  const [askedClient] = useUrlState("client");
+  const [openHost, setOpenHost] = useState(askedClient);
+  const [seenClient, setSeenClient] = useState(askedClient);
   const followUps =
     useQuery({
       queryKey: KEYS.proposals,
       queryFn: () => get("/api/agency/proposals"),
       enabled: Boolean(clients.data?.unlocked)
     }).data?.followUps || 0;
-  if (search !== seenSearch) {
-    setSeenSearch(search);
-    const wanted = new URLSearchParams(search).get("tab");
-    if (TABS.some(([key]) => key === wanted)) setTab(wanted);
-    const host = new URLSearchParams(search).get("client");
-    if (host) {
-      setTab("clients");
-      setOpenHost(host);
-    }
+  if (askedClient !== seenClient) {
+    setSeenClient(askedClient);
+    if (askedClient) setOpenHost(askedClient);
   }
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const [clientSort, setClientSort] = useState(/** @type {{ key: string, dir: string } | null} */ (null));
-  const [clientQuery, setClientQuery] = useState("");
-  const [clientPage, setClientPage] = useState(0);
+  const [clientSort, setClientSort] = useUrlSort(
+    /** @type {{ key: string, dir: "asc" | "desc" } | null} */ (null),
+    CLIENT_SORT_KEYS
+  );
+  const [clientQuery, setClientQuery] = useUrlState("q", "", { resets: ["page"] });
+  const [clientPage, setClientPage] = useUrlPage();
   const data = clients.data?.unlocked ? clients.data : null;
   const active = data ? sortByAttention(data.clients.filter((client) => !client.archived)) : [];
   const archived = data ? data.clients.filter((client) => client.archived) : [];
@@ -142,10 +156,7 @@ export default function AgencyPage() {
               archived={archivedShown}
               archivedTotal={archived.length}
               onPage={setClientPage}
-              onQuery={(value) => {
-                setClientQuery(value);
-                setClientPage(0);
-              }}
+              onQuery={setClientQuery}
               page={clientPage}
               query={clientQuery}
               look={look}

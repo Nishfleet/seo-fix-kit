@@ -13,6 +13,7 @@ import { useNewLook } from "../lib/new-look.js";
 import { AccountMenu } from "./look/AccountMenu.jsx";
 import { moveInTablist } from "../lib/tablist-keys.js";
 import { useTabStrips } from "../lib/use-tab-strips.js";
+import { useArrivalHeading } from "../lib/use-arrival-heading.js";
 
 const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
 const HelpSheet = lazy(() => import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu })));
@@ -276,11 +277,12 @@ function openChat() {
  * }} props
  */
 export function PageHeader({ eyebrow, title, description, actions, headingRef }) {
+  const arrivalHeading = useArrivalHeading();
   return (
     <header className="app-page-header">
       <div>
         {eyebrow && <p className="app-page-eyebrow">{eyebrow}</p>}
-        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+        <h1 ref={headingRef || arrivalHeading} tabIndex={-1}>
           {title}
         </h1>
         {description && <p>{description}</p>}

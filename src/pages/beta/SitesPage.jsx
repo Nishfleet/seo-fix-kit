@@ -3,6 +3,7 @@ import { Fragment, lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
+import { useUrlState } from "../../lib/use-url-state.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -80,6 +81,8 @@ const TABS = [
   ["connections", "Connections"],
   ["settings", "Settings"]
 ];
+const TAB_KEYS = TABS.map(([key]) => key);
+const LIST_PARAMS = ["q", "sort", "page"];
 
 const reportIdOf = (path) => String(path || "").match(/^\/beta\/reports\/([^/?#]+)/)?.[1] || "";
 
@@ -744,17 +747,7 @@ function SiteSettings({ entry, accountData, ...props }) {
 
 function SitePage({ host, ...props }) {
   const { accountData, message, onRetry, onRunAudit, onSiteVerify, siteStatus, status } = props;
-  const location = useLocation();
-  const [tab, setTab] = useState(() => {
-    const wanted = String(location.hash || "").replace(/^#/, "");
-    return TABS.some(([key]) => key === wanted) ? wanted : "overview";
-  });
-  const [seenHash, setSeenHash] = useState(location.hash);
-  if (location.hash !== seenHash) {
-    setSeenHash(location.hash);
-    const wanted = String(location.hash || "").replace(/^#/, "");
-    if (TABS.some(([key]) => key === wanted)) setTab(wanted);
-  }
+  const [tab, setTab] = useUrlState("#", "overview", { push: true, resets: LIST_PARAMS, values: TAB_KEYS });
   const heading = useArrivalHeading();
   const loaded = Boolean(accountData);
   const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host) || auditedOnly(accountData, host);

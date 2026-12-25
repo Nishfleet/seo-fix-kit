@@ -45,7 +45,7 @@ export const firstOnPage = (page, total) => Math.min(page, Math.max(0, Math.ceil
 
 export const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0");
 
-const CLIENT_SORTS = {
+export const CLIENT_SORTS = {
   score: (client) => (typeof client.lastScore === "number" ? client.lastScore : -1),
   change: (client) => (typeof client.scoreChange === "number" ? client.scoreChange : -999),
   date: (client) => Date.parse(client.lastAuditAt || "") || 0
