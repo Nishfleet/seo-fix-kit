@@ -12,6 +12,9 @@ import { useNewLook } from "../../lib/new-look.js";
 import Sentence from "../../components/Sentence.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusResult } from "../../lib/use-focus-result.js";
+import { toast } from "../../lib/toast.js";
+
+const SAVED = "Saved. Scheduled emails now follow this time zone.";
 
 const KEY = ["regional-settings"];
 
@@ -44,7 +47,8 @@ function RegionalForm({ settings }) {
       }),
     onSuccess: (payload) => {
       queryClient.setQueryData(KEY, payload);
-      setSavedNote(true);
+      if (newLook) toast(SAVED);
+      else setSavedNote(true);
     }
   });
   const saveButton = useRef(null);
@@ -123,7 +127,7 @@ function RegionalForm({ settings }) {
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {savedNote && !dirty && (
         <StatusMessage ref={savedStatus} tone="success">
-          Saved. Scheduled emails now follow this time zone.
+          {SAVED}
         </StatusMessage>
       )}
     </form>

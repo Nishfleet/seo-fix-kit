@@ -626,8 +626,14 @@ export function BetaApp() {
     setDeveloperMessage("Revoking API key…");
     try {
       await deleteDeveloperToken(tokenId);
-      setDeveloperStatus("success");
-      setDeveloperMessage("API key revoked.");
+      if (newLookOn()) {
+        setDeveloperStatus("idle");
+        setDeveloperMessage("");
+        toast("API key revoked.");
+      } else {
+        setDeveloperStatus("success");
+        setDeveloperMessage("API key revoked.");
+      }
       await refreshDeveloper();
     } catch (error) {
       setDeveloperStatus("error");
@@ -863,7 +869,7 @@ export function BetaApp() {
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
       <OfflineNotice />
-      <Toaster />
+      <Toaster path={location.pathname} />
       {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );
