@@ -152,6 +152,15 @@ const changelogWeeks = () => {
 const blogFeedLink = (origin) =>
   `<link rel="alternate" type="application/rss+xml" title="SEO Fix Kit blog" href="${origin}/blog/feed.xml" />`;
 
+const postCover = (post, featured) =>
+  `<div class="post-cover" aria-hidden="true"${featured ? " data-hero-art" : ""}><strong>In this guide</strong>${post.sections
+    .slice(0, featured ? 4 : 3)
+    .map(
+      (section, index) =>
+        `<b class="post-cover-item"><b>${index + 1}</b>${escapeHtml(section.heading.replace(/^\d+\.\s*/, ""))}</b>`
+    )
+    .join("")}</div>`;
+
 export const blogIndexHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
@@ -166,7 +175,7 @@ export const blogIndexHtml = (origin, { newLook = false } = {}) =>
       <section class="band"><ul class="check-list${newLook ? " post-grid" : ""}">${BLOG_POSTS.map((post, index) =>
         newLook
           ? `
-        <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> ${index === 0 ? `<p class="post-read">${readingMinutes(post)} min read</p>` : ""}</li>`
+        <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time>${postCover(post, index === 0)}<a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> ${index === 0 ? `<p class="post-read">${readingMinutes(post)} min read</p>` : ""}</li>`
           : `
         <li><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><br /><span>${escapeHtml(post.description)}</span> <time datetime="${post.date}">${longDate(post.date)}</time></li>`
       ).join("")}</ul>

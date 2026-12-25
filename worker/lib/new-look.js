@@ -2,6 +2,7 @@ import { cookieValue } from "./http.js";
 import { escapeHtml } from "../../shared/html.js";
 import { typesetPreviewMain } from "./new-look-text.js";
 import { NEW_LOOK_ON } from "../../shared/new-look-switch.js";
+import { withPageShape } from "./new-look-shape.js";
 
 export const LOOK_COOKIE = "sfk_look";
 const LOOK_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
@@ -70,11 +71,16 @@ const focusableCode = (html) => {
 
 const focusableMain = (html) => html.replace(/<main\b(?![^>]*\stabindex=)([^>]*\sid="main")/, '<main tabindex="-1"$1');
 
-export function withServerLook(html, { final = false, origin = "", preview = !NEW_LOOK_ON } = {}) {
+export function withServerLook(html, { final = false, origin = "", path = "", preview = !NEW_LOOK_ON } = {}) {
   if (!hasLookSwitch(html)) return html;
   const robots = !preview || /<meta name="robots" content="[^"]*noindex/.test(html);
   const head = robots ? SERVER_LOOK_HEAD.replace(/\n {4}<meta name="robots"[^>]*>/, "") : SERVER_LOOK_HEAD;
-  return withNoScriptMenu(withNavCta(focusableMain(focusableCode(final ? typesetPreviewMain(html) : html)), origin))
+  return withNoScriptMenu(
+    withNavCta(
+      focusableMain(focusableCode(final ? typesetPreviewMain(withPageShape(html, path, origin)) : html)),
+      origin
+    )
+  )
     .replace(/<html\b/, `<html data-look="new"${final ? " data-look-final" : ""}`)
     .replace(/(<meta name="theme-color" content=")[^"]*"/g, '$1#ffffff"')
     .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);

@@ -251,7 +251,7 @@ export function register(app) {
       c.env
     );
     const response = textResponse(
-      newLook ? withServerLook(html, { final: true, origin: new URL(c.req.url).origin }) : html,
+      newLook ? withServerLook(html, { final: true, origin: new URL(c.req.url).origin, path: "/agencies" }) : html,
       "text/html; charset=utf-8",
       { "cache-control": "no-store", "x-robots-tag": "noindex" }
     );
