@@ -227,8 +227,9 @@ test("in the new look and teaser mode a buyer sees a locked report, pays once, a
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
 
   await page.goto(`/beta/reports/${id}?look=new`);
-  await expect(page.getByRole("table", { name: "Problems found, locked until you unlock the fixes" })).toBeVisible();
-  await expect(page.getByText("Missing meta description")).toHaveCount(0);
+  const lockedTable = page.getByRole("table", { name: "Problems found, locked until you unlock the fixes" });
+  await expect(lockedTable).toBeVisible();
+  await expect(lockedTable.getByText("Missing meta description")).toBeVisible();
   await expect(page.getByRole("link", { name: "Download fix files" })).toHaveCount(0);
   const unlock = page.getByRole("complementary", { name: "Unlock the fixes" });
   await page.route("https://test.dodopayments.com/**", (route) =>

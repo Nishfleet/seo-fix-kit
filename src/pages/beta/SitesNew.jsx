@@ -117,6 +117,7 @@ const plural = (value, word) => `${Number(value || 0).toLocaleString("en-GB")} $
 /** @returns {string} a site row's short status line: verification, the weekly check (paused past the plan's limit) or why there is none */
 function shortStatus(entry, monitoringLocked, pausedHosts) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
+  if (!entry.site && !entry.schedule) return "Audited, not verified yet";
   if (!entry.schedule) return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
   if (pausedHosts.includes(entry.schedule.targetHost)) return "Paused, over plan limit";
   const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;

@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { loadTrackers } from "../../lib/requests.js";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { ConnectTracker, GitLabSignIn } from "./IntegrationsPanel.jsx";
 
@@ -23,6 +24,8 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
   const [connecting, setConnecting] = useState(false);
   const formId = useId();
   const { openerProps, region: regionRef, field: fieldRef } = useInPlaceForm(connecting, setConnecting);
+  const [justConnected, setJustConnected] = useState(false);
+  const connectedLine = useFocusResult(justConnected && Boolean(history.data?.connected), regionRef);
   if (!history.data?.connected) {
     const ways = trackers.data;
     if (!offerConnect || !history.isSuccess || !(ways?.available || ways?.gitlabSignIn)) return null;
@@ -43,12 +46,13 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
               <ConnectTracker
                 fieldRef={fieldRef}
                 only="gitlab"
-                onSaved={() =>
-                  Promise.all([
+                onSaved={() => {
+                  setJustConnected(true);
+                  return Promise.all([
                     queryClient.invalidateQueries({ queryKey: ["gitlab-mr", reportId] }),
                     queryClient.invalidateQueries({ queryKey: ["trackers"] })
-                  ])
-                }
+                  ]);
+                }}
                 providers={ways.providers}
               />
             )}
@@ -74,6 +78,11 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
   }
   return (
     <div className="github-pr" aria-label="GitLab merge request">
+      {justConnected && (
+        <p className="quiet-note" ref={connectedLine} role="status" tabIndex={-1}>
+          GitLab is connected.
+        </p>
+      )}
       <p>
         Open a merge request in <strong>{history.data.connected}</strong> with the fix files and the page template edits
         we can make safely. Nothing changes until you merge it.

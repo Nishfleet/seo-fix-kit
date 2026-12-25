@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { queryKeys } from "../../lib/queries.js";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { saveScheduleClients } from "../../lib/requests.js";
 import { sentences } from "../../lib/sentences.js";
 
@@ -22,6 +23,7 @@ export function ClientReportRecipients({ schedule }) {
   const saved = schedule.clientEmails || [];
   const unsubscribed = schedule.unsubscribedEmails || [];
   const [open, setOpen] = useState(false);
+  const { opener, region, field } = useInPlaceForm(open, setOpen);
   const [emails, setEmails] = useState(saved.join(", "));
   const [clientName, setClientName] = useState(schedule.clientName || "");
   const [summaryMode, setSummaryMode] = useState(schedule.clientSummaryMode || "off");
@@ -64,7 +66,7 @@ export function ClientReportRecipients({ schedule }) {
       {!open && (
         <p className="site-row-uptime">
           {saved.length ? <>Reports also go to {saved.join(", ")}. </> : ""}
-          <button className="text-button accent-text" onClick={() => setOpen(true)} type="button">
+          <button className="text-button accent-text" onClick={() => setOpen(true)} ref={opener} type="button">
             {saved.length ? "Change client emails" : "Email each report to a client"}
           </button>
         </p>
@@ -76,12 +78,13 @@ export function ClientReportRecipients({ schedule }) {
         </p>
       )}
       {open && (
-        <form className="client-recipients-form" onSubmit={save}>
+        <form className="client-recipients-form" onSubmit={save} ref={region}>
           <label htmlFor={`client-emails-${schedule.id}`}>Client emails (up to 5)</label>
           <input
             id={`client-emails-${schedule.id}`}
             onChange={(event) => setEmails(event.target.value)}
             placeholder="owner@client.com, marketing@client.com"
+            ref={field}
             value={emails}
           />
           <label htmlFor={`client-name-${schedule.id}`}>Client name (optional)</label>

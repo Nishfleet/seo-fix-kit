@@ -5,6 +5,7 @@ import { publicProductPageHtml } from "./pages.js";
 import { invoiceBillingEmail } from "../../shared/pricing-flags.js";
 import { escapeHtml } from "../../shared/html.js";
 import { readyIntegrations } from "../lib/integration-ready.js";
+import { agencyBookingSection } from "../../shared/agency-booking.js";
 
 const priceOf = (key, prices = {}) => prices[key] || "";
 
@@ -301,8 +302,14 @@ function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, now 
   }${error || firstInvalid ? FREE_FIX_URL_SCRIPT : ""}${FREE_FIX_FIELDS.map((field) => freeFixField(field, values, errors, field.name === firstInvalid)).join("")}<div class="free-fix-field"><label for="ff-note">Anything we should know (optional)</label><textarea class="field" id="ff-note" name="note" rows="3" maxlength="1000">${escapeHtml(values.note || "")}</textarea></div><div class="free-fix-trap" aria-hidden="true"><label for="ff-company">Leave this empty</label><input id="ff-company" name="company" tabindex="-1" autocomplete="off" /></div><input type="hidden" name="started" value="${startedAt}" /><button class="btn btn-primary" type="submit">${FREE_FIX_ACTION}</button></form>`;
 }
 
-const freeFixSent = (origin) =>
-  `<div class="free-fix-sent" role="status" tabindex="-1" autofocus><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p><p class="free-fix-next"><a class="btn btn-primary" href="${origin}/#get-started">Create a free account</a></p></div>`;
+const FREE_FIX_EMAIL_KEY = "sfk-free-fix-email";
+
+const FREE_FIX_KEEP_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var form=document.currentScript.previousElementSibling;sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");form.addEventListener("submit",function(){var email=(form.elements.email&&form.elements.email.value||"").trim();if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))sessionStorage.setItem("${FREE_FIX_EMAIL_KEY}",email)})}catch(e){}})()</script>`;
+
+const FREE_FIX_SHOW_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var email=sessionStorage.getItem("${FREE_FIX_EMAIL_KEY}");sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");var to=document.querySelector(".free-fix-sent [data-reply-to]");if(email&&to)to.textContent=email}catch(e){}})()</script>`;
+
+const freeFixSent = (origin, newLook = false) =>
+  `<div class="free-fix-sent" role="status" tabindex="-1" autofocus><p><strong>Request sent.</strong> We reply by email to ${newLook ? `<span data-reply-to>the address you gave</span>` : "the address you gave"}. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p><p class="free-fix-next"><a class="btn btn-primary" href="${origin}/#get-started">Create a free account</a></p></div>${newLook ? FREE_FIX_SHOW_EMAIL_SCRIPT : ""}`;
 
 function freeFixSection(origin, price, freeFix = {}, inHero = false) {
   return `
@@ -317,8 +324,8 @@ function freeFixSection(origin, price, freeFix = {}, inHero = false) {
         </ol>
         ${
           freeFix.sent
-            ? freeFixSent(origin)
-            : `${freeFixForm(origin, freeFix)}
+            ? freeFixSent(origin, inHero)
+            : `${freeFixForm(origin, freeFix)}${inHero ? FREE_FIX_KEEP_EMAIL_SCRIPT : ""}
         <p class="free-fix-mail">Prefer email? Write to <a href="mailto:support@seofixkit.com?subject=Free%20fix%20request">support@seofixkit.com</a> with your agency and the client site.</p>`
         }
       </section>`;
@@ -384,7 +391,7 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix 
         </ul>
         <p>Finding them is the quick part. Writing each fix, putting it in place on every client site and showing the client it worked is what eats the retainer.</p>
         <p class="agency-fit">Running a couple of dozen client sites with a team? Agency Workspace covers up to ${limits.clientSites} client sites and ${limits.teamSeats} team seats on one plan, with white-label client reports. <a href="${origin}/best-seo-tools-for-agencies">Compare it with other agency tools</a>.</p>
-      </section>${agencyFixSteps(wordpressLive, newLook)}${newLook ? "" : freeFixSection(origin, price, freeFix)}
+      </section>${agencyFixSteps(wordpressLive, newLook)}${newLook ? "" : freeFixSection(origin, price, freeFix)}${agencyBookingSection(origin, env)}
       <details class="fold"><summary>White-label reports, client sites, team seats and the audit widget</summary>
       <section class="grid three" aria-label="What you get">
         <article class="panel proof"><strong>Your brand on every report</strong><p>Your logo, colours and domain on client reports, share links and PDFs, on up to ${limits.reportDomains} report domains.</p></article>

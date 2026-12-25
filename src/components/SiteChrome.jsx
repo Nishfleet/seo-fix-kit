@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 
-export function SiteHeader({ navEnd = null }) {
+export function SiteHeader({ navEnd = null, signUp = null }) {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState(null);
   const navRef = useRef(null);
@@ -90,6 +90,11 @@ export function SiteHeader({ navEnd = null }) {
             <a className="btn btn-primary btn-sm header-cta" href="/check">
               Check a page
             </a>
+            {signUp ? (
+              <a className="btn btn-primary btn-sm header-signup" href={signUp.href}>
+                {signUp.label}
+              </a>
+            ) : null}
             <button
               aria-controls="site-nav"
               aria-expanded={open}

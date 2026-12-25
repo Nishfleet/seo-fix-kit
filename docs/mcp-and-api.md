@@ -51,7 +51,7 @@ Install the matching skill, which teaches the agent the Search Console workflows
 npx skills add seofixkit.com
 ```
 
-It is served from `/.well-known/agent-skills/index.json`. `npx skills add Nishfleet/seo-fix-kit` installs the same 19 skills from GitHub,
+It is served from `/.well-known/agent-skills/index.json`. `npx skills add Nishfleet/seo-fix-kit` installs the same 21 skills from GitHub,
 which is the form skills.sh counts installs by. The repo's own `verify` skill is marked internal, so it is left out.
 
 To run SEO on a schedule, `seofixkit-seo-loop` ships templates in its `templates/` folder: a daily GitHub Action

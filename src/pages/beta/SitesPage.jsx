@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -101,6 +102,7 @@ function siteEntries(accountData) {
     const key = hostKey(row.host);
     const entry = byHost.get(key);
     if (entry) entry.progress = row;
+    else if (key) byHost.set(key, { host: row.host, progress: row });
   }
   return [...byHost.values()];
 }
@@ -125,6 +127,7 @@ function weeklyLimit(accountData) {
 
 function statusLine(entry, monitoringLocked, formatDay = formatShortDate, paused = null) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
+  if (!entry.site && !entry.schedule) return "Audited, not verified yet";
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
     if (paused?.has(entry.schedule)) return "Weekly check paused: over your plan’s limit";
@@ -770,11 +773,7 @@ function SitePage({ host, ...props }) {
     const wanted = String(location.hash || "").replace(/^#/, "");
     if (TABS.some(([key]) => key === wanted)) setTab(wanted);
   }
-  const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
-  const focusHeading = useRef(Boolean(location.state?.focusHeading));
-  useEffect(() => {
-    if (focusHeading.current) heading.current?.focus();
-  }, []);
+  const heading = useArrivalHeading();
   const loaded = Boolean(accountData);
   const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host) || auditedOnly(accountData, host);
   const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;

@@ -28,6 +28,7 @@ interface EnvVars {
   SEOFIXKIT_PRO_SEATS?: string;
   SEOFIXKIT_VAT_INVOICES?: string;
   SEOFIXKIT_INVOICE_BILLING_EMAIL?: string;
+  AGENCY_BOOKING_URL?: string;
 }
 
 interface EnvSecrets {

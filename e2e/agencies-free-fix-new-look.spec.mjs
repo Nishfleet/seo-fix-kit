@@ -35,18 +35,17 @@ for (const width of [390, 1440]) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
 
+      const email = uniqueEmail(testInfo, "agency");
       await fillRequest(page, {
         agency: "brightleaf.example.com",
         client: "fernway.example.com",
-        email: uniqueEmail(testInfo, "agency"),
+        email,
         note: "Rank Math on this one."
       });
       await page.waitForTimeout(1600);
       await page.locator(".free-fix-form .btn-primary").click();
       await expect(page).toHaveURL(/\/agencies\?request=sent$/);
-      await expect(page.locator(".free-fix-sent")).toContainText(
-        "Request sent. We reply by email to the address you gave."
-      );
+      await expect(page.locator(".free-fix-sent")).toContainText(`Request sent. We reply by email to ${email}.`);
       await expect(page.locator(".free-fix-sent")).toBeFocused();
       await expect(page.locator(".free-fix-sent")).toBeInViewport();
       await expect(page.locator(".free-fix-form")).toHaveCount(0);
@@ -59,6 +58,28 @@ for (const width of [390, 1440]) {
     });
   });
 }
+
+test.describe("the agencies free fix confirmation", () => {
+  test.use({ viewport: { width: 390, height: 900 }, allowFailedRequests: true });
+
+  test("names the address it replies to once, keeps it out of the address bar, and forgets it after", async ({
+    page
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+    await page.goto("/agencies?look=new");
+    const email = uniqueEmail(testInfo, "reply-to");
+    await fillRequest(page, { agency: "brightleaf.example.com", client: "fernway.example.com", email });
+    await page.waitForTimeout(1600);
+    await page.locator(".free-fix-form .btn-primary").click();
+    await expect(page).toHaveURL(/\/agencies\?request=sent$/);
+    await expect(page.locator(".free-fix-sent [data-reply-to]")).toHaveText(email);
+    expect(page.url()).not.toContain(encodeURIComponent(email));
+    expect(page.url()).not.toContain(email);
+    expect(await page.evaluate(() => Object.keys(sessionStorage).length)).toBe(0);
+    await page.reload();
+    await expect(page.locator(".free-fix-sent")).toContainText("We reply by email to the address you gave.");
+  });
+});
 
 test.describe("the agencies free fix request on the first screen", () => {
   test.use({ allowFailedRequests: true });
