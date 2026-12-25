@@ -1959,6 +1959,21 @@
   margin: 12px 0 0;
 }
 
+/* A row's Save sits right under the fields it saves, at the form's end edge. Its top stays on the line under the last
+   field however many lines the "Updated by" note beside it wraps to, and the note's first line sits level with the
+   button's label. */
+:root[data-look="new"] .report-layout .issue-board-footer {
+  align-items: flex-start;
+}
+
+:root[data-look="new"] .report-layout .issue-board-footer .quiet-note {
+  padding-block-start: max(0px, calc((var(--control-h) - 1lh) / 2));
+}
+
+:root[data-look="new"] .report-layout .issue-board-footer button {
+  flex: none;
+}
+
 /* The list footer: how many rows are drawn, next to the button that draws more. */
 :root[data-look="new"] .report-layout .issue-board-show-more {
   align-items: center;

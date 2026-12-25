@@ -41,7 +41,7 @@ const copyButton = (target, label) =>
 
 const hostOf = (origin) => new URL(origin).host;
 
-function proofTable(proof, caption) {
+function proofTable(proof, caption, label = caption) {
   const rows = [
     ["Title", "title"],
     ["H1", "h1"],
@@ -51,7 +51,7 @@ function proofTable(proof, caption) {
     ["Internal links", "links"]
   ];
   const cell = (value) => (value === "" ? '<span class="demo-missing">missing</span>' : escapeHtml(value));
-  return `<div class="demo-scroll" role="region" aria-label="${escapeHtml(caption)}" tabindex="0">
+  return `<div class="demo-scroll" role="region" aria-label="${escapeHtml(label)}" tabindex="0">
             <table class="demo-table demo-proof">
               <caption>${escapeHtml(caption)}</caption>
               <thead><tr><th scope="col">Field</th><th scope="col">Raw HTML</th><th scope="col">After render</th></tr></thead>
@@ -85,7 +85,15 @@ function issueItem(issue) {
             <p>${escapeHtml(issue.why)}</p>
             <h4>Evidence</h4>
             ${pageList}
-            ${issue.proof ? proofTable(issue.proof, `Raw HTML and rendered page for ${issue.proof.path}`) : ""}
+            ${
+              issue.proof
+                ? proofTable(
+                    issue.proof,
+                    `Raw HTML and rendered page for ${issue.proof.path}`,
+                    `${issue.key}: raw HTML and rendered page for ${issue.proof.path}`
+                  )
+                : ""
+            }
             <h4>Fix</h4>
             <p>${escapeHtml(issue.fix)}</p>
             ${

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { agenciesHtml } from "../worker/routes/company-pages.js";
+import { EMAIL_DOMAIN_TOO_LONG } from "../worker/routes/free-fix-requests.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { HOST_NAME_TOO_LONG_MESSAGE, publicUrlError } from "../shared/public-check/url.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -143,6 +144,17 @@ test("a free fix request with a host name no website can have is refused with th
   assert.deepEqual(await rows(), []);
   const fine = await post({ ...request(), agencySite: `${"c".repeat(63)}.com` });
   assert.equal(fine.status, 303);
+});
+
+test("a free fix request whose email domain has a part over 63 characters is refused with the same rule as the site fields", async () => {
+  const { post, rows } = world();
+  const response = await post({ ...request(), email: `x@${"a".repeat(240)}.com` });
+  assert.equal(response.status, 400);
+  const message = EMAIL_DOMAIN_TOO_LONG.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "(?:'|&#39;|&#x27;|’)");
+  assert.match(await response.text(), new RegExp(`<p class="field-error" id="ff-email-error">${message}</p>`));
+  assert.deepEqual(await rows(), []);
+  assert.match(EMAIL_DOMAIN_TOO_LONG, /63 characters/);
+  assert.equal((await post({ ...request(), email: `x@${"a".repeat(63)}.com` })).status, 303);
 });
 
 test("a free fix request with errors in the new look comes back in the finished new-look page", async () => {
