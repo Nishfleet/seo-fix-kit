@@ -5499,6 +5499,15 @@
     white-space: nowrap;
   }
 
+  :root[data-look="new"] body:has(.site-header) main .tool-table tbody :is(th, td) {
+    padding-block: 0;
+    vertical-align: middle;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .tool-table tbody tr {
+    height: 44px;
+  }
+
   :root[data-look="new"] body:has(.site-header) main .tool-table tr > :first-child {
     background: var(--surface-card);
     left: 0;
