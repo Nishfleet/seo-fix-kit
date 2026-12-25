@@ -1,5 +1,18 @@
 import { GITLAB_DEFAULT_SITE, cleanGitLabProject, cleanGitLabSite, gitlabIssueRequest } from "./gitlab.js";
 
+/** @typedef {{ label: string, fields: string[], optional?: string[] }} TrackerSpec */
+/** @typedef {Record<string, string>} TrackerConfig */
+/** @typedef {{ severity?: string, title?: string, pageLabel?: string, pageUrl?: string, proof?: string, fix?: string, snippet?: string, acceptance?: string }} TrackerItem */
+/** @typedef {{ url: string, init: { method: string, headers: Record<string, string>, body: string } }} TrackerFetch */
+/** @typedef {{
+ *   data?: { issueCreate?: { issue?: { url?: string, identifier?: string } }, create_item?: { id?: string | number, url?: string }, permalink_url?: string, gid?: string },
+ *   errors?: { [key: string]: unknown, 0?: { message?: unknown } },
+ *   errorMessages?: unknown[], message?: unknown, err?: unknown, error_message?: unknown, error_description?: unknown,
+ *   html_url?: string, number?: number, web_url?: string, iid?: number, key?: string, url?: string, shortUrl?: string,
+ *   idShort?: number, custom_id?: string, id?: string
+ * }} TrackerPayload */
+
+/** @type {Record<string, TrackerSpec>} */
 export const TRACKERS = {
   github: { label: "GitHub Issues", fields: ["token", "repo"] },
   linear: { label: "Linear", fields: ["apiKey", "teamId"] },
@@ -19,15 +32,22 @@ export const MONDAY_API_VERSION = "2025-10";
 export const NOTION_API_VERSION = "2022-06-28";
 export const TRACKER_PUSH_LIMIT = 25;
 
+/** @type {Record<string, string>} */
+const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
+
+/** @param {unknown} value @param {number} [max] */
 const clean = (value, max = 300) =>
   String(value ?? "")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .trim()
     .slice(0, max);
 
+/** @param {string} provider @param {Record<string, unknown> | null} [input]
+ * @returns {{ error: string, config?: undefined } | { config: TrackerConfig, error?: undefined }} */
 export function cleanTrackerConfig(provider, input = {}) {
   const spec = TRACKERS[provider];
   if (!spec) return { error: `Pick ${TRACKER_NAMES}.` };
+  /** @type {TrackerConfig} */
   const config = Object.fromEntries(spec.fields.map((field) => [field, clean(input?.[field], 500)]));
   if (provider === "gitlab") {
     const site = cleanGitLabSite(config.site || GITLAB_DEFAULT_SITE);
@@ -35,7 +55,9 @@ export function cleanTrackerConfig(provider, input = {}) {
     const project = cleanGitLabProject(config.project);
     if (project.error) return { error: project.error };
     if (!config.token) return { error: "Fill in token." };
-    return { config: { site: site.site, token: config.token, project: project.project } };
+    /** @description cleanGitLabSite and cleanGitLabProject give either a non-empty error or the cleaned value, so past the checks above the value is there */
+    const cleaned = { site: /** @type {string} */ (site.site), project: /** @type {string} */ (project.project) };
+    return { config: { site: cleaned.site, token: config.token, project: cleaned.project } };
   }
   const missing = spec.fields.filter((field) => !config[field] && !spec.optional?.includes(field));
   if (missing.length) return { error: `Fill in ${missing.join(", ")}.` };
@@ -85,6 +107,7 @@ export function cleanTrackerConfig(provider, input = {}) {
   return { config };
 }
 
+/** @param {string} provider @param {TrackerConfig} [config] @returns {string} */
 export function trackerLabel(provider, config = {}) {
   if (provider === "github") return config.repo;
   if (provider === "gitlab")
@@ -98,8 +121,9 @@ export function trackerLabel(provider, config = {}) {
   return `team ${config.teamId}`;
 }
 
+/** @param {TrackerItem} [item] @param {string} [reportUrl] */
 export function issueText(item = {}, reportUrl = "") {
-  const severity = { critical: "Critical", warning: "Warning", notice: "Notice" }[item.severity] || "Issue";
+  const severity = SEVERITY_LABELS[item.severity || ""] || "Issue";
   const title = clean(`[SEO] ${item.title || "SEO problem"}${item.pageLabel ? ` on ${item.pageLabel}` : ""}`, 240);
   const lines = [
     `**${severity}** found by SEO Fix Kit${item.pageUrl ? ` on ${item.pageUrl}` : ""}.`,
@@ -112,8 +136,10 @@ export function issueText(item = {}, reportUrl = "") {
   return { title, markdown: lines.join("\n").slice(0, 20000) };
 }
 
+/** @param {string} markdown */
 const plain = (markdown) => markdown.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1: $2");
 
+/** @param {string} markdown */
 function jiraDoc(markdown) {
   const content = plain(markdown)
     .split(/\n{2,}|\n(?=\S)/)
@@ -125,7 +151,9 @@ function jiraDoc(markdown) {
 const NOTION_TEXT = 2000;
 const NOTION_BLOCKS = 100;
 
+/** @param {string} text @param {string} [link] */
 function notionText(text, link) {
+  /** @type {{ type: string, text: { content: string, link?: { url: string } } }[]} */
   const parts = [];
   for (let at = 0; at < text.length && parts.length < 100; at += NOTION_TEXT)
     parts.push({
@@ -135,8 +163,11 @@ function notionText(text, link) {
   return parts;
 }
 
+/** @param {string} markdown */
 export function notionBlocks(markdown) {
+  /** @type {Record<string, unknown>[]} */
   const blocks = [];
+  /** @param {string} type @param {Record<string, unknown>} body */
   const add = (type, body) => blocks.push({ object: "block", type, [type]: body });
   const chunks = markdown.split(/```/);
   chunks.forEach((chunk, index) => {
@@ -156,8 +187,10 @@ export function notionBlocks(markdown) {
   return blocks.slice(0, NOTION_BLOCKS);
 }
 
+/** @param {string} text */
 const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** @param {string} markdown */
 export function hubspotTaskHtml(markdown) {
   const chunks = markdown.split(/```/);
   return chunks
@@ -181,8 +214,11 @@ export function hubspotTaskHtml(markdown) {
     .slice(0, 65000);
 }
 
+/** @param {string} provider @param {TrackerConfig} config @param {TrackerItem} item @param {string} [reportUrl] @param {number} [now]
+ * @returns {TrackerFetch} */
 export function trackerRequest(provider, config, item, reportUrl = "", now = Date.now()) {
   const { title, markdown } = issueText(item, reportUrl);
+  /** @param {string} url @param {Record<string, string>} headers @param {unknown} body @returns {TrackerFetch} */
   const json = (url, headers, body) => ({
     url,
     init: { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) }
@@ -293,6 +329,8 @@ export function trackerRequest(provider, config, item, reportUrl = "", now = Dat
   );
 }
 
+/** @param {string} provider @param {TrackerConfig} config @param {{ ok?: boolean, id?: string } | null | undefined} result @param {TrackerItem} item @param {string} [reportUrl]
+ * @returns {TrackerFetch | null} */
 export function trackerFollowUp(provider, config, result, item, reportUrl = "") {
   if (provider !== "monday" || !result?.id) return null;
   const body = escapeHtml(plain(issueText(item, reportUrl).markdown)).replace(/\n/g, "<br>");
@@ -309,6 +347,7 @@ export function trackerFollowUp(provider, config, result, item, reportUrl = "") 
   };
 }
 
+/** @param {string} provider @param {number} status @param {TrackerPayload | null | undefined} payload @param {TrackerConfig} [config] */
 export function trackerResult(provider, status, payload, config = {}) {
   if (provider === "linear") {
     const issue = payload?.data?.issueCreate?.issue;
