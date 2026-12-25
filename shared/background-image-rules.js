@@ -1,18 +1,22 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+
 const LIST = 4;
 
+/** @param {string} [value] */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {{ pages?: AuditPage[] }} [report] */
 export function backgroundImageFindings({ pages = [] } = {}) {
   const hits = pages
     .filter((page) => (page.rendered?.backgroundImages || []).length)
-    .map((page) => ({ page: page.finalUrl || page.url, images: page.rendered.backgroundImages }));
+    .map((page) => ({ page: page.finalUrl || page.url, images: page.rendered?.backgroundImages || [] }));
   if (!hits.length) return [];
   const shown = hits.slice(0, LIST).map(
     (hit) =>

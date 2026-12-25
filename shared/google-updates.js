@@ -1,7 +1,15 @@
+/** @typedef {(typeof GOOGLE_UPDATES)[number]} GoogleUpdate */
+/** @typedef {(typeof GOOGLE_UPCOMING)[number]} UpcomingUpdate */
+/** @typedef {{ id?: unknown, begin?: string, end?: string, external_desc?: string, affected_products?: ({ title?: string } | null)[], updates?: ({ text?: string, when?: string, created?: string } | null)[] }} GoogleIncident */
+/** @typedef {{ before: number | null, after: number | null, afterDays: number }} ClickWindow */
+/** @typedef {{ checkedAt?: string, performance?: { days?: number, calls?: number, through?: string } | null, grid?: { keywords?: { points?: number, top3?: number }[] } | null }} LocalSnapshot */
+/** @typedef {{ key: string, label: string, unit?: string, changeUnit?: string, before: number | null, after: number | null, change: number | null }} ImpactMetric */
+
 export const GOOGLE_RANKING_HISTORY_URL = "https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history";
 export const GOOGLE_INCIDENTS_URL = "https://status.search.google.com/incidents.json";
 const INCIDENT = "https://status.search.google.com/incidents/";
 
+/** @param {string} name @param {string} kind @param {string} start @param {string} end @param {string} [url] */
 const update = (name, kind, start, end, url = GOOGLE_RANKING_HISTORY_URL) => ({
   id: slugOf(name),
   name,
@@ -11,6 +19,7 @@ const update = (name, kind, start, end, url = GOOGLE_RANKING_HISTORY_URL) => ({
   url
 });
 
+/** @param {unknown} name */
 export function slugOf(name) {
   return String(name || "")
     .toLowerCase()
@@ -56,6 +65,7 @@ export const GOOGLE_UPDATES = [
   update("December 2026 spam update", "spam", "2026-12-08", "", `${INCIDENT}heo3hA3QQ3rnMjqxFW5z`)
 ];
 
+/** @param {string} name @param {string} kind @param {string} month @param {string} announced @param {string} focus @param {string} [url] */
 const planned = (name, kind, month, announced, focus, url = GOOGLE_RANKING_HISTORY_URL) => ({
   id: slugOf(name),
   name,
@@ -98,6 +108,7 @@ const NAME_PATTERN = new RegExp(
   `\\b(${MONTHS.join("|")}) (20\\d\\d) (core|spam|link spam|helpful content|reviews|product reviews) update\\b`,
   "i"
 );
+/** @type {Record<string, string>} */
 const KIND = {
   core: "core",
   spam: "spam",
@@ -108,20 +119,25 @@ const KIND = {
 };
 const STARTED = /\b(released|rolling out|began|started|is live)\b/i;
 const PLANNED = /\b(will|plans? to|planning to|soon|next week|in the coming|upcoming|expected to)\b/i;
+/** @param {string} text */
 const isStart = (text) => STARTED.test(text) && !PLANNED.test(text);
 const DAY_MS = 86_400_000;
+/** @param {string} day @param {number} days */
 const shiftDay = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
 const KIND_ORDER = ["core", "helpful", "reviews", "spam"];
+/** @param {string} kind */
 const kindRank = (kind) => {
   const index = KIND_ORDER.indexOf(kind);
   return index < 0 ? KIND_ORDER.length : index;
 };
 
+/** @param {{ start?: string, end?: string } | null | undefined} entry @param {number} [openDays] */
 export function updateLastDay(entry, openDays = 21) {
   return entry?.end || (entry?.start ? shiftDay(entry.start, openDays) : "");
 }
 
+/** @param {GoogleUpdate[] | null | undefined} updates @param {string} fromDay @param {string} toDay @param {{ afterDays?: number, openDays?: number }} [options] */
 export function updatesDuring(updates, fromDay, toDay, { afterDays = 7, openDays = 21 } = {}) {
   if (!fromDay || !toDay) return [];
   return (Array.isArray(updates) ? updates : [])
@@ -136,6 +152,7 @@ export function updatesDuring(updates, fromDay, toDay, { afterDays = 7, openDays
     );
 }
 
+/** @param {GoogleUpdate[] | null | undefined} updates @param {string} fromDay @param {string} toDay @param {{ afterDays?: number, openDays?: number }} [options] */
 export function updateDuring(updates, fromDay, toDay, options) {
   return updatesDuring(updates, fromDay, toDay, options)[0] || null;
 }
@@ -144,6 +161,7 @@ export const SEARCH_CONSOLE_URL = "https://search.google.com/search-console";
 /** @type {string} Google's own page on sending feedback about an announced ranking update, and the UK appeal link. */
 export const GOOGLE_RANKING_FEEDBACK_URL = "https://developers.google.com/search/docs/ranking/submit-feedback";
 
+/** @param {string} [name] */
 export function updateFeedbackTag(name) {
   const words = String(name || "")
     .split(/\s+/)
@@ -154,6 +172,7 @@ export function updateFeedbackTag(name) {
   return `#${rest.map((word) => word[0].toUpperCase() + word.slice(1).toLowerCase()).join("")}Update${year}`;
 }
 
+/** @param {{ name?: string } | null} [entry] */
 export function updateFeedbackLine(entry) {
   const tag = updateFeedbackTag(entry?.name);
   return tag
@@ -161,12 +180,14 @@ export function updateFeedbackLine(entry) {
     : "";
 }
 
+/** @param {GoogleUpdate | null} [entry] */
 export function updateSummary(entry) {
   return entry
     ? { name: entry.name, kind: entry.kind || "", start: entry.start, end: entry.end || "", url: entry.url }
     : null;
 }
 
+/** @param {unknown} value */
 export function pacificDay(value) {
   const time = Date.parse(String(value || ""));
   if (!Number.isFinite(time)) return "";
@@ -183,6 +204,7 @@ const STATED_START = new RegExp(
   "i"
 );
 
+/** @param {unknown[]} texts @param {string} year @param {string} namedMonth */
 function statedStart(texts, year, namedMonth) {
   for (const text of texts) {
     const match = String(text || "").match(STATED_START);
@@ -196,6 +218,7 @@ function statedStart(texts, year, namedMonth) {
   return "";
 }
 
+/** @param {GoogleIncident} incident */
 function incidentName(incident) {
   const texts = [incident?.external_desc, ...(incident?.updates || []).map((entry) => entry?.text)];
   for (const text of texts) {
@@ -208,11 +231,13 @@ function incidentName(incident) {
   return null;
 }
 
+/** @param {GoogleIncident} incident */
 function isRanking(incident) {
   const products = Array.isArray(incident?.affected_products) ? incident.affected_products : [];
   return !products.length || products.some((product) => /ranking/i.test(String(product?.title || "")));
 }
 
+/** @param {{ stated: string, releases: unknown[], namedMonth: string, begin: string }} facts */
 function isAnnouncement({ stated, releases, namedMonth, begin }) {
   return !stated && !releases.length && namedMonth > begin.slice(0, 7);
 }
@@ -224,7 +249,9 @@ function isAnnouncement({ stated, releases, namedMonth, begin }) {
  */
 export function parseUpcomingGoogleUpdates(incidents) {
   const found = new Map();
-  for (const incident of Array.isArray(incidents) ? incidents : []) {
+  /** @description The dashboard's parsed JSON: every field read below is optional-chained or coerced with String. */
+  const list = /** @type {GoogleIncident[]} */ (Array.isArray(incidents) ? incidents : []);
+  for (const incident of list) {
     if (!isRanking(incident)) continue;
     const named = incidentName(incident);
     if (!named) continue;
@@ -248,9 +275,9 @@ export function parseUpcomingGoogleUpdates(incidents) {
 }
 
 /** @param {Array<{ id: string }>} started updates that have started, as loadGoogleUpdates gives them
- * @param {Array<any>} [fresh] announcements read from the dashboard feed
+ * @param {UpcomingUpdate[]} [fresh] announcements read from the dashboard feed
  * @param {string} [today] YYYY-MM-DD; an announcement for a month that has fully passed without a start is dropped
- * @returns {Array<any>} announced updates that have not started, soonest first, with Google's stated focus kept
+ * @returns {UpcomingUpdate[]} announced updates that have not started, soonest first, with Google's stated focus kept
  */
 export function upcomingGoogleUpdates(started, fresh = [], today = new Date().toISOString().slice(0, 10)) {
   const begun = new Set((Array.isArray(started) ? started : []).map((entry) => entry?.id));
@@ -264,8 +291,9 @@ export function upcomingGoogleUpdates(started, fresh = [], today = new Date().to
     .sort((a, b) => a.month.localeCompare(b.month) || a.id.localeCompare(b.id));
 }
 
-/** @param {Array<any>} updates started updates
- * @returns {Array<any>} the same updates, each carrying the focus Google gave when it announced it
+/** @template {{ id: string, focus?: string }} T
+ * @param {T[]} updates started updates
+ * @returns {T[]} the same updates, each carrying the focus Google gave when it announced it
  */
 export function withStatedFocus(updates) {
   const focus = new Map(GOOGLE_UPCOMING.map((entry) => [entry.id, entry.focus]));
@@ -274,15 +302,18 @@ export function withStatedFocus(updates) {
   );
 }
 
+/** @param {unknown} incidents */
 export function parseGoogleIncidents(incidents) {
   const found = new Map();
-  for (const incident of Array.isArray(incidents) ? incidents : []) {
+  /** @description The dashboard's parsed JSON: every field read below is optional-chained or coerced with String. */
+  const list = /** @type {GoogleIncident[]} */ (Array.isArray(incidents) ? incidents : []);
+  for (const incident of list) {
     if (!isRanking(incident)) continue;
     const named = incidentName(incident);
     if (!named) continue;
     const releases = (incident.updates || [])
       .filter((entry) => isStart(String(entry?.text || "")))
-      .map((entry) => pacificDay(entry.when || entry.created))
+      .map((entry) => pacificDay(entry?.when || entry?.created))
       .filter(Boolean)
       .sort();
     const begin = pacificDay(incident.begin);
@@ -309,6 +340,7 @@ export function parseGoogleIncidents(incidents) {
   return [...found.values()];
 }
 
+/** @param {GoogleUpdate[]} [base] @param {GoogleUpdate[]} [fresh] */
 export function mergeGoogleUpdates(base = GOOGLE_UPDATES, fresh = []) {
   const byId = new Map(base.map((entry) => [entry.id, entry]));
   for (const entry of fresh) {
@@ -331,8 +363,11 @@ export const UPDATE_SETTLE_DAYS = 7;
 export const UPDATE_IMPACT_DAYS = 28;
 export const UPDATE_IMPACT_LOOKBACK_DAYS = 120;
 const MIN_AFTER_DAYS = 7;
+/** @param {unknown} value */
 const dayOf = (value) => String(value || "").slice(0, 10);
+/** @param {number} total @param {number} days */
 const perDay = (total, days) => (days > 0 ? Math.round((total / days) * 10) / 10 : null);
+/** @param {number | null | undefined} before @param {number | null | undefined} after */
 const changeOf = (before, after) =>
   before === null || after === null || before === undefined || after === undefined
     ? null
@@ -342,7 +377,7 @@ const changeOf = (before, after) =>
         ? null
         : 0;
 
-/** @param {any} entry a dated ranking update
+/** @param {{ start: string, end?: string }} entry a dated ranking update
  * @param {string} today day to judge from, YYYY-MM-DD
  * @returns {{ state: string, judgeAfter: string, before: { from: string, to: string }, after: { from: string, to: string } }} its windows */
 export function updateWindows(entry, today) {
@@ -357,9 +392,9 @@ export function updateWindows(entry, today) {
   };
 }
 
-/** @param {any[]} updates ranking updates
+/** @param {GoogleUpdate[] | null | undefined} updates ranking updates
  * @param {string} today YYYY-MM-DD
- * @returns {any[]} the updates that started in the lookback window, newest first */
+ * @returns {GoogleUpdate[]} the updates that started in the lookback window, newest first */
 export function recentUpdates(updates, today) {
   const since = shiftDay(today, -UPDATE_IMPACT_LOOKBACK_DAYS);
   return (Array.isArray(updates) ? updates : [])
@@ -367,25 +402,29 @@ export function recentUpdates(updates, today) {
     .sort((a, b) => b.start.localeCompare(a.start) || kindRank(a.kind) - kindRank(b.kind));
 }
 
-/** @param {any[]} updates ranking updates
- * @param {{ day: string, clicks: number }[]} history Search Console clicks by day
- * @param {string} today last day Search Console has data for
- * @returns {Record<string, { before: number, after: number, afterDays: number }>} average daily clicks either side of each settled update */
+/** @param {GoogleUpdate[] | null | undefined} updates ranking updates
+ * @param {{ day: string, clicks: number }[] | null} [history] Search Console clicks by day
+ * @param {string} [today] last day Search Console has data for
+ * @returns {Record<string, ClickWindow>} average daily clicks either side of each settled update */
 export function updateClickWindows(updates, history = [], today) {
   const byDay = new Map((history || []).map((row) => [dayOf(row.day), Number(row.clicks) || 0]));
+  /** @param {string} from @param {string} to */
   const total = (from, to) => {
     let sum = 0;
     let days = 0;
     for (let day = from; day <= to; day = shiftDay(day, 1)) {
       if (!byDay.has(day)) continue;
-      sum += byDay.get(day);
+      sum += Number(byDay.get(day));
       days += 1;
     }
     return { sum, days };
   };
+  /** @description Every caller passes today. It follows the defaulted history, so the signature marks it optional; a missing one still throws in shiftDay. */
+  const lastDay = /** @type {string} */ (today);
+  /** @type {Record<string, ClickWindow>} */
   const out = {};
-  for (const entry of recentUpdates(updates, today)) {
-    const windows = updateWindows(entry, today);
+  for (const entry of recentUpdates(updates, lastDay)) {
+    const windows = updateWindows(entry, lastDay);
     if (windows.state !== "ready") continue;
     const before = total(windows.before.from, windows.before.to);
     const after = total(windows.after.from, windows.after.to);
@@ -399,6 +438,7 @@ export function updateClickWindows(updates, history = [], today) {
   return out;
 }
 
+/** @param {LocalSnapshot["grid"]} grid */
 const gridShare = (grid) => {
   const keywords = grid?.keywords || [];
   const points = keywords.reduce((sum, row) => sum + (Number(row.points) || 0), 0);
@@ -406,8 +446,8 @@ const gridShare = (grid) => {
   return points ? Math.round((top3 / points) * 100) : null;
 };
 
-/** @param {{ updates?: any[], today?: string, clicks?: any, snapshots?: any[] }} input ranking updates, Search Console click windows and stored local snapshots
- * @returns {any[]} one card per recent update: still rolling, settling until a day, or before and after numbers */
+/** @param {{ updates?: GoogleUpdate[], today?: string, clicks?: Record<string, ClickWindow> | null, snapshots?: LocalSnapshot[] | null }} input ranking updates, Search Console click windows and stored local snapshots
+ * @returns {{ id: string, name: string, kind: string, start: string, end: string, url: string, state: string, judgeAfter: string, metrics: ImpactMetric[] }[]} one card per recent update: still rolling, settling until a day, or before and after numbers */
 export function updateImpact({ updates = [], today = "", clicks = null, snapshots = [] } = {}) {
   if (!today) return [];
   const stored = (snapshots || [])
@@ -429,6 +469,7 @@ export function updateImpact({ updates = [], today = "", clicks = null, snapshot
         url: entry.url || "",
         state: windows.state,
         judgeAfter: windows.judgeAfter,
+        /** @type {ImpactMetric[]} */
         metrics: []
       };
       if (windows.state !== "ready") return card;
@@ -441,15 +482,17 @@ export function updateImpact({ updates = [], today = "", clicks = null, snapshot
           after: click.after,
           change: changeOf(click.before, click.after)
         });
+      /** @param {LocalSnapshot & { day: string }} row */
       const callsOf = (row) =>
         row.performance && Number(row.performance.days) > 0
           ? perDay(Number(row.performance.calls) || 0, Number(row.performance.days))
           : null;
+      /** @param {LocalSnapshot & { day: string }} row */
       const throughOf = (row) => dayOf(row.performance?.through) || row.day;
       const callsBefore = stored.filter((row) => callsOf(row) !== null && throughOf(row) < entry.start).at(-1);
       const callsAfter = stored.find(
         (row) =>
-          callsOf(row) !== null && shiftDay(throughOf(row), -(Number(row.performance.days) - 1)) >= windows.judgeAfter
+          callsOf(row) !== null && shiftDay(throughOf(row), -(Number(row.performance?.days) - 1)) >= windows.judgeAfter
       );
       if (callsBefore && callsAfter)
         card.metrics.push({
@@ -471,7 +514,7 @@ export function updateImpact({ updates = [], today = "", clicks = null, snapshot
           changeUnit: "points",
           before,
           after,
-          change: after - before
+          change: Number(after) - Number(before)
         });
       }
       return card;

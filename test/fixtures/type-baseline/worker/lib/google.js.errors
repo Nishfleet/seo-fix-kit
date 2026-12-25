@@ -24,7 +24,6 @@ TS2339: Property 'updateClicks' does not exist on type '{ status: string; window
 TS2345: Argument of type '{ pages: { path: any; sessions: any; keyEvents: any; revenue: any; }[]; currencyCode: string; }' is not assignable to parameter of typ
 TS2551: Property 'aiPages' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: { se
 TS2551: Property 'ranges' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: { sea
-TS2741: Property 'earliestDay' is missing in type '{ history: any; endDay: string; pulse: { updatedThrough: string; last24: any; previous24: any; weekAgo24: any
 TS7006: Parameter 'a' implicitly has an 'any' type.
 TS7006: Parameter 'accessToken' implicitly has an 'any' type.
 TS7006: Parameter 'accessToken' implicitly has an 'any' type.

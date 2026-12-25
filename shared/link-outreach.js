@@ -2,6 +2,10 @@ import { salePageLinks } from "./backlink-audit.js";
 import { anchorsIn, htmlText, pageDirectives } from "./link-check.js";
 import { registrableDomain } from "./link-graph.js";
 
+/** @typedef {{ postedAt: string, url: string, text: string }} JournalistRequest */
+/** @typedef {{ title?: string, url?: string, facts?: string[], linkSentence?: string, linkedRival?: string }} ProspectPage */
+/** @typedef {{ deadUrl?: string, deadTitle?: string, from?: string }} BrokenLinkPitch */
+
 const STOP = new Set(
   "a an and are as at be best by can do for from get how i in is it my near of on or our the to top vs what when where which who why with you your".split(
     " "
@@ -14,6 +18,7 @@ const CONTACT_PATH =
 const SOCIAL = /(?:^|\.)(?:linkedin\.com|x\.com|twitter\.com|facebook\.com|instagram\.com|bsky\.app|threads\.net)$/i;
 const JUNK_EMAIL = /\.(?:png|jpe?g|gif|webp|svg)$|^(?:no-?reply|donotreply)@|@(?:example|sentry|wixpress|domain)\./i;
 
+/** @param {unknown} value */
 export function safeUrl(value) {
   try {
     const url = new URL(String(value || ""));
@@ -23,6 +28,7 @@ export function safeUrl(value) {
   }
 }
 
+/** @param {{ articles?: unknown } | null | undefined} payload GDELT doc API response */
 export function parseGdeltArticles(payload) {
   return (Array.isArray(payload?.articles) ? payload.articles : [])
     .map((row) => ({
@@ -36,6 +42,7 @@ export function parseGdeltArticles(payload) {
     .filter((row) => safeUrl(row.url));
 }
 
+/** @param {{ hits?: unknown } | null | undefined} payload Hacker News Algolia search response */
 export function parseHnHits(payload) {
   return (Array.isArray(payload?.hits) ? payload.hits : [])
     .map((row) => ({
@@ -47,8 +54,10 @@ export function parseHnHits(payload) {
     .filter((row) => safeUrl(row.url));
 }
 
+/** @param {string} value */
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {unknown} html @param {string} brand @param {string} siteDomain */
 export function mentionCheck(html, brand, siteDomain) {
   const text = htmlText(html);
   const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(brand)}(?=$|[^\\p{L}\\p{N}])`, "iu");
@@ -69,6 +78,7 @@ export function mentionCheck(html, brand, siteDomain) {
   };
 }
 
+/** @param {{ rankTracking?: { keywords?: { keyword?: string }[] } | null, keywordVolumes?: { rows?: { keyword?: string }[], keywords?: { keyword?: string }[] } | null, pages?: { title?: string, rendered?: { h1s?: string[] } | null }[] }} [report] */
 export function topicTerms(report = {}) {
   const phrases = [
     ...(report.rankTracking?.keywords || []).map((row) => row.keyword),
@@ -90,6 +100,7 @@ export function topicTerms(report = {}) {
     .map(([word]) => word);
 }
 
+/** @param {unknown} payload Mastodon statuses response @param {string} [instance] */
 export function parseMastodonStatuses(payload, instance = "") {
   return (Array.isArray(payload) ? payload : [])
     .map((row) => ({
@@ -103,6 +114,7 @@ export function parseMastodonStatuses(payload, instance = "") {
     .filter((row) => safeUrl(row.url) && row.text);
 }
 
+/** @param {JournalistRequest[]} requests @param {string[]} terms @param {number} [now] @param {number} [maxAgeDays] */
 export function matchJournalistRequests(requests, terms, now = Date.now(), maxAgeDays = 14) {
   const wanted = new Set(terms);
   const seen = new Set();
@@ -162,11 +174,13 @@ const DIRECTORY_TEXT = /\b(?:submit|add|list|claim) your (?:site|website|listing
 export function siteKindSigns(html, page) {
   const source = String(html || "");
   const text = htmlText(source);
+  /** @type {{ kind: "shop" | "forum" | "directory", proof: string, href: string }[]} */
   const signs = [];
   const shop =
     (/"@type"\s*:\s*"(?:Product|OfferCatalog)"/.test(source) && "product markup") ||
     (/<meta[^>]+property=["']og:type["'][^>]+content=["']product/i.test(source) && "product page tags") ||
-    (SHOP_GENERATOR.exec(source)?.[0] && `built on ${SHOP_GENERATOR.exec(source)[0].replace(/^cdn\.|\.com$/gi, "")}`) ||
+    (SHOP_GENERATOR.exec(source)?.[0] &&
+      `built on ${SHOP_GENERATOR.exec(source)?.[0].replace(/^cdn\.|\.com$/gi, "")}`) ||
     (/\badd to (?:cart|basket|bag)\b/i.test(text) && '"Add to cart" buttons');
   if (shop) signs.push({ kind: "shop", proof: shop, href: page.href });
   const forum =
@@ -186,6 +200,7 @@ export function pageLanguage(html) {
   return lang.toLowerCase();
 }
 
+/** @param {string} html @param {unknown} pageUrl */
 export function contactsFromHtml(html, pageUrl) {
   const page = safeUrl(pageUrl);
   if (!page)
@@ -247,6 +262,7 @@ export function contactsFromHtml(html, pageUrl) {
   };
 }
 
+/** @param {string} address @param {string} host */
 function emailRank(address, host) {
   const [local, domain] = address.split("@");
   const own = registrableDomain(domain) === registrableDomain(host) ? 0 : 10;
@@ -256,6 +272,7 @@ function emailRank(address, host) {
   return own + role;
 }
 
+/** @param {{ status?: number, ok?: boolean, html?: string, robotsHeader?: string, url?: string } | null | undefined} result the fetched page that promised a link @param {string} siteDomain */
 export function promisedLinkVerdict(result, siteDomain) {
   if (!result) return { status: "unreachable" };
   if (result.status === 404 || result.status === 410) return { status: "page-gone" };
@@ -285,6 +302,7 @@ const FACT_MIN = 40;
 const FACT_MAX = 240;
 const BLOCK = /<(p|li|td|h[1-3]|blockquote|figcaption)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
 
+/** @param {unknown} text */
 function sentencesOf(text) {
   return String(text || "")
     .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
@@ -303,6 +321,7 @@ export function prospectPageFacts(html = "", rivals = []) {
     htmlText(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || "") ||
     htmlText(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(body)?.[1] || "");
   const wanted = new Set(rivals.map(registrableDomain).filter(Boolean));
+  /** @type {string[]} */
   const sentences = [];
   let linkSentence = "";
   let linkedRival = "";
@@ -335,6 +354,7 @@ export const OUTREACH_EMAIL_SCHEMA = {
   additionalProperties: false
 };
 
+/** @param {{ site: string, prospect: string, reasons?: string[], pitchUrl?: string, contactName?: string, siteSummary?: string, brokenLink?: BrokenLinkPitch | null, page?: ProspectPage | null }} input */
 export function outreachEmailPrompt({
   site,
   prospect,
@@ -349,7 +369,7 @@ export function outreachEmailPrompt({
   const facts = page?.facts?.length ? page.facts : [];
   return [
     `Write a short outreach email from the team at ${site} to the editor of ${prospect}, asking them to consider linking to ${pitchUrl || `a page on ${site}`}.`,
-    facts.length
+    facts.length && page
       ? [
           `Their page "${page.title || page.url}" (${page.url}) says, word for word:`,
           ...facts.map((fact, index) => `${index + 1}. "${fact}"`),

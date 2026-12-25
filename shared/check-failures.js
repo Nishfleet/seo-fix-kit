@@ -1,5 +1,6 @@
 /** @typedef {{ code: string, title: string, message: string, nextStep: string, retryable: boolean, siteFault: boolean, vendor?: string, httpStatus?: number }} CheckFailure */
 
+/** @type {Record<string, string>} */
 const FIREWALL_HELP = {
   Cloudflare:
     "In Cloudflare, open Security > Bots and turn on Allow verified bots, or add a WAF skip rule for verified bots, then check again.",
@@ -16,6 +17,7 @@ const FIREWALL_HELP = {
   Anubis: "In your Anubis policy, allow verified search and AI bots, then check again."
 };
 
+/** @type {Record<string, string>} */
 const VENDOR_LABEL = { HUMAN: "HUMAN (PerimeterX)" };
 
 export const vendorLabel = (vendor = "") => VENDOR_LABEL[vendor] || vendor;
@@ -148,19 +150,25 @@ const COPY = {
   }
 };
 
+/** @param {string} message */
 export const ourSideFailure = (message) => failure("CHECK_FAILED", { message, nextStep: CHECKS_KEPT });
 
 export const CHECK_FAILURE_CODES = Object.freeze(Object.keys(COPY));
 
 export const checkFailureFor = failure;
 
+/** @param {unknown} error */
 const errorText = (error) => {
   if (!error) return "";
   if (typeof error === "string") return error;
-  const parts = [error.message, error.code, error.cause?.code, error.cause?.message];
+  /** @description Any other truthy thrown value: a missing property reads as undefined, which the filter drops. */
+  const thrown =
+    /** @type {{ message?: unknown, code?: unknown, cause?: { code?: unknown, message?: unknown } | null }} */ (error);
+  const parts = [thrown.message, thrown.code, thrown.cause?.code, thrown.cause?.message];
   return parts.filter(Boolean).map(String).join(" ");
 };
 
+/** @type {[string, RegExp][]} */
 const PATTERNS = [
   ["PRIVATE_ADDRESS", /private or internal address/i],
   [
@@ -183,6 +191,7 @@ const PATTERNS = [
   ["NOT_HTML", /didn['’]t return a web page/i]
 ];
 
+/** @param {unknown} error */
 export function classifyCheckFailure(error) {
   const code = /** @type {{ code?: string }} */ (error)?.code;
   if (code === "BROWSER_BUSY") return failure("BROWSER_BUSY");
@@ -192,6 +201,7 @@ export function classifyCheckFailure(error) {
   return failure("CHECK_FAILED");
 }
 
+/** @param {{ kind?: string, status?: number | null, vendor?: string, label?: string, message?: string }} served */
 export function servedPageFailure(served) {
   const status = Number(served.status) || 0;
   const vendor = vendorLabel(served.vendor || "");
@@ -229,6 +239,7 @@ export function servedPageFailure(served) {
   });
 }
 
+/** @param {CheckFailure} result @param {Record<string, unknown>} [extra] */
 export function failureBody(result, extra = {}) {
   return {
     ok: false,

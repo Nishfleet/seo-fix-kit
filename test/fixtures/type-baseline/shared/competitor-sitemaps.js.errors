@@ -1,5 +1,0 @@
-TS7006: Parameter 'fetcher' implicitly has an 'any' type.
-TS7006: Parameter 'init' implicitly has an 'any' type.
-TS7006: Parameter 'input' implicitly has an 'any' type.
-TS7006: Parameter 'origin' implicitly has an 'any' type.
-TS7006: Parameter 'privateAddressResolver' implicitly has an 'any' type.

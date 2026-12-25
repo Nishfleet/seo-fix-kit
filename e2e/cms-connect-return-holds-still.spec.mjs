@@ -38,7 +38,7 @@ test("returning from the WordPress connect holds the board still and focuses the
   await startCounting(page);
   releaseSiteTools();
 
-  const note = panel.getByRole("status").filter({ hasText: "WordPress is connected." });
+  const note = panel.getByRole("status").filter({ hasText: "Access approved." });
   await expect(note).toBeFocused();
   await expect(panel.locator(".cms-edge").filter({ hasText: "Broken addresses and site schema" })).toBeVisible();
   await page.waitForLoadState("networkidle");

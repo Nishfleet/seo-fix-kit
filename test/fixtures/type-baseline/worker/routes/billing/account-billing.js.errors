@@ -13,7 +13,6 @@ TS2339: Property 'targetHost' does not exist on type '{}'.
 TS2339: Property 'targetHost' does not exist on type '{}'.
 TS2339: Property 'targetUrl' does not exist on type '{}'.
 TS2339: Property 'url' does not exist on type '{}'.
-TS2345: Argument of type '{ status: string; total: number; approved: number; approvedExecutable: number; dismissed: number; executable: number; delivered: numbe
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'config' implicitly has an 'any' type.

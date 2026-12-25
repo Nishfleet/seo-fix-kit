@@ -7,8 +7,7 @@ import { fileURLToPath } from "node:url";
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 const NOT_CHECKED = {
   "pages/admin/": "staff tools, never in the new look",
-  "pages/LandingPage.jsx": "the old public landing page, outside the app",
-  "pages/report/CmsFixPanel.jsx": "its connect form moves onto useFieldErrors in its own change"
+  "pages/LandingPage.jsx": "the old public landing page, outside the app"
 };
 
 /** @param {string} dir @returns {string[]} */

@@ -161,7 +161,7 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
     return readPrefix(response, maxBytes);
   }
 
-  /** @param {{ url: string, kind?: string }[]} [targets] */
+  /** @template {{ url: string, kind?: string }} T @param {T[]} [targets] */
   async function probeImageMetadata(targets = []) {
     return Promise.all(
       targets.map(async (target) => {

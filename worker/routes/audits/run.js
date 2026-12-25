@@ -28,8 +28,9 @@ const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
 
 const objectInput = z.record(z.string(), z.unknown()).nullish();
 
+/** @template {string} K @template S @param {K[]} keys @param {S} schema @returns {Record<K, S>} the same schema under each key */
 function fieldsOf(keys, schema) {
-  return Object.fromEntries(keys.map((key) => [key, schema]));
+  return /** @type {Record<K, S>} */ (Object.fromEntries(keys.map((key) => [key, schema])));
 }
 
 export const auditInputFields = {

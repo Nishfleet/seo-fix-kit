@@ -120,3 +120,7 @@
   color: var(--ink-muted);
   font-size: var(--text-13);
 }
+/* The new look draws a hairline under the block's heading; the note, button or empty state under it keeps clear of it. */
+:root[data-look="new"] .ai-fixes-panel > .section-heading {
+  margin-bottom: 12px;
+}
