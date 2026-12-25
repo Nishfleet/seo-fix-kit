@@ -48,7 +48,7 @@ for (const look of ["old", "new"]) {
     const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
     if (look === "old") await expect(panel.getByRole("heading", { name: "Apply the fixes in your CMS" })).toBeVisible();
     await panel.getByRole("button", { name: "Connect WordPress" }).click();
-    await expect(panel.getByText("WordPress is connected.")).toBeVisible();
+    await expect(panel.getByText("Access approved.")).toBeVisible();
     await expect(panel.getByText(/Connected to WordPress/)).toBeVisible();
 
     await panel.getByRole("button", { name: /^Preview \d+ fix/ }).click();

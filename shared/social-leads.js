@@ -2,6 +2,10 @@ import { FORUM_REPLY_FORMAT, FORUM_REPLY_RULES } from "./ai-visibility-depth.js"
 import { cleanSubreddit, disclosureWarning } from "./post-stack.js";
 import { cleanText } from "./text.js";
 
+/** @typedef {{ severity?: string, title: string, fix: string }} LeadFinding */
+/** @typedef {{ source?: string, community?: string, title?: string, body?: string, siteUrl?: string }} LeadPost */
+/** @typedef {{ name?: string, host?: string, tools?: string, link?: string }} ReplyBrand */
+
 export const LEAD_MODES = ["agency", "dogfood"];
 export const LEAD_STATUSES = ["new", "replied", "dismissed"];
 export const LEAD_SOURCES = ["reddit", "x", "manual"];
@@ -253,6 +257,7 @@ export function siteFromText(text = "", links = []) {
   return "";
 }
 
+/** @param {unknown} [value] */
 export function threadFromUrl(value = "") {
   let url;
   try {
@@ -293,6 +298,7 @@ export function leadFindings(check) {
     }));
 }
 
+/** @param {any} data free-tool check payload @param {any} [robots] robots.txt check payload */
 export function toolFindings(data, robots = null) {
   const out = [];
   const page = data?.page || {};
@@ -376,6 +382,7 @@ export function selfPromoBanned(rules = []) {
   );
 }
 
+/** @param {{ mode?: string, brand: ReplyBrand, lead: LeadPost, findings?: LeadFinding[], rules?: { short_name?: string, title?: string }[], noLinks?: boolean }} input */
 export function leadReplyPrompt({ mode, brand, lead, findings = [], rules = [], noLinks = false }) {
   const x = lead.source === "x";
   const where = x ? "an X post" : lead.community ? `a post in r/${lead.community}` : "a Reddit post";
@@ -424,6 +431,7 @@ export function finishReply(reply, { mode, brand, noLinks = false }) {
   return withDisclosure(text, disclosureLine(mode, brand));
 }
 
+/** @param {{ mode?: string, brand: ReplyBrand, lead: LeadPost, findings?: LeadFinding[], noLinks?: boolean }} input */
 export function templateReply({ mode, brand, lead, findings = [], noLinks = false }) {
   const host = lead.siteUrl ? new URL(lead.siteUrl).hostname.replace(/^www\./, "") : "";
   const x = lead.source === "x";
@@ -441,6 +449,7 @@ export function templateReply({ mode, brand, lead, findings = [], noLinks = fals
   return finishReply(parts.join("\n"), { mode, brand, noLinks });
 }
 
+/** @param {unknown} reply @param {{ source?: string, brand?: ReplyBrand, noLinks?: boolean }} [options] */
 export function replyWarnings(reply, { source, brand, noLinks = false } = {}) {
   const text = String(reply || "");
   const warnings = [];

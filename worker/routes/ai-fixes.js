@@ -1,3 +1,4 @@
+import { aiFixNeedsOnBoard } from "../../shared/ai-fix-needs.js";
 import { AI_FIX_KINDS, imagesNeedingAlt, pagesNeedingMeta } from "../../shared/ai-page-fixes.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { AiFixError, aiFixesConfigured, loadAiDrafts, writeAiFixes } from "../lib/ai-page-fixes.js";
@@ -37,6 +38,7 @@ export async function getAiFixes(request, env, params) {
     unlocked,
     pagesNeedingMeta: pagesNeedingMeta(report).length,
     imagesNeedingAlt: imagesNeedingAlt(report).length,
+    onBoard: aiFixNeedsOnBoard(report),
     drafts: unlocked ? await loadAiDrafts(env, context.access.ownerEmail, params.id) : [],
     pages: unlocked
       ? (report.pages || [])

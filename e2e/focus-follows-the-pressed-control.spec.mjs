@@ -44,7 +44,7 @@ test("returning from the WordPress connect focuses the connected status, and the
   request
 }, testInfo) => {
   const panel = await wordPressReport(page, request, testInfo, "cms-return-focus");
-  const status = panel.getByRole("status").filter({ hasText: "WordPress is connected." });
+  const status = panel.getByRole("status").filter({ hasText: "Access approved." });
   await expect(status).toBeFocused();
   await expect(status).toBeInViewport();
   await page.keyboard.press("Tab");

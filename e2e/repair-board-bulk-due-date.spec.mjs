@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures.mjs";
+import { bulkAction } from "./support/bulk-bar.mjs";
 import { busyReport, reportMenu } from "./support/report-session.mjs";
 
 /** @param {import("@playwright/test").Page} page */
@@ -86,7 +87,7 @@ test("clearing the due date in bulk empties it on every selected fix, and Undo p
   for (let at = 0; at < 2; at += 1) await rows.nth(at).getByRole("checkbox").check();
   const again = page.getByRole("toolbar", { name: "2 problems selected" });
   await openBulkActions(again, testInfo);
-  await again.getByRole("button", { name: "Clear due", exact: true }).click();
+  await (await bulkAction(again, testInfo, "Clear due")).click();
   await expect(notices).toContainText(`Cleared the due date on ${datedCount} problem`);
   await expect(chips).toHaveCount(0);
   expect(sent.at(-1)).toMatchObject({ action: "due", dueOn: null });

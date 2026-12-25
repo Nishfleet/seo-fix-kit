@@ -1,9 +1,14 @@
 import { listingAddress, reviewSummary, sameSite } from "./google-listing-rules.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").GoogleLocation} GoogleLocation */
+/** @typedef {import("./audit/types").UrlCheckResult} UrlCheckResult */
+
 const MAX_ROWS = 200;
 const MAX_EXAMPLES = 3;
 const LOCATION_PATH =
   /\/(locations?|stores?|store-locator|branch(es)?|dealers?|clinics?|offices?|showrooms?|shops?|near-me)\/[^/?#]+/i;
+/** @type {[string, RegExp][]} */
 const LOCATOR_WIDGETS = [
   ["StoreRocket", /storerocket\.io/i],
   ["Stockist", /stockist\.co/i],
@@ -21,6 +26,7 @@ const LOCATOR_WORDS =
   /\b(store locator|find a (store|location|branch|dealer)|find (your|a) nearest|stores near you|locations near you)\b/i;
 const GOOGLE_MAPS_JS = /maps\.googleapis\.com\/maps\/api\/js/i;
 
+/** @param {unknown} [value] */
 export function urlKey(value = "") {
   try {
     const url = new URL(String(value));
@@ -30,6 +36,7 @@ export function urlKey(value = "") {
   }
 }
 
+/** @param {unknown} value */
 const isHomepage = (value) => {
   try {
     return new URL(String(value)).pathname.replace(/\/+$/, "") === "";
@@ -38,7 +45,9 @@ const isHomepage = (value) => {
   }
 };
 
+/** @param {unknown} [value] */
 const digits = (value = "") => String(value).replace(/\D/g, "").slice(-9);
+/** @param {unknown} [value] */
 const squash = (value = "") =>
   String(value)
     .toLowerCase()
@@ -47,20 +56,25 @@ const squash = (value = "") =>
 
 const TEXT_CAP = 6000;
 
+/** @param {AuditPage} page */
 function pageText(page) {
   const links = [...(page.static?.links || []), ...(page.rendered?.links || [])].map((link) => link.href || "");
   return `${page.rendered?.bodyText || ""} ${page.static?.bodyText || ""} ${links.join(" ")}`;
 }
 
+/** @param {AuditPage} page */
 const truncated = (page) =>
   (page.rendered?.bodyText || "").length >= TEXT_CAP || (page.static?.bodyText || "").length >= TEXT_CAP;
 
+/** @param {boolean} found @param {AuditPage} page */
 const seen = (found, page) => (found ? true : truncated(page) ? null : false);
 
+/** @template {GoogleLocation} L @param {L[] | null} [locations] @param {string} [host] @returns {L[]} */
 export function siteLocations(locations = [], host = "") {
   return (locations || []).filter((location) => sameSite(location.websiteUri, host));
 }
 
+/** @param {GoogleLocation} location @param {Map<string, AuditPage>} pagesByKey @param {Map<string, UrlCheckResult>} probes @param {number} now */
 function locationRow(location, pagesByKey, probes, now) {
   const url = String(location.websiteUri || "");
   const page = pagesByKey.get(urlKey(url)) || null;
@@ -73,7 +87,14 @@ function locationRow(location, pagesByKey, probes, now) {
   const summary = reviewSummary(location.reviews, now);
   const probe = page ? null : probes.get(urlKey(url)) || null;
   const status = Number((page || probe)?.status || 0);
-  const state = page || probe ? (status >= 400 || (page || probe).ok === false ? "broken" : "ok") : "not crawled";
+  const state =
+    page || probe
+      ? status >= 400 ||
+        /** @type {{ ok?: boolean }} a crawled page has no ok flag, so it reads undefined */ (page || probe).ok ===
+          false
+        ? "broken"
+        : "ok"
+      : "not crawled";
   return {
     name: String(location.title || "Unnamed location"),
     address: listingAddress(location),
@@ -91,11 +112,15 @@ function locationRow(location, pagesByKey, probes, now) {
   };
 }
 
+/** @typedef {ReturnType<typeof locationRow>} LocationRow */
+
+/** @param {LocationRow[]} rows */
 function names(rows) {
   const shown = rows.slice(0, MAX_EXAMPLES).map((row) => row.name);
   return rows.length > MAX_EXAMPLES ? `${shown.join(", ")} and ${rows.length - MAX_EXAMPLES} more` : shown.join(", ");
 }
 
+/** @param {LocationRow[]} rows */
 function locationFindings(rows) {
   const findings = [];
   const total = rows.length;
@@ -168,7 +193,9 @@ function locationFindings(rows) {
       effort: mismatch.length > 10 ? "1 day" : "1 hour"
     });
   }
-  const weak = rows.filter((row) => (row.unanswered || 0) >= 3 || (row.reviews >= 5 && row.rating && row.rating < 4));
+  const weak = rows.filter(
+    (row) => (row.unanswered || 0) >= 3 || (Number(row.reviews) >= 5 && row.rating && row.rating < 4)
+  );
   if (weak.length) {
     findings.push({
       type: "issue",
@@ -189,6 +216,7 @@ function locationFindings(rows) {
   return findings;
 }
 
+/** @param {{ locations?: GoogleLocation[] | null, host?: string, pages?: AuditPage[], probes?: Map<string, UrlCheckResult>, now?: number }} [input] */
 export function multiLocationAudit({
   locations = [],
   host = "",
@@ -198,6 +226,7 @@ export function multiLocationAudit({
 } = {}) {
   const mine = siteLocations(locations, host);
   if (mine.length < 2) return null;
+  /** @type {Map<string, AuditPage>} */
   const pagesByKey = new Map();
   for (const page of pages) {
     for (const value of [page.url, page.finalUrl]) {
@@ -220,6 +249,7 @@ export function multiLocationAudit({
   };
 }
 
+/** @param {GoogleLocation[] | null} [locations] @param {string} [host] @param {AuditPage[]} [pages] @param {number} [cap] */
 export function uncrawledLocationUrls(locations = [], host = "", pages = [], cap = 25) {
   const crawled = new Set(pages.flatMap((page) => [urlKey(page.url), urlKey(page.finalUrl)]));
   const urls = siteLocations(locations, host)
@@ -228,9 +258,10 @@ export function uncrawledLocationUrls(locations = [], host = "", pages = [], cap
   return siteLocations(locations, host).length < 2 ? [] : [...new Set(urls)].slice(0, cap);
 }
 
+/** @param {AuditPage} page */
 export function locatorWidget(page) {
-  const sources = [...(page.static?.scripts || []), ...(page.rendered?.scripts || [])].map(
-    (script) => script.src || ""
+  const sources = [...(page.static?.scripts || []), ...(page.rendered?.scripts || [])].map((script) =>
+    typeof script === "string" ? "" : script.src || ""
   );
   for (const [name, pattern] of LOCATOR_WIDGETS) if (sources.some((src) => pattern.test(src))) return name;
   const text = pageText(page);
@@ -240,6 +271,7 @@ export function locatorWidget(page) {
   return "";
 }
 
+/** @param {{ pages?: AuditPage[], sitemapUrls?: unknown[] }} [input] */
 export function storeLocatorFindings({ pages = [], sitemapUrls = [] } = {}) {
   const sitemapStores = sitemapUrls.filter((url) => LOCATION_PATH.test(String(url))).length;
   const hidden = [];
@@ -272,6 +304,7 @@ export function storeLocatorFindings({ pages = [], sitemapUrls = [] } = {}) {
   ];
 }
 
+/** @param {ReturnType<typeof multiLocationAudit>} audit */
 export function multiLocationTeaser(audit) {
   if (!audit) return null;
   const problems = audit.rows.filter(
@@ -280,7 +313,7 @@ export function multiLocationTeaser(audit) {
       row.page === "broken" ||
       (row.landing === "page" && (row.phoneOnPage === false || row.addressOnPage === false)) ||
       (row.unanswered || 0) >= 3 ||
-      (row.reviews >= 5 && row.rating && row.rating < 4)
+      (Number(row.reviews) >= 5 && row.rating && row.rating < 4)
   ).length;
   return { total: audit.total, problems };
 }

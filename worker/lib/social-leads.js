@@ -30,6 +30,16 @@ import { askJudge, judgeEngine } from "./ai-answer-engines.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} LeadFetcher */
+/** @typedef {{ ownerEmail: string, accessMode?: string }} LeadOwnerAccess The signed-in owner a lead call acts for */
+/** @typedef {{ owner_email: string, mode: string, enabled: number, keywords_json: string, subreddits_json: string, sources_json: string, brand: string | null, site_url: string | null, updated_at: string, last_scan_at: string | null, last_scan_json: string | null }} LeadSettingsRow A social_lead_settings row */
+/** @typedef {{ id: string, owner_email: string, mode: string, source: string, post_id: string, url: string, title: string, body: string, author: string, community: string, posted_at: string | null, keyword: string, intent: number, intent_reasons_json: string | null, site_url: string, audit_status: string, findings_json: string | null, draft: string | null, draft_status: string, checks_json: string | null, warnings_json: string | null, status: string, found_at: string, updated_at: string }} LeadRow A social_leads row */
+/** @typedef {{ source: string, postId: string, url: string, title: string, body: string, author: string, community: string, postedAt: string | null, links: string[], keyword: string }} FoundPost A post a search or the owner turned up */
+/** @typedef {{ reddit: number, x: number, scope: string }} SearchBudget What is left of today's Reddit calls and X post reads */
+/** @typedef {{ take: (usd: number, kind?: string) => Promise<boolean> | boolean, refund: (usd: number, kind?: string) => void }} SpendAllowance */
+/** @typedef {{ fetcher?: LeadFetcher, now?: number, manual?: boolean, plan?: string, redditBearer?: string, audit?: MiniAuditRunner, inspect?: (env: Env, url: string, tool: string) => Promise<any>, isPrivate?: (hostname: string) => Promise<boolean>, appOrigin?: string, ctx?: unknown }} LeadRunOptions */
+/** @typedef {(url: string, env: Env, options: { maxPages: number, appOrigin: string }) => Promise<any>} MiniAuditRunner */
+
 const DAY_MS = 86_400_000;
 const SCAN_EVERY_MS = 4 * 3_600_000;
 const STUCK_MS = 30 * 60_000;
@@ -51,6 +61,7 @@ const REDDIT_API = "https://oauth.reddit.com";
 const X_SEARCH_URL = "https://api.x.com/2/tweets/search/recent";
 
 export class SocialLeadError extends Error {
+  /** @param {string} message @param {number} status @param {string} code */
   constructor(message, status, code) {
     super(message);
     this.status = status;
@@ -58,13 +69,16 @@ export class SocialLeadError extends Error {
   }
 }
 
+/** @param {unknown} value */
 const truthy = (value) => /^(1|true|yes|on|approved)$/i.test(String(value || "").trim());
 
+/** @param {Env} env @param {keyof Env} name @param {number} fallback */
 const limitOf = (env, name, fallback) => {
   const value = Number(env?.[name]);
   return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
 };
 
+/** @param {Env} env */
 export function sourceStatus(env) {
   const redditKeys = Boolean(env?.REDDIT_CLIENT_ID && env?.REDDIT_CLIENT_SECRET);
   const redditApproved = truthy(env?.REDDIT_DATA_API_APPROVED);
@@ -85,6 +99,7 @@ export function sourceStatus(env) {
   };
 }
 
+/** @param {Env} env @param {LeadOwnerAccess | null | undefined} access @param {string} mode @returns {Promise<{ plan: string }>} */
 export async function leadAccess(env, access, mode) {
   if (!mode) throw new SocialLeadError("mode is agency or dogfood.", 400, "BAD_MODE");
   if (mode === "dogfood") {
@@ -102,9 +117,12 @@ export async function leadAccess(env, access, mode) {
   return { plan };
 }
 
+/** @param {number} now */
 const today = (now) => new Date(now).toISOString().slice(0, 10);
 
+/** @param {Env} env @param {string} scope @param {string} kind @param {number} now */
 async function usage(env, scope, kind, now) {
+  /** @type {{ count: number } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT count FROM social_lead_usage WHERE day = ? AND scope = ? AND kind = ?`
   )
@@ -113,6 +131,7 @@ async function usage(env, scope, kind, now) {
   return Number(row?.count || 0);
 }
 
+/** @param {Env} env @param {string} scope @param {string} kind @param {number} count @param {number} now */
 async function addUsage(env, scope, kind, count, now) {
   if (!count) return;
   await env.WAITLIST_DB.prepare(
@@ -123,18 +142,25 @@ async function addUsage(env, scope, kind, count, now) {
     .run();
 }
 
+/** @param {string} owner @param {string} mode */
 const ownerScope = (owner, mode) => `${owner}|${mode}`;
 
+/** @param {string} plan */
 export function xPostsPerDay(plan) {
-  return SOCIAL_LEAD_LIMITS.xPostsPerDay[plan] ?? 0;
+  return /** @type {Readonly<Record<string, number>>} */ (SOCIAL_LEAD_LIMITS.xPostsPerDay)[plan] ?? 0;
 }
 
+/** @param {LeadSettingsRow | null} row @param {string} mode */
 function settingsView(row, mode) {
   return {
     mode,
     enabled: Boolean(row?.enabled),
-    keywords: row ? currentKeywords(mode, parseJson(row.keywords_json, [])) : [...DEFAULT_KEYWORDS[mode]],
-    subreddits: row ? parseJson(row.subreddits_json, []) : [...DEFAULT_SUBREDDITS[mode]],
+    keywords: row
+      ? currentKeywords(mode, parseJson(row.keywords_json, []))
+      : [.../** @type {Readonly<Record<string, string[]>>} */ (DEFAULT_KEYWORDS)[mode]],
+    subreddits: row
+      ? parseJson(row.subreddits_json, [])
+      : [.../** @type {Readonly<Record<string, string[]>>} */ (DEFAULT_SUBREDDITS)[mode]],
     sources: row ? parseJson(row.sources_json, []) : [...SEARCH_SOURCES],
     brand: row?.brand || "",
     siteUrl: row?.site_url || "",
@@ -143,15 +169,19 @@ function settingsView(row, mode) {
   };
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode */
 export async function leadSettings(env, owner, mode) {
+  /** @type {LeadSettingsRow | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM social_lead_settings WHERE owner_email = ? AND mode = ?`)
     .bind(owner, mode)
     .first();
   return settingsView(row, mode);
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode @param {{ siteUrl?: unknown, site_url?: unknown, enabled?: unknown, keywords?: unknown, subreddits?: unknown, sources?: unknown, brand?: unknown }} [input] @param {{ now?: number }} [options] */
 export async function saveLeadSettings(env, owner, mode, input = {}, { now = Date.now() } = {}) {
   const current = await leadSettings(env, owner, mode);
+  /** @param {string} key */
   const has = (key) => Object.hasOwn(input || {}, key);
   let siteUrl = current.siteUrl;
   if (has("siteUrl") || has("site_url")) {
@@ -197,8 +227,10 @@ export async function saveLeadSettings(env, owner, mode, input = {}, { now = Dat
   return leadSettings(env, owner, mode);
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode @param {{ status?: string, limit?: number }} [options] */
 export async function listLeads(env, owner, mode, { status = "", limit = 100 } = {}) {
   const wanted = LEAD_STATUSES.includes(status) ? status : "";
+  /** @type {D1Result<LeadRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM social_leads WHERE owner_email = ? AND mode = ? ${wanted ? "AND status = ?" : ""}
       ORDER BY CASE status WHEN 'new' THEN 0 WHEN 'replied' THEN 1 ELSE 2 END, intent DESC, found_at DESC LIMIT ?`
@@ -208,17 +240,21 @@ export async function listLeads(env, owner, mode, { status = "", limit = 100 } =
   return (rows.results || []).map(leadView);
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode */
 export async function leadCounts(env, owner, mode) {
+  /** @type {D1Result<{ status: string, n: number }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT status, COUNT(*) AS n FROM social_leads WHERE owner_email = ? AND mode = ? GROUP BY status`
   )
     .bind(owner, mode)
     .all();
+  /** @type {Record<string, number>} */
   const counts = { new: 0, replied: 0, dismissed: 0 };
   for (const row of rows.results || []) counts[row.status] = Number(row.n) || 0;
   return counts;
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode @param {{ status?: string, now?: number }} [options] */
 export async function leadOverview(env, owner, mode, { status = "", now = Date.now() } = {}) {
   const [settings, leads, counts, found, scans] = await Promise.all([
     leadSettings(env, owner, mode),
@@ -243,8 +279,10 @@ export async function leadOverview(env, owner, mode, { status = "", now = Date.n
   };
 }
 
+/** @param {Env} env @param {LeadOwnerAccess} access @param {unknown} id @param {{ status?: unknown, draft?: unknown }} [input] @param {{ now?: number }} [options] */
 export async function updateLead(env, access, id, input = {}, { now = Date.now() } = {}) {
   const owner = access.ownerEmail;
+  /** @type {LeadRow | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ? AND owner_email = ?`)
     .bind(String(id || ""), owner)
     .first();
@@ -266,12 +304,14 @@ export async function updateLead(env, access, id, input = {}, { now = Date.now()
   )
     .bind(status, draft, JSON.stringify(warnings), new Date(now).toISOString(), row.id, owner)
     .run();
+  /** @type {LeadRow | null} */
   const saved = await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(row.id).first();
   return leadView(saved);
 }
 
 const NO_LINKS = "This community bans self-promotion: the draft has no links.";
 
+/** @param {Env} env @param {LeadFetcher} fetcher @returns {Promise<string>} */
 async function redditToken(env, fetcher) {
   const auth = btoa(`${String(env.REDDIT_CLIENT_ID).trim()}:${String(env.REDDIT_CLIENT_SECRET).trim()}`);
   const response = await fetcher(REDDIT_TOKEN_URL, {
@@ -289,9 +329,11 @@ async function redditToken(env, fetcher) {
   return payload.access_token;
 }
 
+/** @param {Env} env */
 const redditAgent = (env) =>
   cleanText(env.REDDIT_USER_AGENT || "", 200) || "web:seofixkit-lead-finder:1.0 (read-only search)";
 
+/** @param {Env} env @param {LeadFetcher} fetcher @param {string} token @param {string} path @returns {Promise<any>} */
 async function redditGet(env, fetcher, token, path) {
   const response = await fetcher(`${REDDIT_API}${path}`, {
     method: "GET",
@@ -302,11 +344,15 @@ async function redditGet(env, fetcher, token, path) {
   return response.json();
 }
 
+/** @param {any} payload Reddit's search listing @param {string} keyword @returns {FoundPost[]} */
 function redditPosts(payload, keyword) {
   return (payload?.data?.children || [])
-    .map((child) => child?.data)
-    .filter((post) => post?.id && !post.over_18 && !post.locked && !post.stickied && post.author !== "[deleted]")
-    .map((post) => ({
+    .map((/** @type {any} */ child) => child?.data)
+    .filter(
+      (/** @type {any} */ post) =>
+        post?.id && !post.over_18 && !post.locked && !post.stickied && post.author !== "[deleted]"
+    )
+    .map((/** @type {any} */ post) => ({
       source: "reddit",
       postId: String(post.id).toLowerCase(),
       url: `https://www.reddit.com${String(post.permalink || "").startsWith("/") ? post.permalink : `/comments/${post.id}/`}`,
@@ -320,9 +366,13 @@ function redditPosts(payload, keyword) {
     }));
 }
 
+/** @typedef {Awaited<ReturnType<typeof leadSettings>>} LeadSettings */
+
+/** @param {Env} env @param {LeadSettings} settings @param {{ fetcher: LeadFetcher, now: number, budget: SearchBudget }} run */
 async function searchReddit(env, settings, { fetcher, now, budget }) {
   const token = await redditToken(env, fetcher);
   budget.reddit -= 1;
+  /** @type {FoundPost[]} */
   const found = [];
   const where = settings.subreddits.length
     ? `/r/${settings.subreddits.map(encodeURIComponent).join("+")}/search`
@@ -345,6 +395,7 @@ async function searchReddit(env, settings, { fetcher, now, budget }) {
   return { posts: found, token };
 }
 
+/** @param {Env} env @param {LeadSettings} settings @param {{ fetcher: LeadFetcher, now: number, budget: SearchBudget, allowance?: SpendAllowance | null }} run @returns {Promise<FoundPost[]>} */
 async function searchX(env, settings, { fetcher, now, budget, allowance }) {
   const query = xSearchQuery(settings.keywords);
   const max = Math.min(100, Math.max(10, budget.x));
@@ -356,6 +407,7 @@ async function searchX(env, settings, { fetcher, now, budget, allowance }) {
       429,
       "ALLOWANCE_USED"
     );
+  /** @type {any} */
   let payload;
   try {
     const params = new URLSearchParams({
@@ -376,6 +428,7 @@ async function searchX(env, settings, { fetcher, now, budget, allowance }) {
     if (allowance) allowance.refund(held, "x");
     throw error;
   }
+  /** @type {any[]} */
   const posts = Array.isArray(payload?.data) ? payload.data : [];
   if (allowance) {
     allowance.refund(held, "x");
@@ -383,7 +436,13 @@ async function searchX(env, settings, { fetcher, now, budget, allowance }) {
   }
   budget.x -= posts.length;
   await addUsage(env, budget.scope, "x-post", posts.length, now);
-  const users = new Map((payload?.includes?.users || []).map((user) => [user.id, user.username]));
+  const users = new Map(
+    (payload?.includes?.users || []).map((/** @type {{ id: string, username: string }} */ user) => [
+      user.id,
+      user.username
+    ])
+  );
+  /** @param {string} text */
   const keywordOf = (text) =>
     settings.keywords.find((keyword) => text.toLowerCase().includes(keyword.toLowerCase())) || settings.keywords[0];
   return posts
@@ -400,17 +459,21 @@ async function searchX(env, settings, { fetcher, now, budget, allowance }) {
         author: username,
         community: "",
         postedAt: post.created_at || null,
-        links: (post.entities?.urls || []).map((item) => item.expanded_url || item.url || ""),
+        links: (post.entities?.urls || []).map(
+          (/** @type {{ expanded_url?: string, url?: string }} */ item) => item.expanded_url || item.url || ""
+        ),
         keyword: keywordOf(text)
       };
     });
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode @param {FoundPost[]} posts */
 async function unseen(env, owner, mode, posts) {
   const unique = [...new Map(posts.map((post) => [`${post.source}:${post.postId}`, post])).values()];
   const seen = new Set();
   for (let start = 0; start < unique.length; start += 40) {
     const chunk = unique.slice(start, start + 40);
+    /** @type {D1Result<{ source: string, post_id: string }>} */
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT source, post_id FROM social_lead_seen WHERE owner_email = ? AND mode = ? AND (${chunk
         .map(() => "(source = ? AND post_id = ?)")
@@ -423,6 +486,7 @@ async function unseen(env, owner, mode, posts) {
   return unique.filter((post) => !seen.has(`${post.source}:${post.postId}`));
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode @param {FoundPost[]} posts @param {number} now */
 async function markSeen(env, owner, mode, posts, now) {
   if (!posts.length) return;
   const stamp = new Date(now).toISOString();
@@ -435,6 +499,7 @@ async function markSeen(env, owner, mode, posts, now) {
   );
 }
 
+/** @param {Env} env @param {string} owner @param {string} mode @param {FoundPost} post @param {number} now */
 async function insertLead(env, owner, mode, post, now) {
   const site = siteFromText(`${post.title}\n${post.body}`, post.links || []);
   const checked = site ? publicUrlStatus(site) : null;
@@ -471,6 +536,7 @@ async function insertLead(env, owner, mode, post, now) {
   return Number(result?.meta?.changes || 0) === 1 ? { id, intent: intent.score } : null;
 }
 
+/** @param {Env} env @param {string[]} ids @param {LeadRunOptions} options */
 async function dispatch(env, ids, options) {
   if (!ids.length) return;
   if (env.AUDIT_QUEUE?.sendBatch) {
@@ -480,6 +546,7 @@ async function dispatch(env, ids, options) {
   for (const id of ids) await processLead(env, id, options).catch((error) => console.error("social lead", error));
 }
 
+/** @param {Env} env @param {LeadOwnerAccess} access @param {string} mode @param {LeadRunOptions} [options] */
 export async function scanLeads(env, access, mode, options = {}) {
   const { fetcher = safeFetch, now = Date.now(), manual = true } = options;
   const owner = access.ownerEmail;
@@ -501,7 +568,9 @@ export async function scanLeads(env, access, mode, options = {}) {
     x: xPostsPerDay(plan) - (await usage(env, scope, "x-post", now)),
     scope
   };
+  /** @type {{ sources: { reddit?: number | string, x?: number | string }, fetched: number, fresh: number, leads: number, skippedLowIntent: number, overDailyCap: number }} */
   const result = { sources: {}, fetched: 0, fresh: 0, leads: 0, skippedLowIntent: 0, overDailyCap: 0 };
+  /** @type {FoundPost[]} */
   const posts = [];
   let redditBearer = "";
   if (settings.sources.includes("reddit") && status.reddit.on && budget.reddit > settings.keywords.length) {
@@ -511,7 +580,7 @@ export async function scanLeads(env, access, mode, options = {}) {
       posts.push(...found.posts);
       result.sources.reddit = found.posts.length;
     } catch (error) {
-      result.sources.reddit = `failed: ${cleanText(error?.message, 120)}`;
+      result.sources.reddit = `failed: ${cleanText(/** @type {Error | undefined} */ (error)?.message, 120)}`;
     }
   }
   if (settings.sources.includes("x") && status.x.on && budget.x < 10) {
@@ -524,7 +593,7 @@ export async function scanLeads(env, access, mode, options = {}) {
       result.sources.x = found.length;
     } catch (error) {
       if (error instanceof SocialLeadError) throw error;
-      result.sources.x = `failed: ${cleanText(error?.message, 120)}`;
+      result.sources.x = `failed: ${cleanText(/** @type {Error | undefined} */ (error)?.message, 120)}`;
     } finally {
       await recordSpend(env, owner, "x-api-social-leads", allowance, now);
     }
@@ -542,7 +611,9 @@ export async function scanLeads(env, access, mode, options = {}) {
       }).score
     }))
     .sort((a, b) => b.score - a.score);
+  /** @type {string[]} */
   const kept = [];
+  /** @type {FoundPost[]} */
   const seen = [];
   for (const { post, score } of scored) {
     if (score < MIN_INTENT) {
@@ -586,6 +657,7 @@ export async function scanLeads(env, access, mode, options = {}) {
   return result;
 }
 
+/** @param {Env} env @param {LeadOwnerAccess} access @param {string} mode @param {{ url?: unknown, text?: unknown, siteUrl?: unknown, site_url?: unknown, title?: unknown, author?: unknown }} [input] @param {LeadRunOptions} [options] */
 export async function addManualLead(env, access, mode, input = {}, options = {}) {
   const { now = Date.now() } = options;
   const owner = access.ownerEmail;
@@ -607,6 +679,7 @@ export async function addManualLead(env, access, mode, input = {}, options = {})
       "DAILY_LIMIT"
     );
   const given = String(input.siteUrl ?? input.site_url ?? "").trim();
+  /** @type {FoundPost} */
   const post = {
     source: thread.source,
     postId: thread.postId,
@@ -621,6 +694,7 @@ export async function addManualLead(env, access, mode, input = {}, options = {})
   };
   const inserted = await insertLead(env, owner, mode, post, now);
   if (!inserted) {
+    /** @type {LeadRow | null} */
     const existing = await env.WAITLIST_DB.prepare(
       `SELECT * FROM social_leads WHERE owner_email = ? AND mode = ? AND source = ? AND post_id = ?`
     )
@@ -631,15 +705,19 @@ export async function addManualLead(env, access, mode, input = {}, options = {})
   await markSeen(env, owner, mode, [post], now);
   await addUsage(env, scope, "manual", 1, now);
   await dispatch(env, [inserted.id], { ...options, plan });
+  /** @type {LeadRow | null} */
   const saved = await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(inserted.id).first();
   return { lead: leadView(saved), duplicate: false };
 }
 
 const publicCheck = () => import("../routes/public-check.js");
+/** @type {MiniAuditRunner} */
 const engineAudit = (url, env, options) =>
   import("../routes/audits.js").then(({ auditUrl }) => auditUrl(url, env, options));
+/** @param {Env} env @param {string} url @param {string} tool */
 const toolInspect = (env, url, tool) => import("../routes/live-tools.js").then((mod) => mod.inspectUrl(env, url, tool));
 
+/** @param {Env} env @param {string} url @param {LeadRunOptions} [options] */
 export async function miniAudit(env, url, options = {}) {
   const {
     audit = engineAudit,
@@ -662,6 +740,7 @@ export async function miniAudit(env, url, options = {}) {
   }
 }
 
+/** @param {Env} env @param {string} url @param {MiniAuditRunner} audit @param {string} appOrigin */
 async function pageCheckFindings(env, url, audit, appOrigin) {
   const { auditWhenBrowserFrees, buildPublicCheckResponse } = await publicCheck();
   const report = await auditWhenBrowserFrees(() => audit(url, env, { maxPages: 1, appOrigin }), [5000]);
@@ -673,12 +752,13 @@ async function pageCheckFindings(env, url, audit, appOrigin) {
   };
 }
 
+/** @param {Env} env @param {string} community @param {{ fetcher: LeadFetcher, redditBearer?: string }} run @returns {Promise<{ short_name: string, description: string }[]>} */
 async function subredditRules(env, community, { fetcher, redditBearer }) {
   if (!community || !sourceStatus(env).reddit.on) return [];
   try {
     const token = redditBearer || (await redditToken(env, fetcher));
     const payload = await redditGet(env, fetcher, token, `/r/${encodeURIComponent(community)}/about/rules?raw_json=1`);
-    return (payload?.rules || []).map((rule) => ({
+    return (payload?.rules || []).map((/** @type {{ short_name?: unknown, description?: unknown }} */ rule) => ({
       short_name: cleanText(rule.short_name, 120),
       description: cleanText(rule.description, 400)
     }));
@@ -687,6 +767,7 @@ async function subredditRules(env, community, { fetcher, redditBearer }) {
   }
 }
 
+/** @param {Env} env @param {{ mode: string, plan: string, owner: string, brand: import("../../shared/social-leads.js").ReplyBrand, lead: { source: string, community: string, title: string, body: string, siteUrl: string }, findings: import("../../shared/social-leads.js").LeadFinding[], rules: { short_name: string, description: string }[], noLinks: boolean, fetcher: LeadFetcher, now: number }} draft */
 async function draftReply(env, { mode, plan, owner, brand, lead, findings, rules, noLinks, fetcher, now }) {
   const judge = judgeEngine(env);
   if (!judge) return { reply: templateReply({ mode, brand, lead, findings, noLinks }), checks: [], via: "template" };
@@ -709,6 +790,7 @@ async function draftReply(env, { mode, plan, owner, brand, lead, findings, rules
   }
 }
 
+/** @param {Env} env @param {string} id @param {LeadRunOptions} [options] */
 export async function processLead(env, id, options = {}) {
   const { fetcher = safeFetch, now = Date.now() } = options;
   const stale = new Date(now - STUCK_MS).toISOString();
@@ -719,6 +801,7 @@ export async function processLead(env, id, options = {}) {
     .bind(new Date(now).toISOString(), String(id || ""), stale)
     .run();
   if (Number(claimed?.meta?.changes || 0) !== 1) return null;
+  /** @type {LeadRow | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(id).first();
   if (!row) return null;
   const mode = row.mode;
@@ -775,6 +858,7 @@ export async function processLead(env, id, options = {}) {
   return leadView(await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(id).first());
 }
 
+/** @param {Env} env @param {{ owner_email: string, mode: string }} row @returns {Promise<LeadOwnerAccess | null>} */
 async function ownerAccess(env, row) {
   if (row.mode === "dogfood") {
     const { founderEmail } = await import("./own-brand-visibility.js");
@@ -786,12 +870,14 @@ async function ownerAccess(env, row) {
   return { ownerEmail: row.owner_email, accessMode: "" };
 }
 
+/** @param {Env} env @param {LeadRunOptions} [options] */
 export async function runSocialLeadScans(env, options = {}) {
   if (!env?.WAITLIST_DB) return { scanned: 0, drafted: 0 };
   const { now = Date.now() } = options;
   const status = sourceStatus(env);
   let scanned = 0;
   if (status.reddit.on || status.x.on) {
+    /** @type {D1Result<{ owner_email: string, mode: string }>} */
     const due = await env.WAITLIST_DB.prepare(
       `SELECT owner_email, mode FROM social_lead_settings WHERE enabled = 1 AND (last_scan_at IS NULL OR last_scan_at
         < ?) ORDER BY COALESCE(last_scan_at, '') LIMIT ?`
@@ -810,7 +896,7 @@ export async function runSocialLeadScans(env, options = {}) {
         )
           .bind(
             new Date(now).toISOString(),
-            JSON.stringify({ error: cleanText(error?.message, 200) }),
+            JSON.stringify({ error: cleanText(/** @type {Error | undefined} */ (error)?.message, 200) }),
             row.owner_email,
             row.mode
           )
@@ -818,6 +904,7 @@ export async function runSocialLeadScans(env, options = {}) {
       }
     }
   }
+  /** @type {D1Result<{ id: string }>} */
   const stuck = await env.WAITLIST_DB.prepare(
     `SELECT id FROM social_leads WHERE draft_status IN ('queued', 'working') AND updated_at < ? ORDER BY updated_at
       LIMIT 5`

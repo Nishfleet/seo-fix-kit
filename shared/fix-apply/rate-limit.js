@@ -1,15 +1,21 @@
+/** @param {number} ms @returns {Promise<void>} */
 const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const RATE_LIMIT_TRIES = 3;
 export const MAX_RATE_WAIT_MS = 30_000;
 export const RESTORE_WAIT_MS = 60_000;
 
+/** @type {Array<{ host: RegExp, minGapMs?: number, perMinute?: number }>} */
 const PACING = [
   { host: /(^|\.)storyblok\.com$/, minGapMs: 350 },
   { host: /(^|\.)webflow\.com$/, perMinute: 60 }
 ];
 
+/** @typedef {{ status?: number, headers?: { get?: (name: string) => string | null } } | null | undefined} RateLimitResponse */
+
+/** @param {RateLimitResponse} response @param {number} [now] @returns {number} */
 export function retryAfterMs(response, now = Date.now()) {
+  /** @param {string} name */
   const header = (name) => response?.headers?.get?.(name);
   const resetMs = Number(header("x-rate-limit-time-reset-ms"));
   if (resetMs > 0) return resetMs;
@@ -29,6 +35,7 @@ export function retryAfterMs(response, now = Date.now()) {
   return 0;
 }
 
+/** @param {string | URL} url */
 const hostOf = (url) => {
   try {
     return new URL(url).hostname;
@@ -37,16 +44,25 @@ const hostOf = (url) => {
   }
 };
 
+/** @param {unknown} error */
 export function isRateLimited(error) {
-  return error?.status === 429;
+  return Boolean(error && typeof error === "object" && "status" in error && error.status === 429);
 }
 
+/** @template {RateLimitResponse} R
+ * @param {(url: string, init?: RequestInit) => Promise<R>} request
+ * @param {{ sleep?: (ms: number) => Promise<unknown>, now?: () => number, tries?: number, limits?: { waitMs?: number } }} [options]
+ * @returns {(url: string, init?: RequestInit) => Promise<R>}
+ */
 export function rateLimitedRequest(
   request,
   { sleep = sleepFor, now = () => Date.now(), tries = RATE_LIMIT_TRIES, limits = {} } = {}
 ) {
+  /** @type {Map<string, number>} */
   const lastCall = new Map();
+  /** @type {Map<string, { remaining: number, limit: number | undefined }>} */
   const budget = new Map();
+  /** @param {string} host */
   const gapFor = (host) => {
     const rule = PACING.find((item) => item.host.test(host));
     const seen = budget.get(host);

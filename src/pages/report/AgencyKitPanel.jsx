@@ -22,7 +22,7 @@ export default function AgencyKitPanel({ report }) {
   const newLook = useNewLook();
   if (newLook) {
     return (
-      <div className="akit-nl">
+      <div className="akit-nl akit-nl-stack">
         {report.auditTemplate?.label && (
           <p className="akit-nl-scope">{`Scope: ${report.auditTemplate.label}. ${report.auditTemplate.focusFindings} of the problems are in its focus areas (${report.auditTemplate.focusAreas.join(", ")}).`}</p>
         )}
