@@ -45,10 +45,13 @@ test("on a phone the API reference folds its endpoint list into a closed menu ab
   const filter = nav.locator(".list-filter");
   await expect(filter).toHaveClass(/is-wired/);
   await filter.getByRole("searchbox", { name: "Find an endpoint" }).fill("/v1/audits/{audit_id}/issues");
-  await expect(nav.locator("li[data-filter-item]:visible")).toHaveCount(1);
-  const link = nav.locator("li[data-filter-item]:visible a");
+  const shown = nav.locator("li[data-filter-item]:not([hidden])");
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toBeVisible();
+  const link = shown.locator("a");
   const target = await link.getAttribute("href");
-  await link.click();
+  await link.focus();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`${target}$`));
   await expect(page.locator(`${target} h3`)).toBeInViewport();
   await context.close();

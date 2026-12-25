@@ -7,6 +7,7 @@ export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
 export interface HreflangTag {
   href?: string;
+  rawHref?: string;
   hreflang?: string;
 }
 
@@ -18,7 +19,7 @@ export interface PageView {
   generator?: string;
   scripts?: PageAsset[];
   stylesheets?: PageAsset[];
-  openGraph?: { url?: string; title?: string; siteName?: string; description?: string };
+  openGraph?: { url?: string; title?: string; siteName?: string; description?: string; image?: string };
   title?: string;
   description?: string;
   leadText?: string;
@@ -57,7 +58,10 @@ export interface RenderedPageFacts extends PageView {
   loadSettled?: boolean;
   schemaTypes?: string[];
   internalLinks?: { href: string }[];
-  images?: { src?: string }[];
+  images?: { src?: string; alt?: string }[];
+  links?: { href?: string; text?: string; rawHref?: string }[];
+  twitter?: { image?: string };
+  appleTouchIcon?: string;
   videoEmbeds?: string[];
   domHygiene?: { overlays?: PageOverlay[] };
 }
@@ -80,6 +84,20 @@ export interface ResourceCheck {
   finalUrl?: string;
   contentLength?: number;
 }
+
+/** @description What checking one address returns: the fetch outcome and every redirect it followed. */
+export interface UrlCheckResult {
+  ok?: boolean;
+  status?: number;
+  contentType: string;
+  error?: string;
+  finalUrl?: string;
+  redirectChain: unknown[];
+  noindex?: boolean;
+}
+
+/** @description Checks one address once per audit; null or undefined when it was skipped. */
+export type UrlChecker = (url: string) => Promise<UrlCheckResult | null | undefined>;
 
 /** @description One PageSpeed Insights opportunity as parsePageSpeedResult keeps it. */
 export interface PageSpeedOpportunity {

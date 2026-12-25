@@ -12,6 +12,10 @@ export function isHttpResourceUrl(value = "") {
   }
 }
 
+/** @template {Record<string, any>} T
+ * @param {T[]} items
+ * @param {string} key
+ * @returns {T[]} items with a value at key, first of each value only */
 function uniqueResources(items = [], key) {
   const seen = new Set();
   return items.filter((item) => {
@@ -22,6 +26,9 @@ function uniqueResources(items = [], key) {
   });
 }
 
+/** @template {{ url: string, label?: string, kind?: string }} R
+ * @param {R} resource
+ * @param {import("./types").UrlCheckResult} result */
 function withResult(resource, result) {
   return {
     ...resource,
@@ -31,13 +38,16 @@ function withResult(resource, result) {
 }
 
 /** @description Checks the page's links, images and canonical with checkUrl, and asks canonicalNoindex whether a same-site canonical that loads is itself noindex. */
+/** @param {import("./types").RenderedPageFacts} rendered
+ * @param {import("./types").UrlChecker} checkUrl
+ * @param {(url: string) => Promise<boolean>} canonicalNoindex */
 export async function validatePageResources(rendered, checkUrl, canonicalNoindex) {
   const pageUrl = rendered.finalUrl || "";
   const pageOrigin = pageUrl ? new URL(pageUrl).origin : "";
   const links = uniqueResources(rendered.links || [], "href")
     .slice(0, RESOURCE_LIMITS.linksPerPage)
     .map((link) => ({
-      url: link.href,
+      url: /** @type {string} */ (link.href),
       label: link.text || link.rawHref || link.href,
       kind: link.href && new URL(link.href).origin === pageOrigin ? "internal" : "external"
     }));
@@ -47,7 +57,7 @@ export async function validatePageResources(rendered, checkUrl, canonicalNoindex
   )
     .slice(0, RESOURCE_LIMITS.imagesPerPage)
     .map((image) => ({
-      url: image.src,
+      url: /** @type {string} */ (image.src),
       label: image.alt || image.src,
       kind: "image"
     }));
@@ -56,6 +66,7 @@ export async function validatePageResources(rendered, checkUrl, canonicalNoindex
   const canonicalKind =
     canonicalOrigin && pageOrigin && isSameSiteOrigin(canonicalOrigin, pageOrigin) ? "internal" : "canonical";
 
+  /** @param {{ url: string, label?: string, kind?: string }} resource */
   const checkResource = async (resource) => {
     const result = await checkUrl(resource.url);
     return result ? withResult(resource, result) : null;
@@ -73,7 +84,7 @@ export async function validatePageResources(rendered, checkUrl, canonicalNoindex
     canonicalKind === "internal" &&
     withoutHash(rendered.canonical) !== withoutHash(pageUrl)
   )
-    canonicalCheck.noindex = await canonicalNoindex(rendered.canonical);
+    canonicalCheck.noindex = await canonicalNoindex(/** @type {string} */ (rendered.canonical));
 
   return {
     links: linkChecks.filter(Boolean),
@@ -83,6 +94,8 @@ export async function validatePageResources(rendered, checkUrl, canonicalNoindex
 }
 
 /** @description Starts checks of the page's og, twitter and apple-touch-icon images early, so their results are ready when checkDeclaredImages reads them. */
+/** @param {{ url: string, rendered: import("./types").RenderedPageFacts }} page
+ * @param {import("./types").UrlChecker} checkUrl */
 export function prefetchDeclaredImages({ url, rendered }, checkUrl) {
   for (const image of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
     if (image) checkUrl(image);
@@ -91,12 +104,17 @@ export function prefetchDeclaredImages({ url, rendered }, checkUrl) {
 }
 
 /** @description Checks every page's declared share images and touch icon once each, and probes /apple-touch-icon.png once per origin when no declared icon works. */
+/** @param {{ url: string, rendered: import("./types").RenderedPageFacts }[]} pages
+ * @param {import("./types").UrlChecker} fetchOnce */
 export async function checkDeclaredImages(pages, fetchOnce) {
+  /** @type {{ pageUrl: string, key: string, url: string, ok: boolean, status?: number, contentType: string, error: string, redirected: boolean }[]} */
   const results = [];
   const seen = new Set();
   const probedOrigins = new Set();
   for (const page of pages) prefetchDeclaredImages(page, fetchOnce);
 
+  /** @param {{ url: string }} page
+   * @param {{ key: string, url?: string }} candidate */
   const checkCandidate = async (page, candidate) => {
     if (!candidate.url || seen.has(candidate.url)) return null;
     seen.add(candidate.url);

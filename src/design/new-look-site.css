@@ -1,15 +1,15 @@
 /* New public look for every public page: the shared header, footer and buttons, then each worker-rendered page.
-   Loaded only while the new-look switch is on (worker pages add it from the head script in worker/routes/pages.js,
+   Loaded only while the new-look switch is on (worker pages add it from the head script in worker/routes/pages/layout.js,
    the new home page imports it), and every rule is scoped to :root[data-look="new"]. */
 
 :root[data-look="new"] body:has(.site-header) {
   --ink: #1a2b42;
   --ink-2: #45566d;
-  --ink-3: #627189;
+  --ink-3: #5b6a82;
   /* Older templates colour secondary text with --ink-soft and labels with --ink-muted; they take the slate greys of
      --ink-2 and --ink-3, so every template's secondary text reads in one grey and its labels in one lighter grey. */
   --ink-soft: #45566d;
-  --ink-muted: #627189;
+  --ink-muted: #5b6a82;
   --line: #dbe2eb;
   --line-strong: #dbe2eb;
   --border-card: #dbe2eb;
@@ -215,7 +215,7 @@
   --bg: #f5f7fa;
   --ink: #1a2b42;
   --ink-2: #45566d;
-  --ink-3: #627189;
+  --ink-3: #5b6a82;
   --ink-soft: #45566d;
   --surface-card: #ffffff;
   --surface-well: #f5f7fa;
@@ -2597,10 +2597,10 @@
   color: #006b46;
 }
 
-/* Free tools: the result box keeps its own tick, notes sit on the cool well. Labels (note tags, the SERP preview's
-   Desktop and Mobile captions) are at least 12px. */
-:root[data-look="new"] body:has(.site-header) main :is(.note-tag, .serp figcaption) {
-  font-size: 12px;
+/* Free tools: the result box keeps its own tick, notes sit on the cool well. Labels (note tags, the code card's file
+   name, the SERP preview's Desktop and Mobile captions) are at least 13px. */
+:root[data-look="new"] body:has(.site-header) main :is(.note-tag, .tool-code-bar > span:first-child, .serp figcaption) {
+  font-size: 13px;
 }
 
 :root[data-look="new"] body:has(.site-header) main .tool-preview.verdict::before {
@@ -3228,7 +3228,7 @@
 
 :root[data-look="new"] body:has(.site-header) main .side-count {
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-regular);
 }
@@ -3697,7 +3697,7 @@
   color: var(--ink-2);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   min-height: 28px;
   opacity: 0;
@@ -4015,6 +4015,11 @@
   }
 }
 
+/* The API reference's method badges keep the 13px label floor. */
+:root[data-look="new"] body:has(.site-header) main .api-method {
+  font-size: 13px;
+}
+
 /* Round 12. */
 :root[data-look="new"] body:has(.site-header) main .code-copy {
   background: #ffffff;
@@ -4212,9 +4217,12 @@
     min-height: 44px;
   }
 
-  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
-  :root[data-look="new"] body:has(.site-header) main .checklist-item a {
+  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow) {
     padding-block: 12px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .checklist-item a {
+    padding-block: 14px;
   }
 
   :root[data-look="new"] body:has(.site-header) main .checklist-item {
@@ -5271,7 +5279,7 @@
   :root[data-look="new"]
     body:has(.site-header)
     main
-    :is(.demo-table th, .legal-toc li, .growth-crumbs, .growth-note)
+    :is(.demo-table th, .legal-toc li, .growth-crumbs, .growth-note, .checklist-item)
     a {
     padding-block: 4px;
   }
@@ -5679,9 +5687,20 @@
   }
 }
 
-/* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target. */
+/* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target, and on
+   touch each code is a 44px square. A plain attribute selector keeps the cost low across the page's 564 codes. */
 :root[data-look="new"] body:has(.site-header) main a[href^="#err-"] {
   padding: 4px;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main a[href^="#err-"] {
+    align-items: center;
+    display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 /* Stand-alone targets that switch on the pointer, not the width: at least 24px with a mouse and 44px on touch,
@@ -5707,7 +5726,12 @@
     a[href$="/blog/feed.xml"],
     .side-nav > a.side-home,
     .support-mail,
-    .myth-index li > a
+    .myth-index li > a,
+    .fold-link > a,
+    .demo-facts + p > a,
+    .skill-grid li > p:last-child > a,
+    :is(.pick-list, p.dot-links) + p > a,
+    td[data-label="Starting price"] > a
   ) {
   align-items: center;
   display: inline-flex;
@@ -5736,7 +5760,12 @@
       a[href$="/blog/feed.xml"],
       .side-nav > a.side-home,
       .support-mail,
-      .myth-index li > a
+      .myth-index li > a,
+      .fold-link > a,
+      .demo-facts + p > a,
+      .skill-grid li > p:last-child > a,
+      :is(.pick-list, p.dot-links) + p > a,
+      td[data-label="Starting price"] > a
     ) {
     min-height: 44px;
   }

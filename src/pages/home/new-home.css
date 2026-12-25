@@ -256,6 +256,12 @@
   }
 }
 
+@media not (pointer: coarse) {
+  .nh .landing-form-alt a {
+    padding-block: 4px;
+  }
+}
+
 .nh .landing-form-alt a:hover,
 .nh .landing-form .inline-link:hover {
   text-decoration: underline;
