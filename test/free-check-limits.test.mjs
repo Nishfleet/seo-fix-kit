@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { browsersLeftForFree, freeCheckCapacity, freeCheckCaps } from "../worker/lib/free-check-capacity.js";
-import { BROWSER_SPEND_OWNER, buildFreeChecksPausedEmail } from "../worker/lib/spend-budget.js";
+import { BROWSER_SPEND_OWNER, buildFreeChecksPausedEmail, buildRunawayEmail } from "../worker/lib/spend-budget.js";
 import {
   PUBLIC_CHECK_LIMITS,
   freeCheckOverallChecks,
@@ -256,4 +256,12 @@ test("the free-check pause alert names the limit and the setting that moves it",
     buildFreeChecksPausedEmail({ reason: "day", day: "2026-12-23", limit: 1500 }).text,
     /PUBLIC_CHECK_DAILY_CAP/
   );
+});
+
+test("ops alert emails only use email colours the layout defines", () => {
+  const emails = [
+    buildFreeChecksPausedEmail({ reason: "spend", day: "2026-12-23", spent: "$2.10", limit: "$2" }),
+    buildRunawayEmail({ spent: "$40", threshold: "$50", percent: 80, day: "2026-12-23" })
+  ];
+  for (const email of emails) assert.doesNotMatch(email.html, /color:(?!#|rgb)[a-z]/i);
 });

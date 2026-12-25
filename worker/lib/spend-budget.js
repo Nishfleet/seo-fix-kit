@@ -537,7 +537,7 @@ export function buildRunawayEmail({ spent, threshold, percent, day, top = [] }) 
     subject: heading,
     text: `${what} ${after}${lines.length ? ` Biggest today: ${lines.join("; ")}.` : ""} DATA_SPEND_ALERT_USD sets the level by hand.`,
     html: [
-      emailEyebrow("Ops alert", percent >= 100 ? "bad" : "warn"),
+      emailEyebrow("Ops alert", percent >= 100 ? "bad" : "accent"),
       emailHeading(heading),
       emailText(escapeHtml(what)),
       emailText(escapeHtml(after)),
@@ -1073,7 +1073,7 @@ export function buildFreeChecksPausedEmail({ reason, day, ...detail }) {
     subject: `${heading}: ${copy.what}`,
     text: `${copy.what} ${after} Raise ${copy.setting} to move the limit.`,
     html: [
-      emailEyebrow("Ops alert", "warn"),
+      emailEyebrow("Ops alert", "accent"),
       emailHeading(heading),
       emailText(escapeHtml(copy.what)),
       emailText(escapeHtml(after)),

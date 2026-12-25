@@ -31,10 +31,21 @@ const shown = (value) => (value === null || value === undefined || value === "" 
 const when = (value) =>
   value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
 
+/** @param {string} reportId */
+const autopilotQuery = (reportId) => ({
+  queryKey: ["report", reportId, "autopilot"],
+  queryFn: () => loadAutopilot(reportId)
+});
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient @param {{ reportId: string }} props
+ * @returns {Promise<unknown>} settles once the Autopilot settings are loaded */
+export const warm = (queryClient, { reportId }) => queryClient.ensureQueryData(autopilotQuery(reportId));
+
 export default function AutopilotSettings({ reportId, connectionId }) {
   const queryClient = useQueryClient();
-  const queryKey = ["report", reportId, "autopilot"];
-  const autopilot = useQuery({ queryKey, queryFn: () => loadAutopilot(reportId), enabled: Boolean(reportId) });
+  const query = autopilotQuery(reportId);
+  const queryKey = query.queryKey;
+  const autopilot = useQuery({ ...query, enabled: Boolean(reportId) });
   const { data } = autopilot;
   const settings = data?.settings || {};
   const current = {

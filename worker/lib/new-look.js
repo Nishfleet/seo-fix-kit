@@ -28,6 +28,7 @@ export function previewLook(request, on = NEW_LOOK_ON) {
   return { look: stored === "new" ? "new" : "old", cookie: null };
 }
 
+/** @param {string | null} value @param {boolean} secure */
 export function lookCookieHeader(value, secure) {
   const flags = `Path=/; SameSite=Lax${secure ? "; Secure" : ""}`;
   return value === "new"
@@ -35,6 +36,7 @@ export function lookCookieHeader(value, secure) {
     : `${LOOK_COOKIE}=; Max-Age=0; ${flags}`;
 }
 
+/** @param {string} html */
 export function hasLookSwitch(html) {
   return html.includes(NEW_LOOK_HEAD_SCRIPT);
 }
@@ -44,10 +46,11 @@ const HEADER_NAV_END =
 
 export const SIGN_UP_LABEL = "Start free";
 
+/** @param {string} html @param {string} origin */
 const withNavCta = (html, origin) =>
   html.replace(HEADER_NAV_END, (whole, nav, rest, href, label) => {
     const signUp = origin ? new URL("/#get-started", origin).href : "/#get-started";
-    const start = nav.replace(
+    const start = /** @type {string} */ (nav).replace(
       /^<nav\b[^>]*>/,
       (open) => `${open}<a href="${signUp}" class="nav-signup">${SIGN_UP_LABEL}</a>`
     );
@@ -56,9 +59,11 @@ const withNavCta = (html, origin) =>
 
 const NO_SCRIPT_MENU = `<details class="site-menu-nojs"><summary class="site-menu-summary"><span>Menu</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 5h11M2.5 11h11" /></svg></summary></details>`;
 
+/** @param {string} html */
 const withNoScriptMenu = (html) =>
   html.replace(/<nav class="site-nav" id="site-nav"/, (nav) => `${NO_SCRIPT_MENU}${nav}`);
 
+/** @param {string} html */
 const focusableCode = (html) => {
   const start = html.search(/<main\b/);
   const end = html.lastIndexOf("</main>");
@@ -73,8 +78,10 @@ const focusableCode = (html) => {
   return html.slice(0, start) + main + html.slice(end);
 };
 
+/** @param {string} html */
 const focusableMain = (html) => html.replace(/<main\b(?![^>]*\stabindex=)([^>]*\sid="main")/, '<main tabindex="-1"$1');
 
+/** @param {string} html @param {{ final?: boolean, origin?: string, path?: string, preview?: boolean }} [options] */
 export function withServerLook(html, { final = false, origin = "", path = "", preview = !NEW_LOOK_ON } = {}) {
   if (!hasLookSwitch(html)) return html;
   const robots = !preview || /<meta name="robots" content="[^"]*noindex/.test(html);
@@ -90,6 +97,7 @@ export function withServerLook(html, { final = false, origin = "", path = "", pr
     .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);
 }
 
+/** @param {{ href: string, name: string, line: string, label?: string }[]} rows */
 export const rowListHtml = (rows) =>
   `<ul class="row-list">${rows
     .map(
@@ -105,11 +113,13 @@ export const filterEmptyHtml = ({ shown = false, also = "", clearHref = "" } = {
       : '<button type="button" class="btn btn-secondary btn-sm" data-filter-clear>Clear search</button>'
   }</div>`;
 
+/** @param {string} label */
 export const filterBoxHtml = (label) =>
   `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}">${filterEmptyHtml()}<p class="sr-only" role="status"></p></div>`;
 
 const NEW_HOME_BOOT_HEAD = `<noscript><style>#root>.landing{visibility:visible!important}</style></noscript><script nonce="__SFK_NONCE__">addEventListener("load",function(){setTimeout(function(){var d=document.documentElement;if(d.getAttribute("data-boot")==="new"&&!d.hasAttribute("data-home")&&!document.querySelector(".nh"))d.setAttribute("data-boot","old")},${NEW_HOME_MOUNT_GRACE_MS})})</script>`;
 
+/** @param {string} html */
 export const withNewHomeBoot = (html) =>
   /<html\b[^>]*\bdata-boot=/.test(html)
     ? html

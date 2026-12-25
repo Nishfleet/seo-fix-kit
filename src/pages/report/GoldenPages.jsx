@@ -34,12 +34,18 @@ function Measurement({ item }) {
   );
 }
 
+/** @param {string} reportId */
+const goldenPagesQuery = (reportId) => ({
+  queryKey: [...queryKeys.cmsFixes(reportId), "golden"],
+  queryFn: () => loadGoldenPages(reportId)
+});
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient @param {{ reportId: string }} props
+ * @returns {Promise<unknown>} settles once the golden pages are loaded */
+export const warm = (queryClient, { reportId }) => queryClient.ensureQueryData(goldenPagesQuery(reportId));
+
 export default function GoldenPages({ reportId, busy, onWrite }) {
-  const { data } = useQuery({
-    queryKey: [...queryKeys.cmsFixes(reportId), "golden"],
-    queryFn: () => loadGoldenPages(reportId),
-    enabled: Boolean(reportId)
-  });
+  const { data } = useQuery({ ...goldenPagesQuery(reportId), enabled: Boolean(reportId) });
   const golden = data?.golden;
   if (!data?.unlocked || !golden) return null;
   const writable = golden.pages.filter((page) => page.crawled);

@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { focusInPlace } from "../../lib/focus-in-place.js";
+import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -9,12 +10,45 @@ import { EdgeFixes } from "./EdgeFixes.jsx";
 import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
 
-const AiFixesPanel = lazy(() => import("./AiFixesPanel.jsx"));
-const MoreCmsConnect = lazy(() => import("./MoreCmsConnect.jsx"));
-const WordPressSiteTools = lazy(() => import("./WordPressSiteTools.jsx"));
-const GuidedSteps = lazy(() => import("./GuidedSteps.jsx"));
-const MetaTemplates = lazy(() => import("./MetaTemplates.jsx"));
-const AutopilotSettings = lazy(() => import("./AutopilotSettings.jsx"));
+const AiFixes = lazyWithPreload(() => import("./AiFixesPanel.jsx"));
+const MoreConnect = lazyWithPreload(() => import("./MoreCmsConnect.jsx"));
+const SiteTools = lazyWithPreload(() => import("./WordPressSiteTools.jsx"));
+const Guided = lazyWithPreload(() => import("./GuidedSteps.jsx"));
+const Templates = lazyWithPreload(() => import("./MetaTemplates.jsx"));
+const Autopilot = lazyWithPreload(() => import("./AutopilotSettings.jsx"));
+const AiFixesPanel = AiFixes.Component;
+const MoreCmsConnect = MoreConnect.Component;
+const WordPressSiteTools = SiteTools.Component;
+const GuidedSteps = Guided.Component;
+const MetaTemplates = Templates.Component;
+const AutopilotSettings = Autopilot.Component;
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient @param {string} reportId
+ * @returns {Promise<true>} settles once the code of every part of the panel and the first data of each part it draws
+ *   now are in, so the panel draws once, whole, instead of growing part by part; a part that fails to load is left to
+ *   show its own error */
+async function loadPanelParts(queryClient, reportId) {
+  const data = await queryClient
+    .ensureQueryData({ queryKey: queryKeys.cmsFixes(reportId), queryFn: () => loadCmsFixes(reportId) })
+    .catch(() => null);
+  if (!data?.unlocked) return true;
+  const connection = data.connections?.[0];
+  /** @param {{ preload: () => Promise<any> }} part @param {object | null} props */
+  const warm = (part, props) =>
+    part
+      .preload()
+      .then((module) => props && module.warm(queryClient, props))
+      .catch(() => null);
+  await Promise.all([
+    warm(AiFixes, { reportId }),
+    warm(Templates, { reportId }),
+    warm(Autopilot, connection ? { reportId } : null),
+    warm(SiteTools, connection?.provider === "wordpress" ? { reportId, connectionId: connection.id } : null),
+    warm(MoreConnect, null),
+    warm(Guided, null)
+  ]);
+  return true;
+}
 
 const PROVIDERS = {
   wordpress: "WordPress",
@@ -151,9 +185,7 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
       {pick("wordpress") && wordpressCard}
       {pick("shopify") && shopifyCard}
       {pick("webflow") && webflowCard}
-      <Suspense fallback={null}>
-        <MoreCmsConnect pick={pick} providers={providers} reportId={reportId} />
-      </Suspense>
+      <MoreCmsConnect pick={pick} providers={providers} reportId={reportId} />
     </>
   );
   return (
@@ -258,7 +290,12 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
           {preview.rows.map((row) => {
             const key = rowKey(row);
             return (
-              <li key={key} className={row.changed ? "" : "cms-row-same"}>
+              <li
+                key={key}
+                className={[row.changed ? "" : "cms-row-same", selected.has(key) ? "" : "cms-row-off"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
                 <label className="cms-row-check">
                   <input checked={selected.has(key)} onChange={() => toggle(key)} type="checkbox" />
                   <span>
@@ -271,7 +308,11 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
                 ) : (
                   <p className="cms-before">
                     <span>Now</span>{" "}
-                    {row.before === null || row.before === undefined || row.before === "" ? "Not set" : row.before}
+                    {row.before === null || row.before === undefined || row.before === "" ? (
+                      "Not set"
+                    ) : (
+                      <del className="cms-old">{row.before}</del>
+                    )}
                   </p>
                 )}
                 <label className="cms-after">
@@ -487,6 +528,20 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
   );
 }
 
+/** @param {{ notice: { tone: string, text: string } }} props the line saying how the CMS connect went, focused once it
+ *   has drawn so focus lands on it with the whole panel already in place */
+function ReturnNote({ notice }) {
+  const line = useRef(/** @type {HTMLParagraphElement | null} */ (null));
+  useEffect(() => {
+    focusInPlace(line.current, { block: "start" });
+  }, []);
+  return (
+    <p className={`cms-note ${notice.tone === "error" ? "cms-error" : ""}`} ref={line} role="status" tabIndex={-1}>
+      {notice.text}
+    </p>
+  );
+}
+
 /** @param {{ reportId: string, agentFiles: object, onRerun?: () => void }} props onRerun starts the report's own
  * rerun, the same as its Check again button */
 export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
@@ -498,10 +553,14 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const [backToPreview, setBackToPreview] = useState(0);
   const previewButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const previewStart = useFocusResult(preview, previewButton);
-  const noticeLine = useRef(/** @type {HTMLParagraphElement | null} */ (null));
   useEffect(() => {
     if (backToPreview) previewButton.current?.focus();
   }, [backToPreview]);
+  useSuspenseQuery({
+    queryKey: ["report", reportId, "cms-panel-parts"],
+    queryFn: () => loadPanelParts(queryClient, reportId),
+    staleTime: Infinity
+  });
   const { data } = useQuery({
     queryKey: queryKeys.cmsFixes(reportId),
     queryFn: () => loadCmsFixes(reportId),
@@ -518,21 +577,8 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
     onError: (caught) => setError(caught.message)
   });
   const disconnect = useMutation({ mutationFn: () => disconnectCms(connection.id), onSuccess: refresh });
-  const unlocked = Boolean(data?.unlocked);
-  useEffect(() => {
-    if (unlocked) focusInPlace(noticeLine.current, { block: "start" });
-  }, [unlocked]);
-  if (!unlocked) return null;
-  const noticeNote = notice && (
-    <p
-      className={`cms-note ${notice.tone === "error" ? "cms-error" : ""}`}
-      ref={noticeLine}
-      role="status"
-      tabIndex={-1}
-    >
-      {notice.text}
-    </p>
-  );
+  if (!data?.unlocked) return null;
+  const noticeNote = notice && <ReturnNote notice={notice} />;
   return (
     <section className="cms-fix-panel" aria-label="Apply fixes in your CMS">
       <div className="cms-heading">
@@ -547,10 +593,8 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
       {!connection && (
         <ConnectForm platform={data.platform} providers={data.providers} reportId={reportId} siteHost={data.siteHost} />
       )}
-      <Suspense fallback={null}>
-        <AiFixesPanel reportId={reportId} />
-        <MetaTemplates connectionId={connection?.id || ""} reportId={reportId} />
-      </Suspense>
+      <AiFixesPanel reportId={reportId} />
+      <MetaTemplates connectionId={connection?.id || ""} reportId={reportId} />
       {connection && (
         <div className="cms-connected">
           <p>
@@ -579,9 +623,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
               )}
             </p>
           )}
-          <Suspense fallback={null}>
-            <AutopilotSettings connectionId={connection.id} reportId={reportId} />
-          </Suspense>
+          <AutopilotSettings connectionId={connection.id} reportId={reportId} />
           <UninstallCheck connectionId={connection.id} onReverted={refresh} />
           {data.indexNow && (
             <p className="cms-site-meta">
@@ -647,15 +689,9 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
           )}
         </div>
       )}
-      {connection?.provider === "wordpress" && (
-        <Suspense fallback={null}>
-          <WordPressSiteTools connectionId={connection.id} reportId={reportId} />
-        </Suspense>
-      )}
+      {connection?.provider === "wordpress" && <WordPressSiteTools connectionId={connection.id} reportId={reportId} />}
       {["squarespace", "wix", "framer"].includes(data.platform) && (
-        <Suspense fallback={null}>
-          <GuidedSteps candidates={data.candidates} platform={data.platform} />
-        </Suspense>
+        <GuidedSteps candidates={data.candidates} platform={data.platform} />
       )}
       <EdgeFixes agentFiles={agentFiles} candidates={data.candidates} siteHost={data.siteHost} />
       {data.applications?.length > 0 && (
