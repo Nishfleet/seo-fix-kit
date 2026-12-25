@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { REPLY_KINDS } from "../../../shared/outreach-replies.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { fetchLinkOutreach, runLinkOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -74,6 +75,24 @@ export function ProspectActions({ reportId, domain }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function ReplySort({ row }) {
+  if (!row.replyKind) return null;
+  return (
+    <details className="outreach-reply-sort">
+      <summary>Their reply: {REPLY_KINDS[row.replyKind] || row.replyKind}. See a suggested answer</summary>
+      {row.replySnippet && <blockquote>{row.replySnippet}</blockquote>}
+      {row.replyDraft && (
+        <>
+          <pre className="outreach-reply-draft">{row.replyDraft}</pre>
+          <CopyButton className="text-button" label="Copy answer" value={row.replyDraft} />
+        </>
+      )}
+      {row.replyNote && <small>{row.replyNote}</small>}
+      <small>Read their full reply in your mailbox and edit the answer before you send it.</small>
+    </details>
   );
 }
 
