@@ -932,8 +932,12 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
 });
 
 test("the new-look client panel counts what the report counts, worded as change since the last check", async () => {
-  const { readFileSync } = await import("node:fs");
-  const source = readFileSync(new URL("../src/pages/beta/AgencyPage.jsx", import.meta.url), "utf8");
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL("../src/pages/beta/agency/", import.meta.url);
+  const parts = readdirSync(dir).map((name) => new URL(name, dir));
+  const source = [new URL("../src/pages/beta/AgencyPage.jsx", import.meta.url), ...parts]
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
   assert.match(source, /plural\(client\.toFix, "problem"\)\} to fix/);
   assert.match(source, /fixed since the last check/);
   assert.doesNotMatch(source, /page problem"\)\} found since/);
