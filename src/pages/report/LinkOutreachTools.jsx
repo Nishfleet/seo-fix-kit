@@ -63,9 +63,30 @@ export function ProspectActions({ reportId, domain }) {
         <p className="quiet-note">
           {contacts.emails.length ? <>Email: {contacts.emails.join(", ")}. </> : "No public email. "}
           {contacts.pages.length > 0 && <>Contact pages: {contacts.pages.join(", ")}. </>}
-          {contacts.writeForUs && "They take guest posts. "}
+          {contacts.writeForUs &&
+            (contacts.guestPostPage ? (
+              <>They take guest posts ({contacts.guestPostPage}). </>
+            ) : (
+              "They take guest posts. "
+            ))}
           {contacts.socials.length > 0 && <>Also on {contacts.socials.join(", ")}.</>}
         </p>
+      )}
+      {contacts?.sellsLinks?.length > 0 && (
+        <StatusMessage>
+          <strong>This site sells posts or links:</strong>{" "}
+          {contacts.sellsLinks.map((row, index) => (
+            <span key={row.label}>
+              {index > 0 && "; "}
+              {row.label} on{" "}
+              <a href={row.href} rel="noreferrer" target="_blank">
+                {row.href}
+              </a>
+            </span>
+          ))}
+          . Google counts buying or selling links for ranking as link spam, so a link from here can hurt more than help.
+          Skip it, or pitch only a page worth citing for free.
+        </StatusMessage>
       )}
       {draft && (
         <div className="content-score-form">

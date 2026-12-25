@@ -1,3 +1,4 @@
+import { salePageLinks } from "./backlink-audit.js";
 import { anchorsIn, htmlText, pageDirectives } from "./link-check.js";
 import { registrableDomain } from "./link-graph.js";
 
@@ -129,15 +130,36 @@ export function matchJournalistRequests(requests, terms, now = Date.now(), maxAg
     .slice(0, 15);
 }
 
+const LINK_PRICE =
+  /(?:[$€£]\s?\d[\d,.]*|\d[\d,.]*\s?(?:usd|eur|gbp|dollars?|euros?))[^.\n]{0,40}\b(?:per|for an?|\/)\s*(?:sponsored\s+|guest\s+)?(?:post|article|link|backlink)s?\b|\b(?:dofollow|do-follow)\s+(?:links?|backlinks?)\b[^.\n]{0,40}(?:[$€£]\s?\d|\bprice|\bpackage)/i;
+
+/** @param {string} html the prospect's page
+ * @param {URL} page where it was read
+ * @returns {{ label: string, href: string }[]} each sign that the site sells posts or links, with the URL that shows it */
+export function sellsLinksSigns(html, page) {
+  const links = anchorsIn(html).flatMap((anchor) => {
+    try {
+      return [{ href: new URL(anchor.href, page).href, anchorText: anchor.text }];
+    } catch {
+      return [];
+    }
+  });
+  const signs = salePageLinks(links, page.href).filter((row) => row.label === "sponsored-post page");
+  const price = htmlText(html).match(LINK_PRICE);
+  if (price) signs.push({ label: `prices for posts or links ("${price[0].trim().slice(0, 80)}")`, href: page.href });
+  return signs;
+}
+
 export function contactsFromHtml(html, pageUrl) {
   const page = safeUrl(pageUrl);
-  if (!page) return { emails: [], pages: [], socials: [], writeForUs: false };
+  if (!page) return { emails: [], pages: [], socials: [], writeForUs: false, guestPostPage: "", sellsLinks: [] };
   const emails = new Set();
   const pages = new Set();
   const socials = new Set();
   let writeForUs = /write for us|guest post|contribut(?:e|or) guidelines|submit (?:a|your) (?:post|article)/i.test(
     htmlText(html)
   );
+  let guestPostPage = "";
   for (const anchor of anchorsIn(html)) {
     if (/^mailto:/i.test(anchor.href)) {
       const address = decodeURIComponent(anchor.href.slice(7).split("?")[0]).trim().toLowerCase();
@@ -154,7 +176,10 @@ export function contactsFromHtml(html, pageUrl) {
     url.hash = "";
     if (registrableDomain(url.hostname) === registrableDomain(page.hostname)) {
       if (CONTACT_PATH.test(`${url.pathname} ${anchor.text}`) && url.href !== page.href) pages.add(url.href);
-      if (/write-for-us|guest-post|contribute/i.test(url.pathname)) writeForUs = true;
+      if (/write-for-us|guest-post|contribute/i.test(url.pathname)) {
+        writeForUs = true;
+        guestPostPage ||= url.href;
+      }
     } else if (SOCIAL.test(url.hostname) && url.pathname.length > 1) {
       socials.add(url.href);
     }
@@ -168,7 +193,9 @@ export function contactsFromHtml(html, pageUrl) {
     emails: ranked.slice(0, 6),
     pages: [...pages].slice(0, 4),
     socials: [...socials].slice(0, 4),
-    writeForUs
+    writeForUs,
+    guestPostPage,
+    sellsLinks: sellsLinksSigns(html, page)
   };
 }
 
