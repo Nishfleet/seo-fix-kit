@@ -5603,6 +5603,14 @@
   overflow-wrap: anywhere;
 }
 
+.teaser-meta {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
 .teaser-points {
   color: var(--accent);
   font-size: var(--text-13);

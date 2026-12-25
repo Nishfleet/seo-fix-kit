@@ -135,12 +135,14 @@ export function TeaserReport({ report }) {
                       ████████ ██████ ██ ████ ███████
                     </span>
                   )}
-                  <span className="teaser-area">{item.area}</span>
-                  {item.pages > 1 && <span className="teaser-area">{`${formatCount(item.pages)} pages`}</span>}
-                  {item.scoreGain > 0 && <span className="teaser-points">{`+${item.scoreGain} pts`}</span>}
-                  {item.clicksAtStake > 0 && (
-                    <span className="teaser-points">{`${formatCount(item.clicksAtStake)} clicks/mo at stake`}</span>
-                  )}
+                  <span className="teaser-meta">
+                    <span className="teaser-area">{item.area}</span>
+                    {item.pages > 1 && <span className="teaser-area">{`${formatCount(item.pages)} pages`}</span>}
+                    {item.scoreGain > 0 && <span className="teaser-points">{`+${item.scoreGain} pts`}</span>}
+                    {item.clicksAtStake > 0 && (
+                      <span className="teaser-points">{`${formatCount(item.clicksAtStake)} clicks/mo at stake`}</span>
+                    )}
+                  </span>
                 </li>
               ))}
             </ol>
