@@ -313,16 +313,6 @@
   top: 18px;
 }
 
-.spark-notes-details {
-  font-size: 13px;
-  margin: 4px 16px 0;
-}
-
-.spark-notes-details summary {
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
 @media (max-width: 640px) {
   .spark-notes {
     display: none;

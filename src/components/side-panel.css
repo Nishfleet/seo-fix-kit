@@ -9,10 +9,6 @@
   box-shadow: var(--shadow-md);
 }
 
-:root[data-look="new"] .app-shell .side-panel:is(:focus, :focus-visible) {
-  outline: none !important;
-}
-
 :root[data-look="new"] .side-panel-head {
   align-items: flex-start;
   border-bottom: 1px solid var(--line-1);

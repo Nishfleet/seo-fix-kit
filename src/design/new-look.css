@@ -72,7 +72,7 @@
   grid-template-columns: 240px minmax(0, 1fr);
 }
 
-:root[data-look="new"] .app-shell :where(a, button, summary, [tabindex]):focus-visible {
+:root[data-look="new"] .app-shell :where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--accent) !important;
   outline-offset: 2px !important;
 }

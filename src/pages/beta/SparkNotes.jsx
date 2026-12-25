@@ -19,11 +19,8 @@ export default function SparkNotes({ notes, points }) {
   );
 }
 
-export function SparkNotesList({ notes }) {
-  return (
-    <details className="spark-notes-details">
-      <summary>{notes.length === 1 ? "1 note on this trend" : <>{notes.length} notes on this trend</>}</summary>
-      <NotesList notes={notes} title="What happened during this trend" />
-    </details>
-  );
+/** @param {{ notes: any[] }} props @returns {import("react").ReactNode} the list inside the trend's notes disclosure,
+ *   loaded with this module while the disclosure's summary line is already drawn */
+export function SparkNotesBody({ notes }) {
+  return <NotesList notes={notes} title="What happened during this trend" />;
 }
