@@ -119,7 +119,13 @@ function RegionalForm({ settings }) {
         </p>
       )}
       <div className="regional-actions">
-        <BusyButton busy={save.isPending} className="app-button" disabled={!dirty} ref={saveButton} type="submit">
+        <BusyButton
+          busy={save.isPending}
+          className="app-button"
+          disabled={!newLook && !dirty}
+          ref={saveButton}
+          type="submit"
+        >
           {save.isPending ? "Saving…" : newLook ? "Save language and region" : "Save"}
         </BusyButton>
         {prefilled && <span className="app-card-subtle">Filled in from this browser. Save to use it.</span>}

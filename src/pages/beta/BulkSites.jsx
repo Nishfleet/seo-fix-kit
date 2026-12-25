@@ -69,7 +69,7 @@ export function BulkSites() {
       />
       {checks.errorFor("bulk-site-list")}
       <div className="bulk-sites-actions">
-        <button className="app-button" disabled={addAll.isPending || !list.trim()} type="submit">
+        <button className="app-button" disabled={addAll.isPending} type="submit">
           {addAll.isPending ? "Adding…" : "Add all"}
         </button>
         <input

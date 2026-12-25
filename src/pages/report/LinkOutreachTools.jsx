@@ -5,6 +5,7 @@ import { fetchLinkOutreach, runLinkOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const LINK_STATUS = {
   live: "Live",
@@ -207,20 +208,31 @@ export function CheckPromisedLinks({ reportId, onDone }) {
 
 export function LinkUrlField({ domain, onSave, busy }) {
   const [value, setValue] = useState("");
+  const checks = useFieldErrors();
+  const id = `link-page-${domain}`;
   return (
     <form
+      {...checks.formProps}
       className="content-score-form"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         onSave(domain, "replied", value.trim());
         setValue("");
-      }}
+      })}
     >
       <label>
         Page where they'll add your link
-        <input onChange={(event) => setValue(event.target.value)} placeholder="https://" type="url" value={value} />
+        <input
+          {...checks.fieldProps(id, "Page address")}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder="https://"
+          required
+          type="url"
+          value={value}
+        />
       </label>
-      <button className="app-button-secondary" disabled={busy || !value.trim()} type="submit">
+      {checks.errorFor(id)}
+      <button className="app-button-secondary" disabled={busy} type="submit">
         Save and watch it
       </button>
       <p className="quiet-note">On Pro and Agency Workspace we re-check it every week and tell you if the link goes.</p>

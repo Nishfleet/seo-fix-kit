@@ -5,12 +5,14 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { disconnectBingWebmaster, fetchBingWebmasterStatus, saveBingWebmasterKey } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 export function BingWebmasterCard() {
   const queryClient = useQueryClient();
   const status = useQuery({ queryKey: queryKeys.bingWebmaster, queryFn: fetchBingWebmasterStatus });
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.bingWebmaster });
   const [apiKey, setApiKey] = useState("");
+  const checks = useFieldErrors();
   const [savedSites, setSavedSites] = useState(null);
   const save = useMutation({
     mutationFn: saveBingWebmasterKey,
@@ -81,24 +83,27 @@ export function BingWebmasterCard() {
       )}
       {needsKey && (
         <form
-          onSubmit={(event) => {
+          {...checks.formProps}
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             save.mutate(apiKey.trim());
-          }}
+          })}
         >
           <label htmlFor="bing-api-key">Bing Webmaster API key</label>
           <input
+            {...checks.fieldProps("bing-api-key", "API key")}
             autoComplete="off"
-            id="bing-api-key"
             onChange={(event) => setApiKey(event.target.value)}
             placeholder="In Bing Webmaster Tools: Settings, API access, API key"
             spellCheck={false}
+            required
             type="password"
             value={apiKey}
           />
+          {checks.errorFor("bing-api-key")}
           <StatusMessage tone="error">{save.error?.message}</StatusMessage>
           <div className="google-data-actions">
-            <button className="app-button" disabled={save.isPending || !apiKey.trim()} type="submit">
+            <button className="app-button" disabled={save.isPending} type="submit">
               {save.isPending ? "Checking with Bing…" : "Save key"}
             </button>
           </div>

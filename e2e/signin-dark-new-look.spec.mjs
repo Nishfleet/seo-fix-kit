@@ -16,7 +16,7 @@ const contrast = (one, two) => {
   return (light + 0.05) / (dark + 0.05);
 };
 
-test("in dark, the disabled Sign in with code button is a quiet field with readable text, and turns green once the code is typed", async ({
+test("in dark, Sign in with code is a readable green button that names an empty code inline", async ({
   page
 }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
@@ -26,16 +26,16 @@ test("in dark, the disabled Sign in with code button is a quiet field with reada
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   const button = page.getByRole("button", { name: "Sign in with code" });
-  await expect(button).toBeDisabled();
+  await expect(button, "the button is there to press before the code is typed").toBeEnabled();
   const look = await button.evaluate((element) => {
     const style = getComputedStyle(element);
     return { background: style.backgroundColor, color: style.color, opacity: style.opacity };
   });
   expect(look.opacity).toBe("1");
   expect(contrast(look.color, look.background)).toBeGreaterThanOrEqual(4.5);
-  expect(channels(look.background)[1]).toBeLessThan(60);
-  await page.getByLabel("Or enter the code").fill("123456");
-  await expect(button).toBeEnabled();
-  const ready = await button.evaluate((element) => getComputedStyle(element).backgroundColor);
-  expect(channels(ready)[1]).toBeGreaterThan(channels(ready)[0]);
+  expect(channels(look.background)[1]).toBeGreaterThan(channels(look.background)[0]);
+  await button.click();
+  const code = page.getByLabel("Or enter the code");
+  await expect(code, "an empty code is named on its field").toHaveAttribute("aria-invalid", "true");
+  await expect(code).toBeFocused();
 });

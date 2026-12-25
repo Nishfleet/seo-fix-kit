@@ -3647,3 +3647,30 @@
   fill: color-mix(in srgb, var(--accent-line) 10%, transparent);
   stroke: none;
 }
+
+/* A monthly cap that won't do: its message drops onto its own line under the cap field. */
+:root[data-look="new"] .key-cap-form {
+  flex-wrap: wrap;
+}
+
+:root[data-look="new"] .key-cap-form .inline-field-error {
+  flex-basis: 100%;
+}
+
+/* Settings and Developers: every single-choice select draws the solid caret that Regional settings, the audit sheet
+   and Home already use, never the browser's own chevron, so Team's Role matches the selects around it. */
+:root[data-look="new"] .settings-panel select:not([multiple], [size]) {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%),
+    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) 50%,
+    calc(100% - 13px) 50%;
+  background-repeat: no-repeat;
+  background-size:
+    5px 5px,
+    5px 5px;
+  padding-inline-end: 36px;
+  text-overflow: ellipsis;
+}
