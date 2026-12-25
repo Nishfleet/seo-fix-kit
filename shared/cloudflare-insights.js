@@ -1,6 +1,8 @@
 export const CLOUDFLARE_INSIGHTS_START = "2027-01-15";
 const SHOW_UNTIL = "2027-03-31";
 
+/** @param {Record<string, string>} headers
+ * @param {string} name */
 const header = (headers, name) =>
   String(Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name)?.[1] || "");
 

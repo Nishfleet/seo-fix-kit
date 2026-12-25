@@ -3,9 +3,7 @@ import { expect, test } from "./fixtures.mjs";
 const WIDTHS = [820, 1024, 1440];
 const EXTRA_PAGES = ["/", "/glossary/canonical-tag"];
 const OWN_TEMPLATE_PREFIXES = ["tools"];
-const ALLOWED = new Map([
-  ["/integrations main .group-chips", "filter chips that wrap with the words in them, not cells of a grid"]
-]);
+const ALLOWED = new Map();
 
 test.skip(({ isMobile }) => isMobile, "each test sets its own screen, so one project is enough");
 
@@ -32,6 +30,10 @@ function loneLastItems() {
       .filter((name) => !/^(is-|enter|reveal)/.test(name))
       .sort()
       .join(".")}`;
+  const pill = (node) => {
+    const face = getComputedStyle(node.localName === "li" && node.firstElementChild ? node.firstElementChild : node);
+    return parseFloat(face.borderTopWidth) > 0 || face.backgroundColor !== "rgba(0, 0, 0, 0)";
+  };
   const found = [];
   for (const list of document.querySelectorAll("main *")) {
     const css = getComputedStyle(list);
@@ -50,11 +52,12 @@ function loneLastItems() {
     const widest = Math.max(...rows.map((row) => row.items.length));
     const columns = grid ? css.gridTemplateColumns.split(" ").length : widest;
     if (columns < 2 || widest < 2) continue;
+    const last = rows.at(-1).items;
+    if (wraps && rows.length < 2) continue;
     if (wraps) {
       const widths = rows[0].items.map((item) => item.getBoundingClientRect().width);
-      if (Math.max(...widths) - Math.min(...widths) > 2) continue;
+      if (Math.max(...widths) - Math.min(...widths) > 2 && !items.every(pill)) continue;
     }
-    const last = rows.at(-1).items;
     const inner = list.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
     if (last.length === 1 && last[0].getBoundingClientRect().width < inner - 2)
       found.push({ selector: `main ${named(list)}`, rows: rows.map((row) => row.items.length).join("+") });
@@ -62,7 +65,7 @@ function loneLastItems() {
   return found;
 }
 
-test("no card grid or link row on any template ends on a lone item next to an empty cell", async ({
+test("no card grid, link row or chip row on any template ends on a lone item next to an empty space", async ({
   browser,
   baseURL,
   request

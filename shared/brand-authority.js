@@ -1,9 +1,15 @@
+/** @typedef {import("./audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {{ sitelinks?: Record<string, { title?: unknown }>, claims?: Record<string, { mainsnak?: { datavalue?: { value?: unknown } } }[]> }} WikidataEntity */
+/** @typedef {{ checked?: boolean, item?: string } | null} WikidataLookup */
+/** @typedef {{ found: false } | { found: true, title: string, subscribers: number | null, videos: number }} YoutubeStats */
+
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const PAGEVIEWS_API = "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article";
 const YOUTUBE_CHANNELS_API = "https://www.googleapis.com/youtube/v3/channels";
 const USER_AGENT = "SEOFixKit/1 (+https://seofixkit.com/bot)";
 const DAY_MS = 86_400_000;
 
+/** @type {Record<string, string>} */
 const PROFILE_CLAIMS = {
   P2002: "x.com",
   P4264: "linkedin.com/company",
@@ -15,6 +21,7 @@ const PROFILE_CLAIMS = {
   P2088: "crunchbase.com/organization"
 };
 
+/** @type {[string, RegExp][]} */
 const PROFILE_HOSTS = [
   ["X", /^(x|twitter)\.com\//],
   ["LinkedIn", /^linkedin\.com\/(company|school|showcase)\//],
@@ -60,6 +67,7 @@ const PROFILE_HOSTS = [
   ["TopAI.tools", /^topai\.tools\/t\/[\w-]+/]
 ];
 
+/** @type {[string, string, string[], string][]} */
 const PROFILE_SUGGESTIONS = [
   [
     "LinkedIn",
@@ -188,11 +196,13 @@ const STORE_TYPES = /^(Product|ProductGroup|Store|OnlineStore|OfferCatalog)$/i;
 
 const AI_WORDS = /\b(artificial intelligence|GPTs?|LLMs?|machine learning|chatbots?|AI[- ]powered)\b/i;
 
+/** @param {unknown} text */
 const mentionsAi = (text) =>
   (Array.isArray(text) ? text : [text]).some(
     (value) => /\bA\.?I\b/.test(String(value || "")) || AI_WORDS.test(String(value || ""))
   );
 
+/** @param {{ schemaTypes?: unknown[] | null, local?: boolean, text?: unknown }} [input] */
 export function siteKind({ schemaTypes = [], local = false, text = [] } = {}) {
   const types = (schemaTypes || []).map((type) => String(type).replace(/^https?:\/\/schema\.org\//i, ""));
   if (types.some((type) => SOFTWARE_TYPES.test(type))) return mentionsAi(text) ? "ai" : "software";
@@ -201,8 +211,12 @@ export function siteKind({ schemaTypes = [], local = false, text = [] } = {}) {
   return "any";
 }
 
+/** @param {string[]} [networks]
+ * @param {string} [kind]
+ * @param {number} [limit] */
 export function missingProfiles(networks = [], kind = "any", limit = 6) {
   const have = new Set(networks);
+  /** @param {string[]} kinds */
   const fits = (kinds) =>
     kinds.includes("any") || kinds.includes(kind) || (kind === "ai" && kinds.includes("software"));
   return PROFILE_SUGGESTIONS.filter(([network, , kinds]) => !have.has(network) && fits(kinds))
@@ -210,6 +224,9 @@ export function missingProfiles(networks = [], kind = "any", limit = 6) {
     .map(([network, url, , why]) => ({ network, url, why }));
 }
 
+/** @param {AuditFetcher} fetchImpl
+ * @param {string} url
+ * @returns {Promise<unknown>} */
 async function getJson(fetchImpl, url) {
   try {
     const response = await fetchImpl(url, {
@@ -222,13 +239,17 @@ async function getJson(fetchImpl, url) {
   }
 }
 
+/** @param {WikidataEntity["claims"]} claims
+ * @param {string} property */
 const firstClaim = (claims, property) => {
   const value = claims?.[property]?.[0]?.mainsnak?.datavalue?.value;
   return typeof value === "string" ? value.slice(0, 120) : "";
 };
 
-export function wikidataDetails(entity) {
-  if (!entity || typeof entity !== "object") return null;
+/** @param {unknown} input a Wikidata entity from wbgetentities */
+export function wikidataDetails(input) {
+  if (!input || typeof input !== "object") return null;
+  const entity = /** @type {WikidataEntity} */ (input);
   const sitelinks = Object.keys(entity.sitelinks || {}).filter(
     (key) => /^[a-z_]+wiki$/.test(key) && key !== "commonswiki"
   );
@@ -237,7 +258,10 @@ export function wikidataDetails(entity) {
   const wikipedia = english
     ? { lang: "en", title: String(english) }
     : firstWiki
-      ? { lang: firstWiki.replace(/wiki$/, "").replace(/_/g, "-"), title: String(entity.sitelinks[firstWiki].title) }
+      ? {
+          lang: firstWiki.replace(/wiki$/, "").replace(/_/g, "-"),
+          title: String(/** @type {Record<string, { title?: unknown }>} */ (entity.sitelinks)[firstWiki].title)
+        }
       : null;
   const profiles = Object.entries(PROFILE_CLAIMS)
     .map(([property, prefix]) => {
@@ -255,24 +279,36 @@ export function wikidataDetails(entity) {
   };
 }
 
+/** @param {AuditFetcher} fetchImpl
+ * @param {string} item a Wikidata item id such as Q42 */
 export async function lookupWikidataDetails(fetchImpl, item) {
   if (!/^Q\d+$/.test(String(item || ""))) return null;
   const params = new URLSearchParams({ action: "wbgetentities", ids: item, props: "sitelinks|claims", format: "json" });
-  const data = await getJson(fetchImpl, `${WIKIDATA_API}?${params}`);
+  const data = /** @type {{ entities?: Record<string, unknown> } | null} */ (
+    await getJson(fetchImpl, `${WIKIDATA_API}?${params}`)
+  );
   return wikidataDetails(data?.entities?.[item]);
 }
 
+/** @param {number} time */
 const ymd = (time) => new Date(time).toISOString().slice(0, 10).replace(/-/g, "");
 
+/** @param {AuditFetcher} fetchImpl
+ * @param {{ lang: string, title: string } | null | undefined} wikipedia
+ * @param {number} [now] */
 export async function wikipediaViews(fetchImpl, wikipedia, now = Date.now()) {
   if (!wikipedia?.title || !/^[a-z-]{2,12}$/.test(wikipedia.lang)) return null;
   const title = encodeURIComponent(wikipedia.title.replace(/ /g, "_"));
   const url = `${PAGEVIEWS_API}/${wikipedia.lang}.wikipedia/all-access/user/${title}/daily/${ymd(now - 31 * DAY_MS)}/${ymd(now - DAY_MS)}`;
-  const data = await getJson(fetchImpl, url);
+  const data = /** @type {{ items?: unknown } | null} */ (await getJson(fetchImpl, url));
   if (!Array.isArray(data?.items)) return null;
-  return data.items.reduce((sum, row) => sum + (Number(row?.views) || 0), 0);
+  return /** @type {({ views?: unknown } | null)[]} */ (data.items).reduce(
+    (sum, row) => sum + (Number(row?.views) || 0),
+    0
+  );
 }
 
+/** @param {unknown[]} [profiles] */
 export function youtubeHandle(profiles = []) {
   for (const profile of profiles) {
     const match = String(profile).match(/^youtube\.com\/@([\w.-]{3,30})$/i);
@@ -281,12 +317,19 @@ export function youtubeHandle(profiles = []) {
   return "";
 }
 
+/** @param {AuditFetcher} fetchImpl
+ * @param {{ channelId?: string, handle?: string }} [channel]
+ * @param {string} [apiKey]
+ * @returns {Promise<YoutubeStats | null>} */
 export async function youtubeChannelStats(fetchImpl, { channelId = "", handle = "" } = {}, apiKey = "") {
   if (!apiKey || (!channelId && !handle)) return null;
   const params = new URLSearchParams({ part: "statistics,snippet", key: apiKey });
   if (channelId) params.set("id", channelId);
   else params.set("forHandle", `@${handle}`);
-  const data = await getJson(fetchImpl, `${YOUTUBE_CHANNELS_API}?${params}`);
+  const data =
+    /** @type {{ items?: { snippet?: { title?: unknown }, statistics?: { hiddenSubscriberCount?: boolean, subscriberCount?: unknown, videoCount?: unknown } }[] } | null} */ (
+      await getJson(fetchImpl, `${YOUTUBE_CHANNELS_API}?${params}`)
+    );
   const channel = data?.items?.[0];
   if (!channel) return { found: false };
   const stats = channel.statistics || {};
@@ -298,6 +341,7 @@ export async function youtubeChannelStats(fetchImpl, { channelId = "", handle = 
   };
 }
 
+/** @param {unknown[]} [profiles] */
 export function profileNetworks(profiles = []) {
   const found = new Set();
   for (const profile of profiles) {
@@ -307,8 +351,11 @@ export function profileNetworks(profiles = []) {
   return [...found].sort();
 }
 
+/** @param {number} value
+ * @param {[number, number][]} steps */
 const tier = (value, steps) => steps.reduce((points, [min, award]) => (value >= min ? award : points), 0);
 
+/** @param {{ wikidata?: WikidataLookup, details?: ReturnType<typeof wikidataDetails>, views?: number | null, youtube?: YoutubeStats | null, profiles?: unknown[], kind?: string }} [input] */
 export function brandAuthority({
   wikidata = null,
   details = null,
@@ -397,6 +444,8 @@ export function brandAuthority({
   };
 }
 
+/** @param {AuditFetcher} fetchImpl
+ * @param {{ wikidata?: WikidataLookup, profiles?: unknown[], youtubeApiKey?: string, now?: number, kind?: string }} [input] */
 export async function lookupBrandAuthority(
   fetchImpl,
   { wikidata = null, profiles = [], youtubeApiKey = "", now = Date.now(), kind = "any" } = {}

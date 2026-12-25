@@ -944,6 +944,24 @@ export function TeamRepairBoard({ report }) {
                         </label>
                       )}
                     </div>
+                    <div className="issue-board-footer">
+                      {issue.updatedAt ? (
+                        <p className="quiet-note">
+                          Updated {formatDate(issue.updatedAt)}
+                          {issue.updatedByEmail ? <> by {issue.updatedByEmail}</> : ""}
+                        </p>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        className="action-link paid-action"
+                        disabled={savingIssueId === issue.issueId || status === "loading"}
+                        onClick={() => onIssueSave(issue)}
+                        type="button"
+                      >
+                        {savingIssueId === issue.issueId ? "Saving…" : "Save"}
+                      </button>
+                    </div>
                     <div className="repair-action-strip">
                       <div>
                         <strong>{issue.latestAction ? "Latest draft" : "No draft yet"}</strong>
@@ -1081,24 +1099,6 @@ export function TeamRepairBoard({ report }) {
                           </>
                         )}
                       </div>
-                    </div>
-                    <div className="issue-board-footer">
-                      {issue.updatedAt ? (
-                        <p className="quiet-note">
-                          Updated {formatDate(issue.updatedAt)}
-                          {issue.updatedByEmail ? <> by {issue.updatedByEmail}</> : ""}
-                        </p>
-                      ) : (
-                        <span />
-                      )}
-                      <button
-                        className="action-link paid-action"
-                        disabled={savingIssueId === issue.issueId || status === "loading"}
-                        onClick={() => onIssueSave(issue)}
-                        type="button"
-                      >
-                        {savingIssueId === issue.issueId ? "Saving…" : "Save"}
-                      </button>
                     </div>
                     <Suspense fallback={null}>
                       <IssueComments issueId={issue.issueId} reportId={report.id} />

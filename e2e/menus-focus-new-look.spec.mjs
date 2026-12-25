@@ -139,3 +139,27 @@ test("in the new look Help is a panel under its button: search first, then docs,
   await expect(chat).toBeHidden();
   await expect(button).toBeFocused();
 });
+
+test("a menu opened while Home is still loading keeps focus when Home arrives", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "the phone has no account button; More holds the account");
+  const email = uniqueEmail(testInfo, "menu-while-loading");
+  await signIn(page, request, email, { look: "new" });
+  let release = () => {};
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/beta");
+  await page.locator(".nl-account-button").click();
+  const first = page.locator(".nl-account-menu :is(a, button, select)").first();
+  await expect(first).toBeFocused();
+  release();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(page.locator(".nl-home-title")).not.toBeFocused();
+  await expect(first).toBeFocused();
+});

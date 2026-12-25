@@ -30,9 +30,20 @@ function pathOf(url) {
 
 const keyOf = (pageType, field) => `${pageType}:${field}`;
 
+/** @param {string} reportId */
+const metaTemplatesQuery = (reportId) => ({
+  queryKey: [...queryKeys.cmsFixes(reportId), "templates"],
+  queryFn: () => loadMetaTemplates(reportId)
+});
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient @param {{ reportId: string }} props
+ * @returns {Promise<unknown>} settles once the page-type templates are loaded */
+export const warm = (queryClient, { reportId }) => queryClient.ensureQueryData(metaTemplatesQuery(reportId));
+
 export default function MetaTemplates({ reportId, connectionId }) {
-  const key = [...queryKeys.cmsFixes(reportId), "templates"];
-  const { data } = useQuery({ queryKey: key, queryFn: () => loadMetaTemplates(reportId), enabled: Boolean(reportId) });
+  const query = metaTemplatesQuery(reportId);
+  const key = query.queryKey;
+  const { data } = useQuery({ ...query, enabled: Boolean(reportId) });
   if (!data?.pageTypes?.length) return null;
   return <TemplateForm connectionId={connectionId} data={data} queryKey={key} reportId={reportId} />;
 }

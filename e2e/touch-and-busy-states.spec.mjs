@@ -12,7 +12,7 @@ async function shortTargets(page, selector) {
     );
 }
 
-const EXTRA_TEMPLATES = ["/glossary/canonical-tag"];
+const EXTRA_TEMPLATES = ["/glossary/canonical-tag", "/this-page-does-not-exist"];
 
 async function publicTemplates(request) {
   const sitemap = await (await request.get("/sitemap.xml")).text();

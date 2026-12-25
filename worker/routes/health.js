@@ -140,6 +140,7 @@ const SCHEMA_CHECKS = [
   }
 ];
 
+/** @param {Request} _request @param {Partial<Env>} [env] */
 async function getDeepHealth(_request, env = {}) {
   if (!["GET", "HEAD"].includes(_request.method)) return jsonNoStore({ error: "Method not allowed." }, 405);
 
@@ -206,6 +207,7 @@ async function getDeepHealth(_request, env = {}) {
   return response;
 }
 
+/** @param {Partial<Env>} [env] */
 const bindingStatus = (env = {}) => ({
   waitlistDb: Boolean(env.WAITLIST_DB),
   browserRun: Boolean(env.BROWSER),
@@ -215,6 +217,9 @@ const bindingStatus = (env = {}) => ({
   emailNotifications: isEmailConfigured(env)
 });
 
+/** @typedef {{ key: string, label: string, sql: string, critical: boolean }} SchemaCheck */
+/** @typedef {{ key: string, label: string, ok: boolean, critical: boolean, error?: string }} SchemaResult */
+/** @param {Partial<Env>} [env] */
 async function schemaStatus(env = {}) {
   if (!env.WAITLIST_DB) {
     const checks = SCHEMA_CHECKS.map((check) => ({
@@ -227,13 +232,15 @@ async function schemaStatus(env = {}) {
     return summarizeSchemaChecks(checks);
   }
 
+  /** @type {SchemaResult[]} */
   const checks = [];
   for (const check of SCHEMA_CHECKS) {
-    checks.push(await runSchemaCheck(env, check));
+    checks.push(await runSchemaCheck({ WAITLIST_DB: env.WAITLIST_DB }, check));
   }
   return summarizeSchemaChecks(checks);
 }
 
+/** @param {{ WAITLIST_DB: D1Database }} env @param {SchemaCheck} check @returns {Promise<SchemaResult>} */
 async function runSchemaCheck(env, check) {
   try {
     await env.WAITLIST_DB.prepare(check.sql).first();
@@ -243,6 +250,7 @@ async function runSchemaCheck(env, check) {
   }
 }
 
+/** @param {SchemaResult[]} checks */
 function summarizeSchemaChecks(checks) {
   const failed = checks.filter((check) => !check.ok);
   const failedCritical = failed.filter((check) => check.critical);
@@ -256,7 +264,10 @@ function summarizeSchemaChecks(checks) {
   };
 }
 
+/** @param {{ bindings: ReturnType<typeof bindingStatus>, schema: ReturnType<typeof summarizeSchemaChecks>,
+ *   billing: { checkoutReady: boolean, monitoringCheckoutReady: boolean, repairSprintCheckoutReady: boolean } }} input */
 function capabilityStatus({ bindings, schema, billing }) {
+  /** @param {string} key */
   const hasSchema = (key) => schema.checks.some((check) => check.key === key && check.ok);
   return {
     selfServeAudit:
@@ -295,6 +306,7 @@ function capabilityStatus({ bindings, schema, billing }) {
   };
 }
 
+/** @param {any} error */
 function safeHealthError(error) {
   const message = String(error?.message || error || "schema check failed");
   if (/no such table/i.test(message)) return "table missing";

@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
+import { holdOutside } from "./site-header-sheet.js";
 
-export function SiteHeader({ navEnd = null, signUp = null }) {
+export function SiteHeader({ navStart = null, navEnd = null, signUp = null }) {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState(null);
   const navRef = useRef(null);
   const menuButtonRef = useRef(null);
+  const sheetRef = useRef(null);
   const state = useRef({ open, group });
 
   useEffect(() => {
@@ -31,6 +33,8 @@ export function SiteHeader({ navEnd = null, signUp = null }) {
     };
   }, []);
 
+  useLayoutEffect(() => (open && sheetRef.current ? holdOutside(sheetRef.current) : undefined), [open]);
+
   useEffect(() => {
     if (open) navRef.current?.querySelector("a[href], button")?.focus({ preventScroll: true });
   }, [open]);
@@ -41,11 +45,18 @@ export function SiteHeader({ navEnd = null, signUp = null }) {
         Skip to content
       </a>
       <header className="site-header">
-        <div className="site-header-inner">
+        <div
+          aria-label={open ? "Menu" : undefined}
+          aria-modal={open || undefined}
+          className="site-header-inner"
+          ref={sheetRef}
+          role={open ? "dialog" : undefined}
+        >
           <a className="brand" href="/">
             SEO Fix Kit
           </a>
           <nav aria-label="Main" className="site-nav" data-open={open || undefined} id="site-nav" ref={navRef}>
+            {navStart}
             {SITE_NAV.map((entry) =>
               entry.items ? (
                 <div

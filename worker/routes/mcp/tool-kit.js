@@ -12,6 +12,7 @@ export const siteParam = z
 
 export const auditId = z.string().describe("The audit_id that start_audit or list_audits returned");
 
+/** @param {Request} request @param {string} path @param {{ method?: string, body?: unknown }} [options] */
 export function forwardedRequest(request, path, { method = "GET", body } = {}) {
   const headers = new Headers();
   for (const name of ["authorization", "cf-connecting-ip"]) {
@@ -29,6 +30,7 @@ export function forwardedRequest(request, path, { method = "GET", body } = {}) {
   return forwarded;
 }
 
+/** @type {Record<number, string>} */
 const ERROR_CODES = {
   400: "invalid_request",
   401: "unauthorized",
@@ -41,8 +43,10 @@ const ERROR_CODES = {
   429: "rate_limited"
 };
 
+/** @param {Response} response @param {unknown} [parsed] */
 function errorResult(response, parsed = {}) {
   const status = response.status;
+  /** @type {Record<string, any>} */
   const body = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   const retryAfter = Number(response.headers.get("retry-after"));
   return {
@@ -61,6 +65,7 @@ function errorResult(response, parsed = {}) {
   };
 }
 
+/** @param {Response} response @param {(body: any) => Promise<any>} [cover] */
 export async function toolResult(response, cover = async (body) => body) {
   const parsed = await response.json().catch(() => ({}));
   const result = response.ok ? await cover(parsed).catch(() => parsed) : errorResult(response, parsed);
@@ -101,4 +106,5 @@ export const WRITE_WEB = { readOnlyHint: false, destructiveHint: false, idempote
 export const AI_VISIBILITY_NOTE =
   " Needs an API key and the Pro or Agency Workspace plan. Sites are added and edited in the app at /beta/ai-visibility.";
 
+/** @param {string} auditId @param {string} rest */
 export const localPath = (auditId, rest) => `/v1/audits/${encodeURIComponent(auditId)}/${rest}`;

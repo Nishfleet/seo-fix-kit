@@ -375,8 +375,17 @@
   color: #fff;
   cursor: pointer;
   font: inherit;
-  min-height: 28px;
+  min-height: var(--control-h, 32px);
+  min-width: var(--control-h, 32px);
   padding: 0 8px;
+}
+
+/* Touch screens get the 40px target the rest of the app's buttons have there, whatever the width. */
+@media (pointer: coarse) {
+  .toast :is(.toast-action, .toast-close) {
+    min-height: 40px;
+    min-width: 40px;
+  }
 }
 
 .toast .toast-action {
@@ -407,9 +416,15 @@
   }
 }
 
+/* Wherever the phone tab bar shows, toasts sit above it (and the home indicator) rather than over its tabs. */
+@media (max-width: 860px) {
+  .toaster {
+    bottom: calc(16px + var(--app-tabbar-h));
+  }
+}
+
 @media (max-width: 560px) {
   .toaster {
-    bottom: 16px;
     inset-inline: 16px;
     max-width: none;
   }

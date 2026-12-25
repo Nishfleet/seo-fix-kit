@@ -4,13 +4,26 @@ import { SEVERITY_STEPS, severityPenalty } from "../../shared/fix-patterns.js";
 
 export { DEMO_REPORT };
 
+/** @typedef {typeof DEMO_REPORT} DemoReport */
+/** @typedef {DemoReport["audit"]} DemoAudit */
+/** @typedef {DemoAudit["issues"][number]} DemoIssue */
+/** @typedef {DemoAudit["pages"][number]} DemoPage */
+/** @typedef {DemoAudit["proofs"][number]} DemoProof */
+/** @typedef {DemoReport["rerun"]["fixed"][number]} DemoRerunGroup */
+
 const SEVERITIES = /** @type {const} */ (["critical", "warning", "notice"]);
+/** @type {Record<string, string>} */
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
+/** @type {Record<string, string>} */
 const SEVERITY_PLURAL = { critical: "critical", warning: "warnings", notice: "notices" };
+/** @type {Record<string, string>} */
 const RERUN_LABEL = { fixed: "Fixed", still_open: "Still open" };
 
+/** @param {number} count @param {string} one @param {string} [many] */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** @param {number} value */
 const points = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0$/, ""));
+/** @param {unknown} value */
 const slug = (value) =>
   String(value)
     .toLowerCase()
@@ -33,15 +46,20 @@ export function severityRule(severity) {
   return { first, repeat, cap };
 }
 
+/** @param {string} severity */
 const badge = (severity) =>
   `<span class="demo-sev demo-sev-${severity}">${SEVERITY_LABEL[severity] || escapeHtml(severity)}</span>`;
 
+/** @param {string} target @param {string} label */
 const copyButton = (target, label) =>
   `<button class="btn btn-secondary btn-sm demo-copy" type="button" data-copy="${target}" hidden>${escapeHtml(label)}</button>`;
 
+/** @param {string} origin */
 const hostOf = (origin) => new URL(origin).host;
 
-function proofTable(proof, caption) {
+/** @param {DemoProof} proof @param {string} caption @param {string} [label] */
+function proofTable(proof, caption, label = caption) {
+  /** @type {Array<[string, keyof DemoProof["raw"]]>} */
   const rows = [
     ["Title", "title"],
     ["H1", "h1"],
@@ -50,8 +68,9 @@ function proofTable(proof, caption) {
     ["Words", "words"],
     ["Internal links", "links"]
   ];
+  /** @param {string | number} value */
   const cell = (value) => (value === "" ? '<span class="demo-missing">missing</span>' : escapeHtml(value));
-  return `<div class="demo-scroll" role="region" aria-label="${escapeHtml(caption)}" tabindex="0">
+  return `<div class="demo-scroll" role="region" aria-label="${escapeHtml(label)}" tabindex="0">
             <table class="demo-table demo-proof">
               <caption>${escapeHtml(caption)}</caption>
               <thead><tr><th scope="col">Field</th><th scope="col">Raw HTML</th><th scope="col">After render</th></tr></thead>
@@ -67,6 +86,7 @@ function proofTable(proof, caption) {
           </div>`;
 }
 
+/** @param {DemoIssue} issue */
 function issueItem(issue) {
   const id = `issue-${slug(issue.key)}`;
   const pagesShown = issue.pages.length;
@@ -85,7 +105,15 @@ function issueItem(issue) {
             <p>${escapeHtml(issue.why)}</p>
             <h4>Evidence</h4>
             ${pageList}
-            ${issue.proof ? proofTable(issue.proof, `Raw HTML and rendered page for ${issue.proof.path}`) : ""}
+            ${
+              issue.proof
+                ? proofTable(
+                    issue.proof,
+                    `Raw HTML and rendered page for ${issue.proof.path}`,
+                    `${issue.key}: raw HTML and rendered page for ${issue.proof.path}`
+                  )
+                : ""
+            }
             <h4>Fix</h4>
             <p>${escapeHtml(issue.fix)}</p>
             ${
@@ -111,18 +139,26 @@ function issueItem(issue) {
 }
 
 const FOCAL_SECTIONS = 6;
+/** @param {number} score */
 const pageTone = (score) => (score >= 95 ? "fine" : score >= 90 ? "notice" : "warning");
+/** @param {number} count */
 const pagesLabel = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
+/** @param {string} severity @param {number} count */
 const countText = (severity, count) => `${count} ${count === 1 ? severity : SEVERITY_PLURAL[severity]}`;
 
+/** @param {string} html */
 const breakable = (html) =>
-  html.replace(/(<[^>]*>)|([^<]+)/g, (whole, tag, text) =>
-    tag ? tag : text.split(/(?<=[/.\-_])(?=\S)/).join("<wbr>")
+  html.replace(
+    /(<[^>]*>)|([^<]+)/g,
+    (/** @type {string} */ whole, /** @type {string | undefined} */ tag, /** @type {string} */ text) =>
+      tag ? tag : text.split(/(?<=[/.\-_])(?=\S)/).join("<wbr>")
   );
 
+/** @param {DemoPage[]} pages */
 function focalBands(pages) {
   const sorted = pages.map((page) => page.score).sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
+  /** @type {Map<string, DemoPage[]>} */
   const sections = new Map();
   for (const page of pages) {
     const name = page.path === "/" ? "Home" : `/${page.path.split("/")[1]}`;
@@ -158,6 +194,7 @@ function focalBands(pages) {
   return `<p class="demo-focal-why">The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).</p><div class="demo-bands"><div class="demo-bands-head"><h3>Page scores by section</h3><p class="demo-band-key"><span>Each square is a page</span>${key}</p></div><ul class="demo-band-list">${rows}</ul>${all}</div>`;
 }
 
+/** @param {DemoReport} data */
 function focalCard(data) {
   const { audit, rerun } = data;
   const projected = audit.projected;
@@ -186,6 +223,7 @@ function focalCard(data) {
       <section class="demo-focal" aria-labelledby="demo-focal-title"><div class="demo-focal-head"><h2 id="demo-focal-title">Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}</h2><a href="#rerun">Rerun proof</a></div><p class="demo-focal-figure" role="img" aria-label="Score ${score} now, about ${projected.to} after these fixes"><span>${score}</span><span class="demo-focal-arrow" aria-hidden="true">→</span><strong>${projected.to}</strong></p><p class="demo-focal-facts"><strong>${open.toLocaleString("en-US")}</strong> open problems: ${counts}<span class="demo-focal-ruled">${audit.counts.guarded} false alarms ruled out</span></p><div class="demo-focal-bar" aria-hidden="true"><span class="demo-focal-now" style="width: ${score}%;"></span>${bar}</div><ol class="demo-focal-steps"><li class="demo-step-now">${score} now</li>${legend}</ol>${rerun ? `<p class="demo-focal-proof">${projected.to} is the engine’s projection for ${steps.length === 1 ? "this fix" : `these ${steps.length} fixes`}. After all ${plural(rerun.changes.length, "change")} on the rerun list shipped, the rerun measured ${rerun.score}.</p>` : ""}${audit.pages.length > 1 ? focalBands(audit.pages) : ""}</section>`;
 }
 
+/** @param {DemoReport} data */
 function scoreSection(data, newLook = false) {
   const { audit } = data;
   const total = audit.issues.reduce((sum, issue) => sum + issue.penalty, 0);
@@ -234,7 +272,9 @@ function scoreSection(data, newLook = false) {
       </section>`;
 }
 
+/** @param {DemoReport} data */
 function problemsPanel(data, newLook = false) {
+  /** @param {string} html */
   const guardCell = (html) => (newLook ? breakable(html) : html);
   const { audit } = data;
   const groups = SEVERITIES.map((severity) => {
@@ -278,6 +318,7 @@ function problemsPanel(data, newLook = false) {
     </section>`;
 }
 
+/** @param {DemoReport} data */
 function pagesPanel(data) {
   const { audit } = data;
   return `<section class="demo-panel" id="pages" aria-labelledby="pages-title">
@@ -303,6 +344,7 @@ function pagesPanel(data) {
     </section>`;
 }
 
+/** @param {DemoReport} data */
 function queuePanel(data) {
   const { audit } = data;
   return `<section class="demo-panel" id="queue" aria-labelledby="queue-title">
@@ -323,6 +365,7 @@ function queuePanel(data) {
     </section>`;
 }
 
+/** @param {DemoReport} data */
 function promptPanel(data) {
   return `<section class="demo-panel" id="prompt" aria-labelledby="prompt-title">
       <h2 id="prompt-title">AI fix prompt</h2>
@@ -332,6 +375,7 @@ function promptPanel(data) {
     </section>`;
 }
 
+/** @param {string} title @param {Array<DemoRerunGroup & { afterEvidence?: string, beforeEvidence?: string }>} groups @param {string} kind */
 function rerunList(title, groups, kind) {
   if (!groups.length) return "";
   return `<article class="panel demo-rerun-${kind}">
@@ -351,6 +395,7 @@ function rerunList(title, groups, kind) {
         </article>`;
 }
 
+/** @param {DemoReport} data */
 function rerunPanel(data) {
   const { audit, rerun } = data;
   return `<section class="demo-panel" id="rerun" aria-labelledby="rerun-title">
@@ -383,9 +428,11 @@ const TABS = [
   ["rerun", "Rerun proof"]
 ];
 
+/** @param {DemoReport["site"]} site */
 const leadIntro = (site) =>
   `This is what a full SEO Fix Kit site report looks like, here for ${escapeHtml(site.name)}, a made-up software company.`;
 
+/** @param {DemoReport["site"]} site */
 const leadDetail = (site) =>
   `Its ${site.pages}-page website is a React app built with Vite, so the server sends an empty page and the browser fills it in. Every number, problem and fix below is real output from our audit engine, run on a copy of that site we built for this sample.`;
 

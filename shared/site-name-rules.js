@@ -1,3 +1,6 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {{ kind?: string, url?: string, ok?: boolean, meta?: { width: number, height: number } }} ImageProbe */
+
 const LIST = 4;
 const MIN_LOGO_PX = 112;
 const ORGANIZATION = /(?:Organization|Corporation|LocalBusiness|Store|OnlineBusiness|NGO|Brand)$/;
@@ -6,15 +9,20 @@ const KNOWN_IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|svg|bmp|avif|ico|tiff?|heic|jxl
 const SITE_NAME_DOC = "https://developers.google.com/search/docs/appearance/site-names";
 const LOGO_DOC = "https://developers.google.com/search/docs/appearance/structured-data/organization";
 
+/** @param {unknown} value
+ * @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
+/** @param {unknown} value */
 const clean = (value) =>
   String(asList(value)[0] ?? "")
     .replace(/\s+/g, " ")
     .trim();
+/** @param {unknown} value */
 const comparable = (value) =>
   clean(value)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "");
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     const parsed = new URL(url);
@@ -24,10 +32,15 @@ const pathOf = (url) => {
   }
 };
 
+/** @param {unknown} value the logo property of an Organization node
+ * @param {string} [base] */
 function logoUrl(value, base) {
   const raw = clean(
     asList(value)
-      .map((item) => (item && typeof item === "object" ? item.url || item.contentUrl || "" : item))
+      .map((item) => {
+        const node = /** @type {{ url?: unknown, contentUrl?: unknown }} */ (item);
+        return item && typeof item === "object" ? node.url || node.contentUrl || "" : item;
+      })
       .find(Boolean)
   );
   if (!raw) return { raw: "", url: "" };
@@ -38,9 +51,14 @@ function logoUrl(value, base) {
   }
 }
 
+/** @param {string[]} [jsonTexts] the page's JSON-LD script bodies
+ * @param {string} [base] */
 export function brandMarkupFacts(jsonTexts = [], base = "") {
   const facts = { webSite: false, webSiteName: "", alternateName: "", organization: false, logo: "", logoRaw: "" };
-  const visit = (node, depth = 0) => {
+  /** @param {unknown} input parsed JSON-LD
+   * @param {number} [depth] */
+  const visit = (input, depth = 0) => {
+    const node = /** @type {Record<string, unknown>} */ (input);
     if (depth > 12) return;
     if (Array.isArray(node)) return node.forEach((item) => visit(item, depth + 1));
     if (!node || typeof node !== "object") return;
@@ -70,21 +88,24 @@ export function brandMarkupFacts(jsonTexts = [], base = "") {
   return facts;
 }
 
+/** @param {AuditPage[]} [pages] */
 function homePage(pages = []) {
   return pages.find((page) => {
     if (page.isHtml === false) return false;
     try {
-      return new URL(page.finalUrl || page.url).pathname === "/";
+      return new URL(String(page.finalUrl || page.url)).pathname === "/";
     } catch {
       return false;
     }
   });
 }
 
+/** @param {AuditPage} home */
 const facts = (home) =>
   home.schemaFacts?.brand ||
   brandMarkupFacts(home.rendered?.schemaJson || home.static?.schemaJson || [], home.finalUrl || home.url);
 
+/** @param {AuditPage[]} [pages] */
 export function logoProbeTargets(pages = []) {
   const home = homePage(pages);
   if (!home) return [];
@@ -92,6 +113,7 @@ export function logoProbeTargets(pages = []) {
   return /^https?:\/\//i.test(logo) ? [{ url: logo, kind: "logo", page: home.finalUrl || home.url }] : [];
 }
 
+/** @param {string[]} [titles] */
 export function dominantTitleSuffix(titles = []) {
   const suffixes = titles
     .map((title) => clean(title).split(/\s+[|\-–—·:]\s+/))
@@ -104,6 +126,7 @@ export function dominantTitleSuffix(titles = []) {
   return top.length >= titles.length / 2 ? top[0] : "";
 }
 
+/** @param {{ pages?: AuditPage[], imageProbes?: (ImageProbe | null)[] | null }} [input] */
 export function siteNameFindings({ pages = [], imageProbes = [] } = {}) {
   const home = homePage(pages);
   if (!home || (home.status && (home.status < 200 || home.status >= 300))) return [];
@@ -114,7 +137,7 @@ export function siteNameFindings({ pages = [], imageProbes = [] } = {}) {
     .map((page) => page.rendered?.title || page.static?.title || "")
     .filter(Boolean);
   const suffix = dominantTitleSuffix(titles);
-  const homeHref = home.finalUrl || home.url;
+  const homeHref = String(home.finalUrl || home.url);
   const host = URL.canParse(homeHref) ? new URL(homeHref).hostname.replace(/^www\./, "") : "";
   const detected = brand.webSiteName || ogSiteName || suffix || host;
   const homeUrl = (() => {
@@ -184,8 +207,9 @@ export function siteNameFindings({ pages = [], imageProbes = [] } = {}) {
     else if (probe && !probe.ok) logoProblems.push(`the logo ${pathOf(brand.logo)} didn't load as an image`);
     else if (
       probe?.ok &&
-      probe.meta?.width > 0 &&
-      probe.meta?.height > 0 &&
+      probe.meta &&
+      probe.meta.width > 0 &&
+      probe.meta.height > 0 &&
       Math.min(probe.meta.width, probe.meta.height) < MIN_LOGO_PX
     )
       logoProblems.push(

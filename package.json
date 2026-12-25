@@ -15,7 +15,7 @@
     "test:e2e": "npm run build && playwright test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p tsconfig.browser.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p tsconfig.browser.json && tsc --noEmit -p tsconfig.routes.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "routes": "node --import ./test/cloudflare-workers-hooks.mjs server/generate-route-table.js",

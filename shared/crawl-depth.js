@@ -15,6 +15,10 @@ export const SELF_SERVE_MAX_CRAWL_PAGES = 1000;
 export const CRAWLRAVEN_PUBLIC_CRAWL_PAGES = 50000;
 export const CRAWLRAVEN_ENTERPRISE_CRAWL_PAGES = 100000;
 
+/** @typedef {{ status?: string, revoked_at?: unknown, revokedAt?: unknown, offer_key?: string, offerKey?: string }} EntitlementRow */
+
+/** @param {unknown} value the requested page count
+ * @param {{ defaultPages?: number, maxPages?: number }} [options] */
 export function normalizeCrawlLimit(value, options = {}) {
   const defaultPages = Number(options.defaultPages || DEFAULT_CRAWL_PAGES);
   const maxPages = Number(options.maxPages || SELF_SERVE_MAX_CRAWL_PAGES);
@@ -23,6 +27,7 @@ export function normalizeCrawlLimit(value, options = {}) {
   return Math.min(Math.max(Math.round(parsed), 1), maxPages);
 }
 
+/** @param {unknown} value */
 export function crawlDepthTierFor(value) {
   const pages = normalizeCrawlLimit(value);
   return (
@@ -35,6 +40,7 @@ export function crawlDepthTierFor(value) {
   );
 }
 
+/** @param {unknown} value */
 export function crawlDepthSummary(value) {
   const pages = normalizeCrawlLimit(value);
   const tier = crawlDepthTierFor(pages);
@@ -54,11 +60,12 @@ export const LARGE_CRAWL_PLANS = {
   agency: { id: "agency", label: "Agency", offerKey: "agency_workspace", pagesPerCrawl: 50000, crawlsPerMonth: 20 }
 };
 
+/** @param {(EntitlementRow | null | undefined)[] | null} [entitlements] */
 export function largeCrawlPlanFor(entitlements = []) {
   const active = new Set(
     (entitlements || [])
       .filter((row) => row?.status === "active" && !row.revoked_at && !row.revokedAt)
-      .map((row) => row.offer_key || row.offerKey)
+      .map((row) => row?.offer_key || row?.offerKey)
   );
   if (active.has(LARGE_CRAWL_PLANS.agency.offerKey)) return LARGE_CRAWL_PLANS.agency;
   if (active.has(LARGE_CRAWL_PLANS.pro.offerKey)) return LARGE_CRAWL_PLANS.pro;

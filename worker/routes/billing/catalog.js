@@ -60,14 +60,18 @@ export const MONITORING_PLAN = SUBSCRIPTION_PLANS[MONITORING_OFFER.productKey];
 
 export const FIX_PACK_ENV = "DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID";
 
+/** @param {Request} request @param {Partial<Env>} env @param {{ envName: string, annualEnvName: string }} plan @param {string} [interval] */
 export function planProductFor(request, env, plan, interval) {
   return regionalProduct(env, interval === "year" ? plan.annualEnvName : plan.envName, dodoCountryFromRequest(request));
 }
 
+/** @param {Request} request @param {Partial<Env>} env */
 export function fixPackProductFor(request, env) {
   return regionalProduct(env, FIX_PACK_ENV, dodoCountryFromRequest(request));
 }
 
+/** @param {Request} request @param {{ tier?: string } | null | undefined} product
+ * @returns {{ billing_address?: { country: string }, feature_flags?: Record<string, boolean> }} */
 function dodoCheckoutCountryFields(request, product) {
   const country = dodoCountryFromRequest(request);
   if (!country) return {};
@@ -77,6 +81,8 @@ function dodoCheckoutCountryFields(request, product) {
   };
 }
 
+/** @param {{ feature_flags?: Record<string, boolean>, [key: string]: unknown }} body @param {Request} request
+ * @param {{ tier?: string } | null | undefined} product */
 export function withCheckoutCountry(body, request, product) {
   const fields = dodoCheckoutCountryFields(request, product);
   return {
@@ -86,6 +92,7 @@ export function withCheckoutCountry(body, request, product) {
   };
 }
 
+/** @param {string} offer @param {string} [reason] */
 export function annualUnavailableResponse(offer, reason) {
   return jsonNoStore(
     {
@@ -104,10 +111,11 @@ export function annualUnavailableResponse(offer, reason) {
  * @param {{ productIds?: string[] }} subscription
  */
 export function subscriptionPlanFromProduct(env, subscription = {}) {
-  if (!env || !subscription.productIds?.length) return null;
+  const productIds = subscription.productIds;
+  if (!env || !productIds?.length) return null;
   return (
     Object.values(SUBSCRIPTION_PLANS).find((plan) =>
-      dodoProductMatchesAny(subscription, [
+      dodoProductMatchesAny({ productIds }, [
         ...planProductIds(env, plan.envName),
         ...planProductIds(env, plan.annualEnvName)
       ])
@@ -118,7 +126,7 @@ export function subscriptionPlanFromProduct(env, subscription = {}) {
 /** @param {{ metadataProductKey?: string }} [subscription] */
 export function subscriptionPlanFor(subscription = {}) {
   return Object.hasOwn(SUBSCRIPTION_PLANS, subscription.metadataProductKey || "")
-    ? SUBSCRIPTION_PLANS[subscription.metadataProductKey]
+    ? SUBSCRIPTION_PLANS[subscription.metadataProductKey || ""]
     : null;
 }
 
@@ -160,6 +168,7 @@ export const UNATTRIBUTABLE_PAYMENT_IDENTITY_REASONS = new Set([
 
 export const MIN_EXPECTED_AMOUNT_RATIO = 0.5;
 
+/** @param {string} eventType */
 export function isRefundOrDisputeEvent(eventType) {
   return (
     DODO_REFUND_SUCCESS_EVENTS.has(eventType) ||

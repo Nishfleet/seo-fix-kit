@@ -1,5 +1,9 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {ReturnType<typeof aiActFacts>} AiActFacts */
+
 const LIST = 4;
 
+/** @type {[string, RegExp][]} */
 const AI_CHAT_VENDORS = [
   ["Chatbase", /chatbase\.co\/embed|www\.chatbase\.co\/[^"']*\.js/i],
   ["Botpress", /cdn\.botpress\.cloud|mediafiles\.botpress\.cloud/i],
@@ -12,6 +16,7 @@ const AI_CHAT_VENDORS = [
   ["Ada", /static\.ada\.support\/embed/i],
   ["Zendesk AI agent", /zendesk[^"']*ultimate|ultimate\.ai\/widget/i]
 ];
+/** @type {[string, RegExp][]} */
 const CHAT_VENDORS = [
   ["Intercom", /widget\.intercom\.io|js\.intercomcdn\.com/i],
   ["Tidio", /code\.tidio\.co/i],
@@ -35,30 +40,41 @@ const AI_LABEL =
 const NEWS_TYPE =
   /^(?:NewsArticle|ReportageNewsArticle|AnalysisNewsArticle|OpinionNewsArticle|BackgroundNewsArticle|ReviewNewsArticle|LiveBlogPosting)$/;
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string[]} items
+ * @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 
+/** @param {unknown} value
+ * @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
 
+/** @param {string} html */
 function articleSignals(html) {
   const result = { news: false, aiAuthor: "", aiSource: false };
-  const visit = (node, depth = 0) => {
+  /** @param {unknown} input parsed JSON-LD
+   * @param {number} [depth] */
+  const visit = (input, depth = 0) => {
+    const node = /** @type {Record<string, unknown>} */ (input);
     if (depth > 10 || !node || typeof node !== "object") return;
     if (Array.isArray(node)) return node.forEach((item) => visit(item, depth + 1));
     const types = asList(node["@type"]).map(String);
     if (types.some((type) => NEWS_TYPE.test(type))) {
       result.news = true;
       for (const author of asList(node.author)) {
-        const name = String(typeof author === "string" ? author : author?.name || "").trim();
+        const name = String(
+          typeof author === "string" ? author : /** @type {{ name?: unknown } | null} */ (author)?.name || ""
+        ).trim();
         if (name && AI_AUTHOR.test(name)) result.aiAuthor ||= name.slice(0, 60);
       }
       if (AI_SOURCE.test(String(node.digitalSourceType || ""))) result.aiSource = true;
@@ -103,13 +119,15 @@ export function aiActFacts(html = "", bodyText = "") {
   };
 }
 
+/** @param {AuditPage} page */
 const factsOf = (page) => page.static?.hygiene?.aiAct || null;
 
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function aiActFindings({ pages = [] } = {}) {
   const findings = [];
   const rows = pages
     .filter((page) => page.isHtml !== false && factsOf(page))
-    .map((page) => ({ facts: factsOf(page), label: pathOf(page.finalUrl || page.url) }));
+    .map((page) => ({ facts: /** @type {AiActFacts} */ (factsOf(page)), label: pathOf(page.finalUrl || page.url) }));
 
   const chats = rows.filter((row) => row.facts.aiChat.length && !row.facts.aiDisclosed);
   if (chats.length) {

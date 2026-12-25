@@ -2,6 +2,17 @@ import { isAssetUrl } from "./backlinks.js";
 import { registrableDomain } from "./link-graph.js";
 import { csv } from "./text.js";
 
+/** @typedef {{ label: string, weight: number, plural: string }} PageTypeInfo */
+/** @typedef {{ url: string, title?: string, topKeyword?: string, traffic?: number | null, value?: number | null, refDomains?: number | null, keywords?: number | null, topKeywordVolume?: number | null, position?: number | null, lastmod?: string }} CompetitorCsvPage */
+/** @typedef {ReturnType<typeof competitorPages>[number]} CompetitorPage */
+/** @typedef {{ url: string, type: string, section: string, traffic?: number | null, refDomains?: number | null, lastmod?: string }} PatternPage */
+/** @typedef {ReturnType<typeof detectPatterns>[number]} ContentPattern */
+/** @typedef {ReturnType<typeof ownIndex>} OwnIndex */
+/** @typedef {{ topic: string, tokens: string[], targetKeyword: string, title: string, type: string, section: string, status: string, ownUrl: string, competitors: string[], competitorBrand: string, references: string[], traffic: number | null, volume: number | null, refDomains: number | null, programmatic: boolean, estimated: boolean, score: number }} TopicGap */
+/** @typedef {ReturnType<typeof buildCompetitorPlaybook>} CompetitorPlaybook */
+/** @typedef {Extract<CompetitorPlaybook, { status: "ready" }>} ReadyPlaybook */
+/** @typedef {ReadyPlaybook["calendar"][number]} CalendarItem */
+
 export const PLAYBOOK_MAX_PAGES = 5000;
 export const PLAYBOOK_MAX_CSV_ROWS = 20000;
 export const PLAYBOOK_MAX_CSV_BYTES = 8_000_000;
@@ -11,6 +22,7 @@ export const PLAYBOOK_DEFAULT_WEEKS = 12;
 const PATTERN_MIN_PAGES = 8;
 const PROGRAMMATIC_MIN_PAGES = 25;
 
+/** @type {Readonly<Record<string, PageTypeInfo>>} */
 export const PAGE_TYPES = Object.freeze({
   glossary: { label: "Glossary", weight: 3, plural: "glossary pages" },
   alternatives: { label: "Alternatives", weight: 5, plural: "alternatives pages" },
@@ -85,6 +97,7 @@ const STOPWORDS = new Set(
   ).split(" ")
 );
 
+/** @type {Record<string, string[]>} */
 const FIELD_ALIASES = {
   url: ["url", "page", "address", "pageurl", "toppage", "landingpage", "pages"],
   traffic: [
@@ -107,6 +120,7 @@ const FIELD_ALIASES = {
   title: ["title", "serptitle", "pagetitle", "toppagetitle", "topkeywordserptitle", "currenttitle"]
 };
 
+/** @param {unknown} value */
 const normalizeHeader = (value) =>
   String(value || "")
     .replace(/^\uFEFF/, "")
@@ -114,6 +128,7 @@ const normalizeHeader = (value) =>
     .replace(/%/g, "pct")
     .replace(/[^a-z0-9]+/g, "");
 
+/** @param {Uint8Array | ArrayBuffer | ArrayLike<number> | null | undefined} bytes the uploaded CSV file */
 export function decodeCsvBytes(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   if (view[0] === 0xff && view[1] === 0xfe) return new TextDecoder("utf-16le").decode(view.subarray(2));
@@ -123,17 +138,22 @@ export function decodeCsvBytes(bytes) {
   return new TextDecoder("utf-8").decode(view).replace(/^\uFEFF/, "");
 }
 
+/** @param {string} headerLine */
 function delimiterOf(headerLine) {
   const counts = ["\t", ",", ";"].map((char) => ({ char, count: headerLine.split(char).length - 1 }));
   counts.sort((a, b) => b.count - a.count);
   return counts[0].count > 0 ? counts[0].char : ",";
 }
 
+/** @param {unknown} text
+ * @param {number} [limit] */
 export function parseDelimited(text, limit = PLAYBOOK_MAX_CSV_ROWS + 1) {
   const source = String(text || "").replace(/^\uFEFF/, "");
   const firstLine = source.slice(0, source.search(/\r?\n|$/));
   const delimiter = delimiterOf(firstLine);
+  /** @type {string[][]} */
   const rows = [];
+  /** @type {string[]} */
   let row = [];
   let cell = "";
   let quoted = false;
@@ -168,6 +188,7 @@ export function parseDelimited(text, limit = PLAYBOOK_MAX_CSV_ROWS + 1) {
   return rows;
 }
 
+/** @param {unknown} value */
 export function parseMetric(value) {
   const text = String(value ?? "")
     .trim()
@@ -175,13 +196,16 @@ export function parseMetric(value) {
   if (!text || text === "-" || text === "—") return null;
   const match = text.replace(/,(?=\d{3}(?:\D|$))/g, "").match(/^(-?\d+(?:[.,]\d+)?)(k|m|b)?%?$/i);
   if (!match) return null;
-  const scale = { k: 1e3, m: 1e6, b: 1e9 }[String(match[2] || "").toLowerCase()] || 1;
+  const scale =
+    /** @type {Record<string, number>} */ ({ k: 1e3, m: 1e6, b: 1e9 })[String(match[2] || "").toLowerCase()] || 1;
   const number = Number(match[1].replace(",", ".")) * scale;
   return Number.isFinite(number) ? number : null;
 }
 
+/** @param {string[]} header */
 function columnMap(header) {
   const normalized = header.map(normalizeHeader);
+  /** @type {Record<string, number>} */
   const map = {};
   for (const [field, aliases] of Object.entries(FIELD_ALIASES)) {
     for (const alias of aliases) {
@@ -212,6 +236,7 @@ function columnMap(header) {
   return map;
 }
 
+/** @param {unknown} value */
 function cleanPageUrl(value) {
   try {
     const url = new URL(String(value || "").trim());
@@ -223,6 +248,7 @@ function cleanPageUrl(value) {
   }
 }
 
+/** @param {unknown} text the Top Pages export */
 export function parseTopPagesCsv(text) {
   const rows = parseDelimited(text);
   if (rows.length < 2) return { ok: false, error: "That file has no rows. Export Top Pages as CSV and try again." };
@@ -244,7 +270,10 @@ export function parseTopPagesCsv(text) {
       continue;
     }
     seen.add(url);
+    /** @param {string} field */
     const pick = (field) => (map[field] === undefined ? null : parseMetric(cells[map[field]]));
+    /** @param {string} field
+     * @param {number} max */
     const text = (field, max) => (map[field] === undefined ? "" : String(cells[map[field]] || "").slice(0, max));
     pages.push({
       url,
@@ -274,7 +303,9 @@ export function parseTopPagesCsv(text) {
   };
 }
 
+/** @param {string[]} urls */
 function dominantDomain(urls) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const url of urls) {
     const domain = registrableDomain(url);
@@ -283,6 +314,7 @@ function dominantDomain(urls) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || "";
 }
 
+/** @param {string} url */
 function pathOf(url) {
   try {
     return decodeURIComponent(new URL(url).pathname).toLowerCase();
@@ -291,12 +323,15 @@ function pathOf(url) {
   }
 }
 
+/** @param {string} path */
 function contentSegments(path) {
   const segments = path.split("/").filter(Boolean);
   if (segments.length > 1 && LOCALE.test(segments[0])) segments.shift();
   return segments;
 }
 
+/** @param {string} url
+ * @param {string} [title] */
 export function classifyPage(url, title = "") {
   const segments = contentSegments(pathOf(url));
   if (!segments.length) return "product";
@@ -309,18 +344,22 @@ export function classifyPage(url, title = "") {
   return "page";
 }
 
+/** @param {string} url */
 export function sectionOf(url) {
   const segments = contentSegments(pathOf(url));
   if (segments.length < 2) return "/";
   return `/${segments[0]}/`;
 }
 
+/** @param {string} token */
 function stem(token) {
   if (token.length > 4 && token.endsWith("ies")) return `${token.slice(0, -3)}y`;
   if (token.length > 3 && token.endsWith("s") && !token.endsWith("ss")) return token.slice(0, -1);
   return token;
 }
 
+/** @param {unknown} text
+ * @param {string[]} [brands] */
 export function topicTokens(text, brands = []) {
   const skip = new Set(brands.filter(Boolean));
   const tokens = String(text || "")
@@ -333,6 +372,7 @@ export function topicTokens(text, brands = []) {
   return [...new Set(tokens)].slice(0, 8);
 }
 
+/** @param {unknown} title */
 function titleTopic(title) {
   return String(title || "")
     .split(/\s[|–—-]\s|\s·\s/)[0]
@@ -340,15 +380,19 @@ function titleTopic(title) {
     .trim();
 }
 
+/** @param {string} url */
 function slugTopic(url) {
   const segments = contentSegments(pathOf(url));
   return (segments.at(-1) || "").replace(/[-_+]+/g, " ");
 }
 
+/** @param {string} domain */
 function brandOf(domain) {
   return String(domain || "").split(".")[0] || "";
 }
 
+/** @param {{ url: string, title?: string, topKeyword?: string }} page
+ * @param {string[]} brands */
 function pageTopic(page, brands) {
   for (const candidate of [page.topKeyword, titleTopic(page.title), slugTopic(page.url)]) {
     const tokens = topicTokens(candidate, brands);
@@ -357,32 +401,40 @@ function pageTopic(page, brands) {
   return { text: "", tokens: [] };
 }
 
+/** @param {number} part
+ * @param {number} whole */
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
 
+/** @param {unknown} value */
 function monthOf(value) {
   const date = Date.parse(String(value || ""));
   return Number.isFinite(date) ? new Date(date).toISOString().slice(0, 7) : "";
 }
 
+/** @param {PatternPage[]} pages
+ * @param {{ now?: number }} [options] */
 export function detectPatterns(pages, { now = Date.now() } = {}) {
   const content = pages.filter((page) => page.type !== "utility");
   const totalTraffic = content.reduce((sum, page) => sum + (page.traffic || 0), 0);
+  /** @type {Map<string, PatternPage[]>} */
   const groups = new Map();
   for (const page of content) {
     const key = page.section === "/" ? `type:${page.type}` : page.section;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(page);
+    /** @type {PatternPage[]} */ (groups.get(key)).push(page);
   }
   const recentFrom = new Date(now - 365 * 86_400_000).toISOString().slice(0, 7);
   const patterns = [];
   for (const [key, list] of groups) {
     const traffic = list.reduce((sum, page) => sum + (page.traffic || 0), 0);
     if (list.length < PATTERN_MIN_PAGES && pct(traffic, totalTraffic) < 10) continue;
+    /** @type {Map<string, number>} */
     const typeCounts = new Map();
     for (const page of list) typeCounts.set(page.type, (typeCounts.get(page.type) || 0) + 1);
     const type = [...typeCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
     const linked = list.filter((page) => page.refDomains !== null && page.refDomains !== undefined);
     const zeroLinks = linked.filter((page) => Number(page.refDomains) === 0).length;
+    /** @type {Record<string, number>} */
     const months = {};
     for (const page of list) {
       const month = monthOf(page.lastmod);
@@ -414,6 +466,10 @@ export function detectPatterns(pages, { now = Date.now() } = {}) {
   );
 }
 
+/** @param {string} domain
+ * @param {ContentPattern} pattern
+ * @param {Map<string, number>} ownTypeCounts
+ * @param {boolean} hasTraffic */
 function patternInsight(domain, pattern, ownTypeCounts, hasTraffic) {
   const kind =
     pattern.pages === 1
@@ -439,6 +495,8 @@ function patternInsight(domain, pattern, ownTypeCounts, hasTraffic) {
   return `${lead}${links}.${yours}`;
 }
 
+/** @param {{ pages: CompetitorCsvPage[] }} input
+ * @param {string[]} brands */
 function competitorPages(input, brands) {
   return input.pages
     .filter((page) => !isAssetUrl(page.url))
@@ -461,8 +519,13 @@ function competitorPages(input, brands) {
     });
 }
 
+/** @param {string[] | null | undefined} ownUrls
+ * @param {({ url?: string, title?: string } | null)[] | null | undefined} ownPages
+ * @param {string[]} brands */
 function ownIndex(ownUrls, ownPages, brands) {
+  /** @type {{ url: string, type: string, section: string, tokens: Set<string> }[]} */
   const entries = [];
+  /** @type {Map<string, string>} */
   const byUrl = new Map();
   for (const page of ownPages || []) if (page?.url) byUrl.set(page.url, page.title || "");
   for (const url of new Set([...(ownUrls || []), ...byUrl.keys()])) {
@@ -470,18 +533,22 @@ function ownIndex(ownUrls, ownPages, brands) {
     const tokens = new Set([...topicTokens(slugTopic(url), brands), ...topicTokens(titleTopic(title), brands)]);
     entries.push({ url, type: classifyPage(url, title), section: sectionOf(url), tokens });
   }
+  /** @type {Map<string, number[]>} */
   const inverted = new Map();
   entries.forEach((entry, index) => {
     for (const token of entry.tokens) {
       if (!inverted.has(token)) inverted.set(token, []);
-      inverted.get(token).push(index);
+      /** @type {number[]} */ (inverted.get(token)).push(index);
     }
   });
   return { entries, inverted };
 }
 
+/** @param {string[]} tokens
+ * @param {OwnIndex} index */
 export function matchTopic(tokens, index) {
   if (!tokens.length) return { status: "covered", coverage: 1, url: "" };
+  /** @type {Map<number, number>} */
   const hits = new Map();
   for (const token of tokens) for (const id of index.inverted.get(token) || []) hits.set(id, (hits.get(id) || 0) + 1);
   let best = { id: -1, count: 0 };
@@ -495,10 +562,13 @@ export function matchTopic(tokens, index) {
   return { status: "missing", coverage, url: "" };
 }
 
+/** @param {{ type: string }} page
+ * @param {boolean} inPattern */
 function estimatedScore(page, inPattern) {
   return PAGE_TYPES[page.type].weight * (inPattern ? 1.5 : 1);
 }
 
+/** @param {unknown} text */
 function titleCase(text) {
   return String(text || "")
     .split(/\s+/)
@@ -511,6 +581,9 @@ function titleCase(text) {
     .join(" ");
 }
 
+/** @param {TopicGap} gap
+ * @param {string} ownBrand
+ * @param {number} year */
 function workingTitle(gap, ownBrand, year) {
   const topic = titleCase(gap.topic);
   const theirs = String(gap.title || "")
@@ -542,12 +615,16 @@ function workingTitle(gap, ownBrand, year) {
   }
 }
 
+/** @param {TopicGap} gap
+ * @param {Map<string, string>} ownSections */
 function suggestedPath(gap, ownSections) {
   const slug = gap.tokens.join("-").slice(0, 70) || "page";
   const section = ownSections.get(gap.type) || gap.section;
   return `${section === "/" ? "/" : section}${slug}`;
 }
 
+/** @param {TopicGap} gap
+ * @param {boolean} hasTraffic */
 function gapReason(gap, hasTraffic) {
   const who =
     gap.competitors.length > 1
@@ -568,6 +645,7 @@ function gapReason(gap, hasTraffic) {
   return `${who}${traffic}${links}${pattern}${partial}.`;
 }
 
+/** @param {number} now */
 function nextMonday(now) {
   const date = new Date(now);
   date.setUTCHours(0, 0, 0, 0);
@@ -576,6 +654,9 @@ function nextMonday(now) {
   return date;
 }
 
+/** @template G
+ * @param {G[] | null | undefined} gaps
+ * @param {{ perWeek?: number, weeks?: number, now?: number }} [options] */
 export function scheduleCalendar(gaps, options = {}) {
   const perWeek = Math.min(Math.max(Math.round(Number(options.perWeek) || PLAYBOOK_DEFAULT_PER_WEEK), 1), 10);
   const weeks = Math.min(Math.max(Math.round(Number(options.weeks) || PLAYBOOK_DEFAULT_WEEKS), 1), 52);
@@ -587,7 +668,7 @@ export function scheduleCalendar(gaps, options = {}) {
   });
 }
 
-/** @param {{ targetUrl?: string, ownUrls?: string[], ownPages?: Array<{ url: string, title?: string }>, competitors?: Array<{ domain: string, source?: string, truncated?: boolean, pages: any[] }>, now?: number, perWeek?: number, weeks?: number }} [input] */
+/** @param {{ targetUrl?: string, ownUrls?: string[], ownPages?: Array<{ url: string, title?: string }>, competitors?: Array<{ domain: string, source?: string, truncated?: boolean, pages: CompetitorCsvPage[] }>, now?: number, perWeek?: number, weeks?: number }} [input] */
 export function buildCompetitorPlaybook({
   targetUrl = "",
   ownUrls = [],
@@ -599,12 +680,16 @@ export function buildCompetitorPlaybook({
 } = {}) {
   const ownDomain = registrableDomain(targetUrl);
   const ready = competitors.filter((entry) => entry?.domain && entry.domain !== ownDomain && entry.pages?.length);
-  if (!ownDomain || !ready.length) return { status: "skipped", competitors: [], gaps: [], calendar: [] };
+  if (!ownDomain || !ready.length)
+    return { status: /** @type {const} */ ("skipped"), competitors: [], gaps: [], calendar: [] };
   const ownBrand = brandOf(ownDomain);
   const brands = [ownBrand, ...ready.map((entry) => brandOf(entry.domain))];
   const index = ownIndex(ownUrls, ownPages, brands);
+  /** @type {Map<string, number>} */
   const ownTypeCounts = new Map();
+  /** @type {Map<string, string>} */
   const ownSections = new Map();
+  /** @type {Map<string, number>} */
   const sectionVotes = new Map();
   for (const entry of index.entries) {
     ownTypeCounts.set(entry.type, (ownTypeCounts.get(entry.type) || 0) + 1);
@@ -617,6 +702,7 @@ export function buildCompetitorPlaybook({
     ownSections.set(type, section);
   }
 
+  /** @type {Map<string, TopicGap>} */
   const topics = new Map();
   const summaries = [];
   for (const entry of ready) {
@@ -737,7 +823,7 @@ export function buildCompetitorPlaybook({
       reason: gapReason(gap, !gap.estimated)
     }));
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     generatedAt: new Date(now).toISOString(),
     domain: ownDomain,
     ownPages: index.entries.length,
@@ -753,6 +839,7 @@ export function buildCompetitorPlaybook({
   };
 }
 
+/** @param {CompetitorPlaybook | null | undefined} playbook */
 export function competitorPlaybookTeaser(playbook) {
   if (playbook?.status !== "ready") return null;
   return {
@@ -764,6 +851,7 @@ export function competitorPlaybookTeaser(playbook) {
   };
 }
 
+/** @param {CalendarItem[] | null | undefined} calendar */
 export function calendarRows(calendar) {
   return [
     ["Week of", "Working title", "Target keyword", "Page type", "Suggested URL", "Competitors", "Reference", "Why"],
@@ -780,22 +868,27 @@ export function calendarRows(calendar) {
   ];
 }
 
+/** @param {CalendarItem[] | null | undefined} calendar */
 export function calendarCsv(calendar) {
   return csv(calendarRows(calendar));
 }
 
+/** @param {unknown} value */
 const icsText = (value) =>
   String(value || "")
     .replace(/\\/g, "\\\\")
     .replace(/[,;]/g, (char) => `\\${char}`)
     .replace(/\r?\n/g, "\\n");
 
+/** @param {string} line */
 function foldLine(line) {
   const parts = [];
   for (let index = 0; index < line.length; index += 73) parts.push(line.slice(index, index + 73));
   return parts.join("\r\n ");
 }
 
+/** @param {CalendarItem[] | null | undefined} calendar
+ * @param {{ domain?: string, now?: number }} [options] */
 export function calendarIcs(calendar, { domain = "", now = Date.now() } = {}) {
   const stamp = new Date(now)
     .toISOString()
@@ -825,8 +918,10 @@ export function calendarIcs(calendar, { domain = "", now = Date.now() } = {}) {
   return `${lines.join("\r\n")}\r\n`;
 }
 
-export function competitorPlaybookBriefLines(playbook = {}) {
-  if (playbook?.status !== "ready") return [];
+/** @param {CompetitorPlaybook | { status?: undefined } | null} [input] */
+export function competitorPlaybookBriefLines(input = {}) {
+  if (input?.status !== "ready") return [];
+  const playbook = /** @type {ReadyPlaybook} */ (input);
   const lines = ["## Competitor playbook", ""];
   for (const entry of playbook.competitors) {
     lines.push(`### ${entry.domain}`, "");

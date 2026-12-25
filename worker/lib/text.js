@@ -12,6 +12,7 @@ import {
 } from "./validation.js";
 import { hostname as safeHostname } from "../../shared/url.js";
 
+/** @param {unknown} value */
 const normalizeDnsTxt = (value) =>
   String(value || "")
     .replace(/\\"/g, '"')
@@ -19,8 +20,10 @@ const normalizeDnsTxt = (value) =>
     .replaceAll('"', "")
     .trim();
 
+/** @param {unknown} value */
 const normalizeDnsHost = (value) => cleanReportDomain(String(value || "").replace(/\.$/, ""));
 
+/** @param {unknown} input @returns {string} */
 function cleanReportDomain(input) {
   let value = String(input || "")
     .trim()
@@ -43,6 +46,7 @@ function cleanReportDomain(input) {
   return value;
 }
 
+/** @param {string} [host] @param {{ SEOFIXKIT_APP_HOSTS?: string }} [env] */
 function workerAppHost(host = "", env = {}) {
   const clean = cleanReportDomain(host);
   if (!clean) return true;
@@ -73,14 +77,19 @@ function claimHostCheck(input) {
   }
 }
 
+/** @param {unknown} input */
 const claimHostFromInput = (input) => claimHostCheck(input).host;
 
+/** @param {unknown} input */
 const normalizeEmail = (input) => parsedOrEmpty(emailSchema, String(input || ""));
 
+/** @param {unknown} input */
 const cleanInviteCode = (input) => parsedOrEmpty(inviteCodeSchema, String(input || ""));
 
+/** @param {unknown} input */
 const cleanAccessToken = (input) => parsedOrEmpty(accessTokenSchema, String(input || ""));
 
+/** @param {unknown} input */
 function cleanAccessMode(input) {
   const mode = String(input || "")
     .trim()
@@ -88,9 +97,11 @@ function cleanAccessMode(input) {
   return ["invite", "self-serve", "founder-override", "support", "api"].includes(mode) ? mode : "invite";
 }
 
+/** @param {number} length */
 const randomHex = (length) =>
   [...crypto.getRandomValues(new Uint8Array(length))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
+/** @param {unknown} value */
 function clampScheduleInterval(value) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed <= 7) return 7;
@@ -98,6 +109,7 @@ function clampScheduleInterval(value) {
   return 30;
 }
 
+/** @param {unknown} value */
 function scheduleCadenceLabel(value) {
   const days = clampScheduleInterval(value);
   if (days === 7) return "Weekly";
@@ -105,26 +117,31 @@ function scheduleCadenceLabel(value) {
   return "Monthly";
 }
 
+/** @param {unknown} input @param {number} maxLength */
 function cleanUrlText(input, maxLength) {
   const url = parsedOrEmpty(httpUrlSchema, cleanText(input, maxLength));
   return url ? new URL(url).href.slice(0, maxLength) : "";
 }
 
+/** @param {unknown} input */
 function cleanIsoDateText(input) {
   const value = cleanText(input, 80);
   return value ? parsedOrEmpty(isoDateSchema, value) : "";
 }
 
+/** @param {unknown} input */
 const isSafeUuid = (input) => uuidSchema.safeParse(String(input || "")).success;
 
+/** @param {unknown} value a JSON string; anything else gives the fallback @param {any} fallback @returns {any} */
 function parseJson(value, fallback) {
   try {
-    return JSON.parse(value || "");
+    return JSON.parse(/** @type {string} */ (value || ""));
   } catch {
     return fallback;
   }
 }
 
+/** @param {Date} now */
 function hourWindow(now) {
   const resetAt = new Date(now);
   resetAt.setUTCMinutes(0, 0, 0);
@@ -132,6 +149,7 @@ function hourWindow(now) {
   return { key: now.toISOString().slice(0, 13), resetAt };
 }
 
+/** @param {Date} now */
 function dayWindow(now) {
   const resetAt = new Date(now);
   resetAt.setUTCHours(0, 0, 0, 0);
@@ -139,20 +157,25 @@ function dayWindow(now) {
   return { key: now.toISOString().slice(0, 10), resetAt };
 }
 
+/** @param {number} seconds */
 const isoSecondsFromNow = (seconds) => new Date(Date.now() + seconds * 1000).toISOString();
 
+/** @param {number} days */
 const isoDaysFromNow = (days) => isoSecondsFromNow(days * 24 * 60 * 60);
 
+/** @param {string | number | Date} value @param {unknown} days */
 function isoDaysFromDate(value, days) {
   const start = new Date(value);
   const base = Number.isNaN(start.getTime()) ? Date.now() : start.getTime();
   return new Date(base + Number(days || 0) * 24 * 60 * 60 * 1000).toISOString();
 }
 
+/** @param {unknown} value */
 const isSafeReportId = (value) => reportIdSchema.safeParse(value).success;
 
 const DELETED_ACCOUNT_PREFIX = "deleted-account:";
 
+/** @param {unknown} value */
 const isDeletedAccountEmail = (value) => String(value || "").startsWith(DELETED_ACCOUNT_PREFIX);
 
 export {

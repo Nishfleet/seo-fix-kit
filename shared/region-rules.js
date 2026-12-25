@@ -1,5 +1,9 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {ReturnType<typeof regionFacts>} RegionFacts */
+
 const LIST = 4;
 
+/** @type {[string, RegExp, RegExp][]} */
 const CHINA_BLOCKED = [
   ["Google Fonts", /^https?:\/\/fonts\.(?:googleapis|gstatic)\.com\//i, /^(?:link|style|script)$/],
   ["Google reCAPTCHA", /^https?:\/\/(?:www\.)?(?:google\.com|gstatic\.com)\/recaptcha\//i, /^script$/],
@@ -22,19 +26,24 @@ const COPYRIGHT = [
   /\b((?:19|20)\d{2})\s*(?:©|&copy;)/gi
 ];
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string[]} items
+ * @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 
+/** @param {string} html */
 function resourceUrls(html) {
+  /** @type {[string, string][]} */
   const found = [];
   for (const match of html.matchAll(/<(script|iframe|link)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi))
     found.push([match[1].toLowerCase(), match[2].replace(/^\/\//, "https://")]);
@@ -62,15 +71,18 @@ export function regionFacts(html = "", bodyText = "") {
   };
 }
 
+/** @param {string | undefined} value */
 const keyOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.host}${url.pathname.replace(/\/+$/, "")}`.toLowerCase();
   } catch {
     return String(value || "").toLowerCase();
   }
 };
 
+/** @param {AuditPage} page
+ * @param {Set<string>} zhAlternates */
 function chinaFacing(page, zhAlternates) {
   const url = page.finalUrl || page.url || "";
   try {
@@ -82,9 +94,12 @@ function chinaFacing(page, zhAlternates) {
   return zhAlternates.has(keyOf(url));
 }
 
+/** @param {{ pages?: AuditPage[], now?: Date | string | number }} [input] */
 export function regionFindings({ pages = [], now = new Date() } = {}) {
   const findings = [];
-  const html = pages.filter((page) => page.isHtml !== false && page.static?.hygiene?.region);
+  const html = /** @type {(AuditPage & { static: { hygiene: { region: RegionFacts } } })[]} */ (
+    pages.filter((page) => page.isHtml !== false && page.static?.hygiene?.region)
+  );
   const zhAlternates = new Set(
     html.flatMap((page) =>
       (page.static?.hreflangs || [])
