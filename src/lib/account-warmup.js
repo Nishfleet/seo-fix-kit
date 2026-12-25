@@ -9,7 +9,7 @@ const CACHE_MAX_AGE_MS = 3 * 86_400_000;
 export const isWorkspacePath = (pathname) =>
   (pathname === "/beta" || pathname.startsWith("/beta/")) && !pathname.startsWith("/beta/admin");
 
-const SUMMARY_ERROR = "Your dashboard didn’t load. Try again.";
+const SUMMARY_ERROR = "Your dashboard didn’t load.";
 
 function takeStartedRequest() {
   const started = globalThis.__sfkAccountSummary;

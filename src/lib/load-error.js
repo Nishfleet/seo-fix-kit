@@ -7,6 +7,6 @@ export function loadErrorText(error, what) {
   const failed = /** @type {{ status?: number, message?: string, fallback?: string }} */ (error || {});
   const status = Number(failed.status);
   if (failed.message && (status === 0 || (status >= 400 && status < 500))) return failed.message;
-  if (what) return `We couldn’t load ${what}. Try again.`;
-  return failed.fallback || "This didn’t load. Try again.";
+  if (what) return `We couldn’t load ${what}.`;
+  return failed.fallback || "This didn’t load.";
 }

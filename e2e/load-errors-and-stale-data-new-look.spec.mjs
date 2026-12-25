@@ -40,7 +40,7 @@ test("in the new look a list that fails to load says so in plain words, never th
   await page.route("**/api/agency/clients", (route) => route.fulfill(failed));
   await page.goto("/beta/agency");
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("We couldn’t load your clients. Try again.");
+  await expect(alert.locator("p")).toHaveText("We couldn’t load your clients.");
   await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByText(SERVER_TEXT, { exact: true })).toHaveCount(0);
 
