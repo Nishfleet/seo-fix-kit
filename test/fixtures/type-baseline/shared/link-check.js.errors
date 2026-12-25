@@ -1,0 +1,35 @@
+TS7006: Parameter 'cap' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'firstSeen' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'links' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'targets' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'checkedAt' implicitly has an 'any' type.
+TS7031: Binding element 'crawl' implicitly has an 'any' type.
+TS7031: Binding element 'domain' implicitly has an 'any' type.
+TS7031: Binding element 'known' implicitly has an 'any' type.
+TS7031: Binding element 'previous' implicitly has an 'any' type.
+TS7031: Binding element 'results' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ amp: string; lt: string; gt: string; quot: string; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ live: number; removed: number; "page-gone": numb

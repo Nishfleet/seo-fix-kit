@@ -1,0 +1,25 @@
+TS2339: Property 'scripts' does not exist on type '{}'.
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+TS2365: Operator '>=' cannot be applied to types 'string | number' and 'number'.
+TS2365: Operator '>=' cannot be applied to types 'string | number' and 'number'.
+TS7005: Variable 'findings' implicitly has an 'any[]' type.
+TS7006: Parameter 'evidence' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'jsonTexts' implicitly has an 'any[]' type.
+TS7006: Parameter 'jsonTexts' implicitly has an 'any[]' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'script' implicitly has an 'any' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7006: Parameter 'src' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'why' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7034: Variable 'findings' implicitly has type 'any[]' in some locations where its type cannot be determined.

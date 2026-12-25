@@ -1,0 +1,108 @@
+TS18048: 'finding.severity' is possibly 'undefined'.
+TS18048: 'urls' is possibly 'undefined'.
+TS18048: 'urls' is possibly 'undefined'.
+TS2322: Type '((hostname: string) => Promise<any>) | null' is not assignable to type 'null | undefined'.
+TS2322: Type '(page: any, crawledPages: any) => void' is not assignable to type 'null | undefined'.
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2322: Type 'never[] | ({ kind: any; scope: string; phrase: string; } | { error: string; pattern?: undefined; flags?: undefined; kind: any; scope: string; phra
+TS2339: Property 'competitorMaxPages' does not exist on type '{}'.
+TS2339: Property 'competitorPageSpeed' does not exist on type '{}'.
+TS2339: Property 'competitorUrls' does not exist on type '{}'.
+TS2339: Property 'competitors' does not exist on type '{}'.
+TS2339: Property 'consent' does not exist on type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: null; cra
+TS2339: Property 'crawlAuth' does not exist on type '{}'.
+TS2339: Property 'crawlInventory' does not exist on type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: nu
+TS2339: Property 'crawlInventory' does not exist on type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: nu
+TS2339: Property 'crawlInventory' does not exist on type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: nu
+TS2339: Property 'crawlInventory' does not exist on type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: nu
+TS2339: Property 'crawlResume' does not exist on type '{}'.
+TS2339: Property 'crawlResume' does not exist on type '{}'.
+TS2339: Property 'crawlSettings' does not exist on type '{}'.
+TS2339: Property 'growthOpportunities' does not exist on type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summar
+TS2339: Property 'indexability' does not exist on type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: null
+TS2339: Property 'launchBrowser' does not exist on type '{ allowLocalAudits?: boolean | undefined; appOrigin?: string | undefined; axeSource?: string | undefine
+TS2339: Property 'profiled' does not exist on type '{}'.
+TS2339: Property 'skipCompetitors' does not exist on type '{}'.
+TS2345: Argument of type '{ done: any; browserReleased?: undefined; checkUrl?: undefined; clientRedirects?: undefined; competitorSitemapsPending?: undefined; co
+TS2345: Argument of type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: null; crawlDepth: { pages: number;
+TS2345: Argument of type '{ id: string; url: any; origin: any; scannedAt: string; durationMs: number; score: number; summary: null; crawlDepth: { pages: number;
+TS2353: Object literal may only specify known properties, and 'launchBrowser' does not exist in type '{ allowLocalAudits?: boolean | undefined; appOrigin?: stri
+TS2538: Type 'undefined' cannot be used as an index type.
+TS7005: Variable 'reports' implicitly has an 'any[]' type.
+TS7005: Variable 'robotsSoFar' implicitly has an 'any' type.
+TS7005: Variable 'warnings' implicitly has an 'any[]' type.
+TS7006: Parameter 'browser' implicitly has an 'any' type.
+TS7006: Parameter 'crawledPages' implicitly has an 'any' type.
+TS7006: Parameter 'declaredImages' implicitly has an 'any[]' type.
+TS7006: Parameter 'findings' implicitly has an 'any[]' type.
+TS7006: Parameter 'home' implicitly has an 'any' type.
+TS7006: Parameter 'inputUrl' implicitly has an 'any' type.
+TS7006: Parameter 'inputUrl' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'robots' implicitly has an 'any' type.
+TS7006: Parameter 'shared' implicitly has an 'any' type.
+TS7006: Parameter 'startUrl' implicitly has an 'any' type.
+TS7006: Parameter 'startUrl' implicitly has an 'any' type.
+TS7006: Parameter 'tabs' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7023: 'auditUrl' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its ret
+TS7031: Binding element 'browserReleased' implicitly has an 'any' type.
+TS7031: Binding element 'checkUrl' implicitly has an 'any' type.
+TS7031: Binding element 'clientRedirects' implicitly has an 'any' type.
+TS7031: Binding element 'competitorSitemapsPending' implicitly has an 'any' type.
+TS7031: Binding element 'competitorsPending' implicitly has an 'any' type.
+TS7031: Binding element 'consentPending' implicitly has an 'any' type.
+TS7031: Binding element 'crawlSettings' implicitly has an 'any' type.
+TS7031: Binding element 'durationMs' implicitly has an 'any' type.
+TS7031: Binding element 'extractionRules' implicitly has an 'any' type.
+TS7031: Binding element 'failedPages' implicitly has an 'any' type.
+TS7031: Binding element 'inventoryPending' implicitly has an 'any' type.
+TS7031: Binding element 'llmsPending' implicitly has an 'any' type.
+TS7031: Binding element 'llmsTxt' implicitly has an 'any' type.
+TS7031: Binding element 'maxPages' implicitly has an 'any' type.
+TS7031: Binding element 'maxPages' implicitly has an 'any' type.
+TS7031: Binding element 'notFoundProbePending' implicitly has an 'any' type.
+TS7031: Binding element 'notFoundProbeUrl' implicitly has an 'any' type.
+TS7031: Binding element 'options' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'pageSpeedFor' implicitly has an 'any' type.
+TS7031: Binding element 'pageSpeedOptions' implicitly has an 'any' type.
+TS7031: Binding element 'pageSpeedPending' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'performance' implicitly has an 'any' type.
+TS7031: Binding element 'policyRules' implicitly has an 'any' type.
+TS7031: Binding element 'robots' implicitly has an 'any' type.
+TS7031: Binding element 'robotsAgent' implicitly has an 'any' type.
+TS7031: Binding element 'robotsPending' implicitly has an 'any' type.
+TS7031: Binding element 'robotsRedirects' implicitly has an 'any' type.
+TS7031: Binding element 'robotsSkipped' implicitly has an 'any' type.
+TS7031: Binding element 'served' implicitly has an 'any' type.
+TS7031: Binding element 'siteHomePending' implicitly has an 'any' type.
+TS7031: Binding element 'sitemapPending' implicitly has an 'any' type.
+TS7031: Binding element 'skipSiteProbes' implicitly has an 'any' type.
+TS7031: Binding element 'startUrl' implicitly has an 'any' type.
+TS7031: Binding element 'startUrl' implicitly has an 'any' type.
+TS7031: Binding element 'startedAt' implicitly has an 'any' type.
+TS7031: Binding element 'startedAt' implicitly has an 'any' type.
+TS7031: Binding element 'tabs' implicitly has an 'any' type.
+TS7031: Binding element 'validated' implicitly has an 'any' type.
+TS7031: Binding element 'variantProbesPending' implicitly has an 'any' type.
+TS7034: Variable 'reports' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'robotsSoFar' implicitly has type 'any' in some locations where its type cannot be determined.
+TS7034: Variable 'warnings' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ seofixkit: { label: string; value: string; robotsAg
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ critical: number; warning: number; notice: numbe
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ pages: number; critical: number; warning: number

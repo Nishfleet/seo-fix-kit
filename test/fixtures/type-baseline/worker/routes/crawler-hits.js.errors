@@ -1,0 +1,23 @@
+TS2322: Type 'string[] | null' is not assignable to type 'null | undefined'.
+TS2339: Property 'crawlerAccess' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.

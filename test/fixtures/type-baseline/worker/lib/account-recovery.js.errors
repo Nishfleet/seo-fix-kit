@@ -1,0 +1,51 @@
+TS2322: Type '(list: { offerKey: string; subscriptionId: string; }[]) => Promise<any>' is not assignable to type '() => Promise<void>'.
+TS2322: Type '{ offerKey: string; subscriptionId: string; }[]' is not assignable to type 'never[]'.
+TS2322: Type '{ ok: boolean; status: number; error: string; step?: undefined; contactEmail?: undefined; } | { status?: undefined; error?: undefined; ok: boolean
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2554: Expected 0 arguments, but got 1.
+TS2554: Expected 0 arguments, but got 1.
+TS7005: Variable 'left' implicitly has an 'any[]' type.
+TS7005: Variable 'paused' implicitly has an 'any[]' type.
+TS7005: Variable 'pausedLeft' implicitly has an 'any[]' type.
+TS7005: Variable 'plans' implicitly has an 'any[]' type.
+TS7005: Variable 'scheduled' implicitly has an 'any[]' type.
+TS7006: Parameter 'accountEmail' implicitly has an 'any' type.
+TS7006: Parameter 'accountEmail' implicitly has an 'any' type.
+TS7006: Parameter 'advice' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'detail' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'reason' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7031: Binding element 'alreadyStopped' implicitly has an 'any[]' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'contact' implicitly has an 'any' type.
+TS7031: Binding element 'contact' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'owner' implicitly has an 'any' type.
+TS7031: Binding element 'owner' implicitly has an 'any' type.
+TS7031: Binding element 'sessionHash' implicitly has an 'any' type.
+TS7031: Binding element 'sessionHash' implicitly has an 'any' type.
+TS7034: Variable 'left' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'paused' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'pausedLeft' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'plans' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'scheduled' implicitly has type 'any[]' in some locations where its type cannot be determined.

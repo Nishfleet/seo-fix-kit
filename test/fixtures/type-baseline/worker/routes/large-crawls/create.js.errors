@@ -1,0 +1,37 @@
+TS2322: Type 'InventoryUrl[]' is not assignable to type 'never[]'.
+TS2322: Type '{ url: string; source: string; discoveredFrom: string; }[]' is not assignable to type 'never[]'.
+TS2339: Property 'api' does not exist on type '{}'.
+TS2339: Property 'api' does not exist on type '{}'.
+TS2339: Property 'code' does not exist on type '{ ok: boolean; pagesPerCrawl: number; crawlsPerMonth: number; planLabel: string; } | { ok: boolean; pagesPerCraw
+TS2339: Property 'crawlFingerprint' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPage
+TS2339: Property 'ctx' does not exist on type '{}'.
+TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; targetPages?: number | undefined; maxConcurrency?: number | undefined
+TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; targetPages?: number | undefined; maxConcurrency?: number | undefined
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; targetPages?: number | undefined; maxConcurrency?: number | undefine
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; targetPages?: number | undefined; maxConcurrency?: number | undefine
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; targetPages?: number | undefined; maxConcurrency?: number | undefine
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; targetPages?: number | undefined; maxConcurrency?: number | undefine
+TS2339: Property 'error' does not exist on type '{ ok: boolean; pagesPerCrawl: number; crawlsPerMonth: number; planLabel: string; } | { ok: boolean; pagesPerCra
+TS2339: Property 'frontierIngestionStatus' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; tar
+TS2339: Property 'frontierIngestionStatus' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; tar
+TS2339: Property 'incrementalMode' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPages
+TS2339: Property 'incrementalMode' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPages
+TS2339: Property 'incrementalMode' does not exist on type '{}'.
+TS2339: Property 'inventoryStatus' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPages
+TS2339: Property 'inventorySummary' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPage
+TS2339: Property 'mergeStatus' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPages: nu
+TS2339: Property 'ownerInviteId' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPages: 
+TS2339: Property 'ownerSessionHash' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPage
+TS2339: Property 'previousCrawlJobId' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetPa
+TS2339: Property 'status' does not exist on type '{ ok: boolean; pagesPerCrawl: number; crawlsPerMonth: number; planLabel: string; } | { ok: boolean; pagesPerCr
+TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.
+TS2551: Property 'frontierStoredCount' does not exist on type '{ id: any; ownerEmail: string; accessMode: string; targetUrl: string; targetHost: string; targetP
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.

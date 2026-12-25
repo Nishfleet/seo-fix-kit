@@ -1,0 +1,38 @@
+TS2322: Type 'any[] | string[]' is not assignable to type 'never[] | undefined'.
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2322: Type '{ trial_period_days: number; }' is not assignable to type 'null | undefined'.
+TS2339: Property 'approved' does not exist on type '{}'.
+TS2339: Property 'executable' does not exist on type '{}'.
+TS2339: Property 'issueId' does not exist on type 'never'.
+TS2339: Property 'queueItemId' does not exist on type 'never'.
+TS2339: Property 'status' does not exist on type 'never'.
+TS2339: Property 'title' does not exist on type 'never'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'checkoutBody' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'productId' implicitly has an 'any' type.
+TS7006: Parameter 'reportRow' implicitly has an 'any' type.
+TS7006: Parameter 'reportRow' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7031: Binding element 'discountCodes' implicitly has an 'any[]' type.
+TS7031: Binding element 'email' implicitly has an 'any' type.
+TS7031: Binding element 'metadata' implicitly has an 'any' type.
+TS7031: Binding element 'productId' implicitly has an 'any' type.
+TS7031: Binding element 'returnParams' implicitly has an 'any' type.
+TS7031: Binding element 'returnPath' implicitly has an 'any' type.

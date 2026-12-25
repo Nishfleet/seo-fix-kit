@@ -1,0 +1,29 @@
+TS2339: Property 'brandName' does not exist on type 'never'.
+TS2339: Property 'brandName' does not exist on type 'never'.
+TS2339: Property 'footer' does not exist on type '{ name: any; }'.
+TS2339: Property 'from' does not exist on type 'never'.
+TS2339: Property 'help' does not exist on type 'never'.
+TS2339: Property 'help' does not exist on type 'never'.
+TS2339: Property 'replyTo' does not exist on type 'never'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'html' implicitly has an 'any' type.
+TS7031: Binding element 'subject' implicitly has an 'any' type.
+TS7031: Binding element 'tag' implicitly has an 'any' type.
+TS7031: Binding element 'tag' implicitly has an 'any' type.
+TS7031: Binding element 'text' implicitly has an 'any' type.
+TS7031: Binding element 'to' implicitly has an 'any' type.
+TS7031: Binding element 'to' implicitly has an 'any' type.

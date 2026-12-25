@@ -1,0 +1,53 @@
+TS2339: Property 'body' does not exist on type '{}'.
+TS2339: Property 'contentLength' does not exist on type '{}'.
+TS2339: Property 'contentType' does not exist on type '{}'.
+TS2339: Property 'contentType' does not exist on type '{}'.
+TS2339: Property 'error' does not exist on type '{}'.
+TS2339: Property 'ok' does not exist on type '{}'.
+TS2339: Property 'ok' does not exist on type '{}'.
+TS2339: Property 'responseTimeMs' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
+TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7031: Binding element 'browserLost' implicitly has an 'any' type.
+TS7031: Binding element 'clock' implicitly has an 'any' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'crawlSettings' implicitly has an 'any' type.
+TS7031: Binding element 'extractionRules' implicitly has an 'any' type.
+TS7031: Binding element 'failedPages' implicitly has an 'any' type.
+TS7031: Binding element 'findings' implicitly has an 'any' type.
+TS7031: Binding element 'findings' implicitly has an 'any' type.
+TS7031: Binding element 'fixPack' implicitly has an 'any' type.
+TS7031: Binding element 'from' implicitly has an 'any' type.
+TS7031: Binding element 'imageProbes' implicitly has an 'any' type.
+TS7031: Binding element 'llmsTxt' implicitly has an 'any' type.
+TS7031: Binding element 'maxPages' implicitly has an 'any' type.
+TS7031: Binding element 'options' implicitly has an 'any' type.
+TS7031: Binding element 'options' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'pagePerformance' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'performance' implicitly has an 'any' type.
+TS7031: Binding element 'policyRules' implicitly has an 'any' type.
+TS7031: Binding element 'reason' implicitly has an 'any' type.
+TS7031: Binding element 'robots' implicitly has an 'any' type.
+TS7031: Binding element 'robots' implicitly has an 'any' type.
+TS7031: Binding element 'robotsAgent' implicitly has an 'any' type.
+TS7031: Binding element 'robotsRedirects' implicitly has an 'any' type.
+TS7031: Binding element 'robotsSkipped' implicitly has an 'any' type.
+TS7031: Binding element 'sideHome' implicitly has an 'any' type.
+TS7031: Binding element 'siteHome' implicitly has an 'any' type.
+TS7031: Binding element 'sitemap' implicitly has an 'any' type.
+TS7031: Binding element 'startUrl' implicitly has an 'any' type.
+TS7031: Binding element 'startUrl' implicitly has an 'any' type.
+TS7031: Binding element 'startedAt' implicitly has an 'any' type.
+TS7031: Binding element 'tabs' implicitly has an 'any' type.
+TS7031: Binding element 'to' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ seofixkit: { label: string; value: string; robotsAg
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ seofixkit: { label: string; value: string; robotsAg

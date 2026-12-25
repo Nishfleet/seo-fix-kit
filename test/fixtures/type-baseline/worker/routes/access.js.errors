@@ -1,0 +1,132 @@
+TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email: string; inviteCode:
+TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email?: string | null | un
+TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferrer
+TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferrer
+TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; step: string; email: strin
+TS2339: Property 'data' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; token: string; }; } | { er
+TS2339: Property 'data' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: str
+TS2339: Property 'data' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: str
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email: string; inviteCode
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email: string; inviteCode
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email?: string | null | u
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; email?: string | null | u
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; ref: string; firstReferre
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; step: string; email: stri
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; token: string; }; } | { e
+TS2339: Property 'error' does not exist on type '{ data: { funnelKey: string; landingPath: string; source: string; uiLanguage: string; token: string; }; } | { e
+TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { host: string; id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: st
+TS2339: Property 'error' does not exist on type '{ data: { text?: string | undefined; hosts?: unknown[] | undefined; }; } | { error: { error: string; field?: st
+TS2339: Property 'fetcher' does not exist on type '{ privateAddressResolver?: ((hostname: unknown, fetcher?: ((input: string | URL, init?: RequestInit<CfPropert
+TS2339: Property 'fetcher' does not exist on type '{ privateAddressResolver?: ((hostname: unknown, fetcher?: ((input: string | URL, init?: RequestInit<CfPropert
+TS2339: Property 'firstReferrer' does not exist on type '{}'.
+TS2339: Property 'landingPath' does not exist on type '{}'.
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'timeToSubmitMs' does not exist on type '{}'.
+TS2345: Argument of type '{ funnel_key: string; landing_path: string; ownerEmail: "email"; return_to: "returnTo"; }' is not assignable to parameter of type 'Rec
+TS2345: Argument of type '{ funnel_key: string; landing_path: string; ownerEmail: "email"; }' is not assignable to parameter of type 'Record<string, "code" | "e
+TS2345: Argument of type '{ funnel_key: string; landing_path: string; password: "inviteCode"; }' is not assignable to parameter of type 'Record<string, "email" 
+TS2345: Argument of type '{ funnel_key: string; landing_path: string; }' is not assignable to parameter of type 'Record<string, "company" | "email" | "firstRefe
+TS2345: Argument of type '{ funnel_key: string; landing_path: string; }' is not assignable to parameter of type 'Record<string, "email" | "funnelKey" | "landing
+TS2345: Argument of type '{ funnel_key: string; landing_path: string; }' is not assignable to parameter of type 'Record<string, "funnelKey" | "landingPath" | "s
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'column' implicitly has an 'any' type.
+TS7006: Parameter 'data' implicitly has an 'any' type.
+TS7006: Parameter 'email' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'firstReferrer' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'inviteCode' implicitly has an 'any' type.
+TS7006: Parameter 'inviteCodeHash' implicitly has an 'any' type.
+TS7006: Parameter 'maxBytes' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'rawHost' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'tokenHash' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'accessUrl' implicitly has an 'any' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.

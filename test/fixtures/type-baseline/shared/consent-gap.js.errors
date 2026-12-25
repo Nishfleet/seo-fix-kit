@@ -1,0 +1,21 @@
+TS2339: Property 'daily' does not exist on type 'never'.
+TS2339: Property 'ga4Pages' does not exist on type 'never'.
+TS2339: Property 'gscClicks' does not exist on type 'never'.
+TS2339: Property 'gscPages' does not exist on type 'never'.
+TS2339: Property 'organicGoogleSessions' does not exist on type 'never'.
+TS2339: Property 'range' does not exist on type 'never'.
+TS7006: Parameter 'daily' implicitly has an 'any[]' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'ratio' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'crawl' implicitly has an 'any' type.
+TS7031: Binding element 'ga4Pages' implicitly has an 'any[]' type.
+TS7031: Binding element 'ga4Sessions' implicitly has an 'any' type.
+TS7031: Binding element 'gscClicks' implicitly has an 'any' type.
+TS7031: Binding element 'gscPages' implicitly has an 'any[]' type.
+TS7031: Binding element 'missing' implicitly has an 'any' type.
+TS7031: Binding element 'ratio' implicitly has an 'any' type.

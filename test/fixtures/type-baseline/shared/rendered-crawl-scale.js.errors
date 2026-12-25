@@ -1,0 +1,30 @@
+TS2339: Property 'crawlDepth' does not exist on type '{}'.
+TS2339: Property 'crawlScaleTarget' does not exist on type '{}'.
+TS2339: Property 'defaultPages' does not exist on type '{}'.
+TS2339: Property 'maxPages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'renderedCrawlTarget' does not exist on type '{}'.
+TS2339: Property 'repairOpportunities' does not exist on type '{}'.
+TS2339: Property 'repairOpportunities' does not exist on type '{}'.
+TS2339: Property 'sampleUrls' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS7005: Variable 'repairs' implicitly has an 'any[]' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'sampleUrls' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'inventory' implicitly has an 'any' type.
+TS7031: Binding element 'inventoryUrls' implicitly has an 'any' type.
+TS7031: Binding element 'plannedBatches' implicitly has an 'any' type.
+TS7031: Binding element 'plannedUrlCount' implicitly has an 'any' type.
+TS7031: Binding element 'renderedPages' implicitly has an 'any' type.
+TS7031: Binding element 'requestedTarget' implicitly has an 'any' type.
+TS7031: Binding element 'selectedMaxPages' implicitly has an 'any' type.
+TS7034: Variable 'repairs' implicitly has type 'any[]' in some locations where its type cannot be determined.

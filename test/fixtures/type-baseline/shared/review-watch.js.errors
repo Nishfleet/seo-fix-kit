@@ -1,0 +1,11 @@
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'review' implicitly has an 'any' type.
+TS7006: Parameter 'review' implicitly has an 'any' type.
+TS7006: Parameter 'reviews' implicitly has an 'any' type.
+TS7006: Parameter 'reviews' implicitly has an 'any[]' type.
+TS7006: Parameter 'seen' implicitly has an 'any[]' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'watch' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ ONE: number; TWO: number; THREE: number; FOUR: numb

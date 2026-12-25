@@ -1,0 +1,9 @@
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2345: Argument of type 'string | RegExp' is not assignable to parameter of type 'string'.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'served' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ Cloudflare: string; Akamai: string; DataDome: strin
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ HUMAN: string; }'.

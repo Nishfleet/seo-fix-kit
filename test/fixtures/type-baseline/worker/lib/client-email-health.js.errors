@@ -1,0 +1,5 @@
+TS7006: Parameter 'binds' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sql' implicitly has an 'any' type.

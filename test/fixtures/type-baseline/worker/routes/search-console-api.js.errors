@@ -1,0 +1,61 @@
+TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; period?: string | undefined; startDate?: string | undefined; endDate?: stri
+TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefine
+TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefine
+TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefined
+TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefined
+TS2339: Property 'endDate' does not exist on type '{}'.
+TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; period?: string | undefined; startDate?: string | undefined; endDate?: str
+TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; period?: string | undefined; startDate?: string | undefined; endDate?: str
+TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefin
+TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefin
+TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefine
+TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefine
+TS2339: Property 'period' does not exist on type '{}'.
+TS2339: Property 'startDate' does not exist on type '{}'.
+TS2345: Argument of type '{ error: string; startDate?: undefined; endDate?: undefined; } | { error?: undefined; startDate: any; endDate: any; }' is not assignab
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'content' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'gate' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'limit' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'offset' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'pageHost' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'sites' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'window' implicitly has an 'any' type.
+TS7031: Binding element 'filterLists' implicitly has an 'any[]' type.
+TS7031: Binding element 'filterLists' implicitly has an 'any[]' type.
+TS7031: Binding element 'filters' implicitly has an 'any[]' type.
+TS7031: Binding element 'filters' implicitly has an 'any[]' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ "7d": number; "28d": number; "90d": number; "12m": 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ query: () => { bucket: string; limit: any; windowSt
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ comparison: { pattern: RegExp; analyse: (rows: a

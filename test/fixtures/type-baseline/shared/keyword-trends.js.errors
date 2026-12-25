@@ -1,0 +1,28 @@
+TS18048: 'byMonth' is possibly 'undefined'.
+TS18048: 'byMonth' is possibly 'undefined'.
+TS18048: 'byMonth' is possibly 'undefined'.
+TS18048: 'byMonth' is possibly 'undefined'.
+TS18048: 'byMonth' is possibly 'undefined'.
+TS18048: 'byMonth' is possibly 'undefined'.
+TS18048: 'byMonth' is possibly 'undefined'.
+TS18048: 'ranks' is possibly 'undefined'.
+TS18048: 'ranks' is possibly 'undefined'.
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'byMonth' implicitly has an 'any' type.
+TS7006: Parameter 'byMonth' implicitly has an 'any' type.
+TS7006: Parameter 'first' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'last' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'months' implicitly has an 'any' type.
+TS7006: Parameter 'series' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'year' implicitly has an 'any' type.

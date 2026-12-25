@@ -1,0 +1,6 @@
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'firstScore' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'latestScore' implicitly has an 'any' type.
+TS7031: Binding element 'token' implicitly has an 'any' type.
+TS7031: Binding element 'unsubscribeUrl' implicitly has an 'any' type.

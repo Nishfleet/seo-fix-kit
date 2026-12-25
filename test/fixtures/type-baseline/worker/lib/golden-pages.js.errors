@@ -1,0 +1,36 @@
+TS2322: Type '{ connected: boolean; daily: never[]; analytics: never[]; history: never[]; } | { connected: boolean; searchConsole: boolean; analytics: any; hasA
+TS2353: Object literal may only specify known properties, and 'startDate' does not exist in type '{ pages?: never[] | undefined; }'.
+TS7006: Parameter 'applications' implicitly has an 'any' type.
+TS7006: Parameter 'baseline' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'min' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'since' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7031: Binding element 'appliedAt' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'pageUrls' implicitly has an 'any' type.
+TS7031: Binding element 'report' implicitly has an 'any' type.
+TS7031: Binding element 'reportId' implicitly has an 'any' type.
+TS7031: Binding element 'row' implicitly has an 'any' type.
+TS7031: Binding element 'siteHost' implicitly has an 'any' type.
+TS7031: Binding element 'siteHost' implicitly has an 'any' type.

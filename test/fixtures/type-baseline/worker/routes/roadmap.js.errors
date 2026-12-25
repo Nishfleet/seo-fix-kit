@@ -1,0 +1,37 @@
+TS2339: Property 'data' does not exist on type '{ data: { title: string; summary: string; status: string; changelogDate?: string | undefined; }; } | { error: { 
+TS2339: Property 'data' does not exist on type '{ data: { title?: string | undefined; summary?: string | undefined; status?: string | undefined; changelogDate?:
+TS2339: Property 'error' does not exist on type '{ data: { title: string; summary: string; status: string; changelogDate?: string | undefined; }; } | { error: {
+TS2339: Property 'error' does not exist on type '{ data: { title: string; summary: string; status: string; changelogDate?: string | undefined; }; } | { error: {
+TS2339: Property 'error' does not exist on type '{ data: { title?: string | undefined; summary?: string | undefined; status?: string | undefined; changelogDate?
+TS2339: Property 'error' does not exist on type '{ data: { title?: string | undefined; summary?: string | undefined; status?: string | undefined; changelogDate?
+TS2339: Property 'newLook' does not exist on type '{}'.
+TS7006: Parameter 'date' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'location' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'signedIn' implicitly has an 'any' type.

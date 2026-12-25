@@ -1,0 +1,26 @@
+TS2339: Property 'apply' does not exist on type '{ now?: number | undefined; }'.
+TS2339: Property 'connectionGone' does not exist on type '{ status: string; error: string; } | { status: string; reason: string; connectionGone?: undefined; err
+TS2339: Property 'reason' does not exist on type '{ status: string; error: string; } | { status: string; reason: string; connectionGone?: undefined; error?: und
+TS2339: Property 'unlocked' does not exist on type '{ now?: number | undefined; }'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7031: Binding element 'apply' implicitly has an 'any' type.
+TS7031: Binding element 'autoApply' implicitly has an 'any' type.
+TS7031: Binding element 'brand' implicitly has an 'any' type.
+TS7031: Binding element 'connectionId' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'reportId' implicitly has an 'any' type.
+TS7031: Binding element 'shop' implicitly has an 'any' type.
+TS7031: Binding element 'siteHost' implicitly has an 'any' type.
+TS7031: Binding element 'templates' implicitly has an 'any' type.
+TS7031: Binding element 'unlocked' implicitly has an 'any' type.

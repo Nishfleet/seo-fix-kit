@@ -1,0 +1,64 @@
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: 
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: st
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: st
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: st
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: st
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: st
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: st
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: st
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; jsonLd: string; }; } | { error: { error: string; field?: string | undefined; }; 
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; jsonLd: string; }; } | { error: { error: string; field?: string | undefined; }; 
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; redirects: { from: string; to: string; code?: number | undefined; }[]; }; } | { 
+TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; redirects: { from: string; to: string; code?: number | undefined; }[]; }; } | { 
+TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: s
+TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; autoRedirects?: boolean | undefined; dashboard?: boolean | undefined; ga4Id?: s
+TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; jsonLd: string; }; } | { error: { error: string; field?: string | undefined; };
+TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; jsonLd: string; }; } | { error: { error: string; field?: string | undefined; };
+TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; redirects: { from: string; to: string; code?: number | undefined; }[]; }; } | {
+TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; redirects: { from: string; to: string; code?: number | undefined; }[]; }; } | {
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2345: Argument of type '{ autoRedirects: any; ga4Id: any; dashboardUrl: string; dashboardToken: string; dashboardConnection: any; }' is not assignable to para
+TS7006: Parameter 'connectionId' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.

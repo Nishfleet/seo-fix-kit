@@ -1,0 +1,3 @@
+TS7006: Parameter 'timeoutMs' implicitly has an 'any' type.
+TS7006: Parameter 'timeoutMs' implicitly has an 'any' type.
+TS7006: Parameter 'work' implicitly has an 'any' type.

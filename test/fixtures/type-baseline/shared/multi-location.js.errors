@@ -1,0 +1,34 @@
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS7006: Parameter 'audit' implicitly has an 'any' type.
+TS7006: Parameter 'found' implicitly has an 'any' type.
+TS7006: Parameter 'href' implicitly has an 'any' type.
+TS7006: Parameter 'href' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'location' implicitly has an 'any' type.
+TS7006: Parameter 'locations' implicitly has an 'any[]' type.
+TS7006: Parameter 'locations' implicitly has an 'any[]' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'pagesByKey' implicitly has an 'any' type.
+TS7006: Parameter 'probes' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'locations' implicitly has an 'any[]' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7031: Binding element 'sitemapUrls' implicitly has an 'any[]' type.

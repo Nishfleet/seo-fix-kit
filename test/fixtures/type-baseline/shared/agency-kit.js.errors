@@ -1,0 +1,134 @@
+TS2322: Type '{ title: any; description: any; }' is not assignable to type 'null | undefined'.
+TS2339: Property 'auditTemplate' does not exist on type '{}'.
+TS2339: Property 'businessName' does not exist on type '{}'.
+TS2339: Property 'businessName' does not exist on type '{}'.
+TS2339: Property 'cms' does not exist on type '{}'.
+TS2339: Property 'competitors' does not exist on type '{}'.
+TS2339: Property 'competitors' does not exist on type '{}'.
+TS2339: Property 'competitors' does not exist on type '{}'.
+TS2339: Property 'contactEmail' does not exist on type '{}'.
+TS2339: Property 'contactName' does not exist on type '{}'.
+TS2339: Property 'findings' does not exist on type '{}'.
+TS2339: Property 'findings' does not exist on type '{}'.
+TS2339: Property 'goals' does not exist on type '{}'.
+TS2339: Property 'href' does not exist on type 'never'.
+TS2339: Property 'href' does not exist on type 'never'.
+TS2339: Property 'keywords' does not exist on type '{}'.
+TS2339: Property 'keywords' does not exist on type '{}'.
+TS2339: Property 'keywords' does not exist on type '{}'.
+TS2339: Property 'label' does not exist on type 'never'.
+TS2339: Property 'language' does not exist on type 'never'.
+TS2339: Property 'language' does not exist on type 'never'.
+TS2339: Property 'language' does not exist on type 'never'.
+TS2339: Property 'language' does not exist on type 'never'.
+TS2339: Property 'language' does not exist on type 'never'.
+TS2339: Property 'locale' does not exist on type 'never'.
+TS2339: Property 'locale' does not exist on type 'never'.
+TS2339: Property 'locale' does not exist on type 'never'.
+TS2339: Property 'location' does not exist on type '{}'.
+TS2339: Property 'location' does not exist on type '{}'.
+TS2339: Property 'location' does not exist on type '{}'.
+TS2339: Property 'repairPlan' does not exist on type '{}'.
+TS2339: Property 'repairPlan' does not exist on type '{}'.
+TS2339: Property 'replyTo' does not exist on type '{}'.
+TS2339: Property 'replyTo' does not exist on type '{}'.
+TS2339: Property 'reportDelta' does not exist on type '{}'.
+TS2339: Property 'score' does not exist on type '{}'.
+TS2339: Property 'senderAddress' does not exist on type '{}'.
+TS2339: Property 'senderAddress' does not exist on type '{}'.
+TS2339: Property 'senderName' does not exist on type '{}'.
+TS2339: Property 'site' does not exist on type '{}'.
+TS2339: Property 'site' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'timeZone' does not exist on type 'never'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'verifiedAt' does not exist on type '{}'.
+TS2698: Spread types may only be created from object types.
+TS2741: Property 'scheme' is missing in type '{ title: any; branding: { agencyName: string; logoUrl: string; brandColor: string; accentColor: string; customDoma
+TS2741: Property 'scheme' is missing in type '{ title: any; branding: { agencyName: string; logoUrl: string; brandColor: string; accentColor: string; customDoma
+TS2741: Property 'scheme' is missing in type '{ title: any; branding: { agencyName: string; logoUrl: string; brandColor: string; accentColor: string; customDoma
+TS2741: Property 'scheme' is missing in type '{ title: any; branding: {}; origin: string; t: { (key: any, vars: any): any; language: string; dir: string; }; lab
+TS7005: Variable 'trend' implicitly has an 'any[]' type.
+TS7005: Variable 'trend' implicitly has an 'any[]' type.
+TS7006: Parameter 'allowed' implicitly has an 'any[]' type.
+TS7006: Parameter 'area' implicitly has an 'any' type.
+TS7006: Parameter 'areas' implicitly has an 'any[]' type.
+TS7006: Parameter 'booking' implicitly has an 'any' type.
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'cents' implicitly has an 'any' type.
+TS7006: Parameter 'entries' implicitly has an 'any[]' type.
+TS7006: Parameter 'extra' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'hint' implicitly has an 'any' type.
+TS7006: Parameter 'history' implicitly has an 'any[]' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any[]' type.
+TS7006: Parameter 'items' implicitly has an 'any[]' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'languageName' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'locale' implicitly has an 'any' type.
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any[]' type.
+TS7006: Parameter 'proposal' implicitly has an 'any' type.
+TS7006: Parameter 'proposal' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'score' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 'titles' implicitly has an 'any[]' type.
+TS7006: Parameter 'traffic' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'vars' implicitly has an 'any' type.
+TS7006: Parameter 'vars' implicitly has an 'any' type.
+TS7031: Binding element 'action' implicitly has an 'any' type.
+TS7031: Binding element 'action' implicitly has an 'any' type.
+TS7031: Binding element 'action' implicitly has an 'any' type.
+TS7031: Binding element 'allowed' implicitly has an 'any[]' type.
+TS7031: Binding element 'base' implicitly has an 'any' type.
+TS7031: Binding element 'body' implicitly has an 'any' type.
+TS7031: Binding element 'branding' implicitly has an 'any' type.
+TS7031: Binding element 'clients' implicitly has an 'any[]' type.
+TS7031: Binding element 'csrf' implicitly has an 'any' type.
+TS7031: Binding element 'email' implicitly has an 'any' type.
+TS7031: Binding element 'fixes' implicitly has an 'any[]' type.
+TS7031: Binding element 'message' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'proposal' implicitly has an 'any' type.
+TS7031: Binding element 'scheme' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.
+TS7034: Variable 'trend' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ store: { label: string; description: string; max

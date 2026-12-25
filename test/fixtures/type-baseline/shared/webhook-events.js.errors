@@ -1,0 +1,12 @@
+TS2339: Property 'audit' does not exist on type '{}'.
+TS2339: Property 'large_crawl' does not exist on type '{}'.
+TS2339: Property 'large_crawl' does not exist on type '{}'.
+TS2339: Property 'lead' does not exist on type '{}'.
+TS2339: Property 'repair_action' does not exist on type '{}'.
+TS2339: Property 'report' does not exist on type '{}'.
+TS2339: Property 'site' does not exist on type '{}'.
+TS2339: Property 'traffic_drop' does not exist on type '{}'.
+TS2339: Property 'traffic_drop' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

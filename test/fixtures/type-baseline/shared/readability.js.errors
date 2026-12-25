@@ -1,0 +1,8 @@
+TS7006: Parameter 'base' implicitly has an 'any' type.
+TS7006: Parameter 'clean' implicitly has an 'any' type.
+TS7006: Parameter 'sentenceWeight' implicitly has an 'any' type.
+TS7006: Parameter 'stats' implicitly has an 'any' type.
+TS7006: Parameter 'stats' implicitly has an 'any' type.
+TS7006: Parameter 'syllableWeight' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ en: { name: string; score: (stats: any)
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ en: string; de: string; es: string; fr: string; 

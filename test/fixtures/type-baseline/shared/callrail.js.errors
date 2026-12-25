@@ -1,0 +1,38 @@
+TS2339: Property 'accountId' does not exist on type '{}'.
+TS2339: Property 'apiKey' does not exist on type '{}'.
+TS2339: Property 'companyId' does not exist on type '{}'.
+TS2339: Property 'medium' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS7006: Parameter 'accountId' implicitly has an 'any' type.
+TS7006: Parameter 'apiKey' implicitly has an 'any' type.
+TS7006: Parameter 'apiKey' implicitly has an 'any' type.
+TS7006: Parameter 'apiKey' implicitly has an 'any' type.
+TS7006: Parameter 'applications' implicitly has an 'any[]' type.
+TS7006: Parameter 'calls' implicitly has an 'any[]' type.
+TS7006: Parameter 'config' implicitly has an 'any' type.
+TS7006: Parameter 'days' implicitly has an 'any' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'hosts' implicitly has an 'any' type.
+TS7006: Parameter 'hosts' implicitly has an 'any[]' type.
+TS7006: Parameter 'impact' implicitly has an 'any[]' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'landingUrl' implicitly has an 'any' type.
+TS7006: Parameter 'lastSyncedDay' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'startTime' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'total' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'endDate' implicitly has an 'any' type.
+TS7031: Binding element 'fixedPaths' implicitly has an 'any[]' type.
+TS7031: Binding element 'rows' implicitly has an 'any[]' type.
+TS7031: Binding element 'startDate' implicitly has an 'any' type.

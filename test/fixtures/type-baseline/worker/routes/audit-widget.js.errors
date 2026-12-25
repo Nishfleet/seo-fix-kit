@@ -1,0 +1,54 @@
+TS2339: Property 'code' does not exist on type '{}'.
+TS2339: Property 'data' does not exist on type '{ data: { url: string; email: string; company: boolean; timeToSubmitMs: number; }; } | { error: { error: string;
+TS2339: Property 'error' does not exist on type '{ data: { url: string; email: string; company: boolean; timeToSubmitMs: number; }; } | { error: { error: string
+TS2339: Property 'error' does not exist on type '{ data: { url: string; email: string; company: boolean; timeToSubmitMs: number; }; } | { error: { error: string
+TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
+TS7006: Parameter '_params' implicitly has an 'any' type.
+TS7006: Parameter '_params' implicitly has an 'any' type.
+TS7006: Parameter 'audit' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'isPrivateHost' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'lead' implicitly has an 'any' type.
+TS7006: Parameter 'lead' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'problems' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'unlocked' implicitly has an 'any' type.
+TS7006: Parameter 'widget' implicitly has an 'any' type.
+TS7031: Binding element 'brand' implicitly has an 'any' type.
+TS7031: Binding element 'id' implicitly has an 'any' type.
+TS7031: Binding element 'lead' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'problems' implicitly has an 'any' type.

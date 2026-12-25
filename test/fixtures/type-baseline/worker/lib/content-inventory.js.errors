@@ -1,0 +1,44 @@
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'now' does not exist on type '{}'.
+TS2339: Property 'now' does not exist on type '{}'.
+TS2339: Property 'privateAddressResolver' does not exist on type '{}'.
+TS2339: Property 'query' does not exist on type '{}'.
+TS2339: Property 'score' does not exist on type '{ status: string; note: string; score?: undefined; } | { status: string; score: number | undefined; note: strin
+TS2339: Property 'vendorFetcher' does not exist on type '{}'.
+TS2741: Property 'scope' is missing in type '{ ownerEmail: any; accessMode: string; keyword: any; market: any; ownDomain: string; }' but required in type '{ acc
+TS7006: Parameter 'alert' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7031: Binding element 'drops' implicitly has an 'any' type.
+TS7031: Binding element 'reportUrl' implicitly has an 'any' type.
+TS7031: Binding element 'site' implicitly has an 'any' type.
+TS7031: Binding element 'unsubscribeUrl' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type '"" | "agency_workspace" | "fix_pack" | "founder" | "proof_monitoring"' can't be used to
