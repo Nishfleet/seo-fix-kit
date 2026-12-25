@@ -340,9 +340,11 @@ export function templatePathsToRead(ops, repo) {
   for (const op of ops) {
     const found = templateFor(op.pageUrl, context);
     if (found.path) wanted.add(found.path);
+    if (found.kind === "next") for (const path of nextLayoutPaths(context.paths, found.path)) wanted.add(path);
   }
   const head = siteHeadPath(context);
   if (head) wanted.add(head.path);
+  if (context.framework === "nuxt") for (const path of nuxtTitlePaths(context.paths)) wanted.add(path);
   if (context.framework === "astro") for (const path of context.paths) if (LAYOUT_DIR.test(path)) wanted.add(path);
   if (context.framework === "remix" && ["app/routes.ts", "app/routes.js"].some((path) => context.paths.has(path))) {
     for (const path of [...context.paths].sort())
@@ -934,11 +936,63 @@ export function readNextJsonLd(source) {
   return blocks;
 }
 
+/** @description The layout files above a Next.js app router page, outermost first.
+ * @param {Set<string>} paths
+ * @param {string} pagePath */
+function nextLayoutPaths(paths, pagePath) {
+  const dir = NEXT_APP_DIRS.find((prefix) => pagePath.startsWith(prefix));
+  if (!dir) return [];
+  const parts = pagePath.slice(dir.length).split("/").slice(0, -1);
+  const found = [];
+  for (let depth = 0; depth <= parts.length; depth += 1) {
+    const folder = `${dir}${parts
+      .slice(0, depth)
+      .map((part) => `${part}/`)
+      .join("")}`;
+    for (const name of ["layout.tsx", "layout.jsx", "layout.ts", "layout.js"])
+      if (paths.has(`${folder}${name}`)) found.push(`${folder}${name}`);
+  }
+  return found;
+}
+
+/** @description Next.js adds a layout's title.template to the title of every page below it.
+ * @param {string} layout
+ * @returns {boolean | null} null when the layout's metadata is built in code, so a template can't be ruled out */
+function nextTitleTemplate(layout) {
+  const masked = maskJs(layout);
+  if (/\bgenerateMetadata\b/.test(masked)) return null;
+  const object = nextMetadataObject(layout, masked);
+  if (object === undefined) return false;
+  if (object === null) return null;
+  const props = objectProps(layout, masked, object.open, object.close);
+  const title = props.find(propNamed("title"));
+  if (!title) return props.some((prop) => prop.spread) ? null : false;
+  const open = title.valueStart + matchedLead(/^\s*/, title.valueText).length;
+  if (masked[open] !== "{") return parseStringLiteral(title.valueText) === null ? null : false;
+  return /\btemplate\b/.test(masked.slice(open, title.valueEnd));
+}
+
+/** @description Why a page's own title can't be set because a layout above it adds to every title, or "".
+ * @param {TemplateContext} ctx */
+function nextTitleTemplateReason(ctx) {
+  for (const path of nextLayoutPaths(ctx.paths || new Set(), ctx.path || "")) {
+    const layout = ctx.read?.(path);
+    if (typeof layout !== "string") return `The layout ${path} couldn't be read, so the title was left as is.`;
+    const template = nextTitleTemplate(layout);
+    if (template === null)
+      return `The layout ${path} builds its metadata in code and may add to every page's title, so the title was left as is.`;
+    if (template)
+      return `The layout ${path} adds to every page's title with title.template, so a full title here would be doubled. Set this page's title by hand.`;
+  }
+  return "";
+}
+
 /** @param {string} source
  * @param {string} key
  * @param {string} value
+ * @param {TemplateContext} [ctx]
  * @returns {EditResult} */
-export function editNextPage(source, key, value) {
+export function editNextPage(source, key, value, ctx = {}) {
   if (!NEXT_KEYS.has(key)) return { reason: `The ${fieldLabel(key)} can't be set from a Next.js page's metadata.` };
   if (isClientComponent(source))
     return { reason: 'The page is a "use client" component, which can\'t export metadata.' };
@@ -947,6 +1001,8 @@ export function editNextPage(source, key, value) {
   const masked = maskJs(source);
   if (/\bgenerateMetadata\b/.test(masked))
     return { reason: "The page builds its metadata in code (generateMetadata)." };
+  const templated = key === "title" ? nextTitleTemplateReason(ctx) : "";
+  if (templated) return { reason: templated };
   const object = nextMetadataObject(source, masked);
   if (object === null) return { reason: "The page's metadata export couldn't be read." };
   if (object === undefined) {
@@ -1394,14 +1450,35 @@ function editNuxtScript(code, key, value, newline) {
   return { source: insertArrayItem(code, list.open, list.close, entry, newline) };
 }
 
+const NUXT_TITLE_FILES = /^(?:(?:app\/)?app\.vue|nuxt\.config\.(?:ts|js|mjs)|(?:app\/)?layouts\/[^/]+\.vue)$/;
+
+/** @description The Nuxt files that can set a titleTemplate for every page: the app, its config and its layouts.
+ * @param {Set<string>} paths */
+const nuxtTitlePaths = (paths) => [...paths].filter((path) => NUXT_TITLE_FILES.test(path)).sort();
+
+/** @description Why a Nuxt page's own title can't be set because a titleTemplate adds to every title, or "".
+ * @param {TemplateContext} ctx */
+function nuxtTitleTemplateReason(ctx) {
+  for (const path of nuxtTitlePaths(ctx.paths || new Set())) {
+    const text = ctx.read?.(path);
+    if (typeof text !== "string") return `${path} couldn't be read, so the title was left as is.`;
+    if (/\btitleTemplate\b/.test(text))
+      return `${path} sets a titleTemplate that adds to every page's title, so a full title here would be doubled. Set this page's title by hand.`;
+  }
+  return "";
+}
+
 /** @param {string} source
  * @param {string} key
  * @param {string} value
+ * @param {TemplateContext} [ctx]
  * @returns {EditResult} */
-export function editVueFile(source, key, value) {
+export function editVueFile(source, key, value, ctx = {}) {
   if (!NUXT_SEO[key] && !NUXT_LINKS[key] && key !== "jsonLd") {
     return { reason: `The ${fieldLabel(key)} can't be set from a Nuxt page.` };
   }
+  const templated = key === "title" ? nuxtTitleTemplateReason(ctx) : "";
+  if (templated) return { reason: templated };
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   const setup = vueSetup(source);
   if (refused(setup)) return setup;
@@ -1900,9 +1977,9 @@ function currentValue(found, source, key, ctx) {
 function editTemplate(found, source, key, value, ctx) {
   if (found.kind === "html") return editHtml(source, key, value, { shell: found.shell });
   if (found.kind === "html-shell") return editHtml(source, key, value, { shell: true });
-  if (found.kind === "next") return editNextPage(source, key, value);
+  if (found.kind === "next") return editNextPage(source, key, value, ctx);
   if (found.kind === "next-pages") return editNextPagesPage(source, key, value);
-  if (found.kind === "nuxt") return editVueFile(source, key, value);
+  if (found.kind === "nuxt") return editVueFile(source, key, value, ctx);
   if (found.kind === "svelte") return editSveltePage(source, key, value, ctx);
   if (found.kind === "astro") return editAstroPage(source, key, value, ctx);
   if (found.kind === "remix") return editRemixRoute(source, key, value, ctx);
@@ -1960,7 +2037,7 @@ export function planTemplateEdits(ops, repo) {
       changes: []
     };
     if (file.changes.some((change) => change.key === op.key)) return `Another page also maps to ${found.path}.`;
-    const ctx = { path: found.path, read };
+    const ctx = { path: found.path, read, paths: context.paths };
     const value =
       /** @type {string} @description validateOp leaves every template key's value a string, and null or undefined values are skipped before apply. */ (
         op.value
