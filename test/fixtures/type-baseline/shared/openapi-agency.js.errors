@@ -1,0 +1,20 @@
+TS2322: Type 'string' is not assignable to type 'never'.
+TS2322: Type 'string' is not assignable to type 'never'.
+TS2322: Type 'string' is not assignable to type 'never'.
+TS2322: Type 'string' is not assignable to type 'never'.
+TS2322: Type 'string' is not assignable to type 'never'.
+TS2322: Type 'string' is not assignable to type 'never'.
+TS2339: Property 'example' does not exist on type '{ required?: never[] | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'example' does not exist in type '{ required?: never[] | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'example' does not exist in type '{ required?: never[] | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'example' does not exist in type '{ required?: never[] | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'example' does not exist in type '{ required?: never[] | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'example' does not exist in type '{ required?: never[] | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'example' does not exist in type '{ required?: never[] | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'example' does not exist in type '{ required?: never[] | undefined; }'.
+TS7006: Parameter 'description' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'properties' implicitly has an 'any' type.
+TS7019: Rest parameter 'codes' implicitly has an 'any[]' type.
+TS7031: Binding element 'required' implicitly has an 'any[]' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ 400: string; 401: string; 402: string; 404: string;

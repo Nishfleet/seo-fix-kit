@@ -1,0 +1,36 @@
+TS2339: Property 'reportDelta' does not exist on type '{}'.
+TS2339: Property 'reportDelta' does not exist on type '{}'.
+TS2339: Property 'score' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2365: Operator '>' cannot be applied to types 'string | number' and 'number'.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'audits' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'delta' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'scores' implicitly has an 'any' type.
+TS7006: Parameter 'shown' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'base' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 't' implicitly has an 'any' type.
+TS7031: Binding element 't' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 

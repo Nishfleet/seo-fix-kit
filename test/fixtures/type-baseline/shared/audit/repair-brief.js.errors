@@ -1,0 +1,16 @@
+TS2349: This expression is not callable.
+TS2538: Type '(audit?: null) => string[]' cannot be used as an index type.
+TS2538: Type '(audit?: { status?: string | undefined; source?: string | undefined; summary?: { imported?: number | undefined; live?: number | undefined; lost?: 
+TS2538: Type '(audit?: { status?: string | undefined; summary?: { napFieldsSupplied?: number | undefined; napFieldsFoundOnSite?: number | undefined; localSchema
+TS2538: Type '(benchmark?: Partial<{ status: "skipped"; source: string; summary: { competitorsCompared: number; targetRank?: undefined; totalSitesRanked?: undef
+TS2538: Type '(inventory?: { status?: string | undefined; summary?: { urlsDiscovered?: number | undefined; inventoryLimit?: number | undefined; sitemapsFetched?
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'other' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: string; warning: string; notice: string; 

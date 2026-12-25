@@ -1,0 +1,48 @@
+TS2339: Property 'data' does not exist on type '{ data: { offer: "discount" | "downgrade" | "pause" | "yearly"; reason: string; months?: number | null | undefin
+TS2339: Property 'data' does not exist on type '{ data: { reason?: string | null | undefined; comment: string; offerShown: string; }; } | { error: { error: stri
+TS2339: Property 'error' does not exist on type '{ data: { offer: "discount" | "downgrade" | "pause" | "yearly"; reason: string; months?: number | null | undefi
+TS2339: Property 'error' does not exist on type '{ data: { offer: "discount" | "downgrade" | "pause" | "yearly"; reason: string; months?: number | null | undefi
+TS2339: Property 'error' does not exist on type '{ data: { reason?: string | null | undefined; comment: string; offerShown: string; }; } | { error: { error: str
+TS2339: Property 'error' does not exist on type '{ data: { reason?: string | null | undefined; comment: string; offerShown: string; }; } | { error: { error: str
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS7006: Parameter '_unsubscribeUrl' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'live' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sinceIso' implicitly has an 'any' type.
+TS7006: Parameter 'statuses' implicitly has an 'any' type.
+TS7006: Parameter 'subscriptionId' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7031: Binding element 'access' implicitly has an 'any' type.
+TS7031: Binding element 'comment' implicitly has an 'any' type.
+TS7031: Binding element 'offerShown' implicitly has an 'any' type.
+TS7031: Binding element 'reason' implicitly has an 'any' type.
+TS7031: Binding element 'row' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.

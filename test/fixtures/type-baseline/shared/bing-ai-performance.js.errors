@@ -1,0 +1,20 @@
+TS7006: Parameter 'citations' implicitly has an 'any' type.
+TS7006: Parameter 'header' implicitly has an 'any' type.
+TS7006: Parameter 'header' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'map' implicitly has an 'any' type.
+TS7006: Parameter 'map' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'patterns' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'citationsAt' implicitly has an 'any' type.
+TS7031: Binding element 'gapAt' implicitly has an 'any' type.
+TS7031: Binding element 'queryAt' implicitly has an 'any' type.
+TS7031: Binding element 'sitesAt' implicitly has an 'any' type.
+TS7031: Binding element 'topicAt' implicitly has an 'any' type.
+TS7031: Binding element 'youAt' implicitly has an 'any' type.

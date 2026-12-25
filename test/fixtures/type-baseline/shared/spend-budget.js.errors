@@ -1,0 +1,9 @@
+TS7006: Parameter 'budgetUsd' implicitly has an 'any' type.
+TS7006: Parameter 'cost' implicitly has an 'any' type.
+TS7006: Parameter 'costUsd' implicitly has an 'any' type.
+TS7006: Parameter 'costUsd' implicitly has an 'any' type.
+TS7006: Parameter 'costUsd' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'spentUsd' implicitly has an 'any' type.
+TS7006: Parameter 'step' implicitly has an 'any' type.
+TS7006: Parameter 'vendor' implicitly has an 'any' type.

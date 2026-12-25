@@ -1,0 +1,99 @@
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18048: 'access' is possibly 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS2339: Property 'apiTokenId' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'data' does not exist on type '{ data: { status: "approved" | "rejected"; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { status: "approved" | "rejected"; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { url: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { status: "approved" | "rejected"; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { status: "approved" | "rejected"; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { url: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { url: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'generatedAt' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'after' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'before' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'executionCtx' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'findings' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'offset' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'finding' implicitly has an 'any' type.
+TS7031: Binding element 'id' implicitly has an 'any' type.
+TS7031: Binding element 'id' implicitly has an 'any' type.
+TS7031: Binding element 'severity' implicitly has an 'any' type.
+TS7031: Binding element 'state' implicitly has an 'any' type.
+TS7031: Binding element 'state' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: string; description: string; alt: string; sc

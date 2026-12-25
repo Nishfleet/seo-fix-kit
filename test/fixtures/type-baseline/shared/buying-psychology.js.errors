@@ -1,0 +1,59 @@
+TS1533: This backreference refers to a group that does not exist. There are only 2 capturing groups in this regular expression.
+TS18047: 'day' is possibly 'null'.
+TS18047: 'day' is possibly 'null'.
+TS18047: 'month' is possibly 'null'.
+TS18048: 'h1Match.index' is possibly 'undefined'.
+TS2345: Argument of type 'number | null' is not assignable to parameter of type 'number'.
+TS2349: This expression is not callable.
+TS2769: No overload matches this call.
+TS7005: Variable 'findings' implicitly has an 'any[]' type.
+TS7005: Variable 'found' implicitly has an 'any[]' type.
+TS7005: Variable 'found' implicitly has an 'any[]' type.
+TS7006: Parameter 'acceptance' implicitly has an 'any' type.
+TS7006: Parameter 'dates' implicitly has an 'any' type.
+TS7006: Parameter 'evidence' implicitly has an 'any' type.
+TS7006: Parameter 'fields' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'href' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'length' implicitly has an 'any' type.
+TS7006: Parameter 'm' implicitly has an 'any' type.
+TS7006: Parameter 'm' implicitly has an 'any' type.
+TS7006: Parameter 'm' implicitly has an 'any' type.
+TS7006: Parameter 'm' implicitly has an 'any' type.
+TS7006: Parameter 'm' implicitly has an 'any' type.
+TS7006: Parameter 'markup' implicitly has an 'any' type.
+TS7006: Parameter 'markup' implicitly has an 'any' type.
+TS7006: Parameter 'markup' implicitly has an 'any' type.
+TS7006: Parameter 'markup' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'why' implicitly has an 'any' type.
+TS7034: Variable 'findings' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'found' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'found' implicitly has type 'any[]' in some locations where its type cannot be determined.

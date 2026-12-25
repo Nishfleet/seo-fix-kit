@@ -1,0 +1,2 @@
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ serp: readonly string[]; }>'.

@@ -1,0 +1,5 @@
+TS18047: 'report' is possibly 'null'.
+TS2322: Type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to type '{} | undefined'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'rawUrl' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.

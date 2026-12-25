@@ -1,0 +1,4 @@
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'width' implicitly has an 'any' type.

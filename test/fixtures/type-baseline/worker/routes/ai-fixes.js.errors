@@ -1,0 +1,102 @@
+TS18047: 'report' is possibly 'null'.
+TS18047: 'report' is possibly 'null'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS2339: Property 'accessMode' does not exist on type 'object'.
+TS2339: Property 'accessMode' does not exist on type 'object'.
+TS2339: Property 'accessMode' does not exist on type 'object'.
+TS2339: Property 'data' does not exist on type '{ data: { ids: string[]; status: "approved" | "draft" | "rejected"; value?: string | undefined; }; } | { error: 
+TS2339: Property 'data' does not exist on type '{ data: { kinds?: ("alt" | "meta")[] | undefined; pageUrls?: string[] | undefined; source?: "golden" | undefined
+TS2339: Property 'data' does not exist on type '{ data: { kinds?: ("alt" | "meta")[] | undefined; pageUrls?: string[] | undefined; source?: "golden" | undefined
+TS2339: Property 'data' does not exist on type '{ data: { kinds?: ("alt" | "meta")[] | undefined; pageUrls?: string[] | undefined; source?: "golden" | undefined
+TS2339: Property 'data' does not exist on type '{ data: { pageUrl: string; sourceUrl: string; }; } | { error: { error: string; field?: string | undefined; }; }'
+TS2339: Property 'data' does not exist on type '{ data: { pageUrl: string; sourceUrl: string; }; } | { error: { error: string; field?: string | undefined; }; }'
+TS2339: Property 'data' does not exist on type '{ data: { pageUrl: string; sourceUrl: string; }; } | { error: { error: string; field?: string | undefined; }; }'
+TS2339: Property 'data' does not exist on type '{ data: { pageUrl: string; sourceUrl: string; }; } | { error: { error: string; field?: string | undefined; }; }'
+TS2339: Property 'data' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { err
+TS2339: Property 'data' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { err
+TS2339: Property 'error' does not exist on type '{ data: { ids: string[]; status: "approved" | "draft" | "rejected"; value?: string | undefined; }; } | { error:
+TS2339: Property 'error' does not exist on type '{ data: { ids: string[]; status: "approved" | "draft" | "rejected"; value?: string | undefined; }; } | { error:
+TS2339: Property 'error' does not exist on type '{ data: { kinds?: ("alt" | "meta")[] | undefined; pageUrls?: string[] | undefined; source?: "golden" | undefine
+TS2339: Property 'error' does not exist on type '{ data: { kinds?: ("alt" | "meta")[] | undefined; pageUrls?: string[] | undefined; source?: "golden" | undefine
+TS2339: Property 'error' does not exist on type '{ data: { pageUrl: string; sourceUrl: string; }; } | { error: { error: string; field?: string | undefined; }; }
+TS2339: Property 'error' does not exist on type '{ data: { pageUrl: string; sourceUrl: string; }; } | { error: { error: string; field?: string | undefined; }; }
+TS2339: Property 'error' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { er
+TS2339: Property 'error' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { er
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'pages' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'pages' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'row' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; ro
+TS2339: Property 'row' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; ro
+TS2339: Property 'row' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; ro
+TS2339: Property 'row' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; ro
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.

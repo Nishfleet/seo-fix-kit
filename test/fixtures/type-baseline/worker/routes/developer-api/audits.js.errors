@@ -1,0 +1,79 @@
+TS18047: 'resolved.report' is possibly 'null'.
+TS18047: 'resolved.report' is possibly 'null'.
+TS18048: 'query.offset' is possibly 'undefined'.
+TS18048: 'query.offset' is possibly 'undefined'.
+TS18048: 'query.severities' is possibly 'undefined'.
+TS18048: 'query.severities' is possibly 'undefined'.
+TS18049: 'base.report' is possibly 'null' or 'undefined'.
+TS18049: 'base.report' is possibly 'null' or 'undefined'.
+TS18049: 'base.report' is possibly 'null' or 'undefined'.
+TS18049: 'base.report' is possibly 'null' or 'undefined'.
+TS18049: 'base.report' is possibly 'null' or 'undefined'.
+TS18049: 'base.report' is possibly 'null' or 'undefined'.
+TS18049: 'newer' is possibly 'null' or 'undefined'.
+TS18049: 'newer' is possibly 'null' or 'undefined'.
+TS18049: 'older' is possibly 'null' or 'undefined'.
+TS18049: 'older' is possibly 'null' or 'undefined'.
+TS18049: 'other.report' is possibly 'null' or 'undefined'.
+TS18049: 'other.report' is possibly 'null' or 'undefined'.
+TS18049: 'other.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'data' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { err
+TS2339: Property 'data' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { err
+TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; render
+TS2339: Property 'error' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { er
+TS2339: Property 'error' does not exist on type '{ data: { question: string; history?: { question: string; answer: string; }[] | undefined; }; } | { error: { er
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; rende
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; rende
+TS2339: Property 'findings' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null | undefined' is not assignable to param
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null | undefined' is not assignable to param
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null | undefined' is not assignable to param
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null | undefined' is not assignable to param
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
+TS2345: Argument of type '{ include: string[]; exclude: string[]; stripParams: any; paramNames: string[]; userAgent: any; urlList: string[]; followLinks: boolea
+TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'min' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'option' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

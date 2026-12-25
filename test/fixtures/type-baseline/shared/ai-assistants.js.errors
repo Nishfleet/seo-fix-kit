@@ -1,0 +1,2 @@
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2339: Property 'toLowerCase' does not exist on type 'string | RegExp'.

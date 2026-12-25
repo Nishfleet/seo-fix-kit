@@ -57,6 +57,29 @@ test("a plain page with ordinary schema has no vertical facts and no findings", 
   assert.equal(buildVerticalAudit({ url: ORIGIN, pages: [plain], findings: [] }).status, "not_applicable");
 });
 
+test("A logo, product or author image probe never counts as an image rights or AI image finding", () => {
+  const plain = page("/", {
+    schema: [{ "@type": "Organization", name: "Site", url: ORIGIN, logo: `${ORIGIN}/logo.png` }]
+  });
+  const meta = readImageMetadata(
+    new TextEncoder().encode(
+      "<x:xmpmeta><dc:rights>(c) Site</dc:rights>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+    )
+  );
+  assert.ok(meta.rights && meta.ai, "the sample file carries rights and an AI source tag");
+  const imageProbes = ["logo", "product", "author"].map((kind) => ({
+    url: `${ORIGIN}/${kind}.png`,
+    kind,
+    ok: true,
+    meta
+  }));
+  assert.deepEqual(run([plain], { imageProbes }), []);
+  assert.equal(
+    buildVerticalAudit({ url: ORIGIN, pages: [plain], findings: [] }, { imageProbes }).status,
+    "not_applicable"
+  );
+});
+
 test("news pack: news sitemap rules, NewsArticle gaps, stale publishing, site name, feed and preferred source", () => {
   const xml = `<urlset xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
     <url><loc>${ORIGIN}/news/old</loc><news:news><news:publication><news:name>Daily</news:name><news:language>en</news:language></news:publication><news:publication_date>2026-10-01T09:00:00Z</news:publication_date><news:title>Old</news:title></news:news></url>

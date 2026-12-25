@@ -1,0 +1,49 @@
+TS2532: Object is possibly 'undefined'.
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'badge' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'point' implicitly has an 'any' type.
+TS7006: Parameter 'points' implicitly has an 'any[]' type.
+TS7006: Parameter 'points' implicitly has an 'any[]' type.
+TS7006: Parameter 'points' implicitly has an 'any[]' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'score' implicitly has an 'any' type.
+TS7006: Parameter 'score' implicitly has an 'any' type.
+TS7006: Parameter 'scores' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'id' implicitly has an 'any' type.
+TS7031: Binding element 'points' implicitly has an 'any' type.

@@ -1,0 +1,278 @@
+TS18047: 'a' is possibly 'null'.
+TS18047: 'a' is possibly 'null'.
+TS18047: 'a' is possibly 'null'.
+TS18047: 'b' is possibly 'null'.
+TS18047: 'b' is possibly 'null'.
+TS18047: 'b' is possibly 'null'.
+TS2339: Property 'aspects' does not exist on type 'never'.
+TS2339: Property 'brands' does not exist on type 'never'.
+TS2339: Property 'category' does not exist on type 'never'.
+TS2339: Property 'category' does not exist on type 'never'.
+TS2339: Property 'lostPage' does not exist on type '{ source: any; prompt: any; replacedBy: any[]; }'.
+TS2339: Property 'methodChange' does not exist on type '{ source: any; prompt: any; replacedBy: any[]; }'.
+TS2339: Property 'objections' does not exist on type 'never'.
+TS2339: Property 'objections' does not exist on type 'never'.
+TS2339: Property 'replacedPages' does not exist on type '{ source: any; prompt: any; replacedBy: any[]; }'.
+TS2339: Property 'rows' does not exist on type 'never'.
+TS2339: Property 'sentiment' does not exist on type 'never'.
+TS2339: Property 'withinNoise' does not exist on type '{ source: any; prompt: any; replacedBy: any[]; }'.
+TS2339: Property 'withinNoise' does not exist on type '{ source: any; prompt: any; replacedBy: any[]; }'.
+TS2339: Property 'withinNoise' does not exist on type '{ source: any; prompt: any; replacedBy: any[]; }'.
+TS2339: Property 'withinNoise' does not exist on type '{ source: any; prompt: any; replacedBy: any[]; }'.
+TS2339: Property 'wrongFacts' does not exist on type 'never'.
+TS7005: Variable 'amounts' implicitly has an 'any[]' type.
+TS7005: Variable 'out' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'answer' implicitly has an 'any' type.
+TS7006: Parameter 'answers' implicitly has an 'any' type.
+TS7006: Parameter 'asksBefore' implicitly has an 'any' type.
+TS7006: Parameter 'asksNow' implicitly has an 'any' type.
+TS7006: Parameter 'aspect' implicitly has an 'any' type.
+TS7006: Parameter 'autoFacts' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'brandName' implicitly has an 'any' type.
+TS7006: Parameter 'brandNames' implicitly has an 'any' type.
+TS7006: Parameter 'bucket' implicitly has an 'any' type.
+TS7006: Parameter 'citation' implicitly has an 'any' type.
+TS7006: Parameter 'citation' implicitly has an 'any' type.
+TS7006: Parameter 'citations' implicitly has an 'any' type.
+TS7006: Parameter 'citedBefore' implicitly has an 'any' type.
+TS7006: Parameter 'competitors' implicitly has an 'any[]' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'current' implicitly has an 'any' type.
+TS7006: Parameter 'current' implicitly has an 'any' type.
+TS7006: Parameter 'current' implicitly has an 'any' type.
+TS7006: Parameter 'current' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'drop' implicitly has an 'any' type.
+TS7006: Parameter 'engine' implicitly has an 'any' type.
+TS7006: Parameter 'engineKeys' implicitly has an 'any' type.
+TS7006: Parameter 'engines' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'example' implicitly has an 'any' type.
+TS7006: Parameter 'faq' implicitly has an 'any[]' type.
+TS7006: Parameter 'heading' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'hostOf' implicitly has an 'any' type.
+TS7006: Parameter 'hostOf' implicitly has an 'any' type.
+TS7006: Parameter 'hostOf' implicitly has an 'any' type.
+TS7006: Parameter 'hostOf' implicitly has an 'any' type.
+TS7006: Parameter 'hostOf' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'isOwn' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'length' implicitly has an 'any' type.
+TS7006: Parameter 'limit' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'lostCitations' implicitly has an 'any[]' type.
+TS7006: Parameter 'map' implicitly has an 'any' type.
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'names' implicitly has an 'any' type.
+TS7006: Parameter 'names' implicitly has an 'any' type.
+TS7006: Parameter 'names' implicitly has an 'any' type.
+TS7006: Parameter 'names' implicitly has an 'any' type.
+TS7006: Parameter 'names' implicitly has an 'any' type.
+TS7006: Parameter 'objection' implicitly has an 'any' type.
+TS7006: Parameter 'own' implicitly has an 'any' type.
+TS7006: Parameter 'ownerFacts' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'past' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'personas' implicitly has an 'any[]' type.
+TS7006: Parameter 'places' implicitly has an 'any[]' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'point' implicitly has an 'any' type.
+TS7006: Parameter 'point' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any' type.
+TS7006: Parameter 'prompt' implicitly has an 'any' type.
+TS7006: Parameter 'prompt' implicitly has an 'any' type.
+TS7006: Parameter 'prompt' implicitly has an 'any' type.
+TS7006: Parameter 'prompts' implicitly has an 'any' type.
+TS7006: Parameter 'prompts' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'rate' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'requested' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'run' implicitly has an 'any' type.
+TS7006: Parameter 'runsNewestFirst' implicitly has an 'any' type.
+TS7006: Parameter 'runsNewestFirst' implicitly has an 'any' type.
+TS7006: Parameter 'sample' implicitly has an 'any' type.
+TS7006: Parameter 'sample' implicitly has an 'any' type.
+TS7006: Parameter 'sample' implicitly has an 'any' type.
+TS7006: Parameter 'sample' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'shift' implicitly has an 'any' type.
+TS7006: Parameter 'snapshots' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'summary' implicitly has an 'any' type.
+TS7006: Parameter 'summary' implicitly has an 'any' type.
+TS7006: Parameter 'summary' implicitly has an 'any' type.
+TS7006: Parameter 'summary' implicitly has an 'any' type.
+TS7006: Parameter 'summary' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'tracked' implicitly has an 'any[]' type.
+TS7006: Parameter 'unitCosts' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'variant' implicitly has an 'any' type.
+TS7006: Parameter 'verdicts' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.
+TS7006: Parameter 'word' implicitly has an 'any' type.
+TS7006: Parameter 'words' implicitly has an 'any' type.
+TS7031: Binding element 'answer' implicitly has an 'any' type.
+TS7031: Binding element 'aspect' implicitly has an 'any' type.
+TS7031: Binding element 'brand' implicitly has an 'any' type.
+TS7031: Binding element 'brand' implicitly has an 'any' type.
+TS7031: Binding element 'brand' implicitly has an 'any' type.
+TS7031: Binding element 'brandNames' implicitly has an 'any[]' type.
+TS7031: Binding element 'brandNames' implicitly has an 'any[]' type.
+TS7031: Binding element 'cell' implicitly has an 'any' type.
+TS7031: Binding element 'competitorHosts' implicitly has an 'any[]' type.
+TS7031: Binding element 'currentPrices' implicitly has an 'any[]' type.
+TS7031: Binding element 'engine' implicitly has an 'any' type.
+TS7031: Binding element 'engines' implicitly has an 'any' type.
+TS7031: Binding element 'engines' implicitly has an 'any' type.
+TS7031: Binding element 'facts' implicitly has an 'any' type.
+TS7031: Binding element 'facts' implicitly has an 'any' type.
+TS7031: Binding element 'facts' implicitly has an 'any' type.
+TS7031: Binding element 'fanOut' implicitly has an 'any[]' type.
+TS7031: Binding element 'forumThreads' implicitly has an 'any[]' type.
+TS7031: Binding element 'hostOf' implicitly has an 'any' type.
+TS7031: Binding element 'hostOf' implicitly has an 'any' type.
+TS7031: Binding element 'lost' implicitly has an 'any' type.
+TS7031: Binding element 'matches' implicitly has an 'any' type.
+TS7031: Binding element 'matches' implicitly has an 'any' type.
+TS7031: Binding element 'matches' implicitly has an 'any' type.
+TS7031: Binding element 'matches' implicitly has an 'any' type.
+TS7031: Binding element 'objections' implicitly has an 'any[]' type.
+TS7031: Binding element 'ownHost' implicitly has an 'any' type.
+TS7031: Binding element 'ownHost' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7031: Binding element 'peopleAlsoAsk' implicitly has an 'any[]' type.
+TS7031: Binding element 'prompts' implicitly has an 'any' type.
+TS7031: Binding element 'prompts' implicitly has an 'any' type.
+TS7031: Binding element 'rivals' implicitly has an 'any[]' type.
+TS7031: Binding element 'rivals' implicitly has an 'any[]' type.
+TS7031: Binding element 'rivals' implicitly has an 'any[]' type.
+TS7031: Binding element 'rivals' implicitly has an 'any[]' type.
+TS7031: Binding element 'row' implicitly has an 'any' type.
+TS7031: Binding element 'row' implicitly has an 'any' type.
+TS7031: Binding element 'searchQueries' implicitly has an 'any[]' type.
+TS7031: Binding element 'thread' implicitly has an 'any' type.
+TS7031: Binding element 'tracked' implicitly has an 'any[]' type.
+TS7031: Binding element 'tracked' implicitly has an 'any[]' type.
+TS7031: Binding element 'tracked' implicitly has an 'any[]' type.
+TS7031: Binding element 'was' implicitly has an 'any' type.
+TS7031: Binding element 'was' implicitly has an 'any' type.
+TS7034: Variable 'amounts' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'out' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ price: "Price"; quality: "Quality"; featur
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ price: "a small budget"; quality: "the bes
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ price: "a small budget"; quality: "the bes
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ proof_monitoring: 2; agency_workspace: 3; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ proof_monitoring: 3; agency_workspace: 5; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ other: "Other pages"; }>'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ price: "Price"; quality: "Quality"; fea
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

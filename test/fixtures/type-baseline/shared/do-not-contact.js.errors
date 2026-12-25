@@ -1,0 +1,13 @@
+TS7006: Parameter 'entries' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'messages' implicitly has an 'any' type.
+TS7006: Parameter 'ownAddress' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

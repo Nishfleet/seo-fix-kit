@@ -1,0 +1,36 @@
+TS2339: Property 'keywords' does not exist on type '{}'.
+TS2339: Property 'keywords' does not exist on type '{}'.
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'years' does not exist on type '{}'.
+TS2339: Property 'years' does not exist on type '{}'.
+TS7006: Parameter 'byProvider' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keywords' implicitly has an 'any' type.
+TS7006: Parameter 'keywords' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'rawUrl' implicitly has an 'any' type.
+TS7006: Parameter 'rawUrl' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'trends' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ google_ads: number; dataforseo: number; bing: numbe
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ google_ads: number; dataforseo: number; bing: numbe
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.

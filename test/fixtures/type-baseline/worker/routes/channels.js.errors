@@ -1,0 +1,58 @@
+TS18048: 'query' is possibly 'undefined'.
+TS2339: Property 'accessTokenFor' does not exist on type '{}'.
+TS2339: Property 'code' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'shopId' does not exist on type '{ accessToken: string; refreshToken: string; expiresAt: number; }'.
+TS2339: Property 'shopId' does not exist on type '{ accessToken: string; refreshToken: string; expiresAt: number; }'.
+TS7006: Parameter '_params' implicitly has an 'any' type.
+TS7006: Parameter '_params' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'outcome' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ US: { id: string; region: string; sellerCentral: st
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ US: { id: string; region: string; sellerCentral: st
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ pinterest: { label: string; env: string[]; clientId
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ pinterest: { label: string; env: string[]; clientId
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ pinterest: { label: string; env: string[]; clien
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ pinterest: { label: string; env: string[]; clien
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ pinterest: { label: string; env: string[]; clien

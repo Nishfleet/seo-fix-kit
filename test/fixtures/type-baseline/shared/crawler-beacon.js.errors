@@ -1,0 +1,14 @@
+TS2339: Property 'hits' does not exist on type '{}'.
+TS2339: Property 'hits' does not exist on type '{}'.
+TS2488: Type 'never' must have a '[Symbol.iterator]()' method that returns an iterator.
+TS7006: Parameter 'back' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'statusExpr' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7031: Binding element 'ingestUrl' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7031: Binding element 'token' implicitly has an 'any' type.

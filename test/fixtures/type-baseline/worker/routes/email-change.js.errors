@@ -1,0 +1,19 @@
+TS2339: Property 'data' does not exist on type '{ data: { newEmail: string; code?: string | undefined; }; } | { error: { error: string; field?: string | undefin
+TS2339: Property 'data' does not exist on type '{ data: { newEmail: string; code?: string | undefined; }; } | { error: { error: string; field?: string | undefin
+TS2339: Property 'data' does not exist on type '{ data: { newEmail: string; code?: string | undefined; }; } | { error: { error: string; field?: string | undefin
+TS2339: Property 'data' does not exist on type '{ data: { newEmail: string; code?: string | undefined; }; } | { error: { error: string; field?: string | undefin
+TS2339: Property 'error' does not exist on type '{ data: { newEmail: string; code?: string | undefined; }; } | { error: { error: string; field?: string | undefi
+TS2339: Property 'error' does not exist on type '{ data: { newEmail: string; code?: string | undefined; }; } | { error: { error: string; field?: string | undefi
+TS2339: Property 'newEmail' does not exist on type '{ ok: boolean; error: string; } | { tables: number; resealed: number; resealFailed: number; error?: undefine
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.

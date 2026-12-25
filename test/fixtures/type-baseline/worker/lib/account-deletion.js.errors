@@ -1,0 +1,51 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS7006: Parameter 'batchResults' implicitly has an 'any' type.
+TS7006: Parameter 'blocker' implicitly has an 'any' type.
+TS7006: Parameter 'blockers' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'expression' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'live' implicitly has an 'any' type.
+TS7006: Parameter 'loginBucketHash' implicitly has an 'any' type.
+TS7006: Parameter 'needle' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'pseudonym' implicitly has an 'any' type.
+TS7006: Parameter 'rawEmail' implicitly has an 'any' type.
+TS7006: Parameter 'reportRows' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'shareRows' implicitly has an 'any' type.
+TS7006: Parameter 'sql' implicitly has an 'any' type.
+TS7006: Parameter 'statement' implicitly has an 'any' type.
+TS7006: Parameter 'subscriptionId' implicitly has an 'any' type.
+TS7006: Parameter 'total' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7019: Rest parameter 'values' implicitly has an 'any[]' type.
+TS7031: Binding element 'actor' implicitly has an 'any' type.
+TS7031: Binding element 'deletionId' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'paymentRecordsKept' implicitly has an 'any' type.
+TS7031: Binding element 'storedFilesFailed' implicitly has an 'any' type.
+TS7031: Binding element 'summary' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ invalid_email: string; no_account: string; open_fix

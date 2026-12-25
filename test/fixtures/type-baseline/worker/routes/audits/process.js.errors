@@ -1,0 +1,35 @@
+TS2339: Property 'appOrigin' does not exist on type '{}'.
+TS2339: Property 'appOrigin' does not exist on type '{}'.
+TS2339: Property 'appOrigin' does not exist on type '{}'.
+TS2339: Property 'appOrigin' does not exist on type '{}'.
+TS2339: Property 'appOrigin' does not exist on type '{}'.
+TS2339: Property 'busySince' does not exist on type '{}'.
+TS2339: Property 'busySince' does not exist on type '{}'.
+TS2339: Property 'busySince' does not exist on type '{}'.
+TS2339: Property 'busySince' does not exist on type '{}'.
+TS2339: Property 'busySince' does not exist on type '{}'.
+TS2339: Property 'chunkMs' does not exist on type '{}'.
+TS2339: Property 'code' does not exist on type '{}'.
+TS2339: Property 'code' does not exist on type '{}'.
+TS2339: Property 'enqueuedAt' does not exist on type '{}'.
+TS2339: Property 'enqueuedAt' does not exist on type '{}'.
+TS2339: Property 'privateAddressResolver' does not exist on type '{}'.
+TS2339: Property 'queueDown' does not exist on type 'never'.
+TS2339: Property 'queueDown' does not exist on type 'never'.
+TS2339: Property 'runAudit' does not exist on type '{}'.
+TS2339: Property 'sleep' does not exist on type '{ tick?: null | undefined; }'.
+TS2554: Expected 3-4 arguments, but got 2.
+TS7006: Parameter 'appOrigin' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'jobId' implicitly has an 'any' type.
+TS7006: Parameter 'jobId' implicitly has an 'any' type.
+TS7006: Parameter 'jobId' implicitly has an 'any' type.
+TS7006: Parameter 'jobId' implicitly has an 'any' type.
+TS7006: Parameter 'jobId' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.

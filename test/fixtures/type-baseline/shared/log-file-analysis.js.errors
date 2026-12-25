@@ -1,0 +1,62 @@
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2322: Type 'string[] | null' is not assignable to type 'null | undefined'.
+TS2322: Type '{ path: any; hits: any; lastSeen: any; }[]' is not assignable to type 'never[]'.
+TS2339: Property 'length' does not exist on type 'never'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'pageSummaries' does not exist on type '{}'.
+TS2339: Property 'pageSummaries' does not exist on type '{}'.
+TS2339: Property 'prefixes' does not exist on type '{}'.
+TS2339: Property 'prefixes' does not exist on type '{}'.
+TS2339: Property 'signatureAgent' does not exist on type '{ ip: any; time: string; method: any; path: string; status: number; userAgent: string; referer: string
+TS2339: Property 'signatureAgent' does not exist on type '{ ip: any; time: string; method: any; path: string; status: number; userAgent: string; referer: string
+TS2339: Property 'signatureAgent' does not exist on type '{ ip: any; time: string; method: any; path: string; status: number; userAgent: string; referer: string
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7006: Parameter 'aiReferrals' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'fields' implicitly has an 'any' type.
+TS7006: Parameter 'ip' implicitly has an 'any' type.
+TS7006: Parameter 'ip' implicitly has an 'any' type.
+TS7006: Parameter 'ip' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'map' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'object' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'prefix' implicitly has an 'any' type.
+TS7006: Parameter 'ranges' implicitly has an 'any[]' type.
+TS7006: Parameter 'referrers' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.
+TS7031: Binding element 'agentBrowsers' implicitly has an 'any[]' type.
+TS7031: Binding element 'bots' implicitly has an 'any' type.
+TS7031: Binding element 'errorPaths' implicitly has an 'any' type.
+TS7031: Binding element 'google' implicitly has an 'any' type.
+TS7031: Binding element 'nextParamHits' implicitly has an 'any' type.
+TS7031: Binding element 'notCrawled' implicitly has an 'any' type.
+TS7031: Binding element 'orphans' implicitly has an 'any[]' type.
+TS7031: Binding element 'paramHits' implicitly has an 'any' type.
+TS7031: Binding element 'path' implicitly has an 'any' type.
+TS7031: Binding element 'path' implicitly has an 'any' type.
+TS7031: Binding element 'redirectPaths' implicitly has an 'any' type.
+TS7031: Binding element 'value' implicitly has an 'any' type.
+TS7031: Binding element 'value' implicitly has an 'any' type.
+TS7031: Binding element 'windowDays' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ Jan: number; Feb: number; Mar: number; Apr: numb
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ search: number; training: number; "ai-search": n
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

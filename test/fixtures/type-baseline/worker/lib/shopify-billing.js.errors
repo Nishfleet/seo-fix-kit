@@ -1,0 +1,24 @@
+TS2339: Property 'intervals' does not exist on type 'never'.
+TS2339: Property 'intervals' does not exist on type 'never'.
+TS2339: Property 'percentage' does not exist on type 'never'.
+TS2339: Property 'percentage' does not exist on type 'never'.
+TS7006: Parameter 'candidate' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'price' implicitly has an 'any' type.
+TS7006: Parameter 'shop' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7031: Binding element 'price' implicitly has an 'any' type.
+TS7031: Binding element 'price' implicitly has an 'any' type.
+TS7031: Binding element 'returnUrl' implicitly has an 'any' type.
+TS7031: Binding element 'returnUrl' implicitly has an 'any' type.

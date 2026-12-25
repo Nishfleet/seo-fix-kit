@@ -1,0 +1,50 @@
+TS2339: Property 'amount' does not exist on type '{}'.
+TS2339: Property 'amount' does not exist on type '{}'.
+TS2339: Property 'amount' does not exist on type '{}'.
+TS2339: Property 'amount' does not exist on type '{}'.
+TS2339: Property 'amount' does not exist on type '{}'.
+TS2339: Property 'currency' does not exist on type '{}'.
+TS2339: Property 'currency' does not exist on type '{}'.
+TS2339: Property 'expected_amount' does not exist on type '{}'.
+TS2339: Property 'expected_currency' does not exist on type '{}'.
+TS2339: Property 'isPartialRefund' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'payment_amount' does not exist on type '{}'.
+TS2339: Property 'payment_currency' does not exist on type '{}'.
+TS2339: Property 'refundId' does not exist on type '{}'.
+TS2339: Property 'refundId' does not exist on type '{}'.
+TS2339: Property 'refund_amount' does not exist on type '{}'.
+TS2339: Property 'refund_id' does not exist on type '{}'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'subscriptionId' implicitly has an 'any' type.
+TS7006: Parameter 'webhookId' implicitly has an 'any' type.
+TS7006: Parameter 'webhookId' implicitly has an 'any' type.
+TS7006: Parameter 'webhookId' implicitly has an 'any' type.
+TS7031: Binding element 'fixRequestId' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'payment' implicitly has an 'any' type.
+TS7031: Binding element 'role' implicitly has an 'any' type.
+TS7031: Binding element 'webhookId' implicitly has an 'any' type.

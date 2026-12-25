@@ -1,0 +1,59 @@
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS2339: Property 'body' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; r
+TS2339: Property 'data' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'reportId' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'reportId' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS7006: Parameter 'data' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'schema' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7006: Parameter 'state' implicitly has an 'any' type.
+TS7006: Parameter 'state' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ eu: string; us: string; ca: string; ap: string; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ wordpress: boolean; shopify: boolean; webflow: bool
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ wordpress: string; shopify: string; webflow: string
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ wordpress: string; shopify: string; webflow: str

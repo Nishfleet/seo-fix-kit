@@ -1,0 +1,62 @@
+TS2345: Argument of type 'string' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type '{ reportId: string; } | null' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'init' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'secret' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'tokenInput' implicitly has an 'any' type.
+TS7031: Binding element 'accessMode' implicitly has an 'any' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'post' implicitly has an 'any' type.
+TS7031: Binding element 'state' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ github_gist: string; linkedin: string; google_doc: 

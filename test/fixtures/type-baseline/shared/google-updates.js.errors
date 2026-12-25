@@ -1,0 +1,67 @@
+TS18047: 'after' is possibly 'null'.
+TS18047: 'before' is possibly 'null'.
+TS2345: Argument of type '{ key: string; label: string; before: any; after: any; change: number | null; }' is not assignable to parameter of type 'never'.
+TS2345: Argument of type '{ key: string; label: string; before: number | null; after: number | null; change: number | null; }' is not assignable to parameter of
+TS2345: Argument of type '{ key: string; label: string; unit: string; changeUnit: string; before: number | null; after: number | null; change: number; }' is not
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'after' implicitly has an 'any' type.
+TS7006: Parameter 'announced' implicitly has an 'any' type.
+TS7006: Parameter 'before' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'days' implicitly has an 'any' type.
+TS7006: Parameter 'days' implicitly has an 'any' type.
+TS7006: Parameter 'end' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'focus' implicitly has an 'any' type.
+TS7006: Parameter 'fresh' implicitly has an 'any[]' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'fromDay' implicitly has an 'any' type.
+TS7006: Parameter 'fromDay' implicitly has an 'any' type.
+TS7006: Parameter 'grid' implicitly has an 'any' type.
+TS7006: Parameter 'incident' implicitly has an 'any' type.
+TS7006: Parameter 'incident' implicitly has an 'any' type.
+TS7006: Parameter 'incidents' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'namedMonth' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'start' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'texts' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'toDay' implicitly has an 'any' type.
+TS7006: Parameter 'toDay' implicitly has an 'any' type.
+TS7006: Parameter 'total' implicitly has an 'any' type.
+TS7006: Parameter 'updates' implicitly has an 'any' type.
+TS7006: Parameter 'updates' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'year' implicitly has an 'any' type.
+TS7031: Binding element 'begin' implicitly has an 'any' type.
+TS7031: Binding element 'namedMonth' implicitly has an 'any' type.
+TS7031: Binding element 'releases' implicitly has an 'any' type.
+TS7031: Binding element 'stated' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ core: string; spam: string; "link spam": string;

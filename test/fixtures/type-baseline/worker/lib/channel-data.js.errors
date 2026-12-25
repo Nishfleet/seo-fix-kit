@@ -1,0 +1,26 @@
+TS2345: Argument of type '(video: { id: any; title: string; embeddedOn: any; linksBack: boolean; searchTerms: never[]; }) => Promise<void>' is not assignable to
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'headers' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'listing' implicitly has an 'any' type.
+TS7006: Parameter 'offsetDays' implicitly has an 'any' type.
+TS7006: Parameter 'pin' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'session' implicitly has an 'any' type.
+TS7006: Parameter 'session' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'video' implicitly has an 'any' type.
+TS7031: Binding element 'term' implicitly has an 'any' type.
+TS7031: Binding element 'views' implicitly has an 'any' type.

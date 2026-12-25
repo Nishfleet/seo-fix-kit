@@ -1,0 +1,34 @@
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'content' implicitly has an 'any' type.
+TS7006: Parameter 'digits' implicitly has an 'any' type.
+TS7006: Parameter 'digits' implicitly has an 'any' type.
+TS7006: Parameter 'digits' implicitly has an 'any' type.
+TS7006: Parameter 'evidence' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'format' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'length' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'why' implicitly has an 'any' type.
+TS7031: Binding element 'documents' implicitly has an 'any[]' type.
+TS7031: Binding element 'links' implicitly has an 'any[]' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.

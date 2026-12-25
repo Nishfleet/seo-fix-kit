@@ -1,0 +1,29 @@
+TS2322: Type '(string | (({ base, fetcher, env }: { base: any; env?: {} | undefined; fetcher: any; }) => Promise<string>))[][]' is not assignable to type '[stri
+TS2339: Property 'CANARY_EMAIL' does not exist on type '{}'.
+TS2339: Property 'DODO_TEST_API_KEY' does not exist on type '{}'.
+TS2339: Property 'DODO_TEST_PRODUCT_ID' does not exist on type '{}'.
+TS2339: Property 'MCP_TOKEN' does not exist on type '{}'.
+TS2339: Property 'OPS_TOKEN' does not exist on type '{}'.
+TS7006: Parameter 'base' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'method' implicitly has an 'any' type.
+TS7006: Parameter 'object' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7031: Binding element 'base' implicitly has an 'any' type.
+TS7031: Binding element 'base' implicitly has an 'any' type.
+TS7031: Binding element 'base' implicitly has an 'any' type.
+TS7031: Binding element 'base' implicitly has an 'any' type.
+TS7031: Binding element 'base' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.

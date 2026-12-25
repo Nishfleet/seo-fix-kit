@@ -1,0 +1,29 @@
+TS2339: Property 'note' does not exist on type '{}'.
+TS2339: Property 'sent' does not exist on type '{}'.
+TS2339: Property 'started' does not exist on type '{}'.
+TS7006: Parameter 'errors' implicitly has an 'any' type.
+TS7006: Parameter 'focus' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'listed' implicitly has an 'any' type.
+TS7006: Parameter 'newLook' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'price' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7006: Parameter 'wordpressLive' implicitly has an 'any' type.
+TS7031: Binding element 'attrs' implicitly has an 'any' type.
+TS7031: Binding element 'id' implicitly has an 'any' type.
+TS7031: Binding element 'label' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

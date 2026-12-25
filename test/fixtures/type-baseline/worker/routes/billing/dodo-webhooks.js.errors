@@ -1,0 +1,56 @@
+TS2339: Property 'activeSubscriptionId' does not exist on type '{ entitlementId: any; fromStatus: any; toStatus: any; ignored: boolean; reason: string; }'.
+TS2339: Property 'activeSubscriptionId' does not exist on type '{ entitlementId: any; fromStatus: any; toStatus: any; ignored: boolean; reason: string; }'.
+TS2339: Property 'adminAlert' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'adminAlert' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'alertReason' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'alertReason' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'checkoutSessionState' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repa
+TS2339: Property 'checkoutSessionState' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repa
+TS2339: Property 'errorText' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'fixRequestId' does not exist on type '{ ok: boolean; status: string; } | { ok: boolean; ignored: boolean; status: string; reason: string; erro
+TS2339: Property 'fixRequestId' does not exist on type '{ ok: boolean; status: string; } | { ok: boolean; ignored: boolean; status: string; reason: string; erro
+TS2339: Property 'fixRequestId' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'offerKey' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairTargetStat
+TS2339: Property 'offerKey' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'paymentNotification' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'paymentNotification' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'paymentNotification' does not exist on type '{ ok: boolean; status: string; }'.
+TS2339: Property 'paymentRole' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairTargetS
+TS2339: Property 'reason' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairTargetState?
+TS2339: Property 'reason' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairTargetState?
+TS2339: Property 'reason' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairTargetState?
+TS2339: Property 'reason' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairTargetState?
+TS2339: Property 'reason' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairTargetState?
+TS2339: Property 'repairTargetState' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairT
+TS2339: Property 'repairTargetState' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairT
+TS2339: Property 'repairTargetState' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairT
+TS2339: Property 'repairTargetState' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repairT
+TS2339: Property 'repairTargetStatus' does not exist on type '{ ok: boolean; paymentRole: string; offerKey?: undefined; checkoutSessionState?: undefined; repair
+TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+TS2345: Argument of type '{ name: string; productKey: string; offerKey: string; description: string; productId: (env?: Partial<Env> | undefined) => string; annu
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'paymentId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'subscription' implicitly has an 'any' type.
+TS7006: Parameter 'subscriptionId' implicitly has an 'any' type.
+TS7006: Parameter 'webhookId' implicitly has an 'any' type.
+TS7031: Binding element 'eventType' implicitly has an 'any' type.
+TS7031: Binding element 'payloadHash' implicitly has an 'any' type.
+TS7031: Binding element 'payloadText' implicitly has an 'any' type.
+TS7031: Binding element 'payment' implicitly has an 'any' type.
+TS7031: Binding element 'webhookId' implicitly has an 'any' type.

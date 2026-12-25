@@ -1,0 +1,45 @@
+TS2339: Property 'id' does not exist on type 'never'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'offerKey' does not exist on type '{}'.
+TS2339: Property 'owner_email' does not exist on type 'never'.
+TS2339: Property 'target_host' does not exist on type 'never'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'event' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequestId' implicitly has an 'any' type.
+TS7006: Parameter 'payment' implicitly has an 'any' type.
+TS7006: Parameter 'recipientType' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7031: Binding element 'actorType' implicitly has an 'any' type.
+TS7031: Binding element 'buildEmail' implicitly has an 'any' type.
+TS7031: Binding element 'env' implicitly has an 'any' type.
+TS7031: Binding element 'event' implicitly has an 'any' type.
+TS7031: Binding element 'event' implicitly has an 'any' type.
+TS7031: Binding element 'event' implicitly has an 'any' type.
+TS7031: Binding element 'eventType' implicitly has an 'any' type.
+TS7031: Binding element 'fixRequest' implicitly has an 'any' type.
+TS7031: Binding element 'fixRequestId' implicitly has an 'any' type.
+TS7031: Binding element 'fixRequestId' implicitly has an 'any' type.
+TS7031: Binding element 'provider' implicitly has an 'any' type.
+TS7031: Binding element 'reason' implicitly has an 'any' type.
+TS7031: Binding element 'recipientEmail' implicitly has an 'any' type.
+TS7031: Binding element 'recipientEmail' implicitly has an 'any' type.
+TS7031: Binding element 'recipientType' implicitly has an 'any' type.
+TS7031: Binding element 'recipientType' implicitly has an 'any' type.
+TS7031: Binding element 'status' implicitly has an 'any' type.
+TS7031: Binding element 'tag' implicitly has an 'any' type.
+TS7031: Binding element 'webhookId' implicitly has an 'any' type.

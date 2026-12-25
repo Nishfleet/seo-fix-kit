@@ -1,0 +1,127 @@
+TS2322: Type '(url: any) => Promise<string>' is not assignable to type 'null | undefined'.
+TS2322: Type '{ autopilot: true; kept: number; rolledBack: number; leftChanged: number; leftoverId?: string | undefined; publishHeld?: string | undefined; }' is
+TS2339: Property 'changedSince' does not exist on type '{ applicationId: string; applied: any; kept: number; rolledBack: number; leftChanged: any; status: strin
+TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
+TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
+TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
+TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
+TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
+TS2339: Property 'error' does not exist on type '{ applicationId: string; applied: any; kept: number; rolledBack: number; leftChanged: any; status: string; } | 
+TS2339: Property 'error' does not exist on type '{ applicationId: string; applied: any; kept: number; rolledBack: number; leftChanged: any; status: string; } | 
+TS2339: Property 'error' does not exist on type '{ rows: { pageUrl: any; key: any; label: string; before: any; after: any; changed: boolean; issueIds: any; targ
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'noop' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: num
+TS2339: Property 'noop' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: num
+TS2339: Property 'noop' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: num
+TS2339: Property 'noop' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: num
+TS2339: Property 'ownerEmail' does not exist on type 'object | undefined'.
+TS2339: Property 'ownerEmail' does not exist on type 'object | undefined'.
+TS2339: Property 'publishHeld' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
+TS2339: Property 'rateLimited' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
+TS2339: Property 'rateLimited' does not exist on type '{ rows: { pageUrl: any; key: any; label: string; before: any; after: any; changed: boolean; issueIds: any
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'restoreErrors' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; st
+TS2339: Property 'rolledBack' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; statu
+TS2339: Property 'rolledBack' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; statu
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2345: Argument of type '"The CMS connection is gone or for another site. Reconnect it and turn Autopilot on again."' is not assignable to parameter of type 'n
+TS2345: Argument of type '"Your Pro or Agency plan ended, so Autopilot stopped."' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type '{ approvedBy: any; approvedAt: string; }' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type '{ dismissedBy: any; dismissedAt: string; }' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type '{ ok: boolean; results: { pageUrl: any; key: any; expected: any; live: any; ok: boolean; error: string; }[]; }' is not assignable to p
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'after' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'counts' implicitly has an 'any' type.
+TS7006: Parameter 'detail' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'note' implicitly has an 'any' type.
+TS7006: Parameter 'own' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'paused' implicitly has an 'any' type.
+TS7006: Parameter 'picks' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'run' implicitly has an 'any' type.
+TS7006: Parameter 'runId' implicitly has an 'any' type.
+TS7006: Parameter 'runId' implicitly has an 'any' type.
+TS7006: Parameter 'runId' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7006: Parameter 'siteHost' implicitly has an 'any' type.
+TS7006: Parameter 'skipped' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7031: Binding element 'adapter' implicitly has an 'any' type.
+TS7031: Binding element 'after' implicitly has an 'any' type.
+TS7031: Binding element 'after' implicitly has an 'any' type.
+TS7031: Binding element 'before' implicitly has an 'any' type.
+TS7031: Binding element 'before' implicitly has an 'any' type.
+TS7031: Binding element 'connection' implicitly has an 'any' type.
+TS7031: Binding element 'context' implicitly has an 'any' type.
+TS7031: Binding element 'issueIds' implicitly has an 'any' type.
+TS7031: Binding element 'issueIds' implicitly has an 'any' type.
+TS7031: Binding element 'issueIds' implicitly has an 'any' type.
+TS7031: Binding element 'key' implicitly has an 'any' type.
+TS7031: Binding element 'key' implicitly has an 'any' type.
+TS7031: Binding element 'key' implicitly has an 'any' type.
+TS7031: Binding element 'key' implicitly has an 'any' type.
+TS7031: Binding element 'mark' implicitly has an 'any' type.
+TS7031: Binding element 'pageUrl' implicitly has an 'any' type.
+TS7031: Binding element 'pageUrl' implicitly has an 'any' type.
+TS7031: Binding element 'pageUrl' implicitly has an 'any' type.
+TS7031: Binding element 'pageUrl' implicitly has an 'any' type.
+TS7031: Binding element 'picks' implicitly has an 'any' type.
+TS7031: Binding element 'retryLater' implicitly has an 'any' type.
+TS7031: Binding element 'skipped' implicitly has an 'any' type.
+TS7031: Binding element 'value' implicitly has an 'any' type.
+TS7031: Binding element 'value' implicitly has an 'any' type.

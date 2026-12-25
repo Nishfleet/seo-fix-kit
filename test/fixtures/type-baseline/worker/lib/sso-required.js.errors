@@ -1,0 +1,3 @@
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'email' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.

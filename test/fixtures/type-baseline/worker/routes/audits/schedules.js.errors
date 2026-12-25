@@ -1,0 +1,21 @@
+TS18048: 'emails.emails' is possibly 'undefined'.
+TS18048: 'emails.emails' is possibly 'undefined'.
+TS2339: Property 'data' does not exist on type '{ data: { clientEmails: unknown; clientName: string; clientSummaryMode?: string | null | undefined; clientSummar
+TS2339: Property 'data' does not exist on type '{ data: { clientEmails: unknown; clientName: string; clientSummaryMode?: string | null | undefined; clientSummar
+TS2339: Property 'data' does not exist on type '{ data: { clientEmails: unknown; clientName: string; clientSummaryMode?: string | null | undefined; clientSummar
+TS2339: Property 'data' does not exist on type '{ data: { clientEmails: unknown; clientName: string; clientSummaryMode?: string | null | undefined; clientSummar
+TS2339: Property 'data' does not exist on type '{ data: { clientEmails: unknown; clientName: string; clientSummaryMode?: string | null | undefined; clientSummar
+TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; targetUrl?: string | null | undefined; maxPages?: number | undefined;
+TS2339: Property 'error' does not exist on type '{ data: { clientEmails: unknown; clientName: string; clientSummaryMode?: string | null | undefined; clientSumma
+TS2339: Property 'error' does not exist on type '{ data: { clientEmails: unknown; clientName: string; clientSummaryMode?: string | null | undefined; clientSumma
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; targetUrl?: string | null | undefined; maxPages?: number | undefined
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; targetUrl?: string | null | undefined; maxPages?: number | undefined
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.

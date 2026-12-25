@@ -1,0 +1,153 @@
+TS18047: 'googleListings' is possibly 'null'.
+TS2339: Property 'assetHeaders' does not exist on type '{}'.
+TS2339: Property 'bodyText' does not exist on type '{}'.
+TS2339: Property 'category' does not exist on type '{}'.
+TS2339: Property 'category' does not exist on type '{}'.
+TS2339: Property 'crawlerAccess' does not exist on type '{}'.
+TS2339: Property 'includes' does not exist on type 'string[] | RegExp'.
+TS2339: Property 'length' does not exist on type 'string[] | RegExp'.
+TS2339: Property 'length' does not exist on type 'string[] | RegExp'.
+TS2339: Property 'merchant' does not exist on type 'never'.
+TS2339: Property 'merchant' does not exist on type 'never'.
+TS2339: Property 'merchant' does not exist on type 'never'.
+TS2339: Property 'merchant' does not exist on type 'never'.
+TS2339: Property 'name' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'price' does not exist on type '{}'.
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2345: Argument of type 'string' is not assignable to parameter of type 'never'.
+TS2769: No overload matches this call.
+TS7005: Variable 'ebooks' implicitly has an 'any[]' type.
+TS7005: Variable 'groups' implicitly has an 'any[]' type.
+TS7005: Variable 'products' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'book' implicitly has an 'any' type.
+TS7006: Parameter 'bot' implicitly has an 'any' type.
+TS7006: Parameter 'bot' implicitly has an 'any' type.
+TS7006: Parameter 'cell' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'evidence' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'googleListings' implicitly has an 'any' type.
+TS7006: Parameter 'googleListings' implicitly has an 'any' type.
+TS7006: Parameter 'group' implicitly has an 'any' type.
+TS7006: Parameter 'group' implicitly has an 'any' type.
+TS7006: Parameter 'group' implicitly has an 'any' type.
+TS7006: Parameter 'imageProbes' implicitly has an 'any[]' type.
+TS7006: Parameter 'inGroup' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'jsonTexts' implicitly has an 'any[]' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'merchantProducts' implicitly has an 'any[]' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'org' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'price' implicitly has an 'any' type.
+TS7006: Parameter 'price' implicitly has an 'any' type.
+TS7006: Parameter 'priceHistory' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'products' implicitly has an 'any' type.
+TS7006: Parameter 'products' implicitly has an 'any' type.
+TS7006: Parameter 'products' implicitly has an 'any[]' type.
+TS7006: Parameter 'products' implicitly has an 'any[]' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'why' implicitly has an 'any' type.
+TS7006: Parameter 'word' implicitly has an 'any' type.
+TS7006: Parameter 'word' implicitly has an 'any' type.
+TS7031: Binding element 'imageProbes' implicitly has an 'any[]' type.
+TS7031: Binding element 'links' implicitly has an 'any[]' type.
+TS7031: Binding element 'page' implicitly has an 'any' type.
+TS7031: Binding element 'page' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7031: Binding element 'priceHistory' implicitly has an 'any[]' type.
+TS7031: Binding element 'product' implicitly has an 'any' type.
+TS7031: Binding element 'product' implicitly has an 'any' type.
+TS7031: Binding element 'sale' implicitly has an 'any' type.
+TS7031: Binding element 'sale' implicitly has an 'any' type.
+TS7034: Variable 'ebooks' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'groups' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'products' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type '0' can't be used to index type 'string[] | RegExp'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ USD: string; GBP: string; CAD: string; AUD: string;
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ USD: "US\\$|USD|\\$"; CAD: "C\\$|CA\\$|

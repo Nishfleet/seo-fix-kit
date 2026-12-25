@@ -1,0 +1,15 @@
+TS2322: Type 'never[] | ({ id: string; kind: string; day: string; end: string; text: string; url: string; focus?: string | undefined; } | { id: string; kind: st
+TS2322: Type 'number' is not assignable to type '28'.
+TS2339: Property 'text' does not exist on type '{ id: string; kind: string; day: string; end: string; text: string; url: string; focus?: string | undefined; } |
+TS2339: Property 'url' does not exist on type '{ id: string; kind: string; day: string; end: string; text: string; url: string; focus?: string | undefined; } | 
+TS2339: Property 'url' does not exist on type '{ id: string; kind: string; day: string; end: string; text: string; url: string; focus?: string | undefined; } | 
+TS7006: Parameter 'api' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'days' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'windowDays' implicitly has an 'any' type.

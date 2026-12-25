@@ -1,0 +1,36 @@
+TS2339: Property 'body' does not exist on type '{ method?: string | undefined; raw?: boolean | undefined; }'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'privateAddressResolver' does not exist on type '{}'.
+TS2339: Property 'signal' does not exist on type '{}'.
+TS7006: Parameter 'branch' implicitly has an 'any' type.
+TS7006: Parameter 'client' implicitly has an 'any' type.
+TS7006: Parameter 'client' implicitly has an 'any' type.
+TS7006: Parameter 'client' implicitly has an 'any' type.
+TS7006: Parameter 'config' implicitly has an 'any' type.
+TS7006: Parameter 'config' implicitly has an 'any' type.
+TS7006: Parameter 'config' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'maxBytes' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'paths' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'repo' implicitly has an 'any' type.
+TS7006: Parameter 'repo' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.

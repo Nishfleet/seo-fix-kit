@@ -1,0 +1,10 @@
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'data' implicitly has an 'any' type.
+TS7006: Parameter 'maxBytes' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'ref' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'xml' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ amp: string; lt: string; gt: string; quot: string; 
