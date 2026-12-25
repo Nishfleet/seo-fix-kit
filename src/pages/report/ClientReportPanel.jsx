@@ -22,7 +22,6 @@ import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { colorContrast } from "../../../shared/email-layout.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
-import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 
 const NO_ITEMS = [];
 const DEFAULT_LOGO = "/brand/mark.svg";
