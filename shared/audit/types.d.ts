@@ -258,6 +258,25 @@ export interface RenderedPageFacts extends PageView {
   viewportHeight?: number;
   tls?: TlsDetails | null;
   libraries?: { name: string; version: string }[];
+  ads?: AdFacts;
+}
+
+/** @description The ad tags, consent signals and calls to action the rendered-page collector finds on a page. */
+export interface AdFacts {
+  googleAdsIds?: string[];
+  conversionEvents?: number;
+  consentDefault?: boolean;
+  consentV2?: boolean;
+  inlinePixels?: string[];
+  consentCommands?: number;
+  consentState?: boolean;
+  globals?: string[];
+  forms?: number;
+  phoneLinks?: number;
+  emailLinks?: number;
+  ctaCount?: number;
+  ctaSample?: string[];
+  adRequests?: string[];
 }
 
 /** @description The certificate end, in seconds since 1970, the TLS version and the issuer of the connection the rendered page loaded over. */

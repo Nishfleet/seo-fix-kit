@@ -104,6 +104,7 @@
     "shared/media-app-rules.js",
     "shared/offers.js",
     "shared/openai-ads-audit.js",
+    "shared/paid-ads.js",
     "shared/parity-rules.js",
     "shared/personal-data.js",
     "shared/pinterest.js",
