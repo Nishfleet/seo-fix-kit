@@ -93,6 +93,7 @@
     "shared/inline-markup.js",
     "shared/iso-codes.js",
     "shared/link-graph.js",
+    "shared/local-depth.js",
     "shared/local-rank-grid.js",
     "shared/local-seo-audit.js",
     "shared/offers.js",

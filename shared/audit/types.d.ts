@@ -593,16 +593,24 @@ export interface GoogleLocation {
     regionCode?: string;
   };
   metadata?: { mapsUri?: string };
-  regularHours?: { periods?: unknown[] };
+  regularHours?: { periods?: HoursPeriod[] };
   specialHours?: { specialHourPeriods?: ({ startDate?: { year?: number; month?: number; day?: number } } | null)[] };
   profile?: { description?: string };
   categories?: { primaryCategory?: { displayName?: string }; additionalCategories?: unknown[] };
   reviews?: GoogleReviews | null;
 }
 
+/** @description One opening period of a Google Business Profile location's regular hours. */
+export interface HoursPeriod {
+  openDay?: string;
+  openTime?: { hours?: number; minutes?: number };
+  closeDay?: string;
+  closeTime?: { hours?: number; minutes?: number };
+}
+
 /** @description The latest reviews of a Google Business Profile location. */
 export interface GoogleReviews {
-  reviews?: { replied?: boolean; createTime?: string; starRating?: string }[];
+  reviews?: { id?: string; replied?: boolean; createTime?: string; starRating?: string }[];
   totalReviewCount?: number;
   averageRating?: number;
 }
