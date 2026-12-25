@@ -1,4 +1,5 @@
 import { expect, signIn as signInWith, test, uniqueEmail } from "./fixtures.mjs";
+import { settle } from "./layout-shift.mjs";
 import { busyReport, reportMenu } from "./support/report-session.mjs";
 
 /** @param {import("@playwright/test").Page} page */
@@ -7,7 +8,7 @@ const notices = (page) => page.getByRole("region", { name: "Notifications" });
 const board = (page) => page.locator(".team-repair-panel");
 /** @param {import("@playwright/test").Locator} locator */
 const topOf = async (locator) => {
-  await locator.page().evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await settle(locator.page());
   return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
 };
 
