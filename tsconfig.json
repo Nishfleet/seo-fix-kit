@@ -94,6 +94,7 @@
     "shared/image-size.js",
     "shared/inline-markup.js",
     "shared/iso-codes.js",
+    "shared/js-secrets.js",
     "shared/link-graph.js",
     "shared/local-depth.js",
     "shared/local-rank-grid.js",
