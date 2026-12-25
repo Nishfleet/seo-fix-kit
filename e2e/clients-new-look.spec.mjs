@@ -1,3 +1,4 @@
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look a client row stays marked while its panel is open, with a 12-week line", async ({
@@ -54,8 +55,10 @@ test("in the new look a client row stays marked while its panel is open, with a 
   await expect(sorted.getByRole("row").nth(1)).toContainText("steady.example");
   await expect(sorted.getByRole("columnheader", { name: /Score/ })).toHaveAttribute("aria-sort", "descending");
 
-  await page.goto("/beta/agency?look=old");
-  await expect(page.getByRole("list", { name: "Clients, needing attention first" })).toBeVisible();
+  if (!NEW_LOOK_ON) {
+    await page.goto("/beta/agency?look=old");
+    await expect(page.getByRole("list", { name: "Clients, needing attention first" })).toBeVisible();
+  }
 });
 
 test("in the new look Prospects keeps one main button and checks a list from a side panel", async ({

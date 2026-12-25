@@ -96,17 +96,19 @@ export const postAuditSchedule = async (url) =>
   );
 export const pauseAuditSchedule = async (scheduleId) =>
   send("DELETE", `/api/audit/schedules/${enc(scheduleId)}`, undefined, "Weekly checks didn’t pause. Try again.");
-export const postDeveloperToken = async (expiresInDays = null, readOnly = false, cmsWrite = false) =>
-  send(
+export const postDeveloperToken = async (expiresInDays = null, readOnly = false, cmsWrite = false, name = "") => {
+  const label = String(name || "").trim();
+  return send(
     "POST",
     "/api/developer/tokens",
     readOnly
-      ? { label: "Read-only key", expires_in_days: expiresInDays, access: "read_only" }
+      ? { label: label || "Read-only key", expires_in_days: expiresInDays, access: "read_only" }
       : cmsWrite
-        ? { label: "Site-changing key", expires_in_days: expiresInDays, cms_write: true }
-        : { label: "Default API key", expires_in_days: expiresInDays },
+        ? { label: label || "Site-changing key", expires_in_days: expiresInDays, cms_write: true }
+        : { label: label || "Default API key", expires_in_days: expiresInDays },
     "The API key wasn’t created. Try again."
   );
+};
 export const patchDeveloperTokenCap = async (tokenId, monthlyLimit) =>
   send(
     "PATCH",
@@ -456,6 +458,13 @@ export const postAdminModelCompare = async (body) =>
     method: "POST",
     body,
     fallbackError: "The model comparison didn’t run. Try again."
+  });
+
+export const postAdminDataFeatureCheck = async () =>
+  apiFetch("/admin/data-feature-check", {
+    method: "POST",
+    body: {},
+    fallbackError: "The live data check didn’t run. Try again."
   });
 
 const adminAuthHeaders = (token) => (token ? { authorization: `Bearer ${token}` } : {});

@@ -120,7 +120,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
       publicJs,
       documents
     ] = await Promise.all([
-      Promise.all(uncrawled.map((url) => fetchText(url))),
+      probeSitemapUrls(uncrawled, fetchText),
       variantResultsPending,
       probeAiReach(startUrl, pages, sitemapUrls, robots, home),
       Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
@@ -219,6 +219,7 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
         url,
         finalUrl: result.url,
         status: result.status,
+        ...(result.unanswered ? { unanswered: true } : {}),
         redirected: crawlKey(result.url) !== crawlKey(url),
         headers: result.headers,
         static: facts,
@@ -532,4 +533,16 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
   }
 
   return { probeSite };
+}
+
+/** @description Fetches sitemap URLs the crawl didn't reach, all at once. Any that got no answer or a server error are asked again one at a time, because a small server often times out or fails under ten requests at once and then serves each page normally. One that still gets no answer is left without a status, so it can't be reported as an error page. */
+export async function probeSitemapUrls(urls, fetchText) {
+  const results = await Promise.all(urls.map((url) => fetchText(url)));
+  for (const [position, result] of results.entries()) {
+    const serverError = result.status >= 500 && result.status !== 503;
+    if (result.status != null && !serverError) continue;
+    const again = await fetchText(urls[position]);
+    results[position] = again.status == null ? { ...again, unanswered: true } : again;
+  }
+  return results;
 }

@@ -100,7 +100,7 @@ test("in the new look closing a dialog or form puts keyboard focus back where it
   await expect(create).toBeEnabled();
   await create.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Access")).toBeFocused();
+  await expect(page.getByLabel("Name (optional)")).toBeFocused();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(create).toBeFocused();
 });

@@ -358,6 +358,7 @@ test("store markup round 2: expired item plan, locale currency, leftover app cod
   }).map((item) => item.title);
   assert.deepEqual(titles, [
     "Out-of-stock, sold and discontinued items need a plan",
+    "Furniture and shoes have no 3D model to show in Google",
     "Product markup currency doesn't match the price shown",
     "Leftover code from removed apps or plugins"
   ]);

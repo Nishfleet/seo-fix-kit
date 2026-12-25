@@ -1246,13 +1246,6 @@
     "issue": ""
   },
   {
-    "title": "Heading hierarchy needs cleanup",
-    "severity": "warning",
-    "area": "content",
-    "source": "audit/rules/page-basics.js",
-    "issue": "multiple-h1"
-  },
-  {
     "title": "Hidden instructions aimed at AI assistants",
     "severity": "warning",
     "area": "content",
@@ -1530,6 +1523,13 @@
     "severity": "notice",
     "area": "content",
     "source": "hygiene-rules.js",
+    "issue": "multiple-h1"
+  },
+  {
+    "title": "Heading hierarchy needs cleanup",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit/rules/page-basics.js",
     "issue": "multiple-h1"
   },
   {
@@ -4102,6 +4102,13 @@
     "issue": "product-markup"
   },
   {
+    "title": "Product markup price doesn't match the price shown",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
     "title": "Product prices have expired in the markup",
     "severity": "warning",
     "area": "stores",
@@ -4158,6 +4165,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Clothing products leave out size, colour or who they're for",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
     "title": "Ecommerce pages lack BreadcrumbList schema",
     "severity": "notice",
     "area": "stores",
@@ -4166,6 +4180,13 @@
   },
   {
     "title": "Free Shopping listings are seen but never clicked",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
+    "title": "Furniture and shoes have no 3D model to show in Google",
     "severity": "notice",
     "area": "stores",
     "source": "store-markup.js",

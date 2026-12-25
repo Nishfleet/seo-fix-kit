@@ -1,3 +1,4 @@
+import { listOwnerText } from "../../../shared/list-page-owner.js";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -281,6 +282,7 @@ export function DepthSections({ summary, host }) {
                   )}
                   {leaderText(page)} · cited for {page.questions || page.prompts?.length || 1} question
                   {(page.questions || page.prompts?.length || 1) === 1 ? "" : "s"}, {times(page.count)} · {page.host}
+                  {listOwnerText(page) ? <> · {listOwnerText(page)}</> : ""}
                 </span>
               </li>
             ))}
@@ -441,7 +443,12 @@ export function CitedSourceValue({ sources = [] }) {
   );
 }
 
-const SOURCE_LABELS = { people_also_ask: "People also ask", search: "Search Console", fan_out: "AI follow-up search" };
+const SOURCE_LABELS = {
+  people_also_ask: "People also ask",
+  search: "Search Console",
+  fan_out: "AI follow-up search",
+  forum: "Forum question"
+};
 
 function BrandedIdeas({ ideas, onAdd }) {
   if (!ideas.length) return null;

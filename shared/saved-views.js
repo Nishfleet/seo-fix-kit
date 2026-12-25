@@ -1,4 +1,4 @@
-import { ISSUE_CATEGORIES, ISSUE_SORTS } from "./issue-list.js";
+import { ISSUE_CATEGORIES, ISSUE_GROUPS, ISSUE_SORTS } from "./issue-list.js";
 
 const SEVERITIES = ["all", "critical", "warning", "notice"];
 const BOARD_STATUSES = ["active", "all", "drafted", "approved", "applied", "fixed", "ignored", "regressed"];
@@ -21,7 +21,7 @@ export const VIEW_SCOPES = Object.freeze({
     category: {
       param: "category",
       fallback: "all",
-      clean: oneOf(["all", ...ISSUE_CATEGORIES.map((item) => item.key)], "all")
+      clean: oneOf(["all", ...[...ISSUE_CATEGORIES, ...ISSUE_GROUPS].map((item) => item.key)], "all")
     },
     sort: {
       param: "sort",

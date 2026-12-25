@@ -1,4 +1,5 @@
-import { logFixRequestEvent, notifyFixRequestStatus, validateFinalReportForFixRequest } from "../routes/billing.js";
+import { logFixRequestEvent, notifyFixRequestStatus } from "../routes/billing/fix-request-notifications.js";
+import { validateFinalReportForFixRequest } from "../routes/billing/fix-requests.js";
 import { syncRepairProposalDeliveryState } from "../routes/admin.js";
 import { preserveFixRequestReports } from "./report-data.js";
 import { repairProposalSummaryForFixRequest } from "./repair-proposal-summary.js";

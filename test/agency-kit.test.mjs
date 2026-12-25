@@ -351,7 +351,7 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   const withdrawn = await call("GET", `/p/${proposal.id}`);
   assert.equal(withdrawn.status, 404);
   const goneHead = (await withdrawn.text()).split("</head>")[0];
-  assert.match(goneHead, /<html lang="es">/, "a withdrawn proposal stays in the client's language");
+  assert.match(goneHead, /<html lang="es"[ >]/, "a withdrawn proposal stays in the client's language");
   assert.match(goneHead, /<meta property="og:title" content="Propuesta" \/>/);
   assert.match(goneHead, /<meta property="og:description" content="Esta propuesta no está disponible" \/>/);
   assert.doesNotMatch(goneHead, /Client Co|1,200|SEO repair plan/);

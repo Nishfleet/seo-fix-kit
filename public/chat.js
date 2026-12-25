@@ -269,7 +269,9 @@
       if (!response.ok) throw new Error(payload.error || "That didn\u2019t send. Email support@seofixkit.com instead.");
       form.reset();
       suggestions.replaceChildren();
-      status.textContent = "Sent. We\u2019ll reply by email.";
+      status.textContent = payload.replyTo
+        ? `Sent. We\u2019ll reply to ${payload.replyTo} by email.`
+        : "Sent. We\u2019ll reply by email.";
     } catch (error) {
       status.classList.add("is-error");
       showError(error.message || "That didn\u2019t send. Email support@seofixkit.com instead.");

@@ -10,9 +10,11 @@ import {
   estimateMonthlyCost,
   engineKey,
   normalizeHost,
+  PROVIDER_LABELS,
   promptCount,
   unknownEngines
 } from "../../shared/ai-visibility.js";
+import { tableCsv } from "../../shared/table-csv.js";
 import { keepSavedTags, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import {
@@ -617,16 +619,6 @@ export async function getAiVisibilityIdeas(request, env) {
     : (parseJson(fanOutRow?.result_json, null)?.pages || []).flatMap((page) =>
         (page.questions || []).map((question) => ({ query: question.query, seed: page.seed }))
       );
-  const ideas = promptIdeas({
-    tracked: site.prompts.map((prompt) => prompt.text),
-    brandNames: [site.brand.name, ...site.brand.aliases, site.host],
-    searchQueries: (report?.keywordRankAudit?.rows || []).map((entry) => ({
-      query: entry.query || entry.normalizedQuery || "",
-      impressions: Number(entry.impressions || 0)
-    })),
-    fanOut,
-    peopleAlsoAsk: await peopleAlsoAsk(env, access.ownerEmail, site.host)
-  });
   const run = await env.WAITLIST_DB.prepare(
     `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
       AND summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
@@ -635,6 +627,17 @@ export async function getAiVisibilityIdeas(request, env) {
     .first()
     .catch(() => null);
   const summary = parseJson(run?.summary_json, null) || {};
+  const ideas = promptIdeas({
+    tracked: site.prompts.map((prompt) => prompt.text),
+    brandNames: [site.brand.name, ...site.brand.aliases, site.host],
+    searchQueries: (report?.keywordRankAudit?.rows || []).map((entry) => ({
+      query: entry.query || entry.normalizedQuery || "",
+      impressions: Number(entry.impressions || 0)
+    })),
+    fanOut,
+    peopleAlsoAsk: await peopleAlsoAsk(env, access.ownerEmail, site.host),
+    forumThreads: summary.forumThreads || []
+  });
   const tracked = site.prompts.map((prompt) => prompt.text);
   const branded = brandedPromptIdeas({
     brandNames: [site.brand.name, ...site.brand.aliases].filter(Boolean),
@@ -1045,4 +1048,77 @@ export async function lookupAiMentions(request, env) {
   } catch (error) {
     return demandFailure(error);
   }
+}
+
+const ANSWER_EXPORT_DAYS = 90;
+const ANSWER_EXPORT_ROWS = 5000;
+const ANSWER_EXPORT_HEAD = [
+  "Date",
+  "Engine",
+  "Model",
+  "Question",
+  "Ask",
+  "Persona",
+  "Place",
+  "Result",
+  "Your position",
+  "Rivals named",
+  "Links cited",
+  "Answer excerpt"
+];
+
+/** @param {any} row */
+function answerResult(row) {
+  if (row.error) return "Not checked";
+  if (row.mentioned && row.cited) return "Named and linked";
+  if (row.mentioned) return "Named";
+  return "Not named";
+}
+
+/** @description One dated row per AI answer, so a client can check every claim in a report against the answer behind it.
+ * @param {any} row */
+export function answerExportRow(row) {
+  const rivals = parseJson(row.competitors_json, [])
+    .filter((rival) => rival?.mentioned)
+    .map((rival) => rival.name);
+  const links = parseJson(row.citations_json, [])
+    .map((citation) => (typeof citation === "string" ? citation : citation?.url))
+    .filter(Boolean);
+  return [
+    String(row.created_at || "").slice(0, 10),
+    PROVIDER_LABELS[row.provider] || row.provider,
+    row.model || "",
+    row.prompt || "",
+    Number(row.repeat_index || 0) + 1,
+    row.persona || "",
+    row.place || "",
+    answerResult(row),
+    row.error ? "" : (row.position ?? ""),
+    rivals,
+    links,
+    row.answer_excerpt || ""
+  ];
+}
+
+export async function getAiVisibilityAnswersCsv(request, env) {
+  const { row, response } = await siteAccess(request, env);
+  if (response) return response;
+  const since = new Date(Date.now() - ANSWER_EXPORT_DAYS * 86_400_000).toISOString();
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT provider, model, prompt, answer_excerpt, citations_json, mentioned, cited, position, competitors_json, error,
+      created_at, repeat_index, persona, place FROM ai_visibility_samples WHERE site_id = ? AND created_at >= ?
+      ORDER BY created_at DESC, item_index LIMIT ?`
+  )
+    .bind(row.id, since, ANSWER_EXPORT_ROWS)
+    .all();
+  const site = siteFromRow(row);
+  const body = tableCsv([ANSWER_EXPORT_HEAD, ...(rows.results || []).map(answerExportRow)]);
+  const day = new Date().toISOString().slice(0, 10);
+  return new Response(body, {
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="ai-answers-${site.host.replace(/[^a-z0-9.-]/gi, "")}-${day}.csv"`,
+      "cache-control": "no-store"
+    }
+  });
 }

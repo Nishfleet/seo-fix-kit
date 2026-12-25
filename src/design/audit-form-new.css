@@ -248,3 +248,32 @@
   border-color: var(--bad);
   box-shadow: 0 0 0 3px var(--bad-soft);
 }
+
+/* The audit form while its code loads: the form's own first screen (same elements, same classes, so the same size at
+   every width), drawn as quiet bars that nothing can focus or click. */
+:root[data-look="new"] .audit-form-shape :is(label, .field-note, summary, input, select, button) {
+  animation: nl-pulse 1.4s ease-in-out infinite;
+  background: var(--surface-strong);
+  border-color: transparent;
+  border-radius: 4px;
+  color: transparent;
+}
+
+:root[data-look="new"] .audit-form-shape :is(label, .field-note, summary) {
+  width: fit-content;
+}
+
+:root[data-look="new"] .audit-form-shape :is(input, select, button) {
+  background: var(--surface-well);
+  border-radius: 6px;
+}
+
+:root[data-look="new"] .audit-form-shape input::placeholder {
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] .audit-form-shape * {
+    animation: none;
+  }
+}

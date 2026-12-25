@@ -3,7 +3,8 @@ import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.
 import { jsonNoStore } from "../lib/http.js";
 import { parseJsonBody, text, z } from "../lib/validation.js";
 import { cancelShopifySubscription, shopifyBilledConnection, shopifyCharge } from "../lib/shopify-billing.js";
-import { logFixRequestEvent, logOfferEntitlementEvent } from "./billing.js";
+import { logFixRequestEvent } from "./billing/fix-request-notifications.js";
+import { logOfferEntitlementEvent } from "./billing/plan-entitlements.js";
 
 const SHOPIFY_CHARGE = /^gid:\/\/shopify\/(?:AppPurchaseOneTime|AppSubscription)\/\d+$/;
 const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED"]);

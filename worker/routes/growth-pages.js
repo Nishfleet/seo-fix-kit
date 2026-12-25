@@ -499,6 +499,10 @@ export function comparisonsIndexHtml(origin, { newLook = false } = {}) {
           ${COMPARISONS.map((item) => card(origin, `/vs/${item.slug}`, `vs ${item.rival}`, item.bestFor)).join("\n          ")}
         </div>
       </section>
+      <section class="growth-section">
+        <h2>Choosing for an agency?</h2>
+        <p>See <a href="${origin}/best-seo-tools-for-agencies">the best SEO tools for agencies</a>: who each suits, its starting price and where it beats SEO Fix Kit.</p>
+      </section>
       <section class="growth-section"${covered}>
         <h2>Looking to switch?</h2>
         ${switchLinks(origin, newLook)}

@@ -69,8 +69,8 @@ test("a stranger buys a Fix Pack from the free check without retyping the page",
   expect(audits).toHaveLength(1);
   expect(audits[0].url).toBe(checkedPage.url);
   mark("audit of the checked page started by itself, no button");
-  const fixPack = page.locator(".paid-panel");
-  await expect(fixPack.getByText("$99.00, one-time for this report.")).toBeVisible();
+  const fixPack = page.locator(".paid-panel").or(page.getByRole("region", { name: "Fix Pack" }));
+  await expect(fixPack.getByText(/^\$99(\.00)?, one-time for this report\.$/)).toBeVisible();
   mark("full report with the fixes");
 
   await page.route("https://test.dodopayments.com/**", (route) =>
@@ -88,7 +88,10 @@ test("a stranger buys a Fix Pack from the free check without retyping the page",
   await page.goto(`/beta/reports/${id}?checkout=return&fixRequestId=${paid.fixRequestId}`);
   await expect(page.getByText("Payment confirmed").first()).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download fix files (.zip)" }).click();
+  await page
+    .getByRole("link", { name: /^Download fix files/ })
+    .first()
+    .click();
   expect((await download).suggestedFilename()).toMatch(/^acme-widgets\.example-fix-kit(?:-\d{4}-\d{2}-\d{2})?\.zip$/);
   mark("paid and downloaded");
 

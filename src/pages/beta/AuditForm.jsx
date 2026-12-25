@@ -5,7 +5,6 @@ import { CRAWL_DEPTH_TIERS, SELF_SERVE_MAX_CRAWL_PAGES } from "../../../shared/c
 import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js";
 import { GRID_SIZES, GRID_SPACINGS_KM, MAPS_COST_USD, gridCostUsd } from "../../../shared/local-rank-grid.js";
 import { formatCount } from "../../lib/format.js";
-import "../../design/audit-form-new.css";
 
 const CrawlSettingsFields = lazyRetry(() =>
   import("./CrawlSettingsFields.jsx").then((module) => ({ default: module.CrawlSettingsFields }))

@@ -166,6 +166,19 @@ export function toFixChangeTotal(sites) {
   return total;
 }
 
+/** @param {number | null} change the move since the check before the latest, or null when there is no check before
+ * @param {{ first: string, since?: string }} words the line under the figure with no check before, and with a move
+ * @returns {{ change: string, note: string }} the signed change and the line under a figure. A figure that did not move
+ * reads "Same as the last check" with no change beside it, never "0 … since the last check", on Home and a site's page
+ * alike.
+ */
+export function lastCheckFigure(change, { first, since = "since the last check" }) {
+  if (change == null || !Number.isFinite(Number(change))) return { change: "", note: first };
+  const value = Number(change);
+  if (value === 0) return { change: "", note: "Same as the last check" };
+  return { change: value > 0 ? `+${value}` : `−${-value}`, note: since };
+}
+
 /** @param {{ scorePrev?: number | null, scoreNow?: number, points?: Array<{ score: number, createdAt?: string }> }} site
  * @returns {number | null} the score change since the check before the latest: what Home, Sites, a site's page and
  * Clients all call "Change". Null for a site with one check.

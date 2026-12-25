@@ -250,13 +250,15 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
   const auditBusy = runState === "loading" || runState === "done";
   const steps = [
     {
-      done: hasReports || runState === "done",
-      running: runState === "loading",
+      done: hasReports,
+      running: auditBusy,
       title: "Run your first audit",
       detail:
         runState === "loading"
           ? "In progress. The audit keeps running if you leave this page."
-          : "Check your own site or a client’s. Start with the homepage, pricing page or a top product page.",
+          : runState === "done"
+            ? "Done. The report is opening, and it’s saved in Reports."
+            : "Check your own site or a client’s. Start with the homepage, pricing page or a top product page.",
       to: "#new-audit",
       cta: newLook ? "Run an audit" : "Run audit"
     },

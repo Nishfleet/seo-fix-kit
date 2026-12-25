@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { call, ORIGIN, OWNER, signedInWorld } from "./support/oauth-connect.mjs";
 
 function world() {
   const sent = [];
@@ -117,4 +118,38 @@ test("past the daily support email cap a chat message is still saved, support ge
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].to, "support@seofixkit.com");
   assert.match(alerts[0].subject, /more than 200 messages/);
+});
+
+test("the sender is told which address the reply goes to, and support sees a free sender as Free", async () => {
+  const { sent, post } = world();
+  const response = await post(message);
+  assert.equal((await response.json()).replyTo, "visitor@example.com");
+  assert.match(sent[0].text, /Plan: Free/);
+  assert.match(sent[0].subject, /^Chat: /);
+});
+
+test("a message from a paying customer is marked with their plan so support answers it the same business day", async () => {
+  const { db, env, session } = signedInWorld();
+  const sent = [];
+  env.EMAIL = { send: async (mail) => sent.push(mail) };
+  env.SEOFIXKIT_EMAIL_FROM = "SEO Fix Kit <hello@seofixkit.com>";
+  const now = new Date().toISOString();
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: now,
+    updated_at: now
+  });
+  const response = await call(env, "/api/support/messages", {
+    method: "POST",
+    cookie: session,
+    headers: { origin: ORIGIN },
+    body: { message: "My weekly check didn't run.", pagePath: "/app", timeToSubmitMs: 9000 }
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).replyTo, OWNER);
+  assert.match(sent[0].subject, /^\[Pro\] Chat: /);
+  assert.match(sent[0].text, /Plan: Pro/);
 });

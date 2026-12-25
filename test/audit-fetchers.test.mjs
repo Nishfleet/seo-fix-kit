@@ -65,3 +65,50 @@ describe("audit fetchers", () => {
     );
   });
 });
+
+describe("link and image checks confirm an error before calling it broken", () => {
+  const sleepClock = { now: () => 0, sleeps: [], sleep: async (ms) => sleepClock.sleeps.push(ms) };
+  const checker = (fetchImpl) =>
+    createFetchers({ fetchImpl, urlGuard: publicAuditUrlStatus, clock: sleepClock }).fetchResourceResult;
+
+  test("a server that answers HEAD with 404 but serves the page on GET is not broken", async () => {
+    const { calls, fetchImpl } = fakeNetwork((url, init) =>
+      init.method === "HEAD" ? new Response(null, { status: 404 }) : new Response("ok", { status: 200 })
+    );
+    const checked = await checker(fetchImpl)("https://example.com/about/");
+    assert.equal(checked.status, 200);
+    assert.deepEqual(
+      calls.map((call) => call.method),
+      ["HEAD", "GET"]
+    );
+  });
+
+  test("one server error in a crawl is asked again after a pause, and a page that then loads is not broken", async () => {
+    let gets = 0;
+    const { calls, fetchImpl } = fakeNetwork((url, init) => {
+      if (init.method === "HEAD") return new Response(null, { status: 500 });
+      gets += 1;
+      return new Response("ok", { status: gets === 1 ? 500 : 200 });
+    });
+    sleepClock.sleeps.length = 0;
+    const checked = await checker(fetchImpl)("https://example.com/privacy-policy/");
+    assert.equal(checked.status, 200);
+    assert.equal(calls.length, 3);
+    assert.deepEqual(sleepClock.sleeps, [1500]);
+  });
+
+  test("a page that keeps failing stays broken, and a real 404 costs one GET", async () => {
+    const failing = fakeNetwork(() => new Response(null, { status: 500 }));
+    assert.equal((await checker(failing.fetchImpl)("https://example.com/down/")).status, 500);
+    assert.equal(failing.calls.length, 3);
+    const missing = fakeNetwork(() => new Response(null, { status: 404 }));
+    assert.equal((await checker(missing.fetchImpl)("https://example.com/gone/")).status, 404);
+    assert.equal(missing.calls.length, 2);
+  });
+
+  test("a rate-limited server is not asked again", async () => {
+    const limited = fakeNetwork(() => new Response(null, { status: 429 }));
+    assert.equal((await checker(limited.fetchImpl)("https://example.com/busy/")).status, 429);
+    assert.equal(limited.calls.length, 1);
+  });
+});

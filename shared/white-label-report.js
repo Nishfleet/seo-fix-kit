@@ -12,6 +12,7 @@ import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
+import { NEW_LOOK_ON } from "./new-look-switch.js";
 import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT, darkReadable } from "./client-look.js";
 import { clientReportTopHtml, shortClientDate } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
@@ -220,7 +221,7 @@ export function buildWhiteLabelReportHtml({
             ${clientName ? `<p class="client-line">${escapeHtml(t("preparedFor", { name: clientName }))}</p>` : ""}
             ${report.auditTemplate?.label ? `<p class="client-line">${escapeHtml(t("scope", { label: report.auditTemplate.label }))}</p>` : ""}
             <p>${escapeHtml(t("intro"))}</p>
-            ${pdfInHeading ? `<p class="cl-head-actions nl-only print-hidden">${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : `<button type="button" data-print>${escapeHtml(t("print"))}</button>`}</p>` : ""}
+            ${pdfInHeading ? `<p class="cl-head-actions nl-only print-hidden">${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : `<button type="button" data-print>${escapeHtml(t("print"))}</button>`}<button type="button" data-listen data-stop-label="${escapeHtml(t("stopListening"))}" aria-pressed="false" hidden>${escapeHtml(t("listenSummary"))}</button></p>` : ""}
           </div>
           <aside class="score-card">
             <span>${escapeHtml(t("seoScore"))}</span>
@@ -247,11 +248,12 @@ export function buildWhiteLabelReportHtml({
         <section class="section${topFindings.length ? " cl-lead" : ""}${pdfInHeading ? " cl-pdf-moved" : ""}">
           <div class="section-title${topFindings.length ? " cl-old" : ""}">
             <p class="eyebrow cl-old">${escapeHtml(t("executiveSummary"))}</p>
-            <h2>${escapeHtml(topFindings.length ? t("problemsToFix") : t("noProblems"))}</h2>
+            <h2 data-speak>${escapeHtml(topFindings.length ? t("problemsToFix") : t("noProblems"))}</h2>
           </div>
-          <p${served ? "" : ' class="cl-old"'}>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
+          <p${served ? "" : ' class="cl-old"'} data-speak>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
             <button type="button" data-print>${escapeHtml(t("print"))}</button>
+            <button type="button" data-listen data-stop-label="${escapeHtml(t("stopListening"))}" aria-pressed="false" hidden>${escapeHtml(t("listenSummary"))}</button>
             ${reportUrl ? `<a class="cl-self-link" href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
             ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : ""}
           </div>
@@ -378,7 +380,7 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
   const brand = normalizeBrandingInput(branding);
   const auto = scheme === "auto";
   return `<!doctype html>
-<html ${htmlLangAttributes(language)}${auto ? ' data-scheme="auto"' : ""}>
+<html ${htmlLangAttributes(language)}${NEW_LOOK_ON ? ' data-look="new"' : ""}${auto ? ' data-scheme="auto"' : ""}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -404,6 +406,7 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
       body { margin: 0; min-width: 320px; }
       a { color: var(--brand); font-weight: 750; text-decoration: none; }
       button, input { font: inherit; }
+      [data-listen][hidden] { display: none !important; }
       button {
         align-items: center;
         background: var(--brand);
@@ -636,6 +639,40 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
     ${body}
     <script nonce="__SFK_NONCE__">
       document.querySelectorAll("[data-print]").forEach((button) => button.addEventListener("click", () => window.print()));
+      (() => {
+        const buttons = [...document.querySelectorAll("[data-listen]")];
+        const voice = window.speechSynthesis;
+        if (!buttons.length || !voice || typeof SpeechSynthesisUtterance === "undefined") return;
+        const text = [...document.querySelectorAll("[data-speak]")]
+          .map((node) => [...node.querySelectorAll("h2, h3, p, li")].concat(node.matches("h2, p") ? [node] : []))
+          .flat()
+          .map((node) => node.textContent.replace(/\\s+/g, " ").trim())
+          .filter(Boolean)
+          .join(". ");
+        if (!text) return;
+        const listenLabel = buttons[0].textContent;
+        const show = (speaking) =>
+          buttons.forEach((button) => {
+            button.textContent = speaking ? button.dataset.stopLabel : listenLabel;
+            button.setAttribute("aria-pressed", String(speaking));
+          });
+        const toggle = () => {
+          if (voice.speaking) {
+            voice.cancel();
+            return show(false);
+          }
+          const line = new SpeechSynthesisUtterance(text);
+          line.lang = document.documentElement.lang || "en";
+          line.onend = line.onerror = () => show(false);
+          voice.speak(line);
+          show(true);
+        };
+        buttons.forEach((button) => {
+          button.hidden = false;
+          button.addEventListener("click", toggle);
+        });
+        window.addEventListener("pagehide", () => voice.cancel());
+      })();
     </script>
   </body>
 </html>`;
@@ -648,7 +685,7 @@ function clientSummarySection(summary, t = clientTranslator("en")) {
       ? `<h3>${escapeHtml(title)}</h3><ul class="url-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
       : "";
   return `
-        <section class="section">
+        <section class="section" data-speak>
           <div class="section-title">
             <p class="eyebrow">${escapeHtml(summary.labels?.eyebrow || t("summary"))}</p>
             <h2>${escapeHtml(summary.headline)}</h2>

@@ -1,21 +1,21 @@
 ---
 name: seofixkit-rank-on-ai
 description: >-
-  Get a brand recommended and cited by AI answers (ChatGPT, Claude, Perplexity,
-  Gemini, Grok, Google AI Overviews and AI Mode), through SEO Fix Kit's hosted MCP
-  (https://seofixkit.com/mcp): run buyer prompts across engines, see who gets
-  mentioned and cited, track the trend, and fix what keeps the site out. Use for
-  "rank on ChatGPT", AI visibility, GEO or LLM share of voice.
+  Get a brand named and cited more often in AI answers, through SEO Fix Kit's
+  hosted MCP (https://seofixkit.com/mcp): run buyer prompts across the AI answer
+  engines SEO Fix Kit has switched on, see who gets mentioned and cited, track the
+  trend, and fix what keeps the site out. Nothing can promise a spot in an AI
+  answer. Use for "rank on ChatGPT", AI visibility, GEO or LLM share of voice.
 license: MIT
 metadata:
   author: SEO Fix Kit
   mcp: https://seofixkit.com/mcp
-  version: 1.0.0
+  version: 1.1.0
 ---
 
-# Rank on AI answers
+# Get named in AI answers
 
-Which AI answers mention the brand, which cite the site, who wins instead, and what to change.
+Which AI answers mention the brand, which cite the site, who wins instead, and what to change. No one can promise a spot in an AI answer: every figure here comes with the questions behind it, so judge it on those.
 
 ## Setup (about 30 seconds)
 
