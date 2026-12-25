@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import "../billing/settings.css";
@@ -20,6 +20,7 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { sentenceCase } from "../../lib/sentence-case.js";
 import { shortDate } from "../../lib/look-date.js";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
 import { IntegrationsList } from "./IntegrationsList.jsx";
 import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
@@ -650,25 +651,7 @@ export function DeveloperApiPanel({
   const tab = developerTabFromPath(useLocation().pathname);
   const newLook = useNewLook();
   const [creating, setCreating] = useState(false);
-  const createButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  const keyNameField = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const keyForm = useRef(/** @type {HTMLFormElement | null} */ (null));
-  useEffect(() => {
-    if (!creating) return undefined;
-    function cancelOnEscape(event) {
-      if (event.key !== "Escape" || !keyForm.current?.contains(/** @type {Node} */ (event.target))) return;
-      event.preventDefault();
-      setCreating(false);
-    }
-    document.addEventListener("keydown", cancelOnEscape);
-    return () => document.removeEventListener("keydown", cancelOnEscape);
-  }, [creating]);
-  const wasCreating = useRef(false);
-  useEffect(() => {
-    if (creating) keyNameField.current?.focus();
-    else if (wasCreating.current) createButton.current?.focus();
-    wasCreating.current = creating;
-  }, [creating]);
+  const { opener: createButton, field: keyNameField, region: keyForm } = useInPlaceForm(creating, setCreating);
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
@@ -760,7 +743,7 @@ export function DeveloperApiPanel({
               </div>
             </div>
             <div className="developer-key-bar">
-              {!loading && <span className="app-progress-label">{`${liveKeys} of ${API_KEY_LIMIT} keys`}</span>}
+              <span className="app-progress-label">{loading ? "" : `${liveKeys} of ${API_KEY_LIMIT} keys`}</span>
               {!creating && (
                 <BusyButton
                   busy={busy}

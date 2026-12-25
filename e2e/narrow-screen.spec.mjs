@@ -112,6 +112,44 @@ test("in the new look a report's filter menus stay on a 320px screen, closed and
   }
 });
 
+function afterNextPaint(page) {
+  return page.evaluate(
+    () => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
+  );
+}
+
+test("in the new look the Sort menu opens inside a 320px screen and stays inside when the screen narrows", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "narrow-sort");
+  await signIn(page, request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator(".app-loading, [aria-busy='true']")).toHaveCount(0);
+
+  const opened = await page.evaluate(async () => {
+    const summary = [...document.querySelectorAll(".rnl-pill-summary")].find((node) =>
+      node.textContent.includes("Sort")
+    );
+    summary.click();
+    await Promise.resolve();
+    const box = summary.parentElement.querySelector("[role='group']").getBoundingClientRect();
+    return { left: Math.round(box.left), right: Math.round(box.right), screen: document.documentElement.clientWidth };
+  });
+  expect(opened.left, "the Sort menu starts past the left edge as it opens").toBeGreaterThanOrEqual(0);
+  expect(opened.right, "the Sort menu runs past the right edge as it opens").toBeLessThanOrEqual(opened.screen);
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 480, height: 640 });
+  await page.locator(".rnl-pill-summary", { hasText: "Sort" }).click();
+  await expect(page.getByRole("group", { name: "Sort" })).toBeVisible();
+  await page.setViewportSize(NARROW);
+  await afterNextPaint(page);
+  await expectFitsOnScreen(page);
+});
+
 test("on a phone the Chat pill stays off the page and opens from the More menu @old-look", async ({
   page,
   request

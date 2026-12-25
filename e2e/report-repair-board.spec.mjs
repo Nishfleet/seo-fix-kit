@@ -58,7 +58,7 @@ test("the repair board lists only this site's pages, shows one count and keeps E
   }
 });
 
-test("Repair board opens as its own view without a fifth tab and shows one count", async ({
+test("Repair board opens as its own view without a fifth tab, with the same count above the list and beside Show more", async ({
   page,
   request
 }, testInfo) => {
@@ -85,7 +85,10 @@ test("Repair board opens as its own view without a fifth tab and shows one count
   await expect(page.getByRole("tab", { name: "Repair board" })).toHaveCount(0);
   const board = page.locator(".team-repair-panel");
   await expect(board.locator(".issue-board-row").first()).toBeVisible();
-  await expect(board.getByText(/page fixes?/)).toHaveCount(1);
+  await expect(board.getByText(/page fixes?/)).toHaveText([
+    "Showing 1–12 of 17 page fixes",
+    "Showing 1–12 of 17 page fixes"
+  ]);
   await expect(board.locator(".team-board-count")).toHaveText("Showing 1–12 of 17 page fixes");
   await expect(board.getByText(/Showing the first/)).toHaveCount(0);
   await expect(board.locator(".team-board-summary")).not.toContainText("Problems");

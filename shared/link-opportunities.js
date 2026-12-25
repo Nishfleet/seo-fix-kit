@@ -1,3 +1,4 @@
+import { REPLY_NOTES, replyDraft } from "./outreach-replies.js";
 import { registrableDomain } from "./link-graph.js";
 
 export const OUTREACH_STATUSES = Object.freeze(["contacted", "replied", "won", "lost", "skipped"]);
@@ -308,6 +309,14 @@ export function buildLinkOpportunities(input) {
       contactedAt: record.contacted_at || null,
       repliedAt: record.replied_at || null,
       wonAt: record.won_at || null,
+      ...(record.status === "replied" && record.reply_kind
+        ? {
+            replyKind: record.reply_kind,
+            replySnippet: record.reply_snippet || "",
+            replyDraft: replyDraft(record.reply_kind, { myPage: scored.get(domain)?.pitchUrl || "" }),
+            ...(REPLY_NOTES[record.reply_kind] ? { replyNote: REPLY_NOTES[record.reply_kind] } : {})
+          }
+        : {}),
       updatedAt: record.updated_at || "",
       score: scored.get(domain)?.score ?? null,
       reasons: scored.get(domain)?.reasons || []

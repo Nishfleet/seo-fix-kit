@@ -471,12 +471,6 @@
   margin: 6px 0 0;
 }
 
-/* The heading of "Check your inbox" takes focus after a send, so keyboard and screen-reader users keep their place.
-   It is not a control, so it shows no ring. */
-.signin-plain .signin-sent h1:focus {
-  outline: none;
-}
-
 /* Every link and text button on the page gives a finger at least 40px of height. The legal links stay inline in their
    sentence: the extra height is padding pulled back by a negative margin, so the line doesn't move. */
 .signin-plain .signin-brand .app-brand {

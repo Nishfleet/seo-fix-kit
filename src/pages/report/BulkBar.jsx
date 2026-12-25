@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { BULK_LIMIT } from "../../../shared/bulk-limits.js";
 import { TRACKERS } from "../../../shared/trackers.js";
 import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
 
@@ -16,6 +17,17 @@ function resultMessage(action, payload) {
     draft: `Drafted ${plural(changed, "change")} for review.`
   }[action];
   return skipped ? `${done} ${plural(skipped, "item")} didn’t apply.` : done;
+}
+
+/** @param {string} reportId @param {string[]} ids @param {Record<string, string>} change */
+async function bulkInParts(reportId, ids, change) {
+  const total = { changed: 0, skipped: 0 };
+  for (let start = 0; start < ids.length; start += BULK_LIMIT) {
+    const payload = await bulkUpdateIssues(reportId, { issueIds: ids.slice(start, start + BULK_LIMIT), ...change });
+    total.changed += Number(payload.changed || 0);
+    total.skipped += Number(payload.skipped || 0);
+  }
+  return total;
 }
 
 export default function BulkBar({ reportId, selected, issues, members, onDone, onClear }) {
@@ -42,7 +54,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
   const bulk = (action, extra = {}) =>
     run(
       action,
-      () => bulkUpdateIssues(reportId, { issueIds: ids, action, ...extra }),
+      () => bulkInParts(reportId, ids, { action, ...extra }),
       (payload) => resultMessage(action, payload)
     );
 

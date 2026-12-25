@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { REPLY_KINDS } from "../../../shared/outreach-replies.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { fetchLinkOutreach, runLinkOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -13,6 +14,32 @@ const LINK_STATUS = {
   "page-gone": "Page gone",
   unreachable: "Page didn't load"
 };
+
+const SITE_KIND = {
+  shop: {
+    title: "Looks like an online shop",
+    advice: "Shops rarely link out to guides. Pitch only something their buyers need, like a sizing chart or a fix."
+  },
+  forum: {
+    title: "Looks like a forum",
+    advice:
+      "Links in forum posts are usually marked ugc or nofollow, and posting just to drop a link is spam. Answer a real question there instead."
+  },
+  directory: {
+    title: "Looks like a directory",
+    advice: "A listing isn't an editorial link. Add one only if your buyers really use this directory."
+  }
+};
+
+/** @param {string} code a language subtag like "de"
+ * @returns {string} its English name, or the code when the browser can't name it */
+function languageName(code) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) || code;
+  } catch {
+    return code;
+  }
+}
 
 export function ProspectActions({ reportId, domain }) {
   const [state, setState] = useState({ busy: "", contacts: null, draft: null, error: "" });
@@ -62,9 +89,52 @@ export function ProspectActions({ reportId, domain }) {
         <p className="quiet-note">
           {contacts.emails.length ? <>Email: {contacts.emails.join(", ")}. </> : "No public email. "}
           {contacts.pages.length > 0 && <>Contact pages: {contacts.pages.join(", ")}. </>}
-          {contacts.writeForUs && "They take guest posts. "}
+          {contacts.writeForUs &&
+            (contacts.guestPostPage ? (
+              <>They take guest posts ({contacts.guestPostPage}). </>
+            ) : (
+              "They take guest posts. "
+            ))}
           {contacts.socials.length > 0 && <>Also on {contacts.socials.join(", ")}.</>}
         </p>
+      )}
+      {contacts?.siteKind?.length > 0 && (
+        <StatusMessage>
+          {contacts.siteKind.map((row) => (
+            <span key={row.kind}>
+              <strong>{SITE_KIND[row.kind]?.title || row.kind}</strong> ({row.proof} on{" "}
+              <a href={row.href} rel="noreferrer" target="_blank">
+                {row.href}
+              </a>
+              ). {SITE_KIND[row.kind]?.advice}{" "}
+            </span>
+          ))}
+        </StatusMessage>
+      )}
+      {contacts?.languageMismatch && (
+        <StatusMessage>
+          <strong>
+            Their site is in {languageName(contacts.language)}, yours is in {languageName(contacts.siteLanguage)}.
+          </strong>{" "}
+          A link from a site your readers can't read sends few visitors and little relevance. Pitch it only if you have
+          a page in their language.
+        </StatusMessage>
+      )}
+      {contacts?.sellsLinks?.length > 0 && (
+        <StatusMessage>
+          <strong>This site sells posts or links:</strong>{" "}
+          {contacts.sellsLinks.map((row, index) => (
+            <span key={row.label}>
+              {index > 0 && "; "}
+              {row.label} on{" "}
+              <a href={row.href} rel="noreferrer" target="_blank">
+                {row.href}
+              </a>
+            </span>
+          ))}
+          . Google counts buying or selling links for ranking as link spam, so a link from here can hurt more than help.
+          Skip it, or pitch only a page worth citing for free.
+        </StatusMessage>
       )}
       {draft && (
         <div className="content-score-form">
@@ -74,6 +144,24 @@ export function ProspectActions({ reportId, domain }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function ReplySort({ row }) {
+  if (!row.replyKind) return null;
+  return (
+    <details className="outreach-reply-sort">
+      <summary>Their reply: {REPLY_KINDS[row.replyKind] || row.replyKind}. See a suggested answer</summary>
+      {row.replySnippet && <blockquote>{row.replySnippet}</blockquote>}
+      {row.replyDraft && (
+        <>
+          <pre className="outreach-reply-draft">{row.replyDraft}</pre>
+          <CopyButton className="text-button" label="Copy answer" value={row.replyDraft} />
+        </>
+      )}
+      {row.replyNote && <small>{row.replyNote}</small>}
+      <small>Read their full reply in your mailbox and edit the answer before you send it.</small>
+    </details>
   );
 }
 

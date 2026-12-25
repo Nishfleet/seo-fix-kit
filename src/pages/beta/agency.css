@@ -1397,7 +1397,7 @@
 
 :root[data-look="new"] .agency-nl-export summary.app-button-secondary {
   display: inline-flex;
-  height: 32px;
+  height: var(--control-h);
   padding: 0 12px;
   width: auto;
 }

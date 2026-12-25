@@ -9,6 +9,7 @@ export function runLinkAndLocalAudits({ allowLocalAudits, fetchImpl, options, pr
     buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
       allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
       source: options.backlinkSource,
+      keywords: (options.keywordRows || options.keywordRankRows || []).map((row) => row?.keyword || row?.query || ""),
       spamUpdate: (options.searchPerformance?.trafficAlert?.googleUpdates || []).find(
         (entry) => entry?.kind === "spam"
       ),

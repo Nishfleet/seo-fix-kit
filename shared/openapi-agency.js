@@ -149,7 +149,12 @@ export const AGENCY_PATHS = {
             description: "Up to 5 client addresses that get the report email. An empty list stops the emails."
           },
           client_name: { type: "string", maxLength: 120, description: "Name used in the email's greeting." },
-          summary_mode: { type: "string", enum: ["off", "review", "publish"] },
+          summary_mode: {
+            type: "string",
+            enum: ["off", "review", "publish"],
+            description:
+              "off sends the report email without a summary; review drafts a summary and holds the client email until you approve and send it; publish writes the summary and sends it."
+          },
           summary_fallback: {
             type: "string",
             enum: ["send", "skip"],
@@ -329,7 +334,12 @@ export const AGENCY_PATHS = {
             maxLength: 3,
             description: "USD (the default), EUR, GBP, INR, AUD, CAD, BRL, SGD, AED or ZAR."
           },
-          billing: { type: "string", enum: ["once", "month"] },
+          billing: {
+            type: "string",
+            enum: ["once", "month"],
+            description:
+              "How the price is shown on the proposal: once for a one-time price (the default), or month for a monthly one."
+          },
           booking_url: { type: "string", maxLength: 500, description: "An https link where the client books a call." },
           note: { type: "string", maxLength: 800, description: "A note to the client, shown on the proposal." }
         },

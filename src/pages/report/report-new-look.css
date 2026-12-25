@@ -780,7 +780,7 @@
   color: var(--ink);
   font: inherit;
   font-size: 13px;
-  height: 32px;
+  height: var(--control-h);
   padding: 0 12px;
   width: 240px;
 }
@@ -1189,8 +1189,8 @@
 }
 
 :root[data-look="new"] .report-layout .rnl-search input {
-  height: 32px;
-  min-height: 32px;
+  height: var(--control-h);
+  min-height: var(--control-h);
 }
 
 :root[data-look="new"] .report-layout .report-tabs {
@@ -1560,6 +1560,20 @@
   margin-top: 48px;
 }
 
+/* The Repair board's sections (board, proposals, CMS, pull request, questions, hand-off) keep one rhythm, and its
+   prose keeps one reading measure. */
+:root[data-look="new"] .report-layout #report-panel-repair {
+  row-gap: var(--space-64);
+}
+
+:root[data-look="new"] .report-layout #report-panel-repair > * {
+  margin-top: 0;
+}
+
+:root[data-look="new"] .report-layout #report-panel-repair p {
+  max-width: 65ch;
+}
+
 :root[data-look="new"]
   .report-layout
   .report-tab-panel
@@ -1921,6 +1935,20 @@
   color: var(--ink-3);
   font-size: 13px;
   margin: 12px 0 0;
+}
+
+/* The list footer: how many rows are drawn, next to the button that draws more. */
+:root[data-look="new"] .report-layout .issue-board-show-more {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+
+:root[data-look="new"] .report-layout .issue-board-show-more p {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 0;
 }
 
 /* Checkout return and cancel notes: a quiet strip, not a second hero. */
@@ -2637,11 +2665,6 @@
   padding-top: 0;
 }
 
-/* Text in the pull request section keeps a readable measure. */
-:root[data-look="new"] .report-layout .fix-kit-code-hosts p {
-  max-width: 65ch;
-}
-
 /* GitHub and GitLab sit side by side as two matching connect buttons; a host with more to show takes the full row. */
 :root[data-look="new"] .report-layout .fix-kit-code-host-list {
   align-items: start;
@@ -2660,6 +2683,28 @@
   .fix-kit-code-host-list
   .github-pr:has(> :not(button, .fix-kit-label, .github-pr-note)) {
   flex-basis: 100%;
+}
+
+/* Connect GitLab opens its form on its own row under the connect buttons, so the button that opened it stays put. */
+:root[data-look="new"] .report-layout .fix-kit-code-host-list > .gitlab-connect {
+  display: grid;
+  flex-basis: 100%;
+  gap: 16px;
+}
+
+/* The connect form's help reads at body size, and its errors in the app's error colour. */
+:root[data-look="new"] .report-layout .connect-tracker-help {
+  color: var(--ink-2);
+  font-size: var(--text-14);
+  line-height: var(--leading-body);
+}
+
+:root[data-look="new"] .report-layout .connect-field-error {
+  color: var(--bad);
+}
+
+:root[data-look="new"] .report-layout .connect-field [aria-invalid="true"] {
+  border-color: var(--bad);
 }
 
 /* "Show 12 more" under the Repair board's rows. */

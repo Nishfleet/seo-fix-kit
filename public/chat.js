@@ -1,20 +1,20 @@
 (() => {
-  if (document.getElementById("sfk-chat")) return;
+  if (document.getElementById("sfk-chat") || document.querySelector('link[href="/chat.css"]')) return;
   if (/^\/(oauth\/|beta\/connect-ai(\/|$))/.test(location.pathname)) return;
   const started = Date.now();
   let answers = null;
   const session = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "";
   const logged = new Set();
 
-  const css = document.createElement("link");
-  css.rel = "stylesheet";
-  css.href = "/chat.css";
-  document.head.append(css);
-
   const root = document.createElement("div");
   root.id = "sfk-chat";
   root.innerHTML = `<button class="sfk-chat-toggle" type="button" aria-expanded="false" aria-controls="sfk-chat-panel" aria-label="Questions? Chat with us" title="Questions? Chat with us">Chat</button>`;
-  document.body.append(root);
+
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "/chat.css";
+  css.addEventListener("load", () => document.body.append(root), { once: true });
+  document.head.append(css);
 
   const toggle = root.querySelector(".sfk-chat-toggle");
   let panel = null;

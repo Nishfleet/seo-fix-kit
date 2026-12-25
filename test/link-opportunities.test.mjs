@@ -455,7 +455,9 @@ test("outreach sends from the connected Gmail, schedules follow-ups, then cancel
       return Response.json({
         messages: [
           { payload: { headers } },
-          ...(replied ? [{ payload: { headers: [{ name: "From", value: "ed@blog.net" }] } }] : [])
+          ...(replied
+            ? [{ snippet: "Sure, happy to add it.", payload: { headers: [{ name: "From", value: "ed@blog.net" }] } }]
+            : [])
         ]
       });
     }
@@ -542,8 +544,10 @@ test("outreach sends from the connected Gmail, schedules follow-ups, then cancel
       [2, "cancelled"]
     ]
   );
-  const after = await db.prepare(`SELECT status FROM outreach_prospects WHERE prospect_domain = 'blog.net'`).first();
-  assert.equal(after.status, "replied");
+  const after = await db
+    .prepare(`SELECT status, reply_kind, reply_snippet FROM outreach_prospects WHERE prospect_domain = 'blog.net'`)
+    .first();
+  assert.deepEqual({ ...after }, { status: "replied", reply_kind: "yes", reply_snippet: "Sure, happy to add it." });
 });
 
 test("Outlook follow-ups reply in the first email's conversation, so a reply to follow-up 1 stops follow-up 2", async () => {
