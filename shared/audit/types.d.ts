@@ -13,10 +13,14 @@ import type { historyFacts } from "../skillpack-rules.js";
 import type { spamFacts } from "../seo-spam-rules.js";
 import type { articleMeta } from "../aeo-signals.js";
 import type { staticContentSignals } from "../content-signals.js";
+import type { verticalFacts } from "../vertical-rules.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
 export type FrameworkFacts = ReturnType<typeof detectFramework>;
+
+/** @description The news, jobs, events, recipes, video, lodging, restaurant, image rights and health, money or legal facts verticalFacts reads from a page's structured data and HTML. */
+export type VerticalFacts = NonNullable<ReturnType<typeof verticalFacts>>;
 
 export interface HreflangTag {
   href?: string;
@@ -358,7 +362,8 @@ export interface AuditPage {
   localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
   redirectChain?: RedirectStep[];
-  storeFacts?: { products?: { hasOffer?: boolean; currency?: string }[] };
+  storeFacts?: { products?: { hasOffer?: boolean; currency?: string; image?: string }[] };
+  verticalFacts?: VerticalFacts | null;
   resourceWaterfall?: Partial<ResourceWaterfall>;
   schemaFacts?: { brand?: BrandMarkupFacts };
   schemaArticle?: ReturnType<typeof articleMeta>;

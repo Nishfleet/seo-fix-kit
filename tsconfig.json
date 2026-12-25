@@ -96,6 +96,7 @@
     "shared/url-safety.js",
     "shared/url.js",
     "shared/vendor-hosts.js",
+    "shared/vertical-rules.js",
     "shared/video-sources.js",
     "shared/word-count.js",
     "worker/lib/bounded.js",
