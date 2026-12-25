@@ -169,7 +169,13 @@ export function SidePanel({
       const first = dialog.querySelector("[data-autofocus]") || (focusSelf ? dialog : closeRef.current);
       if (first instanceof HTMLElement) first.focus();
     }
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    const body = bodyRef.current;
+    if (body) {
+      body.scrollTop = 0;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== body && body.contains(active))
+        active.scrollIntoView({ block: "nearest" });
+    }
   }, [title, focusSelf]);
 
   return (
