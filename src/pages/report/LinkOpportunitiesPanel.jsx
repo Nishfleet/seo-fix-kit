@@ -15,7 +15,8 @@ import {
   LinkUrlField,
   MentionsAndRequests,
   PromisedLinkStatus,
-  ProspectActions
+  ProspectActions,
+  ReplySort
 } from "./LinkOutreachTools.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { OutreachComposer } from "./OutreachComposer.jsx";
@@ -321,6 +322,7 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
                   <strong>{row.domain}</strong>
                   <small>{row.note || `${row.reasons.join(". ")}.`}</small>
                   <PromisedLinkStatus row={row} />
+                  <ReplySort row={row} />
                   {nextFollowUp(messages, row.domain) && <small>{nextFollowUp(messages, row.domain)}</small>}
                 </div>
                 {!row.linkUrl && <LinkUrlField domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />}

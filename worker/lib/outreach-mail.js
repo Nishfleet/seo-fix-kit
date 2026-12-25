@@ -8,10 +8,12 @@ import {
   isEmail,
   disposableAddress,
   mimeMessage,
+  replyFromThread,
   threadOutcome,
   unfilledFields
 } from "../../shared/outreach-mail.js";
 import { cleanText } from "../../shared/text.js";
+import { classifyReply, replySnippet } from "../../shared/outreach-replies.js";
 import { optOutReply } from "../../shared/do-not-contact.js";
 import { addDoNotContact, contactedElsewhere, doNotContactMatch, DO_NOT_CONTACT_STOP } from "./do-not-contact.js";
 import { openSecret, sealSecret, sealingConfigured } from "./google.js";
@@ -546,7 +548,9 @@ async function threadReply(mailbox, threadId, fetcher) {
   const outcome = threadOutcome(messages, mailbox.connection.mail_email);
   if (outcome !== "replied") return outcome;
   const optedOut = optOutReply(messages, mailbox.connection.mail_email);
-  return optedOut ? { optedOut } : outcome;
+  if (optedOut) return { optedOut };
+  const reply = replyFromThread(messages, mailbox.connection.mail_email);
+  return { replied: replySnippet(reply?.snippet || "") };
 }
 
 async function prospectThreads(env, row) {
@@ -564,7 +568,7 @@ async function prospectReply(env, mailbox, row, fetcher) {
   for (const threadId of await prospectThreads(env, row)) {
     const found = await threadReply(mailbox, threadId, fetcher);
     if (found === "bounced" || found?.optedOut) return found;
-    if (found === "replied") outcome = found;
+    if (typeof found?.replied === "string") outcome = found;
   }
   return outcome;
 }
@@ -666,8 +670,14 @@ export async function mailDomainProblem(address, fetcher = safeFetch) {
   return "";
 }
 
-async function markReplied(env, row, stamp) {
+async function markReplied(env, row, stamp, snippet = "") {
   await saveOutreach(env, row.owner_email, row.site_domain, { domain: row.prospect_domain, status: "replied" }, stamp);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_prospects SET reply_kind = ?, reply_snippet = ? WHERE owner_email = ? AND site_domain = ? AND
+      prospect_domain = ?`
+  )
+    .bind(classifyReply(snippet), snippet, row.owner_email, row.site_domain, row.prospect_domain)
+    .run();
   await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "They replied.");
 }
 
@@ -762,9 +772,9 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
       await markOptedOut(env, row, replied.optedOut, stamp);
       continue;
     }
-    if (replied !== "replied") continue;
+    if (typeof replied?.replied !== "string") continue;
     replies += 1;
-    await markReplied(env, row, stamp);
+    await markReplied(env, row, stamp, replied.replied);
   }
 
   let sent = 0;
@@ -819,9 +829,9 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
         await markOptedOut(env, row, replied.optedOut, stamp);
         continue;
       }
-      if (replied === "replied") {
+      if (typeof replied?.replied === "string") {
         replies += 1;
-        await markReplied(env, row, stamp);
+        await markReplied(env, row, stamp, replied.replied);
         continue;
       }
     }

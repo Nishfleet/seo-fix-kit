@@ -5382,6 +5382,24 @@
   padding-top: var(--space-16);
 }
 
+.outreach-reply-sort {
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+
+.outreach-reply-sort blockquote {
+  border-left: 2px solid var(--line);
+  margin: 0;
+  padding-left: var(--space-12);
+}
+
+.outreach-reply-draft {
+  font: inherit;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .outreach-composer-head {
   align-items: center;
   display: flex;
