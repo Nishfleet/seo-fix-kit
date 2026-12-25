@@ -184,16 +184,48 @@ test("AI visibility: a brand named after everyday words is flagged, and the flag
   await expect(brand).not.toHaveAttribute("aria-describedby");
 });
 
-test("AI visibility: a check that asked each question once says so and offers the setting that asks more", async ({
+test("AI visibility: a check that asked each question once says so in the shared notice with a button that asks more", async ({
   page,
   request
 }, testInfo) => {
   await trackedSite(page, request, testInfo, "aiv-single-run");
   const note = page.getByRole("note").filter({ hasText: "Single run" });
   await expect(note).toContainText("each question was asked once per engine");
+  await expect(note).toHaveClass(/\bnl-notice\b/);
+  const box = await note.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return {
+      border: parseFloat(css.borderTopWidth),
+      radius: parseFloat(css.borderTopLeftRadius),
+      tag: element.tagName
+    };
+  });
+  expect(box).toEqual({ border: 1, radius: 8, tag: "DIV" });
+  const action = note.getByRole("button", { name: /^Ask each question/ });
+  await expect(action).toHaveClass(/\bapp-button-secondary\b/);
+  const button = await action.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return { border: parseFloat(css.borderTopWidth), height: element.offsetHeight };
+  });
+  expect(button.border).toBeGreaterThanOrEqual(1);
+  expect(button.height).toBeGreaterThanOrEqual(32);
+});
+
+test("AI visibility: the single-run note's button opens settings with focus on times to ask each question", async ({
+  page,
+  request
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-single-run-focus");
+  const note = page.getByRole("note").filter({ hasText: "Single run" });
   await note.getByRole("button", { name: /^Ask each question/ }).click();
   const drawer = page.getByRole("dialog", { name: "Questions and settings" });
-  await expect(drawer.getByLabel("Times to ask each question per check")).toBeVisible();
+  const repeats = drawer.getByLabel("Times to ask each question per check");
+  await expect(repeats).toBeFocused();
+  await expect(repeats).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await page.getByRole("button", { name: "Add questions" }).click();
+  await expect(drawer.getByLabel(/Questions to ask/)).toBeFocused();
 });
 
 test("AI visibility: settings show the question mix and pull questions out of pasted notes", async ({
@@ -216,6 +248,21 @@ test("AI visibility: settings show the question mix and pull questions out of pa
   await expect(found).toContainText("Do these shoes work on wet rock?");
   await found.getByRole("button", { name: "Add" }).click();
   await expect(questions).toHaveValue(/Do these shoes work on wet rock\?/);
+});
+
+test("AI visibility: the question mix suggests missing questions built from the site's own brand and questions", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-question-mix-examples");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await settings.getByLabel(/Questions to ask/).fill("best trail running shoes\ntop trail shoes for beginners");
+  const mix = settings.getByTestId("question-mix");
+  await expect(mix).toContainText(
+    "Biggest gap: 4 more problem questions, like “how do I choose the right trail running shoes”."
+  );
+  await expect(mix).not.toContainText(/invoice/i);
 });
 
 test("AI visibility: settings show what the questions cost from the data allowance before saving", async ({
