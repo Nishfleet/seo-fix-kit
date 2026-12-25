@@ -1,3 +1,8 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {ReturnType<typeof presenceFacts>} PresenceFacts */
+/** @typedef {import("./audit/types").AdDensity} AdDensity */
+
 const LIST = 4;
 
 const VERIFY_TAGS = {
@@ -18,21 +23,30 @@ const PRO_TYPES =
   /^(?:LegalService|Attorney|Notary|FinancialService|AccountingService|InsuranceAgency|BankOrCreditUnion|AutoInsurance)$/i;
 const PERSON_TYPES = /^(?:Person|Attorney)$/i;
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
+/** @param {string[]} items
+ * @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
+/** @param {unknown} value
+ * @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
+/** @param {Record<string, unknown> | null | undefined} node */
 const typesOf = (node) => asList(node?.["@type"]).map((type) => String(type).replace(/^https?:\/\/schema\.org\//i, ""));
+/** @param {string} html */
 function metaTags(html) {
+  /** @type {Map<string, string>} */
   const tags = new Map();
   for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    /** @param {string} name */
     const attr = (name) =>
       match[0]
         .match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i"))
@@ -45,9 +59,14 @@ function metaTags(html) {
   return tags;
 }
 
+/** @param {string} html */
 function schemaFacts(html) {
+  /** @type {{ types: Set<string>, people: { name: string, attorney: boolean, credential: boolean, memberOf: boolean, knowsAbout: boolean }[], productOffer: boolean }} */
   const result = { types: new Set(), people: [], productOffer: false };
-  const visit = (node, depth = 0) => {
+  /** @param {unknown} input parsed JSON-LD
+   * @param {number} [depth] */
+  const visit = (input, depth = 0) => {
+    const node = /** @type {Record<string, unknown>} */ (input);
     if (depth > 8 || !node || typeof node !== "object") return;
     if (Array.isArray(node)) return node.forEach((item) => visit(item, depth + 1));
     const types = typesOf(node);
@@ -79,6 +98,7 @@ export function presenceFacts(html = "") {
   const source = String(html).slice(0, 1_500_000);
   const schema = schemaFacts(source);
   const meta = metaTags(source);
+  /** @param {string} name */
   const metaContent = (name) => (meta.has(name) ? meta.get(name) : null);
   const ogType = (metaContent("og:type") || "").toLowerCase();
   return {
@@ -110,13 +130,20 @@ export function presenceFacts(html = "") {
   };
 }
 
+/** @param {AuditPage} page */
 const factsOf = (page) => page.static?.hygiene?.presence || null;
 
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function presenceFindings({ pages = [] } = {}) {
+  /** @type {AuditFinding[]} */
   const findings = [];
   const rows = pages
     .filter((page) => page.isHtml !== false && factsOf(page))
-    .map((page) => ({ page, facts: factsOf(page), label: pathOf(page.finalUrl || page.url) }));
+    .map((page) => ({
+      page,
+      facts: /** @type {PresenceFacts} */ (factsOf(page)),
+      label: pathOf(page.finalUrl || page.url)
+    }));
   if (!rows.length) return findings;
 
   const home = rows[0];
@@ -140,9 +167,11 @@ export function presenceFindings({ pages = [] } = {}) {
       workType: "config"
     });
 
-  const heavyAds = rows
-    .map((row) => ({ ...row, ads: row.page.rendered?.domHygiene?.adDensity }))
-    .filter(({ ads }) => ads && (ads.aboveFoldShare >= 30 || (ads.inMain >= 4 && ads.mainWords / ads.inMain < 200)));
+  const heavyAds = /** @type {(typeof rows[number] & { ads: AdDensity })[]} */ (
+    rows
+      .map((row) => ({ ...row, ads: row.page.rendered?.domHygiene?.adDensity }))
+      .filter(({ ads }) => ads && (ads.aboveFoldShare >= 30 || (ads.inMain >= 4 && ads.mainWords / ads.inMain < 200)))
+  );
   if (heavyAds.length)
     findings.push({
       type: "issue",

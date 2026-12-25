@@ -7,6 +7,10 @@ import type { detectFramework } from "../framework-detect.js";
 import type { aiActFacts } from "../ai-act-rules.js";
 import type { regionFacts } from "../region-rules.js";
 import type { brandMarkupFacts } from "../site-name-rules.js";
+import type { presenceFacts } from "../presence-rules.js";
+import type { scrollFacts } from "../cache-scroll-rules.js";
+import type { historyFacts } from "../skillpack-rules.js";
+import type { spamFacts } from "../seo-spam-rules.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -123,6 +127,10 @@ export interface HygieneFacts {
   emailProtection?: { links: number; hidden: number };
   aiAct?: ReturnType<typeof aiActFacts>;
   region?: ReturnType<typeof regionFacts>;
+  presence?: ReturnType<typeof presenceFacts>;
+  scroll?: ReturnType<typeof scrollFacts>;
+  history?: ReturnType<typeof historyFacts>;
+  spam?: ReturnType<typeof spamFacts>;
 }
 
 export type BrandMarkupFacts = ReturnType<typeof brandMarkupFacts>;
@@ -138,6 +146,14 @@ export interface StaticPageFacts extends PageView {
   };
   botRobots?: { googlebot?: string; bingbot?: string; "googlebot-news"?: string };
   pinterest?: { verify?: boolean; signals?: boolean };
+}
+
+/** @description How many ad slots a rendered page shows, how many sit beside the main text, and how much of the first screen they cover. */
+export interface AdDensity {
+  slots: number;
+  inMain: number;
+  mainWords: number;
+  aboveFoldShare: number;
 }
 
 export interface PageOverlay {
@@ -166,7 +182,10 @@ export interface RenderedPageFacts extends PageView {
   twitter?: { image?: string };
   appleTouchIcon?: string;
   videoEmbeds?: string[];
-  domHygiene?: { overlays?: PageOverlay[] };
+  domHygiene?: {
+    overlays?: PageOverlay[];
+    adDensity?: AdDensity | null;
+  };
   phoneHrefs?: string[];
 }
 
@@ -289,7 +308,7 @@ export interface AuditPage {
   localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
   redirectChain?: RedirectStep[];
-  storeFacts?: { products?: { hasOffer?: boolean }[] };
+  storeFacts?: { products?: { hasOffer?: boolean; currency?: string }[] };
   resourceWaterfall?: Partial<ResourceWaterfall>;
   schemaFacts?: { brand?: BrandMarkupFacts };
 }
