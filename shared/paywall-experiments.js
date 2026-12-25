@@ -18,9 +18,11 @@ export const PAYWALL_EXPERIMENTS = Object.freeze([
   })
 ]);
 
+/** @param {PaywallExperiment | null | undefined} experiment @returns {PaywallVariant[]} */
 const validVariants = (experiment) =>
   (experiment?.variants || []).filter((variant) => variant?.key && Number(variant.weight) > 0);
 
+/** @param {readonly PaywallExperiment[]} [experiments] @param {string} [surface] */
 export function activeExperiments(experiments = PAYWALL_EXPERIMENTS, surface = "") {
   return experiments.filter(
     (experiment) =>
@@ -31,11 +33,13 @@ export function activeExperiments(experiments = PAYWALL_EXPERIMENTS, surface = "
   );
 }
 
+/** @param {unknown} hexDigest @returns {number} a number in [0, 1) */
 export function stableBucket(hexDigest) {
   const value = Number.parseInt(String(hexDigest || "").slice(0, 8), 16);
   return Number.isFinite(value) ? value / 0x1_0000_0000 : 0;
 }
 
+/** @param {PaywallExperiment | null | undefined} experiment @param {number} bucket @returns {PaywallVariant | null} */
 export function variantForBucket(experiment, bucket) {
   const variants = validVariants(experiment);
   const total = variants.reduce((sum, variant) => sum + Number(variant.weight), 0);
@@ -48,11 +52,13 @@ export function variantForBucket(experiment, bucket) {
   return variants[variants.length - 1];
 }
 
+/** @param {string} text */
 async function sha256(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** @param {PaywallExperiment | null | undefined} experiment @param {unknown} stableId */
 export async function assignVariant(experiment, stableId) {
   const id = String(stableId || "")
     .trim()
@@ -61,13 +67,15 @@ export async function assignVariant(experiment, stableId) {
   return variantForBucket(experiment, stableBucket(await sha256(`${experiment.key}:${id}`)));
 }
 
+/** @param {readonly PaywallExperiment[]} experiments @param {string} experimentKey @param {string} variantKey @returns {PaywallVariant | null} */
 export function experimentVariant(experiments, experimentKey, variantKey) {
   const experiment = experiments.find((entry) => entry.key === experimentKey);
   return experiment?.variants.find((variant) => variant.key === variantKey) || null;
 }
 
+/** @template {{ key?: string, featured?: boolean, badge?: string }} P @param {P[]} [plans] @param {{ featuredPlan?: string } | Record<string, string> | null} [params] @returns {P[]} */
 export function applyPaywallParams(plans = [], params = {}) {
-  const featured = String(params?.featuredPlan || "");
+  const featured = String((params && "featuredPlan" in params && params.featuredPlan) || "");
   if (!featured || !plans.some((plan) => plan.key === featured)) return plans;
   const badge = plans.find((plan) => plan.featured)?.badge || "";
   return plans.map((plan) =>

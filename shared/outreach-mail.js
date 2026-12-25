@@ -5,6 +5,7 @@ export const DAILY_SEND_CAP = 40;
 export const MAX_FOLLOW_UPS = 2;
 export const FOLLOW_UP_DAYS = Object.freeze([3, 5, 7, 10, 14]);
 
+/** @param {unknown} value @param {number} [max] */
 export function cleanBody(value, max = 6000) {
   return String(value || "")
     .replace(/\r\n?/g, "\n")
@@ -14,6 +15,7 @@ export function cleanBody(value, max = 6000) {
     .slice(0, max);
 }
 
+/** @param {unknown} value */
 export function isEmail(value) {
   const text = String(value || "").trim();
   return text.length <= 254 && /^[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,24}$/i.test(text);
@@ -51,8 +53,21 @@ export const FOLLOW_UP_BODIES = Object.freeze([
   "Hi {first_name},\n\nLast note from me on this. If it isn't a fit, no worries at all, and I won't follow up again.\n\n{my_name}"
 ]);
 
-const template = (id) => DEFAULT_TEMPLATES.find((row) => row.id === id);
+/** @typedef {object} OutreachOpportunity
+ * @property {string} [domain]
+ * @property {string[]} [linksTo]
+ * @property {string} [listUrl]
+ * @property {string} [pitchUrl]
+ * @property {Array<{ keyword?: string }>} [keywords]
+ * @property {string[]} [prompts]
+ * @property {{ deadUrl?: string, deadTitle?: string, from?: string } | null} [brokenLink]
+ */
+/** @typedef {{ id: string, name: string, subject: string, body: string }} OutreachTemplate */
 
+/** @param {string} id @returns {OutreachTemplate} */
+const template = (id) => /** @type {OutreachTemplate} */ (DEFAULT_TEMPLATES.find((row) => row.id === id));
+
+/** @param {OutreachOpportunity} [opportunity] */
 export function templateFor(opportunity = {}) {
   if (opportunity.brokenLink?.deadUrl) return template("broken-link");
   if (opportunity.listUrl) return template("ai-cited-list");
@@ -77,6 +92,7 @@ export function proofLines(proof = {}) {
   return lines.length ? `So you can judge it without asking:\n${lines.join("\n")}` : PROOF_FALLBACK;
 }
 
+/** @param {OutreachOpportunity} [opportunity] @param {{ site?: string, myName?: string, contactName?: string, proof?: { testLogin?: string, pricing?: string, number?: string } }} [options] @returns {Record<string, string>} */
 export function pitchVariables(opportunity = {}, { site = "", myName = "", contactName = "", proof = {} } = {}) {
   const topic = opportunity.keywords?.[0]?.keyword || opportunity.prompts?.[0] || "this topic";
   const broken = opportunity.brokenLink?.deadUrl ? opportunity.brokenLink : null;
@@ -102,19 +118,23 @@ export function pitchVariables(opportunity = {}, { site = "", myName = "", conta
   };
 }
 
+/** @param {unknown} text @param {Record<string, unknown>} [variables] */
 export function fillTemplate(text, variables = {}) {
   return String(text || "").replace(/\{([a-z_]+)\}/g, (whole, key) =>
     Object.hasOwn(variables, key) ? String(variables[key] ?? "") : whole
   );
 }
 
+/** @param {unknown} text @returns {string[]} */
 export function unfilledFields(text) {
   return [...new Set([...String(text || "").matchAll(/\{([a-z_]+)\}/g)].map((match) => match[1]))];
 }
 
+/** @param {unknown} input @param {string} sentAt an ISO time @returns {{ ok: true, plan: Array<{ step: number, body: string, sendAt: string }> } | { ok: false, error: string }} */
 export function followUpPlan(input, sentAt) {
   const rows = Array.isArray(input) ? input.slice(0, MAX_FOLLOW_UPS) : [];
   let offset = 0;
+  /** @type {Array<{ step: number, body: string, sendAt: string }>} */
   const plan = [];
   for (const [index, row] of rows.entries()) {
     const days = Number(row?.days);
@@ -127,24 +147,29 @@ export function followUpPlan(input, sentAt) {
   return { ok: true, plan };
 }
 
+/** @param {string} value */
 const encodeHeader = (value) =>
   /^[\x20-\x7e]*$/.test(value) ? value : `=?UTF-8?B?${bytesToBase64(new TextEncoder().encode(value))}?=`;
 
+/** @param {Uint8Array} bytes */
 function bytesToBase64(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);
 }
 
+/** @param {string} text */
 export function base64Url(text) {
   return bytesToBase64(new TextEncoder().encode(text)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** @param {unknown} value */
 const headerSafe = (value) =>
   String(value || "")
     .replace(/[\r\n]+/g, " ")
     .trim();
 
+/** @param {{ from?: string, to: string, subject: string, body: string, inReplyTo?: string, messageId?: string }} message */
 export function mimeMessage({ from = "", to, subject, body, inReplyTo = "", messageId = "" }) {
   const lines = [
     ...(from ? [`From: ${headerSafe(from)}`] : []),
@@ -163,6 +188,7 @@ export function mimeMessage({ from = "", to, subject, body, inReplyTo = "", mess
   return lines.join("\r\n");
 }
 
+/** @param {unknown} value */
 const addressOf = (value) => (String(value || "").match(/<([^>]+)>/)?.[1] || String(value || "")).trim().toLowerCase();
 
 const BOUNCE_SENDER = /mailer-daemon|postmaster|mail-delivery|^bounces?[+@]/;
@@ -181,8 +207,12 @@ const DISPOSABLE_DOMAINS = new Set([
   "throwawaymail.com"
 ]);
 
+/** @param {unknown} address */
 export const disposableAddress = (address) => DISPOSABLE_DOMAINS.has(String(address).split("@")[1] || "");
 
+/** @typedef {{ from?: string }} ThreadMessage */
+
+/** @param {ThreadMessage[] | null | undefined} messages @param {unknown} ownAddress @returns {"replied" | "bounced" | ""} */
 export function threadOutcome(messages, ownAddress) {
   const own = addressOf(ownAddress);
   let bounced = false;
@@ -195,6 +225,7 @@ export function threadOutcome(messages, ownAddress) {
   return bounced ? "bounced" : "";
 }
 
+/** @template {ThreadMessage} M @param {M[] | null | undefined} messages @param {unknown} ownAddress @returns {M | null} */
 export function replyFromThread(messages, ownAddress) {
   const own = addressOf(ownAddress);
   return (
@@ -205,6 +236,7 @@ export function replyFromThread(messages, ownAddress) {
   );
 }
 
+/** @param {unknown} subject */
 export function followUpSubject(subject) {
   const text = String(subject || "").trim();
   return /^re:/i.test(text) ? text : `Re: ${text}`;
