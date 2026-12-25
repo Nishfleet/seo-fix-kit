@@ -94,7 +94,7 @@ test("with a Cal.com link both pages show the button, opening a new tab with the
     assert.match(html, /How many client sites do you run\?<select[^>]* name="sites"/);
     assert.match(html, /Which SEO tool do you use now\?<input[^>]* name="tool"/);
     assert.ok(!/name="(sites|tool)"[^>]*required/.test(html), "answers are optional");
-    assert.ok(!html.includes(CAL), "the booking link is not in the page");
+    assert.doesNotMatch(html, /cal\.com\/seofixkit/, "the booking link is not in the page");
   }
   assert.match(agencies, /<section class="band" id="book-call">/);
   assert.equal(pricing.split(BUTTON).length - 1, 1, "only the Agency card has the button");
