@@ -1,0 +1,264 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import StatusMessage from "../../../StatusMessage.jsx";
+import { EmptyState, LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
+import { Icon } from "../../../components/Icon.jsx";
+import { CopyButton } from "../../../components/CopyButton.jsx";
+import { formatDate } from "../../../lib/format.js";
+import { shortDate } from "../../../lib/look-date.js";
+import { LoadingState } from "../../../components/look/Look.jsx";
+import { shownNextStepOn } from "../../../../shared/proposal-shown-day.js";
+import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
+import { enc, get, send, KEYS, plural } from "./helpers.js";
+
+function nextStepLine(row) {
+  if (row.answer === "yes") return "Client said yes";
+  if (row.answer === "no") return "Client said no";
+  if (!row.nextStepOn) return "";
+  return row.followUpDue
+    ? `Follow up: no answer by ${shortDate(row.nextStepOn)}`
+    : `Next step by ${shortDate(row.nextStepOn)}`;
+}
+
+function proposalStep(row) {
+  const day = shownNextStepOn(row);
+  return row.answer === "yes"
+    ? "Client said yes"
+    : row.answer === "no"
+      ? "Client said no"
+      : day
+        ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
+        : "";
+}
+
+function ProposalStatus({ row, phone = false }) {
+  const step = proposalStep(row);
+  const due = row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>;
+  if (phone) {
+    return (
+      <span className="agency-nl-due">
+        {due}
+        {[proposalSent(row), step].filter(Boolean).join(" · ")}
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="agency-nl-status">
+        {due}
+        {proposalSent(row)}
+      </span>
+      {step && <span className="agency-nl-due">{step}</span>}
+    </>
+  );
+}
+
+function proposalSent(row) {
+  return row.firstViewedAt ? `Opened ${shortDate(row.firstViewedAt)}` : `Sent ${shortDate(row.createdAt)}`;
+}
+
+function FollowUpNote({ count }) {
+  if (!count) return null;
+  return (
+    <StatusMessage tone="warning">
+      {count === 1
+        ? "1 proposal passed its next-step date with no answer. Follow up with the client, or mark their answer."
+        : `${count} proposals passed their next-step date with no answer. Follow up with each client, or mark their answers.`}
+    </StatusMessage>
+  );
+}
+
+function useProposalActions() {
+  const queryClient = useQueryClient();
+  const done = () => queryClient.invalidateQueries({ queryKey: KEYS.proposals });
+  const revoke = useMutation({
+    mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
+    onSuccess: done
+  });
+  const answer = useMutation({
+    mutationFn: (/** @type {{id: string, answer: string}} */ input) =>
+      send("PUT", `/api/agency/proposals/${enc(input.id)}/answer`, { answer: input.answer }),
+    onSuccess: done
+  });
+  return { revoke, answer };
+}
+
+function AnswerButtons({ row, answer, className = undefined }) {
+  if (row.answer) {
+    return (
+      <button
+        className={className}
+        disabled={answer.isPending}
+        onClick={() => answer.mutate({ id: row.id, answer: "" })}
+        type="button"
+      >
+        Clear answer
+      </button>
+    );
+  }
+  return (
+    <>
+      <button
+        className={className}
+        disabled={answer.isPending}
+        onClick={() => answer.mutate({ id: row.id, answer: "yes" })}
+        type="button"
+      >
+        Client said yes
+      </button>
+      <button
+        className={className}
+        disabled={answer.isPending}
+        onClick={() => answer.mutate({ id: row.id, answer: "no" })}
+        type="button"
+      >
+        Client said no
+      </button>
+    </>
+  );
+}
+
+export function ProposalsTab() {
+  const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
+  const { revoke, answer } = useProposalActions();
+  const rows = proposals.data?.proposals || [];
+  if (proposals.isPending) return <SkeletonRows rows={2} label="Loading proposals" />;
+  if (proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
+  if (!rows.length) {
+    return (
+      <EmptyState icon="file">
+        No proposals yet. Open a report and use “Make a proposal” to turn its fixes into a priced plan with a booking
+        link.
+      </EmptyState>
+    );
+  }
+  return (
+    <section className="app-card" aria-labelledby="agency-proposals">
+      <div className="app-card-head">
+        <h2 id="agency-proposals">Proposals</h2>
+      </div>
+      <FollowUpNote count={proposals.data?.followUps || 0} />
+      {answer.error && <StatusMessage tone="error">{answer.error.message}</StatusMessage>}
+      <ul className="agency-list" aria-label="Proposals">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <span>
+              <strong>{row.title}</strong>
+              <span className="app-card-subtle">
+                {row.clientName || row.host} · {row.price} {row.billing} · {row.items} fixes
+              </span>
+            </span>
+            <span className="app-card-subtle">
+              {row.firstViewedAt ? (
+                <>{`Opened ${formatDate(row.firstViewedAt)}`}</>
+              ) : (
+                <>{`Sent ${formatDate(row.createdAt)}`}</>
+              )}
+              {nextStepLine(row) && (
+                <span className={row.followUpDue ? "agency-follow-up" : undefined}>{` · ${nextStepLine(row)}`}</span>
+              )}
+            </span>
+            <span className="agency-actions">
+              <CopyButton className="text-button" label="Copy link" value={row.url} />
+              <a className="text-button" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
+                Open
+              </a>
+              <AnswerButtons answer={answer} className="text-button" row={row} />
+              <ConfirmButton
+                confirmLabel="Withdraw proposal"
+                label="Withdraw"
+                onConfirm={() => revoke.mutate(row.id)}
+              />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function ProposalsNew() {
+  const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
+  const { revoke, answer } = useProposalActions();
+  const rows = proposals.data?.proposals || [];
+  if (proposals.isPending) return <LoadingState label="Loading proposals" rows={3} />;
+  if (proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
+  if (!rows.length) {
+    return (
+      <p className="agency-nl-empty">
+        No proposals yet. Use Make a proposal on a report to price its fixes.{" "}
+        <a className="agency-nl-text-link" href="/beta/reports">
+          Open a report
+        </a>
+      </p>
+    );
+  }
+  return (
+    <div className="agency-nl-scroll">
+      <FollowUpNote count={proposals.data?.followUps || 0} />
+      {revoke.error && <StatusMessage tone="error">{revoke.error.message}</StatusMessage>}
+      {answer.error && <StatusMessage tone="error">{answer.error.message}</StatusMessage>}
+      <table aria-label="Proposals" className="nl-table agency-nl-table agency-nl-proposals">
+        <thead>
+          <tr>
+            <th className="agency-nl-client" scope="col">
+              Proposal
+            </th>
+            <th scope="col">Client</th>
+            <th className="nl-num" scope="col">
+              Price
+            </th>
+            <th className="agency-nl-date" scope="col">
+              Status
+            </th>
+            <th className="agency-nl-actions" scope="col">
+              <span className="nl-visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr className="agency-nl-hoverrow" key={row.id}>
+              <td className="agency-nl-client">
+                <a className="agency-nl-link" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
+                  {row.title}
+                </a>
+                <span className="agency-nl-host">{`${plural(row.items, "fix", "fixes")} priced`}</span>
+                <span className="agency-nl-phone-sub">
+                  {`${row.clientName || row.host} · ${row.price} ${row.billing}`}
+                  <ProposalStatus phone row={row} />
+                </span>
+              </td>
+              <td className="agency-nl-cell-cut">{row.clientName || row.host}</td>
+              <td className="nl-num">
+                {row.price} <span className="agency-nl-muted">{row.billing}</span>
+              </td>
+              <td className="agency-nl-date">
+                <ProposalStatus row={row} />
+              </td>
+              <td className="agency-nl-actions">
+                <span className="agency-nl-rowactions">
+                  <CopyButton className="text-button" label="Copy link" value={row.url} />
+                  <details className="agency-nl-more">
+                    <summary aria-label={`More for ${row.title}`}>
+                      <Icon name="more" size={16} />
+                    </summary>
+                    <div className="agency-nl-menu">
+                      <AnswerButtons answer={answer} row={row} />
+                      <ConfirmButton
+                        className=""
+                        confirmLabel="Withdraw proposal"
+                        disabled={revoke.isPending}
+                        label="Withdraw"
+                        onConfirm={() => revoke.mutate(row.id)}
+                      />
+                    </div>
+                  </details>
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
