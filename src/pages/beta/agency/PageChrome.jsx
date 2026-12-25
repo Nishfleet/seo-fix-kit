@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Icon } from "../../../components/Icon.jsx";
+import { EmptyVisual } from "../../../components/AppStates.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
 import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { enc, failedEmailKinds, plural } from "./helpers.js";
@@ -7,6 +8,9 @@ import { IntakeLink } from "./Intake.jsx";
 
 export const LockedCard = () => (
   <section className="app-card agency-locked" aria-labelledby="agency-locked">
+    <span aria-hidden="true" className="agency-locked-visual">
+      <EmptyVisual kind="rows" />
+    </span>
     <div className="app-card-head">
       <h2 id="agency-locked">Run your agency from one place</h2>
     </div>

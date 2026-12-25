@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { agentLinks, edgeSnippetScript, edgeWorkerScript } from "../../../shared/fix-apply/edge.js";
+import { agentLinks, edgeFixMap, edgeSnippetScript, edgeWorkerScript } from "../../../shared/fix-apply/edge.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 
@@ -24,10 +24,13 @@ export function EdgeFixes({ candidates, siteHost, agentFiles }) {
     };
     return mode === "worker" ? edgeWorkerScript(candidates, options) : edgeSnippetScript(candidates, options);
   }, [agentFiles, candidates, mode, siteHost]);
-  if (!candidates?.length) return null;
+  const shipped = useMemo(() => edgeFixMap(candidates || [], siteHost).count, [candidates, siteHost]);
+  if (!shipped) return null;
   return (
     <details className="cms-edge">
-      <summary>No CMS access? Ship all {candidates.length} fixes at the edge instead</summary>
+      <summary>
+        {`No CMS access? Ship the ${shipped} ${shipped === 1 ? "fix that lives" : "fixes that live"} in your pages’ HTML at the edge instead`}
+      </summary>
       <div className="severity-filter" role="group" aria-label="How to ship the fixes">
         <button aria-pressed={mode === "worker"} onClick={() => setMode("worker")} type="button">
           Cloudflare Worker

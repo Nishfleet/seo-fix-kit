@@ -83,3 +83,35 @@ for (const [look, start] of [
     assert.deepEqual(low, []);
   });
 }
+
+const TONE_SURFACES = {
+  "--tone-empty": ["--bg", "--card-bg", "--surface-card", "--surface-well"],
+  "--tone-good": ["--bg", "--card-bg", "--surface-card", "--surface-well", "--accent-soft"],
+  "--tone-warning": ["--bg", "--card-bg", "--surface-card", "--surface-well"],
+  "--tone-bad": ["--bg", "--card-bg", "--surface-card", "--surface-well", "--bad-soft"]
+};
+
+for (const [look, start] of [
+  ["light", ':root[data-look="new"] .app-shell,'],
+  ["dark", ':root[data-look="new"]:not([data-theme="light"]) .app-shell,']
+]) {
+  test(`in the ${look} new look, empty, good, warning and bad tones read at AA on the surfaces they sit on`, () => {
+    const tokens =
+      look === "dark"
+        ? { ...tokenBlock(':root[data-look="new"] .app-shell,'), ...tokenBlock(start) }
+        : tokenBlock(start);
+    const card = colourOf(tokens["--card-bg"], tokens, [255, 255, 255]);
+    assert.ok(card);
+    const low = Object.entries(TONE_SURFACES).flatMap(([tone, surfaces]) => {
+      const ink = colourOf(tokens[tone] ?? "", tokens, card);
+      if (!ink) return [`${tone} missing`];
+      return surfaces.flatMap((name) => {
+        const surface = colourOf(tokens[name] ?? "", tokens, card);
+        if (!surface) return [];
+        const ratio = contrast(ink, surface);
+        return ratio < 4.5 ? [`${tone} on ${name} ${ratio.toFixed(2)}`] : [];
+      });
+    });
+    assert.deepEqual(low, []);
+  });
+}

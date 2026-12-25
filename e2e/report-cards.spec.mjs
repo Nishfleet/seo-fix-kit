@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.mjs";
 import { signIn, seed, busyReport } from "./support/report-session.mjs";
 
-test("History labels the whole score range, draws a grey line and uses en dashes", async ({
+test("History labels the whole score range, draws the score line in the accent over a soft wash like Home, and uses en dashes", async ({
   page,
   request
 }, testInfo) => {
@@ -22,15 +22,17 @@ test("History labels the whole score range, draws a grey line and uses en dashes
   const labels = (await history.locator(".nl-chart-grid span").allInnerTexts()).map(Number);
   expect(Math.max(...labels)).toBeGreaterThanOrEqual(61);
   expect(Math.min(...labels)).toBeLessThanOrEqual(53);
-  const [stroke, grey] = await history.locator(".nl-chart-line").evaluate((line) => {
+  const [stroke, accent, wash] = await history.locator(".nl-chart-line").evaluate((line) => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--ink-3)";
+    probe.style.color = "var(--accent-line)";
     line.closest(".rnl-history")?.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
-    return [getComputedStyle(line).stroke, color];
+    const area = line.parentElement?.querySelector(".nl-chart-area");
+    return [getComputedStyle(line).stroke, color, area ? getComputedStyle(area).fill : "none"];
   });
-  expect(stroke).toBe(grey);
+  expect(stroke).toBe(accent);
+  expect(wash).not.toBe("none");
   await expect(history.locator("table.rnl-checks")).not.toContainText("—");
 });
 
