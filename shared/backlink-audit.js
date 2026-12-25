@@ -30,8 +30,9 @@ const RISKY_SOURCE_PATTERNS = [
 /** @typedef {{ id: string, sourceUrl: string, targetUrl: string, anyPage?: boolean, anchorText: string, statusHint: string, firstSeen: string, lastSeen: string }} BacklinkRow */
 /** @typedef {{ ok: boolean, status: number, evidence: string }} TargetStatus */
 /** @typedef {keyof typeof BACKLINK_SOURCES} BacklinkSourceId */
-/** @typedef {import("./audit/types").AuditFetcher} Fetcher */
-/** @typedef {{ fetcher?: Fetcher, privateAddressResolver?: import("./audit/types").PrivateDnsGuard, targetOrigin: string, targetHost: string, targetPageMap: Map<string, TargetStatus> }} InspectContext */
+/** @typedef {import("./audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {import("./audit/types").PrivateDnsGuard} PrivateDnsGuard */
+/** @typedef {{ fetcher?: AuditFetcher, privateAddressResolver?: PrivateDnsGuard | null, targetOrigin: string, targetHost: string, targetPageMap: Map<string, TargetStatus> }} InspectContext */
 
 /** @param {{ backlinks?: unknown, backlinkRows?: unknown, backlink_rows?: unknown, backlinkCsv?: unknown, backlink_csv?: unknown }} [input] rows as an array of objects, or CSV or tab-separated text
  * @param {string} [targetUrl] the page a row points at when it names none
@@ -118,7 +119,7 @@ export function backlinkSource(value) {
 
 /** @param {{ url?: string, origin?: string, pages?: { ok?: boolean, status?: number, url?: string, finalUrl?: string }[] }} [report] the audit report so far
  * @param {unknown} [input] the backlink rows to check, as an array or CSV text
- * @param {{ source?: string, allowPrivate?: boolean, limit?: number, fetcher?: Fetcher, privateAddressResolver?: import("./audit/types").PrivateDnsGuard, keywords?: string[], spamUpdate?: { name?: string } | null }} [options] */
+ * @param {{ source?: string, allowPrivate?: boolean, limit?: number, fetcher?: AuditFetcher, privateAddressResolver?: PrivateDnsGuard | null, keywords?: string[], spamUpdate?: { name?: string } | null }} [options] */
 export async function buildBacklinkAudit(report = {}, input = [], options = {}) {
   const source = backlinkSource(options.source);
   const parsed = parseBacklinkRows({ backlinks: input }, report.url || "", {
@@ -323,8 +324,8 @@ async function inspectBacklinkRow(row, context) {
 }
 
 /** @param {string} url
- * @param {Fetcher | undefined} fetcher
- * @param {import("./audit/types").PrivateDnsGuard | undefined} privateAddressResolver */
+ * @param {AuditFetcher | undefined} fetcher
+ * @param {PrivateDnsGuard | null | undefined} privateAddressResolver */
 async function fetchSource(url, fetcher, privateAddressResolver) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
