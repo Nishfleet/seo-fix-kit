@@ -5,6 +5,13 @@ import { cleanText, slug } from "./text.js";
 
 const enc = encodeURIComponent;
 
+/** @typedef {{ text: string, title: string, url: string, subreddit: string }} ComposeInput */
+/** @typedef {{ id: string, label: string, hosts: string[], maxChars: number, link: string, indexing: string, technical?: boolean, disclosure?: boolean, angle: string, compose: (draft: ComposeInput) => string }} PostChannel */
+/** @typedef {{ status: number, ok?: boolean, html?: string, robotsHeader?: string, url?: string }} FetchedPage */
+/** @typedef {{ keyword?: unknown, position: number, url?: string }} RankedKeyword */
+/** @typedef {{ url?: string, rankTracking?: { status?: string, keywords?: RankedKeyword[] } | null, pages?: { title?: string, h1s?: string[], url?: string }[] }} PostStackReport */
+
+/** @type {ReadonlyArray<PostChannel>} */
 export const POST_CHANNELS = Object.freeze([
   {
     id: "linkedin",
@@ -118,17 +125,21 @@ export const WEEKLY_STACK_LIMIT = 5;
 export const CHECK_AFTER_DAYS = 2;
 const DAY_MS = 86_400_000;
 
+/** @param {unknown} id */
 export const channelById = (id) => POST_CHANNELS.find((channel) => channel.id === id) || null;
 
+/** @param {unknown} input */
 export function pickChannels(input) {
   const wanted = Array.isArray(input) && input.length ? input.map(String) : DEFAULT_CHANNELS;
   return CHANNEL_IDS.filter((id) => wanted.includes(id));
 }
 
+/** @param {unknown} value */
 export function cleanKeyword(value) {
   return cleanText(value, 120).toLowerCase();
 }
 
+/** @param {unknown} value */
 export function cleanSubreddit(value) {
   const name = String(value || "")
     .trim()
@@ -136,6 +147,7 @@ export function cleanSubreddit(value) {
   return /^[A-Za-z0-9_]{3,21}$/.test(name) ? name : "";
 }
 
+/** @param {unknown} targetUrl @param {string} channelId */
 export function trackedLink(targetUrl, channelId) {
   const url = safeUrl(targetUrl);
   if (!url) return "";
@@ -146,6 +158,7 @@ export function trackedLink(targetUrl, channelId) {
   return url.href;
 }
 
+/** @param {unknown} text */
 function shingles(text) {
   const words = String(text || "")
     .toLowerCase()
@@ -158,6 +171,7 @@ function shingles(text) {
   return set;
 }
 
+/** @param {unknown} a @param {unknown} b */
 export function similarity(a, b) {
   const left = shingles(a);
   const right = shingles(b);
@@ -167,8 +181,10 @@ export function similarity(a, b) {
   return shared / (left.size + right.size - shared);
 }
 
+/** @param {string} value */
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {unknown} text @param {string} keyword */
 export function keywordCount(text, keyword) {
   if (!keyword) return 0;
   return (
@@ -176,12 +192,14 @@ export function keywordCount(text, keyword) {
   ).length;
 }
 
+/** @param {unknown} body @param {string} brand */
 export function disclosureWarning(body, brand) {
   return brand && !new RegExp(escapeRegex(brand), "i").test(String(body || ""))
     ? `Say you work on ${brand}: Reddit asks for it and readers trust it.`
     : "";
 }
 
+/** @param {unknown} channelId @param {{ body?: unknown } | null | undefined} post @param {{ keyword?: string, link?: string, brand?: string }} [context] */
 export function draftWarnings(channelId, post, { keyword = "", link = "", brand = "" } = {}) {
   const channel = channelById(channelId);
   if (!channel) return ["Unknown channel."];
@@ -200,6 +218,7 @@ export function draftWarnings(channelId, post, { keyword = "", link = "", brand 
   return warnings;
 }
 
+/** @param {{ channel: string, body?: unknown }[]} posts @param {string} [pageText] */
 export function duplicatePairs(posts, pageText = "") {
   const pairs = [];
   for (let i = 0; i < posts.length; i += 1) {
@@ -215,6 +234,7 @@ export function duplicatePairs(posts, pageText = "") {
   return pairs;
 }
 
+/** @param {{ keyword?: unknown, createdAt: string }[]} stacks @param {unknown} keyword @param {number} [now] */
 export function stackGuard(stacks, keyword, now = Date.now()) {
   const key = cleanKeyword(keyword);
   if (!key) return { ok: false, code: "BAD_KEYWORD", reason: "Pass a keyword." };
@@ -246,6 +266,7 @@ export function stackGuard(stacks, keyword, now = Date.now()) {
   return { ok: true };
 }
 
+/** @param {unknown} channelId @param {unknown} value */
 export function postUrlFits(channelId, value) {
   const channel = channelById(channelId);
   const url = safeUrl(value);
@@ -256,6 +277,7 @@ export function postUrlFits(channelId, value) {
 
 const LOGIN_WALL = /\b(sign ?in|log ?in)\b.{0,60}\b(to (see|view|continue))\b/i;
 
+/** @param {FetchedPage | null | undefined} result @param {string} siteDomain @param {string} [channelId] */
 export function livePostVerdict(result, siteDomain, channelId = "") {
   const channel = channelById(channelId);
   if (!result) return { status: "unverifiable" };
@@ -285,12 +307,14 @@ export const LIVE_LABELS = Object.freeze({
   unverifiable: "Can't check from outside (login wall)"
 });
 
+/** @param {unknown} value */
 const normalizeUrl = (value) => {
   const url = safeUrl(value);
   if (!url) return "";
   return `${url.hostname.replace(/^www\.|^m\.|^old\./, "")}${url.pathname.replace(/\/+$/, "")}`.toLowerCase();
 };
 
+/** @param {{ postUrl?: unknown, channel: string }[]} posts @param {{ keyword: string, checkedAt: string, results?: [number, string][] }[]} snapshots */
 export function seenInGoogle(posts, snapshots) {
   const byUrl = new Map();
   for (const post of posts) {
@@ -310,6 +334,7 @@ export function seenInGoogle(posts, snapshots) {
   return hits;
 }
 
+/** @param {{ status?: string, liveStatus?: string | null, postedAt?: string | null, google?: unknown }} post @param {number} [now] */
 export function nextStep(post, now = Date.now()) {
   if (post.status === "skipped") return "";
   if (post.status !== "posted") return "post";
@@ -321,6 +346,7 @@ export function nextStep(post, now = Date.now()) {
   return post.google ? "done" : "wait-for-google";
 }
 
+/** @param {unknown} channelId @param {{ body?: string, title?: string, url?: string, subreddit?: string }} [draft] */
 export function composeUrl(channelId, { body = "", title = "", url = "", subreddit = "" } = {}) {
   const channel = channelById(channelId);
   if (!channel) return "";
@@ -328,6 +354,7 @@ export function composeUrl(channelId, { body = "", title = "", url = "", subredd
   return channel.compose({ text, title, url, subreddit: cleanSubreddit(subreddit) });
 }
 
+/** @param {PostStackReport} [report] */
 export function keywordCandidates(report = {}) {
   const rows = report?.rankTracking?.status === "ready" ? report.rankTracking.keywords || [] : [];
   return rows
@@ -342,6 +369,7 @@ export function keywordCandidates(report = {}) {
     .slice(0, 25);
 }
 
+/** @param {PostStackReport} [report] */
 export function postStackTeaser(report = {}) {
   const candidates = keywordCandidates(report);
   if (!candidates.length) return null;
@@ -352,14 +380,20 @@ export function postStackTeaser(report = {}) {
   };
 }
 
+/** @param {PostStackReport} [report] @param {string} [keyword] @param {unknown} [explicit] */
 export function targetFor(report = {}, keyword = "", explicit = "") {
   const site = registrableDomain(report?.url || "");
   const pick = safeUrl(explicit);
   if (pick && registrableDomain(pick.hostname) === site) return pick.href;
   const key = cleanKeyword(keyword);
-  const ranked = (report?.rankTracking?.keywords || []).find((row) => cleanKeyword(row.keyword) === key && row.url);
+  const ranked = (report?.rankTracking?.keywords || []).find(
+    /** @type {(row: RankedKeyword) => row is RankedKeyword & { url: string }} */ (
+      (row) => Boolean(cleanKeyword(row.keyword) === key && row.url)
+    )
+  );
   if (ranked && registrableDomain(ranked.url) === site) return ranked.url;
   const words = key.split(/\s+/).filter((word) => word.length > 2);
+  /** @type {{ score: number, url: string | undefined } | null} */
   let best = null;
   for (const page of report?.pages || []) {
     const text = `${page.title || ""} ${(page.h1s || [])[0] || ""} ${page.url || ""}`.toLowerCase();
@@ -386,6 +420,7 @@ export const POST_STACK_SCHEMA = {
   additionalProperties: false
 };
 
+/** @param {{ keyword: string, brand: string, site: string, targetUrl: string, pageSummary?: string, channels: string[], links: Record<string, string> }} input channels are known ids, as pickChannels returns them */
 export function postStackPrompt({ keyword, brand, site, targetUrl, pageSummary = "", channels, links }) {
   return [
     `Write one post per channel to share the page ${targetUrl} from ${brand} (${site}) with people searching for "${keyword}".`,
@@ -393,7 +428,7 @@ export function postStackPrompt({ keyword, brand, site, targetUrl, pageSummary =
     "Each post must stand on its own and be useful even if nobody clicks: a real tip, example or checklist from the page's topic. Every post takes a different angle and different wording; never reuse sentences across posts or copy the page. Use the exact search phrase at most once or twice, naturally. No invented facts, numbers, reviews or quotes. No clickbait, no 'game-changer', no emoji walls.",
     "Channels:",
     ...channels.map((id) => {
-      const channel = channelById(id);
+      const channel = /** @type {PostChannel} */ (channelById(id));
       const link =
         channel.link === "bio"
           ? "No link in the text; end with 'Link in bio'."
@@ -406,18 +441,24 @@ export function postStackPrompt({ keyword, brand, site, targetUrl, pageSummary =
     .join("\n");
 }
 
+/** @param {unknown} keyword */
 export function gistFileName(keyword) {
   return `${slug(keyword, "guide", 60)}.md`;
 }
 
 export const PUBLISHABLE_CHANNELS = ["github_gist", "google_doc", "linkedin"];
 
+/** @param {unknown} value */
 const escapeHtml = (value) =>
   String(value).replace(
     /[&<>"']/g,
-    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]
+    (char) =>
+      /** @type {Record<string, string>} */ ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        char
+      ]
   );
 
+/** @param {unknown} text */
 function inlineHtml(text) {
   return escapeHtml(text)
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
@@ -425,8 +466,11 @@ function inlineHtml(text) {
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2">$2</a>');
 }
 
+/** @param {unknown} markdown @param {string} [title] */
 export function markdownToHtml(markdown, title = "") {
+  /** @type {string[]} */
   const out = [];
+  /** @type {string | null} */
   let list = null;
   const close = () => {
     if (list) out.push(`</${list}>`);
@@ -447,7 +491,7 @@ export function markdownToHtml(markdown, title = "") {
         out.push(`<${kind}>`);
         list = kind;
       }
-      out.push(`<li>${inlineHtml((bullet || numbered)[1])}</li>`);
+      out.push(`<li>${inlineHtml((bullet || numbered)?.[1])}</li>`);
     } else if (!line.trim()) {
       close();
     } else {
@@ -459,10 +503,12 @@ export function markdownToHtml(markdown, title = "") {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body>${out.join("")}</body></html>`;
 }
 
+/** @param {unknown} text */
 export function linkedinCommentary(text) {
   return String(text || "").replace(/[\\|{}@[\]()<>#*_~]/g, (char) => `\\${char}`);
 }
 
+/** @param {unknown} header */
 export function gistTokenScopesOk(header) {
   const scopes = String(header || "")
     .split(",")

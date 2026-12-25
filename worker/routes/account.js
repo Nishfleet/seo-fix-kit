@@ -604,7 +604,7 @@ async function getAuditLog(request, env) {
     limit: 50,
     before: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(before) ? before : ""
   });
-  return jsonNoStore({ ok: true, events, nextBefore: events.length === 50 ? events.at(-1).at : "" });
+  return jsonNoStore({ ok: true, events, nextBefore: events.length === 50 ? events.at(-1)?.at : "" });
 }
 
 const RegionalBody = body({ timeZone: text(64), locale: text(35), language: text(8), appLanguage: text(8) });

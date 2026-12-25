@@ -1,8 +1,14 @@
+/** @typedef {{ clicks: number, impressions: number }} ClickTotals */
+/** @typedef {ReturnType<typeof dailyRows>[number]} DailyClicks */
+/** @typedef {ReturnType<typeof pageChanges>} PageChanges */
+/** @typedef {NonNullable<ReturnType<typeof buildSearchPulse>>} SearchPulse */
+
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const WEEK_MS = 7 * DAY_MS;
 const MIN_PAGE_CHANGE = 3;
 
+/** @param {number} now @param {number} [daysBack] */
 export function pacificDate(now, daysBack = 0) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Los_Angeles",
@@ -20,12 +26,14 @@ export function searchPulseRanges(now = Date.now()) {
   };
 }
 
+/** @param {ClickTotals[]} rows @returns {ClickTotals} */
 const total = (rows) =>
   rows.reduce((sum, row) => ({ clicks: sum.clicks + row.clicks, impressions: sum.impressions + row.impressions }), {
     clicks: 0,
     impressions: 0
   });
 
+/** @param {unknown} rows Search Console rows by hour */
 function hourRows(rows) {
   return (Array.isArray(rows) ? rows : [])
     .map((row) => ({
@@ -38,8 +46,11 @@ function hourRows(rows) {
     .sort((a, b) => a.at - b.at);
 }
 
+/** @param {unknown} day Search Console rows by page for the day @param {unknown} weekBefore the same day a week before */
 export function pageChanges(day, weekBefore) {
+  /** @param {unknown} rows */
   const clicks = (rows) => {
+    /** @type {Map<string, number>} */
     const map = new Map();
     for (const row of Array.isArray(rows) ? rows : []) {
       const page = String(row?.keys?.[0] || "");
@@ -65,16 +76,17 @@ export function pageChanges(day, weekBefore) {
   };
 }
 
+/** @param {{ hours: unknown, day: unknown, weekBefore: unknown, ranges?: ReturnType<typeof searchPulseRanges> | null }} input */
 export function buildSearchPulse({ hours, day, weekBefore, ranges }) {
   const rows = hourRows(hours);
   if (!rows.length) return null;
-  const latest = rows.at(-1).at;
+  const latest = rows[rows.length - 1].at;
   const last24 = total(rows.filter((row) => row.at > latest - DAY_MS));
   const weekAgo24 = total(rows.filter((row) => row.at > latest - DAY_MS - WEEK_MS && row.at <= latest - WEEK_MS));
   const hasWeekAgo = rows[0].at <= latest - WEEK_MS - DAY_MS + HOUR_MS;
   const hasDayBefore = rows[0].at <= latest - 2 * DAY_MS + HOUR_MS;
   return {
-    updatedThrough: rows.at(-1).hour,
+    updatedThrough: rows[rows.length - 1].hour,
     last24,
     previous24: hasDayBefore
       ? total(rows.filter((row) => row.at > latest - 2 * DAY_MS && row.at <= latest - DAY_MS))
@@ -92,11 +104,14 @@ export function buildSearchPulse({ hours, day, weekBefore, ranges }) {
 export const SEARCH_HISTORY_DAYS = 486;
 const PAGE_RANGE_DAYS = { week: 7, month: 30 };
 
+/** @param {string} day */
 const dayNumber = (day) => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+/** @param {number} number */
 const dayString = (number) => new Date(number * DAY_MS).toISOString().slice(0, 10);
 
 export function searchHistoryRanges(now = Date.now()) {
   const end = dayNumber(pacificDate(now, 1));
+  /** @param {number} days @param {number} [back] */
   const window = (days, back = 0) => ({
     startDate: dayString(end - back - days + 1),
     endDate: dayString(end - back)
@@ -108,6 +123,7 @@ export function searchHistoryRanges(now = Date.now()) {
   };
 }
 
+/** @param {unknown} rows Search Console rows by date, or stored daily rows */
 export function dailyRows(rows) {
   return (Array.isArray(rows) ? rows : [])
     .map((row) => ({
@@ -118,7 +134,9 @@ export function dailyRows(rows) {
     .filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.day));
 }
 
+/** @param {unknown} stored @param {unknown} fresh @param {string} [freshStart] */
 export function mergeSearchHistory(stored, fresh, freshStart) {
+  /** @type {Map<string, DailyClicks>} */
   const byDay = new Map();
   for (const row of dailyRows(stored)) byDay.set(row.day, row);
   if (freshStart) for (const day of byDay.keys()) if (day >= freshStart) byDay.delete(day);
@@ -126,6 +144,7 @@ export function mergeSearchHistory(stored, fresh, freshStart) {
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
+/** @param {unknown} stored @param {unknown} fresh @param {string} lastDay */
 export function changedHistoryDays(stored, fresh, lastDay) {
   const before = new Map(dailyRows(stored).map((row) => [row.day, row]));
   return dailyRows(fresh).filter((row) => {
@@ -135,6 +154,7 @@ export function changedHistoryDays(stored, fresh, lastDay) {
   });
 }
 
+/** @param {Map<number, DailyClicks>} byDay @param {number} first @param {number} last @param {number} earliest */
 function windowTotal(byDay, first, last, earliest) {
   if (last < earliest) return null;
   let clicks = 0;
@@ -150,6 +170,7 @@ function windowTotal(byDay, first, last, earliest) {
   return { clicks, impressions, days, partial: first < earliest };
 }
 
+/** @param {{ history: unknown, earliestDay?: string, endDay: string, pulse?: SearchPulse | null, pages?: Record<string, PageChanges> | null }} input */
 export function buildSearchRanges({ history, earliestDay, endDay, pulse, pages }) {
   const rows = dailyRows(history)
     .filter((row) => row.day <= endDay)
@@ -158,6 +179,7 @@ export function buildSearchRanges({ history, earliestDay, endDay, pulse, pages }
   const byDay = new Map(rows.map((row) => [dayNumber(row.day), row]));
   const end = dayNumber(endDay);
   const earliest = dayNumber([earliestDay, rows[0]?.day].filter(Boolean).sort()[0] || endDay);
+  /** @param {number} days */
   const span = (days) => ({
     current: windowTotal(byDay, end - days + 1, end, earliest),
     previous: windowTotal(byDay, end - 2 * days + 1, end - days, earliest)
@@ -173,11 +195,11 @@ export function buildSearchRanges({ history, earliestDay, endDay, pulse, pages }
     });
   }
   if (rows.length) {
-    for (const [key, days] of [
+    for (const [key, days] of /** @type {[string, number][]} */ ([
       ["week", 7],
       ["month", 30],
       ["year", 365]
-    ]) {
+    ])) {
       ranges.push({ key, days, ...span(days), pages: pages?.[key] || null });
     }
     const allDays = end - earliest + 1;
@@ -205,10 +227,11 @@ export function buildSearchRanges({ history, earliestDay, endDay, pulse, pages }
   };
 }
 
+/** @param {Record<string, { current?: unknown, previous?: unknown } | undefined> | null | undefined} results */
 export function rangePageChanges(results) {
   return Object.fromEntries(
     Object.keys(PAGE_RANGE_DAYS)
       .filter((key) => results?.[key]?.current && results?.[key]?.previous)
-      .map((key) => [key, pageChanges(results[key].current, results[key].previous)])
+      .map((key) => [key, pageChanges(results?.[key]?.current, results?.[key]?.previous)])
   );
 }

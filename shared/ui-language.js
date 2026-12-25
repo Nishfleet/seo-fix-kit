@@ -22,15 +22,19 @@ export const UI_LANGUAGE_NAMES_EN = Object.freeze({
   ur: "Urdu"
 });
 
+/** @typedef {{ regex: RegExp, slots: number[], target: string, longest: string, weight: number }} CompiledPattern */
+
 const LETTER = /\p{L}/u;
 const TOKEN = /^[\w./:#?=&%@+-]+$/;
 
+/** @param {unknown} value */
 export function collapse(value) {
   return String(value ?? "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
+/** @param {unknown} value */
 export function uiStringOf(value) {
   const text = collapse(value);
   if (text.length < 2 || text.length > 600 || !LETTER.test(text)) return "";
@@ -46,12 +50,14 @@ export function uiStringOf(value) {
   return text;
 }
 
+/** @param {unknown} code */
 export function isUiLanguage(code) {
   return Object.hasOwn(UI_LANGUAGES, String(code || ""));
 }
 
+/** @param {string | null | undefined} stored @param {unknown[] | null} [browserLanguages] */
 export function pickUiLanguage(stored, browserLanguages = []) {
-  if (isUiLanguage(stored)) return stored;
+  if (stored && isUiLanguage(stored)) return stored;
   for (const tag of browserLanguages || []) {
     const code = String(tag || "")
       .toLowerCase()
@@ -62,8 +68,10 @@ export function pickUiLanguage(stored, browserLanguages = []) {
 }
 
 const SLOT = /\{(\d)\}/g;
+/** @type {WeakMap<object, CompiledPattern[]>} */
 const patternCache = new WeakMap();
 
+/** @param {readonly string[]} quasis a template literal's fixed parts */
 export function uiPatternOf(quasis) {
   if (quasis.length < 2) return "";
   const pattern = collapse(quasis.map((part, index) => (index ? `{${index - 1}}${part}` : part)).join(""));
@@ -73,6 +81,7 @@ export function uiPatternOf(quasis) {
   return pattern;
 }
 
+/** @param {Record<string, unknown>} dictionary */
 function compiledPatterns(dictionary) {
   let list = patternCache.get(dictionary);
   if (list) return list;
@@ -91,11 +100,13 @@ function compiledPatterns(dictionary) {
   return list;
 }
 
+/** @param {string} key @param {Record<string, string>} dictionary */
 function translatePattern(key, dictionary) {
   for (const { regex, slots, target, longest } of compiledPatterns(dictionary)) {
     if (!key.includes(longest)) continue;
     const found = key.match(regex);
     if (!found) continue;
+    /** @type {string[]} */
     const values = [];
     slots.forEach((slot, index) => {
       const value = found[index + 1];
@@ -116,16 +127,22 @@ export function lookupText(key, dictionary) {
   return (/\p{L}/u.test(key) && translatePattern(key, dictionary)) || "";
 }
 
+/** @param {unknown} value
+ * @param {Record<string, string> | null | undefined} dictionary
+ * @returns {string} the text translated; its edge-whitespace pattern matches every string, so the match is never null
+ */
 export function translateText(value, dictionary) {
   const raw = String(value ?? "");
   if (!dictionary) return raw;
-  const match = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  const match = /** @type {RegExpMatchArray} */ (raw.match(/^(\s*)([\s\S]*?)(\s*)$/));
   const hit = lookupText(collapse(match[2]), dictionary);
   return hit ? `${match[1]}${hit}${match[3]}` : raw;
 }
 
+/** @param {string} text */
 const slotsOf = (text) => (text.match(SLOT) || []).sort().join();
 
+/** @param {unknown} text @param {Record<string, string> | null | undefined} dictionary */
 export function sentenceParts(text, dictionary) {
   const source = collapse(text);
   const target = dictionary && Object.hasOwn(dictionary, source) ? dictionary[source] : "";
@@ -137,7 +154,9 @@ export function sentenceParts(text, dictionary) {
   return (usable ? target : source).split(SLOT);
 }
 
+/** @param {Iterable<string>} strings @param {Record<string, string> | null | undefined} dictionary @param {number} [limit] */
 export function missingStrings(strings, dictionary, limit = Infinity) {
+  /** @type {string[]} */
   const out = [];
   for (const text of strings) {
     if (out.length >= limit) break;
