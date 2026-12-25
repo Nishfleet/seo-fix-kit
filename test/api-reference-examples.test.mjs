@@ -177,7 +177,7 @@ test("the API reference shows each request and response as copyable code in fold
   assert.match(html, /<script type="module" src="\/api-reference\.js"><\/script>/);
 });
 
-test("every documented parameter has a description, and none ends in a stray bar", () => {
+test("every documented parameter has a description that says what it does rather than listing values, none ends in a stray bar, and object parameters list their fields", () => {
   const html = apiReferenceHtml(ORIGIN, { newLook: true });
   const plain = (value = "") =>
     value
@@ -185,23 +185,61 @@ test("every documented parameter has a description, and none ends in a stray bar
       .map((part, index) => (index === 0 ? part : part.slice(part.indexOf(">") + 1)))
       .join("")
       .trim();
+  const bareList = (value) => /^[\w.-]+(?:,\s*[\w.-]+)+\.?$/.test(value) || /^must be true\.?$/i.test(value);
+  const fieldsOf = (article, name) =>
+    [
+      ...article.matchAll(
+        new RegExp(
+          `<code class="api-param-name">${name}</code>[\\s\\S]*?<ul class="api-param-children">([\\s\\S]*?)</ul></li>`,
+          "g"
+        )
+      )
+    ].map(([, list]) =>
+      [...list.matchAll(/<code class="api-param-name">([^<]*)<\/code>/g)].map(([, field]) => field)
+    )[0] ?? [];
   const missing = [];
   const stray = [];
+  const bare = [];
+  const unlisted = [];
   let total = 0;
+  let objects = 0;
   for (const article of html.split('<article class="api-op" id="').slice(1)) {
     const id = article.slice(0, article.indexOf('"'));
-    const rows = article.matchAll(
+    const top = article.replace(/<ul class="api-param-children">[\s\S]*?<\/ul>/g, "");
+    const rows = top.matchAll(
       /<li><p class="api-param-head"><code class="api-param-name">([^<]*)<\/code>[\s\S]*?<\/p>(?:<p class="api-param-text">([\s\S]*?)<\/p>)?<\/li>/g
     );
     for (const [, name, text] of rows) {
       total += 1;
       if (!plain(text)) missing.push(`${id} ${name}`);
       else if (/\|\s*\.?$/.test(plain(text))) stray.push(`${id} ${name}`);
+      else if (bareList(plain(text))) bare.push(`${id} ${name}: ${plain(text)}`);
+    }
+    const item = operation(id);
+    const body = item.requestBody?.content?.["application/json"]?.schema;
+    const fields = Object.entries(body?.properties || {}).map(([name, schema]) => [name, schema]);
+    for (const [name, schema] of [
+      ...item.parameters.map((parameter) => [parameter.name, parameter.schema]),
+      ...fields
+    ]) {
+      const shape = schema?.properties
+        ? schema
+        : schema?.items?.properties
+          ? schema.items
+          : schema?.oneOf?.find((option) => option.properties || option.items?.properties);
+      const properties = shape?.properties || shape?.items?.properties;
+      if (!properties) continue;
+      objects += 1;
+      const expected = Object.keys(properties);
+      if (fieldsOf(article, name).join() !== expected.join()) unlisted.push(`${id} ${name}`);
     }
   }
   assert.ok(total > 500, `${total} parameters found`);
+  assert.ok(objects >= 10, `${objects} object parameters found`);
   assert.deepEqual(missing, []);
   assert.deepEqual(stray, []);
+  assert.deepEqual(bare, []);
+  assert.deepEqual(unlisted, []);
   const legacy = apiReferenceHtml(ORIGIN);
   const cells = [...legacy.matchAll(/<tr><th><code>[^<]*<\/code><\/th><td>[^<]*<\/td><td>([\s\S]*?)<\/td><\/tr>/g)];
   assert.equal(cells.length, total);
@@ -209,4 +247,11 @@ test("every documented parameter has a description, and none ends in a stray bar
     cells.filter(([, text]) => !plain(text)),
     []
   );
+  assert.deepEqual(
+    cells.filter(([, text]) => bareList(plain(text))),
+    []
+  );
+  const crawl = cells.find(([cell]) => cell.includes("<code>crawl_settings</code>"));
+  assert.ok(crawl, "createAudit lists crawl_settings");
+  assert.match(crawl[1], /<ul class="api-param-children"><li><code>include<\/code>/);
 });
