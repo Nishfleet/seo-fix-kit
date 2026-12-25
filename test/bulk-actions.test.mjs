@@ -184,3 +184,18 @@ test("bulk drafts and ignores skip what they can't change, and viewers and bad i
   });
   assert.equal(stranger.status, 400);
 });
+
+test("the server refuses a due date in year 2 and leaves the saved dates alone", async () => {
+  const { db, call } = world();
+  const owner = session(db, OWNER);
+  const year = new Date().getUTCFullYear();
+  const good = `${year + 1}-01-05`;
+  assert.equal((await call(owner, "POST", BULK, { issueIds: ["problem-0"], action: "due", dueOn: good })).status, 200);
+  for (const dueOn of ["0002-01-05", `${year - 2}-12-31`, "9999-01-05"]) {
+    const refused = await call(owner, "POST", BULK, { issueIds: ["problem-0"], action: "due", dueOn });
+    assert.equal(refused.status, 400, dueOn);
+    assert.match(refused.json.error, /^Pick a due date between /);
+  }
+  const [saved] = db.rows("SELECT due_on FROM issue_collaboration WHERE issue_id = ?", "problem-0");
+  assert.equal(saved.due_on, good);
+});

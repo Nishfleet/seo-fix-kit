@@ -49,6 +49,7 @@ test("a bulk status change confirms in a toast without moving the list, and can 
   await rows.nth(0).getByRole("checkbox").check();
   await rows.nth(1).getByRole("checkbox").check();
   const bar = page.getByRole("toolbar", { name: "2 problems selected" });
+  if (testInfo.project.name === "mobile") await bar.getByRole("button", { name: "Actions" }).click();
   await bar.getByLabel("Status").selectOption("in_progress");
   await expect(notices(page)).toContainText("Updated 2 problems.");
   await expect(pills.nth(0)).toHaveText(/in progress/i);
@@ -70,6 +71,7 @@ test("bulk ignore asks first and leaves every problem when the answer is no", as
   await rows.nth(0).getByRole("checkbox").check();
   await rows.nth(1).getByRole("checkbox").check();
   const bar = page.getByRole("toolbar", { name: "2 problems selected" });
+  if (testInfo.project.name === "mobile") await bar.getByRole("button", { name: "Actions" }).click();
   let sent = 0;
   page.on("request", (sentRequest) => {
     if (sentRequest.url().endsWith("/bulk")) sent += 1;

@@ -143,12 +143,22 @@ export function canManageMember(allowedHosts, memberHosts = []) {
   return memberHosts.length > 0 && memberHosts.every((host) => allowedHosts.includes(host));
 }
 
-export function cleanDueOn(value) {
+/** @param {string} [today] */
+export function dueOnBounds(today = utcDay()) {
+  const year = Number(today.slice(0, 4));
+  return { min: `${year - 1}-01-01`, max: `${year + 10}-12-31` };
+}
+
+/** @param {unknown} value @param {{ today?: string, keep?: string }} [options] */
+export function cleanDueOn(value, { today = utcDay(), keep = "" } = {}) {
   const raw = String(value ?? "").trim();
   if (!raw) return { ok: true, dueOn: "" };
   const date = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00Z`) : null;
   if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw)
     return { ok: false, error: "Pick a real due date, like 2026-12-31." };
+  const { min, max } = dueOnBounds(today);
+  if (raw !== keep && (raw < min || raw > max))
+    return { ok: false, error: `Pick a due date between ${min} and ${max}.` };
   return { ok: true, dueOn: raw };
 }
 
