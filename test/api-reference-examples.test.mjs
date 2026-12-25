@@ -179,7 +179,11 @@ test("the API reference shows each request and response as copyable code in fold
 
 test("every documented parameter has a description, and none ends in a stray bar", () => {
   const html = apiReferenceHtml(ORIGIN, { newLook: true });
-  const plain = (value = "") => value.replace(/<[^>]+>/g, "").trim();
+  const plain = (value = "") =>
+    value
+      .replace(/<[^>]+>/g, "")
+      .replace(/[<>]/g, "")
+      .trim();
   const missing = [];
   const stray = [];
   let total = 0;
