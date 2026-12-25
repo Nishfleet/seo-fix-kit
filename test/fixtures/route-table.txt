@@ -8,6 +8,7 @@ DELETE /admin/report-grants/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > 
 DELETE /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/reviewer-access
 DELETE /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/roadmap/:id
 DELETE /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/session
+DELETE /api/agency/intake-links/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/agency/intake-links/:id
 DELETE /api/agency/intake/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/agency/intake/:id
 DELETE /api/agency/portal-users/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/agency/portal-users/:id
 DELETE /api/agency/proposals/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/agency/proposals/:id
@@ -56,6 +57,7 @@ DELETE /api/team/members/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* >
 DELETE /api/trackers/:provider <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/trackers/:provider
 DELETE /api/widget <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/widget
 DELETE /v1/agency/clients/:host/portal-users <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > DELETE /v1/agency/clients/:host/portal-users
+DELETE /v1/agency/intake-links/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > DELETE /v1/agency/intake-links/:id
 DELETE /v1/agency/proposals/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > DELETE /v1/agency/proposals/:id
 DELETE /v1/ai-visibility/sites/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > DELETE /v1/ai-visibility/sites/:id
 DELETE /v1/audits/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > DELETE /v1/audits/:id

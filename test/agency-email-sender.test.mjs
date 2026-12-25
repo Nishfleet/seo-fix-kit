@@ -161,3 +161,58 @@ test("client emails use the agency name and reply address, and a domain only onc
   const moved = await (await call("GET", "/api/agency/sender")).json();
   assert.equal(moved.sender.verified, false);
 });
+
+test("a sending domain that loses its TXT record twice in a row stops sending as the agency", async () => {
+  const { recheckSenderDomains } = await import("../worker/routes/agency-onboarding.js");
+  const db = createTestD1();
+  const row = (owner, address, extra = {}) =>
+    db.insert("agency_sender_settings", {
+      owner_email: owner,
+      sender_address: address,
+      verification_token: "sfk-sender=abc",
+      verified_at: "2026-11-01T00:00:00.000Z",
+      updated_at: "2026-11-01T00:00:00.000Z",
+      ...extra
+    });
+  row(OWNER, "reports@acme.example");
+  row("other@example.com", "hi@not-onboarded.example");
+  const env = { WAITLIST_DB: db, SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS: "acme.example" };
+  let answer = { ok: false, error: "The DNS TXT record is not visible yet." };
+  const asked = [];
+  const check = async (name) => {
+    asked.push(name);
+    return answer;
+  };
+  const state = () =>
+    db.rows("SELECT verified_at, last_error FROM agency_sender_settings WHERE owner_email = ?", OWNER)[0];
+  let day = new Date("2026-12-01T00:00:00.000Z");
+  const next = (days) => (day = new Date(day.getTime() + days * 86_400_000));
+
+  assert.deepEqual(await recheckSenderDomains(env, { now: day, check }), { checked: 1, cleared: 0 });
+  assert.deepEqual(asked, ["_seofixkit-sender.acme.example"], "only a domain that can send is re-checked");
+  assert.ok(state().verified_at, "one miss is not enough");
+  assert.match(state().last_error, /not visible/);
+  assert.deepEqual(await recheckSenderDomains(env, { now: day, check }), { checked: 0, cleared: 0 }, "not again today");
+
+  answer = { ok: false, error: "The DNS lookup failed. Wait a minute and check again." };
+  await recheckSenderDomains(env, { now: next(1), check });
+  assert.ok(state().verified_at, "a failed lookup does not count against the domain");
+
+  answer = { ok: true };
+  await recheckSenderDomains(env, { now: next(1), check });
+  assert.equal(state().last_error, null, "a pass clears the strike");
+  assert.deepEqual(await recheckSenderDomains(env, { now: next(1), check }), { checked: 0, cleared: 0 }, "weekly");
+
+  answer = { ok: false, error: "The DNS TXT record is not visible yet." };
+  await recheckSenderDomains(env, { now: next(7), check });
+  await recheckSenderDomains(env, { now: next(1), check });
+  assert.equal(state().verified_at, null);
+  const sender = resolveSender({
+    fallback: "SEO Fix Kit <hello@seofixkit.com>",
+    settings: { senderAddress: "reports@acme.example", verifiedAt: state().verified_at || "" },
+    agencyName: "Acme Agency",
+    allowed: ["acme.example"]
+  });
+  assert.equal(sender.custom, false);
+  assert.deepEqual(sender.from, { name: "Acme Agency", email: "hello@seofixkit.com" });
+});

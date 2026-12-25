@@ -50,6 +50,13 @@ const SEVERITIES = ["critical", "warning", "notice"];
 
 const TEASER_AREAS = [...AREAS.map(([name]) => name), "Other"];
 
+const PAGE_DETAIL = /https?:\/\/|(?:^|[\s(])\/[\w%~-]|["“”«»]|\{[^}]*\}/;
+
+function teaserTitle(title) {
+  const key = issuePatternKey(title);
+  return PAGE_DETAIL.test(key) ? "" : key;
+}
+
 function teaserArea(title) {
   const text = String(title || "");
   return AREAS.find(([, pattern]) => pattern.test(text))?.[0] || "Other";
@@ -74,7 +81,7 @@ function teaserSummary(report = {}) {
     if (finding.pageUrl) pages.add(String(finding.pageUrl));
     return {
       id: String(finding.id || `issue-${index + 1}`),
-      title: issuePatternKey(finding.title),
+      title: teaserTitle(finding.title),
       severity,
       area,
       scoreGain: points(finding),
@@ -95,7 +102,7 @@ function teaserSummary(report = {}) {
     }
     grouped.set(key, {
       id: `problem-${grouped.size + 1}`,
-      title: key,
+      title: teaserTitle(finding.title),
       severity,
       area: teaserArea(finding.title),
       pages: 1,

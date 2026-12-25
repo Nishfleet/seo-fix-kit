@@ -49,8 +49,9 @@
 /worker/routes/access.js    @nish3451
 /worker/lib/access-events.js @nish3451
 /src/pages/beta/SignIn.jsx  @nish3451
-# Data deletion and privacy promises (pages.js holds the privacy and terms text).
+# Data deletion and privacy promises (pages/policy.js holds the privacy and terms text).
 /worker/lib/account-deletion.js @nish3451
 /worker/routes/account.js   @nish3451
 /worker/lib/report-data.js  @nish3451
 /worker/routes/pages.js     @nish3451
+/worker/routes/pages/policy.js @nish3451

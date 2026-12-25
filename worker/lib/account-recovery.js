@@ -23,7 +23,7 @@ import {
   recoveryTeamNoticeMessage,
   recoveryWaitingMessage
 } from "./recovery-emails.js";
-import { constantTimeEqual, sha256Hex } from "./security.js";
+import { checkQuotaSet, constantTimeEqual, sha256Hex } from "./security.js";
 import { normalizeEmail } from "./text.js";
 
 /** @description How long the owner has to cancel a recovery before the contact can finish it. */
@@ -40,6 +40,7 @@ const CODE_MINUTES = 10;
 const CODE_ATTEMPTS = 3;
 const DAILY_CODES = 5;
 const DAY_MS = 86_400_000;
+const RESEND_GAP_MS = 10 * 60_000;
 const STALE_FINISH_MS = 10 * 60_000;
 
 const randomHex32 = () =>
@@ -382,7 +383,8 @@ export async function askToRecover(env, { accountEmail, contactEmail, origin, no
   if (Number(recent?.n || 0) >= DAILY_START_LINKS) return { ok: true };
   const waiting = await waitingRequestFor(env, account);
   if (waiting) {
-    if (waiting.contact_email === contact) await sendFinishLink(env, waiting, { origin, now });
+    if (waiting.contact_email === contact && (await mayResend(env, waiting.id, now)))
+      await sendFinishLink(env, waiting, { origin, now });
     return { ok: true };
   }
   const token = randomHex32();
@@ -412,6 +414,32 @@ export async function askToRecover(env, { accountEmail, contactEmail, origin, no
     account
   );
   return { ok: true };
+}
+
+/** @param {any} env
+ * @param {string} id
+ * @param {Date} now
+ * @returns {Promise<boolean>} */
+async function mayResend(env, id, now) {
+  const slot = Math.floor(now.getTime() / RESEND_GAP_MS) * RESEND_GAP_MS;
+  const day = Math.floor(now.getTime() / DAY_MS) * DAY_MS;
+  const quota = await checkQuotaSet(env, [
+    {
+      bucket: `recovery-resend:${id}:${new Date(slot).toISOString()}`,
+      limit: 1,
+      windowStart: new Date(slot).toISOString(),
+      resetAt: new Date(slot + RESEND_GAP_MS),
+      error: ""
+    },
+    {
+      bucket: `recovery-resend-day:${id}:${new Date(day).toISOString().slice(0, 10)}`,
+      limit: DAILY_START_LINKS,
+      windowStart: new Date(day).toISOString(),
+      resetAt: new Date(day + DAY_MS),
+      error: ""
+    }
+  ]);
+  return quota.ok;
 }
 
 /** @description Emails the contact a fresh link to a recovery that has started: the finish link once the wait is

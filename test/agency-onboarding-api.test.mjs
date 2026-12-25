@@ -158,3 +158,48 @@ test("agency help covers client reporting and winning clients", () => {
   assert.match(JSON.stringify(slugs.get("client-reporting")), /portal/i);
   assert.match(JSON.stringify(slugs.get("win-clients")), /proposal/i);
 });
+
+test("an intake link can be turned off and rotated, by API and MCP, and a dead link takes no answers", async () => {
+  const { db, call } = world();
+  const first = await (await call("/v1/agency/intake-links", { method: "POST", body: {} })).json();
+  assert.match(first.id, /^[0-9a-f]{24}$/);
+  assert.ok(first.url.endsWith(`/intake/${first.id}`));
+  assert.equal((await call(new URL(first.url).pathname)).status, 200);
+
+  const rotated = await mcp(call, "create_intake_link", { rotate: true });
+  assert.equal(rotated.isError, false);
+  assert.notEqual(rotated.json.id, first.id, "rotate hands out a new link");
+  assert.equal((await call(new URL(first.url).pathname)).status, 404, "the old link is gone");
+  const submit = await call(new URL(first.url).pathname, { method: "POST" });
+  assert.equal(submit.status, 404);
+  assert.equal(db.rows("SELECT COUNT(*) AS n FROM agency_intake_submissions")[0].n, 0);
+  const same = await mcp(call, "create_intake_link", {});
+  assert.equal(same.json.id, rotated.json.id, "without rotate the current link comes back");
+
+  const off = await mcp(call, "revoke_intake_link", { intake_link_id: rotated.json.id });
+  assert.equal(off.json.revoked, true);
+  assert.equal((await call(new URL(rotated.json.url).pathname)).status, 404);
+  assert.equal((await call(`/v1/agency/intake-links/${rotated.json.id}`, { method: "DELETE" })).status, 404);
+  assert.equal(
+    db.rows("SELECT COUNT(*) AS n FROM agency_intake_links WHERE revoked_at IS NULL")[0].n,
+    0,
+    "no live link is left"
+  );
+  const fresh = await (await call("/v1/agency/intake-links", { method: "POST", body: {} })).json();
+  assert.ok(![first.id, rotated.json.id].includes(fresh.id), "asking again after turning it off makes a new link");
+
+  db.insert("offer_entitlements", {
+    id: "ent-other",
+    owner_email: "other@example.com",
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: now(),
+    updated_at: now()
+  });
+  db.prepare("UPDATE agency_intake_links SET owner_email = 'other@example.com' WHERE id = ?").bind(fresh.id).run();
+  assert.equal(
+    (await call(`/v1/agency/intake-links/${fresh.id}`, { method: "DELETE" })).status,
+    404,
+    "another agency's link can't be turned off"
+  );
+});

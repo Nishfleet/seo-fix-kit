@@ -4,6 +4,7 @@ import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { repairSprintEligibilityFromProposals } from "../../../shared/offers.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { toast } from "../../lib/toast.js";
 import { EarlyBird } from "../../components/EarlyBird.jsx";
 import {
   fixPackCheckoutDisabled,
@@ -131,7 +132,8 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
     queryClient.invalidateQueries({ queryKey: queryKeys.report(reportId), exact: true });
     setSprintCheckoutStatus("idle");
     setDecided((current) => ({ id: proposal.id, at: current.at + 1 }));
-    showMessage(action === "approve" ? "Repair approved." : newLookOn() ? "Repair ignored." : "Repair dismissed.");
+    if (!newLookOn()) showMessage(action === "approve" ? "Repair approved." : "Repair dismissed.");
+    else toast(action === "approve" ? "Repair approved." : "Repair ignored.");
   }
 
   async function startRepairSprintCheckout() {
