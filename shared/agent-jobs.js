@@ -409,7 +409,7 @@ const ISSUE_TEXT = {
 };
 
 /** @param {AgentJobs | null | undefined} check
- * @param {(repair: Record<string, unknown>) => void} add */
+ * @param {import("./audit/types").AddReadinessRepair} add */
 export function addAgentJobRepairs(check = {}, add) {
   if (check?.status !== "needs_review") return;
   for (const row of check.jobs || []) {

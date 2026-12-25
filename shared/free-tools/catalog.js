@@ -25,6 +25,16 @@ import {
   vitalsCheck
 } from "./live.js";
 
+/** @typedef {import("./generators.js").ToolValues} ToolValues */
+/** @typedef {import("./generators.js").TextMeasure} TextMeasure */
+/** @typedef {import("./live.js").LiveToolData} LiveToolData */
+/** @typedef {ReturnType<typeof metaTags> | ReturnType<typeof serpPreview> | ReturnType<typeof openGraph> | ReturnType<typeof schemaMarkup> | ReturnType<typeof robotsTxt> | ReturnType<typeof robotsTest> | ReturnType<typeof llmsTxt> | ReturnType<typeof hreflang> | ReturnType<typeof redirects> | ReturnType<typeof sitemapXml> | ReturnType<typeof utmLink> | ReturnType<typeof wordCount> | ReturnType<typeof keywordDensity> | ReturnType<typeof disavow> | ReturnType<typeof redirectCheck> | ReturnType<typeof headerCheck> | ReturnType<typeof indexabilityCheck> | ReturnType<typeof aiCrawlerCheck> | ReturnType<typeof structuredDataCheck> | ReturnType<typeof vitalsCheck>} ToolOutput */
+/** @typedef {(values: ToolValues, measure?: TextMeasure, data?: LiveToolData | null) => ToolOutput} ToolGenerate */
+/** @typedef {{ value: string, label: string }} ToolOption */
+/** @typedef {{ placeholder?: string, rows?: number, wide?: boolean, lines?: boolean, help?: string, showWhen?: { field: string, values: string[] } }} FieldExtra */
+/** @typedef {{ name: string, label: string, type: string, value: string, options?: ToolOption[] } & FieldExtra} ToolField */
+/** @typedef {{ slug: string, category: string, name: string, short: string, title: string, description: string, lead: string, generate?: ToolGenerate, live?: boolean, checklist?: typeof SEO_CHECKLIST, fields: ToolField[], howTo: string[], faq: { q: string, a: string }[], related: string[] }} FreeTool */
+
 export const TOOL_CATEGORIES = [
   {
     id: "live",
@@ -43,7 +53,9 @@ How do you know when running shoes are worn out? Look at the midsole. Deep creas
 
 Rotating two pairs of running shoes lets the foam recover between runs, so both pairs last longer.`;
 
+/** @param {string} name @param {string} label @param {string} [value] @param {FieldExtra} [extra] @returns {ToolField} */
 const text = (name, label, value = "", extra = {}) => ({ name, label, type: "text", value, ...extra });
+/** @param {string} name @param {string} label @param {string} [value] @param {FieldExtra} [extra] @returns {ToolField} */
 const url = (name, label, value = "", extra = {}) => ({
   name,
   label,
@@ -52,6 +64,7 @@ const url = (name, label, value = "", extra = {}) => ({
   placeholder: "https://",
   ...extra
 });
+/** @param {string} name @param {string} label @param {string} [value] @param {FieldExtra} [extra] @returns {ToolField} */
 const area = (name, label, value = "", extra = {}) => ({
   name,
   label,
@@ -61,6 +74,7 @@ const area = (name, label, value = "", extra = {}) => ({
   wide: true,
   ...extra
 });
+/** @param {string} name @param {string} label @param {ToolOption[]} options @param {string} [value] @param {FieldExtra} [extra] @returns {ToolField} */
 const select = (name, label, options, value, extra = {}) => ({
   name,
   label,
@@ -69,11 +83,15 @@ const select = (name, label, options, value, extra = {}) => ({
   value: value ?? options[0].value,
   ...extra
 });
+/** @param {...[string, string]} pairs */
 const opts = (...pairs) => pairs.map(([value, label]) => ({ value, label }));
+/** @param {string} field @param {...string} values */
 const when = (field, ...values) => ({ showWhen: { field, values } });
 
+/** @param {...string} types */
 const schemaShow = (...types) => when("schemaType", ...types);
 
+/** @param {string} example */
 const liveUrl = (example) => [url("url", "Page URL", example, { wide: true })];
 const LIVE_FAQ = {
   q: "What happens to the URL I enter?",
@@ -219,6 +237,7 @@ const LIVE_TOOLS = [
   faq: [...faq, LIVE_FAQ]
 }));
 
+/** @type {FreeTool[]} */
 export const FREE_TOOLS = [
   {
     slug: "meta-tags",
@@ -905,15 +924,20 @@ FREE_TOOLS.push(...LIVE_TOOLS);
 
 export const TOOL_PATHS = ["/tools", ...FREE_TOOLS.map((tool) => `/tools/${tool.slug}`)];
 
+/** @param {string} slug */
 export function toolBySlug(slug) {
   return FREE_TOOLS.find((tool) => tool.slug === slug) ?? null;
 }
 
+/** @param {FreeTool} tool */
 export function defaultValues(tool) {
   return Object.fromEntries(tool.fields.map((field) => [field.name, field.value ?? ""]));
 }
 
+/** @param {ToolField} field @param {ToolValues} values */
 export function isFieldVisible(field, values) {
   if (!field.showWhen) return true;
-  return field.showWhen.values.includes(values[field.showWhen.field]);
+  return field.showWhen.values.includes(
+    /** @type {string} includes only compares, so any value is safe */ (values[field.showWhen.field])
+  );
 }

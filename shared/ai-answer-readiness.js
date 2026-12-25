@@ -33,6 +33,37 @@ import {
 import { hasPriceText } from "./page-content-rules.js";
 import { cleanText, clipAtWord } from "./text.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
+/** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
+/** @typedef {import("./audit/types").RepairPageRef} RepairPageRef */
+/** @typedef {import("./audit/types").ReadinessRepairInput} ReadinessRepairInput */
+/** @typedef {import("./audit/types").AddReadinessRepair} AddReadinessRepair */
+/** @typedef {import("./agent-readiness.js").AgentProbes} AgentProbes */
+/** @typedef {import("./agent-readiness.js").AgentReadiness} AgentReadiness */
+/** @typedef {import("./agent-tool-quality.js").AgentToolQuality} AgentToolQuality */
+/** @typedef {import("./agent-jobs.js").AgentJobs} AgentJobs */
+/** @typedef {NonNullable<ReturnType<typeof import("./robots-access.js").robotsAccess>>} RobotsAccess */
+/** @typedef {ReturnType<typeof import("./robots-access.js").sectionBlocks>[number]} SectionBlock */
+/** @typedef {{ agent: string, product?: string, purpose?: string, rule?: string }} BlockedBot */
+/** @typedef {{ origin: string, blocked: BlockedBot[] }} SubdomainBlock */
+/** @typedef {{ agent: string, status?: number | null, url: string, wall?: string, redirectedTo?: string, price?: string }} FirewallRow */
+/** @typedef {Partial<RobotsAccess> & { sections?: SectionBlock[], subdomains?: SubdomainBlock[], firewall?: FirewallRow[], firewallBaselineStatus?: number | null, agents?: Partial<AgentProbes> }} CrawlerAccess */
+/** @typedef {{ ok?: boolean, html?: boolean, status?: number | null, url?: string, contentType?: string, content_type?: string, contentLength?: number, content_length?: number, body?: string, bodySample?: string, body_sample?: string, error?: string }} DiscoveryFileInput */
+/** @typedef {{ status?: string, summary?: { sitemapsFetched?: number, urlsDiscovered?: number, urlsWithLastmod?: number, topLastmodShare?: number, topLastmodDate?: string } }} InventorySummary */
+/** @typedef {Record<string, unknown>} TrafficRow */
+/** @typedef {AuditPage & { ok?: boolean, rendered?: RenderedPageFacts & { ok?: boolean }, static?: StaticPageFacts & { ok?: boolean } }} ReadinessSourcePage */
+/** @typedef {{ pages?: ReadinessSourcePage[], url?: string, scannedAt?: string, llmsTxt?: DiscoveryFileInput, llms_txt?: DiscoveryFileInput, keywordRankAudit?: { rows?: TrafficRow[] }, keyword_rank_audit?: { rows?: TrafficRow[] }, keywordRows?: TrafficRow[], keyword_rows?: TrafficRow[], crawlInventory?: InventorySummary | null, crawl_inventory?: InventorySummary | null, crawlerAccess?: CrawlerAccess | null, siteHome?: { agentHead?: { describedBy?: string, markdownAlternate?: string } | null } | null }} ReadinessReport */
+/** @typedef {{ llmsTxt?: DiscoveryFileInput, keywordRows?: TrafficRow[], keywordRankRows?: TrafficRow[], crawlerAccess?: CrawlerAccess | null, now?: string }} ReadinessOptions */
+/** @typedef {ReturnType<typeof pageEvidenceRows>[number]} EvidenceRow */
+/** @typedef {ReturnType<typeof pageSummary>} PageSummary */
+/** @typedef {ReturnType<typeof buildTrafficIndex>} TrafficIndex */
+/** @typedef {{ url?: unknown, pageUrl?: unknown }} TrafficPage */
+/** @typedef {{ contentDepth: ReturnType<typeof contentDepthCheck>, structuredData: ReturnType<typeof structuredDataCheck>, sourceClarity: ReturnType<typeof sourceClarityCheck>, answerStructure: ReturnType<typeof answerStructureCheck>, discoveryFiles: ReturnType<typeof discoveryFilesCheck>, crawlerAccess: ReturnType<typeof crawlerAccessCheck>, agentReadiness?: Partial<AgentReadiness>, agentToolQuality?: AgentToolQuality, agentJobs?: AgentJobs } & ReturnType<typeof aeoChecks>} ReadinessChecks */
+/** @typedef {ReadinessRepairInput & { priority: number, confidence: string, estimatedEffort: string, workType: string, source: string, affectedPages: RepairPageRef[], pageUrl: string, pageLabel: string }} ReadinessRepair */
+/** @typedef {{ url: string, label?: string, seed?: string, source?: string, error?: string, onPage?: unknown, questions?: string[] }} FanOutAnswer */
+/** @typedef {ReturnType<typeof buildAiAnswerReadiness>} AiAnswerReadiness */
+
 export const AEO_LIMITS = Object.freeze({
   jsMinRenderedWords: 150,
   jsStaticShare: 0.4,
@@ -66,6 +97,7 @@ const HELPFUL_SCHEMA_TYPES = new Set([
 const HELPFUL_SCHEMA_SUBTYPES =
   /(?:article|posting|business|service|store|restaurant|contractor|agent|dentist|plumber|electrician|locksmith|repair|company|painter|pestcontrol|clinic|physician|hotel|bakery|cafeorcoffeeshop|application)$/;
 
+/** @param {string} type */
 const isHelpfulSchemaType = (type) => HELPFUL_SCHEMA_TYPES.has(type) || HELPFUL_SCHEMA_SUBTYPES.test(String(type));
 
 const QUESTION_PATTERNS = [
@@ -78,6 +110,7 @@ const QUESTION_PATTERNS = [
   /\bwhen (should|do|does|is)\b/i
 ];
 
+/** @param {FirewallRow} row */
 function firewallRowText(row) {
   if (row.redirectedTo) return `${row.agent} got redirected to ${row.redirectedTo}`;
   if (row.wall) return `${row.agent} got ${row.wall} (HTTP ${row.status})`;
@@ -86,11 +119,12 @@ function firewallRowText(row) {
   return `${row.agent} got ${row.status}`;
 }
 
+/** @param {ReadinessReport} [report] @param {ReadinessOptions} [options] */
 export function buildAiAnswerReadiness(report = {}, options = {}) {
   const pages = pageEvidenceRows(report.pages || []);
   if (!pages.length) {
     return {
-      status: "skipped",
+      status: /** @type {const} */ ("skipped"),
       source: "ai-answer-readiness-proof",
       note: "AI Answer Readiness needs at least one loaded page to check. It does not sample AI engines or monitor citations.",
       summary: { pagesChecked: 0, repairOpportunityCount: 0 },
@@ -108,6 +142,7 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
       report.keyword_rank_audit?.rows ||
       []
   );
+  /** @type {ReadinessChecks} */
   const checks = {
     contentDepth: contentDepthCheck(pages),
     structuredData: structuredDataCheck(pages),
@@ -135,7 +170,7 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
   const summary = aiReadinessSummary(pages, checks, repairOpportunities, trafficIndex);
 
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     source: "ai-answer-readiness-proof",
     note: "AI Answer Readiness checks your pages' text with and without JavaScript, facts, schema, authors and dates, brand consistency, canonical tags, internal links, sitemap dates, AI crawler access in robots.txt and your CDN, optional llms.txt, and whether AI agents can ask for Markdown, find your well-known files and call your forms. It does not sample AI engines or monitor citations, and it does not measure AI visibility.",
     summary,
@@ -145,8 +180,10 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
   };
 }
 
+/** @param {Partial<AiAnswerReadiness>} [audit] */
 export function aiAnswerReadinessBriefLines(audit = {}) {
   if (audit.status !== "ready") return [];
+  /** @type {Partial<NonNullable<typeof audit.summary>>} */
   const summary = audit.summary || {};
   const lines = [
     "## AI Answer Readiness",
@@ -188,8 +225,10 @@ export function aiAnswerReadinessBriefLines(audit = {}) {
   return lines;
 }
 
+/** @param {Partial<AiAnswerReadiness>} [audit] */
 export function aiAnswerReadinessSummaryCopy(audit = {}) {
   if (audit.status !== "ready") return "";
+  /** @type {Partial<NonNullable<typeof audit.summary>>} */
   const summary = audit.summary || {};
   const repairCount = summary.repairOpportunityCount || audit.repairOpportunities?.length || 0;
   const trafficNote = summary.trafficRanked
@@ -201,6 +240,7 @@ export function aiAnswerReadinessSummaryCopy(audit = {}) {
   return `${repairCount} readiness ${repairCount === 1 ? "problem" : "problems"} found across ${summary.pagesChecked || 0} ${summary.pagesChecked === 1 ? "page" : "pages"}. This checks your pages, not AI answers. It is not live answer-engine sampling or citation monitoring.${trafficNote}`;
 }
 
+/** @param {ReadinessSourcePage[]} [pages] */
 const pageEvidenceRows = (pages = []) =>
   pages.map((page) => {
     const rendered = page.rendered || {};
@@ -244,6 +284,7 @@ const pageEvidenceRows = (pages = []) =>
     };
   });
 
+/** @param {EvidenceRow[]} [pages] */
 function contentDepthCheck(pages = []) {
   const indexablePages = pages.filter(isIndexable);
   const lowContentPages = indexablePages
@@ -264,6 +305,7 @@ function contentDepthCheck(pages = []) {
   };
 }
 
+/** @param {EvidenceRow[]} [pages] */
 function structuredDataCheck(pages = []) {
   const indexablePages = pages.filter(isIndexable);
   const pagesWithHelpfulSchema = indexablePages.filter(hasHelpfulSchema);
@@ -280,6 +322,7 @@ function structuredDataCheck(pages = []) {
   };
 }
 
+/** @param {EvidenceRow[]} [pages] */
 function sourceClarityCheck(pages = []) {
   const indexablePages = pages.filter(isIndexable);
   const missingCanonicalPages = indexablePages
@@ -300,6 +343,7 @@ function sourceClarityCheck(pages = []) {
   };
 }
 
+/** @param {EvidenceRow[]} [pages] */
 function answerStructureCheck(pages = []) {
   const indexablePages = pages.filter(isIndexable);
   const pagesWithQuestionStructure = indexablePages.filter(hasQuestionStructure);
@@ -318,10 +362,12 @@ function answerStructureCheck(pages = []) {
   };
 }
 
+/** @param {InventorySummary | null} [inventory] @param {Partial<ReturnType<typeof normalizeDiscoveryFile>>} [llmsTxt] */
 function discoveryFilesCheck(inventory = {}, llmsTxt = {}) {
   const summary = inventory?.summary || {};
-  const sitemapReady = ["ready", "empty"].includes(inventory?.status) && Number(summary.sitemapsFetched || 0) > 0;
-  const llmsOk = Boolean(llmsTxt.ok && (llmsTxt.contentLength > 0 || llmsTxt.bodySample));
+  const sitemapReady =
+    ["ready", "empty"].includes(String(inventory?.status)) && Number(summary.sitemapsFetched || 0) > 0;
+  const llmsOk = Boolean(llmsTxt.ok && (Number(llmsTxt.contentLength) > 0 || llmsTxt.bodySample));
   return {
     status: sitemapReady && llmsOk ? "passed" : "advisory",
     sitemapReady,
@@ -338,6 +384,7 @@ function discoveryFilesCheck(inventory = {}, llmsTxt = {}) {
   };
 }
 
+/** @param {CrawlerAccess | null | undefined} access */
 function crawlerAccessCheck(access) {
   if (!access?.ai)
     return { status: "unknown", checked: 0, allowed: 0, blocked: [], sections: [], subdomains: [], firewall: [] };
@@ -364,6 +411,7 @@ function crawlerAccessCheck(access) {
   };
 }
 
+/** @param {EvidenceRow[]} [pages] @param {ReadinessReport} [report] @param {ReadinessOptions} [options] */
 export function aeoChecks(pages = [], report = {}, options = {}) {
   const indexable = pages.filter(isIndexable);
   const now = Date.parse(options.now || report.scannedAt || "") || Date.now();
@@ -386,8 +434,10 @@ export function aeoChecks(pages = [], report = {}, options = {}) {
   };
 }
 
+/** @param {string} [sentence] */
 const quotable = (sentence = "") => cleanText(sentence, 160).replace(/[.!?]+$/, "");
 
+/** @param {string} [url] */
 function pathOf(url = "") {
   try {
     return new URL(url).pathname || "/";
@@ -396,8 +446,10 @@ function pathOf(url = "") {
   }
 }
 
+/** @param {EvidenceRow} page */
 const isPricingPage = (page) => /^\/(pricing|plans|prices)(\/|$)/i.test(pathOf(page.url));
 
+/** @param {EvidenceRow[]} [pages] */
 function jsDependenceCheck(pages = []) {
   const affected = pages
     .filter(
@@ -410,6 +462,7 @@ function jsDependenceCheck(pages = []) {
   return { status: affected.length ? "needs_repair" : "passed", pages: affected.slice(0, 10), count: affected.length };
 }
 
+/** @param {EvidenceRow[]} [pages] */
 function factDensityCheck(pages = []) {
   const affected = pages
     .filter((page) => !looksLikeArticle(pathOf(page.url), page.schemaTypes))
@@ -424,8 +477,10 @@ function factDensityCheck(pages = []) {
   return { status: affected.length ? "needs_repair" : "passed", pages: affected.slice(0, 10), count: affected.length };
 }
 
+/** @param {EvidenceRow[]} [pages] @param {TrafficRow[]} [queryRows] */
 function answerFirstCheck(pages = [], queryRows = []) {
   const topQuery = topQueriesByPage(queryRows, 1);
+  /** @type {(PageSummary & { lead: string, query: string, missesSubject: boolean, missesQuery: boolean })[]} */
   const affected = [];
   for (const page of pages) {
     if (!page.leadText || page.wordCount < AEO_LIMITS.leadMinPageWords) continue;
@@ -441,10 +496,12 @@ function answerFirstCheck(pages = [], queryRows = []) {
   return { status: affected.length ? "needs_review" : "passed", pages: affected.slice(0, 10), count: affected.length };
 }
 
+/** @param {EvidenceRow[]} [pages] @param {TrafficRow[]} [queryRows] @param {string} [siteUrl] */
 function queryCoverageCheck(pages = [], queryRows = [], siteUrl = "") {
   if (!queryRows.length) return { status: "skipped", pages: [], count: 0 };
   const byPage = topQueriesByPage(queryRows, AEO_LIMITS.queryRowsPerPage);
   const brand = new Set(contentTokens(hostLabel(siteUrl)));
+  /** @type {(PageSummary & { missingQueries: string[], missingImpressions: number })[]} */
   const affected = [];
   for (const page of pages) {
     const rows = byPage.get(normalizePageKey(page.url)) || [];
@@ -471,6 +528,7 @@ function queryCoverageCheck(pages = [], queryRows = [], siteUrl = "") {
   return { status: affected.length ? "needs_repair" : "passed", pages: affected.slice(0, 10), count: affected.length };
 }
 
+/** @param {EvidenceRow[]} [pages] @param {string} [siteUrl] */
 function entityConsistencyCheck(pages = [], siteUrl = "") {
   const named = pages.map((page) => ({ page, names: brandNames({ ...page, isHome: pathOf(page.url) === "/" }) }));
   const schemaGroups = brandGroups(
@@ -483,7 +541,9 @@ function entityConsistencyCheck(pages = [], siteUrl = "") {
   );
   const host = brandKey(hostLabel(siteUrl));
   const aliasKeys = [...new Set(named.flatMap(({ names }) => names.aliases.map(brandKey)))].filter(Boolean);
+  /** @param {string} key */
   const isAlias = (key) => aliasKeys.some((alias) => sameBrand(key, alias));
+  /** @type {{ source: string, name: string, pages: number }[]} */
   const conflicts = [];
   const primary = schemaGroups.find((group) => !isAlias(group.key)) || schemaGroups[0];
   const ownSchemaGroups = schemaGroups.filter((group) => group === primary || !isAlias(group.key));
@@ -494,6 +554,7 @@ function entityConsistencyCheck(pages = [], siteUrl = "") {
   }
   const brand = primary?.key || host;
   const nonHome = named.filter(({ page }) => pathOf(page.url) !== "/").length;
+  /** @param {{ pages: unknown[] }} group */
   const qualifies = (group) => group.pages.length >= 2 && group.pages.length * 4 >= nonHome;
   const offBrand = suffixGroups.filter(
     (group) => !sameBrand(group.key, brand) && !sameBrand(group.key, host) && !isAlias(group.key) && qualifies(group)
@@ -523,15 +584,20 @@ function entityConsistencyCheck(pages = [], siteUrl = "") {
   };
 }
 
+/** @param {EvidenceRow[]} [pages] @param {number} [now] */
 function trustSignalsCheck(pages = [], now = Date.now()) {
   const articles = pages
     .filter(
       (page) => page.wordCount >= AEO_LIMITS.articleMinWords && looksLikeArticle(pathOf(page.url), page.schemaTypes)
     )
     .map((page) => ({ page, meta: page.article }));
+  /** @type {PageSummary[]} */
   const noAuthor = [];
+  /** @type {PageSummary[]} */
   const noDate = [];
+  /** @type {(PageSummary & { lastDate: string })[]} */
   const stale = [];
+  /** @type {(PageSummary & { claims: string[] })[]} */
   const noSources = [];
   for (const { page, meta } of articles) {
     const summary = pageSummary(page);
@@ -556,6 +622,7 @@ function trustSignalsCheck(pages = [], now = Date.now()) {
   };
 }
 
+/** @param {InventorySummary | null} [inventory] */
 function sitemapDatesCheck(inventory = {}) {
   const summary = inventory?.summary || {};
   const urls = Number(summary.urlsDiscovered || 0);
@@ -582,10 +649,12 @@ function sitemapDatesCheck(inventory = {}) {
 const COMPARISON_PATH =
   /\/(?:[^/]*-)?(?:vs|versus|alternatives?|compare|comparison|competitors?)(?:-[^/]*)?(?:\/|$|\?)/i;
 
+/** @param {EvidenceRow[]} [pages] */
 function priceConsistencyCheck(pages = []) {
   const pricing = pages.filter(isPricingPage);
   const official = new Set(pricing.flatMap((page) => planPrices(page.bodyText)));
   if (!official.size) return { status: "skipped", conflicts: [] };
+  /** @param {string} price */
   const equivalent = (price) => {
     const match = price.match(/^(.*?)([\d.]+)\/(mo|yr)$/);
     if (!match) return false;
@@ -609,6 +678,7 @@ function priceConsistencyCheck(pages = []) {
   };
 }
 
+/** @param {EvidenceRow[]} [pages] */
 function offerSchemaCheck(pages = []) {
   const offerTypes = new Set(["product", "offer", "aggregateoffer", "softwareapplication", "service"]);
   const missing = pages
@@ -618,6 +688,7 @@ function offerSchemaCheck(pages = []) {
   return { status: missing.length ? "needs_review" : "passed", pages: missing.slice(0, 5) };
 }
 
+/** @param {string} [url] */
 function hostLabel(url = "") {
   try {
     const parts = new URL(url).hostname.replace(/^www\./i, "").split(".");
@@ -627,7 +698,9 @@ function hostLabel(url = "") {
   }
 }
 
+/** @param {TrafficRow[]} rows @param {number} limit */
 function topQueriesByPage(rows, limit) {
+  /** @type {Map<string, { query: string, impressions: number, clicks: number }[]>} */
   const byPage = new Map();
   for (const row of rows) {
     const key = normalizePageKey(row.pageUrl || row.page_url || row.page || row.url || "");
@@ -648,10 +721,14 @@ function topQueriesByPage(rows, limit) {
   return byPage;
 }
 
+/** @param {ReadinessChecks} checks @param {TrafficIndex} trafficIndex */
 function aiReadinessRepairOpportunities(checks, trafficIndex) {
+  /** @type {ReadinessRepair[]} */
   const items = [];
+  /** @type {AddReadinessRepair} */
   const add = (item) => {
     const affectedPages = sortPagesByTraffic(item.affectedPages || [], trafficIndex);
+    /** @type {RepairPageRef} */
     const lead = affectedPages[0] || {};
     items.push({
       priority: items.length + 1,
@@ -790,14 +867,18 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
   return prioritizeReadinessRepairs(items, trafficIndex);
 }
 
+/** @param {number} count @param {string} one @param {string} [many] */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** @param {{ label?: string }[]} [pages] @param {number} [limit] */
 const pageList = (pages = [], limit = 3) =>
   pages
     .slice(0, limit)
     .map((page) => page.label)
     .join(", ");
 
+/** @param {Partial<ReadinessChecks>} checks @param {AddReadinessRepair} add */
 function addAeoRepairs(checks = {}, add) {
+  /** @type {Partial<ReadinessChecks["crawlerAccess"]>} */
   const access = checks.crawlerAccess || {};
   if (access.sections?.length) {
     const rows = access.sections;
@@ -954,6 +1035,7 @@ function addAeoRepairs(checks = {}, add) {
       workType: "content"
     });
   }
+  /** @type {Partial<ReadinessChecks["trustSignals"]>} */
   const trust = checks.trustSignals || {};
   if (trust.noAuthor?.length) {
     add({
@@ -1043,7 +1125,7 @@ function addAeoRepairs(checks = {}, add) {
       confidence: "needs-review",
       title: "AI Answer Readiness: different prices on different pages",
       affectedPages: prices.conflicts,
-      proof: `The pricing page lists ${prices.official.join(", ")}, but ${prices.conflicts
+      proof: `The pricing page lists ${prices.official?.join(", ")}, but ${prices.conflicts
         .slice(0, 3)
         .map((row) => `${row.label} says ${row.prices.join(", ")}`)
         .join("; ")}.`,
@@ -1073,6 +1155,7 @@ function addAeoRepairs(checks = {}, add) {
   }
 }
 
+/** @param {ReadinessRepairInput & { trafficRanked?: boolean, trafficClicks?: number, trafficImpressions?: number }} [item] @param {number} [index] */
 const repairToFinding = (item = {}, index = 0) => ({
   id: item.issueId || `ai-answer-readiness-${index + 1}`,
   type: "ai-answer-readiness",
@@ -1092,6 +1175,7 @@ const repairToFinding = (item = {}, index = 0) => ({
   trafficImpressions: Number(item.trafficImpressions || 0)
 });
 
+/** @param {EvidenceRow[]} pages @param {ReadinessChecks} checks @param {unknown[]} repairs @param {TrafficIndex} trafficIndex */
 function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
   const penalty =
     (checks.contentDepth?.lowContentPages?.length ? 28 : 0) +
@@ -1146,8 +1230,10 @@ function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
   };
 }
 
+/** @param {EvidenceRow} page */
 const hasHelpfulSchema = (page) => page.schemaTypes.some(isHelpfulSchemaType);
 
+/** @param {EvidenceRow} page */
 function hasQuestionStructure(page) {
   if (page.schemaTypes.some((type) => ["faqpage", "howto"].includes(type))) return true;
   const headingText = page.headings.map((heading) => heading.text || "").filter(Boolean);
@@ -1156,11 +1242,13 @@ function hasQuestionStructure(page) {
   return QUESTION_PATTERNS.some((pattern) => pattern.test(combined));
 }
 
+/** @param {EvidenceRow} page */
 function isIndexable(page) {
   if (!page.ok || (page.status && (page.status < 200 || page.status >= 300))) return false;
   return !page.noindex && !hasNoindex(page.robots);
 }
 
+/** @param {EvidenceRow} page */
 const pageSummary = (page) => ({
   url: page.pageUrl,
   label: page.pageLabel,
@@ -1169,12 +1257,14 @@ const pageSummary = (page) => ({
   schemaTypes: page.schemaTypes
 });
 
+/** @param {unknown[]} types */
 const normalizeSchemaTypes = (types) =>
   types
     .flatMap((type) => String(type || "").split(","))
     .map((type) => type.trim().toLowerCase())
     .filter(Boolean);
 
+/** @param {DiscoveryFileInput} [file] */
 const normalizeDiscoveryFile = (file = {}) => ({
   ok: Boolean(file.ok),
   ...(file.html ? { html: true } : {}),
@@ -1190,6 +1280,7 @@ const normalizeDiscoveryFile = (file = {}) => ({
   error: cleanText(file.error || "", 300)
 });
 
+/** @param {string} [value] */
 function safePathLabel(value = "") {
   try {
     const url = new URL(value);
@@ -1199,7 +1290,9 @@ function safePathLabel(value = "") {
   }
 }
 
+/** @param {TrafficRow[]} rows */
 function buildTrafficIndex(rows) {
+  /** @type {Map<string, { clicks: number, impressions: number, rows: number }>} */
   const byUrl = new Map();
   let rowCount = 0;
   for (const row of rows) {
@@ -1218,9 +1311,11 @@ function buildTrafficIndex(rows) {
   return { rowCount, byUrl };
 }
 
+/** @param {TrafficPage} page @param {TrafficIndex} trafficIndex */
 const pageTraffic = (page, trafficIndex) =>
   trafficIndex.byUrl.get(normalizePageKey(page.url || page.pageUrl || "")) || { clicks: 0, impressions: 0 };
 
+/** @param {TrafficPage[]} pages @param {TrafficIndex} trafficIndex */
 function sumPageTraffic(pages, trafficIndex) {
   const seen = new Set();
   const total = { clicks: 0, impressions: 0, rows: 0 };
@@ -1237,6 +1332,7 @@ function sumPageTraffic(pages, trafficIndex) {
   return total;
 }
 
+/** @template {TrafficPage} T @param {T[]} pages @param {TrafficIndex} trafficIndex */
 const sortPagesByTraffic = (pages, trafficIndex) =>
   [...pages].sort((left, right) => {
     const a = pageTraffic(left, trafficIndex);
@@ -1244,8 +1340,10 @@ const sortPagesByTraffic = (pages, trafficIndex) =>
     return b.clicks - a.clicks || b.impressions - a.impressions;
   });
 
+/** @template {TrafficPage & { label?: unknown }} T @param {T[]} pages */
 function uniquePages(pages) {
   const seen = new Set();
+  /** @type {T[]} */
   const unique = [];
   for (const page of pages) {
     const key = normalizePageKey(page.url || page.pageUrl || "") || `${page.label || ""}|${unique.length}`;
@@ -1256,6 +1354,7 @@ function uniquePages(pages) {
   return unique;
 }
 
+/** @param {ReadinessRepair[]} items @param {TrafficIndex} trafficIndex */
 function prioritizeReadinessRepairs(items, trafficIndex) {
   const trafficRanked = Boolean(trafficIndex.rowCount);
   const scored = items.map((item) => ({ item, traffic: sumPageTraffic(item.affectedPages, trafficIndex) }));
@@ -1285,6 +1384,7 @@ function prioritizeReadinessRepairs(items, trafficIndex) {
   });
 }
 
+/** @param {unknown} [value] */
 export function normalizePageKey(value = "") {
   try {
     const url = new URL(String(value || "").trim());
@@ -1310,13 +1410,16 @@ export function normalizePageKey(value = "") {
   }
 }
 
+/** @param {unknown} value */
 function positiveMetric(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
+/** @param {number} value */
 const formatCount = (value) => Math.round(value).toLocaleString("en-US");
 
+/** @param {ReadinessReport} [report] @param {number} [limit] */
 export function fanOutSeeds(report = {}, limit = FAN_OUT_LIMITS.pages) {
   const pages = pageEvidenceRows(report.pages || []).filter(isIndexable);
   const rows =
@@ -1349,6 +1452,7 @@ export function fanOutSeeds(report = {}, limit = FAN_OUT_LIMITS.pages) {
     .map(({ url, label, seed, source }) => ({ url, label, seed, source }));
 }
 
+/** @param {ReadinessReport} [report] @param {FanOutAnswer[]} [answers] @param {{ engine?: string, method?: string, model?: string, askedFrom?: string, generatedAt?: string }} [meta] */
 export function fanOutResult(report = {}, answers = [], meta = {}) {
   const pages = new Map(pageEvidenceRows(report.pages || []).map((page) => [normalizePageKey(page.url), page]));
   const brand = new Set(contentTokens(hostLabel(report.url || "")));

@@ -4,6 +4,13 @@ import {
   SELF_SERVE_MAX_CRAWL_PAGES
 } from "./crawl-depth.js";
 
+/** @typedef {{ summary?: { urlsDiscovered?: number, truncated?: boolean }, sampleUrls?: { url?: string }[] }} CrawlInventory */
+/** @typedef {{ summary?: { pagesScanned?: number, maxPages?: number } | null, pages?: unknown[], crawlDepth?: { pages?: number } }} ScaleReport */
+/** @typedef {{ renderedCrawlTarget?: unknown, crawlScaleTarget?: unknown }} ScaleOptions */
+/** @typedef {{ severity: string, title: string, proof: string, fix: string, acceptance?: string, estimatedEffort?: string, workType?: string }} ScaleRepairInput */
+/** @typedef {ReturnType<typeof buildRenderedCrawlScalePlan>} RenderedCrawlScalePlan */
+/** @typedef {Extract<RenderedCrawlScalePlan, { status: "ready" }>["summary"]} ReadyScaleSummary */
+
 export const RENDERED_CRAWL_BATCH_PAGES = SELF_SERVE_MAX_CRAWL_PAGES;
 export const RENDERED_CRAWL_TARGETS = [
   {
@@ -26,6 +33,7 @@ export const RENDERED_CRAWL_TARGETS = [
   }
 ];
 
+/** @param {unknown} value @param {{ defaultPages?: unknown, maxPages?: unknown }} [options] */
 export function normalizeRenderedCrawlTarget(value, options = {}) {
   const defaultPages = Number(options.defaultPages || 0);
   const maxPages = Number(options.maxPages || CRAWLRAVEN_ENTERPRISE_CRAWL_PAGES);
@@ -34,6 +42,7 @@ export function normalizeRenderedCrawlTarget(value, options = {}) {
   return Math.min(Math.max(Math.round(parsed), 0), maxPages);
 }
 
+/** @param {unknown} value */
 export function renderedCrawlTargetSummary(value) {
   const pages = normalizeRenderedCrawlTarget(value);
   const tier = RENDERED_CRAWL_TARGETS.find((item) => item.pages === pages) || {
@@ -54,6 +63,7 @@ export function renderedCrawlTargetSummary(value) {
   };
 }
 
+/** @param {ScaleReport} [report] @param {CrawlInventory} [inventory] @param {ScaleOptions} [options] */
 export function buildRenderedCrawlScalePlan(report = {}, inventory = {}, options = {}) {
   const renderedPages = Number(report.summary?.pagesScanned || report.pages?.length || 0);
   const selectedMaxPages = Number(report.summary?.maxPages || report.crawlDepth?.pages || renderedPages || 0);
@@ -63,7 +73,7 @@ export function buildRenderedCrawlScalePlan(report = {}, inventory = {}, options
 
   if (!shouldPlan) {
     return {
-      status: "skipped",
+      status: /** @type {const} */ ("skipped"),
       source: "rendered-crawl-scale-plan",
       summary: {
         renderedPages,
@@ -95,7 +105,7 @@ export function buildRenderedCrawlScalePlan(report = {}, inventory = {}, options
   });
 
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     source: "rendered-crawl-scale-plan",
     note: "This is a plan for a large crawl in batches. The 50K or 100K crawl is not complete until every batch has run and has results.",
     summary: {
@@ -119,8 +129,10 @@ export function buildRenderedCrawlScalePlan(report = {}, inventory = {}, options
   };
 }
 
+/** @param {Partial<RenderedCrawlScalePlan>} [plan] */
 export function renderedCrawlScaleBriefLines(plan = {}) {
   if (plan.status !== "ready") return [];
+  /** @type {Partial<ReadyScaleSummary>} */
   const summary = plan.summary || {};
   const lines = [
     "## Rendered crawl scale plan",
@@ -150,8 +162,10 @@ export function renderedCrawlScaleBriefLines(plan = {}) {
   return lines;
 }
 
+/** @param {Partial<RenderedCrawlScalePlan>} [plan] */
 export function renderedCrawlScaleSummaryCopy(plan = {}) {
   if (plan.status !== "ready") return "";
+  /** @type {Partial<ReadyScaleSummary>} */
   const summary = plan.summary || {};
   return [
     `This audit loaded ${summary.renderedPages || 0} pages and planned batches for ${formatCount(summary.plannedUrlCount || summary.requestedTargetPages || 0)} URLs.`,
@@ -159,6 +173,7 @@ export function renderedCrawlScaleSummaryCopy(plan = {}) {
   ].join(" ");
 }
 
+/** @param {{ url?: string }[]} [sampleUrls] @param {number} [plannedUrlCount] @param {number} [renderedPages] */
 function buildBatchPreview(sampleUrls = [], plannedUrlCount = 0, renderedPages = 0) {
   const batches = [];
   const previewCount = Math.min(Math.ceil(plannedUrlCount / RENDERED_CRAWL_BATCH_PAGES), 5);
@@ -183,6 +198,7 @@ function buildBatchPreview(sampleUrls = [], plannedUrlCount = 0, renderedPages =
   return batches;
 }
 
+/** @param {{ renderedPages: number, selectedMaxPages: number, requestedTarget: number, inventoryUrls: number, plannedUrlCount: number, plannedBatches: number, inventory: CrawlInventory }} plan */
 function scaleRepairOpportunities({
   renderedPages,
   selectedMaxPages,
@@ -192,7 +208,9 @@ function scaleRepairOpportunities({
   plannedBatches,
   inventory
 }) {
+  /** @type {(ScaleRepairInput & { priority: number, confidence: string, estimatedEffort: string, workType: string, acceptance: string, source: string })[]} */
   const repairs = [];
+  /** @param {ScaleRepairInput} item */
   const addRepair = (item) => {
     repairs.push({
       priority: repairs.length + 1,
@@ -256,6 +274,7 @@ function scaleRepairOpportunities({
   return repairs;
 }
 
+/** @param {unknown} value */
 function formatCount(value) {
   const number = Number(value || 0);
   if (!Number.isFinite(number)) return "0";

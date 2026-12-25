@@ -21,6 +21,14 @@ import { searchOpportunityBriefLines } from "../search-opportunities.js";
 import { clipAtWord, markdownLineBreaks, plural } from "../text.js";
 import { isBrokenResource, performanceOpportunityEvidence } from "./page-helpers.js";
 
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").AuditFinding} AuditFinding */
+/** @typedef {import("./types").RepairPlanItem & { severity?: string }} BriefRepair */
+/** @typedef {Partial<Awaited<ReturnType<typeof import("./performance.js").collectPerformanceInsights>>> & { reason?: string }} BriefPerformance */
+/** @typedef {{ competitorBenchmark?: Parameters<typeof competitorBenchmarkBriefLines>[0], competitorPlaybook?: Parameters<typeof competitorPlaybookBriefLines>[0], crawlInventory?: Parameters<typeof crawlInventoryBriefLines>[0], renderedCrawlScale?: Parameters<typeof renderedCrawlScaleBriefLines>[0], crawlIntelligence?: Parameters<typeof crawlIntelligenceBriefLines>[0], backlinkAudit?: Parameters<typeof backlinkAuditBriefLines>[0], localSeoAudit?: Parameters<typeof localSeoAuditBriefLines>[0], searchPerformance?: Parameters<typeof searchPerformanceBriefLines>[0], searchOpportunities?: Parameters<typeof searchOpportunityBriefLines>[0], keywordRankAudit?: Parameters<typeof keywordRankAuditBriefLines>[0], keywordVolumes?: Parameters<typeof keywordVolumeBriefLines>[0], paidAds?: Parameters<typeof paidAdsBriefLines>[0], platformSeoAudit?: Parameters<typeof platformSeoAuditBriefLines>[0], aiAnswerReadiness?: Parameters<typeof aiAnswerReadinessBriefLines>[0], growthOpportunities?: Parameters<typeof growthOpportunitiesBriefLines>[0], geoReadiness?: Parameters<typeof geoReadinessBriefLines>[0] }} BriefSections */
+/** @typedef {BriefSections & { url?: string, score?: number, scannedAt?: string, summary: Partial<ReturnType<typeof import("./finalize-report.js").summarize>>, pages: AuditPage[], findings: AuditFinding[], repairPlan: BriefRepair[], performance?: BriefPerformance | null }} BriefReport */
+
+/** @param {AuditPage[]} [pages] */
 function renderCoverageBriefLines(pages = []) {
   const coverage = renderCoverage(pages);
   if (!coverage.raw) return [];
@@ -30,6 +38,7 @@ function renderCoverageBriefLines(pages = []) {
   ];
 }
 
+/** @type {Record<string, string>} */
 const BRIEF_SEVERITY = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
 const BRIEF_MAX_FIXES = 30;
@@ -38,6 +47,7 @@ const BRIEF_MAX_GUARDED = 20;
 
 const BRIEF_PROOF_CHARS = 200;
 
+/** @param {string} [value] */
 function briefDate(value) {
   const date = new Date(value || "");
   return Number.isNaN(date.getTime())
@@ -47,12 +57,13 @@ function briefDate(value) {
       );
 }
 
-/** @param {any[]} findings @param {any[]} repairPlan @returns {string[]} a line that counts the open problems the fix order leaves out and says where they are, or none */
+/** @param {AuditFinding[]} [findings] @param {BriefRepair[]} [repairPlan] @returns {string[]} a line that counts the open problems the fix order leaves out and says where they are, or none */
 function briefLeftOutLines(findings = [], repairPlan = []) {
   const planned = new Set(repairPlan.map((item) => `${item.title}\n${item.pageUrl || ""}`));
   const left = findings.filter(
     (finding) =>
-      Object.hasOwn(BRIEF_SEVERITY, finding?.severity) && !planned.has(`${finding.title}\n${finding.pageUrl || ""}`)
+      Object.hasOwn(BRIEF_SEVERITY, String(finding?.severity)) &&
+      !planned.has(`${finding.title}\n${finding.pageUrl || ""}`)
   );
   if (!left.length) return [];
   const counts = [
@@ -72,6 +83,7 @@ function briefLeftOutLines(findings = [], repairPlan = []) {
   ];
 }
 
+/** @param {BriefReport} report */
 export function buildRepairBrief(report) {
   const { url: startUrl, score, summary, pages, findings, repairPlan, performance } = report;
   const lines = [
@@ -104,7 +116,7 @@ export function buildRepairBrief(report) {
       const number = index + 1;
       const indent = " ".repeat(`${number}. `.length);
       lines.push(
-        `${number}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
+        `${number}. [${BRIEF_SEVERITY[String(item.severity)] || item.severity}] ${item.title}`,
         `${indent}- Proof: ${item.proof}`,
         `${indent}- Fix: ${item.fix}`,
         ...(item.acceptance ? [`${indent}- Done when: ${item.acceptance}`] : [])
@@ -159,6 +171,7 @@ export function buildRepairBrief(report) {
     if (Number.isFinite(performance.performanceScore)) {
       lines.push(`- Mobile PageSpeed score: ${performance.performanceScore}/100`);
     }
+    /** @type {Record<string, { display?: string } | null | undefined>} */
     const metrics = performance.labMetrics || {};
     if (metrics.largestContentfulPaint?.display) lines.push(`- LCP: ${metrics.largestContentfulPaint.display}`);
     if (metrics.totalBlockingTime?.display) lines.push(`- TBT: ${metrics.totalBlockingTime.display}`);
@@ -177,25 +190,24 @@ export function buildRepairBrief(report) {
   }
 
   lines.push(...resourceWaterfallBriefLines(pages[0]?.resourceWaterfall));
-  for (const [key, briefLines] of [
-    ["competitorBenchmark", competitorBenchmarkBriefLines],
-    ["competitorPlaybook", competitorPlaybookBriefLines],
-    ["crawlInventory", crawlInventoryBriefLines],
-    ["renderedCrawlScale", renderedCrawlScaleBriefLines],
-    ["crawlIntelligence", crawlIntelligenceBriefLines],
-    ["backlinkAudit", backlinkAuditBriefLines],
-    ["localSeoAudit", localSeoAuditBriefLines],
-    ["searchPerformance", searchPerformanceBriefLines],
-    ["searchOpportunities", searchOpportunityBriefLines],
-    ["keywordRankAudit", keywordRankAuditBriefLines],
-    ["keywordVolumes", keywordVolumeBriefLines],
-    ["paidAds", paidAdsBriefLines],
-    ["platformSeoAudit", platformSeoAuditBriefLines],
-    ["aiAnswerReadiness", aiAnswerReadinessBriefLines],
-    ["growthOpportunities", growthOpportunitiesBriefLines],
-    ["geoReadiness", geoReadinessBriefLines]
-  ])
-    lines.push(...briefLines(report[key]));
+  lines.push(
+    ...competitorBenchmarkBriefLines(report.competitorBenchmark),
+    ...competitorPlaybookBriefLines(report.competitorPlaybook),
+    ...crawlInventoryBriefLines(report.crawlInventory),
+    ...renderedCrawlScaleBriefLines(report.renderedCrawlScale),
+    ...crawlIntelligenceBriefLines(report.crawlIntelligence),
+    ...backlinkAuditBriefLines(report.backlinkAudit),
+    ...localSeoAuditBriefLines(report.localSeoAudit),
+    ...searchPerformanceBriefLines(report.searchPerformance),
+    ...searchOpportunityBriefLines(report.searchOpportunities),
+    ...keywordRankAuditBriefLines(report.keywordRankAudit),
+    ...keywordVolumeBriefLines(report.keywordVolumes),
+    ...paidAdsBriefLines(report.paidAds),
+    ...platformSeoAuditBriefLines(report.platformSeoAudit),
+    ...aiAnswerReadinessBriefLines(report.aiAnswerReadiness),
+    ...growthOpportunitiesBriefLines(report.growthOpportunities),
+    ...geoReadinessBriefLines(report.geoReadiness)
+  );
 
   const guarded = findings.filter((finding) => finding.severity === "good");
   if (guarded.length) {

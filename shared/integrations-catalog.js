@@ -1084,7 +1084,7 @@ export const INTEGRATIONS = [
 
 export const SWITCHING_ON = "Switching on soon";
 
-/** @param {Set<string>} ready */
+/** @param {(typeof INTEGRATIONS)[number]} item @param {Set<string>} ready */
 export function integrationAsServed(item, ready) {
   if (!item.needs || ready.has(item.needs)) return item;
   return {

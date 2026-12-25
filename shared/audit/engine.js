@@ -631,9 +631,7 @@ export function createAuditEngine({
     if (growthOpportunities.status === "ready") report.growthOpportunities = growthOpportunities;
     adopt("geoReadiness", buildGeoReadinessAudit(report));
 
-    finalizeReport(report, findings, scoring);
-
-    report.repairBrief = buildRepairBrief(report);
+    report.repairBrief = buildRepairBrief(finalizeReport(report, findings, scoring));
     stampRules(report);
 
     return report;
@@ -762,8 +760,7 @@ function servedErrorReport({
     indexability: indexabilitySummary(pages),
     projectedScore: null
   };
-  scoreReport(report, findings, { pages, startUrl, maxPages, unscored: true });
-  report.repairBrief = buildRepairBrief(report);
+  report.repairBrief = buildRepairBrief(scoreReport(report, findings, { pages, startUrl, maxPages, unscored: true }));
   return stampRules(report);
 }
 

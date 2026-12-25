@@ -33,7 +33,7 @@ export interface HreflangTag {
 }
 
 /** @description A script or stylesheet as a page lists it: an element record, or a bare address. */
-export type PageAsset = string | { src?: string; href?: string };
+export type PageAsset = string | { src?: string; href?: string; type?: string; async?: boolean; defer?: boolean };
 
 export interface PageHeading {
   level?: string;
@@ -169,6 +169,8 @@ export interface AgentFormFacts {
 }
 
 export interface StaticPageFacts extends PageView {
+  finalUrl?: string;
+  status?: number | null;
   schemaTypes?: unknown[];
   internalLinks?: PageLink[];
   links?: PageLink[];
@@ -259,6 +261,7 @@ export interface RenderedPageFacts extends PageView {
   tls?: TlsDetails | null;
   libraries?: { name: string; version: string }[];
   ads?: AdFacts;
+  scriptMainThread?: { url: string; ms: number }[];
 }
 
 /** @description The ad tags, consent signals and calls to action the rendered-page collector finds on a page. */
@@ -449,6 +452,8 @@ export interface AuditPage {
     brand?: BrandMarkupFacts;
     retired?: [string, string][];
     vocab?: ReturnType<typeof schemaVocabProblems>;
+    entityNames?: string[];
+    entityAliases?: string[];
   };
   schemaArticle?: ReturnType<typeof articleMeta>;
   qualitySchema?: QualitySchema;
@@ -705,3 +710,33 @@ export interface QualitySchema {
   authors: QualityAuthor[];
   orgName: string;
 }
+
+/** @description A page a repair points at: its address and short label, plus whatever summary fields the check adds. */
+export interface RepairPageRef {
+  url?: string;
+  label?: string;
+  [field: string]: unknown;
+}
+
+/** @description One repair an AI-readiness or agent-readiness check hands to its add callback. The known fields are listed and the rest are open. */
+export interface ReadinessRepairInput {
+  issueId?: string;
+  severity?: string;
+  title?: string;
+  why?: string;
+  proof?: string;
+  fix?: string;
+  acceptance?: string;
+  snippet?: string;
+  confidence?: string;
+  estimatedEffort?: string;
+  workType?: string;
+  source?: string;
+  affectedPages?: RepairPageRef[];
+  pageUrl?: string;
+  pageLabel?: string;
+  [field: string]: unknown;
+}
+
+/** @description The callback the readiness checks add their repairs through. */
+export type AddReadinessRepair = (repair: ReadinessRepairInput) => void;

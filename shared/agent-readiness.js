@@ -559,7 +559,7 @@ export function siteKind(pages = []) {
   return "content";
 }
 
-/** @param {{ crawlerAccess?: { agents?: Partial<AgentProbes> }, pages?: ReadinessPage[] }} [report]
+/** @param {{ crawlerAccess?: { agents?: Partial<AgentProbes> } | null, pages?: ReadinessPage[] }} [report]
  * @param {{ crawlerAccess?: { searchBlocked?: boolean, answersBlocked?: boolean, firewall?: unknown[], sections?: unknown[] }, jsDependence?: { count?: number }, discoveryFiles?: { sitemapReady?: boolean } }} [checks] */
 export function agentReadinessCheck(report = {}, checks = {}) {
   const probes = report.crawlerAccess?.agents;
@@ -675,7 +675,7 @@ function pathLabel(url = "") {
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** @param {Partial<AgentReadiness> | null | undefined} check
- * @param {(repair: Record<string, unknown>) => void} add */
+ * @param {import("./audit/types").AddReadinessRepair} add */
 export function addAgentReadinessRepairs(check = {}, add) {
   if (!check || check.status === "unknown" || !check.steps) return;
   if (check.heavyPages?.length) {

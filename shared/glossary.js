@@ -1,3 +1,6 @@
+/** @typedef {{ category?: string, tool?: string, related?: string[], blog?: string, integration?: string }} GlossaryExtra */
+
+/** @param {string} slug @param {string} term @param {string} definition @param {string} why @param {string} fix @param {GlossaryExtra} [extra] @returns {{ slug: string, term: string, definition: string, why: string, fix: string, lead?: string } & GlossaryExtra} */
 const T = (slug, term, definition, why, fix, extra = {}) => ({ slug, term, definition, why, fix, ...extra });
 
 export const GLOSSARY_CATEGORIES = [
@@ -624,6 +627,7 @@ const LEADS = {
     "IndexNow is an open protocol that lets a site tell participating search engines (Bing, Yandex, Seznam and others) instantly when URLs change."
 };
 
-for (const entry of GLOSSARY) entry.lead = LEADS[entry.slug] || entry.definition;
+for (const entry of GLOSSARY)
+  entry.lead = /** @type {Record<string, string | undefined>} */ (LEADS)[entry.slug] || entry.definition;
 
 export const GLOSSARY_BY_SLUG = new Map(GLOSSARY.map((entry) => [entry.slug, entry]));

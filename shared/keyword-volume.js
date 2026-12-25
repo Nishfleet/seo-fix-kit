@@ -1,3 +1,21 @@
+/** @typedef {{ year: number, month: number, count: number }} SeriesMonth */
+/** @typedef {{ peakMonth: string, lowMonth: string, swing: number, index: number[], yearOverYear: number | null }} Seasonality */
+/** @typedef {{ monthly: number, latest: number, months: number, seasonality: Seasonality | null }} SeriesSummary */
+/** @typedef {Map<string, SeriesSummary>} ProviderVolumes */
+/** @typedef {{ query?: string, keyword?: string, impressions?: unknown }} VolumeKeywordRow */
+/** @typedef {{ source?: string, query?: string, position?: unknown, impressions?: unknown }} MeasuredRow */
+/** @typedef {ReturnType<typeof calibrate>} VolumeCalibration */
+/** @typedef {ReturnType<typeof estimateFromBing>} VolumeEstimate */
+/** @typedef {{ source: string, monthly: number }} VolumePoint */
+/** @typedef {{ samples: number, ratio: number }} SourceCheck */
+/** @typedef {{ monthly?: number, low?: number, high?: number, confidence?: string, sources?: VolumePoint[], agreement?: string }} VolumeLabelRow */
+/** @typedef {{ market?: string, keywords?: string[], bing?: ProviderVolumes, googleAds?: ProviderVolumes, dataForSeo?: ProviderVolumes, searchConsoleRows?: MeasuredRow[], pooledLogRatios?: number[], cap?: number, providers?: string[], warnings?: string[] }} KeywordVolumeInput */
+/** @typedef {ReturnType<typeof buildKeywordVolumes>} KeywordVolumes */
+/** @typedef {KeywordVolumes["keywords"][number]} KeywordVolumeRow */
+/** @typedef {{ status: "skipped", warnings?: string[] }} SkippedKeywordVolumes */
+/** @typedef {{ language: string, prior: number, googleGeo: number, googleLanguage: number }} KeywordMarket */
+/** @typedef {{ text?: string, keywordIdeaMetrics?: { avgMonthlySearches?: unknown, competition?: string, competitionIndex?: unknown, highTopOfPageBidMicros?: unknown } }} KeywordIdeaResult */
+
 const DAYS_PER_MONTH = 30.44;
 const MEASURED_MAX_POSITION = 3;
 const MEASURED_MIN_IMPRESSIONS = 20;
@@ -16,6 +34,7 @@ const AGREE_RATIO = 1.5;
 const DIFFER_RATIO = 3;
 const CHECK_MIN_SAMPLES = 3;
 
+/** @type {Readonly<Record<string, string>>} */
 export const VOLUME_SOURCE_LABELS = Object.freeze({
   google_ads: "Google Keyword Planner",
   dataforseo: "DataForSEO",
@@ -51,8 +70,10 @@ export const KEYWORD_IDEA_CAPS = Object.freeze({
   fix_pack: 25
 });
 
+/** @type {Record<string, string>} */
 const COMPETITION = { LOW: "low", MEDIUM: "medium", HIGH: "high" };
 
+/** @param {{ results?: (KeywordIdeaResult | null)[] } | null | undefined} payload @param {Iterable<string>} [known] @param {number} [cap] */
 export function parseKeywordIdeas(payload, known = [], cap = 0) {
   const seen = new Set(known);
   const ideas = [];
@@ -104,20 +125,25 @@ export const KEYWORD_MARKETS = Object.freeze({
   NO: { language: "Norwegian", prior: 12, googleGeo: 2578, googleLanguage: 1013 },
   FI: { language: "Finnish", prior: 12, googleGeo: 2246, googleLanguage: 1011 }
 });
+/** @type {Readonly<Record<string, KeywordMarket | undefined>>} */
+const MARKET_LOOKUP = KEYWORD_MARKETS;
 
+/** @type {Record<string, string>} */
 const TLD_COUNTRY = { uk: "GB", gb: "GB" };
 
+/** @param {string | null} [host] @param {string | null} [fallback] */
 export function marketFor(host = "", fallback = "US") {
   const tld = String(host || "")
     .toLowerCase()
     .split(".")
     .pop();
-  const country = TLD_COUNTRY[tld] || String(tld || "").toUpperCase();
-  if (country.length === 2 && KEYWORD_MARKETS[country]) return country;
+  const country = TLD_COUNTRY[String(tld)] || String(tld || "").toUpperCase();
+  if (country.length === 2 && MARKET_LOOKUP[country]) return country;
   const chosen = String(fallback || "US").toUpperCase();
-  return KEYWORD_MARKETS[chosen] ? chosen : "US";
+  return MARKET_LOOKUP[chosen] ? chosen : "US";
 }
 
+/** @param {unknown} value */
 export function normalizeKeyword(value) {
   return String(value || "")
     .toLowerCase()
@@ -129,13 +155,15 @@ export function normalizeKeyword(value) {
     .trim();
 }
 
+/** @param {(VolumeKeywordRow | null | undefined)[] | null} [rows] @param {number} [cap] */
 export function pickVolumeKeywords(rows = [], cap = 0) {
+  /** @type {Map<string, number>} */
   const best = new Map();
   for (const row of rows || []) {
     const keyword = normalizeKeyword(row?.query ?? row?.keyword);
     if (!keyword) continue;
     const impressions = positive(row?.impressions);
-    if (!best.has(keyword) || impressions > best.get(keyword)) best.set(keyword, impressions);
+    if (!best.has(keyword) || impressions > Number(best.get(keyword))) best.set(keyword, impressions);
   }
   return [...best.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -143,6 +171,7 @@ export function pickVolumeKeywords(rows = [], cap = 0) {
     .map(([keyword]) => keyword);
 }
 
+/** @param {SeriesMonth[] | null} [series] @returns {SeriesSummary | null} */
 export function summarizeSeries(series = []) {
   const months = [...(series || [])]
     .filter((row) => Number.isInteger(row?.year) && row.month >= 1 && row.month <= 12)
@@ -152,6 +181,7 @@ export function summarizeSeries(series = []) {
   const last12 = months.slice(-12);
   const average = last12.reduce((sum, row) => sum + row.count, 0) / last12.length;
   const latest = months[months.length - 1];
+  /** @type {SeriesSummary} */
   const summary = { monthly: average, latest: latest.count, months: months.length, seasonality: null };
   if (last12.length === 12 && average > 0) {
     const index = Array.from({ length: 12 }, () => 0);
@@ -171,7 +201,9 @@ export function summarizeSeries(series = []) {
   return summary;
 }
 
+/** @param {(MeasuredRow | null | undefined)[] | null} [rows] */
 export function measuredGoogleVolumes(rows = []) {
+  /** @type {Map<string, number>} */
   const measured = new Map();
   for (const row of rows || []) {
     if (row?.source !== "search-console-api") continue;
@@ -186,6 +218,7 @@ export function measuredGoogleVolumes(rows = []) {
   return measured;
 }
 
+/** @param {Map<string, number>} measured @param {ProviderVolumes} bing */
 export function calibrationLogRatios(measured, bing) {
   const ratios = [];
   for (const [keyword, google] of measured) {
@@ -196,6 +229,7 @@ export function calibrationLogRatios(measured, bing) {
   return ratios.sort((a, b) => a - b);
 }
 
+/** @param {{ siteLogRatios?: unknown[], pooledLogRatios?: unknown[], prior?: number }} input */
 export function calibrate({ siteLogRatios = [], pooledLogRatios = [], prior }) {
   const site = finite(siteLogRatios).sort((a, b) => a - b);
   const pooled = finite(pooledLogRatios).sort((a, b) => a - b);
@@ -217,6 +251,7 @@ export function calibrate({ siteLogRatios = [], pooledLogRatios = [], prior }) {
   };
 }
 
+/** @param {unknown} bing @param {VolumeCalibration} calibration */
 export function estimateFromBing(bing, calibration) {
   const base = positive(bing);
   const low = Math.min(calibration.low, calibration.multiplier);
@@ -225,7 +260,7 @@ export function estimateFromBing(bing, calibration) {
     monthly: roundVolume(base * calibration.multiplier),
     low: roundVolume(base * low, "down"),
     high: roundVolume(base * high, "up"),
-    confidence: calibration.source === "search_console" ? "medium" : "low",
+    confidence: /** @type {"high" | "medium" | "low"} */ (calibration.source === "search_console" ? "medium" : "low"),
     basis:
       calibration.source === "search_console" || calibration.source === "search_console_few"
         ? "bing_calibrated"
@@ -235,6 +270,7 @@ export function estimateFromBing(bing, calibration) {
   };
 }
 
+/** @param {number} monthly @returns {VolumeEstimate} */
 export function estimateFromMeasured(monthly) {
   return {
     monthly: roundVolume(monthly),
@@ -245,6 +281,7 @@ export function estimateFromMeasured(monthly) {
   };
 }
 
+/** @param {number} monthly @returns {VolumeEstimate} */
 export function estimateFromGoogleAds(monthly) {
   return {
     monthly: roundVolume(monthly),
@@ -255,12 +292,15 @@ export function estimateFromGoogleAds(monthly) {
   };
 }
 
+/** @param {number} monthly @returns {VolumeEstimate} */
 export function estimateFromDataForSeo(monthly) {
   return { ...estimateFromGoogleAds(monthly), basis: "dataforseo" };
 }
 
+/** @type {Record<string, "medium" | "low">} */
 const LOWER = { high: "medium", medium: "low", low: "low" };
 
+/** @param {VolumeEstimate} estimate @param {VolumePoint[]} [points] */
 export function blendVolumeSources(estimate, points = []) {
   const sources = points.filter((point) => point.monthly > 0);
   if (sources.length < 2) return { ...estimate, sources, agreement: sources.length ? "single" : "none" };
@@ -278,7 +318,9 @@ export function blendVolumeSources(estimate, points = []) {
   };
 }
 
+/** @param {Map<string, number>} measured @param {Record<string, ProviderVolumes | null | undefined>} [providers] */
 export function sourceChecks(measured, providers = {}) {
+  /** @type {Record<string, SourceCheck>} */
   const checks = {};
   for (const [source, map] of Object.entries(providers)) {
     const ratios = [];
@@ -293,6 +335,7 @@ export function sourceChecks(measured, providers = {}) {
   return checks;
 }
 
+/** @param {unknown} value @param {"nearest" | "down" | "up"} [mode] */
 export function roundVolume(value, mode = "nearest") {
   const number = positive(value);
   if (!number) return 0;
@@ -302,17 +345,24 @@ export function roundVolume(value, mode = "nearest") {
   return whole * step;
 }
 
+/** @param {KeywordVolumeInput} input */
 export function buildKeywordVolumes(input) {
-  const market = KEYWORD_MARKETS[input.market] ? input.market : "US";
+  const market = input.market && MARKET_LOOKUP[input.market] ? input.market : "US";
+  const marketInfo = /** @type {KeywordMarket} market is US or was just found in MARKET_LOOKUP */ (
+    MARKET_LOOKUP[market]
+  );
+  /** @type {ProviderVolumes} */
   const bing = input.bing || new Map();
+  /** @type {ProviderVolumes} */
   const googleAds = input.googleAds || new Map();
   const measured = measuredGoogleVolumes(input.searchConsoleRows || []);
   const siteLogRatios = calibrationLogRatios(measured, bing);
   const calibration = calibrate({
     siteLogRatios,
     pooledLogRatios: input.pooledLogRatios || [],
-    prior: KEYWORD_MARKETS[market].prior
+    prior: marketInfo.prior
   });
+  /** @type {ProviderVolumes} */
   const dataForSeo = input.dataForSeo || new Map();
   const keywords = [];
   for (const keyword of input.keywords || []) {
@@ -326,12 +376,14 @@ export function buildKeywordVolumes(input) {
     else if (fromConsole) estimate = estimateFromMeasured(fromConsole);
     else if (fromBing) estimate = estimateFromBing(fromBing.monthly, calibration);
     if (!estimate) continue;
-    const points = [
-      fromAds && { source: "google_ads", monthly: roundVolume(fromAds.monthly) },
-      fromDataForSeo && { source: "dataforseo", monthly: roundVolume(fromDataForSeo.monthly) },
-      fromConsole && { source: "search_console", monthly: roundVolume(fromConsole) },
-      fromBing && { source: "bing", monthly: roundVolume(fromBing.monthly * calibration.multiplier) }
-    ].filter(Boolean);
+    const points = /** @type {VolumePoint[]} filter(Boolean) drops the sources with no number */ (
+      [
+        fromAds && { source: "google_ads", monthly: roundVolume(fromAds.monthly) },
+        fromDataForSeo && { source: "dataforseo", monthly: roundVolume(fromDataForSeo.monthly) },
+        fromConsole && { source: "search_console", monthly: roundVolume(fromConsole) },
+        fromBing && { source: "bing", monthly: roundVolume(fromBing.monthly * calibration.multiplier) }
+      ].filter(Boolean)
+    );
     keywords.push({
       keyword,
       ...blendVolumeSources(estimate, points),
@@ -341,9 +393,9 @@ export function buildKeywordVolumes(input) {
   }
   keywords.sort((a, b) => b.monthly - a.monthly || a.keyword.localeCompare(b.keyword));
   return {
-    status: keywords.length ? "ready" : "skipped",
+    status: /** @type {"ready" | "skipped"} */ (keywords.length ? "ready" : "skipped"),
     market,
-    language: KEYWORD_MARKETS[market].language,
+    language: marketInfo.language,
     providers: input.providers || [],
     cap: input.cap || 0,
     requested: (input.keywords || []).length,
@@ -356,30 +408,35 @@ export function buildKeywordVolumes(input) {
   };
 }
 
+/** @param {KeywordVolumes | SkippedKeywordVolumes | null | undefined} volumes */
 export function volumeIndex(volumes) {
+  /** @type {Map<string, KeywordVolumeRow>} */
   const index = new Map();
   if (volumes?.status !== "ready") return index;
   for (const row of volumes.keywords || []) index.set(row.keyword, row);
   return index;
 }
 
+/** @param {VolumeLabelRow | null | undefined} row */
 export function volumeLabel(row) {
   if (!row) return "";
   const range = row.low === row.high ? "" : ` (${formatCount(row.low)}-${formatCount(row.high)})`;
-  const sources = row.sources?.length > 1 ? `; ${sourceAgreementLabel(row)}` : "";
+  const sources = Number(row.sources?.length) > 1 ? `; ${sourceAgreementLabel(row)}` : "";
   return `~${formatCount(row.monthly)}/mo${range}, ${row.confidence} confidence${sources}`;
 }
 
+/** @param {VolumeLabelRow | null | undefined} row */
 export function sourceAgreementLabel(row) {
   const list = (row?.sources || [])
     .map((point) => `${VOLUME_SOURCE_LABELS[point.source] || point.source} ${formatCount(point.monthly)}`)
     .join(", ");
   if (!list) return "";
   const verdict =
-    row.agreement === "agree" ? "sources agree" : row.agreement === "differ" ? "sources differ" : "sources disagree";
+    row?.agreement === "agree" ? "sources agree" : row?.agreement === "differ" ? "sources differ" : "sources disagree";
   return `${verdict}: ${list}`;
 }
 
+/** @param {Record<string, SourceCheck>} [checks] */
 export function sourceCheckLines(checks = {}) {
   return Object.entries(checks).map(
     ([source, check]) =>
@@ -387,6 +444,7 @@ export function sourceCheckLines(checks = {}) {
   );
 }
 
+/** @param {KeywordVolumes | SkippedKeywordVolumes | null | undefined} volumes */
 export function keywordVolumeBriefLines(volumes) {
   if (volumes?.status !== "ready") return [];
   const calibration = volumes.calibration;
@@ -404,6 +462,7 @@ export function keywordVolumeBriefLines(volumes) {
   return lines;
 }
 
+/** @param {Pick<VolumeCalibration, "source" | "samples" | "sites"> | null | undefined} calibration */
 export function calibrationSourceLabel(calibration) {
   switch (calibration?.source) {
     case "search_console":
@@ -417,6 +476,7 @@ export function calibrationSourceLabel(calibration) {
   }
 }
 
+/** @param {number} number */
 function magnitude(number) {
   let exponent = Math.floor(Math.log10(number));
   if (10 ** exponent > number) exponent -= 1;
@@ -424,8 +484,10 @@ function magnitude(number) {
   return exponent;
 }
 
+/** @param {number[]} sorted */
 const spreadOf = (sorted) => (quantile(sorted, 0.8) - quantile(sorted, 0.2)) / 2;
 
+/** @param {number[]} sorted @param {number} q */
 function quantile(sorted, q) {
   if (!sorted.length) return 0;
   const at = (sorted.length - 1) * q;
@@ -434,21 +496,27 @@ function quantile(sorted, q) {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (at - lower);
 }
 
+/** @param {unknown[] | null | undefined} values */
 const finite = (values) => (values || []).map(Number).filter(Number.isFinite);
 
+/** @param {unknown} value */
 function positive(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
+/** @param {number} value @param {number} min @param {number} max */
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
+/** @param {number} value */
 const round2 = (value) => Math.round(value * 100) / 100;
 
+/** @param {unknown} value */
 const formatCount = (value) => Number(value || 0).toLocaleString("en-US");
 
+/** @param {unknown} lang */
 export function marketFromLang(lang) {
   const region = /^[a-z]{2,3}[-_]([a-z]{2})\b/i.exec(String(lang || "").trim())?.[1]?.toUpperCase() || "";
   const code = region === "UK" ? "GB" : region;
-  return KEYWORD_MARKETS[code] ? code : "";
+  return MARKET_LOOKUP[code] ? code : "";
 }

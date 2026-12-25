@@ -58,6 +58,7 @@ export const ROOT_PUBLIC_PATHS = [
   ...GROWTH_PATHS
 ];
 
+/** @type {Record<string, string | undefined>} */
 export const ROOT_PUBLIC_LASTMODS = {
   "/": "2026-12-22T19:05:58Z",
   "/demo": "2026-12-23T11:42:14Z",

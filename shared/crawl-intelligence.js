@@ -1,6 +1,24 @@
 import { cleanText } from "./text.js";
 import { pathLabel } from "./url.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {{ url?: string, origin?: string, pages?: AuditPage[] }} CrawlReport */
+/** @typedef {{ status?: string, sampleUrls?: { url?: string, lastmod?: string }[], summary?: { uncrawledInventoryUrls?: number } }} CrawlInventorySample */
+/** @typedef {Readonly<{ href: string, text: string }>} LinkRow */
+/** @typedef {(link: { href?: string, text?: string }, base: string) => LinkRow | null} LinkRowMaker */
+/** @typedef {ReturnType<typeof pageRow>} PageRow */
+/** @typedef {ReturnType<typeof contentFingerprint>} Fingerprint */
+/** @typedef {PageRow & { fingerprint: Fingerprint }} ContentCandidate */
+/** @typedef {ReturnType<typeof pageSummary>} PageSummary */
+/** @typedef {ReturnType<typeof buildGraph>} LinkGraph */
+/** @typedef {{ url: string, label: string, inboundLinks: number, depth: number | null }} LowInboundPage */
+/** @typedef {{ url: string, label: string, depth: number | undefined }} DeepPage */
+/** @typedef {{ similarityPercent: number, left: PageSummary, right: PageSummary }} SimilarPair */
+/** @typedef {{ linkGraph: { nodes: { url: string, label: string, depth: number | null, inboundLinks: number, outboundInternalLinks: number }[], edges: LinkGraph["edges"] }, orphanInventoryCandidates: ReturnType<typeof inventoryOrphanCandidates>, lowInboundPages: LowInboundPage[], deepPages: DeepPage[], duplicateTitles: ReturnType<typeof duplicateGroups>, duplicateDescriptions: ReturnType<typeof duplicateGroups>, duplicateH1s: ReturnType<typeof duplicateGroups>, duplicateContentPairs: SimilarPair[], semanticDuplicatePairs: SimilarPair[], offTopicPages: (PageSummary & { relevancePercent: number })[], cannibalizationGroups: ReturnType<typeof keywordCannibalizationGroups>, parameterizedLinks: ReturnType<typeof parameterLinks> }} CrawlChecks */
+/** @typedef {{ severity: string, title: string, proof: string, fix: string, confidence?: string, estimatedEffort?: string, workType?: string, acceptance?: string }} CrawlRepairInput */
+/** @typedef {ReturnType<typeof buildCrawlIntelligence>} CrawlIntelligence */
+/** @typedef {Extract<CrawlIntelligence, { status: "ready" }>} ReadyCrawlIntelligence */
+
 const MAX_CONTENT_PAIR_CHECKS = 250;
 /** @description Edges a report shows; the graph keeps no more, and counts the rest. */
 const MAX_GRAPH_EDGES_KEPT = 200;
@@ -57,12 +75,18 @@ const PARAMETER_RISK_NAMES = new Set([
   "search"
 ]);
 
+/** @param {CrawlReport} [report] @param {CrawlInventorySample} [crawlInventory] */
 export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
   const startUrl = report.url || report.origin || "";
   const linkRow = sharedLinkRows();
   const pages = (report.pages || []).map((page) => pageRow(page, startUrl, linkRow));
   if (!pages.length) {
-    return { status: "skipped", source: "rendered-crawl-graph", summary: { crawledPages: 0 }, repairOpportunities: [] };
+    return {
+      status: /** @type {const} */ ("skipped"),
+      source: "rendered-crawl-graph",
+      summary: { crawledPages: 0 },
+      repairOpportunities: []
+    };
   }
 
   const graph = buildGraph(pages, report.url || pages[0]?.url || "");
@@ -89,6 +113,7 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
     .map((page) => ({ url: page.url, label: page.label, depth: graph.depth.get(page.key) }))
     .slice(0, 20);
 
+  /** @type {CrawlChecks} */
   const checks = {
     linkGraph: {
       nodes: pages.map((page) => ({
@@ -133,7 +158,7 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
   };
 
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     source: "rendered-crawl-graph",
     note: "Based on the internal links and text of the pages loaded, plus a sample of your sitemap. Keyword overlap is a rule of thumb, not rank-tracking data.",
     summary,
@@ -142,8 +167,10 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
   };
 }
 
+/** @param {Partial<CrawlIntelligence>} [audit] */
 export function crawlIntelligenceBriefLines(audit = {}) {
   if (audit.status !== "ready") return [];
+  /** @type {Partial<ReadyCrawlIntelligence["summary"]>} */
   const summary = audit.summary || {};
   const lines = [
     "## Crawl intelligence audit",
@@ -177,14 +204,18 @@ export function crawlIntelligenceBriefLines(audit = {}) {
   return lines;
 }
 
+/** @param {Partial<CrawlIntelligence>} [audit] */
 export function crawlIntelligenceSummaryCopy(audit = {}) {
   if (audit.status !== "ready") return "Link structure analysis is not available for this report.";
+  /** @type {Partial<ReadyCrawlIntelligence["summary"]>} */
   const summary = audit.summary || {};
   return `${summary.linkedEdges || 0} internal links across ${summary.crawledPages || 0} pages. ${summary.orphanInventoryCandidates || 0} sitemap pages with no links to them, ${summary.duplicateContentPairs || 0} near-duplicate page pairs, ${summary.cannibalizationGroups || 0} groups of pages competing for the same search.`;
 }
 
 /** @description The pages whose text is compared for duplicates: the first MAX_CONTENT_PAIR_CHECKS with at least 40 words that count. Only these get a fingerprint, so a 1,000-page crawl doesn't tokenise every page's text at once. */
+/** @param {PageRow[]} [rows] @param {AuditPage[]} [pages] */
 function contentCandidates(rows = [], pages = []) {
+  /** @type {ContentCandidate[]} */
   const candidates = [];
   for (let index = 0; index < rows.length && candidates.length < MAX_CONTENT_PAIR_CHECKS; index += 1) {
     const page = pages[index] || {};
@@ -196,8 +227,11 @@ function contentCandidates(rows = [], pages = []) {
 }
 
 /** @description One `{ href, text }` row per distinct link for the whole crawl, so the header and footer links on every page are built once. */
+/** @returns {LinkRowMaker} */
 function sharedLinkRows() {
+  /** @type {Map<string, string>} */
   const hrefs = new Map();
+  /** @type {Map<string, LinkRow>} */
   const rows = new Map();
   return (link, base) => {
     const raw = link.href || "";
@@ -219,6 +253,7 @@ function sharedLinkRows() {
   };
 }
 
+/** @param {AuditPage} [page] @param {string} [startUrl] @param {LinkRowMaker} [linkRow] */
 function pageRow(page = {}, startUrl = "", linkRow = sharedLinkRows()) {
   const rendered = page.rendered || {};
   const fallback = page.static || {};
@@ -226,9 +261,11 @@ function pageRow(page = {}, startUrl = "", linkRow = sharedLinkRows()) {
   const title = cleanText(rendered.title || fallback.title || "", 180);
   const h1 = cleanText(rendered.h1s?.[0] || fallback.h1s?.[0] || "", 180);
   const description = cleanText(rendered.description || fallback.description || "", 260);
-  const links = (rendered.internalLinks || fallback.internalLinks || [])
-    .map((link) => linkRow(link, startUrl || url))
-    .filter(Boolean);
+  const links = /** @type {LinkRow[]} filter(Boolean) drops the links that are not http or https */ (
+    (rendered.internalLinks || fallback.internalLinks || [])
+      .map((link) => linkRow(link, startUrl || url))
+      .filter(Boolean)
+  );
   return {
     url,
     key: canonicalKey(url),
@@ -244,14 +281,17 @@ function pageRow(page = {}, startUrl = "", linkRow = sharedLinkRows()) {
   };
 }
 
+/** @param {PageRow[]} [pages] @param {string} [startUrl] */
 function buildGraph(pages = [], startUrl = "") {
   const pageKeys = new Set(pages.map((page) => page.key));
   const startKey = canonicalKey(startUrl || pages[0]?.url || "");
   const inboundCount = new Map(pages.map((page) => [page.key, 0]));
   const outboundCount = new Map(pages.map((page) => [page.key, 0]));
-  const adjacency = new Map(pages.map((page) => [page.key, []]));
+  const adjacency = new Map(pages.map((page) => [page.key, /** @type {string[]} */ ([])]));
   const keyOf = memoizedBy(canonicalKey);
+  /** @type {{ from: string, to: string, text: string }[]} */
   const edges = [];
+  /** @type {Set<string>} */
   const linkedTargets = new Set();
   let edgeCount = 0;
 
@@ -263,12 +303,13 @@ function buildGraph(pages = [], startUrl = "") {
       edgeCount += 1;
       linkedTargets.add(targetKey);
       if (edges.length < MAX_GRAPH_EDGES_KEPT) edges.push({ from: page.url, to: link.href, text: link.text });
-      adjacency.get(page.key).push(targetKey);
+      adjacency.get(page.key)?.push(targetKey);
       inboundCount.set(targetKey, (inboundCount.get(targetKey) || 0) + 1);
       outboundCount.set(page.key, (outboundCount.get(page.key) || 0) + 1);
     }
   }
 
+  /** @type {Map<string, number>} */
   const depth = new Map();
   const first = pageKeys.has(startKey) ? startKey : pages[0]?.key;
   const queue = first ? [first] : [];
@@ -277,7 +318,7 @@ function buildGraph(pages = [], startUrl = "") {
     const key = queue[head];
     for (const nextKey of adjacency.get(key) || []) {
       if (depth.has(nextKey)) continue;
-      depth.set(nextKey, depth.get(key) + 1);
+      depth.set(nextKey, Number(depth.get(key)) + 1);
       queue.push(nextKey);
     }
   }
@@ -286,17 +327,21 @@ function buildGraph(pages = [], startUrl = "") {
 }
 
 /** @description `fn` remembering its answer for each argument, for the same few thousand links seen on every page. */
+/** @template A, R @param {(value: A) => R} fn @returns {(value: A) => R} */
 function memoizedBy(fn) {
+  /** @type {Map<A, R>} */
   const known = new Map();
   return (value) => {
-    if (known.has(value)) return known.get(value);
+    if (known.has(value)) return /** @type {R} has() just found it */ (known.get(value));
     const answer = fn(value);
     known.set(value, answer);
     return answer;
   };
 }
 
-function duplicateGroups(pages = [], field = "") {
+/** @param {PageRow[]} pages @param {"title" | "description" | "h1"} field */
+function duplicateGroups(pages = [], field) {
+  /** @type {Map<string, { value: string, pages: PageSummary[] }>} */
   const groups = new Map();
   for (const page of pages) {
     const raw = page[field] || "";
@@ -312,7 +357,9 @@ function duplicateGroups(pages = [], field = "") {
     .slice(0, 10);
 }
 
+/** @param {ContentCandidate[]} [candidates] */
 function contentSimilarityPairs(candidates = []) {
+  /** @type {SimilarPair[]} */
   const pairs = [];
   for (let leftIndex = 0; leftIndex < candidates.length; leftIndex += 1) {
     for (let rightIndex = leftIndex + 1; rightIndex < candidates.length; rightIndex += 1) {
@@ -330,18 +377,22 @@ function contentSimilarityPairs(candidates = []) {
   return pairs.sort((a, b) => b.similarityPercent - a.similarityPercent).slice(0, 10);
 }
 
+/** @param {string[][]} [tokenLists] */
 export function tfidfVectors(tokenLists = []) {
+  /** @type {Map<string, number>} */
   const documentFrequency = new Map();
   for (const tokens of tokenLists)
     for (const token of new Set(tokens)) documentFrequency.set(token, (documentFrequency.get(token) || 0) + 1);
   const total = tokenLists.length;
   return tokenLists.map((tokens) => {
+    /** @type {Map<string, number>} */
     const counts = new Map();
     for (const token of tokens) counts.set(token, (counts.get(token) || 0) + 1);
+    /** @type {Map<string, number>} */
     const vector = new Map();
     let norm = 0;
     for (const [token, count] of counts) {
-      const weight = (1 + Math.log(count)) * Math.log((1 + total) / (1 + documentFrequency.get(token)));
+      const weight = (1 + Math.log(count)) * Math.log((1 + total) / (1 + Number(documentFrequency.get(token))));
       if (weight <= 0) continue;
       vector.set(token, weight);
       norm += weight * weight;
@@ -352,6 +403,7 @@ export function tfidfVectors(tokenLists = []) {
   });
 }
 
+/** @param {Map<string, number>} [left] @param {Map<string, number>} [right] */
 export function cosine(left = new Map(), right = new Map()) {
   const [small, large] = left.size <= right.size ? [left, right] : [right, left];
   let sum = 0;
@@ -359,10 +411,12 @@ export function cosine(left = new Map(), right = new Map()) {
   return sum;
 }
 
+/** @param {ContentCandidate[]} [candidates] @param {SimilarPair[]} [lexicalPairs] */
 function semanticChecks(candidates = [], lexicalPairs = []) {
   if (candidates.length < 2) return { semanticDuplicatePairs: [], offTopicPages: [] };
   const vectors = tfidfVectors(candidates.map((page) => page.fingerprint.tokens));
   const lexical = new Set(lexicalPairs.map((pair) => [pair.left.url, pair.right.url].sort().join(" ")));
+  /** @type {SimilarPair[]} */
   const semanticDuplicatePairs = [];
   for (let leftIndex = 0; leftIndex < candidates.length; leftIndex += 1) {
     for (let rightIndex = leftIndex + 1; rightIndex < candidates.length; rightIndex += 1) {
@@ -378,14 +432,17 @@ function semanticChecks(candidates = [], lexicalPairs = []) {
       });
     }
   }
+  /** @type {CrawlChecks["offTopicPages"]} */
   const offTopicPages = [];
   if (candidates.length >= OFF_TOPIC_MIN_PAGES) {
+    /** @type {Map<string, number>} */
     const centroid = new Map();
     for (const vector of vectors)
       for (const [token, weight] of vector) centroid.set(token, (centroid.get(token) || 0) + weight);
     candidates.forEach((page, index) => {
       if (index === 0 || page.fingerprint.tokens.length < OFF_TOPIC_MIN_TOKENS || NON_TOPICAL_PATH.test(page.label))
         return;
+      /** @type {Map<string, number>} */
       const others = new Map();
       let norm = 0;
       for (const [token, weight] of centroid) {
@@ -409,7 +466,9 @@ function semanticChecks(candidates = [], lexicalPairs = []) {
   };
 }
 
+/** @param {PageRow[]} [pages] */
 function keywordCannibalizationGroups(pages = []) {
+  /** @type {Map<string, { keyword: string, pages: PageSummary[] }>} */
   const groups = new Map();
   for (const page of pages) {
     const keyword = page.primaryKeyword;
@@ -424,7 +483,9 @@ function keywordCannibalizationGroups(pages = []) {
     .slice(0, 10);
 }
 
+/** @param {PageRow[]} [pages] */
 function parameterLinks(pages = []) {
+  /** @type {{ pageUrl: string, pageLabel: string, href: string, text: string }[]} */
   const links = [];
   for (const page of pages) {
     for (const link of page.links) {
@@ -435,8 +496,9 @@ function parameterLinks(pages = []) {
   return dedupeBy(links, (link) => link.href).slice(0, 30);
 }
 
+/** @param {CrawlInventorySample} [crawlInventory] @param {Partial<LinkGraph>} [graph] */
 function inventoryOrphanCandidates(crawlInventory = {}, graph = {}) {
-  if (!["ready", "empty"].includes(crawlInventory.status)) return [];
+  if (!["ready", "empty"].includes(String(crawlInventory.status))) return [];
   const linkedTargets = graph.linkedTargets || new Set((graph.edges || []).map((edge) => canonicalKey(edge.to)));
   const crawlNodes = new Set([...(graph.inboundCount?.keys?.() || [])]);
   return (crawlInventory.sampleUrls || [])
@@ -445,8 +507,11 @@ function inventoryOrphanCandidates(crawlInventory = {}, graph = {}) {
     .slice(0, 20);
 }
 
+/** @param {Partial<CrawlChecks>} [checks] @param {CrawlInventorySample} [crawlInventory] */
 function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
+  /** @type {(CrawlRepairInput & { priority: number, confidence: string, estimatedEffort: string, workType: string, acceptance: string })[]} */
   const items = [];
+  /** @param {CrawlRepairInput} item */
   const add = (item) => {
     items.push({
       priority: items.length + 1,
@@ -471,7 +536,7 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
     add({
       severity: "notice",
       title: "Sitemap inventory exceeds rendered proof depth",
-      proof: `${crawlInventory.summary.uncrawledInventoryUrls} sitemap URL${crawlInventory.summary.uncrawledInventoryUrls === 1 ? "" : "s"} were discovered beyond the selected rendered crawl depth.`,
+      proof: `${crawlInventory.summary?.uncrawledInventoryUrls} sitemap URL${crawlInventory.summary?.uncrawledInventoryUrls === 1 ? "" : "s"} were discovered beyond the selected rendered crawl depth.`,
       fix: "Raise the page limit for this site, or audit your most important sitemap sections first.",
       confidence: "needs-review",
       estimatedEffort: "5-15 min"
@@ -577,11 +642,13 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
   return items;
 }
 
+/** @param {{ label: string }[]} [items] */
 function listedLabels(items = []) {
   const shown = items.slice(0, 4).map((item) => item.label);
   return items.length > 4 ? `${shown.join(", ")} and ${items.length - 4} more` : shown.join(", ");
 }
 
+/** @param {string} [text] */
 function contentFingerprint(text = "") {
   const tokens = normalizeText(text)
     .split(" ")
@@ -590,6 +657,7 @@ function contentFingerprint(text = "") {
   return { tokens, tokenSet: new Set(tokens) };
 }
 
+/** @param {string} [value] */
 function primaryKeyword(value = "") {
   const tokens = normalizeText(value)
     .split(" ")
@@ -599,6 +667,7 @@ function primaryKeyword(value = "") {
   return tokens.slice(0, Math.min(tokens.length, 3)).join(" ");
 }
 
+/** @param {string} [value] */
 function parameterRisk(value = "") {
   try {
     const url = new URL(value);
@@ -613,6 +682,7 @@ function parameterRisk(value = "") {
   }
 }
 
+/** @param {{ url?: string, label?: string, title?: string, h1?: string, wordCount?: number }} [page] */
 const pageSummary = (page = {}) => ({
   url: page.url || "",
   label: page.label || pathLabel(page.url || ""),
@@ -621,6 +691,7 @@ const pageSummary = (page = {}) => ({
   wordCount: page.wordCount || 0
 });
 
+/** @param {string} [value] @param {string} [base] */
 function normalizeUrl(value = "", base = "") {
   try {
     const url = new URL(value, base || undefined);
@@ -632,6 +703,7 @@ function normalizeUrl(value = "", base = "") {
   }
 }
 
+/** @param {string} [value] */
 function canonicalKey(value = "") {
   try {
     const url = new URL(value);
@@ -646,6 +718,7 @@ function canonicalKey(value = "") {
   }
 }
 
+/** @param {unknown} [value] */
 const normalizeText = (value = "") =>
   String(value || "")
     .toLowerCase()
@@ -654,6 +727,7 @@ const normalizeText = (value = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {Set<string>} [left] @param {Set<string>} [right] */
 function jaccard(left = new Set(), right = new Set()) {
   if (!left.size || !right.size) return 0;
   let overlap = 0;
@@ -663,6 +737,7 @@ function jaccard(left = new Set(), right = new Set()) {
   return overlap / (left.size + right.size - overlap);
 }
 
+/** @template T @param {T[]} items @param {(item: T) => unknown} keyFn */
 function dedupeBy(items = [], keyFn) {
   const seen = new Set();
   return items.filter((item) => {
@@ -673,8 +748,10 @@ function dedupeBy(items = [], keyFn) {
   });
 }
 
+/** @param {number[]} [values] */
 const maxNumber = (values = []) => values.reduce((max, value) => Math.max(max, Number(value) || 0), 0);
 
+/** @param {unknown[]} [values] */
 function average(values = []) {
   const numbers = values.map(Number).filter((value) => Number.isFinite(value));
   if (!numbers.length) return 0;
