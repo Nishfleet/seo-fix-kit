@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { shortDate } from "../../lib/look-date.js";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
 import { removeRecoveryContact, saveRecoveryContact } from "../../lib/requests.js";
 import { accountRecoveryQuery } from "../../lib/settings-tab-queries.js";
@@ -56,6 +57,8 @@ export default function RecoveryContactCard() {
   const waitDays = recovery.data?.waitDays || 7;
   const typed = email.trim();
   const askingCode = Boolean(codeFor) && codeFor === typed.toLowerCase();
+  const continueButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const codeField = useFocusResult(askingCode, continueButton);
 
   return (
     <section className="app-card" aria-labelledby="recovery-contact-title">
@@ -130,7 +133,7 @@ export default function RecoveryContactCard() {
                   value={email}
                 />
                 {!askingCode && (
-                  <button className="app-button-secondary" disabled={!typed || busy} type="submit">
+                  <button className="app-button-secondary" disabled={!typed || busy} ref={continueButton} type="submit">
                     {invite.isPending ? "Sending…" : "Continue"}
                   </button>
                 )}
@@ -145,6 +148,7 @@ export default function RecoveryContactCard() {
                       inputMode="numeric"
                       maxLength={7}
                       onChange={(event) => setCode(event.target.value)}
+                      ref={codeField}
                       value={code}
                     />
                     <button className="app-button-secondary" disabled={!code.trim() || busy} type="submit">

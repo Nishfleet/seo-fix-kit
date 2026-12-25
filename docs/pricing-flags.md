@@ -16,6 +16,7 @@ var: `npx cf workers secrets update NAME --worker seo-fix-kit --text value`.
 | `SEOFIXKIT_PRO_SEATS` | Number of teammates a Pro owner may invite, and an "Invite N teammates" line on the Pro card. Default 0. | Decide the number. |
 | `SEOFIXKIT_VAT_INVOICES=true` | "VAT/GST invoices with your tax ID; reverse charge where it applies." in the /pricing FAQ. | Confirm Dodo's "purchase as a business" with tax ID is on. |
 | `SEOFIXKIT_INVOICE_BILLING_EMAIL` | "Prefer to pay yearly by invoice or bank transfer? Email …" on /agencies and the /pricing Agency card. | Pick the sales address. |
+| `AGENCY_BOOKING_URL` | "Book a 15-minute call" on /agencies and the /pricing Agency card, with two optional questions (client sites, current SEO tool). `/agencies/book` redirects to this link in a new tab with the answers in `notes` (Cal.com) or `a1` (Calendly). Shown only for an `https://cal.com/...` or `https://calendly.com/...` link; anything else shows nothing. | Create the 15-minute event in Cal.com or Calendly (for Calendly, make the first invitee question a free-text one). |
 
 ## Paid-data allowance
 

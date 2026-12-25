@@ -205,7 +205,10 @@ test("the roadmap lists items by stage, takes one vote per account and emails vo
   await sendLifecycleEmails(env);
   const shipped = sent.filter((message) => message.subject === "Shipped: Bulk redirects");
   assert.deepEqual(shipped.map((message) => message.to).sort(), ["alice@acme.dev", "bob@acme.dev"]);
-  assert.match(shipped[0].text, /changelog#2026-12-05/);
+  assert.match(
+    shipped[0].text,
+    /seofixkit\.com\/changelog\?utm_source=email&utm_medium=email&utm_campaign=roadmap-shipped#2026-12-05/
+  );
 
   const admin = await (await call("/admin/roadmap", { headers: ADMIN })).json();
   assert.equal(admin.items.find((item) => item.id === bulk).votes, 2);

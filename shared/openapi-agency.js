@@ -217,13 +217,37 @@ export const AGENCY_PATHS = {
     post: {
       operationId: "createIntakeLink",
       summary: "Get a client intake link",
-      description: `Returns the intake form link for a client (or a general one without host). New clients fill in goals, competitors, keywords and location, and the answers land on the Agency page. Calling again returns the same link. ${AGENCY}`,
+      description: `Returns the intake form link for a client (or a general one without host). New clients fill in goals, competitors, keywords and location, and the answers land on the Agency page. Calling again returns the same link; send rotate true to turn the old link off and get a new one. ${AGENCY}`,
       tags: ["Agency"],
       requestBody: jsonBody(
-        { host: { type: "string", description: "An existing client's domain; leave out for a new-client link." } },
+        {
+          host: { type: "string", description: "An existing client's domain; leave out for a new-client link." },
+          rotate: {
+            type: "boolean",
+            description: "Turn the current link off and return a new one, for a link that was shared too widely."
+          }
+        },
         { example: { host: "client.example" } }
       ),
-      responses: { 200: anyObject("The intake link."), ...errors(400, 401, 402, 404) }
+      responses: { 200: anyObject("The intake link, with its id."), ...errors(400, 401, 402, 404) }
+    }
+  },
+  "/v1/agency/intake-links/{intake_link_id}": {
+    parameters: [
+      {
+        name: "intake_link_id",
+        in: "path",
+        required: true,
+        description: "The intake link id from createIntakeLink.",
+        schema: { type: "string" }
+      }
+    ],
+    delete: {
+      operationId: "revokeIntakeLink",
+      summary: "Turn off an intake link",
+      description: `Stops an intake link from taking answers. The form then says the link is gone. Get a new link with createIntakeLink. ${AGENCY}`,
+      tags: ["Agency"],
+      responses: { 200: anyObject("The revoked intake link."), ...errors(401, 402, 404) }
     }
   },
   "/v1/agency/proposals/{proposal_id}": {

@@ -50,6 +50,7 @@ const ROUTES = [
   ["all", "/portal/*", badgeRoute, lazy(load_agency, "clientPortal")],
   ["put", "/api/agency/clients/:host/access", badgeRoute, lazy(load_agency_onboarding, "setClientAccess")],
   ["post", "/api/agency/intake-links", badgeRoute, lazy(load_agency_onboarding, "createIntakeLink")],
+  ["delete", "/api/agency/intake-links/:id", badgeRoute, lazy(load_agency_onboarding, "revokeIntakeLink")],
   ["delete", "/api/agency/intake/:id", badgeRoute, lazy(load_agency_onboarding, "dismissIntake")],
   ["get", "/api/agency/sender", badgeRoute, lazy(load_agency_onboarding, "getSenderSettings")],
   ["put", "/api/agency/sender", badgeRoute, lazy(load_agency_onboarding, "saveSenderSettings")],

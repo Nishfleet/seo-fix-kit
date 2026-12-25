@@ -6,6 +6,7 @@ import { planPaymentsQuery } from "../../lib/plan-payments-query.js";
 import { useSettingsTabPending } from "../../lib/settings-tab-queries.js";
 import BillingExtras from "./BillingExtras.jsx";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
@@ -97,6 +98,8 @@ function SignInEmailCard({ email }) {
   });
   const typed = newEmail.trim();
   const askingCode = Boolean(codeFor) && codeFor === typed.toLowerCase();
+  const continueButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const codeField = useFocusResult(askingCode, continueButton);
   return (
     <section className="app-card" aria-labelledby="sign-in-email-title">
       <div className="app-card-head">
@@ -139,7 +142,12 @@ function SignInEmailCard({ email }) {
             value={newEmail}
           />
           {!askingCode && (
-            <button className="app-button-secondary" disabled={!typed || change.isPending} type="submit">
+            <button
+              className="app-button-secondary"
+              disabled={!typed || change.isPending}
+              ref={continueButton}
+              type="submit"
+            >
               {change.isPending ? "Sending…" : "Continue"}
             </button>
           )}
@@ -154,6 +162,7 @@ function SignInEmailCard({ email }) {
                 inputMode="numeric"
                 maxLength={7}
                 onChange={(event) => setCode(event.target.value)}
+                ref={codeField}
                 value={code}
               />
               <button className="app-button-secondary" disabled={!code.trim() || change.isPending} type="submit">

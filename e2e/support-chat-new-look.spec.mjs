@@ -240,6 +240,7 @@ test("on a touch phone the chat's close button is at least 44px each way", async
   await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
   const page = await context.newPage();
   await page.goto("/support");
+  await page.waitForFunction(() => document.querySelector("#sfk-chat"));
   await page.locator("main .support-chat").click();
   const close = page.getByRole("button", { name: "Close chat" });
   await expect(close).toBeVisible();

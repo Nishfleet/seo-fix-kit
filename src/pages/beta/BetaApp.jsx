@@ -189,11 +189,13 @@ export function BetaApp() {
     queryClient.removeQueries({ predicate: (query) => !SESSION_QUERY_ROOTS.has(query.queryKey[0]) });
   }
 
-  function setSignedIn(email) {
+  /** @param {string} email @param {string} [path] where the signed-in page opens, the current address by default */
+  function setSignedIn(email, path = `${window.location.pathname}${window.location.search}${window.location.hash}`) {
     clearPrivateData();
     storageSet(BETA_SESSION_KEY, "1");
     storageSet(BETA_EMAIL_KEY, email);
     queryClient.setQueryData(queryKeys.session, { ownerEmail: email });
+    navigate(path, { replace: true, state: { ...location.state, focusHeading: true } });
   }
 
   function markSignedOut() {
@@ -226,11 +228,10 @@ export function BetaApp() {
       await pendingSignOut;
       const payload = await verifyAccessToken(accessToken, storageGet(FUNNEL_KEY) || "");
       const email = payload.ownerEmail || loginEmail;
-      setSignedIn(email);
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete("access");
       cleanUrl.searchParams.delete("email");
-      replaceUrl(`${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+      setSignedIn(email, `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
       return { ownerEmail: email };
     },
     enabled: Boolean(accessToken),

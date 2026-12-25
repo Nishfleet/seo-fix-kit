@@ -165,7 +165,11 @@ test("at 1440px the featured blog post puts its date above a larger title and it
   expect(sizes[0]).toBeGreaterThanOrEqual(36);
   expect(sizes[0]).toBeGreaterThan(sizes[1]);
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect(featured.locator("> .post-read")).toBeHidden();
+  await expect(featured.locator("> .post-read")).toBeVisible();
+  const [phoneTime, phoneRead] = await Promise.all(
+    ["> time", "> .post-read"].map((part) => featured.locator(part).boundingBox())
+  );
+  expect(Math.abs(phoneRead.y - phoneTime.y)).toBeLessThan(4);
   await context.close();
 });
 

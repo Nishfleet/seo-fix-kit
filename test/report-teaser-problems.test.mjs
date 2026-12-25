@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { teaserSummary } from "../shared/report-teaser.js";
+import { teaseReport, teaserSummary } from "../shared/report-teaser.js";
 
 test("locked problems group the same problem across pages, so the count matches the unlocked list", () => {
   const summary = teaserSummary({
@@ -30,4 +30,36 @@ test("locked problems group the same problem across pages, so the count matches 
       ["notice", 1, 1]
     ]
   );
+});
+
+test("a locked report names each problem but holds back its page, evidence and fix", () => {
+  const teaser = teaseReport({
+    id: "r1",
+    url: "https://agency.example/",
+    findings: [
+      {
+        id: "a",
+        severity: "warning",
+        title: "Missing meta description on /about/",
+        pageUrl: "https://agency.example/about/",
+        evidence: "No description tag",
+        fix: "Add one"
+      },
+      {
+        id: "b",
+        severity: "warning",
+        title: "Missing meta description on /team/",
+        pageUrl: "https://agency.example/team/",
+        evidence: "No description tag",
+        fix: "Add one"
+      }
+    ]
+  });
+  assert.deepEqual(
+    teaser.locked.problems.map(({ title, pages }) => ({ title, pages })),
+    [{ title: "Missing meta description", pages: 2 }]
+  );
+  const json = JSON.stringify(teaser);
+  for (const hidden of ["/about/", "/team/", "No description tag", "Add one"])
+    assert.ok(!json.includes(hidden), hidden);
 });

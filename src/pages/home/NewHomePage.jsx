@@ -162,10 +162,16 @@ export function NewHomePage() {
     <div className="nh">
       <SiteHeader
         navEnd={
-          <a className="nav-cta" href="/check">
-            Check a page
-          </a>
+          <>
+            <a className="nav-signup" href="/#get-started">
+              Start free
+            </a>
+            <a className="nav-cta" href="/check">
+              Check a page
+            </a>
+          </>
         }
+        signUp={{ href: "/#get-started", label: "Start free" }}
       />
 
       <main id="main">
@@ -310,7 +316,7 @@ export function NewHomePage() {
             <p className="home-copy">
               {plans.data?.teaser === false
                 ? "Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score."
-                : "Create a free account to audit up to 1,000 pages of a site you verify, see your score and how many problems we found, and track it. Unlock a report to see each fix."}
+                : "Create a free account to audit up to 1,000 pages of a site you verify, see your score and every problem we found, and track it. Unlock a report to see the pages, evidence and fix for each one."}
             </p>
             <AccessForm Sent={AccessSent} focusOnArrival={false} />
           </div>

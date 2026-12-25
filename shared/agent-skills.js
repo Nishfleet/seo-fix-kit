@@ -50,6 +50,12 @@ export const AGENT_SKILL_GROUPS = [
         ask: "What searches do my competitors win that I don't?"
       },
       {
+        name: "seofixkit-serp-research",
+        title: "SERP research",
+        line: "Reads Google's live results first: groups keywords by the pages that rank so two pages never chase one search, picks free tools worth building by CPC, lists the sites AI answers cite, and locks each page's format before writing.",
+        ask: "Cluster these 40 keywords so our pages don't compete."
+      },
+      {
         name: "seofixkit-competitor-strategy",
         title: "Competitor strategy",
         line: "Finds your real search competitors, the page groups and links they win with, and turns the gap into a weekly content plan.",
@@ -72,6 +78,12 @@ export const AGENT_SKILL_GROUPS = [
         title: "Link prospecting",
         line: "Finds sites worth asking for a link, including those cited by AI answers for your keywords, with contacts and a tracked outreach list.",
         ask: "Find 20 sites worth asking for a link."
+      },
+      {
+        name: "seofixkit-reddit-threads",
+        title: "Reddit threads that rank",
+        line: "Finds open Reddit threads on Google's first page or cited by AI answers for your buyer searches, checks each subreddit's rules and drafts replies with disclosure. Never posts.",
+        ask: "Which Reddit threads should we reply to?"
       },
       {
         name: "seofixkit-local-seo",

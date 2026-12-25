@@ -96,10 +96,13 @@ By hand, when a bad build got past the smoke:
    touches D1; migrations are expand-only (see Migrations), so the older
    Worker runs on the newer schema.
 
-Not rehearsed yet: no rollback drill has been run, so the automatic path and
-the verify step are proven only by unit tests (`test/deploy-version.test.mjs`).
-Rehearse once in a quiet hour: run steps 1 to 3 to go back one version, run
-them again to return to the newest, and log the date and timings here.
+Rehearsal: the `rollback-rehearsal` workflow (Actions tab, run by hand in a
+quiet hour) runs steps 1 to 3 against production. It sends all traffic to the
+version before the serving one, checks `/api/health` serves it, then always
+returns to the version that was serving and checks that too. It shares the
+`deploy-production` concurrency group, so it never overlaps a deploy. The
+version picking is tested in `test/rollback-target.test.mjs`. Log each run's
+date and timings here.
 
 ### Dodo outage (checkout or webhooks failing)
 

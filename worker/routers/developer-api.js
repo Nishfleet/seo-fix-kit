@@ -182,6 +182,7 @@ const ROUTES = [
   ["post", "/v1/agency/clients/:host/portal-users", badgeRoute, lazy(load_agency_api, "apiAddPortalUser")],
   ["delete", "/v1/agency/clients/:host/portal-users", badgeRoute, lazy(load_agency_api, "apiRemovePortalUser")],
   ["post", "/v1/agency/intake-links", badgeRoute, lazy(load_agency_api, "apiCreateIntakeLink")],
+  ["delete", "/v1/agency/intake-links/:id", badgeRoute, lazy(load_agency_api, "apiRevokeIntakeLink")],
   ["delete", "/v1/agency/proposals/:id", badgeRoute, lazy(load_agency_api, "apiRevokeProposal")],
   ["delete", "/v1/audits/:id/shares/:share_id", badgeRoute, lazy(load_agency_api, "apiRevokeShare")],
   ["post", "/v1/agency/prospects", badgeRoute, lazy(load_agency_api, "apiStartProspects")],

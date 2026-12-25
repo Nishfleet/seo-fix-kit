@@ -1503,8 +1503,20 @@ test("an agency sees clients needing attention first and opens one in a side pan
   await page.keyboard.press("Escape");
 
   await page.getByLabel("More client options").click();
-  await page.getByRole("button", { name: "Client emails and sending domain" }).click();
+  await page.getByRole("button", { name: "Client emails and intake form" }).click();
   await expect(page.getByRole("heading", { name: "Client emails" })).toBeVisible();
+  await expect(page.getByLabel("Send from your domain (optional)")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your sending domain" })).toHaveCount(0);
+  const intake = page.getByRole("region", { name: "New client form" });
+  await intake.getByRole("button", { name: "Get new client form link" }).click();
+  await expect(intake.getByRole("button", { name: "Copy new client form link" })).toBeVisible();
+  await intake.getByRole("button", { name: "New link" }).click();
+  await intake.getByRole("button", { name: "Turn off the old link and make a new one" }).click();
+  await expect(intake.getByText("New link made. The old one no longer takes answers.")).toBeVisible();
+  await intake.getByRole("button", { name: "Turn off link" }).click();
+  await intake.getByRole("button", { name: "Turn this link off" }).click();
+  await expect(intake.getByText("Link turned off.", { exact: false })).toBeVisible();
+  await expect(intake.getByRole("button", { name: "Get new client form link" })).toBeVisible();
   await page.getByRole("button", { name: "‹ Clients" }).click();
   await expect(list).toBeVisible();
 });

@@ -14,6 +14,14 @@ Settings live in Clients > Settings (`GET/PUT /api/agency/sender`, `POST /api/ag
 
 If the agency changes the address to a different domain, the domain must be verified again. The resolution logic is `resolveSender` in `shared/agency-kit.js`, and it is tested in `test/agency-email-sender.test.mjs`.
 
+## Switched off for now
+
+"Send from your domain" and the DNS panel are hidden behind `SENDER_DOMAINS_ENABLED = false` in `shared/feature-switches.js`, and Settings asks agencies to email support instead. The reason is the first Cloudflare constraint below: a domain can only send if its DNS zone is on our account, which no agency will do. Sender name and Reply-To still work. The API, the saved addresses and their verification are unchanged, so a domain we already host and onboarded keeps sending.
+
+The scheduled job `recheckSenderDomains` re-checks the TXT record of every verified domain on the allow-list once a week. When the record is missing on two checks in a row (a day apart), `verified_at` is cleared and mail falls back to `SEOFIXKIT_EMAIL_FROM` with the agency name. A failed DNS lookup does not count.
+
+Turning it back on needs a provider with per-customer domain identities (Postmark, SES or Resend), a second sending adapter beside the Cloudflare binding, and an email to the agency when a re-check fails.
+
 ## Cloudflare constraints (checked 2026-12-05)
 
 The Worker sends through the `send_email` binding (`env.EMAIL`, Cloudflare Email Service). Constraints that matter here:
