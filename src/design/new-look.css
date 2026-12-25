@@ -806,9 +806,21 @@
   flex: none;
 }
 
-/* Form fields: 32 high, radius 6, 14px text, the same height as the buttons beside them. The audit form keeps
-   its own taller fields (audit-form-new.css). On phones fields grow to 40 high with 16px text so taps land and
-   iOS doesn't zoom. */
+/* One control height, --control-h, for every field and every button that can sit beside one: 32 on desktop, 40 on
+   phones, where fields take 16px text so taps land and iOS doesn't zoom. A screen that sizes its own fields or
+   buttons uses the token rather than a number, so no row mixes a 32 button with a 40 field. */
+:root[data-look="new"] {
+  --control-h: 32px;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] {
+    --control-h: 40px;
+  }
+}
+
+/* Form fields: one control high, radius 6, 14px text, the same height as the buttons beside them. The audit form
+   keeps its own taller fields (audit-form-new.css). */
 :root[data-look="new"]
   .app-shell
   :where(
@@ -817,7 +829,7 @@
   ) {
   border-radius: 6px;
   font-size: 14px;
-  min-height: 32px;
+  min-height: var(--control-h);
   padding-block: 0;
   padding-inline: 10px;
 }
@@ -841,7 +853,6 @@
       select
     ) {
     font-size: 16px;
-    min-height: 40px;
   }
 
   :root[data-look="new"] .app-shell :where(textarea) {
@@ -849,12 +860,12 @@
   }
 }
 
-/* Buttons: 32 high, radius 6. One accent button per screen; the rest are white with a hairline. */
+/* Buttons: one control high (--control-h), radius 6. One accent button per screen; the rest are white with a hairline. */
 :root[data-look="new"] .app-shell :where(.app-button, .app-button-secondary, .danger-button) {
   border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
-  min-height: 32px;
+  min-height: var(--control-h);
   padding: 0 12px;
 }
 
@@ -2156,20 +2167,13 @@
 
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select {
-  min-height: 32px;
+  min-height: var(--control-h);
 }
 
 :root[data-look="new"] .settings-panel .audit-row button {
   box-shadow: none;
-  min-height: 32px;
+  min-height: var(--control-h);
   padding-block: 0;
-}
-
-@media (max-width: 860px) {
-  :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > :is(input, select),
-  :root[data-look="new"] .settings-panel .audit-row button {
-    min-height: 40px;
-  }
 }
 
 /* Phones: a tab row that doesn't fit scrolls sideways with its selected tab in view (src/lib/use-tab-strips.js marks
@@ -2336,20 +2340,20 @@
   font-size: 13px;
 }
 
-/* Settings and Developers, round 2: fields and the buttons beside them are 32 high like every other control
-   (40 on a phone, for thumbs); the plan sits in its row without a box of its own; the one-time secret is one
+/* Settings and Developers, round 2: fields and the buttons beside them are one control high (--control-h) like
+   every other control; the plan sits in its row without a box of its own; the one-time secret is one
    plain strip on the tinted well; links read as links; the widget preview sits on the well so it reads as a
    picture of the visitor's site, not a second form. */
 :root[data-look="new"] .settings-panel :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select) {
   border-radius: 6px;
   font-size: 14px;
-  min-height: 32px;
+  min-height: var(--control-h);
 }
 
 :root[data-look="new"]
   .settings-panel
   :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select):not([multiple]) {
-  height: 32px;
+  height: var(--control-h);
   padding-block: 0;
 }
 
@@ -2362,12 +2366,12 @@
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select,
 :root[data-look="new"] .settings-panel .audit-row button {
-  min-height: 32px;
+  min-height: var(--control-h);
 }
 
 :root[data-look="new"] .settings-panel :is(.audit-row, .settings-form) button:not(.text-button, .key-cap-link) {
-  height: 32px;
-  min-height: 32px;
+  height: var(--control-h);
+  min-height: var(--control-h);
   padding-block: 0;
 }
 
@@ -2376,12 +2380,6 @@
 }
 
 @media (max-width: 720px) {
-  :root[data-look="new"] .settings-panel :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select),
-  :root[data-look="new"] .settings-panel :is(.audit-row, .settings-form) button:not(.text-button, .key-cap-link) {
-    height: 40px;
-    min-height: 40px;
-  }
-
   :root[data-look="new"] .settings-panel textarea {
     max-width: none;
   }
@@ -2531,7 +2529,7 @@
 }
 
 /* "How did you hear about us?" on Home: one quiet line like the passkey nudge under it, with a picker as wide as
-   the words in it (German needs more than English) up to the row, and 32px controls, not a full-width form. */
+   the words in it (German needs more than English) up to the row, and one-control-high fields, not a full-width form. */
 :root[data-look="new"] .app-shell .heard-about {
   border-top-color: var(--line);
   font-size: 14px;
@@ -2549,25 +2547,19 @@
   flex: 0 1 auto;
   max-width: 100%;
   min-width: min(240px, 100%);
-  min-height: 32px;
+  min-height: var(--control-h);
   padding-block: 0;
 }
 
 :root[data-look="new"] .app-shell .heard-about input {
   border-radius: 6px;
   flex: 0 1 200px;
-  min-height: 32px;
+  min-height: var(--control-h);
 }
 
 :root[data-look="new"] .app-shell .heard-about .app-button-secondary {
-  min-height: 32px;
+  min-height: var(--control-h);
   padding-block: 0;
-}
-
-@media (max-width: 860px) {
-  :root[data-look="new"] .app-shell .heard-about :is(select, input, .app-button-secondary) {
-    min-height: 40px;
-  }
 }
 
 :root[data-look="new"] .app-shell .heard-about .text-button,
@@ -2821,7 +2813,7 @@
 }
 
 :root[data-look="new"] .nl-notice .app-button-secondary {
-  min-height: 32px;
+  min-height: var(--control-h);
 }
 
 /* One rule for a host (or any primary name) in a list row or search result, on every screen: one line, cut at the
@@ -3025,7 +3017,7 @@
 
 :root[data-look="new"] .nl-skel-view-action {
   border-radius: 6px;
-  height: 32px;
+  height: var(--control-h);
   width: 112px;
 }
 
@@ -3083,11 +3075,7 @@
 :root[data-look="new"] .nl-skel-share-box,
 :root[data-look="new"] .nl-skel-share-button {
   border-radius: 6px;
-  height: 32px;
-}
-
-:root[data-look="new"] .nl-skel-share-button {
-  height: 40px;
+  height: var(--control-h);
 }
 
 :root[data-look="new"] .nl-skel-share-options {
@@ -3131,12 +3119,6 @@
   height: 12px;
   inset: 26px 40% auto 8px;
   position: absolute;
-}
-
-@media (max-width: 860px) {
-  :root[data-look="new"] .nl-skel-share-box {
-    height: 40px;
-  }
 }
 
 @media (max-width: 560px) {

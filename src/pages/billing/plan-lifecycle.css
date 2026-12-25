@@ -117,13 +117,13 @@
   padding: 0 14px;
 }
 
-/* New look: the cancel button is the screen's one red button, 32 high, with text that reads on it. */
+/* New look: the cancel button is the screen's one red button, one control high, with text that reads on it. */
 :root[data-look="new"] .plan-cancel-actions .danger-button {
   background: var(--bad);
   border: 0;
   border-radius: 6px;
   color: var(--surface-card);
-  min-height: 32px;
+  min-height: var(--control-h);
   padding: 0 12px;
 }
 

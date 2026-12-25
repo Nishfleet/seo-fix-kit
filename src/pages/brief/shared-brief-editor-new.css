@@ -150,7 +150,7 @@
 }
 
 :root[data-look="new"] .shared-brief .content-editor-draft input {
-  height: 32px;
+  height: var(--control-h);
 }
 
 :root[data-look="new"] .shared-brief .content-editor-draft textarea {
