@@ -4133,11 +4133,6 @@
   }
 }
 
-/* The skip link moves focus into the page itself; the page needs no ring of its own. */
-:root[data-look="new"] main#main[tabindex="-1"]:focus {
-  outline: none;
-}
-
 :root[data-look="new"] body:has(.site-header) main .side-api details {
   border-top: 1px solid var(--line-2);
 }

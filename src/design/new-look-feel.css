@@ -309,7 +309,9 @@
     forced-color-adjust: none;
   }
 
-  :root[data-look="new"] .app-shell :where(a, button, summary, [tabindex], input, select, textarea):focus-visible {
+  :root[data-look="new"]
+    .app-shell
+    :where(a, button, summary, [tabindex]:not([tabindex="-1"]), input, select, textarea):focus-visible {
     outline-color: Highlight !important;
   }
 }

@@ -760,7 +760,7 @@ export function DeveloperApiPanel({
               </div>
             </div>
             <div className="developer-key-bar">
-              {!loading && <span className="app-progress-label">{`${liveKeys} of ${API_KEY_LIMIT} keys`}</span>}
+              <span className="app-progress-label">{loading ? "" : `${liveKeys} of ${API_KEY_LIMIT} keys`}</span>
               {!creating && (
                 <BusyButton
                   busy={busy}
