@@ -31,6 +31,7 @@ const BulkBody = body({
   dueOn: z
     .string()
     .regex(/^(\d{4}-\d{2}-\d{2})?$/)
+    .nullable()
     .optional()
 });
 
@@ -81,6 +82,7 @@ export async function bulkUpdate(request, env, ctx = null) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
   if (input.action === "due") {
+    if (input.dueOn === undefined) return jsonNoStore({ error: "Pick a due date, or clear it." }, 400);
     const due = cleanDueOn(input.dueOn);
     if (!due.ok) return jsonNoStore({ error: due.error }, 400);
   }
