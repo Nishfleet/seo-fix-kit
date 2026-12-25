@@ -533,6 +533,26 @@ Where to look:
 
 None yet.
 
+## Admin identity
+
+Admin still opens with `ADMIN_EXPORT_TOKEN`, but the audit log only names a
+person the server has checked. Unlock admin in a browser that is signed in to
+the founder account with a passkey, an email link, Google, Microsoft or SSO,
+and `admin_sessions.verified_by` and `admin_audit_log.actor_verified_by` read
+`account-sign-in`. A Cloudflare Access token for a founder email reads
+`access`, once `CF_ACCESS_TEAM_DOMAIN` (for example `team.cloudflareaccess.com`)
+and `CF_ACCESS_AUD` (the Access application's audience tag) are set. Sessions
+the admin token can make itself (`founder`, `invite-code`, `support`) never
+count. Anything else is recorded as `unverified-admin`, and a typed email or an
+`cf-access-authenticated-user-email` header is kept only as `claimed …` in the
+detail.
+
+`ADMIN_REQUIRE_VERIFIED_IDENTITY=1` refuses the token without a checked
+identity, for the browser and for bearer calls, with code
+`ADMIN_IDENTITY_REQUIRED`. Turn it on only after a live admin session shows
+"checked by your account sign-in" on the admin page. To undo, remove the
+variable.
+
 ## Secrets and settings
 
 Names only. Values live in Cloudflare (Workers, `seo-fix-kit`, Settings,

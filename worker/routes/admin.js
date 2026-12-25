@@ -306,6 +306,7 @@ async function getAdminSummary(request, env) {
 
   return jsonNoStore({
     ok: true,
+    admin: { actorEmail: admin.actorEmail, verifiedBy: admin.verifiedBy || "" },
     metrics: {
       waitlist,
       invites,

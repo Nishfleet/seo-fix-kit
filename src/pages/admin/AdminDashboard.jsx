@@ -85,6 +85,15 @@ export function AdminDashboard({
       </div>
 
       <StatusMessage tone={adminStatus}>{adminMessage}</StatusMessage>
+      {opsLoaded && adminData?.admin && (
+        <p className="admin-identity">
+          {adminData.admin.verifiedBy
+            ? `Signed in as ${adminData.admin.actorEmail}, checked by your ${
+                adminData.admin.verifiedBy === "access" ? "Cloudflare Access" : "account"
+              } sign-in.`
+            : "This admin session isn’t tied to a checked identity. Sign in to your own account in this browser, then unlock admin again."}
+        </p>
+      )}
 
       <section className="metric-strip admin-metrics" aria-label="Beta ops summary">
         <Metric label="Waitlist" value={stat(metrics.waitlist)} />

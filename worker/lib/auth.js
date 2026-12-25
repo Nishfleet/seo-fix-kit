@@ -30,6 +30,7 @@ import { ipAccessStatus } from "./ip-allowlist.js";
 import { SSO_SESSION_METHODS, ssoRequiredForEmail } from "./sso-required.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
 import { workspaceSeats } from "./team-seats.js";
+import { adminIdentityRequired, verifiedAdminIdentity } from "./admin-identity.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
 
@@ -49,31 +50,48 @@ const BETA_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 2;
 
+const ADMIN_IDENTITY_REQUIRED_ERROR =
+  "Sign in to your own account with a passkey or an email link in this browser, then unlock admin again.";
+
+/** @type {WeakMap<Request, string>} how the admin acting on a request was verified, for its audit rows */
+const adminVerifiedBy = new WeakMap();
+
+/** @param {Request} request
+ * @param {string} [claimed] */
+const claimedActor = (request, claimed = "") =>
+  claimed || cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254);
+
 async function createAdminSession(request, env) {
   const parsed = await parseJsonBody(request, AdminSessionBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const expected = String(env.ADMIN_EXPORT_TOKEN || "");
   const provided = parsed.data.token;
-  const actorEmail =
-    parsed.data.email ||
-    cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254) ||
-    "bearer-admin";
+  const identity = await verifiedAdminIdentity(request, env, betaSessionTokenFromRequest(request));
+  const actorEmail = identity?.email || "unverified-admin";
+  const claimed = claimedActor(request, parsed.data.email);
+  const claimNote = claimed && claimed !== actorEmail ? `claimed ${claimed}` : "";
+  if (identity) adminVerifiedBy.set(request, identity.verifiedBy);
   if (!expected || !constantTimeEqual(provided, expected)) {
     const quota = await adminFailureQuotaStatus(request, env);
-    await logAdminAction(request, env, "create-admin-session", false, actorEmail);
+    await logAdminAction(request, env, "create-admin-session", false, actorEmail, claimNote);
     return jsonNoStore(
       { error: quota.ok ? "Unauthorized" : quota.error, ...(quota.resetAt ? { resetAt: quota.resetAt } : {}) },
       quota.ok ? 401 : 429
     );
+  }
+  if (!identity && adminIdentityRequired(env)) {
+    await logAdminAction(request, env, "create-admin-session", false, actorEmail, claimNote || "no verified identity");
+    return jsonNoStore({ error: ADMIN_IDENTITY_REQUIRED_ERROR, code: "ADMIN_IDENTITY_REQUIRED" }, 403);
   }
 
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const expiresAt = isoSecondsFromNow(ADMIN_SESSION_TTL_SECONDS);
+  const verifiedBy = identity?.verifiedBy || "";
   await env.WAITLIST_DB.prepare(
     `INSERT INTO admin_sessions (token_hash, actor_email, created_at, expires_at, last_seen_at, revoked_at, ip_hash,
-      user_agent) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`
+      user_agent, verified_by) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`
   )
     .bind(
       tokenHash,
@@ -82,11 +100,12 @@ async function createAdminSession(request, env) {
       expiresAt,
       now,
       await requestIpHash(request),
-      cleanText(request.headers.get("user-agent") || "", 500)
+      cleanText(request.headers.get("user-agent") || "", 500),
+      verifiedBy
     )
     .run();
-  await logAdminAction(request, env, "create-admin-session", true, actorEmail);
-  const response = jsonNoStore({ ok: true, actorEmail, expiresAt });
+  await logAdminAction(request, env, "create-admin-session", true, actorEmail, claimNote);
+  const response = jsonNoStore({ ok: true, actorEmail, verifiedBy, expiresAt });
   response.headers.append("set-cookie", adminSessionCookie(request, token, ADMIN_SESSION_TTL_SECONDS));
   return response;
 }
@@ -520,13 +539,28 @@ async function adminFailureQuotaStatus(request, env) {
 }
 
 async function adminAccessStatus(request, env, action) {
+  const required = adminIdentityRequired(env);
   const session = await adminSessionStatus(request, env);
-  if (session.ok) return { ok: true, actorEmail: session.actorEmail };
-  const actorEmail = cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254) || "bearer-admin";
-  if (isAdminAuthorized(request, env)) return { ok: true, actorEmail };
+  if (session.ok && (session.verifiedBy || !required)) {
+    if (session.verifiedBy) adminVerifiedBy.set(request, session.verifiedBy);
+    return { ok: true, actorEmail: session.actorEmail, verifiedBy: session.verifiedBy };
+  }
+  const bearer = isAdminAuthorized(request, env);
+  const identity = bearer ? await verifiedAdminIdentity(request, env, "") : null;
+  const actorEmail = identity?.email || (session.ok ? session.actorEmail : "bearer-admin");
+  if (identity) adminVerifiedBy.set(request, identity.verifiedBy);
+  if (bearer && (identity || !required)) return { ok: true, actorEmail, verifiedBy: identity?.verifiedBy || "" };
   const quota = await adminFailureQuotaStatus(request, env);
-  await logAdminAction(request, env, action, false, actorEmail);
+  await logAdminAction(request, env, action, false, actorEmail, claimedActor(request));
   if (!quota.ok) return { ok: false, status: 429, error: quota.error, resetAt: quota.resetAt, actorEmail };
+  if ((session.ok || bearer) && required)
+    return {
+      ok: false,
+      status: 403,
+      error: ADMIN_IDENTITY_REQUIRED_ERROR,
+      code: "ADMIN_IDENTITY_REQUIRED",
+      actorEmail
+    };
   return { ok: false, status: 401, error: "Unauthorized", actorEmail };
 }
 
@@ -536,7 +570,7 @@ async function adminSessionStatus(request, env) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT actor_email, expires_at, revoked_at FROM admin_sessions WHERE token_hash = ? LIMIT 1`
+    `SELECT actor_email, expires_at, revoked_at, verified_by FROM admin_sessions WHERE token_hash = ? LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -544,17 +578,24 @@ async function adminSessionStatus(request, env) {
   await env.WAITLIST_DB.prepare(`UPDATE admin_sessions SET last_seen_at = ? WHERE token_hash = ?`)
     .bind(now, tokenHash)
     .run();
-  return { ok: true, actorEmail: row.actor_email };
+  return { ok: true, actorEmail: row.actor_email, verifiedBy: String(row.verified_by || "") };
 }
 
 const adminDeniedJson = (admin) =>
-  jsonNoStore({ error: admin.error, ...(admin.resetAt ? { resetAt: admin.resetAt } : {}) }, admin.status);
+  jsonNoStore(
+    {
+      error: admin.error,
+      ...(admin.code ? { code: admin.code } : {}),
+      ...(admin.resetAt ? { resetAt: admin.resetAt } : {})
+    },
+    admin.status
+  );
 
 async function logAdminAction(request, env, action, success, actorEmail = "", detail = "") {
   try {
     await env.WAITLIST_DB.prepare(
-      `INSERT INTO admin_audit_log (id, action, success, actor_email, ip_hash, user_agent, detail, created_at) VALUES
-        (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO admin_audit_log (id, action, success, actor_email, ip_hash, user_agent, detail, created_at,
+        actor_verified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         crypto.randomUUID(),
@@ -564,7 +605,8 @@ async function logAdminAction(request, env, action, success, actorEmail = "", de
         await requestIpHash(request),
         cleanText(request.headers.get("user-agent") || "", 500),
         cleanText(detail, 500),
-        new Date().toISOString()
+        new Date().toISOString(),
+        adminVerifiedBy.get(request) || ""
       )
       .run();
   } catch (error) {
