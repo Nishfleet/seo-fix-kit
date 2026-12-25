@@ -10,6 +10,7 @@ export function promptListing() {
   }));
 }
 
+/** @param {import("@modelcontextprotocol/server").McpServer} server */
 export function registerPrompts(server) {
   for (const prompt of PROMPT_LIBRARY) {
     server.registerPrompt(
@@ -19,7 +20,7 @@ export function registerPrompts(server) {
         description: prompt.description,
         argsSchema: z.object({ [prompt.argument.name]: z.string().max(300).describe(prompt.argument.description) })
       },
-      (args) => ({
+      (/** @type {Record<string, unknown>} */ args) => ({
         messages: [
           {
             role: "user",

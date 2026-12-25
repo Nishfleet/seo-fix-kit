@@ -7,6 +7,10 @@ const VIDEO_FILE = /\.(mp4|webm|m4v|mov|ogv)(?:[?#]|$)/i;
 const PLAYER_HOSTS = /(youtube(-nocookie)?\.com|youtu\.be|vimeo\.com|wistia\.(com|net)|loom\.com|dailymotion\.com)/i;
 export const VIDEO_SOURCE_LIMIT = 20;
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+
+/** @param {unknown} value
+ * @param {string} [base] */
 function absolute(value, base) {
   const text = String(value || "")
     .trim()
@@ -19,6 +23,8 @@ function absolute(value, base) {
   }
 }
 
+/** @param {unknown} value
+ * @param {string} [base] */
 export function normalizeVideoUrl(value, base = "") {
   const url = absolute(value, base);
   if (!url) return "";
@@ -51,6 +57,7 @@ function elementorUrls(settings = "") {
 
 export function videoSourcesFromMarkup(html = "", base = "") {
   const found = new Set();
+  /** @param {unknown} value */
   const add = (value) => {
     const url = normalizeVideoUrl(value, base);
     if (url && found.size < VIDEO_SOURCE_LIMIT) found.add(url);
@@ -75,6 +82,7 @@ export function videoSourcesFromMarkup(html = "", base = "") {
   return [...found];
 }
 
+/** @param {AuditPage} [page] */
 export function pageVideoSources(page = {}) {
   const sources = [
     ...(page.rendered?.videoEmbeds || []),

@@ -1,6 +1,7 @@
 export const MCP_TOOL_HEADER = "x-seofixkit-mcp-tool";
 export const PRODUCT_EVENTS = new Set(["white_label_pdf", "mcp_call", "api_call"]);
 
+/** @param {Env | null | undefined} env @param {unknown} ownerEmail @param {string} event */
 export async function recordProductEvent(env, ownerEmail, event) {
   const owner = String(ownerEmail || "")
     .trim()

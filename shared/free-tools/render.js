@@ -128,7 +128,7 @@ function renderPreview(preview, measure) {
           <dl class="tool-measure">${preview.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${breakable(d.value)}</code>`}</dd></div>`).join("")}</dl>
         </div>`;
     case "stats":
-      return `<dl class="tool-stats">${preview.rows.map((row) => `<div${row.tone ? ` class="stat-${esc(row.tone)}"` : ""}><dt>${esc(row.label)}</dt><dd>${esc(row.value)}</dd></div>`).join("")}</dl>`;
+      return `<dl class="tool-stats">${preview.rows.map(statTile).join("")}</dl>`;
     case "tables":
       return `${preview.summary ? `<p class="tool-summary">${esc(preview.summary)}</p>` : ""}
         <div class="tool-tables">${preview.tables
@@ -152,8 +152,28 @@ function breakable(text) {
   return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
 }
 
+const QUOTE_SHOWN_MAX = 60;
+
+function clipQuotes(text) {
+  return String(text ?? "")
+    .split(/("[^"]*")/)
+    .map((part) =>
+      part.length > QUOTE_SHOWN_MAX + 2 && part.startsWith('"') && part.endsWith('"')
+        ? `"<span class="note-clip" title="${esc(part.slice(1, -1))}">${esc(part.slice(1, QUOTE_SHOWN_MAX - 2).trimEnd())}…</span>"`
+        : esc(part)
+    )
+    .join("");
+}
+
+function statTile(row) {
+  const value = String(row.value ?? "");
+  const classes = [row.tone && `stat-${row.tone}`, row.wide && "stat-text"].filter(Boolean).join(" ");
+  const title = value.length > 24 ? ` title="${esc(value)}"` : "";
+  return `<div${classes ? ` class="${esc(classes)}"` : ""}><dt>${esc(row.label)}</dt><dd${title}>${esc(value)}</dd></div>`;
+}
+
 function noteBody(note) {
-  const text = note.href ? `<a href="${note.href}">${esc(note.text)}</a>` : esc(note.text);
+  const text = note.href ? `<a href="${note.href}">${clipQuotes(note.text)}</a>` : clipQuotes(note.text);
   if (note.level !== "fail") return text;
   const retry =
     note.retry === false

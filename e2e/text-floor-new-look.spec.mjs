@@ -24,7 +24,7 @@ const ALLOWED_SMALLER = [
   }
 ];
 
-const ALWAYS = ["/", "/check", "/pricing", "/docs/api"];
+const ALWAYS = ["/", "/check", "/pricing", "/docs/api", "/this-page-does-not-exist"];
 
 async function onePagePerTemplate(request) {
   const sitemap = await (await request.get("/sitemap.xml")).text();

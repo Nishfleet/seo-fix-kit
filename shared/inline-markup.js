@@ -13,7 +13,13 @@ const VOID = new Set([
   "track",
   "wbr"
 ]);
+/** @typedef {{ [property: string]: InlineValue }} InlineItem */
+/** @typedef {string | InlineItem | (string | InlineItem)[]} InlineValue */
+/** @typedef {{ tag: string, props: string[], parent: InlineItem | null, item?: InlineItem, text?: string }} OpenTag */
+
+/** @type {Record<string, string>} */
 const URL_VALUE = { a: "href", area: "href", link: "href", img: "src", audio: "src", video: "src", source: "src" };
+/** @type {Record<string, string>} */
 const URL_VALUE_MORE = { iframe: "src", embed: "src", object: "data", track: "src" };
 const MAX_ITEMS = 20;
 const MAX_TAGS = 40_000;
@@ -28,6 +34,7 @@ const decode = (value = "") =>
     .replace(/&amp;/g, "&");
 
 function attributes(source = "") {
+  /** @type {Record<string, string>} */
   const attrs = {};
   for (const match of source.matchAll(/([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
     const name = match[1].toLowerCase();
@@ -42,6 +49,9 @@ const shortNames = (value = "") =>
     .filter(Boolean)
     .map((item) => item.replace(/^https?:\/\/schema\.org\//i, "").replace(/^schema:/i, ""));
 
+/** @param {InlineItem | null} item
+ * @param {string} name
+ * @param {string | InlineItem} value */
 function addValue(item, name, value) {
   if (!name || item === null) return;
   if (!(name in item)) item[name] = value;
@@ -49,13 +59,19 @@ function addValue(item, name, value) {
   else item[name] = [item[name], value];
 }
 
+/** @param {string} html
+ * @param {"microdata" | "rdfa"} mode */
 function parse(html, mode) {
   const typeAttr = mode === "microdata" ? "itemtype" : "typeof";
   const propAttr = mode === "microdata" ? "itemprop" : "property";
+  /** @type {InlineItem[]} */
   const roots = [];
+  /** @type {OpenTag[]} */
   const stack = [];
+  /** @returns {InlineItem | null} */
   const currentItem = () => {
-    for (let index = stack.length - 1; index >= 0; index -= 1) if (stack[index].item) return stack[index].item;
+    for (let index = stack.length - 1; index >= 0; index -= 1)
+      if (stack[index].item) return /** @type {InlineItem} */ (stack[index].item);
     return null;
   };
   let tags = 0;
@@ -80,6 +96,7 @@ function parse(html, mode) {
     const props = attrs[propAttr] !== undefined ? shortNames(attrs[propAttr]) : [];
     const scope = mode === "microdata" ? "itemscope" in attrs : attrs.typeof !== undefined;
     const parent = currentItem();
+    /** @type {OpenTag} */
     const frame = { tag, props, parent };
     if (scope) {
       frame.item = {};
@@ -103,6 +120,7 @@ function parse(html, mode) {
   for (const frame of stack.reverse()) close(frame);
   return roots.filter((item) => item["@type"]);
 
+  /** @param {OpenTag} frame */
   function close(frame) {
     if (frame.text === undefined || !frame.parent) return;
     const text = decode(frame.text).replace(/\s+/g, " ").trim();

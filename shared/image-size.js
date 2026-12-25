@@ -1,10 +1,18 @@
+/** @param {Uint8Array | ArrayBuffer | ArrayLike<number> | null | undefined} bytes the image file's first bytes */
 export function imageDimensions(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  /** @param {number} index */
   const at = (index) => view[index] ?? 0;
+  /** @param {number} index */
   const be16 = (index) => (at(index) << 8) | at(index + 1);
+  /** @param {number} index */
   const le16 = (index) => at(index) | (at(index + 1) << 8);
+  /** @param {number} index */
   const be32 = (index) => ((at(index) << 24) >>> 0) + (at(index + 1) << 16) + (at(index + 2) << 8) + at(index + 3);
+  /** @param {number} index */
   const le24 = (index) => at(index) | (at(index + 1) << 8) | (at(index + 2) << 16);
+  /** @param {number} start
+   * @param {number} length */
   const ascii = (start, length) => String.fromCharCode(...view.subarray(start, start + length));
   if (view.length >= 24 && at(0) === 0x89 && ascii(1, 3) === "PNG" && ascii(12, 4) === "IHDR")
     return { format: "png", width: be32(16), height: be32(20) };
@@ -63,6 +71,7 @@ export function svgDimensions(svg = "") {
   if (!tag) return null;
   const view = tag.match(/\bviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
   if (view) return { format: "svg", width: Number(view[1]), height: Number(view[2]) };
+  /** @param {string} name */
   const size = (name) => Number(tag.match(new RegExp(`\\b${name}\\s*=\\s*["']\\s*([\\d.]+)(?:px)?\\s*["']`, "i"))?.[1]);
   const width = size("width");
   const height = size("height");
