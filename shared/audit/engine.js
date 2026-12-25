@@ -61,7 +61,8 @@ import {
   PAGESPEED_TOP_PAGES,
   collectPerformanceInsights,
   collectTopPagePerformance,
-  fetchPageSpeedInsights
+  fetchPageSpeedInsights,
+  pageSpeedWithin
 } from "./performance.js";
 import { checkDeclaredImages, isHttpResourceUrl } from "./resources.js";
 
@@ -200,15 +201,18 @@ export function createAuditEngine({
       pageSpeedSleep: options.pageSpeedSleep,
       disabled: pagespeedDisabled
     };
-    const pageSpeedPending = Promise.resolve(browserPending).then(
-      () =>
-        shouldRunPageSpeed(startUrl, pageSpeedOptions)
-          ? fetchPageSpeedInsights(fetchImpl, startUrl, pageSpeedOptions).then(
-              (raw) => ({ raw }),
-              (error) => ({ error })
-            )
-          : null,
-      () => null
+    const pageSpeedPending = pageSpeedWithin(
+      Promise.resolve(browserPending).then(
+        () =>
+          shouldRunPageSpeed(startUrl, pageSpeedOptions)
+            ? fetchPageSpeedInsights(fetchImpl, startUrl, pageSpeedOptions).then(
+                (raw) => ({ raw }),
+                (error) => ({ error })
+              )
+            : null,
+        () => null
+      ),
+      options.pageSpeedWaitMs
     );
     const linkPool = createLinkPool();
     const resume = decodeCheckpoint(options.crawlResume || null, linkPool);
