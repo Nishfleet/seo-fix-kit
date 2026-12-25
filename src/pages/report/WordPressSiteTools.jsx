@@ -86,11 +86,24 @@ function DashboardAndAnalytics({ data, busy, onSave }) {
   );
 }
 
+/** @param {string} reportId @param {string} connectionId */
+const wordPressSiteQuery = (reportId, connectionId) => ({
+  queryKey: [...queryKeys.cmsFixes(reportId), "wordpress-site", connectionId],
+  queryFn: () => loadWordPressSite(reportId, connectionId)
+});
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient
+ * @param {{ reportId: string, connectionId: string }} props
+ * @returns {Promise<unknown>} settles once the site's broken addresses and schema are loaded */
+export const warm = (queryClient, { reportId, connectionId }) =>
+  queryClient.ensureQueryData(wordPressSiteQuery(reportId, connectionId));
+
 export default function WordPressSiteTools({ reportId, connectionId }) {
   const queryClient = useQueryClient();
-  const key = [...queryKeys.cmsFixes(reportId), "wordpress-site", connectionId];
+  const query = wordPressSiteQuery(reportId, connectionId);
+  const key = query.queryKey;
   const [message, setMessage] = useState(null);
-  const { data, error } = useQuery({ queryKey: key, queryFn: () => loadWordPressSite(reportId, connectionId) });
+  const { data, error } = useQuery(query);
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
   const redirects = useMutation({
     mutationFn: (/** @type {Array<{ from: string, to: string, code?: number }>} */ list) =>

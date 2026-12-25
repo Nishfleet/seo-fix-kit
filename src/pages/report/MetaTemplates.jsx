@@ -31,6 +31,10 @@ function pathOf(url) {
 
 const keyOf = (pageType, field) => `${pageType}:${field}`;
 
+/** @param {import("@tanstack/react-query").QueryClient} queryClient @param {{ reportId: string }} props
+ * @returns {Promise<unknown>} settles once the page-type templates are loaded */
+export const warm = (queryClient, { reportId }) => queryClient.ensureQueryData(metaTemplatesQuery(reportId));
+
 export default function MetaTemplates({ reportId, connectionId }) {
   const templates = metaTemplatesQuery(reportId);
   const key = templates.queryKey;

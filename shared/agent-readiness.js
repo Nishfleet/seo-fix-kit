@@ -500,6 +500,7 @@ export function summariseAgentProbes({
     homeUrl,
     cloudflare: servedByCloudflare(homeHeaders),
     markdown: {
+      url: homeUrl,
       checked: Boolean(markdown || markdownAlternate),
       served: byAccept || byAlternate,
       via: byAccept ? "accept" : byAlternate ? "alternate" : "",
@@ -695,7 +696,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
   }
   if (markdownMissing(check)) {
     const sample = check.sampleTokens;
-    const markdown = /** @type {AgentProbes["markdown"] & { url?: string }} */ (check.markdown);
+    const markdown = /** @type {AgentProbes["markdown"]} */ (check.markdown);
     add({
       issueId: "agent-readiness-markdown",
       severity: "notice",
