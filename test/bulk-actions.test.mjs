@@ -199,3 +199,34 @@ test("the server refuses a due date in year 2 and leaves the saved dates alone",
   const [saved] = db.rows("SELECT due_on FROM issue_collaboration WHERE issue_id = ?", "problem-0");
   assert.equal(saved.due_on, good);
 });
+
+test("bulk clearing due dates takes an explicit empty date and refuses a due action with no date", async () => {
+  const { db, call } = world();
+  const owner = session(db, OWNER);
+  const picked = ["problem-0", "problem-1", "problem-2"];
+  const good = `${new Date().getUTCFullYear() + 1}-03-09`;
+  assert.equal((await call(owner, "POST", BULK, { issueIds: picked, action: "due", dueOn: good })).status, 200);
+
+  const missing = await call(owner, "POST", BULK, { issueIds: picked, action: "due" });
+  assert.equal(missing.status, 400, missing.text);
+  assert.equal(missing.json.error, "Pick a due date, or clear it.");
+  for (const issueId of picked) {
+    assert.equal(db.rows("SELECT due_on FROM issue_collaboration WHERE issue_id = ?", issueId)[0].due_on, good);
+  }
+
+  const cleared = await call(owner, "POST", BULK, { issueIds: picked.slice(0, 2), action: "due", dueOn: null });
+  assert.equal(cleared.status, 200, cleared.text);
+  assert.equal(cleared.json.changed, 2);
+  const byId = new Map(cleared.json.issues.map((issue) => [issue.issueId, issue.dueOn]));
+  assert.equal(byId.get("problem-0"), "");
+  assert.equal(byId.get("problem-1"), "");
+  assert.equal(byId.get("problem-2"), good);
+
+  const emptied = await call(owner, "POST", BULK, { issueIds: ["problem-2"], action: "due", dueOn: "" });
+  assert.equal(emptied.status, 200, emptied.text);
+  assert.equal(emptied.json.issues.find((issue) => issue.issueId === "problem-2").dueOn, "");
+  assert.equal(
+    (await call(owner, "POST", BULK, { issueIds: ["problem-2"], action: "due", dueOn: "soon" })).status,
+    400
+  );
+});
