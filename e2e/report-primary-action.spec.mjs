@@ -76,7 +76,7 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
   await expect.poll(() => primaries(page, green)).toEqual(["Create link"]);
 });
 
-test("on the Repair board each proposed fix is one folded row, Approve outweighs Dismiss, and no eyebrow sits over a heading", async ({
+test("on the Repair board each proposed fix is one folded row, Approve outweighs Ignore, and no eyebrow sits over a heading", async ({
   page,
   request
 }, testInfo) => {
@@ -112,7 +112,7 @@ test("on the Repair board each proposed fix is one folded row, Approve outweighs
       const style = getComputedStyle(element);
       return { fill: style.backgroundColor, border: style.borderTopWidth };
     });
-  expect(await weight("Dismiss"), "Dismiss is quiet text, not a filled button").toEqual({
+  expect(await weight("Ignore"), "Ignore is quiet text, not a filled button").toEqual({
     fill: "rgba(0, 0, 0, 0)",
     border: "0px"
   });

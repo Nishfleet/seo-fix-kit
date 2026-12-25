@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
+import { loadTrackers } from "../../lib/requests.js";
 
 const FIELD_LABELS = {
   token: "API token",
@@ -49,7 +50,7 @@ async function call(path, init) {
   return payload;
 }
 
-function GitLabSignIn({ reportId }) {
+export function GitLabSignIn({ reportId }) {
   const [project, setProject] = useState("");
   const [error, setError] = useState("");
   async function start(event) {
@@ -76,8 +77,9 @@ function GitLabSignIn({ reportId }) {
   );
 }
 
-function ConnectTracker({ providers, onSaved }) {
-  const [provider, setProvider] = useState("github");
+/** @param {{ providers: Record<string, { label: string, fields: string[], optional?: string[] }>, onSaved: () => void, only?: string }} props */
+export function ConnectTracker({ providers, onSaved, only = "" }) {
+  const [provider, setProvider] = useState(only || "github");
   const [config, setConfig] = useState({});
   const [error, setError] = useState("");
   async function submit(event) {
@@ -93,16 +95,18 @@ function ConnectTracker({ providers, onSaved }) {
   }
   return (
     <form className="content-score-form" onSubmit={submit}>
-      <label>
-        Issue tracker
-        <select onChange={(event) => setProvider(event.target.value)} value={provider}>
-          {Object.entries(providers).map(([id, spec]) => (
-            <option key={id} value={id}>
-              {spec.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!only && (
+        <label>
+          Issue tracker
+          <select onChange={(event) => setProvider(event.target.value)} value={provider}>
+            {Object.entries(providers).map(([id, spec]) => (
+              <option key={id} value={id}>
+                {spec.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <small>{HELP[provider]}</small>
       {providers[provider].fields.map((field) => (
         <label key={field}>
@@ -187,7 +191,7 @@ function SheetsFeed({ reportId }) {
 
 export default function IntegrationsPanel({ reportId }) {
   const queryClient = useQueryClient();
-  const trackers = useQuery({ queryKey: ["trackers"], queryFn: () => call("/api/trackers") });
+  const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers });
   const pushesKey = ["tracker-pushes", reportId];
   const pushes = useQuery({
     queryKey: pushesKey,

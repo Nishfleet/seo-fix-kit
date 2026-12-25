@@ -81,13 +81,18 @@ export function FixKitCodeHosts({ reportId }) {
       <div className="section-heading">
         <div>
           <h2 id={headingId}>Get the fixes as a pull request</h2>
-          <p>Connect GitHub or GitLab, pick the repository, and every code fix arrives as one pull request.</p>
+          <p>
+            Connect GitHub or GitLab, pick the repository, and every code fix arrives as one pull request. Nothing
+            changes on your site until you review and merge it.
+          </p>
         </div>
       </div>
-      <Suspense fallback={null}>
-        <GitHubPullRequest reportId={reportId} />
-        <GitLabMergeRequest reportId={reportId} />
-      </Suspense>
+      <div className="fix-kit-code-host-list">
+        <Suspense fallback={null}>
+          <GitHubPullRequest reportId={reportId} />
+          <GitLabMergeRequest offerConnect reportId={reportId} />
+        </Suspense>
+      </div>
     </section>
   );
 }
