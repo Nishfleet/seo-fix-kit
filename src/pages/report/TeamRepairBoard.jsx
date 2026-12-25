@@ -101,6 +101,16 @@ function titleWithoutPath(issue) {
   return path && title.endsWith(` on ${path}`) ? title.slice(0, -` on ${path}`.length) : title;
 }
 
+/** @param {{ status: string }} props a row's repair status in the new look; the loading rows draw the same element, so
+ *   a row arriving keeps the height its loading shape held */
+function RowStatus({ status }) {
+  return (
+    <StatusLabel className={`status-pill ${status}`} tone={STATUS_TONES[status]}>
+      {repairStatusLabel(status)}
+    </StatusLabel>
+  );
+}
+
 /** @param {{ rows: number, more: boolean }} props */
 function QueueRowsLoading({ rows, more }) {
   return (
@@ -125,7 +135,7 @@ function QueueRowsLoading({ rows, more }) {
                 <small>/page</small>
               </span>
               <span className="issue-board-meta">
-                <span className="status-pill">Open</span>
+                <RowStatus status="open" />
               </span>
             </div>
           </div>
@@ -865,9 +875,7 @@ export function TeamRepairBoard({ report }) {
                         </small>
                       )}
                       {newLook ? (
-                        <StatusLabel className={`status-pill ${issue.status}`} tone={STATUS_TONES[issue.status]}>
-                          {repairStatusLabel(issue.status)}
-                        </StatusLabel>
+                        <RowStatus status={issue.status} />
                       ) : (
                         <span className={`status-pill ${issue.status}`}>{repairStatusLabel(issue.status)}</span>
                       )}
