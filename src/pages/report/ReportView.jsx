@@ -64,7 +64,7 @@ import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/delta-problems.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
-import { Card, EmptyState, FilterPill, NoMatches } from "../../components/look/Look.jsx";
+import { Card, EmptyState, FilterPill, NoMatches, SectionHead } from "../../components/look/Look.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
@@ -666,12 +666,15 @@ export function ReportView({
         .sort((a, b) => b.gain - a.gain)
         .slice(0, 3);
   const areaCounts = new Map();
+  const areaWorst = new Map();
+  const rank = (severity) => ["notice", "warning", "critical"].indexOf(severity);
   for (const group of allGroups) {
     const label = issueArea(group.finding);
     areaCounts.set(label, (areaCounts.get(label) || 0) + 1);
+    if (rank(group.finding.severity) > rank(areaWorst.get(label))) areaWorst.set(label, group.finding.severity);
   }
   const problemAreas = [...areaCounts]
-    .map(([label, count]) => ({ label, count }))
+    .map(([label, count]) => ({ label, count, severity: areaWorst.get(label) || "notice" }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const pagesWithProblems = new Set(issues.map((issue) => issue.finalUrl || issue.pageUrl || "").filter(Boolean)).size;
   const problemsByPage = new Map();
@@ -1476,7 +1479,23 @@ export function ReportView({
 
             {insightPanels.length > 0 && (
               <TabPanel active={active} name="insights" view={newLook}>
-                <Suspense fallback={null}>{insightPanels}</Suspense>
+                {newLook && (
+                  <header className="nl-insights-head">
+                    <SectionHead title="Insights" />
+                    <p className="nl-caption">
+                      What this audit found beyond the fixes, the most useful first. Settings for your own rules come
+                      last.
+                    </p>
+                  </header>
+                )}
+                <Suspense fallback={null}>
+                  {newLook
+                    ? [
+                        ...insightPanels.filter((panel) => panel.key !== "content-policy"),
+                        ...insightPanels.filter((panel) => panel.key === "content-policy")
+                      ]
+                    : insightPanels}
+                </Suspense>
               </TabPanel>
             )}
 

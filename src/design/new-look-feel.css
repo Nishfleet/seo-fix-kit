@@ -460,15 +460,5 @@
   overflow-wrap: anywhere;
 }
 
-:root[data-look="new"] .nl-chart-line {
-  stroke: var(--ink-3);
-}
-
-:root[data-look="new"] .nl-chart-mark {
-  border-color: var(--ink-3);
-}
-
-:root[data-look="new"] .nl-chart-dot {
-  background: var(--ink-3);
-  box-shadow: 0 0 0 1px var(--ink-3);
-}
+/* Score charts (Home's and a report's History) keep the accent line from new-look.css over a soft accent wash; the
+   small trend lines in lists stay grey. */

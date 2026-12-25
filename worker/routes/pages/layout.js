@@ -6,6 +6,10 @@ import { ownRumAttribute } from "../../../shared/real-visitors.js";
 import { ogCardUrl } from "../og-cards.js";
 import { NEW_LOOK_HEAD_SCRIPT } from "../../lib/new-look.js";
 
+/** @typedef {{ href: string, label: string }} CtaLink */
+/** @typedef {{ title?: string, text?: string, primary?: CtaLink, secondary?: CtaLink | null }} CtaOptions */
+/** @typedef {{ q: string, a: string }} FaqItem */
+
 export const SOCIAL_IMAGE_PATH = "/og-image.png";
 export const SOCIAL_IMAGE_WIDTH = 1200;
 export const SOCIAL_IMAGE_HEIGHT = 630;
@@ -16,9 +20,11 @@ export const socialImageMeta = (alt = "SEO Fix Kit: the SEO audit that checks it
     <meta property="og:image:height" content="${SOCIAL_IMAGE_HEIGHT}" />
     <meta property="og:image:alt" content="${escapeHtml(alt)}" />`;
 
+/** @param {Partial<Env>} [env] */
 export const yearlyBillingOn = (env = {}) =>
   Boolean(dodoMonitoringAnnualProductId(env) || dodoAgencyAnnualProductId(env));
 
+/** @param {string} origin @param {string} description @param {unknown[] | null} [offers] */
 export const serviceLd = (origin, description, offers = null) => ({
   "@context": "https://schema.org",
   "@type": "Service",
@@ -32,6 +38,7 @@ export const serviceLd = (origin, description, offers = null) => ({
   ...(offers?.length ? { offers } : {})
 });
 
+/** @param {unknown} value */
 export const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
@@ -47,6 +54,7 @@ const themeColorMeta = (followsDark) =>
     : `
     <meta name="theme-color" content="${LIGHT_PAGE_COLOR}" />`;
 
+/** @param {string} origin @param {{ rum?: boolean, chat?: boolean, followsDark?: boolean }} [options] */
 export const publicAssetHead = (
   origin,
   { rum = true, chat = true, followsDark = false } = {}
@@ -58,7 +66,9 @@ export const publicAssetHead = (
     <script nonce="__SFK_NONCE__">document.documentElement.classList.add("js");${NEW_LOOK_HEAD_SCRIPT}</script>
     <script src="/site.js"${rum ? ownRumAttribute() : ""}${chat ? "" : " data-no-chat"} defer></script>`;
 
+/** @param {string} origin @param {string} [currentPath] */
 export function siteHeader(origin, currentPath = "") {
+  /** @param {string} href */
   const current = (href) => (href === currentPath ? ' aria-current="page"' : "");
   const chevron =
     '<svg aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 4.5 3 3 3-3" /></svg>';
@@ -101,11 +111,13 @@ export function siteHeader(origin, currentPath = "") {
 const CTA_PRIMARY = { href: "/check", label: "Check a page" };
 const CTA_SECONDARY = { href: "/#get-started", label: "Create an account" };
 
+/** @param {string} origin @param {CtaOptions} [cta] @param {string} [size] */
 const ctaActionLinks = (origin, { primary = CTA_PRIMARY, secondary = CTA_SECONDARY } = {}, size = " btn-lg") => `
           <a class="btn btn-primary${size}" href="${origin}${primary.href}">${escapeHtml(primary.label)} <span class="arrow" aria-hidden="true">→</span></a>
           ${secondary ? `<a class="btn btn-secondary${size}" href="${origin}${secondary.href}">${escapeHtml(secondary.label)}</a>` : ""}
         `;
 
+/** @param {string} origin @param {CtaOptions} [cta] */
 export const heroActions = (origin, cta) => `<div class="hero-actions">${ctaActionLinks(origin, cta, "")}</div>`;
 
 const siteCtaDefaults = {
@@ -115,6 +127,7 @@ const siteCtaDefaults = {
   secondary: CTA_SECONDARY
 };
 
+/** @param {string} origin @param {CtaOptions} [cta] */
 export const siteCtaBand = (
   origin,
   { title = siteCtaDefaults.title, text = siteCtaDefaults.text, primary = CTA_PRIMARY, secondary = CTA_SECONDARY } = {}
@@ -128,6 +141,7 @@ export const siteCtaBand = (
         <div class="site-cta-actions">${ctaActionLinks(origin, { primary, secondary })}</div>
       </section>`;
 
+/** @param {string} origin @param {CtaOptions} [cta] */
 const siteEnd = (
   origin,
   { title, text, primary = CTA_PRIMARY, secondary = CTA_SECONDARY } = {}
@@ -138,12 +152,14 @@ const siteEnd = (
         }</p>
       </section>`;
 
+/** @param {string} origin @param {CtaOptions | undefined} cta @param {string} closing */
 const pageEnd = (origin, cta, closing) =>
   closing === "none" ? "" : closing === "light" ? siteEnd(origin, cta ?? siteCtaDefaults) : siteCtaBand(origin, cta);
 
 const CHECK = { href: "/check", label: "Check a page free" };
 export const SIGN_UP = { href: "/#get-started", label: "Create a free account" };
 const SUPPORT = { href: "/support", label: "Contact support" };
+/** @type {Array<[RegExp, { title: string, text: string, primary: CtaLink, secondary: CtaLink | null }]>} */
 const PAGE_CTAS = [
   [
     /^\/pricing$/,
@@ -248,12 +264,14 @@ const PAGE_CTAS = [
 
 const PLANS_LINK = { href: "/pricing", label: "See plans and prices" };
 export const PROOF_LINK = { href: "/proof", label: "See a real fix: 85 to 100 in two fixes" };
+/** @type {Array<[RegExp, CtaLink[]]>} */
 const PAGE_NEXT_LINKS = [
   [/^\/vs\/[^/]+$/, [PLANS_LINK, PROOF_LINK]],
   [/^\/check$/, [PLANS_LINK, PROOF_LINK]],
   [/^\/(pricing|agencies)$/, [PROOF_LINK]]
 ];
 
+/** @param {string} origin @param {string} [path] */
 export const nextStepLinks = (origin, path = "") => {
   const links = PAGE_NEXT_LINKS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
   if (!links) return "";
@@ -265,17 +283,22 @@ export const nextStepLinks = (origin, path = "") => {
       </section>`;
 };
 
+/** @param {string} [path] */
 const pageCta = (path = "") => PAGE_CTAS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
 
+/** @param {string | undefined} path @param {string} [body] */
 const closingCta = (path, body = "") => {
   const cta = pageCta(path);
   return cta?.text && body.includes(cta.text) ? { ...cta, text: "" } : cta;
 };
 
+/** @param {FaqItem[]} items */
 export const faqList = (items) =>
   `<div class="faq">${items.map(({ q, a }) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("")}</div>`;
 
+/** @param {string} origin */
 export function siteFooter(origin) {
+  /** @param {CtaLink} link */
   const link = ({ href, label }) => `<a href="${href.startsWith("/") ? origin + href : href}">${label}</a>`;
   const columns = SITE_FOOTER.map(
     (column) => `
@@ -292,6 +315,7 @@ export function siteFooter(origin) {
       </footer>`;
 }
 
+/** @param {{ origin: string, title: string, description: string, path?: string }} options */
 export function pageSocialHead({ origin, title, description, path = "/" }) {
   const url = `${origin}${path}`;
   const image = ogCardUrl(origin, path, title, description);
@@ -319,9 +343,13 @@ export function pageSocialHead({ origin, title, description, path = "/" }) {
     <script type="application/ld+json">${jsonLd}</script>`;
 }
 
+/** @param {unknown} newLook @param {string} summary @param {string} content */
 export const previewFold = (newLook, summary, content) =>
   newLook ? `<details class="fold"><summary>${summary}</summary>${content}</details>` : content;
 
+/** @typedef {{ origin: string, path?: string, title: string, description: string, eyebrow?: string, eyebrowHtml?: string, heading: string, lead: string, byline?: string, body: string, faq?: FaqItem[], softwareDescription?: string | null, extraStyle?: string, structuredData?: unknown[], scripts?: string, breadcrumbs?: string, headLinks?: string, mainClass?: string, withContents?: boolean, withHeroActions?: boolean, afterHero?: string, heroAside?: string, nextSteps?: boolean, closing?: string }} PublicProductPage */
+
+/** @param {PublicProductPage} page */
 export function publicProductPageHtml({
   origin,
   path,
@@ -456,6 +484,7 @@ ${extraLd.join("\n")}
 </html>`;
 }
 
+/** @param {string} date */
 export const longDate = (date) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -467,14 +496,17 @@ export const longDate = (date) =>
 const TITLE_WIDTH = 65;
 const DESCRIPTION_MAX = 165;
 
+/** @param {string} title */
 export function brandedTitle(title) {
   return `${title} - SEO Fix Kit`;
 }
 
+/** @param {...string} candidates */
 export function fitTitle(...candidates) {
   return candidates.find((candidate) => brandedTitle(candidate).length <= TITLE_WIDTH) || candidates.at(-1);
 }
 
+/** @param {unknown} description */
 export function fitDescription(description) {
   const text = String(description || "");
   if (text.length <= DESCRIPTION_MAX) return text;
@@ -488,8 +520,10 @@ export function fitDescription(description) {
   return `${text.slice(0, DESCRIPTION_MAX - 1).replace(/[\s,;:]+\S*$/, "")}…`;
 }
 
+/** @param {string} body */
 export const legalContents = (body) => {
   let index = 0;
+  /** @type {string[]} */
   const entries = [];
   const numbered = body.replace(/<h2((?:\s[a-z-]+="[^"]*")*)>([\s\S]*?)<\/h2>/g, (whole, attrs, text) => {
     index += 1;
@@ -504,6 +538,7 @@ export const legalContents = (body) => {
   };
 };
 
+/** @param {string} body @param {string} [top] */
 const contentsLayout = (body, top = "") => {
   const contents = legalContents(body);
   return contents.toc

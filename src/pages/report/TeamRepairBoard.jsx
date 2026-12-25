@@ -686,6 +686,7 @@ export function TeamRepairBoard({ report }) {
           <p
             aria-hidden={board.isPending || undefined}
             className={board.isPending ? "quiet-note rb-loading-text" : "quiet-note"}
+            data-tone="empty"
           >
             {newLook
               ? "No teammates yet. Invite one to assign problems."
@@ -750,7 +751,7 @@ export function TeamRepairBoard({ report }) {
         <Metric label="Drafted" value={metricValue(boardCounts.drafted)} />
         <Metric label="Approved" value={metricValue(boardCounts.approved)} />
         {newLook && <Metric label="Applied" value={metricValue(boardCounts.applied)} />}
-        <Metric label="Fixed" value={metricValue(boardCounts.fixed)} />
+        <Metric label="Fixed" tone="good" value={metricValue(boardCounts.fixed)} />
       </div>
       {!newLook && reportCounts.pageFixes > 0 && (
         <p className="quiet-note team-board-count">

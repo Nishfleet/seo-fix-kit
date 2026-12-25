@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
-import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
+import { EmptyState, EmptyVisual, NoMatches } from "../../components/look/Look.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useRefreshing } from "../../lib/use-refreshing.js";
@@ -396,6 +396,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
           minHeight={320}
           text="Paste any URL. You get a score, every problem ranked by how much it costs you, and the fix for each."
           title="Run your first audit"
+          visual={<EmptyVisual kind="rows" />}
         />
       ) : (
         <>

@@ -40,6 +40,7 @@ export const AI_GOOGLE_DATA_USES = [
   }
 ];
 
+/** @param {string[]} items */
 const listJoin = (items) => `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 export const AI_ANSWER_PROVIDER_NAMES = listJoin(AI_ANSWER_PROVIDERS.map((row) => row.name));

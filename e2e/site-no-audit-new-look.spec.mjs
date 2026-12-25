@@ -11,7 +11,7 @@ test("in the new look a site with no audit shows one line and its one action, wi
   await page.goto("/beta/sites/flat-empty.example?look=new");
   const empty = page.locator(".nl-site-noaudit");
   await expect(empty).toContainText("No audit yet");
-  await expect(page.locator(".nl-card .nl-empty")).toHaveCount(0);
+  await expect(page.locator(".nl-card .app-empty-state")).toHaveCount(0);
   const box = await empty.evaluate((element) => {
     const style = getComputedStyle(element);
     return { border: style.borderTopStyle, background: style.backgroundColor };
