@@ -138,16 +138,19 @@ export const PAGE_CONTENT_LIMITS = Object.freeze({
   videoTranscriptWords: 400
 });
 
+/** @param {unknown} value */
 const clean = (value) =>
   String(value ?? "")
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {unknown} value */
 const norm = (value) =>
   clean(value)
     .toLowerCase()
     .replace(/[\s.!?:;,…]+$/u, "");
 
+/** @param {unknown} title */
 export function genericTitleSegment(title) {
   const text = norm(title);
   if (!text) return "";
@@ -160,15 +163,18 @@ export function genericTitleSegment(title) {
   return segments.find((segment) => GENERIC_TITLE_WORDS.has(segment)) || "";
 }
 
+/** @param {unknown} title
+ * @param {number} [currentYear] */
 export function staleTitleYear(title, currentYear) {
   const text = clean(title);
-  if (!Number.isInteger(currentYear) || !FRESHNESS_MODIFIERS.test(text)) return 0;
+  if (typeof currentYear !== "number" || !Number.isInteger(currentYear) || !FRESHNESS_MODIFIERS.test(text)) return 0;
   const years = [...text.matchAll(/(?<![\d.])(20\d{2})(?![\d.])/g)].map((match) => Number(match[1]));
   if (!years.length) return 0;
   const newest = Math.max(...years);
   return newest < currentYear && newest >= currentYear - 10 ? newest : 0;
 }
 
+/** @param {unknown} value */
 export function topicTokens(value) {
   return new Set(
     norm(value)
@@ -179,6 +185,8 @@ export function topicTokens(value) {
   );
 }
 
+/** @param {unknown} title
+ * @param {unknown} h1 */
 export function titleH1Disagree(title, h1) {
   const a = topicTokens(title);
   const b = topicTokens(h1);
@@ -187,6 +195,7 @@ export function titleH1Disagree(title, h1) {
   return true;
 }
 
+/** @param {unknown} text */
 export function slopHits(text) {
   const value = String(text ?? "");
   const phrases = [];
@@ -197,20 +206,24 @@ export function slopHits(text) {
   return { phrases, emDashes: (value.match(/\u2014/g) || []).length };
 }
 
+/** @param {unknown} lead */
 export function preambleOpener(lead) {
   return PREAMBLE_OPENERS.exec(clean(lead))?.[0] || "";
 }
 
+/** @param {(import("./audit/types").PageHeading | null | undefined)[]} headings */
 export function vagueHeadings(headings = []) {
   return headings
     .filter((heading) => heading?.level === "h2" && VAGUE_HEADINGS.has(norm(heading.text)))
-    .map((heading) => clean(heading.text));
+    .map((heading) => clean(heading?.text));
 }
 
+/** @param {({ text?: string } | null | undefined)[]} links */
 export function vagueAnchors(links = []) {
   return links.map((link) => clean(link?.text)).filter((text) => VAGUE_ANCHORS.has(norm(text)));
 }
 
+/** @param {unknown} src */
 export function imageBaseName(src) {
   let url;
   try {
@@ -226,20 +239,25 @@ export function imageBaseName(src) {
   return file.replace(RASTER_EXTENSION, "");
 }
 
+/** @param {unknown} src */
 export function isGenericImageName(src) {
   const base = imageBaseName(src);
   return Boolean(base) && GENERIC_IMAGE_NAME.test(base);
 }
 
+/** @param {unknown} alt */
 export function isWeakAlt(alt) {
   const text = clean(alt);
   if (!text) return false;
   return WEAK_ALT_PREFIX.test(text) || RASTER_EXTENSION.test(text) || /^(img|image|dsc|pxl)[-_ ]?\d+$/i.test(text);
 }
 
+/** @param {import("./audit/types").PageImage} image */
 const isDecorative = (image = {}) =>
   image.ariaHidden === true || image.role === "presentation" || image.role === "none";
 
+/** @param {unknown} a
+ * @param {unknown} b */
 function sameImage(a, b) {
   try {
     const left = new URL(String(a));
@@ -250,10 +268,12 @@ function sameImage(a, b) {
   }
 }
 
+/** @param {unknown} text */
 export function hasPriceText(text) {
   return PRICE_PATTERN.test(String(text ?? ""));
 }
 
+/** @param {string} value */
 function pathnameOf(value) {
   try {
     return new URL(value).pathname;
@@ -262,6 +282,7 @@ function pathnameOf(value) {
   }
 }
 
+/** @param {unknown} pageUrl */
 function pathOf(pageUrl) {
   try {
     return decodeURIComponent(new URL(String(pageUrl)).pathname).replace(/[-_/]+/g, " ");
@@ -270,11 +291,15 @@ function pathOf(pageUrl) {
   }
 }
 
+/** @param {string[]} items */
 function quoteList(items, limit = 5) {
   const shown = items.slice(0, limit).map((item) => `"${item}"`);
   return items.length > limit ? `${shown.join(", ")} and ${items.length - limit} more` : shown.join(", ");
 }
 
+/** @param {import("./audit/types").AuditPage} page
+ * @param {{ label?: string, currentYear?: number }} [options]
+ * @returns {import("./audit/types").AuditFinding[]} */
 export function pageContentFindings(page = {}, { label = "page", currentYear } = {}) {
   const rendered = page.rendered || {};
   const staticFacts = page.static || null;
@@ -285,7 +310,12 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   const images = rendered.images || [];
   const wordCount = Number(rendered.wordCount || 0);
   const topic = `${pathOf(pageUrl)} ${title} ${h1}`;
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
+  /** @param {string} type
+   * @param {string} severity
+   * @param {string} title
+   * @param {Record<string, unknown>} finding */
   const add = (type, severity, title, finding) =>
     findings.push({ type, severity, title: `${title} on ${label}`, ...finding });
   const generic = title.length >= PAGE_CONTENT_LIMITS.weakTitleLength ? genericTitleSegment(title) : "";
@@ -401,6 +431,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       workType: "technical"
     });
   const ogImage = rendered.openGraph?.image || "";
+  /** @param {import("./audit/types").PageImage} image */
   const heroSized = (image) =>
     (image.top == null || Number(image.top) < HERO_FIRST_SCREEN_PX) &&
     (!image.displayWidth || Number(image.displayWidth) >= HERO_MIN_WIDTH_PX);
@@ -506,6 +537,8 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   return findings;
 }
 
+/** @param {string} embedUrl
+ * @param {string} title */
 function videoObjectSnippet(embedUrl, title) {
   const json = {
     "@context": "https://schema.org",
@@ -520,6 +553,8 @@ function videoObjectSnippet(embedUrl, title) {
   return `<script type="application/ld+json">\n${JSON.stringify(json, null, 2).replace(/</g, "\\u003c")}\n</script>`;
 }
 
+/** @param {{ status?: number, contentType?: string, url?: string } | null | undefined} probe
+ * @param {string} probeUrl */
 export function softNotFoundFinding(probe, probeUrl) {
   if (!probe || probe.status !== 200) return null;
   if (!/html/i.test(String(probe.contentType || ""))) return null;
