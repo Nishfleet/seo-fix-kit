@@ -210,6 +210,19 @@
   }
 }
 
+/* The free tools' Example and Clear rest as secondary buttons, not grey text. */
+:root[data-look="new"] body:has(.site-header) main .tool-panel-head .btn-ghost {
+  background: var(--surface-card);
+  border-color: var(--border-card);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .tool-panel-head .btn-ghost:hover {
+    background: var(--surface-well);
+  }
+}
+
 /* The closing call to action: a light well with one accent button, not a dark glowing slab. */
 :root[data-look="new"] body:has(.site-header) .site-cta {
   --bg: #f5f7fa;
@@ -709,6 +722,21 @@
 :root[data-look="new"] body:has(.site-header) main details.fold > .band {
   border-top: 0;
   padding: 8px 0 24px;
+}
+
+/* Case study, our own daily audits: a section heading like the page's others, and prose kept to the reading measure. */
+:root[data-look="new"] body:has(.site-header) main .receipt.own-history > h2 {
+  color: var(--ink);
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.2;
+  margin: 0 0 12px;
+  text-transform: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .receipt.own-history > p {
+  max-width: 680px;
 }
 
 :root[data-look="new"] body:has(.site-header) main details.fold > :is(.receipt, .boundary) {
@@ -1851,10 +1879,31 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .compare-pick > summary {
+  align-items: center;
   color: var(--ink);
   cursor: pointer;
+  display: flex;
   font-size: 15px;
   font-weight: var(--weight-semibold);
+  gap: 12px;
+  justify-content: space-between;
+}
+
+/* The same open and close sign as the site's other folds. */
+:root[data-look="new"] body:has(.site-header) main .compare-pick > summary::after {
+  color: var(--ink-3);
+  content: "+";
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-pick[open] > summary::after {
+  content: "−";
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main .compare-pick > summary {
+    min-height: 44px;
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .compare-pick[open] > summary {
@@ -2454,7 +2503,12 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .growth-tag {
-  font-size: 12px;
+  font-size: 13px;
+}
+
+/* Hub cards (templates, integrations and the other growth hubs) read at the 15px card text used on /about and /pricing. */
+:root[data-look="new"] body:has(.site-header) main .growth-card p {
+  font-size: 15px;
 }
 
 /* Comparison pages: the strengths table becomes one list per tool, side by side on wide screens. */
@@ -3349,6 +3403,13 @@
   grid-column: 1 / -1;
 }
 
+/* Two to a row: an odd card out at the end of a section takes the whole row, so no section ends on a lone card. */
+@media (min-width: 761px) {
+  :root[data-look="new"] body:has(.site-header) main .issue-cards > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 :root[data-look="new"] body:has(.site-header) main .growth-grid {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
@@ -3814,6 +3875,26 @@
   content: "";
   inset: 0;
   position: absolute;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li {
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li > a:first-child::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards):not(.related-list) > li:hover {
+    border-color: var(--line-accent);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li:hover > a strong {
+    color: var(--accent, #007a50);
+  }
 }
 
 :root[data-look="new"]
@@ -5801,5 +5882,9 @@
 
   :root[data-look="new"] body:has(.site-header) main.aside-page > .site-cta {
     grid-area: end;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main.aside-page > .aside-page-head h1 {
+    font-size: 40px;
   }
 }

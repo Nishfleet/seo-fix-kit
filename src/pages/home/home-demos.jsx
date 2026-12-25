@@ -291,6 +291,7 @@ export function CrawlDemo() {
   const [stage, setStage] = useState("done");
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
+  const [allRows, setAllRows] = useState(false);
 
   const paint = (amount) => {
     progress.current = amount;
@@ -371,7 +372,13 @@ export function CrawlDemo() {
   const shown = still || paused ? "done" : stage;
 
   return (
-    <figure className="crawl-demo" ref={root} data-stage={shown} aria-labelledby="crawl-demo-summary">
+    <figure
+      className="crawl-demo"
+      ref={root}
+      data-stage={shown}
+      data-rows={allRows ? "all" : undefined}
+      aria-labelledby="crawl-demo-summary"
+    >
       <p className="sr-only" id="crawl-demo-summary">
         Crawl map of an example shop, {EXAMPLE_HOST}: 1,248 pages in seven sections. All 412 product pages had the same
         critical problem. One change to the product template fixed it, and the rerun found all 412 fixed. The score went
@@ -454,14 +461,18 @@ export function CrawlDemo() {
           </span>
         </p>
       </div>
-      {!still && (
-        <figcaption>
+      <figcaption>
+        <button type="button" className="crawl-demo-more" aria-expanded={allRows} onClick={() => setAllRows(!allRows)}>
+          {allRows ? "Show fewer sections" : "See all sections"}
+          <span className="sr-only"> of the crawl map</span>
+        </button>
+        {!still && (
           <button type="button" className="crawl-demo-toggle" aria-pressed={paused} onClick={() => setPaused(!paused)}>
             {paused ? "Play" : "Pause"}
             <span className="sr-only"> the crawl map animation</span>
           </button>
-        </figcaption>
-      )}
+        )}
+      </figcaption>
     </figure>
   );
 }
