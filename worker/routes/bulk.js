@@ -4,7 +4,7 @@ import { normalizeRepairQueuePatchItems, reportWithAuditRow } from "../../shared
 import { cleanDueOn } from "../../shared/team-access.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { saveIgnoreRule } from "../lib/ignored-issues.js";
+import { deleteIgnoreRule, hasIgnoreRule, savedRuleKey, saveIgnoreRule } from "../lib/ignored-issues.js";
 import {
   createRepairActionRecord,
   ensureRepairQueueRows,
@@ -25,7 +25,7 @@ const MANUAL_STATUSES = ["open", "in_progress", "ignored"];
 
 const BulkBody = body({
   issueIds: z.array(z.string().min(1).max(160)).min(1).max(BULK_LIMIT),
-  action: z.enum(["assign", "status", "due", "ignore", "draft"]),
+  action: z.enum(["assign", "status", "due", "ignore", "unignore", "draft"]),
   assigneeEmail: z.string().max(254).optional(),
   status: z.enum(["open", "in_progress", "ignored"]).optional(),
   dueOn: z
@@ -96,6 +96,7 @@ export async function bulkUpdate(request, env, ctx = null) {
   let changed = 0;
   let skipped = 0;
   let notified = [];
+  const ignored = [];
 
   if (input.action === "assign" || input.action === "status" || input.action === "due") {
     if (input.action === "status" && !MANUAL_STATUSES.includes(input.status || ""))
@@ -129,9 +130,18 @@ export async function bulkUpdate(request, env, ctx = null) {
     const ownerEmail = row.owner_email || access.ownerEmail;
     for (const issueId of findingIds) {
       const rule = ignoreRuleFor(findings.get(issueId), { everyPage: false, note: "" });
+      if (!(await hasIgnoreRule(env, { ownerEmail, targetHost: row.target_host, rule }))) ignored.push(issueId);
       await saveIgnoreRule(env, { ownerEmail, targetHost: row.target_host, rule, byEmail: access.ownerEmail });
     }
     changed = findingIds.length;
+    skipped = wanted.length - changed;
+  } else if (input.action === "unignore") {
+    if (!row.target_host) return json({ error: "Report not found." }, 404);
+    const ownerEmail = row.owner_email || access.ownerEmail;
+    for (const issueId of findingIds) {
+      const rule = ignoreRuleFor(findings.get(issueId), { everyPage: false, note: "" });
+      changed += await deleteIgnoreRule(env, { ownerEmail, targetHost: row.target_host, ...savedRuleKey(rule) });
+    }
     skipped = wanted.length - changed;
   } else {
     const items = await ensureRepairQueueRows(env, access, reportId, report);
@@ -164,6 +174,7 @@ export async function bulkUpdate(request, env, ctx = null) {
     changed,
     skipped: Math.max(skipped, 0),
     notified,
+    ...(input.action === "ignore" ? { ignored } : {}),
     issues: collaboration.issues,
     queue: await ensureRepairQueueRows(env, access, reportId, report)
   });

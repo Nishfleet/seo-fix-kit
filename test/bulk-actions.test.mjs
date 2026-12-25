@@ -34,7 +34,7 @@ function session(db, email, workspaceOwner = null) {
   return `sfk_beta_session=${token}`;
 }
 
-function world() {
+function world(report = REPORT) {
   const db = createTestD1();
   db.insert("offer_entitlements", {
     id: "ent-1",
@@ -46,11 +46,11 @@ function world() {
   });
   db.insert("audit_reports", {
     id: "bulk-report-0001",
-    url: REPORT.url,
+    url: report.url,
     origin: "https://client.example",
-    score: REPORT.score,
+    score: report.score,
     summary_json: "{}",
-    report_json: JSON.stringify(REPORT),
+    report_json: JSON.stringify(report),
     created_at: now(),
     updated_at: now(),
     owner_email: OWNER,
@@ -228,5 +228,63 @@ test("bulk clearing due dates takes an explicit empty date and refuses a due act
   assert.equal(
     (await call(owner, "POST", BULK, { issueIds: ["problem-2"], action: "due", dueOn: "soon" })).status,
     400
+  );
+});
+
+test("every page fix the board lists takes a due date, an assignee and Ignore, past the report's first 50", async () => {
+  const many = Array.from({ length: 80 }, (_, index) => ({
+    ...findings[index % findings.length],
+    id: `fix-${index}`,
+    title: `Problem ${index % 8}`,
+    pageUrl: `https://client.example/page-${index}`
+  }));
+  const { db, call } = world({ ...REPORT, findings: many });
+  const owner = session(db, OWNER);
+  const listed = (await call(owner, "POST", BULK, { issueIds: ["fix-0"], action: "status", status: "open" })).json
+    .queue;
+  assert.equal(listed.length, 80);
+  const late = listed.slice(50).map((item) => item.issueId);
+
+  const due = await call(owner, "POST", BULK, { issueIds: late, action: "due", dueOn: "2027-01-15" });
+  assert.equal(due.status, 200, due.text);
+  assert.deepEqual([due.json.changed, due.json.skipped], [late.length, 0]);
+  const assigned = await call(owner, "POST", BULK, {
+    issueIds: late,
+    action: "assign",
+    assigneeEmail: "mate@example.com"
+  });
+  assert.deepEqual([assigned.json.changed, assigned.json.skipped], [late.length, 0]);
+
+  const last = late.at(-1);
+  const saved = await call(owner, "PATCH", "/api/reports/bulk-report-0001/collaboration", {
+    items: [{ issueId: last, status: "in_progress", assigneeEmail: "", note: "Row save", dueOn: "" }]
+  });
+  assert.equal(saved.status, 200, saved.text);
+  assert.equal(saved.json.issues.find((issue) => issue.issueId === last).note, "Row save");
+
+  const ignored = await call(owner, "POST", BULK, { issueIds: late, action: "ignore" });
+  assert.deepEqual([ignored.json.changed, ignored.json.skipped], [late.length, 0]);
+});
+
+test("a bulk Ignore can be undone, and the undo leaves problems ignored earlier alone", async () => {
+  const { db, call } = world();
+  const owner = session(db, OWNER);
+  const earlier = await call(owner, "POST", BULK, { issueIds: ["problem-1"], action: "ignore" });
+  assert.deepEqual(earlier.json.ignored, ["problem-1"]);
+
+  const ignored = await call(owner, "POST", BULK, {
+    issueIds: ["problem-1", "problem-2", "problem-3"],
+    action: "ignore"
+  });
+  assert.equal(ignored.json.changed, 3);
+  assert.deepEqual(ignored.json.ignored, ["problem-2", "problem-3"]);
+  assert.equal(db.rows("SELECT page_url FROM ignored_issues").length, 3);
+
+  const undone = await call(owner, "POST", BULK, { issueIds: ignored.json.ignored, action: "unignore" });
+  assert.equal(undone.status, 200, undone.text);
+  assert.deepEqual([undone.json.changed, undone.json.skipped], [2, 0]);
+  assert.deepEqual(
+    db.rows("SELECT page_url FROM ignored_issues").map((row) => row.page_url),
+    ["https://client.example/p1"]
   );
 });

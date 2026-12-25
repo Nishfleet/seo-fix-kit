@@ -48,7 +48,7 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
     repairPlan.filter((item) => !planPage(item)).map((item) => [issuePatternKey(item.title || ""), item])
   );
   const rank = toFixRank(report);
-  const problemRank = (item) => rank.get(issuePatternKey(item.title)) ?? rank.size;
+  const problemRank = problemRankFor(report);
 
   for (const finding of reportIssuesForQueue(report, problemRank)) {
     const issueId = cleanId(finding.id) || fallbackIssueId(finding, items.length);
@@ -303,6 +303,18 @@ function defaultProposedChangeForItem(item = {}) {
 const toFixRank = (report = {}) =>
   new Map((Array.isArray(report.findings) ? toFixList(report) : []).map((item, index) => [String(item.key), index]));
 
+const problemRankFor = (report = {}) => {
+  const rank = toFixRank(report);
+  return (item) => rank.get(issuePatternKey(item.title)) ?? rank.size;
+};
+
+/** @param {any} report
+ * @returns {any[]} the report's findings the Repair board lists, one row each: the same set takes team fields
+ *   (assignee, due date, note) and bulk actions, so every finding the board shows can be edited */
+function repairQueueFindings(report = {}) {
+  return reportIssuesForQueue(report, problemRankFor(report));
+}
+
 const reportIssuesForQueue = (report = {}, problemRank = () => 0) =>
   keepEveryProblem(
     (Array.isArray(report.findings) ? openFindings(report) : [])
@@ -434,6 +446,7 @@ export {
   defaultProposedChangeForItem,
   deriveRepairQueueItems,
   fallbackIssueId,
+  repairQueueFindings,
   isActionMode,
   isActionType,
   isApprovalState,
