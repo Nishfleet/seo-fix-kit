@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { focusInPlace } from "../../lib/focus-in-place.js";
 import { shortDate } from "../../lib/look-date.js";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
@@ -199,7 +201,7 @@ function RobotsDiff({ before, after }) {
   );
 }
 
-function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
+function Preview({ reportId, connection, preview, onApplied, onLeftChanged, startRef }) {
   const [selected, setSelected] = useState(
     () =>
       new Set(
@@ -243,7 +245,13 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
     });
   const unticked = preview.rows.length - selected.size;
   return (
-    <div className="cms-preview">
+    <div
+      aria-label={`Preview of ${preview.rows.length} change${preview.rows.length === 1 ? "" : "s"}`}
+      className="cms-preview"
+      ref={startRef}
+      role="group"
+      tabIndex={-1}
+    >
       {preview.rows.length === 0 && <p className="cms-note">No fixes in this report can be applied through the CMS.</p>}
       {preview.rows.length > 0 && (
         <ul className="cms-rows">
@@ -489,6 +497,8 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const [appliedId, setAppliedId] = useState("");
   const [backToPreview, setBackToPreview] = useState(0);
   const previewButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const previewStart = useFocusResult(preview, previewButton);
+  const noticeLine = useRef(/** @type {HTMLParagraphElement | null} */ (null));
   useEffect(() => {
     if (backToPreview) previewButton.current?.focus();
   }, [backToPreview]);
@@ -508,7 +518,21 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
     onError: (caught) => setError(caught.message)
   });
   const disconnect = useMutation({ mutationFn: () => disconnectCms(connection.id), onSuccess: refresh });
-  if (!data?.unlocked) return null;
+  const unlocked = Boolean(data?.unlocked);
+  useEffect(() => {
+    if (unlocked) focusInPlace(noticeLine.current, { block: "start" });
+  }, [unlocked]);
+  if (!unlocked) return null;
+  const noticeNote = notice && (
+    <p
+      className={`cms-note ${notice.tone === "error" ? "cms-error" : ""}`}
+      ref={noticeLine}
+      role="status"
+      tabIndex={-1}
+    >
+      {notice.text}
+    </p>
+  );
   return (
     <section className="cms-fix-panel" aria-label="Apply fixes in your CMS">
       <div className="cms-heading">
@@ -519,11 +543,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
           and re-audit to prove it worked.
         </p>
       </div>
-      {notice && (
-        <p className={`cms-note ${notice.tone === "error" ? "cms-error" : ""}`} role="status">
-          {notice.text}
-        </p>
-      )}
+      {!connection && noticeNote}
       {!connection && (
         <ConnectForm platform={data.platform} providers={data.providers} reportId={reportId} siteHost={data.siteHost} />
       )}
@@ -572,6 +592,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
                   : "Add the IndexNow key file below and every change you apply is announced to Bing, Yandex, Seznam and Naver straight away."}
             </p>
           )}
+          {noticeNote}
           {!preview && (
             <button
               className="app-button"
@@ -621,6 +642,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
               onLeftChanged={refresh}
               preview={preview}
               reportId={reportId}
+              startRef={previewStart}
             />
           )}
         </div>

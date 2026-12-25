@@ -48,7 +48,7 @@ export const HELP_ARTICLES = [
       `${TIER.site.label}s (${TIER.site.pages} pages) and ${TIER.deep.label.toLowerCase()}s (${pages(TIER.deep.pages)} pages), competitor comparisons, keywords, custom extraction and password-protected staging sites need a site you have verified. See [Verify that you own a site](/docs/verify-site).`,
       "Audits are rate limited per account and per site. If you hit a limit, the app tells you when you can start the next one.",
       { heading: "What you see without a plan" },
-      "The free audit shows the site's score and how many problems it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks every problem with its evidence and fix. See [Plans and what they unlock](/docs/plans)."
+      "The free audit shows the site's score and names every problem it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks the pages, evidence and fix for each one. See [Plans and what they unlock](/docs/plans)."
     ],
     related: ["verify-site", "read-report", "plans"]
   },
@@ -1249,7 +1249,7 @@ export const HELP_ARTICLES = [
     body: [
       {
         list: [
-          "**Free audit**: the score and how many problems were found, by area and severity.",
+          "**Free audit**: the score and the name of every problem found, by area and severity.",
           "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun. Paid search data covers that site for 30 days.",
           `**Pro** (billed monthly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites and backlinks, plus AI visibility on 3 sites, rankings and keywords while the pricing page lists them.`,
           `**Agency Workspace** (billed monthly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
@@ -1855,7 +1855,7 @@ export const HELP_ARTICLES = [
       { heading: "Tools" },
       "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, local (the Maps rank grid, Business Profile performance, review replies, posts and profile edits), and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
       { heading: "Skills" },
-      "`npx skills add seofixkit.com` installs 19 skills that tell your assistant how to use the tools: site audit and fix, a scheduled Find, Draft, Publish, Watch loop with cron and GitHub Action templates, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, a free no-account AI search audit, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, international SEO, and local SEO with your Business Profile. Add `--skill seofixkit-weekly-check` for just one. The loop's daily GitHub Action opens its pull request as the Claude GitHub App, so install that app on the repo; your CI and preview deploys then run on the pull request, which they don't for one opened with the default `GITHUB_TOKEN`.",
+      "`npx skills add seofixkit.com` installs 21 skills that tell your assistant how to use the tools: site audit and fix, a scheduled Find, Draft, Publish, Watch loop with cron and GitHub Action templates, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, SERP research and keyword clustering, competitor strategy, link prospecting, Reddit threads that rank, ranking in AI answers, a free no-account AI search audit, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, international SEO, and local SEO with your Business Profile. Add `--skill seofixkit-weekly-check` for just one. The loop's daily GitHub Action opens its pull request as the Claude GitHub App, so install that app on the repo; your CI and preview deploys then run on the pull request, which they don't for one opened with the default `GITHUB_TOKEN`.",
       "Every skill, with what to ask it: [Agent skills](/agent-skills).",
       "In Claude Code you can also install them with the MCP server in one step: `/plugin marketplace add Nishfleet/seo-fix-kit`, then `/plugin install seofixkit@seofixkit`. Already installed? Run `/plugin update seofixkit@seofixkit` to get the latest skills, or turn on auto-update for the seofixkit marketplace in `/plugin`."
     ],

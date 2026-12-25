@@ -102,6 +102,7 @@ GET /admin/shopify-purchases <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET
 GET /admin/summary <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/summary
 GET /admin/support <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/support
 GET /agencies <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /agencies
+GET /agencies/book <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /agencies/book
 GET /agent-skills <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /agent-skills
 GET /ai-answer-readiness <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /ai-answer-readiness
 GET /ai-prompts <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /ai-prompts

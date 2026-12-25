@@ -34,6 +34,7 @@ import {
 import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { SavedViews } from "./SavedViews.jsx";
 import {
@@ -217,6 +218,9 @@ export function TeamRepairBoard({ report }) {
   const [actingIssueId, setActingIssueId] = useState("");
   const [actionStatus, actionMessage, showResult] = useActionResult(newLook);
   const [selected, setSelected] = useState(() => new Set());
+  const [selectionCleared, setSelectionCleared] = useState(0);
+  const selectionList = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const selectionHome = useFocusResult(selectionCleared, selectionList);
   const [inviting, setInviting] = useState(false);
   const { opener: inviteRef, field: emailRef, region: inviteForm } = useInPlaceForm(inviting, setInviting);
   const closeInvite = () => setInviting(false);
@@ -292,9 +296,14 @@ export function TeamRepairBoard({ report }) {
     setSelected(new Set(visibleIssues.map((issue) => issue.issueId)));
   }
 
+  function clearSelection() {
+    setSelected(new Set());
+    setSelectionCleared((count) => count + 1);
+  }
+
   async function onBulkDone(nextMessage, tone, undo = null) {
     if (tone === "success") {
-      setSelected(new Set());
+      clearSelection();
       await reloadBoard(nextMessage, undo);
     } else {
       showResult("error", nextMessage);
@@ -705,18 +714,25 @@ export function TeamRepairBoard({ report }) {
         {!newLook && teamCard}
         <div className="issue-board-column">
           {!newLook && exportControl}
-          {newLook && (board.isPending ? loadingRows > 0 : visibleIssues.length > 0) && (
-            <p aria-live="polite" className="team-board-count">
-              {board.isPending ? (
-                <span aria-hidden="true" className="rb-loading-text">
-                  {boardCountLine(loadingRows, loadingRows)}
-                </span>
-              ) : (
-                countLine
-              )}
+          {newLook && (
+            <p
+              aria-live="polite"
+              className={
+                (board.isPending ? loadingRows > 0 : visibleIssues.length > 0) ? "team-board-count" : "visually-hidden"
+              }
+            >
+              {board.isPending
+                ? loadingRows > 0 && (
+                    <span aria-hidden="true" className="rb-loading-text">
+                      {boardCountLine(loadingRows, loadingRows)}
+                    </span>
+                  )
+                : visibleIssues.length > 0
+                  ? countLine
+                  : "No page fixes match"}
             </p>
           )}
-          <div className="issue-board-list">
+          <div className="issue-board-list" ref={selectionList}>
             {shownIssues.length > 1 && (
               <div className="issue-board-select-all">
                 <label>
@@ -724,24 +740,26 @@ export function TeamRepairBoard({ report }) {
                     checked={allShownSelected}
                     onChange={toggleAll}
                     ref={(node) => {
+                      selectionHome.current = node;
                       if (node) node.indeterminate = shownSelected > 0 && !allShownSelected;
                     }}
                     type="checkbox"
                   />
-                  {!listedSelected
-                    ? "Select all"
-                    : allListedSelected && visibleIssues.length > 1
-                      ? `All ${formatCount(listedSelected)} selected`
-                      : `${formatCount(listedSelected)} selected`}
+                  <span aria-live="polite">
+                    {!listedSelected
+                      ? "Select all"
+                      : allListedSelected && visibleIssues.length > 1
+                        ? `All ${formatCount(listedSelected)} selected`
+                        : `${formatCount(listedSelected)} selected`}
+                  </span>
                 </label>
-                {moreToSelect && !allListedSelected && (
-                  <button className="text-button" onClick={selectEveryListed} type="button">
-                    {`Select all ${formatCount(visibleIssues.length)}`}
-                  </button>
-                )}
-                {moreToSelect && allListedSelected && (
-                  <button className="text-button" onClick={() => setSelected(new Set())} type="button">
-                    Clear selection
+                {moreToSelect && (
+                  <button
+                    className="text-button"
+                    onClick={allListedSelected ? clearSelection : selectEveryListed}
+                    type="button"
+                  >
+                    {allListedSelected ? "Clear selection" : `Select all ${formatCount(visibleIssues.length)}`}
                   </button>
                 )}
               </div>
@@ -758,6 +776,7 @@ export function TeamRepairBoard({ report }) {
                   className="issue-board-check"
                   data-shortcut-key="x"
                   onChange={() => toggleSelected(issue.issueId)}
+                  ref={shownIssues.length === 1 ? selectionHome : undefined}
                   type="checkbox"
                 />
                 <details className={`issue-board-card ${issue.status}`} data-shortcut-row="">
@@ -1059,7 +1078,7 @@ export function TeamRepairBoard({ report }) {
                 <BulkBar
                   issues={issues}
                   members={members}
-                  onClear={() => setSelected(new Set())}
+                  onClear={clearSelection}
                   onDone={onBulkDone}
                   reportId={report.id}
                   selected={selected}
@@ -1068,7 +1087,7 @@ export function TeamRepairBoard({ report }) {
             )}
             {board.isPending && newLook && <QueueRowsLoading rows={loadingRows} />}
             {board.isSuccess && !visibleIssues.length && (
-              <p className="quiet-note">
+              <p className="quiet-note" ref={selectionHome} tabIndex={-1}>
                 {statusFilter === "mine" ? "Nothing is assigned to you on this site." : "No fixes with this status."}
               </p>
             )}

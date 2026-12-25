@@ -1,5 +1,8 @@
 import { isChallenged, looksLikeChallenge, wallVendor } from "./bot-walls.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").PageView & { videoEmbeds?: string[] }} ErrorPageFacts */
+
 const SHORT_PAGE_WORDS = 400;
 
 const CLOUDFLARE_ERROR_TITLE = /\|\s*Cloudflare\s*$/i;
@@ -14,25 +17,31 @@ const PARKED_TEXT =
 const DEFAULT_SERVER_TITLE =
   /^\s*(?:welcome to nginx!?|apache2 (?:ubuntu|debian) default page|test page for the (?:apache|nginx)|it works!?|index of \/|iis windows server|default web site page|site not found|domain not configured|there is no website configured at this address)\s*$/i;
 
+/** @param {ErrorPageFacts} [facts] */
 const pageText = (facts = {}) => String(facts.bodyText || facts.bodySample || facts.leadText || "").slice(0, 3000);
+/** @param {string} text */
 const words = (text) => text.split(/\s+/).filter(Boolean).length;
 
+/** @param {AuditPage} [page] */
 const statusOf = (page = {}) => Number(page.rendered?.status) || Number(page.status) || 0;
 
+/** @param {ErrorPageFacts} [facts] */
 const markupSample = (facts = {}) =>
   [
     `<title>${facts.title || ""}</title>`,
     pageText(facts),
-    ...(facts.scripts || []).map((script) => script?.src || ""),
+    ...(facts.scripts || []).map((script) => (typeof script === "string" ? "" : script?.src || "")),
     ...(facts.videoEmbeds || [])
   ].join(" ");
 
 const ORIGIN_UNREACHABLE = new Set(["520", "521", "522", "523", "524", "525", "526", "527", "530"]);
 
+/** @param {Record<string, string> | undefined} headers @param {string} name */
 function headerValue(headers = {}, name) {
   return String(Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name)?.[1] || "");
 }
 
+/** @param {ErrorPageFacts} facts @param {AuditPage} page */
 function cloudflareError(facts, page) {
   const title = String(facts.title || "");
   const heading = String(facts.h1s?.[0] || "");
@@ -60,6 +69,9 @@ const NOT_FOUND_TEXT =
   /\b(?:404|not found|page (?:is )?missing|(?:doesn't|does not|no longer) exists?|no longer available|can't be found|cannot be found|couldn't find|could not find)\b/i;
 const NOT_CONTENT_STATUS = new Set([401, 403, 407, 429]);
 
+/** @description Whether a 4xx page still carries real content, such as a full article served with the wrong status, rather than a not-found page.
+ * @param {AuditPage | null | undefined} page
+ */
 export function contentOnErrorStatus(page) {
   if (!page || page.isHtml === false) return false;
   const status = statusOf(page);
@@ -71,6 +83,9 @@ export function contentOnErrorStatus(page) {
   return count >= REAL_CONTENT_WORDS;
 }
 
+/** @description What the page really is when it is not the site: a CDN error, a bot check, an HTTP error, a parked domain or a default server page. Null for a real page.
+ * @param {AuditPage | null | undefined} page
+ */
 export function servedErrorPage(page) {
   if (!page || page.isHtml === false) return null;
   const facts = page.rendered || page.static || {};
