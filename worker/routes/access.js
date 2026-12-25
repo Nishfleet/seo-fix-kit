@@ -701,6 +701,11 @@ async function verifySiteClaim(request, env) {
     const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`)
       .bind(row.id)
       .first();
+    if (!updated)
+      return jsonNoStore(
+        { error: "That site verification was not found. Start verification again from your account." },
+        404
+      );
     return jsonNoStore({ ok: true, verified: true, site: siteClaimResponse(updated) });
   }
 
@@ -708,6 +713,11 @@ async function verifySiteClaim(request, env) {
     .bind(now, now, row.id)
     .run();
   const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(row.id).first();
+  if (!updated)
+    return jsonNoStore(
+      { error: "That site verification was not found. Start verification again from your account." },
+      404
+    );
   return jsonNoStore({
     ok: true,
     verified: false,
@@ -736,6 +746,7 @@ async function apiVerifySite(request, env) {
       .bind(now, now, row.id)
       .run();
   const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(row.id).first();
+  if (!updated) return jsonNoStore({ error: "Site not found." }, 404);
   return jsonNoStore({
     ok: true,
     verified,
