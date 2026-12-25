@@ -7,6 +7,8 @@ export const AGENCY_TOOLS_LEFT_OUT = ["Screaming Frog"];
 export const AGENCY_TOOLS = [
   {
     name: "Ahrefs",
+    bestFor: "Keyword, backlink and competitor research",
+    entry: "Lite at $129 a month for 1 user, per its pricing page.",
     url: "https://ahrefs.com/",
     vsSlug: "ahrefs-site-audit",
     suits:
@@ -34,6 +36,8 @@ export const AGENCY_TOOLS = [
   },
   {
     name: "AgencyAnalytics",
+    bestFor: "Cross-channel client reporting",
+    entry: "$20 per client a month, billed annually, per its pricing page.",
     url: "https://agencyanalytics.com/",
     vsSlug: "agencyanalytics",
     suits:
@@ -56,6 +60,8 @@ export const AGENCY_TOOLS = [
   },
   {
     name: "Alli AI",
+    bestFor: "Site-wide changes on many client sites, on any platform",
+    entry: "Business at $299 a month for 5 sites, per its pricing page.",
     url: "https://www.alliai.com/",
     vsSlug: "alli-ai",
     suits:
@@ -81,6 +87,8 @@ export const AGENCY_TOOLS = [
   },
   {
     name: "Search Atlas",
+    bestFor: "One suite for SEO, content, links and ads",
+    entry: "Starter at $99 a month for 1 project, per its pricing page.",
     url: "https://searchatlas.com/",
     vsSlug: "search-atlas-otto",
     suits:
@@ -106,6 +114,8 @@ export const AGENCY_TOOLS = [
   },
   {
     name: "SE Ranking",
+    bestFor: "Research and rank tracking at a lower entry price",
+    entry: "Core at $129 a month for 10 projects, per its pricing page.",
     url: "https://seranking.com/",
     vsSlug: "se-ranking",
     suits:
@@ -128,6 +138,8 @@ export const AGENCY_TOOLS = [
   },
   {
     name: "Semrush",
+    bestFor: "Keyword, competitor and AI search research",
+    entry: "SEO plan at $139 a month for 5 websites, per its pricing page.",
     url: "https://www.semrush.com/",
     vsSlug: "semrush-site-audit",
     suits:
@@ -151,6 +163,7 @@ export const AGENCY_TOOLS = [
 ];
 export const SEO_FIX_KIT_ENTRY = {
   name: "SEO Fix Kit",
+  bestFor: "Technical audits, proven fixes and client reports under your brand",
   suits:
     "Agencies that look after up to 25 client sites, mostly need the technical audit and its fixes, and want proof each fix worked in a report under their own brand.",
   strengths: [

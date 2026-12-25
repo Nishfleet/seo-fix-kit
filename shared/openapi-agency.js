@@ -33,10 +33,25 @@ const AGENCY = "Agency Workspace only.";
 const host = [{ $ref: "#/components/parameters/Host" }];
 const audit = [{ $ref: "#/components/parameters/AuditId" }];
 const summaryLists = {
-  headline: { type: "string", maxLength: 300 },
-  wins: { type: "array", maxItems: 6, items: { type: "string", maxLength: 300 } },
-  problems: { type: "array", maxItems: 6, items: { type: "string", maxLength: 300 } },
-  next_steps: { type: "array", maxItems: 6, items: { type: "string", maxLength: 300 } }
+  headline: { type: "string", maxLength: 300, description: "One-line headline. Leave out to keep the saved one." },
+  wins: {
+    type: "array",
+    maxItems: 6,
+    items: { type: "string", maxLength: 300 },
+    description: "Up to 6 wins, in plain words. Leave out to keep the saved list."
+  },
+  problems: {
+    type: "array",
+    maxItems: 6,
+    items: { type: "string", maxLength: 300 },
+    description: "Up to 6 problems, in plain words. Leave out to keep the saved list."
+  },
+  next_steps: {
+    type: "array",
+    maxItems: 6,
+    items: { type: "string", maxLength: 300 },
+    description: "Up to 6 next steps, in plain words. Leave out to keep the saved list."
+  }
 };
 
 export const AGENCY_PATHS = {
@@ -74,10 +89,21 @@ export const AGENCY_PATHS = {
       tags: ["Agency"],
       requestBody: jsonBody(
         {
-          name: { type: "string", maxLength: 120 },
-          archived: { type: "boolean" },
-          language: { type: "string", maxLength: 8 },
-          time_zone: { type: "string", maxLength: 64 }
+          name: {
+            type: "string",
+            maxLength: 120,
+            description: "Display name for reports and the client portal, up to 120 characters."
+          },
+          archived: {
+            type: "boolean",
+            description: "true archives the client and pauses its scheduled work; false restores it."
+          },
+          language: { type: "string", maxLength: 8, description: "Language for the client's reports, like es." },
+          time_zone: {
+            type: "string",
+            maxLength: 64,
+            description: "IANA time zone, like Europe/Madrid. The client's scheduled checks move to it."
+          }
         },
         { example: { name: "Acme Widgets", language: "es" } }
       ),
@@ -99,7 +125,9 @@ export const AGENCY_PATHS = {
       description: `Records work done outside SEO Fix Kit, like a call or a content update. Notes also feed the "what we did" list when you edit a client summary. ${AGENCY}`,
       tags: ["Agency"],
       requestBody: jsonBody(
-        { note: { type: "string", maxLength: 500 } },
+        {
+          note: { type: "string", maxLength: 500, description: "What was done, in plain words, up to 500 characters." }
+        },
         { required: ["note"], example: { note: "Rewrote the service pages" } }
       ),
       responses: { 200: anyObject("The updated work log."), ...errors(400, 401, 402, 404) }
@@ -114,8 +142,13 @@ export const AGENCY_PATHS = {
       tags: ["Agency"],
       requestBody: jsonBody(
         {
-          emails: { type: "array", maxItems: 5, items: { type: "string", format: "email" } },
-          client_name: { type: "string", maxLength: 120 },
+          emails: {
+            type: "array",
+            maxItems: 5,
+            items: { type: "string", format: "email" },
+            description: "Up to 5 client addresses that get the report email. An empty list stops the emails."
+          },
+          client_name: { type: "string", maxLength: 120, description: "Name used in the email's greeting." },
           summary_mode: { type: "string", enum: ["off", "review", "publish"] },
           summary_fallback: {
             type: "string",
@@ -144,7 +177,13 @@ export const AGENCY_PATHS = {
       description: `Adds a portal login for the client and emails them a branded invite with the portal link. Up to 500 logins. ${AGENCY}`,
       tags: ["Agency"],
       requestBody: jsonBody(
-        { email: { type: "string", format: "email" } },
+        {
+          email: {
+            type: "string",
+            format: "email",
+            description: "The client's email address. They get an invite with the portal link."
+          }
+        },
         { required: ["email"], example: { email: "owner@client.example" } }
       ),
       responses: {
@@ -234,7 +273,12 @@ export const AGENCY_PATHS = {
       tags: ["Agency"],
       requestBody: jsonBody(
         {
-          urls: { type: "array", maxItems: 500, items: { type: "string" } },
+          urls: {
+            type: "array",
+            maxItems: 500,
+            items: { type: "string" },
+            description: "Websites or bare domains to check. Up to 50 are checked a day."
+          },
           list: { type: "string", description: "Or a pasted list or CSV, one site per line." }
         },
         { example: { urls: ["https://dentist-one.example", "dentist-two.example"] } }
@@ -251,7 +295,7 @@ export const AGENCY_PATHS = {
       requestBody: jsonBody(
         {
           category: { type: "string", description: "A type key like dentist, plumber or restaurant." },
-          city: { type: "string", maxLength: 120 }
+          city: { type: "string", maxLength: 120, description: "City or town to search in, like Leeds." }
         },
         { required: ["category", "city"], example: { category: "dentist", city: "Leeds" } }
       ),
@@ -276,14 +320,18 @@ export const AGENCY_PATHS = {
       tags: ["Agency"],
       requestBody: jsonBody(
         {
-          title: { type: "string", maxLength: 120 },
-          client_name: { type: "string", maxLength: 120 },
+          title: { type: "string", maxLength: 120, description: "Proposal title. Defaults to SEO repair plan." },
+          client_name: { type: "string", maxLength: 120, description: "Client name shown on the proposal." },
           items: { type: "array", maxItems: 60, items: { type: "string" }, description: "Repair plan titles." },
-          price: { type: "number" },
-          currency: { type: "string", maxLength: 3 },
+          price: { type: "number", description: "Price in the currency's main unit, above 0 and at most 10,000,000." },
+          currency: {
+            type: "string",
+            maxLength: 3,
+            description: "USD (the default), EUR, GBP, INR, AUD, CAD, BRL, SGD, AED or ZAR."
+          },
           billing: { type: "string", enum: ["once", "month"] },
-          booking_url: { type: "string", maxLength: 500 },
-          note: { type: "string", maxLength: 800 }
+          booking_url: { type: "string", maxLength: 500, description: "An https link where the client books a call." },
+          note: { type: "string", maxLength: 800, description: "A note to the client, shown on the proposal." }
         },
         {
           required: ["price", "items"],
@@ -313,10 +361,20 @@ export const AGENCY_PATHS = {
       tags: ["Agency"],
       requestBody: jsonBody(
         {
-          client_name: { type: "string", maxLength: 120 },
-          password: { type: "string" },
-          password_hint: { type: "string", maxLength: 120 },
-          expires_days: { type: "integer" }
+          client_name: {
+            type: "string",
+            maxLength: 120,
+            description: "Name shown on the report. Defaults to the site's domain."
+          },
+          password: {
+            type: "string",
+            description: "Optional password, at least 10 characters, that the client enters to open the report."
+          },
+          password_hint: { type: "string", maxLength: 120, description: "A hint shown above the password box." },
+          expires_days: {
+            type: "integer",
+            description: "Days until the link stops working, up to 180. Leave out for a link that doesn't expire."
+          }
         },
         { example: { client_name: "Acme Widgets", expires_days: 30 } }
       ),
@@ -346,7 +404,16 @@ export const AGENCY_PATHS = {
       summary: "Write a client summary draft",
       description: `Writes wins, problems and next steps in plain words in the chosen language as a draft. Clients only see it once it is published. ${AGENCY}`,
       tags: ["Agency"],
-      requestBody: jsonBody({ language: { type: "string", maxLength: 4 } }, { example: { language: "en" } }),
+      requestBody: jsonBody(
+        {
+          language: {
+            type: "string",
+            maxLength: 4,
+            description: "Language code, like en, es or de. Defaults to English."
+          }
+        },
+        { example: { language: "en" } }
+      ),
       responses: { 200: anyObject("The draft."), ...errors(400, 401, 402, 404, 409) }
     },
     put: {
@@ -356,10 +423,17 @@ export const AGENCY_PATHS = {
       tags: ["Agency"],
       requestBody: jsonBody(
         {
-          language: { type: "string", maxLength: 4 },
+          language: {
+            type: "string",
+            maxLength: 4,
+            description: "Language code of the summary to edit, like en, es or de. Defaults to English."
+          },
           ...summaryLists,
-          note: { type: "string", maxLength: 2000 },
-          published: { type: "boolean" },
+          note: { type: "string", maxLength: 2000, description: "A personal note shown under the headline." },
+          published: {
+            type: "boolean",
+            description: "true publishes the summary, false takes it down. Leave out to keep it as it is."
+          },
           send: { type: "boolean", description: "With published true, email the report to the client now." }
         },
         { example: { language: "en", note: "Call me on Monday.", published: true } }

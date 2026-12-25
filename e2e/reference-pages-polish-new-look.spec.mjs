@@ -137,7 +137,7 @@ test("at 820px the blog index's last card fills its row", async ({ browser, base
   await context.close();
 });
 
-test("at 1440px the featured blog post uses both halves: the title on one side, its date, read time and opening on the other", async ({
+test("at 1440px the featured blog post puts its date above a larger title and its one summary beside it", async ({
   browser,
   baseURL
 }, testInfo) => {
@@ -146,18 +146,54 @@ test("at 1440px the featured blog post uses both halves: the title on one side, 
   const featured = page.locator("main .post-grid > .post-row").first();
   const box = await featured.boundingBox();
   const middle = box.x + box.width / 2;
-  const title = await featured.locator("> a").boundingBox();
-  const aside = featured.locator(".post-aside");
-  await expect(aside.locator(".post-read")).toHaveText(/^\d+ min read$/);
-  await expect(aside.locator(".post-excerpt")).not.toBeEmpty();
-  const asideBox = await aside.boundingBox();
-  const time = await featured.locator("> time").boundingBox();
-  expect(title.x + title.width).toBeLessThanOrEqual(middle + 40);
-  expect(asideBox.x).toBeGreaterThan(middle - 40);
-  expect(time.x).toBeGreaterThan(middle - 40);
-  expect(asideBox.height).toBeGreaterThan(80);
+  const [time, title, summary, read] = await Promise.all(
+    ["> time", "> a", "> span", "> .post-read"].map((part) => featured.locator(part).boundingBox())
+  );
+  await expect(featured.locator("> .post-read")).toHaveText(/^\d+ min read$/);
+  await expect(featured.locator("p, span")).toHaveCount(2);
+  expect(time.x).toBeLessThan(middle);
+  expect(Math.abs(time.x - title.x)).toBeLessThan(1);
+  expect(time.y + time.height).toBeLessThanOrEqual(title.y + 1);
+  expect(Math.abs(read.y - time.y)).toBeLessThan(4);
+  expect(summary.x).toBeGreaterThan(middle - 40);
+  const card = page.locator("main .post-grid > .post-row").nth(1);
+  const [cardTime, cardTitle] = await Promise.all(["> time", "> a"].map((part) => card.locator(part).boundingBox()));
+  expect(cardTime.y + cardTime.height).toBeLessThanOrEqual(cardTitle.y + 1);
+  const sizes = await Promise.all(
+    [featured, card].map((row) => row.locator("> a").evaluate((node) => parseFloat(getComputedStyle(node).fontSize)))
+  );
+  expect(sizes[0]).toBeGreaterThanOrEqual(36);
+  expect(sizes[0]).toBeGreaterThan(sizes[1]);
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect(aside).toBeHidden();
+  await expect(featured.locator("> .post-read")).toBeHidden();
+  await context.close();
+});
+
+test("at 1440px the help center lists its sections up top and lays articles three to a row", async ({
+  browser,
+  baseURL
+}, testInfo) => {
+  oneProject(testInfo);
+  const { context, page } = await open(browser, baseURL, "/docs", 1440);
+  const jumps = page.getByRole("navigation", { name: "Help sections" }).getByRole("link");
+  const sections = page.locator("main .help-category:not([hidden])");
+  await expect(jumps).toHaveCount(await sections.count());
+  const nav = await page.getByRole("navigation", { name: "Help sections" }).boundingBox();
+  expect(nav.y + nav.height).toBeLessThan(900);
+  await jumps.filter({ hasText: "Agencies" }).click();
+  await expect(page).toHaveURL(/#agency$/);
+  const agencies = page.locator("#agency");
+  await expect(agencies.getByRole("heading", { level: 2, name: "Agencies" })).toBeInViewport();
+  await expect(
+    agencies.getByRole("link", { name: "Only allow sign-ins and API keys from approved networks" })
+  ).toHaveCount(1);
+  await expect(
+    page.locator("#plans").getByRole("link", { name: "Only allow sign-ins and API keys from approved networks" })
+  ).toHaveCount(0);
+  const tops = await page
+    .locator("#connect .help-cards > li")
+    .evaluateAll((items) => items.slice(0, 3).map((item) => Math.round(item.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
   await context.close();
 });
 
@@ -333,10 +369,12 @@ const REFERENCE = [
   "/docs/api",
   "/glossary",
   "/glossary/canonical-tag",
-  "/blog/soft-404-errors"
+  "/blog/soft-404-errors",
+  "/issues/missing-h1",
+  "/issues/broken-links"
 ];
 
-test("at 1440px reference pages take a 40px headline and legal and help pages end without the call-to-action band", async ({
+test("at 1440px reference pages take a 40px headline and legal, help and glossary pages end without the call-to-action band", async ({
   browser,
   baseURL
 }, testInfo) => {
@@ -346,7 +384,7 @@ test("at 1440px reference pages take a 40px headline and legal and help pages en
   for (const path of REFERENCE) {
     await page.goto(path);
     expect(await h1(), path).toBeLessThanOrEqual(40);
-    if (/^\/(terms|privacy|dpa|security|accessibility|docs)/.test(path))
+    if (/^\/(terms|privacy|dpa|security|accessibility|docs|glossary)/.test(path))
       await expect(page.locator(".site-cta"), path).toHaveCount(0);
   }
   for (const path of ["/security", "/accessibility"]) {
@@ -357,10 +395,16 @@ test("at 1440px reference pages take a 40px headline and legal and help pages en
   }
   await page.goto("/docs/first-audit");
   await expect(page.locator("main .site-end").getByRole("link", { name: /Check a page/ })).toBeVisible();
-  for (const path of ["/pricing", "/issues/missing-h1", "/glossary/canonical-tag"]) {
+  for (const path of ["/glossary", "/glossary/canonical-tag"]) {
     await page.goto(path);
-    if (path !== "/glossary/canonical-tag") expect(await h1(), path).toBeGreaterThanOrEqual(56);
-    await expect(page.locator(".site-cta"), path).toHaveCount(1);
+    const end = page.locator("main .site-end");
+    await expect(end.getByRole("heading", { name: "See what’s wrong with your site." }), path).toBeVisible();
+    await expect(end.getByRole("link", { name: /Check a page/ }), path).toBeVisible();
   }
+  await page.goto("/pricing");
+  expect(await h1(), "/pricing").toBeGreaterThanOrEqual(56);
+  await expect(page.locator(".site-cta"), "/pricing").toHaveCount(1);
+  await page.goto("/issues/missing-h1");
+  await expect(page.locator(".site-cta"), "/issues/missing-h1").toHaveCount(1);
   await context.close();
 });

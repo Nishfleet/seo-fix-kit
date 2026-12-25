@@ -45,17 +45,24 @@ const strengths = ([first, second], newLook) =>
 const facts = (suits, price) =>
   `<dl class="tool-facts"><div><dt>Who it suits</dt><dd>${suits}</dd></div><div><dt>Starting price</dt><dd>${price}</dd></div></dl>`;
 
+const folded = (summary, html, newLook) =>
+  newLook ? `<details class="tool-more"><summary>${escapeHtml(summary)}</summary>${html}</details>` : html;
+
 const rivalSection = (origin, tool, newLook) => {
   const id = toolId(tool.name);
   return `
       <section class="band tool-pick" id="${id}" aria-labelledby="${id}-title">
         <h2 id="${id}-title">${escapeHtml(tool.name)}</h2>
         ${facts(escapeHtml(tool.suits), escapeHtml(tool.startsAt))}
-        ${strengths(
-          [
-            { title: `Where ${tool.name} beats SEO Fix Kit`, list: tool.theyWin },
-            { title: "Where SEO Fix Kit is stronger", list: tool.weWin, ours: true }
-          ],
+        ${folded(
+          `Where ${tool.name} beats SEO Fix Kit, and where we're stronger`,
+          strengths(
+            [
+              { title: `Where ${tool.name} beats SEO Fix Kit`, list: tool.theyWin },
+              { title: "Where SEO Fix Kit is stronger", list: tool.weWin, ours: true }
+            ],
+            newLook
+          ),
           newLook
         )}
         <p><a href="${origin}/vs/${tool.vsSlug}">SEO Fix Kit vs ${escapeHtml(tool.name)}, in full</a></p>
@@ -75,15 +82,64 @@ const ourSection = (origin, prices, newLook) => `
       <section class="band tool-pick" id="seo-fix-kit" aria-labelledby="seo-fix-kit-title">
         <h2 id="seo-fix-kit-title">SEO Fix Kit (ours)</h2>
         ${facts(escapeHtml(SEO_FIX_KIT_ENTRY.suits), ourPrice(origin, prices))}
-        ${strengths(
-          [
-            { title: "Where SEO Fix Kit is strong", list: SEO_FIX_KIT_ENTRY.strengths, ours: true },
-            { title: "Where SEO Fix Kit falls short", list: SEO_FIX_KIT_ENTRY.gaps }
-          ],
+        ${folded(
+          "Where SEO Fix Kit is strong, and where it falls short",
+          strengths(
+            [
+              { title: "Where SEO Fix Kit is strong", list: SEO_FIX_KIT_ENTRY.strengths, ours: true },
+              { title: "Where SEO Fix Kit falls short", list: SEO_FIX_KIT_ENTRY.gaps }
+            ],
+            newLook
+          ),
           newLook
         )}
         <p><a href="${origin}/agencies">SEO Fix Kit for agencies</a></p>
       </section>`;
+
+const ourEntry = (origin, prices) => {
+  const pro = prices[OFFER_KEYS.MONITORING];
+  const page = `<a href="${origin}/pricing#plans">pricing page</a>`;
+  return pro ? `Pro at ${pro}, per our ${page}.` : `On our ${page}.`;
+};
+
+const summaryTable = (origin, entries, prices) => `
+      <section class="tool-summary" id="at-a-glance" aria-labelledby="at-a-glance-title">
+        <h2 id="at-a-glance-title">At a glance</h2>
+        <table class="tool-table">
+          <thead><tr><th scope="col">Tool</th><th scope="col">Best for</th><th scope="col">Starting price</th></tr></thead>
+          <tbody>${entries
+            .map(
+              (tool) =>
+                `<tr><th scope="row"><a href="#${toolId(tool.name)}">${escapeHtml(tool.name)}${tool.ours ? " (ours)" : ""}</a></th><td data-label="Best for">${escapeHtml(tool.bestFor)}</td><td data-label="Starting price">${tool.ours ? ourEntry(origin, prices) : escapeHtml(tool.entry)}</td></tr>`
+            )
+            .join("")}</tbody>
+        </table>
+      </section>`;
+
+const PICKS = [
+  [
+    "If research data is the job",
+    ["Ahrefs", "Semrush"],
+    ", or SE Ranking for the same kind of work at a lower entry price."
+  ],
+  ["If cross-channel client reporting is the job", ["AgencyAnalytics"], "."],
+  ["If you want one suite for content, links, ads and automated on-page changes", ["Search Atlas"], "."],
+  ["If you want one install that applies rules across many client sites on any platform", ["Alli AI"], "."],
+  ["If you want each fix proven by a rerun and shown in a report under your brand", ["SEO Fix Kit"], "."]
+];
+
+const pickLink = (name) => `<a href="#${toolId(name)}">${escapeHtml(name)}</a>`;
+
+const whichToPick = (origin, newLook) => {
+  const more = `See <a href="${origin}/agencies">SEO Fix Kit for agencies</a> or <a href="${origin}/vs">every comparison</a>.`;
+  if (!newLook)
+    return `<p>Pick Ahrefs or Semrush if research data is the job, or SE Ranking for the same kind of work at a lower entry price. Pick AgencyAnalytics if cross-channel client reporting is the job. Pick Search Atlas if you want one suite for content, links, ads and automated on-page changes. Pick Alli AI if you want one install that applies rules across many client sites on any platform. Pick SEO Fix Kit if you want each fix proven by a rerun and shown in a report under your brand. ${more}</p>`;
+  return `<ul class="pick-list">${PICKS.map(
+    ([when, names, rest]) =>
+      `<li><strong>${escapeHtml(when)}:</strong> ${names.map(pickLink).join(" or ")}${rest.replace("SE Ranking", pickLink("SE Ranking"))}</li>`
+  ).join("")}</ul>
+        <p>${more}</p>`;
+};
 
 const listed = () =>
   [...AGENCY_TOOLS.map((tool) => ({ ...tool, ours: false })), { ...SEO_FIX_KIT_ENTRY, ours: true }].sort((a, b) =>
@@ -122,11 +178,18 @@ export function agencyToolsHtml(origin, { newLook = false } = {}, prices = {}) {
     extraStyle: STYLE,
     body: `
       <p class="list-disclosure" id="disclosure"><strong>Disclosure:</strong> we make and sell SEO Fix Kit, one of the tools on this list, so we wrote it as an interested party. Every rival fact comes from that rival's own pages, linked under <a href="#sources">Sources</a> with the date we checked them.</p>
-      <nav class="tool-index" aria-label="Tools on this list"><ol>${entries
+      ${
+        newLook
+          ? `${summaryTable(origin, entries, prices)}
+      <div class="tool-list">`
+          : ""
+      }<nav class="tool-index" aria-label="Tools on this list"><ol>${
+        newLook ? `<li><a href="#at-a-glance">At a glance</a></li>` : ""
+      }${entries
         .map((tool) => `<li><a href="#${toolId(tool.name)}">${escapeHtml(tool.name)}</a></li>`)
         .join("")}</ol></nav>${entries
         .map((tool) => (tool.ours ? ourSection(origin, prices, newLook) : rivalSection(origin, tool, newLook)))
-        .join("")}
+        .join("")}${newLook ? "\n      </div>" : ""}
       <section class="band" id="how-we-chose">
         <h2>How we chose</h2>
         <ul class="check-list">
@@ -145,7 +208,7 @@ export function agencyToolsHtml(origin, { newLook = false } = {}, prices = {}) {
       </section>
       <section class="band">
         <h2>Which to pick</h2>
-        <p>Pick Ahrefs or Semrush if research data is the job, or SE Ranking for the same kind of work at a lower entry price. Pick AgencyAnalytics if cross-channel client reporting is the job. Pick Search Atlas if you want one suite for content, links, ads and automated on-page changes. Pick Alli AI if you want one install that applies rules across many client sites on any platform. Pick SEO Fix Kit if you want each fix proven by a rerun and shown in a report under your brand. See <a href="${origin}/agencies">SEO Fix Kit for agencies</a> or <a href="${origin}/vs">every comparison</a>.</p>
+        ${whichToPick(origin, newLook)}
       </section>`,
     structuredData: [
       {
