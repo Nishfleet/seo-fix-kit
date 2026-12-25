@@ -12,6 +12,101 @@ async function shortTargets(page, selector) {
     );
 }
 
+const TARGET_PAGES = [
+  "/",
+  "/ai-prompts",
+  "/checks",
+  "/demo",
+  "/glossary",
+  "/glossary/canonical-tag",
+  "/integrations/microsoft-clarity",
+  "/templates/technical-seo-checklist",
+  "/vs/ahrefs-webmaster-tools",
+  "/roadmap",
+  "/security",
+  "/seo-myths",
+  "/rendered-vs-static",
+  "/issues/broken-links",
+  "/docs/api"
+];
+
+async function shortStandAloneTargets(page, min) {
+  return page.evaluate((min) => {
+    const inProse = (link) => {
+      if (getComputedStyle(link).display !== "inline") return false;
+      let block = link.parentElement;
+      while (/^inline/.test(getComputedStyle(block).display)) block = block.parentElement;
+      const walker = document.createTreeWalker(block, 4);
+      for (let text = walker.nextNode(); text; text = walker.nextNode())
+        if (!text.parentElement.closest("a, button") && /[\p{L}\p{N}]/u.test(text.data)) return true;
+      return false;
+    };
+    return [...document.querySelectorAll('main :is(a[href], button, summary, [role="tab"])')]
+      .filter((node) => node.getClientRects().length && getComputedStyle(node).visibility !== "hidden")
+      .filter((node) => node.matches("summary") || !node.closest("details:not([open])"))
+      .filter((node) => !(node.matches("a") && inProse(node)))
+      .filter((node) => node.getBoundingClientRect().height < min - 0.5)
+      .map((node) => `${node.textContent.trim().slice(0, 40)} ${node.getBoundingClientRect().height.toFixed(1)}`);
+  }, min);
+}
+
+async function openTargetPage(page, path) {
+  await page.goto(path);
+  if (path === "/") await page.locator("main .crawl-demo-toggle").waitFor();
+}
+
+test("on a touch phone every stand-alone button, tab and link on the public pages is at least 44px tall", async ({
+  browser,
+  baseURL
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the size is set here, so one project is enough");
+  test.slow();
+  const context = await browser.newContext({
+    baseURL,
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 }
+  });
+  await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
+  const page = await context.newPage();
+  for (const path of TARGET_PAGES) {
+    await openTargetPage(page, path);
+    expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
+    expect(await shortStandAloneTargets(page, 44), path).toEqual([]);
+  }
+  await context.close();
+});
+
+for (const width of [820, 1440]) {
+  test(`at ${width}px with a mouse every stand-alone link, and each API error-code link, is at least 24px tall`, async ({
+    browser,
+    baseURL
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the size is set here, so one project is enough");
+    test.slow();
+    const context = await browser.newContext({ baseURL, viewport: { width, height: 900 } });
+    await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
+    const page = await context.newPage();
+    for (const path of TARGET_PAGES) {
+      await openTargetPage(page, path);
+      expect(await page.evaluate(() => window.matchMedia("(pointer: fine)").matches)).toBe(true);
+      expect(await shortStandAloneTargets(page, 24), path).toEqual([]);
+    }
+    await page.goto("/issues/broken-links");
+    const guidance = await page.getByRole("link", { name: "Read the reference guidance" }).boundingBox();
+    expect(guidance.height).toBeGreaterThanOrEqual(24);
+    await page.goto("/docs/api");
+    const codes = await page
+      .locator('main a[href^="#err-"]')
+      .evaluateAll((links) =>
+        links.filter((link) => link.getClientRects().length).map((link) => link.getBoundingClientRect().height)
+      );
+    expect(codes.length).toBeGreaterThan(0);
+    expect(Math.min(...codes)).toBeGreaterThanOrEqual(24);
+    await context.close();
+  });
+}
+
 test("on a touch tablet the logo, help sidebar links and check-area headers are at least 40px tall", async ({
   browser
 }) => {

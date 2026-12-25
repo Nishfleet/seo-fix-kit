@@ -1395,3 +1395,8 @@
 .aiv-brand-risk .text-button {
   font: inherit;
 }
+
+/* The single-run note is the shared inline notice; it keeps the cards 24px below it, like the gap under the head. */
+:root[data-look="new"] .aiv-nl .aiv-single-run {
+  margin: 0 0 16px;
+}

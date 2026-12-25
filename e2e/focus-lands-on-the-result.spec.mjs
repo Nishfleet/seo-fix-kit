@@ -64,3 +64,32 @@ test("Escape closes the new API key form and returns focus to Create API key", a
   await expect(page.getByLabel("Access")).toHaveCount(0);
   await expect(create).toBeFocused();
 });
+
+test("starting an audit with Enter puts focus on the run's progress heading", async ({ page, request }, testInfo) => {
+  await signIn(page, request, uniqueEmail(testInfo, "audit-focus"), { look: "new" });
+  await page.route("**/api/audit", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ json: { ok: true, mode: "queued", jobId: "job-focus" } })
+      : route.continue()
+  );
+  await page.route("**/api/audit/jobs/job-focus", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        job: {
+          id: "job-focus",
+          targetHost: "fernway.example",
+          targetUrl: "https://fernway.example/",
+          maxPages: 20,
+          status: "running",
+          pagesDone: 3
+        }
+      }
+    })
+  );
+  await page.goto("/beta?look=new#new-audit");
+  await page.locator("#audit-url").fill("https://fernway.example/");
+  await page.locator("#audit-url").press("Enter");
+  await expect(page.locator("#audit-url")).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Checking fernway.example" })).toBeFocused();
+});

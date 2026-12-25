@@ -3248,9 +3248,30 @@
   }
 }
 
-/* Each link in a "·" list keeps its dot (or closing full stop) on its own line, so no line starts with an orphan dot. */
-:root[data-look="new"] body:has(.site-header) main .dot-links :is(a, .dot-item) {
+/* A "·" list of links wraps as a row of items. Each dot is drawn in the gap before an item, and the paragraph clips
+   the dot of an item that starts a line, so no line starts or ends with a dot. */
+:root[data-look="new"] body:has(.site-header) main p.dot-links {
+  align-items: baseline;
+  column-gap: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline: -4px;
+  overflow-x: clip;
+  padding-inline: 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .dot-links .dot-item {
+  position: relative;
   white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .dot-links .dot-item + .dot-item::before {
+  color: var(--ink-3);
+  content: "\00b7" / "";
+  inset-inline-start: -13px;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 :root[data-look="new"] body:has(.site-header) main .tool-code .code-block.is-clipped {
@@ -3782,7 +3803,7 @@
 
 @media (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) main .btn-sm {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"]
@@ -3792,7 +3813,7 @@
     a {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -3816,13 +3837,13 @@
   :root[data-look="new"] body:has(.site-header) main .hero-crumb a {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] .site-footer .brand {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -4004,19 +4025,19 @@
 @media (pointer: coarse) {
   :root[data-look="new"] .site-nav > a,
   :root[data-look="new"] .site-nav-trigger {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
 /* Touch: every link a thumb is meant to hit is at least 40px tall. */
 @media (pointer: coarse) {
   :root[data-look="new"] .site-header .brand {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main .side-nav :is(a, summary),
   :root[data-look="new"] body:has(.site-header) main .check-area > summary {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main .side-nav li a {
@@ -4031,14 +4052,14 @@
   :root[data-look="new"] body:has(.site-header) main :is(.help-cards, .issue-cards) > li > a {
     align-items: center;
     display: flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main :is(.check-list, .myth-checks, .myth-sources) li > a,
   :root[data-look="new"] body:has(.site-header) main .roadmap-item > a {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
@@ -5397,4 +5418,60 @@
   :root[data-look="new"] body:has(.site-header) main .tool-list .tool-pick {
     padding-block: 40px;
   }
+}
+
+/* Touch: stand-alone links and buttons are at least 44px tall: prompt Copy buttons, link rows, breadcrumbs, glossary
+   terms, arrow links and the links that end a section. Inline links get the room as padding, so lines stay put;
+   links inside running text keep their line height. */
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main button.prompt-copy {
+    min-height: 44px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p.dot-links a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 44px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
+  :root[data-look="new"] body:has(.site-header) main .issue-body > p:last-child > a {
+    padding-block: 14px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.growth-crumbs, .hero-crumb, .help-crumb, .issue-crumb) a {
+    margin-block: -13px;
+    padding-block: 14px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .growth-terms li > a {
+    display: inline-block;
+    margin-block: -11px -9px;
+    padding-block: 11px 9px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main a.link-arrow {
+    padding-block: 12px;
+  }
+}
+
+/* Pointer targets: link rows, crumbs, the myth lists, an issue's closing links and arrow links are at least 24px
+   tall. */
+@media not (pointer: coarse) {
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(p.dot-links, .hero-crumb, .myth-index li, .myth-sources li, .issue-body > p:last-child)
+    a {
+    padding-block: 4px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main a.link-arrow {
+    min-height: 24px;
+  }
+}
+
+/* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target. */
+:root[data-look="new"] body:has(.site-header) main a[href^="#err-"] {
+  padding: 4px;
 }

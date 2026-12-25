@@ -62,6 +62,13 @@
   margin: -8px -8px -8px 0;
   border-radius: var(--radius, 10px);
 }
+@media (pointer: coarse) {
+  #sfk-chat .sfk-chat-close {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -10px -10px -10px 0;
+  }
+}
 #sfk-chat header {
   flex: none;
 }
@@ -168,6 +175,77 @@
   margin: 0;
   font-size: 13px;
   color: var(--ink-muted, #4a4f57);
+}
+#sfk-chat :is(form, .sfk-chat-sent)[hidden] {
+  display: none;
+}
+/* After a send the form gives way to a confirmation: a check, "Message sent", where and when we reply, and two
+   actions. The polite status line beside it carries the same news to screen readers. */
+#sfk-chat .sfk-chat-sent {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 8px 0 4px;
+}
+#sfk-chat .sfk-chat-sent::before {
+  background: var(--accent, #15171a)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3.2L15 7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+  border-radius: 50%;
+  content: "";
+  height: 32px;
+  width: 32px;
+}
+#sfk-chat .sfk-chat-sent h3 {
+  margin: 0;
+  font-size: 17px;
+}
+#sfk-chat .sfk-chat-sent h3:focus {
+  outline: none;
+}
+#sfk-chat .sfk-chat-sent p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-muted, #4a4f57);
+  overflow-wrap: anywhere;
+}
+#sfk-chat .sfk-chat-sent strong {
+  color: var(--ink, #15171a);
+}
+#sfk-chat .sfk-chat-sent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
+}
+#sfk-chat .sfk-chat-sent-actions button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  border-radius: var(--radius, 10px);
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#sfk-chat .sfk-chat-again {
+  border: 0;
+  background: var(--accent, #15171a);
+  color: var(--accent-ink, #fff);
+}
+#sfk-chat .sfk-chat-done {
+  border: 1px solid var(--line-strong, #b9bec7);
+  background: none;
+  color: inherit;
+}
+#sfk-chat .sfk-chat-announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
 }
 #sfk-chat :focus-visible {
   outline: 2px solid var(--accent, #2f6fed);

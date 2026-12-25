@@ -2798,9 +2798,10 @@
   white-space: nowrap;
 }
 
-/* Figures on screen that failed to refresh (an error or no connection) say so, with when they are from and a retry.
-   The same quiet line on Home, Sites, the site page and Reports. */
-:root[data-look="new"] .nl-stale {
+/* The inline notice (InlineNotice): one quiet bordered line with its action at the end. Figures on screen that
+   failed to refresh say so with it on Home, Sites, the site page and Reports, and AI visibility uses it for its
+   single-run note. */
+:root[data-look="new"] .nl-notice {
   align-items: center;
   background: var(--surface-well);
   border: 1px solid var(--line-1);
@@ -2815,11 +2816,11 @@
   padding: 8px 8px 8px 14px;
 }
 
-:root[data-look="new"] .nl-stale p {
+:root[data-look="new"] .nl-notice p {
   margin: 0;
 }
 
-:root[data-look="new"] .nl-stale .app-button-secondary {
+:root[data-look="new"] .nl-notice .app-button-secondary {
   min-height: 32px;
 }
 

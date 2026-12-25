@@ -179,3 +179,71 @@ test("when the chat hits the hourly limit, the support address in the message is
     "mailto:support@seofixkit.com"
   );
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900]
+]) {
+  test(`at ${width}px a sent message turns the chat into a confirmation that says where we reply, with Send another and Close`, async ({
+    page
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+    await page.setViewportSize({ width, height });
+    await page.route("**/api/support/messages", (route) =>
+      route.fulfill({ json: { ok: true, replyTo: "someone@example.com" } })
+    );
+    await page.goto("/support?look=new");
+    await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+    const button = page.locator("main .support-chat");
+    await button.click();
+    const panel = page.getByRole("dialog", { name: "Ask us anything" });
+    await page.locator("#sfk-chat-message").fill("Does the audit cover PDFs?");
+    await page.locator("#sfk-chat-email").fill("someone@example.com");
+    await page.locator("#sfk-chat .sfk-chat-send").click();
+    const heading = panel.getByRole("heading", { name: "Message sent" });
+    await expect(heading).toBeFocused();
+    await expect(page.locator("#sfk-chat form")).toBeHidden();
+    await expect(panel.getByText(/^We’ll reply to someone@example\.com\. A person .* by email/)).toBeVisible();
+    await expect(panel.getByRole("status").filter({ hasText: "Message sent" })).toHaveText(
+      /^Message sent\. We’ll reply to someone@example\.com\. A person .* by email/
+    );
+    const again = panel.getByRole("button", { name: "Send another" });
+    const close = panel.getByRole("button", { name: "Close", exact: true });
+    for (const action of [heading, again, close]) await expect(action).toBeInViewport({ ratio: 1 });
+    const sheet = await panel.boundingBox();
+    if (width < 560) expect(Math.round(sheet.y + sheet.height)).toBe(height);
+    await again.click();
+    await expect(page.locator("#sfk-chat-message")).toBeFocused();
+    await expect(page.locator("#sfk-chat-message")).toHaveValue("");
+    await expect(page.locator("#sfk-chat-email")).toHaveValue("someone@example.com");
+    await expect(heading).toBeHidden();
+    await page.locator("#sfk-chat-message").fill("And images?");
+    await page.locator("#sfk-chat .sfk-chat-send").click();
+    await expect(heading).toBeFocused();
+    await close.click();
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+    await button.click();
+    await expect(page.locator("#sfk-chat-message")).toBeFocused();
+    await expect(heading).toBeHidden();
+  });
+}
+
+test("on a touch phone the chat's close button is at least 44px each way", async ({ browser, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the size is set here, so one project is enough");
+  const context = await browser.newContext({
+    baseURL,
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 }
+  });
+  await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
+  const page = await context.newPage();
+  await page.goto("/support");
+  await page.locator("main .support-chat").click();
+  const close = page.getByRole("button", { name: "Close chat" });
+  await expect(close).toBeVisible();
+  const box = await close.boundingBox();
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await context.close();
+});

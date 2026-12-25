@@ -585,6 +585,10 @@ export const DEMO_REPORT_SCRIPT = `(() => {
         link.tabIndex = on ? 0 : -1;
         panels[at].hidden = !on;
       });
+      const strip = tablist.getBoundingClientRect();
+      const tab = links[index].getBoundingClientRect();
+      if (tab.left < strip.left) tablist.scrollLeft += tab.left - strip.left - 16;
+      else if (tab.right > strip.right) tablist.scrollLeft += tab.right - strip.right + 16;
       if (focus) links[index].focus();
     };
     const fromHash = () => {

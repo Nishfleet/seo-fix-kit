@@ -36,6 +36,29 @@ test("the mix shows which kinds fall short of 5, 4, 3 and 3", () => {
   );
 });
 
+test("the mix's examples come from the site's own brand, competitors and questions", () => {
+  const bikes = { name: "Orbitbikes", aliases: [], host: "orbitbikes.example" };
+  const mix = questionMix(["best trail running shoes", "top trail shoes for beginners"], bikes, ["velocity-cycles"]);
+  assert.deepEqual(Object.fromEntries(mix.short.map((row) => [row.kind, row.example])), {
+    category: "best trail running shoes",
+    problem: "how do I choose the right trail running shoes",
+    comparison: "Orbitbikes vs Velocity Cycles",
+    brand: "is Orbitbikes worth it"
+  });
+  for (const row of mix.short) assert.equal(questionKind(row.example, bikes, ["velocity-cycles"]), row.kind);
+  assert.doesNotMatch(JSON.stringify(mix.short), /invoice/i);
+});
+
+test("the mix's examples are neutral when the site gives nothing to build them from", () => {
+  const mix = questionMix(["is Fixkit worth it"], {}, []);
+  assert.deepEqual(Object.fromEntries(mix.short.map((row) => [row.kind, row.example])), {
+    category: "best [what you sell] for [who buys it]",
+    problem: "how do I [solve the problem you fix]",
+    comparison: "[your brand] vs [a competitor]",
+    brand: "is [your brand] worth it"
+  });
+});
+
 test("questions come out of pasted call notes and tickets, labels and repeats dropped", () => {
   const notes = `Call with Dana, 3 Dec
 Customer: Do you work with Shopify stores? We tried Rival last year.
