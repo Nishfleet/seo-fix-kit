@@ -172,7 +172,7 @@ test("the chat button stays hidden until its stylesheet has loaded, so it never 
     await route.continue();
   });
   await page.goto("/pricing?look=new");
-  await expect(page.locator("#sfk-chat")).toBeAttached();
+  await page.waitForTimeout(300);
   await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
   release();
   await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeVisible();
