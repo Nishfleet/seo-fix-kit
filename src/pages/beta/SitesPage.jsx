@@ -101,6 +101,7 @@ function siteEntries(accountData) {
     const key = hostKey(row.host);
     const entry = byHost.get(key);
     if (entry) entry.progress = row;
+    else if (key) byHost.set(key, { host: row.host, progress: row });
   }
   return [...byHost.values()];
 }
@@ -125,6 +126,7 @@ function weeklyLimit(accountData) {
 
 function statusLine(entry, monitoringLocked, formatDay = formatShortDate, paused = null) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
+  if (!entry.site && !entry.schedule) return "Audited, not verified yet";
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
     if (paused?.has(entry.schedule)) return "Weekly check paused: over your plan’s limit";
