@@ -18,9 +18,10 @@
     const sections = [...document.querySelectorAll("main .growth-section[data-filter-group]")];
     box.classList.add("is-wired");
     chips?.classList.add("is-wired");
+    const liveText = document.createTextNode(live.textContent);
+    live.replaceChildren(liveText);
     const say = (text) => {
-      if (live.firstChild) live.firstChild.data = text;
-      else live.append(text);
+      liveText.nodeValue = text;
     };
     const pick = (id) => {
       for (const section of sections) section.classList.toggle("is-off", Boolean(id) && section.id !== id);
