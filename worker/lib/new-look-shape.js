@@ -348,7 +348,8 @@ export function withHeroScale(html, path) {
   const match = opening.exec(html);
   if (!match) return html;
   const at = match.index + match[0].length;
-  return html.slice(0, at) + scale + html.slice(at);
+  const shaped = html.slice(0, at) + scale + html.slice(at);
+  return FIELD_PAGES.test(path) ? shaped.replace(/<main\b/, "<main data-hero-field-page") : shaped;
 }
 
 export function withPageShape(html, path = "", origin = "") {

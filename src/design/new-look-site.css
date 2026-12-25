@@ -7132,7 +7132,7 @@
   }
 }
 
-:root[data-look="new"] body[data-site-header] main:has(> .has-art[data-hero-field]) {
+:root[data-look="new"] body[data-site-header] main[data-hero-field-page] {
   overflow-x: visible;
 }
 
