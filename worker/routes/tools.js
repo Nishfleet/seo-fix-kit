@@ -110,6 +110,9 @@ const TOOLS_STYLE = `
       .tool-stats dd { color: var(--ink); font-size: 20px; font-weight: 600; margin: 4px 0 0; overflow-wrap: anywhere; }
       .tool-stats div.stat-bad { background: var(--error-surface); border-color: var(--error-line); }
       .tool-stats .stat-bad dd { color: var(--error); }
+      .tool-stats dd { -webkit-box-orient: vertical; display: -webkit-box; -webkit-line-clamp: 2; overflow: hidden; }
+      .tool-stats div.stat-text { grid-column: 1 / -1; }
+      .tool-stats .stat-text dd { font-family: var(--font-mono); font-size: 14px; font-weight: 500; line-height: 1.5; -webkit-line-clamp: 4; }
       .tool-summary { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
       .tool-tables { display: grid; gap: 16px; margin: 0 0 16px; }
       .tool-tables h3 { font-size: 14px; margin: 0 0 6px; }

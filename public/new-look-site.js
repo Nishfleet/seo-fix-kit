@@ -18,6 +18,10 @@
     const sections = [...document.querySelectorAll("main .growth-section[data-filter-group]")];
     box.classList.add("is-wired");
     chips?.classList.add("is-wired");
+    const say = (text) => {
+      if (live.firstChild) live.firstChild.data = text;
+      else live.append(text);
+    };
     const pick = (id) => {
       for (const section of sections) section.classList.toggle("is-off", Boolean(id) && section.id !== id);
       for (const chip of chips?.children || []) chip.setAttribute("aria-pressed", String(chip.dataset.target === id));
@@ -43,7 +47,7 @@
       }
       empty.hidden = shown > 0;
       if (chips) chips.hidden = !shown;
-      live.textContent = !query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches";
+      say(!query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches");
     });
     empty.querySelector("[data-filter-clear]")?.addEventListener("click", () => {
       input.value = "";
@@ -57,7 +61,7 @@
       if (!chip.dataset.target) return;
       const shown = items.filter((item) => !item.hidden && !item.closest(".is-off")).length;
       empty.hidden = shown > 0;
-      live.textContent = `${chip.textContent}: ${shown} ${shown === 1 ? "integration" : "integrations"}`;
+      say(`${chip.textContent}: ${shown} ${shown === 1 ? "integration" : "integrations"}`);
     });
   };
 
