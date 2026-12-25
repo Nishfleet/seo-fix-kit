@@ -211,11 +211,23 @@ export async function journalistRequestsFor(env, report, { fetcher = safeFetch, 
 export async function contactsFor(
   env,
   domainInput,
-  { fetcher = safeFetch, privateAddressResolver, now = Date.now() } = {}
+  { fetcher = safeFetch, privateAddressResolver, now = Date.now(), siteLanguage = "" } = {}
 ) {
+  const contacts = await siteContacts(env, domainInput, { fetcher, privateAddressResolver, now });
+  const yours = String(siteLanguage || "")
+    .toLowerCase()
+    .split(/[-_]/)[0];
+  return {
+    ...contacts,
+    languageMismatch: Boolean(yours && contacts.language && contacts.language !== yours),
+    siteLanguage: yours
+  };
+}
+
+async function siteContacts(env, domainInput, { fetcher, privateAddressResolver, now }) {
   const domain = registrableDomain(domainInput);
   if (!domain) throw new LinkOutreachError("Pass a site, like blog.com.", 400, "BAD_DOMAIN");
-  return cached(env, `link-outreach/contacts-v2/${domain}.json`, 30 * DAY_MS, now, async () => {
+  return cached(env, `link-outreach/contacts-v3/${domain}.json`, 30 * DAY_MS, now, async () => {
     const get = politeFetcher(fetcher, privateAddressResolver);
     const home = (await get(`https://${domain}/`)) || (await get(`https://www.${domain}/`));
     if (!home?.ok)
@@ -227,6 +239,8 @@ export async function contactsFor(
         writeForUs: false,
         guestPostPage: "",
         sellsLinks: [],
+        siteKind: [],
+        language: "",
         reachable: false
       };
     const first = contactsFromHtml(home.html, home.url);
@@ -246,7 +260,9 @@ export async function contactsFor(
       guestPostPage: all.find((row) => row.guestPostPage)?.guestPostPage || "",
       sellsLinks: [
         ...new Map(all.flatMap((row) => row.sellsLinks || []).map((row) => [row.label, row])).values()
-      ].slice(0, 3)
+      ].slice(0, 3),
+      siteKind: first.siteKind || [],
+      language: first.language || ""
     };
   });
 }

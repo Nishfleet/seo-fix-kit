@@ -101,7 +101,12 @@ export async function reportLinkOutreach(request, env) {
       return jsonNoStore({ ok: true, requests: await journalistRequestsFor(env, loaded.report) });
     }
     if (request.method === "GET" && action === "contacts") {
-      return jsonNoStore({ ok: true, contacts: await contactsFor(env, url.searchParams.get("domain") || "") });
+      return jsonNoStore({
+        ok: true,
+        contacts: await contactsFor(env, url.searchParams.get("domain") || "", {
+          siteLanguage: loaded.report.pages?.[0]?.rendered?.lang || loaded.report.pages?.[0]?.lang || ""
+        })
+      });
     }
     if (request.method === "POST" && action === "check-links") {
       return jsonNoStore({ ok: true, checks: await checkPromisedLinks(env, loaded.ownerEmail, site) });

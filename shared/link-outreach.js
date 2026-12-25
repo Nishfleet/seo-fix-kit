@@ -150,9 +150,55 @@ export function sellsLinksSigns(html, page) {
   return signs;
 }
 
+const SHOP_GENERATOR = /cdn\.shopify\.com|woocommerce|bigcommerce|prestashop|magento|wix-ecommerce/i;
+const FORUM_GENERATOR =
+  /<meta[^>]+name=["']generator["'][^>]+content=["'][^"']*(?:discourse|phpbb|vbulletin|xenforo|invision|mybb|smf|flarum|nodebb)/i;
+const DIRECTORY_TEXT = /\b(?:submit|add|list|claim) your (?:site|website|listing|business|company|link)\b/i;
+
+/** @param {string} html the prospect's home page
+ * @param {URL} page where it was read
+ * @returns {{ kind: "shop" | "forum" | "directory", proof: string, href: string }[]} what kind of site it looks
+ * like, when it's one that rarely gives editorial links, with what showed it */
+export function siteKindSigns(html, page) {
+  const source = String(html || "");
+  const text = htmlText(source);
+  const signs = [];
+  const shop =
+    (/"@type"\s*:\s*"(?:Product|OfferCatalog)"/.test(source) && "product markup") ||
+    (/<meta[^>]+property=["']og:type["'][^>]+content=["']product/i.test(source) && "product page tags") ||
+    (SHOP_GENERATOR.exec(source)?.[0] && `built on ${SHOP_GENERATOR.exec(source)[0].replace(/^cdn\.|\.com$/gi, "")}`) ||
+    (/\badd to (?:cart|basket|bag)\b/i.test(text) && '"Add to cart" buttons');
+  if (shop) signs.push({ kind: "shop", proof: shop, href: page.href });
+  const forum =
+    (FORUM_GENERATOR.exec(source) && "forum software") ||
+    (/"@type"\s*:\s*"DiscussionForumPosting"/.test(source) && "forum post markup") ||
+    (/^\/(?:forums?|community|boards?)(?:\/|$)/i.test(page.pathname) && "a forum address");
+  if (forum) signs.push({ kind: "forum", proof: forum, href: page.href });
+  const directory = DIRECTORY_TEXT.exec(text)?.[0];
+  if (directory) signs.push({ kind: "directory", proof: `"${directory}"`, href: page.href });
+  return signs;
+}
+
+/** @param {string} html a page
+ * @returns {string} the page's language, as its primary subtag ("en", "de"), or "" when it doesn't say */
+export function pageLanguage(html) {
+  const lang = /<html\b[^>]*\blang=["']?([a-z]{2,3})(?:[-_][a-z0-9]+)?/i.exec(String(html || ""))?.[1] || "";
+  return lang.toLowerCase();
+}
+
 export function contactsFromHtml(html, pageUrl) {
   const page = safeUrl(pageUrl);
-  if (!page) return { emails: [], pages: [], socials: [], writeForUs: false, guestPostPage: "", sellsLinks: [] };
+  if (!page)
+    return {
+      emails: [],
+      pages: [],
+      socials: [],
+      writeForUs: false,
+      guestPostPage: "",
+      sellsLinks: [],
+      siteKind: [],
+      language: ""
+    };
   const emails = new Set();
   const pages = new Set();
   const socials = new Set();
@@ -195,7 +241,9 @@ export function contactsFromHtml(html, pageUrl) {
     socials: [...socials].slice(0, 4),
     writeForUs,
     guestPostPage,
-    sellsLinks: sellsLinksSigns(html, page)
+    sellsLinks: sellsLinksSigns(html, page),
+    siteKind: siteKindSigns(html, page),
+    language: pageLanguage(html)
   };
 }
 
