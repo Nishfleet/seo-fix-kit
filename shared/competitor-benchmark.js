@@ -3,7 +3,7 @@ import { bareHost } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
-/** @typedef {{ url?: string, origin?: string, score?: number, findings?: AuditFinding[], performance?: { performanceScore?: number | null } | null, summary?: { pagesScanned?: number, critical?: number, warnings?: number, notices?: number }, pages?: AuditPage[] }} BenchmarkReport */
+/** @typedef {{ url?: string, origin?: string, score?: number, findings?: AuditFinding[], performance?: { performanceScore?: number | null } | null, summary?: { pagesScanned?: number, critical?: number, warnings?: number, notices?: number } | null, pages?: AuditPage[] }} BenchmarkReport */
 /** @typedef {ReturnType<typeof benchmarkSite>} BenchmarkSite */
 /** @typedef {ReturnType<typeof buildCompetitorBenchmark>} CompetitorBenchmark */
 

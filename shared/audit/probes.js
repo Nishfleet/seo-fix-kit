@@ -54,6 +54,8 @@ import { extractStaticFacts } from "./static-facts.js";
 /** @typedef {import("./types").AuditPage} AuditPage */
 /** @typedef {import("./types").FetchedText} FetchedText */
 /** @typedef {import("./types").TextFetchResult} TextFetchResult */
+/** @typedef {import("./types").StaticPageFacts} StaticPageFacts */
+/** @typedef {import("./types").RenderedPageFacts} RenderedPageFacts */
 /** @typedef {ReturnType<typeof import("./fetchers.js").createFetchers>} Fetchers */
 /** @typedef {import("./types").AddressedPage} ProbedPage */
 
@@ -232,9 +234,13 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
           allowed: robotsAllows(robotsRules(robots), declaredFavicon)
         })
       : "";
-    /** @param {TextFetchResult} result @param {string} url @returns {Partial<ReturnType<typeof extractStaticFacts>>} */
+    /** @param {TextFetchResult} result @param {string} url @returns {StaticPageFacts} */
     const factsFor = (result, url) =>
-      isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
+      isHtmlResponse(result, url)
+        ? /** @type {StaticPageFacts} the static reader gives null where StaticPageFacts says undefined for fields it could not read, such as canonical and viewport */ (
+            extractStaticFacts(result.body, result.url, result)
+          )
+        : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
       const url = uncrawled[position];
       const facts = factsFor(result, url);
@@ -246,7 +252,10 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
         redirected: crawlKey(result.url) !== crawlKey(url),
         headers: result.headers,
         static: facts,
-        rendered: facts
+        rendered:
+          /** @type {RenderedPageFacts} a probe has no browser render, so its static facts stand in for the rendered ones */ (
+            facts
+          )
       };
     });
     const hostVariants = variantResults.map((result, position) => ({
@@ -291,7 +300,10 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
         status: result.status,
         headers: result.headers,
         static: facts,
-        rendered: facts
+        rendered:
+          /** @type {RenderedPageFacts} a probe has no browser render, so its static facts stand in for the rendered ones */ (
+            facts
+          )
       };
     });
     const signalProbes = {
@@ -541,12 +553,17 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
           ? headMetadata(probe.body)
           : {})
       }))
-      .filter((probe) => probe.head);
+      .filter(
+        /** @type {(probe: { agent: string, status: number | null, head?: unknown }) => probe is import("../platform-rules.js").AiHeadProbe} */ (
+          (probe) => Boolean(probe.head)
+        )
+      );
     return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents, aiHeads };
   }
 
   /** @param {string[]} [urls] */
   async function scanPublicDocuments(urls = []) {
+    /** @type {(import("../personal-data.js").DocumentFacts | null)[]} */
     const results = await Promise.all(
       urls.map(async (url) => {
         try {
@@ -559,7 +576,11 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
         }
       })
     );
-    return results.filter(Boolean);
+    return results.filter(
+      /** @type {(doc: import("../personal-data.js").DocumentFacts | null) => doc is import("../personal-data.js").DocumentFacts} */ (
+        (doc) => Boolean(doc)
+      )
+    );
   }
 
   return { probeSite };

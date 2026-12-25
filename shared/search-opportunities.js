@@ -12,7 +12,7 @@ import { hostKey, pageKey } from "./search-data.js";
 /** @typedef {{ indexStatusResult?: { verdict?: string, robotsTxtState?: string, indexingState?: string, pageFetchState?: string, userCanonical?: string, googleCanonical?: string, coverageState?: string, lastCrawlTime?: string } } | null} InspectionResult */
 /** @typedef {{ path?: unknown, errors?: unknown, warnings?: unknown, lastDownloaded?: unknown, isPending?: unknown }} SearchConsoleSitemap */
 /** @typedef {{ host: string, range?: unknown, queries?: SearchConsoleRow[], previousQueries?: SearchConsoleRow[] | null, longQueries?: SearchConsoleRow[], gscPages?: SearchConsoleRow[], gscPagesPrevious?: SearchConsoleRow[] | null, inspections?: { url: string, result?: InspectionResult }[] | null, sitemaps?: SearchConsoleSitemap[] | null, aiPages?: unknown, aiCitedUrls?: unknown, bingAiPages?: unknown, now?: number }} SearchOpportunityInput */
-/** @typedef {ReturnType<typeof buildSearchOpportunities> & { unseenCrawledPages: string[] }} SearchOpportunities */
+/** @typedef {Omit<ReturnType<typeof buildSearchOpportunities>, "unseenCrawledPages" | "goldenPages"> & { unseenCrawledPages: string[], goldenPages: ReturnType<typeof import("./golden-pages.js").gateGoldenPages> }} SearchOpportunities */
 
 export const SEARCH_CONSOLE_ROW_LIMIT = 5000;
 export const INSPECTION_LIMIT = 15;

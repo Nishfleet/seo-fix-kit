@@ -1,3 +1,12 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AddressedPage} AddressedPage */
+/** @typedef {import("./audit/types").FetchedText} FetchedText */
+/** @typedef {import("./site-audit-rules.js").RobotsRules} RobotsRules */
+/** @typedef {import("./crawl-inventory.js").SitemapEntry} SitemapEntry */
+/** @typedef {import("./crawl-inventory.js").InventoryUrl} InventoryUrl */
+/** @typedef {{ status?: string, summary?: { urlsDiscovered?: number, truncated?: boolean, imageEntries?: number, videoEntries?: number }, sitemaps?: SitemapEntry[], duplicateUrls?: string[] }} CrawlInventory */
+/** @typedef {{ url: string, variant: string, status?: number | null, redirected?: boolean, challenged?: boolean, canonical?: string }} SlashProbe */
+
 import { hreflangCodeProblem } from "./iso-codes.js";
 import { hasNoindex } from "./robots-directives.js";
 import { comparableUrl, indexabilityOf, robotsAllows } from "./site-audit-rules.js";
@@ -19,26 +28,32 @@ const KNOWN_ROBOTS_FIELDS = new Set([
 ]);
 const PAGINATED = /(?:[?&](?:page|paged|p|pg)=(\d+)|\/page\/(\d+)\/?)(?:[&#]|$)/i;
 
+/** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, LIST).join(", ");
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
+/** @param {string} [url] */
 const pathOf = (url) => {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(String(url));
     return `${parsed.pathname}${parsed.search}` || "/";
   } catch {
     return String(url || "");
   }
 };
+/** @param {unknown} url */
 const key = (url) => comparableUrl(url).replace(/\/$/, "");
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+/** @param {string | null} [body] */
 export function robotsSyntaxProblems(body = "") {
+  /** @type {string[]} */
   const problems = [];
   let seenAgent = false;
   String(body || "")
@@ -66,6 +81,7 @@ export function robotsSyntaxProblems(body = "") {
   return problems;
 }
 
+/** @param {{ pages?: AddressedPage[], inventory?: CrawlInventory | null, inventoryUrls?: InventoryUrl[], robots?: FetchedText | null, rules?: RobotsRules | null, notFoundProbe?: FetchedText | null, slashProbe?: SlashProbe | null }} [inputs] */
 export function sitemapFindings({
   pages = [],
   inventory = null,
@@ -77,6 +93,7 @@ export function sitemapFindings({
 } = {}) {
   const findings = [];
   const html = pages.filter((page) => page.isHtml !== false);
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(page.finalUrl || page.url);
 
   if (inventory?.status === "ready" && !inventory.summary?.truncated && inventoryUrls.length) {
@@ -102,6 +119,7 @@ export function sitemapFindings({
       );
 
     const byUrl = new Map(inventoryUrls.map((item) => [key(item.url), item]));
+    /** @type {string[]} */
     const broken = [];
     for (const item of inventoryUrls) {
       for (const alternate of item.alternates || []) {
@@ -121,7 +139,10 @@ export function sitemapFindings({
           ? { page, conflicts: hreflangConflicts(tags, item.alternates, { other: "the sitemap" }) }
           : null;
       })
-      .filter((row) => row?.conflicts.length);
+      .filter(
+        /** @param {{ page: AddressedPage, conflicts: string[] } | null} row @returns {row is { page: AddressedPage, conflicts: string[] }} */
+        (row) => Boolean(row?.conflicts.length)
+      );
     if (mismatched.length)
       findings.push(
         finding(
@@ -161,6 +182,7 @@ export function sitemapFindings({
       )
     );
 
+  /** @type {Map<string, string>} */
   const badCodes = new Map();
   for (const item of inventoryUrls) {
     for (const alternate of item.alternates || []) {
@@ -240,6 +262,7 @@ export function sitemapFindings({
       )
     );
 
+  /** @type {Set<string>} */
   const assets = new Set();
   for (const page of html) {
     const origin = (() => {
@@ -250,7 +273,9 @@ export function sitemapFindings({
       }
     })();
     for (const item of [...(page.rendered?.scripts || []), ...(page.rendered?.stylesheets || [])]) {
-      const url = item.src || item.href || "";
+      /** @description A bare-string entry has neither field, so it reads as an empty address, as it always has. */
+      const asset = /** @type {{ src?: string, href?: string }} */ (item);
+      const url = asset.src || asset.href || "";
       if (url.startsWith(origin) && rules && !robotsAllows(rules, url)) assets.add(pathOf(url));
     }
   }
@@ -306,8 +331,9 @@ export function sitemapFindings({
     );
 
   if (
-    slashProbe?.status >= 200 &&
-    slashProbe.status < 300 &&
+    slashProbe &&
+    Number(slashProbe.status) >= 200 &&
+    Number(slashProbe.status) < 300 &&
     !slashProbe.redirected &&
     !slashProbe.challenged &&
     (!slashProbe.canonical || comparableUrl(slashProbe.canonical) === comparableUrl(slashProbe.variant))
@@ -327,6 +353,7 @@ export function sitemapFindings({
 }
 
 const SKIPPED_STATUSES = new Set([0, 401, 403, 407, 429]);
+/** @param {Partial<SitemapEntry>} item */
 const whereFound = (item) =>
   item.source === "robots"
     ? "named in robots.txt"
@@ -334,6 +361,7 @@ const whereFound = (item) =>
       ? `listed in ${pathOf(item.parent)}`
       : "at the default path";
 
+/** @param {Partial<SitemapEntry>} [item] */
 function sitemapProblem(item = {}) {
   const status = Number(item.status || 0);
 
@@ -345,6 +373,7 @@ function sitemapProblem(item = {}) {
   return "";
 }
 
+/** @param {CrawlInventory | null} [inventory] */
 export function sitemapFetchFindings(inventory = null) {
   const entries = (inventory?.sitemaps || []).filter((item) => !item.ignoredVia);
   const robotsNamed = entries.some((item) => item.source === "robots");
@@ -398,6 +427,7 @@ export function sitemapFetchFindings(inventory = null) {
 
 const CONTENT_IMAGE_WIDTH = 200;
 
+/** @param {string} [src] */
 function imageKey(src = "") {
   try {
     const url = new URL(src);
@@ -407,19 +437,21 @@ function imageKey(src = "") {
   }
 }
 
+/** @param {AuditPage} [page] */
 export function imagesAddedByScript(page = {}) {
   const rendered = page.rendered;
   const staticFacts = page.static;
   if (!rendered || !staticFacts || rendered === staticFacts || staticFacts.source === "raw-unavailable") return [];
   if (!Array.isArray(staticFacts.images) || !Array.isArray(rendered.images)) return [];
   const inHtml = new Set(staticFacts.images.map((image) => imageKey(image.src)).filter(Boolean));
+  /** @type {Set<string>} */
   const found = new Set();
   for (const image of rendered.images) {
     if (!/^https?:/i.test(image.src || "") || image.ariaHidden || /^(presentation|none)$/i.test(image.role || ""))
       continue;
     if (Math.max(Number(image.naturalWidth) || 0, Number(image.displayWidth) || 0) < CONTENT_IMAGE_WIDTH) continue;
     const key = imageKey(image.src);
-    if (key && !inHtml.has(key)) found.add(image.src);
+    if (key && !inHtml.has(key)) found.add(/** @type {string} */ (image.src));
   }
   return [...found];
 }

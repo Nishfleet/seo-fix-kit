@@ -403,6 +403,7 @@ const TRADE_WORDS = {
   hospitality: /restaurant|cafe|café|bar\b|pub\b|hotel|bakery|pizza|bistro|diner|inn\b|motel|catering|brewery/
 };
 
+/** @param {...unknown} texts */
 export function tradesFor(...texts) {
   const text = texts.join(" ").toLowerCase();
   return Object.entries(TRADE_WORDS)
@@ -410,6 +411,7 @@ export function tradesFor(...texts) {
     .map(([trade]) => trade);
 }
 
+/** @param {string} country @param {string[]} [trades] */
 export function directoriesFor(country, trades = []) {
   return CITATION_DIRECTORIES.filter(
     (row) =>
