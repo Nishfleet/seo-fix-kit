@@ -357,6 +357,7 @@ export interface AuditPage {
   redirectChain?: RedirectStep[];
   storeFacts?: { products?: { hasOffer?: boolean; currency?: string; image?: string }[] };
   verticalFacts?: VerticalFacts | null;
+  orgSameAs?: { profiles: string[]; invalid: string[] } | null;
   resourceWaterfall?: Partial<ResourceWaterfall>;
   schemaFacts?: { brand?: BrandMarkupFacts; retired?: [string, string][] };
   schemaArticle?: ReturnType<typeof articleMeta>;
