@@ -58,6 +58,8 @@ test("Share header with a client link already made adds Copy client link as it l
   const head = fresh.locator(".rr5-view-head");
   await expect(head.getByRole("button", { name: "Copy client link" })).toBeVisible();
   await expect(head.getByRole("link", { name: "Download PDF" })).toBeVisible();
+  await expect(fresh.locator(".client-share-row")).toHaveCount(1);
+  await expect(fresh.getByRole("heading", { name: "More ways to share" })).toBeVisible();
   await settle(fresh);
   expect(await shiftSinceStart(fresh), "nothing moves while the Share view and its header load").toBe(0);
   await context.close();
