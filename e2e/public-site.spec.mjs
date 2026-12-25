@@ -1049,7 +1049,7 @@ test.describe("new public look", () => {
     let reply = { error: "We could not fetch that URL." };
     await page.route("**/api/tools/live", (route) => route.fulfill({ json: reply }));
     await page.goto("/tools/redirect-checker?look=new");
-    const status = page.locator(".tool-status");
+    const status = page.locator("[data-tool-output] .tool-status");
     await expect(status).toHaveText("Ready to check");
     await page.getByLabel("Page URL").fill("https://shop.example/gone");
     await page.getByRole("button", { name: "Check", exact: true }).click();
@@ -1281,9 +1281,9 @@ test.describe("new public look", () => {
     await page.goto("/tools/redirect-checker?look=new");
     await page.getByLabel("Page URL").fill("http://shop.example/old");
     await page.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(page.locator(".verdict")).toHaveClass(/verdict-ok/);
+    await expect(page.locator("[data-tool-output] .verdict")).toHaveClass(/verdict-ok/);
     const widths = await page
-      .locator(".verdict .tool-measure > div")
+      .locator("[data-tool-output] .verdict .tool-measure > div")
       .first()
       .evaluate((row) => [row.querySelector("dd").getBoundingClientRect().width, row.getBoundingClientRect().width]);
     expect(widths[0]).toBeGreaterThan(widths[1] * 0.9);
@@ -1461,8 +1461,8 @@ test.describe("new public look", () => {
           .first()
           .evaluate((node) => getComputedStyle(node).color)
       );
-      await expect(page.locator(".tool-status")).toHaveText("Couldn’t check that address");
-      await expect(page.locator(".tool-notes .note-error")).toHaveCount(0);
+      await expect(page.locator("[data-tool-output] .tool-status")).toHaveText("Couldn’t check that address");
+      await expect(page.locator("[data-tool-output] .tool-notes .note-error")).toHaveCount(0);
     });
   });
 
@@ -1716,7 +1716,7 @@ test.describe("new public look", () => {
     await page.goto("/tools/redirect-checker?look=new");
     await page.getByLabel("Page URL").fill("https://shop.example/");
     await page.locator("[data-tool-run]").click();
-    await expect(page.locator(".tool-status")).toHaveText("Checked");
+    await expect(page.locator("[data-tool-output] .tool-status")).toHaveText("Checked");
     await expect(page.locator("[data-tool-run]")).toBeFocused();
   });
 
@@ -1934,7 +1934,7 @@ test.describe("new public look", () => {
       await page.goto("/tools/redirect-checker?look=new");
       await page.getByLabel("Page URL").fill("http://shop.example/old");
       await page.locator("[data-tool-run]").click();
-      const verdict = page.locator(".tool-preview.verdict");
+      const verdict = page.locator("[data-tool-output] .tool-preview.verdict");
       await expect(verdict).toContainText("1 redirect, then 200");
       const [red, green, blue] = (await verdict.evaluate((node) => getComputedStyle(node).backgroundColor))
         .match(/\d+/g)

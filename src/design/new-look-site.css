@@ -29,6 +29,10 @@
   --square-fine: #dfe5ec;
   --square-notice: #b5c0cf;
   --warn-soft: #fdf3e3;
+  /* The navy of the code panes, for one darker band per page and the layered parts of hero visuals. */
+  --navy: #0f1b2d;
+  --navy-ink-2: #c9d4e3;
+  --navy-accent: #98f0cc;
   --container: 1180px;
   --bg: var(--surface-card);
   --header-bg: rgba(255, 255, 255, 0.86);
@@ -3770,7 +3774,8 @@
   display: none !important;
 }
 
-:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) > .eyebrow {
+:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) > .eyebrow,
+:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) > .hero-text > .eyebrow {
   display: none;
 }
 
@@ -6242,6 +6247,871 @@
   :root[data-look="new"] body[data-site-header] main.band-split .brand-previews {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Hero visuals: each page family opens with one picture of real product output (a report entry, a tool result, the
+   crawl map, a fix file list), drawn in HTML from the server. A white card sits on a tinted well; the fix or source it
+   leads to is a navy card laid over its corner. Wide screens set it beside the headline; phones show a short crop
+   under the lead. Built by worker/lib/new-look-art.js and placed by worker/lib/new-look-shape.js. */
+:root[data-look="new"] main :is(.hero, .enter).has-art {
+  display: grid;
+  gap: 32px;
+}
+
+@media (min-width: 1024px) {
+  :root[data-look="new"] main > :is(.hero, .enter).has-art {
+    align-items: start;
+    column-gap: clamp(40px, 5vw, 72px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  }
+}
+
+:root[data-look="new"] main .hero-art {
+  background: var(--surface-well);
+  border-radius: 12px;
+  margin: 0;
+  min-width: 0;
+  padding: 12px;
+}
+
+:root[data-look="new"] main .art-card {
+  background: var(--surface-card);
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  .hero-art
+  :is(p, li, span, small, b, em, strong, td, th, figcaption) {
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: none;
+}
+
+:root[data-look="new"] main .art-head {
+  border-bottom: 1px solid var(--line-2);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0 0 4px;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] main .art-head span {
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] main .art-head span:first-child {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] main :is(.art-rows, .art-tally, .art-files, .art-steps) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] main .art-row {
+  align-items: baseline;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  padding: 10px 0;
+}
+
+:root[data-look="new"] main .art-row + .art-row {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] main .art-row strong {
+  color: var(--ink);
+  display: block;
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] main .art-row small {
+  color: var(--ink-3);
+  display: block;
+}
+
+:root[data-look="new"] main .art-row em {
+  color: var(--ink-2);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] main :is(.art-sev, .art-map i, .art-legend i) {
+  aspect-ratio: 1;
+  background: var(--square-fine);
+  border-radius: 2px;
+  display: block;
+}
+
+:root[data-look="new"] main .art-sev {
+  height: 10px;
+  width: 10px;
+}
+
+:root[data-look="new"] main .hero-art .sq-bad {
+  background: var(--bad);
+}
+
+:root[data-look="new"] main .hero-art .sq-warn {
+  background: var(--warn);
+}
+
+:root[data-look="new"] main .hero-art .sq-fixed {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] main .hero-art .sq-notice {
+  background: var(--square-notice);
+}
+
+:root[data-look="new"] main .art-map {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  margin: 14px 0 12px;
+}
+
+:root[data-look="new"] main .art-legend {
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+:root[data-look="new"] main .art-legend span {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+:root[data-look="new"] main .art-legend i {
+  width: 10px;
+}
+
+:root[data-look="new"] main .art-foot {
+  border-top: 1px solid var(--line-2);
+  color: var(--ink-2);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  padding-top: 12px;
+}
+
+:root[data-look="new"] main .art-foot strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+:root[data-look="new"] main .art-score {
+  align-items: center;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  margin: 12px 0 6px;
+}
+
+:root[data-look="new"] main .hero-art .art-score strong {
+  color: var(--ink);
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+:root[data-look="new"] main .art-score > span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] main .art-score small {
+  color: var(--ink-2);
+  display: block;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] main .art-trend {
+  display: block;
+  height: 36px;
+  width: 100%;
+}
+
+:root[data-look="new"] main .art-trend polyline {
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+:root[data-look="new"] main .art-evidence {
+  background: var(--surface-well);
+  border-radius: 6px;
+  color: var(--ink-2);
+  margin: 8px 0 0;
+  padding: 10px 12px;
+}
+
+:root[data-look="new"] main .art-evidence > span {
+  color: var(--ink-3);
+  display: block;
+}
+
+:root[data-look="new"] main .art-evidence code {
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+:root[data-look="new"] main .art-layer {
+  background: var(--navy);
+  border-radius: 8px;
+  margin: -16px 0 0 18%;
+  padding: 14px 16px;
+  position: relative;
+}
+
+:root[data-look="new"] main .hero-art .art-layer :is(p, span, b) {
+  color: var(--navy-ink-2);
+  margin: 0;
+}
+
+:root[data-look="new"] main .hero-art .art-layer .art-layer-title {
+  color: var(--navy-accent);
+  font-weight: var(--weight-semibold);
+  margin-bottom: 4px;
+}
+
+:root[data-look="new"] main .art-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+:root[data-look="new"] main .art-line {
+  display: block;
+}
+
+:root[data-look="new"] main .art-card > .art-code:not(.art-doc) {
+  background: var(--navy);
+  border-radius: 8px;
+  color: var(--navy-ink-2);
+  margin-top: 12px;
+  padding: 14px 16px;
+}
+
+:root[data-look="new"] main .hero-art .art-code b {
+  color: var(--navy-accent);
+  font-weight: var(--weight-medium);
+}
+
+:root[data-look="new"] main .art-doc {
+  color: var(--ink-2);
+  margin-top: 12px;
+}
+
+:root[data-look="new"] main .art-md {
+  color: var(--navy-ink-2);
+  max-height: 9.5em;
+  overflow: hidden;
+}
+
+:root[data-look="new"] main .art-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] main .art-chips span {
+  color: var(--ink-3);
+  width: 100%;
+}
+
+:root[data-look="new"] main .art-chips b {
+  background: var(--surface-well);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+  padding: 2px 10px;
+}
+
+:root[data-look="new"] main .art-tally li {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 9.5em minmax(0, 1fr) 2em;
+  padding: 7px 0;
+}
+
+:root[data-look="new"] main .art-tally li > span:first-child {
+  color: var(--ink-2);
+}
+
+/* A tally is a count, not a grid of cells: the squares run inline like words, so a short last line is just the
+   remainder of the count. */
+:root[data-look="new"] main .art-tally .art-map {
+  display: block;
+  line-height: 0;
+  margin: 0 0 -3px;
+}
+
+:root[data-look="new"] main .art-tally .art-map i {
+  background: var(--ink-2);
+  display: inline-block;
+  height: 8px;
+  margin: 0 3px 3px 0;
+  width: 8px;
+}
+
+:root[data-look="new"] main .art-tally .is-latest .art-map i {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] main .art-tally b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  text-align: right;
+}
+
+:root[data-look="new"] main .art-connect {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto minmax(16px, 1fr) auto;
+  margin: 14px 0 4px;
+}
+
+:root[data-look="new"] main .art-tiles {
+  display: grid;
+  gap: 6px;
+}
+
+:root[data-look="new"] main .art-tile {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  display: flex;
+  font-weight: var(--weight-semibold);
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+:root[data-look="new"] main .art-tile :is(b, i) {
+  background: var(--ink);
+  border-radius: 6px;
+  color: var(--surface-card);
+  display: grid;
+  flex: none;
+  height: 24px;
+  place-items: center;
+  width: 24px;
+}
+
+:root[data-look="new"] main .art-tile-brand i {
+  background: url("/brand/app-icon.svg") center / cover;
+}
+
+:root[data-look="new"] main .art-wire {
+  background: var(--accent-line);
+  height: 2px;
+}
+
+:root[data-look="new"] main .art-sheet {
+  border-collapse: collapse;
+  margin-top: 8px;
+  table-layout: fixed;
+  width: 100%;
+}
+
+:root[data-look="new"] main .art-sheet :is(th, td) {
+  border-bottom: 1px solid var(--line-2);
+  color: var(--ink-2);
+  overflow: hidden;
+  padding: 8px 8px 8px 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] main .art-sheet th {
+  color: var(--ink-3);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] main .art-sheet :is(th, td):first-child {
+  width: 28%;
+}
+
+:root[data-look="new"] main .art-sheet :is(th, td):last-child {
+  width: 26%;
+}
+
+:root[data-look="new"] main .art-files li {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 8.5em minmax(0, 1fr);
+  padding: 8px 0;
+}
+
+:root[data-look="new"] main .art-files li + li {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] main .art-files b {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-medium);
+}
+
+:root[data-look="new"] main .art-files span {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] main .art-steps {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 8px;
+}
+
+:root[data-look="new"] main .art-steps li {
+  background: var(--surface-well);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+:root[data-look="new"] main .art-steps :is(span, small) {
+  color: var(--ink-3);
+  display: block;
+}
+
+:root[data-look="new"] main .hero-art .art-steps strong {
+  color: var(--ink);
+  display: block;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] main .hero-art .art-title {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: var(--weight-bold);
+  margin: 12px 0 4px;
+}
+
+:root[data-look="new"] main .hero-art .art-text {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] main .art-step {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] main .art-step b {
+  background: var(--accent-soft);
+  border-radius: 999px;
+  color: var(--accent);
+  flex: none;
+  height: 20px;
+  text-align: center;
+  width: 20px;
+}
+
+:root[data-look="new"] main .art-result > * {
+  margin-block: 0 10px;
+}
+
+:root[data-look="new"] main .art-result > :last-child {
+  margin-bottom: 0;
+}
+
+:root[data-look="new"] main .art-result .tool-notes > li:nth-child(n + 2) {
+  display: none;
+}
+
+:root[data-look="new"] main .hero-art .art-note {
+  color: var(--ink-3);
+  margin: 8px 4px 0;
+}
+
+/* Reference pages with the side contents list keep one column: the visual sits under the lead, at most 560px wide. */
+:root[data-look="new"] main .legal-body .hero-art {
+  margin-top: 8px;
+  max-width: 560px;
+}
+
+/* Phones: a short crop under the lead, never above the heading, about a third of the screen at most. */
+@media (max-width: 760px) {
+  :root[data-look="new"] main :is(.hero, .enter).has-art {
+    gap: 24px;
+  }
+
+  :root[data-look="new"] main .hero-art {
+    padding: 8px;
+  }
+
+  :root[data-look="new"] main .art-card {
+    padding: 14px 16px;
+  }
+
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .hero-art
+    :is(
+      .art-layer,
+      .art-note,
+      .art-chips,
+      .art-evidence,
+      .art-trend,
+      .art-files li:nth-child(n + 4),
+      .art-rows > li:nth-child(n + 3),
+      .art-tally li:nth-child(n + 4),
+      .art-sheet tr:nth-child(n + 4),
+      .art-result .tool-notes,
+      .tool-measure > div:nth-child(n + 3),
+      .tool-stats > div:nth-child(n + 3)
+    ) {
+    display: none;
+  }
+
+  :root[data-look="new"] main .art-score {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] main .art-head span + span,
+  :root[data-look="new"] main .art-is-report .art-foot,
+  :root[data-look="new"] main .art-result :is(.tool-measure, .tool-stats) {
+    display: none;
+  }
+
+  :root[data-look="new"] main .art-map {
+    gap: 3px;
+    margin-block: 10px 8px;
+  }
+
+  :root[data-look="new"] main .art-is-headers .art-line:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* One layered band per long page: the page's focal content on a tinted well with white cards, or on navy. */
+:root[data-look="new"] body[data-site-header] main [data-band] {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 12px;
+  margin-block: 24px;
+  padding: clamp(20px, 4vw, 40px);
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] + :is(.band, section) {
+  border-top: 0;
+}
+
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  [data-band]
+  :is(
+    .tool-panel,
+    article.panel,
+    .issue-cards > li,
+    .help-cards > li,
+    .growth-card,
+    .growth-terms,
+    .row-list,
+    .post-row,
+    .plan,
+    .check-list > li,
+    .compare-blocks > li,
+    .steps > li,
+    .tool-table-scroll,
+    .growth-preview,
+    .csv-table,
+    .store-chart ol,
+    .week-top,
+    .fold
+  ) {
+  background: var(--surface-card);
+  border-color: transparent;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .check-list:not(.post-grid) {
+  border-radius: 8px;
+  padding: 8px 20px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .growth-terms {
+  border-radius: 8px;
+  padding: clamp(16px, 2.4vw, 28px);
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .post-grid {
+  background: none;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band="navy"] {
+  --accent: var(--navy-accent);
+  background: var(--navy);
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band="navy"] > :is(h2, h3) {
+  color: #ffffff;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band="navy"] > p {
+  color: var(--navy-ink-2);
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band="navy"] :is(.vs-strengths > div, article.panel) {
+  --accent: #007a50;
+  background: var(--surface-card);
+  border: 0;
+  border-radius: 8px;
+}
+
+/* Closing calls to action vary by family: a check field (tools, issues, blog), a navy band (comparisons, use cases,
+   pricing, proof) or a plain split row under a hairline (hubs, integrations, templates, company pages). */
+@media (min-width: 900px) {
+  :root[data-look="new"] body[data-site-header] main .nl-end:is(.nl-end-form, .nl-end-navy, .nl-end-split) {
+    align-items: center;
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .nl-end-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end .site-cta-actions {
+  margin-top: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-check {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+@media (min-width: 900px) {
+  :root[data-look="new"] body[data-site-header] main .nl-end-check {
+    margin-top: 0;
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-check label {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-row .field {
+  background: var(--surface-card);
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-alt {
+  align-items: center;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  gap: 6px;
+  min-height: 24px;
+  width: fit-content;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-navy {
+  --accent: var(--navy-accent);
+  background: var(--navy);
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-navy h2 {
+  color: #ffffff;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-navy p {
+  color: var(--navy-ink-2);
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-split {
+  background: none;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  padding: 48px 0 8px;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body[data-site-header] main .nl-end-alt {
+    min-height: 44px;
+  }
+}
+
+/* Index and hub pages carry a larger headline and section heads, as Stripe's do; reference pages keep their quieter
+   40px headline. */
+:root[data-look="new"] body[data-site-header] main.nl-hub h1 {
+  font-size: clamp(40px, 5.4vw, 64px);
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+}
+
+:root[data-look="new"] body[data-site-header] main.nl-hub :is(.band, .growth-section, .tools-category) > h2 {
+  font-size: clamp(24px, 2.4vw, 30px);
+  letter-spacing: -0.02em;
+}
+
+/* Long reading pages: running text one step darker, in the page's ink. */
+:root[data-look="new"]
+  body[data-site-header]
+  main:is(.nl-article, .nl-reading, .nl-prose):not(.nl-hub)
+  :is(.band, .growth-section, .help-article)
+  > p:not([class]),
+:root[data-look="new"]
+  body[data-site-header]
+  main:is(.nl-article, .nl-reading, .nl-prose):not(.nl-hub)
+  :is(.band, .growth-section, .help-article)
+  > :is(ul, ol)
+  > li {
+  color: var(--ink);
+}
+
+/* Blog index: each card opens with what the guide covers, its own section headings; the latest post's sits beside it
+   on navy. */
+:root[data-look="new"] body[data-site-header] main .post-cover {
+  background: var(--surface-well);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main .post-cover > :is(strong, .post-cover-item) {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .post-cover > strong {
+  color: var(--ink-3);
+  display: block;
+  font-weight: var(--weight-semibold);
+  margin-bottom: 8px;
+}
+
+:root[data-look="new"] body[data-site-header] main .post-cover-item {
+  display: flex;
+  font-weight: var(--weight-regular);
+  gap: 8px;
+  padding: 4px 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .post-cover-item > b {
+  color: var(--ink-3);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body[data-site-header] main .post-grid > .post-row:not(:first-child) > .post-cover {
+  margin-bottom: 4px;
+  order: -1;
+}
+
+:root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child {
+  --accent: var(--navy-accent);
+  background: var(--navy);
+  border-color: var(--navy);
+  grid-template-areas:
+    "label label"
+    "date read"
+    "title title"
+    "summary summary"
+    "cover cover";
+}
+
+:root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child > a {
+  color: #ffffff;
+}
+
+:root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child > :is(time, span, .post-read) {
+  color: var(--navy-ink-2);
+}
+
+:root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child::before {
+  color: var(--navy-accent);
+}
+
+:root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child > .post-cover {
+  background: var(--surface-card);
+  grid-area: cover;
+  margin-top: 8px;
+}
+
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child {
+    grid-template-areas:
+      "label label . summary"
+      "date read . summary"
+      "title title . summary"
+      "title title . cover";
+  }
+
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child > .post-cover {
+    align-self: start;
+    margin-top: 20px;
+    padding: 20px 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:not(:first-child) > .post-cover {
+    display: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main [data-band] .post-grid > .post-row:not(:first-child) {
+    border: 0;
+    border-radius: 8px;
+    margin-top: 8px;
+    padding: 16px;
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .check-list:not(.post-grid) {
+  max-width: none;
 }
 
 /* 404, 500 and maintenance: the drawn result card keeps to the 13px text floor. */

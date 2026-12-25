@@ -58,11 +58,11 @@ const SERVED_PAGES = {
   "/docs": [/<ul class="help-cards">/],
   "/small-business-seo-audit": [
     /<p class="lead">[^<]*<\/p><div class="hero-actions">\s*<a class="btn btn-primary" href=/,
-    /<\/section><section class="check-example" aria-label="Example result">/,
+    /<\/section><section class="check-example" aria-label="Example result"(?: data-band="well")?>/,
     /<ul class="next-links"><li><a class="cta" href="[^"]+\/check">Check a page<span class="next-arrow"/
   ],
   "/rendered-vs-static-seo-audit": [
-    /<section class="split-view" aria-label="The same page, read two ways">/,
+    /<section class="split-view" aria-label="The same page, read two ways"(?: data-band="well")?>/,
     /<section class="grid three" aria-label="Raw HTML scanner compared with a real browser" style="display: none;">/,
     /<table class="view-compare stack-table">/,
     /<td data-head="Raw HTML \(no JavaScript\)">Missing<\/td>/,
@@ -72,7 +72,9 @@ const SERVED_PAGES = {
     /<h2>Can an answer engine use this page\?<\/h2>/,
     /<details class="fold"><summary>How it compares with other AI tools and studies<\/summary>/
   ],
-  "/shopify-seo-audit": [/<section class="store-chart" aria-label="How many of 26 stores had each problem">/],
+  "/shopify-seo-audit": [
+    /<section class="store-chart" aria-label="How many of 26 stores had each problem"(?: data-band="well")?>/
+  ],
   "/agencies": [/<section class="client-report" aria-label="Example client report">/, /<div class="hero-actions">/],
   "/proof": [
     /<section class="grid score-steps"/,
@@ -109,7 +111,7 @@ const SERVED_PAGES = {
   ],
   "/issues/llms-txt": [
     /<main tabindex="-1" class="hero-light nl-reading" id="main">/,
-    /<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/
+    /<section class="hero enter(?: has-art"><div class="hero-text)?">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/
   ],
   "/templates/technical-seo-checklist": [
     /<pre class="code-block growth-preview"[^>]* hidden role="group">/,
@@ -130,7 +132,7 @@ const SERVED_PAGES = {
 };
 
 const PREVIEW_ONLY =
-  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs|nl-reading|site-end|post-aside|post-read/;
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs|nl-reading|site-end|post-aside|post-read|hero-art|has-art|data-band|nl-end|nl-hub|post-cover/;
 
 test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
   for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
@@ -518,7 +520,7 @@ test("the preview integrations index arrives with a search box, group chips and 
   assert.match(html, /<em>Coming soon<\/em>/);
   assert.match(
     html,
-    /<section class="hero enter">[\s\S]*?<p class="lead">[^<]*<\/p>\s*<div class="hero-actions">\s*<a class="btn btn-primary" href="https:\/\/seofixkit\.com\/#get-started">Create a free account/
+    /<section class="hero enter(?: has-art"><div class="hero-text)?">[\s\S]*?<p class="lead">[^<]*<\/p>\s*<div class="hero-actions">\s*<a class="btn btn-primary" href="https:\/\/seofixkit\.com\/#get-started">Create a free account/
   );
   assert.ok(!html.includes('<div class="growth-grid">'));
 });
@@ -603,7 +605,11 @@ test("the not-found page in the preview is sent finished @old-look", async () =>
 
 test("the glossary and the check catalogue in the preview arrive with a search box over filterable rows @old-look", async () => {
   for (const [path, label, group] of [
-    ["/glossary", "Find a term", /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group>/],
+    [
+      "/glossary",
+      "Find a term",
+      /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group(?: data-band="well")?>/
+    ],
     ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group>/]
   ]) {
     const html = await preview(path);
@@ -724,13 +730,17 @@ test("without JavaScript the page check's note says the check runs on our server
   }
 });
 
-test("glossary pages in the preview end with the plain next step, keeping the closing copy", async () => {
-  for (const path of ["/glossary", "/glossary/canonical-tag"]) {
+test("glossary pages in the preview end with the plain next step, in their own words", async () => {
+  for (const [path, title, text] of [
+    ["/glossary", "See these terms on your own pages.", /names each problem it finds in plain words/],
+    ["/glossary/canonical-tag", "See it on your own pages.", /flags canonical tag and every related problem/]
+  ]) {
     const html = await preview(path);
     assert.doesNotMatch(html, /class="site-cta"/, path);
-    const end = html.match(/<section class="band site-end"[\s\S]*?<\/section>/)?.[0] || "";
-    assert.match(end, /<h2 id="site-end-title">See what’s wrong with your site\.<\/h2>/, path);
-    assert.match(end, /Check one page free with no account, or audit the whole site and fix what it finds\./, path);
+    const end = html.match(/<section class="band site-end[^"]*"[\s\S]*?<\/section>/)?.[0] || "";
+    assert.ok(end.includes(`<h2 id="site-end-title">${title}</h2>`), path);
+    assert.match(end, text, path);
+    assert.match(end, /href="[^"]*\/check">Check a page free/, path);
   }
 });
 
@@ -739,5 +749,8 @@ test("the featured blog card in the preview carries one summary, like every othe
   const featured = html.match(/<li class="post-row">[\s\S]*?<\/li>/)[0];
   assert.equal((featured.match(/<span>/g) || []).length, 1);
   assert.doesNotMatch(html, /post-excerpt|post-aside/);
-  assert.match(featured, /^<li class="post-row"><time datetime="[^"]+">[^<]+<\/time><a /);
+  assert.match(
+    featured,
+    /^<li class="post-row"><time datetime="[^"]+">[^<]+<\/time>(?:<div class="post-cover"[^>]*>[\s\S]*?<\/div>)?<a /
+  );
 });
