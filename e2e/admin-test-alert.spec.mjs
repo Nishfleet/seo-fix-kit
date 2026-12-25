@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.mjs";
+
+/** @description The test alert answers 503 when nothing carried it, which the browser logs as a failed load. */
+test.use({ allowFailedRequests: true });
 
 test("an admin sends a test alert and sees why it reached no one when nothing is set up", async ({ page }) => {
   await page.goto("/beta/admin");

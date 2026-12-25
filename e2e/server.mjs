@@ -9,6 +9,7 @@ import worker from "../worker/index.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { createSeedRoutes, dispatchSeedRoute } from "./seed-routes.mjs";
+import { E2E_DB_HEADER, createTestDatabases } from "./test-databases.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v1/workers/default/assets");
@@ -65,9 +66,15 @@ const DODO_API = "https://test.dodopayments.com";
 const DODO_WEBHOOK_SECRET = `whsec_${randomBytes(24).toString("base64")}`;
 let dodoSessions = 0;
 const realFetch = globalThis.fetch;
-const wordpress = fakeWordPress();
-const wordpressSites = new Map();
+/** @type {AsyncLocalStorage<ReturnType<typeof createTestState>>} the state of the test whose request is running */
+const testState = new AsyncLocalStorage();
+function currentTest() {
+  const state = testState.getStore();
+  if (!state) throw new Error("an outgoing call ran outside any test's request");
+  return state;
+}
 function ownWordPress(url) {
+  const { wordpressSites } = currentTest();
   const origin = new URL(url).origin;
   if (!wordpressSites.has(origin)) wordpressSites.set(origin, fakeWordPress(origin));
   return wordpressSites.get(origin);
@@ -76,7 +83,7 @@ globalThis.fetch = async (input, options = {}) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://cloudflare-dns.com/"))
     return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
-  if (url.startsWith("https://acme-widgets.example/")) return wordpress.handle(url, options);
+  if (url.startsWith("https://acme-widgets.example/")) return currentTest().wordpress.handle(url, options);
   if (/^https:\/\/[a-z0-9-]+\.wp\.example\//.test(url)) return ownWordPress(url).handle(url, options);
   if (/^https:\/\/rival-(one|two)\.example\/$/.test(url)) return rivalPage(url);
   if (url === `${DODO_API}/checkouts/preview`) {
@@ -199,7 +206,6 @@ function fakeGoogle(url, options) {
   return null;
 }
 
-const githubPulls = [];
 const githubTrees = new Map();
 const workerCall = new AsyncLocalStorage();
 let workerCalls = 0;
@@ -245,6 +251,7 @@ function fakeGitHub(url, options) {
   }
   if (route === "POST api.github.com/repos/acme/widgets-site/git/trees") githubTrees.set(workerCall.getStore(), body);
   if (route === "POST api.github.com/repos/acme/widgets-site/pulls") {
+    const { githubPulls } = currentTest();
     githubPulls.push({ ...body, tree: githubTrees.get(workerCall.getStore())?.tree || [] });
     return Response.json({
       number: githubPulls.length,
@@ -273,7 +280,6 @@ function signedDodoWebhook(payload, webhookId) {
   });
 }
 
-const sentEmails = [];
 /** Every database call made for a /beta page request with the x-e2e-slow-db header waits SLOW_DB_MS, so a test can make the
  * account summary slow while the page shell itself stays fast. */
 const SLOW_DB_MS = 4000;
@@ -295,7 +301,7 @@ function slowDatabase(database, ms) {
   return wrap(database);
 }
 
-const env = {
+const sharedEnv = {
   ADMIN_EXPORT_TOKEN: "e2e-admin-token",
   DODO_SEOFIXKIT_API_KEY: "dodo-e2e-key",
   DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix_pack",
@@ -305,7 +311,6 @@ const env = {
   GOOGLE_OAUTH_CLIENT_ID: "e2e-client.apps.googleusercontent.com",
   GOOGLE_OAUTH_CLIENT_SECRET: "e2e-client-secret",
   GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
-  WAITLIST_DB: createTestD1(),
   GITHUB_APP_SLUG: "seo-fix-kit-e2e",
   GITHUB_APP_CLIENT_ID: "Iv23e2e",
   GITHUB_APP_CLIENT_SECRET: "e2e-secret",
@@ -318,21 +323,44 @@ const env = {
   SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <support@seofixkit.com>",
   SEOFIXKIT_TEASER_REPORTS: process.env.SEOFIXKIT_TEASER_REPORTS || "",
   AI_VISIBILITY_OPENAI_API_KEY: "e2e-fake",
-  AI_VISIBILITY_PERPLEXITY_API_KEY: "e2e-fake",
-  EMAIL: {
-    async send(message) {
-      sentEmails.push({ ...message, sentAt: Date.now() });
-      return { messageId: `e2e-${sentEmails.length}` };
-    }
-  }
+  AI_VISIBILITY_PERPLEXITY_API_KEY: "e2e-fake"
 };
 
-const seedRoutes = createSeedRoutes({
-  env,
-  sentEmails,
-  githubPulls,
-  deliverWebhook: (payload, webhookId) =>
-    worker.fetch(signedDodoWebhook(payload, webhookId), env, { waitUntil() {}, passThroughOnException() {} })
+const REQUIRE_TEST_HEADER = process.env.E2E_DB_PER_TEST === "required";
+
+/** @description Everything one test can write: its own database, the emails and pull requests it caused, and its
+ * own fake WordPress sites. e2e/test-databases.mjs hands each test its own. The state named "" serves requests that
+ * carry no test's header; when every test must send one, its database is empty and refuses writes.
+ * @param {string} name */
+function createTestState(name) {
+  const sentEmails = [];
+  const githubPulls = [];
+  const database = createTestD1();
+  if (!name && REQUIRE_TEST_HEADER) database.sqlite.exec("PRAGMA query_only = ON");
+  const env = {
+    ...sharedEnv,
+    WAITLIST_DB: database,
+    EMAIL: {
+      async send(message) {
+        sentEmails.push({ ...message, sentAt: Date.now() });
+        return { messageId: `e2e-${sentEmails.length}` };
+      }
+    }
+  };
+  const state = { env, sentEmails, githubPulls, wordpress: fakeWordPress(), wordpressSites: new Map(), seedRoutes: [] };
+  state.seedRoutes = createSeedRoutes({
+    env,
+    sentEmails,
+    githubPulls,
+    deliverWebhook: (payload, webhookId) =>
+      worker.fetch(signedDodoWebhook(payload, webhookId), env, { waitUntil() {}, passThroughOnException() {} })
+  });
+  return state;
+}
+
+const databases = createTestDatabases({
+  create: createTestState,
+  required: REQUIRE_TEST_HEADER
 });
 
 function clientIp(request) {
@@ -354,9 +382,18 @@ const server = http.createServer(async (request, response) => {
       request.url,
       request.headers.host === `localhost:${PORT}` ? `http://localhost:${PORT}` : ORIGIN
     );
+    const resolved = databases.resolve(request.headers[E2E_DB_HEADER], request.method);
+    if (!resolved.ok) {
+      response.writeHead(resolved.status, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: resolved.error }));
+      return;
+    }
+    const { env, seedRoutes } = resolved.state;
     if (url.pathname.startsWith("/__e2e/")) {
       const body = request.method === "POST" ? await readBody(request) : undefined;
-      const result = await dispatchSeedRoute(seedRoutes, new Request(url, { method: request.method, body }));
+      const result = await testState.run(resolved.state, () =>
+        dispatchSeedRoute(seedRoutes, new Request(url, { method: request.method, body }))
+      );
       response.writeHead(result.status, { "content-type": result.headers.get("content-type") || "application/json" });
       response.end(await result.text());
       return;
@@ -376,8 +413,10 @@ const server = http.createServer(async (request, response) => {
     const pageRequest = url.pathname === "/beta" || url.pathname.startsWith("/beta/");
     const dbDelay = pageRequest && request.headers["x-e2e-slow-db"] === "true" ? SLOW_DB_MS : 0;
     if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };
-    const result = await workerCall.run((workerCalls += 1), () =>
-      worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx)
+    const result = await testState.run(resolved.state, () =>
+      workerCall.run((workerCalls += 1), () =>
+        worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx)
+      )
     );
 
     const outHeaders = {};
