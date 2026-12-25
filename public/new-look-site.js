@@ -42,7 +42,13 @@
         }
       }
       empty.hidden = shown > 0;
+      if (chips) chips.hidden = !shown;
       live.textContent = !query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches";
+    });
+    empty.querySelector("[data-filter-clear]")?.addEventListener("click", () => {
+      input.value = "";
+      input.dispatchEvent(new Event("input"));
+      input.focus();
     });
     chips?.addEventListener("click", (event) => {
       const chip = event.target.closest("button");

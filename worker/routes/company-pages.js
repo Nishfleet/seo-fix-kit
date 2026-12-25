@@ -100,7 +100,8 @@ function securityQuestionnaireCsv() {
 function securityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
-    mainClass: newLook ? "nl-prose" : "",
+    mainClass: newLook ? "nl-prose nl-reading" : "",
+    closing: newLook ? "light" : "band",
     withContents: newLook,
     path: "/security",
     title: "Security and trust",
@@ -187,7 +188,8 @@ function securityHtml(origin, { newLook = false } = {}) {
 function accessibilityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
-    mainClass: newLook ? "nl-prose" : "",
+    mainClass: newLook ? "nl-prose nl-reading" : "",
+    closing: newLook ? "light" : "band",
     path: "/accessibility",
     title: "Accessibility statement",
     description:

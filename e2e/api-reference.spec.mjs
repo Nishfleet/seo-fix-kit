@@ -66,7 +66,7 @@ test.describe("without scripts", () => {
       const shut = await closed.evaluateAll((folds) => folds.map((fold) => fold.className));
       expect(shut.length).toBeGreaterThan(100);
       expect(shut.filter((name) => !/\bapi-(response|more)\b/.test(name))).toEqual([]);
-      const params = page.locator("#getAudit table.api-params");
+      const params = page.locator("#getAudit ul.api-param-list");
       if (phone) {
         await expect(params).toBeHidden();
         await page.locator("#getAudit details.api-more > summary").click();
@@ -93,10 +93,11 @@ for (const look of ["", "?look=new"]) {
     const open = await folds.evaluateAll((items) => items.filter((item) => item.open).length);
     expect(open).toBe(0);
     const params = page.locator("#getAudit details.api-fold").first();
-    await expect(params.locator("table")).toBeHidden();
-    await expect(params.locator("table")).toHaveCount(1);
+    const rows = params.locator("table, ul.api-param-list");
+    await expect(rows).toBeHidden();
+    await expect(rows).toHaveCount(1);
     await params.locator("> summary").click();
-    await expect(params.locator("table")).toBeVisible();
+    await expect(rows).toBeVisible();
     await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
     const newLook = await servedNewLook(page);
     const response = newLook
@@ -122,7 +123,7 @@ for (const look of ["", "?look=new"]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/docs/api${look}`);
       await expect(firstOp(page).getByRole("tablist", { includeHidden: true })).toBeAttached();
-      const params = page.locator("#getAudit table.api-params");
+      const params = page.locator("#getAudit :is(table.api-params, ul.api-param-list)");
       await expect(params).toBeVisible();
       await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
       if (!(await servedNewLook(page))) {

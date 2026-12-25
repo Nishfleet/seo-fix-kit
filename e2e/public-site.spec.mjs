@@ -990,11 +990,11 @@ test.describe("new public look", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/docs/api?look=new");
     const broken = await page
-      .locator(".api-params tbody th code")
+      .locator(".api-param-name")
       .evaluateAll((codes) => codes.filter((code) => code.getClientRects().length > 1).length);
     expect(broken).toBe(0);
     const ticks = await page
-      .locator("main .api-params td, main .api-op p")
+      .locator("main .api-param-text, main .api-op p")
       .evaluateAll((cells) => cells.filter((cell) => /`[^`]+`/.test(cell.textContent)).length);
     expect(ticks).toBe(0);
   });
@@ -1479,7 +1479,7 @@ test.describe("new public look", () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/docs/api?look=new");
     await page.locator("details.api-fold").evaluateAll((folds) => folds.forEach((fold) => (fold.open = true)));
-    const broken = await page.locator(".api-params tbody td:nth-child(2)").evaluateAll((cells) =>
+    const broken = await page.locator(".api-param-head > span").evaluateAll((cells) =>
       cells.flatMap((cell) => {
         const text = cell.firstChild;
         if (!text || text.nodeType !== 3) return [];
@@ -1582,11 +1582,11 @@ test.describe("new public look", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/docs/api?look=new");
     await page.locator("details.api-fold").evaluateAll((folds) => folds.forEach((fold) => (fold.open = true)));
-    const overlaps = await page.locator(".api-params tbody tr").evaluateAll(
+    const overlaps = await page.locator(".api-param-list > li").evaluateAll(
       (rows) =>
         rows.filter((row) => {
-          const name = (row.cells[0].querySelector("code") || row.cells[0]).getBoundingClientRect();
-          const type = row.cells[1].getBoundingClientRect();
+          const name = row.querySelector(".api-param-name").getBoundingClientRect();
+          const type = row.querySelector(".api-param-type").getBoundingClientRect();
           return !(name.right <= type.left + 1 || type.top >= name.bottom - 1);
         }).length
     );
