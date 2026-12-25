@@ -44,10 +44,14 @@
   --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0b6b4b;
 }
 
+:root {
+  --app-sidebar-w: 232px;
+}
+
 .app-shell {
   --sidebar-bg: transparent;
   font-feature-settings: "cv11", "ss01", "ss03";
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: var(--app-sidebar-w) minmax(0, 1fr);
 }
 
 :root[data-theme="light"] .app-shell {
@@ -312,7 +316,7 @@
 }
 
 .app-shell {
-  background: linear-gradient(90deg, var(--sidebar-bg) 232px, var(--bg) 232px);
+  background: linear-gradient(90deg, var(--sidebar-bg) var(--app-sidebar-w), var(--bg) var(--app-sidebar-w));
 }
 
 .app-shell .app-card {

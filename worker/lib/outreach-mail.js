@@ -481,7 +481,7 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = saf
   const domainProblem = await mailDomainProblem(to, fetcher);
   if (domainProblem) return { ok: false, status: 400, error: domainProblem, code: "UNDELIVERABLE" };
   const followUps = followUpPlan(input?.followUps, stamp);
-  if (!followUps.plan) return { ok: false, status: 400, error: followUps.error };
+  if (!followUps.ok) return { ok: false, status: 400, error: followUps.error };
   const connection = await loadMailConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") {
     return { ok: false, status: 409, error: "Connect Gmail or Outlook first.", code: "MAILBOX_NOT_CONNECTED" };

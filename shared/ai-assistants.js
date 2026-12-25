@@ -1,3 +1,4 @@
+/** @type {Array<[string, RegExp]>} */
 export const AI_ASSISTANT_SOURCES = [
   ["ChatGPT", /(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com)$/],
   ["Perplexity", /(^|\.)perplexity\.ai$/],
@@ -12,12 +13,14 @@ export const AI_ASSISTANT_SOURCES = [
 
 const NAMES = new Map(AI_ASSISTANT_SOURCES.map(([name]) => [name.toLowerCase(), name]));
 
+/** @param {unknown} [value] @returns {string} */
 export function aiAssistantOf(value = "") {
   const text = String(value || "")
     .trim()
     .toLowerCase();
   if (!text) return "";
-  if (NAMES.has(text)) return NAMES.get(text);
+  const named = NAMES.get(text);
+  if (named) return named;
   const host = text
     .replace(/^[a-z]+:\/\//, "")
     .replace(/[/:?#].*$/, "")
