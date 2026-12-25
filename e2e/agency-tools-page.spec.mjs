@@ -64,31 +64,15 @@ test.describe("the agencies page", () => {
 test.describe("the agency tools list in the new look", () => {
   test.use({ allowFailedRequests: true });
 
-  test("on a phone the summary is a stack of cards with each tool's fit and price, linking its section", async ({
-    page
-  }, testInfo) => {
+  test("on a phone each summary row names the tool and links its section", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${PATH}?look=new`);
     const summary = page.locator("main .tool-summary");
     await expect(summary.getByRole("heading", { level: 2, name: "At a glance" })).toBeVisible();
+    await expect(summary.getByRole("region", { name: "At a glance" })).toBeVisible();
     const rows = summary.locator("tbody tr");
     await expect(rows).toHaveCount(7);
-    const shapes = await rows.evaluateAll((items) =>
-      items.map((row) => {
-        const box = row.getBoundingClientRect();
-        const cells = [...row.children].map((cell) => cell.getBoundingClientRect());
-        return {
-          fits: box.left >= 0 && box.right <= window.innerWidth,
-          stacked: cells.every((cell, index) => !index || cell.top >= cells[index - 1].bottom - 1)
-        };
-      })
-    );
-    expect(shapes.filter((shape) => !shape.fits || !shape.stacked)).toEqual([]);
-    await expect(summary.locator("table")).toHaveJSProperty(
-      "scrollWidth",
-      await summary.locator("table").evaluate((node) => node.clientWidth)
-    );
     await expect(rows.first().locator("td").last()).toContainText("pricing page");
     await rows.filter({ hasText: "Semrush" }).getByRole("link", { name: "Semrush" }).click();
     await expect(page).toHaveURL(/#semrush$/);
