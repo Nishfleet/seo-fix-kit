@@ -1,17 +1,25 @@
 import { slug } from "./text.js";
 import { bareHost } from "./url.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {{ url?: string, origin?: string, score?: number, findings?: AuditFinding[], performance?: { performanceScore?: number | null } | null, summary?: { pagesScanned?: number, critical?: number, warnings?: number, notices?: number }, pages?: AuditPage[] }} BenchmarkReport */
+/** @typedef {ReturnType<typeof benchmarkSite>} BenchmarkSite */
+/** @typedef {ReturnType<typeof buildCompetitorBenchmark>} CompetitorBenchmark */
+
 const MAX_COMPETITOR_REPAIRS = 8;
 
+/** @param {BenchmarkReport} [targetReport]
+ * @param {(BenchmarkReport | null | undefined)[]} [competitorReports] */
 export function buildCompetitorBenchmark(targetReport = {}, competitorReports = []) {
   const competitors = competitorReports
     .filter((report) => report && report.url)
     .slice(0, 5)
-    .map((report) => benchmarkSite(report, targetReport));
+    .map((report) => benchmarkSite(/** @type {BenchmarkReport} */ (report), targetReport));
 
   if (!competitors.length) {
     return {
-      status: "skipped",
+      status: /** @type {const} */ ("skipped"),
       source: "homepage-proof-snapshot",
       summary: { competitorsCompared: 0 },
       target: benchmarkSite(targetReport),
@@ -33,7 +41,7 @@ export function buildCompetitorBenchmark(targetReport = {}, competitorReports = 
   const repairOpportunities = benchmarkRepairOpportunities(targetReport, competitors);
 
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     source: "homepage-proof-snapshot",
     note: "Each competitor's public homepage is checked with the same audit as yours. This is not backlink, keyword volume or rank-tracking data.",
     summary: {
@@ -53,6 +61,7 @@ export function buildCompetitorBenchmark(targetReport = {}, competitorReports = 
   };
 }
 
+/** @param {Partial<CompetitorBenchmark>} [benchmark] */
 export function competitorBenchmarkBriefLines(benchmark = {}) {
   if (benchmark.status !== "ready" || !benchmark.competitors?.length) return [];
   const lines = [
@@ -82,6 +91,7 @@ export function competitorBenchmarkBriefLines(benchmark = {}) {
   return lines;
 }
 
+/** @param {Partial<CompetitorBenchmark>} [benchmark] */
 export function competitorBenchmarkSummaryCopy(benchmark = {}) {
   if (benchmark.status !== "ready" || !benchmark.competitors?.length) {
     return "This report has no competitor comparison.";
@@ -94,11 +104,13 @@ export function competitorBenchmarkSummaryCopy(benchmark = {}) {
   return `Compared ${compared} competitor homepage${compared === 1 ? "" : "s"}. Your homepage scored the same as or higher than the best one.`;
 }
 
+/** @param {BenchmarkReport} [report]
+ * @param {BenchmarkReport} [targetReport] */
 function benchmarkSite(report = {}, targetReport = {}) {
   const findings = (report.findings || []).filter((finding) => finding?.severity !== "good");
   const issueAreas = unique(findings.map(findingArea).filter(Boolean));
   const performanceScore = Number.isFinite(report.performance?.performanceScore)
-    ? Number(report.performance.performanceScore)
+    ? Number(report.performance?.performanceScore)
     : null;
   const strengths = targetReport.url
     ? targetIssueAreas(targetReport)
@@ -131,6 +143,8 @@ function benchmarkSite(report = {}, targetReport = {}) {
   };
 }
 
+/** @param {BenchmarkReport} [targetReport]
+ * @param {BenchmarkSite[]} [competitors] */
 function benchmarkRepairOpportunities(targetReport = {}, competitors = []) {
   const targetFindings = (targetReport.findings || [])
     .filter((finding) => finding?.severity && finding.severity !== "good")
@@ -170,6 +184,7 @@ function benchmarkRepairOpportunities(targetReport = {}, competitors = []) {
     .map((item, index) => ({ ...item, priority: index + 1 }));
 }
 
+/** @param {BenchmarkReport} [report] */
 const targetIssueAreas = (report = {}) =>
   unique(
     (report.findings || [])
@@ -178,6 +193,7 @@ const targetIssueAreas = (report = {}) =>
       .filter(Boolean)
   );
 
+/** @param {AuditFinding} [finding] */
 function findingArea(finding = {}) {
   const text = `${finding.title || ""} ${finding.why || ""} ${finding.fix || ""}`.toLowerCase();
   if (
@@ -226,6 +242,7 @@ function findingArea(finding = {}) {
 }
 
 function areaLabel(area = "") {
+  /** @type {Record<string, string>} */
   const labels = {
     "content-depth": "Content depth",
     "crawl-discovery": "Crawl discovery",
@@ -259,6 +276,8 @@ function severityRank(severity = "") {
   return 3;
 }
 
+/** @template T
+ * @param {T[]} [values] */
 const unique = (values = []) => [...new Set(values.filter(Boolean))];
 
 const titleCase = (value = "") =>

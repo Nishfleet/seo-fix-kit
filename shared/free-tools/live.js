@@ -110,6 +110,8 @@ export function redirectCheck(_values, _measure, data) {
 const joinedNoindexNote = (value) =>
   `X-Robots-Tag is "${value}". If noindex is its own header line, every crawler drops this URL. Check with curl -I.`;
 
+const HEADER_TILE_SHORT = 16;
+
 export function headerCheck(_values, _measure, data) {
   if (!data) return waiting("read its response headers");
   if (data.error || data.botWall) return failed(data);
@@ -132,10 +134,10 @@ export function headerCheck(_values, _measure, data) {
       kind: "stats",
       rows: [
         { label: "Status", value: String(data.status), ...(failing ? { tone: "bad" } : {}) },
-        ...LIVE_HEADERS.filter((name) => header(data, name)).map((name) => ({
-          label: name,
-          value: header(data, name).slice(0, 240)
-        }))
+        ...LIVE_HEADERS.filter((name) => header(data, name))
+          .map((name) => ({ label: name, value: header(data, name).slice(0, 240) }))
+          .map((row) => (row.value.length > HEADER_TILE_SHORT ? { ...row, wide: true } : row))
+          .sort((a, b) => Number(Boolean(a.wide)) - Number(Boolean(b.wide)))
       ]
     }
   });

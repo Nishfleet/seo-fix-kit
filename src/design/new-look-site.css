@@ -1763,7 +1763,9 @@
   font-weight: var(--weight-semibold);
 }
 
-:root[data-look="new"] body[data-site-header] main .help-count:has(~ .filter-empty:not([hidden])) {
+/* The empty panel sits before the count, so a sibling rule hides the count. A :has() that reads [hidden] would make
+   every hidden toggle on the page restyle the whole document (about 150 ms per keystroke on /docs/api at 4x CPU). */
+:root[data-look="new"] body[data-site-header] main .filter-empty:not([hidden]) + .help-count {
   clip-path: inset(50%);
   height: 1px;
   margin: 0;
@@ -2850,6 +2852,35 @@
   font-weight: var(--weight-regular, 400);
 }
 
+/* Each change starts with a short tag (New, Changed or Fixed), and the changes in a day sit apart. */
+:root[data-look="new"] body[data-site-header] main .changelog-week .check-list > li + li {
+  margin-top: 10px;
+}
+
+:root[data-look="new"] body[data-site-header] main .change-tag {
+  background: var(--accent-soft);
+  border-radius: 999px;
+  color: var(--accent-hover);
+  display: inline-block;
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  line-height: 20px;
+  margin-right: 6px;
+  min-width: 64px;
+  padding: 0 8px;
+  text-align: center;
+}
+
+:root[data-look="new"] body[data-site-header] main .change-tag[data-change="changed"] {
+  background: var(--surface-well);
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body[data-site-header] main .change-tag[data-change="fixed"] {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
 :root[data-look="new"] body[data-site-header] main .check-area > summary {
   align-items: center;
   cursor: pointer;
@@ -3017,7 +3048,7 @@
 }
 
 /* Sign-up: one filled "Start free" button at the end of the wide header, beside the outlined Check a page. Phones
-   keep the header to Check a page and the Menu; the open menu ends on Start free (filled) above Check a page
+   keep the header to Check a page and the Menu; the open menu starts on Start free (filled) and ends on Check a page
    (outlined), so each screen still has one accent button. Between 961px and 1199px the header's gaps and the nav's
    padding shrink, so the extra button leaves the nav its room. */
 :root[data-look="new"] .site-header .header-signup {
@@ -3056,6 +3087,7 @@
     display: none;
   }
 
+  /* Start free opens the menu, before the links; Check a page (outlined) still closes it. */
   :root[data-look="new"] .site-header .site-nav a.nav-signup {
     background: var(--accent-button);
     border: 0;
@@ -3064,15 +3096,14 @@
     display: flex;
     font-weight: var(--weight-semibold);
     justify-content: center;
-    margin-top: 20px;
+    margin: 8px 0 12px;
     padding: 14px 0;
   }
 
-  :root[data-look="new"] .site-header .site-nav a.nav-signup + .nav-cta {
+  :root[data-look="new"] .site-header .site-nav a.nav-signup ~ .nav-cta {
     background: var(--surface-card);
     border: 1px solid var(--border-card);
     color: var(--ink);
-    margin-top: 8px;
   }
 }
 
@@ -3549,19 +3580,52 @@
   }
 }
 
-/* Live tool tiles: three to a row from 641px, two below; a tile left alone takes the whole row. */
-:root[data-look="new"] body[data-site-header] main .tool-stats > :last-child:nth-child(odd) {
+/* Live tool tiles: three to a row from 641px, two below; a tile left alone takes the whole row. Long text values
+   (header values) come last on their own full row in the code face, and every value stops after a few lines, with the
+   whole value in its title. */
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  .tool-stats
+  > :nth-last-child(1 of :not(.stat-text)):nth-child(odd of :not(.stat-text)) {
   grid-column: 1 / -1;
 }
 
 @media (min-width: 641px) {
-  :root[data-look="new"] body[data-site-header] main .tool-stats > :last-child:nth-child(odd) {
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .tool-stats
+    > :nth-last-child(1 of :not(.stat-text)):nth-child(odd of :not(.stat-text)) {
     grid-column: auto;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-stats > :last-child:nth-child(3n + 1) {
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .tool-stats
+    > :nth-last-child(1 of :not(.stat-text)):nth-child(3n + 1 of :not(.stat-text)) {
     grid-column: 1 / -1;
   }
+}
+
+:root[data-look="new"] body[data-site-header] main .tool-stats > div.stat-text {
+  grid-column: 1 / -1;
+}
+
+:root[data-look="new"] body[data-site-header] main .tool-stats dd {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+:root[data-look="new"] body[data-site-header] main .tool-stats > div.stat-text dd {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  -webkit-line-clamp: 4;
 }
 
 /* A failing status on a live tool reads as a problem, like the Fix note above it. */
@@ -4776,7 +4840,22 @@
     column-gap: 40px;
     grid-template-columns: 200px minmax(0, 1fr);
   }
+}
 
+/* From 1280px the endpoint list is wide enough for most names to sit on one line. */
+@media (min-width: 1280px) {
+  :root[data-look="new"] body[data-site-header] main .side-layout:has(> .side-api) {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1440px) {
+  :root[data-look="new"] body[data-site-header] main .side-layout:has(> .side-api) {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
   :root[data-look="new"] body[data-site-header] main .api-op {
     align-items: start;
     column-gap: 32px;
@@ -5000,6 +5079,22 @@
   gap: 6px;
   padding: 6px 14px;
   text-decoration: none;
+}
+
+/* Section links and filter chips stretch to fill each row they wrap onto, so no row ends on one short chip. */
+:root[data-look="new"] body[data-site-header] main .help-sections ul > li {
+  flex-grow: 1;
+  max-width: none;
+}
+
+:root[data-look="new"] body[data-site-header] main .help-sections a {
+  box-sizing: border-box;
+  justify-content: center;
+  width: 100%;
+}
+
+:root[data-look="new"] body[data-site-header] main .group-chips button {
+  flex-grow: 1;
 }
 
 :root[data-look="new"] body[data-site-header] main .help-sections .side-count {
@@ -7017,4 +7112,9 @@
 
 :root[data-look="new"] body[data-site-header] main [data-band] .check-list:not(.post-grid) {
   max-width: none;
+}
+
+/* 404, 500 and maintenance: the drawn result card keeps to the 13px text floor. */
+:root[data-look="new"] .lost :is(.result-bar, .chip) {
+  font-size: 13px;
 }

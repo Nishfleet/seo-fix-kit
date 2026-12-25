@@ -89,6 +89,17 @@ export const comparisonHtml = (origin, slug, { newLook = false } = {}, prices = 
 
 const WEEK_TOP_ITEMS = 3;
 
+export const changeKind = (item) =>
+  /\b(no longer|bug)\b/i.test(item) ? "Fixed" : /\b(now|clearer|faster)\b/i.test(item) ? "Changed" : "New";
+
+const taggedItems = (items) =>
+  items
+    .map((item) => {
+      const kind = changeKind(item);
+      return `<li><span class="change-tag" data-change="${kind.toLowerCase()}">${kind}</span> ${escapeHtml(item)}</li>`;
+    })
+    .join("");
+
 const changelogFold = (week) => {
   const [first, ...rest] = week.entries;
   const more = [{ ...first, items: first.items.slice(WEEK_TOP_ITEMS), anchored: false }, ...rest].filter(
@@ -96,21 +107,21 @@ const changelogFold = (week) => {
   );
   const count = more.reduce((sum, entry) => sum + entry.items.length, 0);
   return `
-        <ul class="week-top" id="${first.date}">${listItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
+        <ul class="week-top" id="${first.date}">${taggedItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
           count
             ? `
-        <details class="fold"><summary>${count} more change${count === 1 ? "" : "s"} this week</summary>${changelogDays({ entries: more })}
+        <details class="fold"><summary>${count} more change${count === 1 ? "" : "s"} this week</summary>${changelogDays({ entries: more }, taggedItems)}
         </details>`
             : ""
         }`;
 };
 
-const changelogDays = (week) =>
+const changelogDays = (week, items = listItems) =>
   week.entries
     .map(
       (entry) => `
         <h3${entry.anchored === false ? "" : ` id="${entry.date}"`}><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
-        <ul class="check-list">${listItems(entry.items)}</ul>`
+        <ul class="check-list">${items(entry.items)}</ul>`
     )
     .join("");
 

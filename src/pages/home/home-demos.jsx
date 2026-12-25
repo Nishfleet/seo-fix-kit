@@ -292,6 +292,12 @@ export function CrawlDemo() {
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const [allRows, setAllRows] = useState(false);
+  const fixCode = useRef(null);
+
+  const edge = () => {
+    const pre = fixCode.current;
+    if (pre) pre.toggleAttribute("data-more", pre.scrollWidth - pre.scrollLeft - pre.clientWidth > 4);
+  };
 
   const paint = (amount) => {
     progress.current = amount;
@@ -312,7 +318,12 @@ export function CrawlDemo() {
     const node = root.current;
     colours.current = readColours(node);
     paint(1);
-    const observer = new ResizeObserver(() => paint(progress.current));
+    if (fixCode.current) fixCode.current.tabIndex = 0;
+    edge();
+    const observer = new ResizeObserver(() => {
+      paint(progress.current);
+      edge();
+    });
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -384,8 +395,8 @@ export function CrawlDemo() {
         critical problem. One change to the product template fixed it, and the rerun found all 412 fixed. The score went
         from 71 to 76.
       </p>
-      <div className="crawl-demo-card" aria-hidden="true">
-        <div className="crawl-demo-head">
+      <div className="crawl-demo-card">
+        <div className="crawl-demo-head" aria-hidden="true">
           <div>
             <p className="crawl-demo-host">
               {hostParts(EXAMPLE_HOST).map((part, index) => (
@@ -402,7 +413,7 @@ export function CrawlDemo() {
             <strong ref={scoreRef}>{SCORE_AFTER}</strong>
           </p>
         </div>
-        <div className="crawl-demo-map">
+        <div className="crawl-demo-map" aria-hidden="true">
           {SECTIONS.map((section, index) => (
             <div className="crawl-demo-row" key={section.path}>
               <p>
@@ -418,7 +429,7 @@ export function CrawlDemo() {
             </div>
           ))}
         </div>
-        <ul className="crawl-demo-legend">
+        <ul className="crawl-demo-legend" aria-hidden="true">
           {LEGEND.map((item) => (
             <li key={item.key}>
               <i className={`crawl-key crawl-key-${item.key}`} />
@@ -434,11 +445,11 @@ export function CrawlDemo() {
           ))}
         </ul>
         <div className="crawl-demo-fix">
-          <p className="crawl-demo-fix-title">
+          <p className="crawl-demo-fix-title" aria-hidden="true">
             Add the price to the product schema
             <span className="crawl-demo-badge">{shown === "open" ? "Fix ready" : "Shipped"}</span>
           </p>
-          <pre>
+          <pre aria-label="Fix code" onScroll={edge} ref={fixCode} role="region">
             <code>
               <span className="crawl-demo-file">sections/main-product.liquid</span>
               {"\n"}
@@ -452,7 +463,7 @@ export function CrawlDemo() {
             </code>
           </pre>
         </div>
-        <p className="crawl-demo-rerun">
+        <p className="crawl-demo-rerun" aria-hidden="true">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="m3.5 8.5 3 3 6-7" />
           </svg>

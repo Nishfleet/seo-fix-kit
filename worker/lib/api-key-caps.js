@@ -1,12 +1,14 @@
 export const API_KEY_MONTHLY_LIMIT_MAX = 10_000_000;
 
 export const apiKeyMonth = (now = new Date()) => now.toISOString().slice(0, 7);
+/** @param {string} tokenId @param {string} [month] */
 export const apiKeyUsageBucket = (tokenId, month = apiKeyMonth()) => `api-key:${tokenId}:${month}`;
 
 export function apiKeyMonthResetAt(now = new Date()) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 }
 
+/** @param {unknown} value */
 export const apiKeyMonthlyLimit = (value) => {
   const limit = Math.floor(Number(value || 0));
   return limit > 0 ? limit : 0;
@@ -25,6 +27,7 @@ export const apiKeyPerMinute = (env) => {
   return value > 0 ? value : API_KEY_PER_MINUTE_DEFAULT;
 };
 
+/** @param {string} tokenId @param {Date} [now] */
 export const apiKeyMinuteBucket = (tokenId, now = new Date()) =>
   `api-key-minute:${tokenId}:${now.toISOString().slice(0, 16)}`;
 
@@ -40,7 +43,7 @@ export async function spendApiKeyMinute(env, row, now = new Date()) {
     .bind(apiKeyMinuteBucket(row.id, now), minute, now.toISOString(), limit)
     .first()
     .then(
-      (result) => ({ result }),
+      (/** @type {unknown} */ result) => ({ result }),
       () => null
     );
   if (!counted || counted.result) return { ok: true };
@@ -56,6 +59,7 @@ export async function spendApiKeyMinute(env, row, now = new Date()) {
 /** @description Statuses that mean the request was refused for its input before any work was done, so its unit is given back. */
 const REFUNDED_STATUSES = new Set([400, 404, 405, 413, 415, 422]);
 
+/** @param {unknown} status */
 export const unitRefundedFor = (status) => REFUNDED_STATUSES.has(Number(status));
 
 /** @param {any} env @param {{ tokenId?: string, month?: string }} spent */
@@ -67,6 +71,7 @@ export async function refundApiKeyUnit(env, spent) {
     .catch(() => {});
 }
 
+/** @param {any} env @param {{ id: string, monthly_limit?: unknown }} row @param {Date} [now] */
 export async function spendApiKeyUnit(env, row, now = new Date()) {
   const limit = apiKeyMonthlyLimit(row?.monthly_limit);
   const resetAt = apiKeyMonthResetAt(now);
@@ -93,6 +98,7 @@ export async function spendApiKeyUnit(env, row, now = new Date()) {
   return { ok: true, limit: limit || null, used, resetAt, tokenId: row.id, month };
 }
 
+/** @param {{ limit: number | null, used?: number | null, resetAt: Date }} usage @param {Date} [now] @returns {Record<string, string>} */
 export function rateLimitHeaders({ limit, used, resetAt }, now = new Date()) {
   if (!limit) return {};
   const reset = Math.max(0, Math.ceil((resetAt.getTime() - now.getTime()) / 1000));
@@ -103,6 +109,7 @@ export function rateLimitHeaders({ limit, used, resetAt }, now = new Date()) {
   };
 }
 
+/** @param {any} env @param {string[]} tokenIds @param {Date} [now] @returns {Promise<Record<string, number>>} */
 export async function apiKeyUsage(env, tokenIds, now = new Date()) {
   const ids = tokenIds.filter(Boolean);
   if (!ids.length) return {};
@@ -110,8 +117,13 @@ export async function apiKeyUsage(env, tokenIds, now = new Date()) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT bucket, count FROM audit_usage WHERE bucket IN (${ids.map(() => "?").join(", ")})`
   )
-    .bind(...ids.map((id) => apiKeyUsageBucket(id, month)))
+    .bind(...ids.map((/** @type {string} */ id) => apiKeyUsageBucket(id, month)))
     .all();
-  const used = Object.fromEntries((rows.results || []).map((row) => [String(row.bucket), Number(row.count || 0)]));
-  return Object.fromEntries(ids.map((id) => [id, used[apiKeyUsageBucket(id, month)] || 0]));
+  const used = Object.fromEntries(
+    (rows.results || []).map((/** @type {Record<string, unknown>} */ row) => [
+      String(row.bucket),
+      Number(row.count || 0)
+    ])
+  );
+  return Object.fromEntries(ids.map((/** @type {string} */ id) => [id, used[apiKeyUsageBucket(id, month)] || 0]));
 }

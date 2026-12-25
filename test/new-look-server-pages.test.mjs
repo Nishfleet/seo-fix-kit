@@ -260,16 +260,16 @@ test("the preview header carries the check-a-page link in the menu, on pages the
           <a class="btn btn-primary btn-sm header-cta" href="/check">Check a page</a></div></header>`;
   assert.ok(
     withServerLook(page, { origin: "https://example.test" }).includes(
-      `<a href="/docs">Help</a>\n        <a href="https://example.test/#get-started" class="nav-signup">Start free</a><a href="https://example.test/check" class="nav-cta">Check a page</a></nav>`
+      `<nav class="site-nav" id="site-nav" aria-label="Main"><a href="https://example.test/#get-started" class="nav-signup">Start free</a><a href="/docs">Help</a>\n        <a href="https://example.test/check" class="nav-cta">Check a page</a></nav>`
     )
   );
 });
 
-test("the preview header ends on a filled Start free button and the phone menu on Start free, both to the sign-up form", async () => {
+test("the preview header ends on a filled Start free button and the phone menu starts on Start free, both to the sign-up form", async () => {
   const html = await preview("/pricing");
   assert.match(
     html,
-    /<a href="https:\/\/seofixkit\.com\/#get-started" class="nav-signup">Start free<\/a><a href="https:\/\/seofixkit\.com\/check" class="nav-cta">/
+    /<nav class="site-nav" id="site-nav" aria-label="Main"><a href="https:\/\/seofixkit\.com\/#get-started" class="nav-signup">Start free<\/a>/
   );
   assert.match(
     html,

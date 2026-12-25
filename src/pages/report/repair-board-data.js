@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { mergeRepairQueueWithCollaboration } from "../../lib/repair-board.js";
 import { queryKeys } from "../../lib/queries.js";
 import { loadCmsFixes, loadReportCollaboration, loadRepairQueue, loadTeam } from "../../lib/requests.js";
+import { storageGet, storageSet } from "../../storage.js";
 
 /** @param {string} reportId */
 export async function fetchRepairBoard(reportId) {
@@ -55,4 +56,25 @@ export function refreshRepairWork(queryClient, reportId) {
       queryClient.invalidateQueries({ queryKey, exact: true })
     )
   );
+}
+
+const shapeKey = (/** @type {string} */ reportId, /** @type {string} */ listKey) =>
+  `sfk-repair-board-shape:${reportId}:${listKey}`;
+
+/** @param {string} reportId @param {string} listKey the board's filters
+ * @returns {{ rows: number, more: boolean } | null} how many rows the board last drew for these filters in this tab, and
+ *   whether a Show more followed them, so a reload can hold that space while the queue loads */
+export function rememberedBoardShape(reportId, listKey) {
+  try {
+    const shape = JSON.parse(storageGet(shapeKey(reportId, listKey)) || "null");
+    return Number.isInteger(shape?.rows) ? { rows: shape.rows, more: Boolean(shape.more) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {string} reportId @param {string} listKey @param {{ rows: number, more: boolean }} shape the rows the board
+ *   drew on its first page and whether more followed */
+export function rememberBoardShape(reportId, listKey, shape) {
+  storageSet(shapeKey(reportId, listKey), JSON.stringify(shape));
 }

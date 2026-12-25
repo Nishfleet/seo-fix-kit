@@ -1,3 +1,4 @@
+/** @param {Env | null | undefined} env @param {string} path @param {any} error @param {string} [method] */
 async function logServerError(env, path, error, method = "TASK") {
   const message = String(error?.message || error || "").slice(0, 300);
   console.error(`Background step failed: ${path}`, error);
@@ -10,7 +11,10 @@ async function logServerError(env, path, error, method = "TASK") {
   }
 }
 
+/** @param {Env | null | undefined} env @param {string} label @param {Array<[string, () => unknown]>} steps
+ * @returns {Promise<string[]>} the names of the steps that threw */
 async function runIsolatedSteps(env, label, steps) {
+  /** @type {string[]} */
   const failed = [];
   for (const [name, step] of steps) {
     try {

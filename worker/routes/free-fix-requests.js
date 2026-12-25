@@ -5,6 +5,9 @@ import { MIN_SUBMIT_MS, cleanMessageText, saveSupportMessage } from "./support.j
 
 const TOO_QUICK = "That was quick. Check the details, then press the button again.";
 
+export const EMAIL_DOMAIN_TOO_LONG =
+  "That email's domain is too long. Each part between the dots can have up to 63 characters, and the whole name up to 253.";
+
 const FIELDS = ["agencySite", "clientSite", "email", "note", "company", "started"];
 
 const site = (missing) =>
@@ -26,7 +29,9 @@ const site = (missing) =>
 const FreeFixBody = body({
   agencySite: site("Enter your agency's website."),
   clientSite: site("Enter the client site you want fixed."),
-  email: email("Enter a work email we can reply to."),
+  email: email("Enter a work email we can reply to.").refine((value) => !hostNameError(value.split("@").pop()), {
+    error: EMAIL_DOMAIN_TOO_LONG
+  }),
   note: z
     .unknown()
     .optional()
