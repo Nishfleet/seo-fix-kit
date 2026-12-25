@@ -34,8 +34,48 @@ function ReportSkeleton({ label }) {
   );
 }
 
-/** @param {{ label: string, title: string, actions?: number }} props */
-function ViewSkeleton({ label, title, actions = 0 }) {
+/** @description The Share view's body while it loads: the send form and its link list, then the "More ways to share"
+ * rows, at the heights the view draws them. Given a label it announces itself as loading; inside the page skeleton it
+ * stays silent.
+ * @param {{ label?: string }} props
+ */
+export function ShareViewShape({ label = "" }) {
+  return (
+    <div
+      aria-busy={label ? true : undefined}
+      aria-hidden={label ? undefined : true}
+      aria-label={label || undefined}
+      className="nl-skel-share"
+      role={label ? "status" : undefined}
+    >
+      <div className="nl-skel-share-send">
+        {bar("nl-skel-share-head")}
+        {bar("nl-skel-share-lede")}
+        <div className="nl-skel-share-field">
+          <div className="nl-skel-share-input">
+            {bar("nl-skel-share-label")}
+            {bar("nl-skel-share-box")}
+          </div>
+          {bar("nl-skel-share-button")}
+        </div>
+        {bar("nl-skel-share-options")}
+        <div className="nl-skel-share-list">{bar("nl-skel-share-line")}</div>
+      </div>
+      <div className="nl-skel-share-more">
+        {bar("nl-skel-share-head")}
+        <div className="nl-skel-share-rows">{bars(5, "nl-skel-share-row")}</div>
+      </div>
+    </div>
+  );
+}
+
+const VIEW_SHAPES = {
+  share: { actions: 2, Body: ShareViewShape }
+};
+
+/** @param {{ label: string, title: string, view?: string }} props */
+function ViewSkeleton({ label, title, view = "" }) {
+  const { actions = 0, Body = null } = VIEW_SHAPES[view] || {};
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-view" role="status">
       <div className="nl-skel-view-head">
@@ -45,7 +85,7 @@ function ViewSkeleton({ label, title, actions = 0 }) {
         </div>
         {actions > 0 && <div className="nl-skel-view-actions">{bars(actions, "nl-skel-view-action")}</div>}
       </div>
-      <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>
+      {Body ? <Body /> : <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>}
     </div>
   );
 }
@@ -153,7 +193,7 @@ export function AuditFormShape({ hidden = false }) {
   );
 }
 
-/** @typedef {{ shape: "report" } | { shape: "view", title: string, actions?: number } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[] }} PageShape */
+/** @typedef {{ shape: "report" } | { shape: "view", title: string, view?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[] }} PageShape */
 
 /** @param {{ message?: import("react").ReactNode, page?: boolean, shape?: PageShape }} props */
 export function LoadingAuditState({ message, page = false, shape }) {

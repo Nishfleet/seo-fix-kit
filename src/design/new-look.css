@@ -3035,6 +3035,128 @@
   }
 }
 
+/* The Share view loads as its own body: the send form, its link list and the "More ways to share" rows, each block at
+   the height and offset the view draws it (share-tab-new.css), so the view lands in place. */
+:root[data-look="new"] .nl-skel-share {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-share-send,
+:root[data-look="new"] .nl-skel-share-more {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-share-head {
+  height: 14px;
+  margin-block: 4.2px;
+  width: 200px;
+}
+
+:root[data-look="new"] .nl-skel-share-lede {
+  margin: 8.5px 0 4.5px;
+  width: min(340px, 80%);
+}
+
+:root[data-look="new"] .nl-skel-share-field {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 40rem) 97px;
+  margin-top: 16px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-share-label {
+  margin: 6px 0 14px;
+  width: 96px;
+}
+
+:root[data-look="new"] .nl-skel-share-input {
+  display: grid;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-share-box,
+:root[data-look="new"] .nl-skel-share-button {
+  border-radius: 6px;
+  height: 32px;
+}
+
+:root[data-look="new"] .nl-skel-share-button {
+  height: 40px;
+}
+
+:root[data-look="new"] .nl-skel-share-options {
+  margin: 15.5px 0 3.5px;
+  width: 68px;
+}
+
+:root[data-look="new"] .nl-skel-share-list {
+  align-items: center;
+  border-block: 1px solid var(--line-1);
+  box-sizing: border-box;
+  display: grid;
+  height: 47.4px;
+  margin-top: 16px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-share-line {
+  width: min(240px, 60%);
+}
+
+:root[data-look="new"] .nl-skel-share-rows {
+  border-top: 1px solid var(--line-1);
+  display: grid;
+  margin-top: 8px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-share-row {
+  background: none;
+  border-bottom: 1px solid var(--line-1);
+  border-radius: 0;
+  height: 64px;
+  position: relative;
+}
+
+:root[data-look="new"] .nl-skel-share-row::before {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  content: "";
+  height: 12px;
+  inset: 26px 40% auto 8px;
+  position: absolute;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-skel-share-box {
+    height: 40px;
+  }
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .nl-skel-share-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .nl-skel-share-button {
+    width: 97px;
+  }
+
+  :root[data-look="new"] .nl-skel-share-row {
+    height: 85px;
+  }
+
+  :root[data-look="new"] .nl-skel-share-row::before {
+    top: 36px;
+  }
+}
+
 /* Pages that load their code on first visit (Settings, AI visibility, Clients) load inside the same page frame as
    the page itself: the real title and tab row, so neither the title nor the top bar moves when the page arrives. */
 :root[data-look="new"] .nl-skel-page .nl-skel-lede {

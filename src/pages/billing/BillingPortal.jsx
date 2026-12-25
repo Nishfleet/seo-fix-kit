@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import HeardAbout from "../../components/HeardAbout.jsx";
 import { heardAboutQuery } from "../../lib/heard-about-query.js";
+import { billingExtrasQuery } from "../../lib/billing-extras-query.js";
+import BillingExtras from "./BillingExtras.jsx";
 import { lazy, Suspense, useRef, useState } from "react";
 import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
@@ -42,7 +44,6 @@ const SsoCard = lazy(() => import("../beta/SsoCard.jsx").then((module) => ({ def
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
 const PlanCard = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanCard })));
-const BillingExtras = lazy(() => import("./BillingExtras.jsx"));
 
 function ManageBillingButton({ compact = false }) {
   const open = useMutation({
@@ -486,8 +487,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
     }
   });
   const heardQuery = useQuery({ ...heardAboutQuery, enabled: tab === "billing" });
-  const heardPending = tab === "billing" && heardQuery.isPending;
-  const billing = heardPending ? null : billingQuery.data || null;
+  const extrasQuery = useQuery({ ...billingExtrasQuery, enabled: tab === "billing" });
+  const cardDataPending = tab === "billing" && (heardQuery.isPending || extrasQuery.isPending);
+  const billing = cardDataPending ? null : billingQuery.data || null;
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
@@ -628,7 +630,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
           <LoadError error={billingQuery.error} what="your billing details" onRetry={() => billingQuery.refetch()} />
         )}
         {tab === "billing" &&
-          (billingQuery.isPending || heardPending) &&
+          (billingQuery.isPending || cardDataPending) &&
           (newLook ? (
             [3, 2, 2].map((rows, index) => (
               <section
@@ -788,9 +790,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               </section>
             )}
 
-            <Suspense fallback={null}>
-              <BillingExtras checkoutReturn={new URLSearchParams(window.location.search).get("checkout") || ""} />
-            </Suspense>
+            <BillingExtras checkoutReturn={new URLSearchParams(window.location.search).get("checkout") || ""} />
 
             {billing.referral && <ReferralCard referral={billing.referral} />}
 
