@@ -1,4 +1,5 @@
 import { registrableDomain } from "../../shared/link-graph.js";
+import { serpPageTypes } from "../../shared/serp-page-types.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { TAG_RULES_MAX, cleanTagRule, tagRuleRows } from "../../shared/rank-tag-rules.js";
 import {
@@ -457,6 +458,7 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
     },
     switches: pageSwitches(history),
     positionCheck: positionChecks(tracking.keywords),
+    pageTypes: serpPageTypes(tracking.keywords || []),
     questions: page.questions || [],
     wrongPages: page.wrongPages || [],
     turbulence: { market: marketDays, site: siteTurbulence(history) }

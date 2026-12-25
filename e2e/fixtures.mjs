@@ -1,14 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { test as base, expect } from "@playwright/test";
+import { E2E_DB_COOKIE, E2E_DB_HEADER } from "./test-databases.mjs";
 
 export const test = base.extend({
   showTour: [false, { option: true }],
   allowFailedRequests: [false, { option: true }],
+  storageState: async ({ storageState }, use, testInfo) => {
+    if (storageState !== undefined) throw new Error("e2e/fixtures.mjs sets storageState: it holds the test's database");
+    await use({ cookies: testCookies(testInfo), origins: [] });
+  },
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use, testInfo) => {
-    await use({ ...extraHTTPHeaders, "x-e2e-client": clientId(testInfo) });
+    await use({ ...extraHTTPHeaders, ...testHeaders(testInfo) });
   },
   context: async ({ context }, use, testInfo) => {
-    await context.setExtraHTTPHeaders({ "x-e2e-client": clientId(testInfo) });
+    await context.setExtraHTTPHeaders(testHeaders(testInfo));
     await use(context);
   },
   request: async ({ request }, use) => {
@@ -39,6 +44,40 @@ export { expect };
  *   side by side get their own rate-limit bucket on the test server */
 function clientId(testInfo) {
   return `${testInfo.project.name}:${testInfo.testId}:${testInfo.repeatEachIndex}:${testInfo.retry}`;
+}
+
+/**
+ * @description The headers every request of one test carries. Playwright gives them to the page, to every
+ * browser.newContext() and request.newContext() the test opens, and to the request fixture. E2E_DB_HEADER makes the
+ * test server use a database of this test's own (e2e/test-databases.mjs), so a test sees only the rows it wrote.
+ * @param {import("@playwright/test").TestInfo} testInfo
+ */
+function testHeaders(testInfo) {
+  return { "x-e2e-client": clientId(testInfo), [E2E_DB_HEADER]: testDatabase(testInfo) };
+}
+
+/**
+ * @description The same name as a cookie, given to every context through storageState, for what the browser fetches
+ * without the test's headers: speculative prefetches and prerenders, beacons and the service worker.
+ * @param {import("@playwright/test").TestInfo} testInfo
+ */
+function testCookies(testInfo) {
+  const value = encodeURIComponent(testDatabase(testInfo));
+  return ["127.0.0.1", "localhost"].map((domain) => ({
+    name: E2E_DB_COOKIE,
+    value,
+    domain,
+    path: "/",
+    expires: -1,
+    httpOnly: true,
+    secure: false,
+    sameSite: /** @type {const} */ ("Lax")
+  }));
+}
+
+/** @param {import("@playwright/test").TestInfo} testInfo */
+function testDatabase(testInfo) {
+  return `${workerNonce}/${clientId(testInfo)}`;
 }
 
 /** @param {import("@playwright/test").APIRequestContext} request

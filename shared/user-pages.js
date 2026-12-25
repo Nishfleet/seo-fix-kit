@@ -3,6 +3,7 @@ export const NOINDEX_SNIPPET = '<meta name="robots" content="noindex, follow">';
 export const THIN_USER_PAGE_WORDS = 250;
 const ROW_LIMIT = 500;
 
+/** @type {Record<string, string>} */
 const KIND_LABELS = {
   search: "internal search results",
   share: "share pages",
@@ -28,6 +29,7 @@ const UGC_PATH =
   /(?:^|\/)(?:comment-page-\d+|comments?|reply|replies|guestbook|wishlists?|wish-list|registry|user-lists?|my-list)(?:\/|$)/i;
 const UGC_PARAMS = /^(?:replytocom|reply_to|comment_id|commentid)$/i;
 
+/** @param {string} value */
 function parse(value) {
   try {
     return new URL(value);
@@ -65,6 +67,8 @@ export function originalOf(value = "") {
   return "";
 }
 
+/** @param {URL} source
+ * @param {string} kind */
 function stripMarker(source, kind) {
   const url = new URL(source.href);
   const pattern = kind === "print" ? PRINT_PATH : SHARE_PATH;
@@ -87,8 +91,13 @@ function stripMarker(source, kind) {
   return url;
 }
 
+/** @param {import("./audit/types").AuditPage} page */
 const wordsOf = (page = {}) => Number(page.rendered?.wordCount ?? page.wordCount ?? page.static?.wordCount ?? NaN);
 
+/** @typedef {(page: import("./audit/types").AuditPage) => { indexable?: boolean }} IndexVerdict */
+
+/** @param {import("./audit/types").AuditPage[]} pages
+ * @param {IndexVerdict} verdictOf */
 export function indexableUserPages(pages = [], verdictOf = () => ({ indexable: true })) {
   const rows = [];
   const seen = new Set();
@@ -114,6 +123,8 @@ export function indexableUserPages(pages = [], verdictOf = () => ({ indexable: t
   return rows;
 }
 
+/** @param {import("./audit/types").AuditPage[]} pages
+ * @param {IndexVerdict} [verdictOf] */
 export function userPageFindings(pages = [], verdictOf) {
   const rows = indexableUserPages(pages, verdictOf);
   if (!rows.length) return [];
@@ -125,6 +136,7 @@ export function userPageFindings(pages = [], verdictOf) {
     .map((row) => row.url)
     .join(", ");
   const severe = counts.has("search") || counts.has("share") || rows.length >= 10;
+  /** @type {import("./audit/types").AuditFinding} */
   const finding = {
     type: "issue",
     severity: "warning",

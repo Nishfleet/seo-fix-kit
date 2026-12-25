@@ -203,11 +203,11 @@ test("the new look lists which tool to pick as one line per buyer, naming the sa
   assert.match(textOf((await render()).html), /Pick Ahrefs or Semrush if research data is the job/);
 });
 
-test("the new look's summary table scrolls in a named, focusable region and the jump row is watched for the section in view", async () => {
+test("the new look's summary table scrolls in a focusable region named apart from its section, and the jump row is watched for the section in view", async () => {
   const { html } = await render("sfk_look=new");
   assert.match(
     html,
-    /<p class="tool-table-cue" aria-hidden="true">Swipe for each price <span>→<\/span><\/p>\s*<div class="tool-table-scroll" role="region" aria-labelledby="at-a-glance-title" tabindex="0">\s*<table class="tool-table">/
+    /<p class="tool-table-cue" aria-hidden="true">Swipe for each price <span>→<\/span><\/p>\s*<div class="tool-table-scroll" role="region" aria-label="At a glance table, scrolls sideways" tabindex="0">\s*<table class="tool-table">/
   );
   assert.match(html, /new IntersectionObserver\(update/);
   assert.match(html, /setAttribute\("aria-current","true"\)/);

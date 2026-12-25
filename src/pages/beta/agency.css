@@ -401,7 +401,7 @@
   font-weight: 600;
 }
 
-.agency-attention p > :last-child {
+.agency-attention p > :is(a, button):last-child {
   color: var(--accent);
   font-size: var(--text-14);
   font-weight: 600;
@@ -420,6 +420,10 @@
 
 .agency-dot-new {
   background: var(--accent);
+}
+
+.agency-dot-failed {
+  background: var(--error);
 }
 
 .agency-tab-count {

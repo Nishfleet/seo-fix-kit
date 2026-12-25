@@ -16,8 +16,9 @@ import { buildBusyReport } from "./fixtures/busy-report.mjs";
  * @typedef {{ method: "GET" | "POST", path: string, kind: SeedKind, scope: SeedScope,
  *   globalTables?: Record<string, string>,
  *   handle: (call: { body: any, scope: string, url: URL }) => Promise<any> | any }} SeedRoute one /__e2e/* route of
- *   the test server; every test shares one server and database, so the scope keeps one test's rows and jobs away
- *   from another's, and globalTables names each table without an owner column the route may write, with why
+ *   the test server. Each test already has a database of its own (e2e/test-databases.mjs); the scope also keeps
+ *   one owner's rows and jobs away from another's within a test, and globalTables names each table without an owner
+ *   column the route may write, with why
  */
 
 /** @type {Record<Exclude<SeedScope, "global">, { from: "body" | "query", param: string }>} */

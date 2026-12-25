@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { BULK_LIMIT } from "../../../shared/bulk-limits.js";
+import { cleanDueOn, dueOnBounds } from "../../../shared/team-access.js";
 import { TRACKERS } from "../../../shared/trackers.js";
 import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
 
@@ -45,6 +46,9 @@ function statusesToRestore(before, status) {
 
 export default function BulkBar({ reportId, selected, issues, members, onDone, onClear }) {
   const [busy, setBusy] = useState("");
+  const [dueDraft, setDueDraft] = useState("");
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const dueRange = dueOnBounds();
   const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers, staleTime: 60_000 });
   const connected = /** @type {{ trackers?: { provider: string }[] }} */ (trackers.data)?.trackers || [];
   const ids = [...selected];
@@ -70,6 +74,17 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
       () => bulkInParts(reportId, ids, { action, ...extra }),
       (payload) => resultMessage(action, payload)
     );
+
+  /** @param {import("react").FormEvent<HTMLFormElement>} event */
+  function setDue(event) {
+    event.preventDefault();
+    const due = dueDraft ? cleanDueOn(dueDraft) : { ok: false, error: "Pick a due date first." };
+    if (!due.ok) {
+      onDone(due.error, "error");
+      return;
+    }
+    bulk("due", { dueOn: due.dueOn });
+  }
 
   function changeStatus(status) {
     const before = issues
@@ -101,8 +116,21 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
   }
 
   return (
-    <div aria-label={`${plural(ids.length, "problem")} selected`} className="bulk-bar" role="toolbar">
+    <div
+      aria-label={`${plural(ids.length, "problem")} selected`}
+      className="bulk-bar"
+      data-open={toolsOpen ? "" : undefined}
+      role="toolbar"
+    >
       <strong className="bulk-bar-count">{ids.length} selected</strong>
+      <button
+        aria-expanded={toolsOpen}
+        className="app-button-secondary bulk-bar-toggle"
+        onClick={() => setToolsOpen((open) => !open)}
+        type="button"
+      >
+        {toolsOpen ? "Hide actions" : "Actions"}
+      </button>
       <label className="bulk-bar-field">
         <span>Assign</span>
         <select
@@ -134,15 +162,23 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
           <option value="ignored">Ignored</option>
         </select>
       </label>
-      <label className="bulk-bar-field">
-        <span>Due</span>
-        <input
-          aria-label="Due date"
-          disabled={Boolean(busy)}
-          onChange={(event) => bulk("due", { dueOn: event.target.value })}
-          type="date"
-        />
-      </label>
+      <form className="bulk-bar-due" noValidate onSubmit={setDue}>
+        <label className="bulk-bar-field">
+          <span>Due</span>
+          <input
+            aria-label="Due date"
+            disabled={Boolean(busy)}
+            max={dueRange.max}
+            min={dueRange.min}
+            onChange={(event) => setDueDraft(event.target.value)}
+            type="date"
+            value={dueDraft}
+          />
+        </label>
+        <button className="app-button-secondary" disabled={Boolean(busy)} type="submit">
+          {busy === "due" ? "Setting…" : "Set due"}
+        </button>
+      </form>
       {connected.length > 0 && (
         <label className="bulk-bar-field">
           <span>Send to</span>

@@ -9,8 +9,10 @@ const EXTERNAL_UNREACHABLE_MIN = 5;
 
 const EXTERNAL_UNREACHABLE_SHARE = 0.8;
 
+/** @param {import("../types").AuditPage[]} pages */
 export function brokenAssetGroups(pages = [], startUrl = "") {
   const siteOrigin = safeOrigin(startUrl);
+  /** @type {Map<string, import("../types").BrokenAsset & { pages: number, sameSite: boolean }>} */
   const groups = new Map();
   for (const page of pages)
     for (const asset of page.brokenAssets || []) {
@@ -27,10 +29,14 @@ export function brokenAssetGroups(pages = [], startUrl = "") {
   );
 }
 
+/** @param {import("../types").AuditPage[]} pages
+ * @param {(check: import("../types").ResourceCheck) => boolean} [isBroken] */
 export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
   if (pages.length < 3) return [];
+  /** @type {Map<string, { check: import("../types").ResourceCheck, pages: number, regions: Map<string, number> }>} */
   const seen = new Map();
   for (const page of pages) {
+    /** @type {Map<string, import("../types").ResourceCheck>} */
     const onPage = new Map();
     for (const check of page.linkChecks || [])
       if (isBroken(check) && !onPage.has(check.url)) onPage.set(check.url, check);
@@ -43,6 +49,7 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
       seen.set(url, entry);
     }
   }
+  /** @type {Record<string, string>} */
   const names = { nav: "menu", header: "header", footer: "footer", sidebar: "sidebar" };
   return [...seen.values()]
     .filter((entry) => entry.pages >= 3 && entry.pages >= pages.length / 2)
@@ -53,14 +60,16 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
     .sort((a, b) => b.pages - a.pages || a.check.url.localeCompare(b.check.url));
 }
 
+/** @param {import("../types").ResourceCheck | null | undefined} check */
 export function isSlowResource(check) {
   return !check?.status && /timeout|timed out|aborted/i.test(String(check?.error || ""));
 }
 
 /** @description The link facts both the site-wide checks and each page's checks read: whether plain requests were refused, which external checks got no answer, and which internal links count as broken.
- * @param {any[]} pages */
+ * @param {import("../types").AuditPage[]} pages */
 export function siteLinkFacts(pages) {
   const plainRequestsBlocked = pages.some((page) => page.rawUnavailable);
+  /** @param {import("../types").ResourceCheck} check */
   const refusedByBotWall = (check) => plainRequestsBlocked && (!check.status || [401, 403].includes(check.status));
   const externalChecks = pages.flatMap((page) => (page.linkChecks || []).filter((check) => check.kind === "external"));
   const externalNoAnswer = externalChecks.filter((check) => !check.status).length;
@@ -70,11 +79,14 @@ export function siteLinkFacts(pages) {
   const crawledOk = new Set(
     pages
       .filter((page) => Number(page.status) >= 200 && Number(page.status) < 300)
-      .flatMap((page) => [page.url, page.finalUrl, page.rendered?.finalUrl].filter(Boolean).map(crawlKey))
+      .flatMap((page) =>
+        /** @type {string[]} */ ([page.url, page.finalUrl, page.rendered?.finalUrl].filter(Boolean)).map(crawlKey)
+      )
   );
   const challenged = pages.flatMap((page) =>
     (page.linkChecks || []).filter((check) => check.kind === "internal" && isChallenged(check))
   );
+  /** @param {import("../types").ResourceCheck} check */
   const isBrokenInternal = (check) =>
     check.kind === "internal" &&
     isBrokenResource(check) &&
@@ -96,9 +108,9 @@ export function siteLinkFacts(pages) {
 }
 
 /** @description The site-wide link findings that come before any page finding: slow internal links, bot challenges, a broken link repeated across the site and broken shared assets. Returns the URLs of the site-wide broken links, so each page leaves them out.
- * @param {{ pages: any[], startUrl: string }} context
+ * @param {{ pages: import("../types").AuditPage[], startUrl: string }} context
  * @param {ReturnType<typeof siteLinkFacts>} facts
- * @param {(finding: any) => void} add */
+ * @param {(finding: import("../types").AuditFinding) => void} add */
 export function siteLinkFindings(
   { pages, startUrl },
   { plainRequestsBlocked, crawledOk, challenged, isBrokenInternal },

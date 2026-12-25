@@ -106,7 +106,7 @@ const summaryTable = (origin, entries, prices) => `
       <section class="tool-summary" id="at-a-glance" aria-labelledby="at-a-glance-title">
         <h2 id="at-a-glance-title">At a glance</h2>
         <p class="tool-table-cue" aria-hidden="true">Swipe for each price <span>→</span></p>
-        <div class="tool-table-scroll" role="region" aria-labelledby="at-a-glance-title" tabindex="0">
+        <div class="tool-table-scroll" role="region" aria-label="At a glance table, scrolls sideways" tabindex="0">
         <table class="tool-table">
           <thead><tr><th scope="col">Tool</th><th scope="col">Best for</th><th scope="col">Starting price</th></tr></thead>
           <tbody>${entries

@@ -122,8 +122,8 @@ ${history.weeks.map((row) => `              <tr><th scope="row">${historyDay(row
             </tbody>
           </table>`;
   return `
-      <section class="receipt own-history" aria-label="Our own site, audited every day">
-        <h2>Our own site, audited every day</h2>
+      <section class="receipt own-history" ${newLook ? `aria-labelledby="own-history-title"` : `aria-label="Our own site, audited every day"`}>
+        <h2${newLook ? ` id="own-history-title"` : ""}>Our own site, audited every day</h2>
         <p>Every day SEO Fix Kit runs its own automated audit of <code>https://${host}/</code>, the same audit customers run, from our own account. These are the scores it recorded over the last ${history.windowDays} days, one per day (the last audit of each day). They are audit scores only: no traffic or ranking claim is made. Read <a href="${origin}/methodology">how the audit works</a>.</p>
         <dl>
           <dt>First recorded</dt><dd>${historyFactHtml(history.first)}</dd>

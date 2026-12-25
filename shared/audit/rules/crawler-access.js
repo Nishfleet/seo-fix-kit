@@ -11,8 +11,8 @@ import { ROBOTS_MAX_BYTES } from "../limits.js";
 import { landedAddress, sitemapLooksHtml } from "../page-helpers.js";
 
 /** @description The site-level findings about crawler access: robots.txt status and size, AI training and Google product crawler blocks, regional and search crawler blocks, the sitemap and the soft 404 probe. They come after every page finding, in this order.
- * @param {{ pages: any[], startUrl: string, robots: any, sitemap: any, notFoundProbe: any, notFoundProbeUrl: string }} context
- * @param {(finding: any) => void} add */
+ * @param {{ pages: import("../types").AuditPage[], startUrl: string, robots: import("../types").FetchedText & { htmlBytes?: number | null }, sitemap: import("../types").FetchedText & { probed?: string[] }, notFoundProbe: (import("../types").FetchedText & { url?: string }) | null | undefined, notFoundProbeUrl: string }} context
+ * @param {(finding: import("../types").AuditFinding) => void} add */
 export function crawlerAccessFindings({ pages, startUrl, robots, sitemap, notFoundProbe, notFoundProbeUrl }, add) {
   const sitemapIsHtml = sitemapLooksHtml(sitemap);
   const sitemapOk = sitemap.ok && !sitemapIsHtml;
@@ -91,7 +91,7 @@ export function crawlerAccessFindings({ pages, startUrl, robots, sitemap, notFou
       severity: productBlocks.some((bot) => bot.agent !== "Google-CloudVertexBot") ? "warning" : "notice",
       title: "Robots.txt blocks one of Google's product crawlers",
       why: "Googlebot-Image fills Google Images, Storebot-Google checks product pages for Shopping, and Google-CloudVertexBot indexes sites for Vertex AI Search. Each obeys its own robots.txt group, so a block there hides you from that product even though Googlebot is allowed.",
-      evidence: `For ${access.path}, robots.txt blocks ${productBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
+      evidence: `For ${access?.path}, robots.txt blocks ${productBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
       fix: "Remove the Disallow lines from those User-agent groups unless you mean to opt out of that Google product.",
       source: "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
     });
@@ -105,7 +105,7 @@ export function crawlerAccessFindings({ pages, startUrl, robots, sitemap, notFou
       severity: "warning",
       title: "Robots.txt blocks a search engine your visitors use",
       why: "Apple's Applebot feeds Spotlight, Siri and Safari suggestions on every iPhone and Mac, Yahoo's Slurp crawls for Yahoo Search, and Yandex, Baidu, Naver and Seznam lead search in their markets. Each obeys its own robots.txt group, so a block there hides you from that engine even though Googlebot and Bingbot are allowed.",
-      evidence: `For ${access.path}, robots.txt blocks ${regionalBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
+      evidence: `For ${access?.path}, robots.txt blocks ${regionalBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
       fix: "Remove the Disallow lines from those User-agent groups. To keep Apple from training AI on your pages while staying in Spotlight and Siri, block Applebot-Extended instead of Applebot.",
       source: "https://support.apple.com/en-us/119829"
     });
@@ -145,7 +145,7 @@ export function crawlerAccessFindings({ pages, startUrl, robots, sitemap, notFou
       }${
         (sitemap.probed || []).length > 1
           ? ` Also tried ${sitemap.probed
-              .slice(1)
+              ?.slice(1)
               .map((url) => new URL(url).pathname)
               .join(", ")}: none is a sitemap.`
           : ""

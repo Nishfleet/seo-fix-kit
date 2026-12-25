@@ -66,6 +66,7 @@ test("Select all on the Repair board offers every matching fix beyond the drawn 
   const bar = page.getByRole("toolbar", { name: "100 problems selected" });
   await expect(bar).toBeVisible();
 
+  if (testInfo.project.name === "mobile") await bar.getByRole("button", { name: "Actions" }).click();
   await bar.getByLabel("Status").selectOption("in_progress");
   await expect(page.getByText("Updated 100 problems.")).toBeVisible();
   await expect(bar).toBeHidden();

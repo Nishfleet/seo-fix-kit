@@ -5,11 +5,11 @@
 :root[data-look="new"] body:has(.site-header) {
   --ink: #1a2b42;
   --ink-2: #45566d;
-  --ink-3: #627189;
+  --ink-3: #5b6a82;
   /* Older templates colour secondary text with --ink-soft and labels with --ink-muted; they take the slate greys of
      --ink-2 and --ink-3, so every template's secondary text reads in one grey and its labels in one lighter grey. */
   --ink-soft: #45566d;
-  --ink-muted: #627189;
+  --ink-muted: #5b6a82;
   --line: #dbe2eb;
   --line-strong: #dbe2eb;
   --border-card: #dbe2eb;
@@ -210,12 +210,25 @@
   }
 }
 
+/* The free tools' Example and Clear rest as secondary buttons, not grey text. */
+:root[data-look="new"] body:has(.site-header) main .tool-panel-head .btn-ghost {
+  background: var(--surface-card);
+  border-color: var(--border-card);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .tool-panel-head .btn-ghost:hover {
+    background: var(--surface-well);
+  }
+}
+
 /* The closing call to action: a light well with one accent button, not a dark glowing slab. */
 :root[data-look="new"] body:has(.site-header) .site-cta {
   --bg: #f5f7fa;
   --ink: #1a2b42;
   --ink-2: #45566d;
-  --ink-3: #627189;
+  --ink-3: #5b6a82;
   --ink-soft: #45566d;
   --surface-card: #ffffff;
   --surface-well: #f5f7fa;
@@ -709,6 +722,21 @@
 :root[data-look="new"] body:has(.site-header) main details.fold > .band {
   border-top: 0;
   padding: 8px 0 24px;
+}
+
+/* Case study, our own daily audits: a section heading like the page's others, and prose kept to the reading measure. */
+:root[data-look="new"] body:has(.site-header) main .receipt.own-history > h2 {
+  color: var(--ink);
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.2;
+  margin: 0 0 12px;
+  text-transform: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .receipt.own-history > p {
+  max-width: 680px;
 }
 
 :root[data-look="new"] body:has(.site-header) main details.fold > :is(.receipt, .boundary) {
@@ -1851,10 +1879,31 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .compare-pick > summary {
+  align-items: center;
   color: var(--ink);
   cursor: pointer;
+  display: flex;
   font-size: 15px;
   font-weight: var(--weight-semibold);
+  gap: 12px;
+  justify-content: space-between;
+}
+
+/* The same open and close sign as the site's other folds. */
+:root[data-look="new"] body:has(.site-header) main .compare-pick > summary::after {
+  color: var(--ink-3);
+  content: "+";
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-pick[open] > summary::after {
+  content: "−";
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main .compare-pick > summary {
+    min-height: 44px;
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .compare-pick[open] > summary {
@@ -2454,7 +2503,12 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .growth-tag {
-  font-size: 12px;
+  font-size: 13px;
+}
+
+/* Hub cards (templates, integrations and the other growth hubs) read at the 15px card text used on /about and /pricing. */
+:root[data-look="new"] body:has(.site-header) main .growth-card p {
+  font-size: 15px;
 }
 
 /* Comparison pages: the strengths table becomes one list per tool, side by side on wide screens. */
@@ -2597,10 +2651,10 @@
   color: #006b46;
 }
 
-/* Free tools: the result box keeps its own tick, notes sit on the cool well. Labels (note tags, the SERP preview's
-   Desktop and Mobile captions) are at least 12px. */
-:root[data-look="new"] body:has(.site-header) main :is(.note-tag, .serp figcaption) {
-  font-size: 12px;
+/* Free tools: the result box keeps its own tick, notes sit on the cool well. Labels (note tags, the code card's file
+   name, the SERP preview's Desktop and Mobile captions) are at least 13px. */
+:root[data-look="new"] body:has(.site-header) main :is(.note-tag, .tool-code-bar > span:first-child, .serp figcaption) {
+  font-size: 13px;
 }
 
 :root[data-look="new"] body:has(.site-header) main .tool-preview.verdict::before {
@@ -3228,7 +3282,7 @@
 
 :root[data-look="new"] body:has(.site-header) main .side-count {
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-regular);
 }
@@ -3347,6 +3401,13 @@
 
 :root[data-look="new"] body:has(.site-header) main .issue-cards > li:only-child {
   grid-column: 1 / -1;
+}
+
+/* Two to a row: an odd card out at the end of a section takes the whole row, so no section ends on a lone card. */
+@media (min-width: 761px) {
+  :root[data-look="new"] body:has(.site-header) main .issue-cards > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .growth-grid {
@@ -3697,7 +3758,7 @@
   color: var(--ink-2);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   min-height: 28px;
   opacity: 0;
@@ -3814,6 +3875,26 @@
   content: "";
   inset: 0;
   position: absolute;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li {
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li > a:first-child::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards):not(.related-list) > li:hover {
+    border-color: var(--line-accent);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li:hover > a strong {
+    color: var(--accent, #007a50);
+  }
 }
 
 :root[data-look="new"]
@@ -4015,6 +4096,11 @@
   }
 }
 
+/* The API reference's method badges keep the 13px label floor. */
+:root[data-look="new"] body:has(.site-header) main .api-method {
+  font-size: 13px;
+}
+
 /* Round 12. */
 :root[data-look="new"] body:has(.site-header) main .code-copy {
   background: #ffffff;
@@ -4212,9 +4298,12 @@
     min-height: 44px;
   }
 
-  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
-  :root[data-look="new"] body:has(.site-header) main .checklist-item a {
+  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow) {
     padding-block: 12px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .checklist-item a {
+    padding-block: 14px;
   }
 
   :root[data-look="new"] body:has(.site-header) main .checklist-item {
@@ -5271,7 +5360,7 @@
   :root[data-look="new"]
     body:has(.site-header)
     main
-    :is(.demo-table th, .legal-toc li, .growth-crumbs, .growth-note)
+    :is(.demo-table th, .legal-toc li, .growth-crumbs, .growth-note, .checklist-item)
     a {
     padding-block: 4px;
   }
@@ -5679,9 +5768,20 @@
   }
 }
 
-/* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target. */
+/* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target, and on
+   touch each code is a 44px square. A plain attribute selector keeps the cost low across the page's 564 codes. */
 :root[data-look="new"] body:has(.site-header) main a[href^="#err-"] {
   padding: 4px;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main a[href^="#err-"] {
+    align-items: center;
+    display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 /* Stand-alone targets that switch on the pointer, not the width: at least 24px with a mouse and 44px on touch,
@@ -5707,7 +5807,12 @@
     a[href$="/blog/feed.xml"],
     .side-nav > a.side-home,
     .support-mail,
-    .myth-index li > a
+    .myth-index li > a,
+    .fold-link > a,
+    .demo-facts + p > a,
+    .skill-grid li > p:last-child > a,
+    :is(.pick-list, p.dot-links) + p > a,
+    td[data-label="Starting price"] > a
   ) {
   align-items: center;
   display: inline-flex;
@@ -5736,7 +5841,12 @@
       a[href$="/blog/feed.xml"],
       .side-nav > a.side-home,
       .support-mail,
-      .myth-index li > a
+      .myth-index li > a,
+      .fold-link > a,
+      .demo-facts + p > a,
+      .skill-grid li > p:last-child > a,
+      :is(.pick-list, p.dot-links) + p > a,
+      td[data-label="Starting price"] > a
     ) {
     min-height: 44px;
   }
@@ -5801,5 +5911,9 @@
 
   :root[data-look="new"] body:has(.site-header) main.aside-page > .site-cta {
     grid-area: end;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main.aside-page > .aside-page-head h1 {
+    font-size: 40px;
   }
 }

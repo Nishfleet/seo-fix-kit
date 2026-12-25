@@ -535,6 +535,8 @@ test("rank checks keep result features, alert on drops and serve every insight f
       serp.positionCheck.rows.map((row) => [row.keyword, row.tracked, row.searchConsole, row.verdict]),
       [["crm tools", 2, 9, "higher"]]
     );
+    assert.equal(serp.pageTypes.keywords, 2, "each tracked keyword's top results get a page type");
+    assert.ok(serp.pageTypes.rows.every((row) => row.results.length === 4 && row.takeaway));
 
     const tagged = await call("PUT", { keyword: "best crm", tags: ["money", " money ", "core"], dropBy: 5 });
     assert.equal(tagged.status, 200);
