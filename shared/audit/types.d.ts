@@ -14,6 +14,7 @@ import type { spamFacts } from "../seo-spam-rules.js";
 import type { articleMeta } from "../aeo-signals.js";
 import type { staticContentSignals } from "../content-signals.js";
 import type { verticalFacts } from "../vertical-rules.js";
+import type { complianceFacts } from "../compliance-rules.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -131,6 +132,7 @@ export type TechnicalFacts = Partial<ReturnType<typeof technicalFacts>>;
 /** @description The HTML hygiene facts static-facts.js gathers per page, one entry per rule module that reads them. */
 export interface HygieneFacts {
   technical?: TechnicalFacts;
+  compliance?: ReturnType<typeof complianceFacts>;
   emailProtection?: { links: number; hidden: number };
   aiAct?: ReturnType<typeof aiActFacts>;
   region?: ReturnType<typeof regionFacts>;
