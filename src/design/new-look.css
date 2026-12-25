@@ -32,6 +32,7 @@
   --square-notice: color-mix(in srgb, var(--ink-3) 40%, var(--square-fine));
   --square-fixed: #00915e;
   --nl-focus: 0 0 0 3px rgba(0, 122, 80, 0.28);
+  --ring-invalid: var(--bad);
 
   --bg: #ffffff;
   --bg-raised: #ffffff;
@@ -80,6 +81,23 @@
 :root[data-look="new"] .app-shell :where(input, select, textarea):focus-visible {
   outline: 2px solid var(--accent) !important;
   outline-offset: 0 !important;
+}
+
+/* A field with an error keeps the error colour, focused or not, so it never reads as fixed while it is still wrong. */
+:root[data-look="new"] .app-shell :where(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--ring-invalid);
+}
+
+:root[data-look="new"] .app-shell :where(input, select, textarea)[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px var(--bad-soft);
+  outline-color: var(--ring-invalid) !important;
+}
+
+/* A button that opens a form in place reads as pressed while its form is open. */
+:root[data-look="new"] .app-shell [data-in-place-opener][aria-expanded="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hover);
 }
 
 :root[data-look="new"] .app-shell :where(.app-nav a, .app-tabbar a, .app-tabbar button):focus-visible {
