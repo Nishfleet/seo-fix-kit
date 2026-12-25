@@ -1,11 +1,7 @@
-TS18047: 'strings' is possibly 'null'.
-TS18047: 'strings' is possibly 'null'.
-TS2322: Type 'string[]' is not assignable to type 'null'.
 TS2339: Property 'paid' does not exist on type '{}'.
 TS7006: Parameter '_request' implicitly has an 'any' type.
 TS7006: Parameter 'code' implicitly has an 'any' type.
 TS7006: Parameter 'dictionary' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

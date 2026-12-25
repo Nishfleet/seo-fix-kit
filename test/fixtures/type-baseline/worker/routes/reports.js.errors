@@ -51,7 +51,6 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'finding' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
-TS7006: Parameter 'host' implicitly has an 'any' type.
 TS7006: Parameter 'hosts' implicitly has an 'any' type.
 TS7006: Parameter 'hosts' implicitly has an 'any[]' type.
 TS7006: Parameter 'index' implicitly has an 'any' type.
@@ -97,7 +96,6 @@ TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.

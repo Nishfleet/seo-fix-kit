@@ -70,8 +70,33 @@ import { addCrawlWarnings, addPageQualitySections, buildBaseReport, discoveryFil
 import { normalizeCompetitorUrlsList, startSideTasks, startSiteFetches } from "./site-requests.js";
 import { addCompetitorSections, addSiteProbeSections } from "./site-sections.js";
 import { runLinkAndLocalAudits } from "./link-local-audits.js";
+
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").AuditFinding} AuditFinding */
+/** @typedef {import("./types").AuditClock} AuditClock */
+/** @typedef {import("./types").CrawledPage} CrawledPage */
+/** @typedef {import("./types").FetchedText} FetchedText */
+/** @typedef {import("./types").PrivateDnsGuard} PrivateDnsGuard */
+/** @typedef {import("./types").AddressedPage} AddressedPage */
+/** @typedef {import("./report-types").AuditReport} AuditReport */
+/** @typedef {import("./report-types").StageOptions} StageOptions */
+/** @typedef {import("./crawl-site.js").RenderTabs} RenderTabs */
+/** @typedef {import("./report-sections.js").ReportWarning} ReportWarning */
+/** @typedef {import("../competitor-benchmark.js").BenchmarkReport} BenchmarkReport */
+/** @typedef {ReturnType<typeof createSiteCrawler>} SiteCrawler */
+/** @typedef {Parameters<typeof createSiteCrawler>[0]["launchBrowser"]} LaunchBrowser */
+/** @typedef {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} EngineFetcher */
+/** @typedef {RenderTabs & { rawOnly?: boolean, close(): unknown }} EngineTabs */
+/** @typedef {{ pages: number, critical: number, warning: number, notice: number }} FoundCounts */
+/** @typedef {{ reports: BenchmarkReport[], warnings: ReportWarning[] }} CompetitorAudits */
+/** @typedef {Partial<NonNullable<Awaited<ReturnType<SiteCrawler["crawlSite"]>>["checkpoint"]>> & { competitors?: CompetitorAudits, startedAt?: number, siteOrigin?: string }} SavedCrawl */
+/** @typedef {{ crawlResume?: (import("../crawl-checkpoint.js").Checkpoint & { axeUsed?: Record<string, unknown>, startedAt?: unknown, siteOrigin?: unknown }) | null, crawlSettings?: Partial<import("../crawl-settings.js").CrawlSettings> | null, crawlAuth?: import("../crawl-settings.js").CrawlAuth | null, crawlAuthUsed?: boolean, rawHtmlOnly?: boolean, maxPages?: unknown, pageSpeed?: boolean, pageSpeedFetcher?: import("./performance.js").PageSpeedFetchOptions["pageSpeedFetcher"], pageSpeedSleep?: import("./performance.js").PageSpeedFetchOptions["pageSpeedSleep"], pageSpeedWaitMs?: number, crawlStopAt?: unknown, consentProbe?: boolean, extractionRules?: unknown[], contentPolicy?: string, onProgress?: ((done: number, total: number) => void) | null, onFindings?: ((found: FoundCounts) => void) | null, renderAllPages?: boolean, lateOptions?: Promise<Partial<AuditOptions>> | null, renderedCrawlTarget?: unknown, crawlScaleTarget?: unknown, competitorMaxPages?: unknown, competitorPageSpeed?: boolean, skipCompetitors?: boolean, skipSiteProbes?: boolean, crawlInventoryMaxUrls?: number, crawlInventoryMaxSitemaps?: number }} EngineOptions the options auditUrl reads itself */
+/** @typedef {AuditReport | ReturnType<typeof servedErrorReport> | { checkpoint: ReturnType<typeof encodeCheckpoint> }} AuditResult a finished report, the report of a start page that served an error, or a checkpoint to resume from */
+/** @typedef {EngineOptions & StageOptions & import("./link-local-audits.js").LinkLocalOptions & import("./site-requests.js").SiteFetchInput["options"] & import("./site-requests.js").SideTaskInput["options"] & Parameters<typeof addCrawlWarnings>[1]["options"] & Parameters<typeof addPageQualitySections>[1]["options"]} AuditOptions */
+
 const FINDINGS_PREVIEW_MS = 2000;
 
+/** @description Builds an audit engine from a browser launcher and the services and keys it may use. @param {{ launchBrowser?: LaunchBrowser, fetchImpl?: EngineFetcher, pagespeedApiKey?: string, pagespeedDisabled?: boolean, youtubeApiKey?: string, appOrigin?: string, allowLocalAudits?: boolean, privateAddressResolver?: PrivateDnsGuard | null, renderEveryPageUpTo?: number, axeSource?: string, clock?: AuditClock }} [deps] */
 export function createAuditEngine({
   launchBrowser,
   fetchImpl = safeFetch,
@@ -85,7 +110,9 @@ export function createAuditEngine({
   axeSource = "",
   clock = SYSTEM_CLOCK
 } = {}) {
+  /** @type {Map<string, number>} */
   const axeRuns = new Map();
+  /** @param {string} value */
   const originOrEmpty = (value) => {
     try {
       return new URL(normalizeUrl(value)).origin;
@@ -93,6 +120,7 @@ export function createAuditEngine({
       return "";
     }
   };
+  /** @param {string} target */
   const axeFor = (target) => {
     if (!axeSource) return null;
     const origin = originOrEmpty(target);
@@ -142,6 +170,7 @@ export function createAuditEngine({
     axeRuns
   });
 
+  /** @description Audits one site from its start URL. A crawl that stops at options.crawlStopAt comes back as a checkpoint to resume from. @param {string} inputUrl @param {AuditOptions} [options] @param {{ profiled?: boolean, tabs?: EngineTabs }} [shared] @returns {Promise<AuditResult>} */
   async function auditUrl(inputUrl, options = {}, shared = {}) {
     if (!options.crawlResume) axeRuns.delete(originOrEmpty(inputUrl));
     for (const [origin, used] of Object.entries(options.crawlResume?.axeUsed || {})) {
@@ -151,7 +180,10 @@ export function createAuditEngine({
     if (profile) {
       const profiled = createAuditEngine({
         ...engineArgs,
-        launchBrowser: profiledBrowser(launchBrowser, profile),
+        launchBrowser: profiledBrowser(
+          /** @type {LaunchBrowser} createAuditEngine has already thrown when it got no launcher */ (launchBrowser),
+          profile
+        ),
         fetchImpl: profiledFetch(fetchImpl, profile)
       });
       return profiled.auditUrl(
@@ -168,10 +200,11 @@ export function createAuditEngine({
     return reportStage(crawl);
   }
 
-  /** @description Starts the crawl and everything that runs beside it, waits for the crawled pages, and returns them with the pending side results. A checkpoint or an error start page comes back as done. */
+  /** @description Starts the crawl and everything that runs beside it, waits for the crawled pages, and returns them with the pending side results. A checkpoint or an error start page comes back as done. @param {string} inputUrl @param {AuditOptions} options @param {{ tabs?: EngineTabs }} shared */
   async function crawlStage(inputUrl, options, shared) {
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
+    /** @type {EngineTabs | null} */
     let tabs = shared.tabs || (options.rawHtmlOnly === true ? RAW_HTML_TABS : null);
     let browserPending = null;
     if (!tabs) {
@@ -215,7 +248,10 @@ export function createAuditEngine({
       options.pageSpeedWaitMs
     );
     const linkPool = createLinkPool();
-    const resume = decodeCheckpoint(options.crawlResume || null, linkPool);
+    const resume =
+      /** @type {SavedCrawl | null | undefined} the checkpoint is one this engine encoded from its own crawl state */ (
+        decodeCheckpoint(options.crawlResume || null, linkPool)
+      );
     const stopAt = Number(options.crawlStopAt || 0);
     const startConsentProbe = () =>
       skipSiteProbes || options.consentProbe === false
@@ -240,15 +276,20 @@ export function createAuditEngine({
     const robotsSkipped = new Set(resume?.robotsSkipped || []);
     const clientRedirects = [...(resume?.clientRedirects || [])];
     const robotsRedirects = [...(resume?.robotsRedirects || [])];
-    const checkUrl = memoized(async (url) => {
-      if (safeOrigin(url) === origin) {
-        await crawlPolicy.ready;
-        if (!crawlPolicy.allows(url)) return null;
-        await crawlPolicy.polite();
+    const checkUrl = memoized(
+      /** @param {string} url */
+      async (url) => {
+        if (safeOrigin(url) === origin) {
+          await crawlPolicy.ready;
+          if (!crawlPolicy.allows(url)) return null;
+          await crawlPolicy.polite();
+        }
+        return fetchResourceResult(url);
       }
-      return fetchResourceResult(url);
-    });
+    );
+    /** @type {Map<string, ReturnType<typeof fetchPageSpeedInsights>>} */
     const pageSpeedRuns = new Map();
+    /** @param {string} url */
     const pageSpeedFor = (url) => {
       if (!pageSpeedRuns.has(url)) {
         const run = fetchPageSpeedInsights(fetchImpl, url, pageSpeedOptions);
@@ -257,6 +298,7 @@ export function createAuditEngine({
       }
       return pageSpeedRuns.get(url);
     };
+    /** @type {FetchedText | null} */
     let robotsSoFar = null;
     robotsPending.then((robots) => (robotsSoFar = robots)).catch(() => {});
     let lastPreviewAt = -Infinity;
@@ -270,7 +312,8 @@ export function createAuditEngine({
         if (!options.onFindings) return;
         const counts = pageIssueCounts(page, startUrl, robotsSoFar);
         found.pages = count;
-        for (const severity of ["critical", "warning", "notice"]) found[severity] += counts[severity];
+        for (const severity of /** @type {const} */ (["critical", "warning", "notice"]))
+          found[severity] += counts[severity];
         const now = clock.now();
         if (now - lastPreviewAt < FINDINGS_PREVIEW_MS && count !== 1) return;
         lastPreviewAt = now;
@@ -322,7 +365,10 @@ export function createAuditEngine({
           done: { checkpoint: encodeCheckpoint({ ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin }) }
         };
       }
-      ({ pages, validated } = crawl);
+      ({ pages, validated } =
+        /** @type {Omit<typeof crawl, "pages"> & { pages: CrawledPage[] }} the crawl keeps only pages it fetched as HTML and rendered or read statically; validated fills their link and image checks before any rule reads them */ (
+          crawl
+        ));
       failedPages = crawl.failed || null;
       if (options.lateOptions) options = { ...options, ...(await options.lateOptions) };
     } catch (error) {
@@ -393,7 +439,7 @@ export function createAuditEngine({
     };
   }
 
-  /** @description Turns a finished crawl into the report: findings, score, warnings and every section, then the repair brief. */
+  /** @description Turns a finished crawl into the report: findings, score, warnings and every section, then the repair brief. @param {Exclude<Awaited<ReturnType<typeof crawlStage>>, { done: unknown }>} crawl */
   async function reportStage({
     browserReleased,
     checkUrl,
@@ -438,13 +484,20 @@ export function createAuditEngine({
     ]);
     const siteHome = pages.find(isSiteHomePage) || sideHome || null;
     const home = siteHome || pages[0];
-    const homeFirst = siteHome && !pages.includes(siteHome) ? [siteHome, ...pages] : pages;
+    const homeFirst =
+      siteHome && !(/** @type {AddressedPage[]} widened so it can hold the side home page */ (pages).includes(siteHome))
+        ? [siteHome, ...pages]
+        : pages;
 
     annotatePages(pages, robots);
 
-    const crawlInventory = await inventoryPending;
+    const crawlInventory =
+      /** @type {NonNullable<Awaited<typeof inventoryPending>>} the inventory is null only when the crawl stopped at a checkpoint, which never reaches the report */ (
+        await inventoryPending
+      );
     const inventoryUrls = crawlInventory.urls || [];
     const sitemapUrls = inventoryUrls.map((item) => item.url);
+    /** @type {Promise<import("./report-types").SiteProbes>} */
     const siteProbesPending = skipSiteProbes
       ? Promise.resolve({
           sitemapProbes: [],
@@ -454,7 +507,16 @@ export function createAuditEngine({
           emailDns: null,
           youtubeEmbeds: null
         })
-      : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending, home);
+      : probeSite(
+          startUrl,
+          pages,
+          sitemapUrls,
+          robots,
+          /** @type {Promise<import("./types").TextFetchResult[]>} the host variants are fetched whenever the site probes run */ (
+            variantProbesPending
+          ),
+          home
+        );
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
       collectPerformanceInsights(pages[0], pageSpeedPending),
@@ -478,6 +540,7 @@ export function createAuditEngine({
     });
     const scoring = { pages, startUrl, maxPages, extraRepairs: [] };
     const fixPack = buildFixPack(pages[0], origin, findings, declaredImages);
+    /** @type {AuditReport} */
     const report = buildBaseReport({
       clock,
       findings,
@@ -637,6 +700,7 @@ export function createAuditEngine({
     return report;
   }
 
+  /** @param {string} startUrl @param {AuditOptions} [options] @param {EngineTabs} [tabs] @returns {Promise<CompetitorAudits>} */
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
     if (options.skipCompetitors) return { reports: [], warnings: [] };
     const urls = normalizeCompetitorUrlsList(options.competitorUrls || options.competitors || [], startUrl, urlGuard);
@@ -657,11 +721,17 @@ export function createAuditEngine({
         )
       )
     );
+    /** @type {BenchmarkReport[]} */
     const reports = [];
+    /** @type {ReportWarning[]} */
     const warnings = [];
     settled.forEach((result, index) => {
       if (result.status === "fulfilled") {
-        reports.push(result.value);
+        reports.push(
+          /** @type {BenchmarkReport} a competitor audit sets no crawlStopAt, so it never comes back as a checkpoint */ (
+            result.value
+          )
+        );
         return;
       }
       warnings.push({
@@ -676,6 +746,7 @@ export function createAuditEngine({
   return { auditUrl, openRenderSession };
 }
 
+/** @param {string} value */
 function localAuditUrlStatus(value) {
   return isHttpResourceUrl(value) && isLocalhost(new URL(value).hostname) ? { ok: true } : publicAuditUrlStatus(value);
 }
@@ -688,6 +759,7 @@ const RAW_HTML_TABS = Object.freeze({
   close: async () => {}
 });
 
+/** @param {{ served: NonNullable<ReturnType<typeof servedErrorPage>>, pages: CrawledPage[], startUrl: string, origin: string, startedAt: number, durationMs: number, maxPages: number, robots: FetchedText | null, llmsTxt: Partial<import("./types").TextFetchResult> | undefined, performance: Awaited<ReturnType<typeof collectPerformanceInsights>> & { reason: string } }} context */
 function servedErrorReport({
   served,
   pages,
@@ -764,19 +836,19 @@ function servedErrorReport({
   return stampRules(report);
 }
 
-/** @description The page findings, each stamped with its rule id before anything scores them. @param {any} input */
+/** @description The page findings, each stamped with its rule id before anything scores them. @param {Parameters<typeof buildFindings>[0]} input */
 const buildFindingsWithRules = (input) => stampRuleIds(buildFindings(input));
 
 /** @description Stamps the report with the rule set and scoring method it was made with, and each finding with its
  * rule id (shared/rule-ids.js), so its history, ignored issues and deltas hold when a check is reworded.
- * @param {any} report */
+ * @template {{ findings?: AuditFinding[] }} R
+ * @param {R} report */
 function stampRules(report) {
   stampRuleIds(report.findings || []);
-  report.rulesVersion = RULES_VERSION;
-  report.scoringMethod = SCORING_METHOD;
-  return report;
+  return Object.assign(report, { rulesVersion: RULES_VERSION, scoringMethod: SCORING_METHOD });
 }
 
+/** @param {CrawledPage | undefined} page @param {string} origin @param {AuditFinding[]} [findings] @param {import("./types").ResourceCheck[]} [declaredImages] @returns {import("./types").FixPackItem[]} */
 function buildFixPack(page, origin, findings = [], declaredImages = []) {
   if (!page) return [];
   const issueFixes = findings
@@ -808,17 +880,19 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
   ].filter((fix, index, fixes) => fixes.findIndex((item) => item.snippet === fix.snippet) === index);
 }
 
+/** @description Counts one page's issues by severity, for the live preview while the crawl runs. @param {AuditPage} page @param {string} startUrl @param {FetchedText | null} [robots] */
 export function pageIssueCounts(page, startUrl, robots = null) {
-  const sample = [
-    {
-      linkChecks: [],
-      imageChecks: [],
-      ...page,
-      indexability: page.indexability || indexabilityOf(page, robotsRules(robots || {})),
-      linkScore: 0,
-      inlinks: 0
-    }
-  ];
+  const sample =
+    /** @type {CrawledPage[]} the crawl hands over each page as soon as it loads it, fetched and rendered, before its links and images are checked */ ([
+      {
+        linkChecks: [],
+        imageChecks: [],
+        ...page,
+        indexability: page.indexability || indexabilityOf(page, robotsRules(robots || {})),
+        linkScore: 0,
+        inlinks: 0
+      }
+    ]);
   const counts = { critical: 0, warning: 0, notice: 0 };
   const findings = buildFindings({
     pages: sample,
@@ -833,11 +907,13 @@ export function pageIssueCounts(page, startUrl, robots = null) {
     currentYear: new Date().getUTCFullYear()
   });
   for (const finding of findings) {
-    if (finding.type === "issue" && finding.pageUrl && finding.severity in counts) counts[finding.severity] += 1;
+    if (finding.type === "issue" && finding.pageUrl && String(finding.severity) in counts)
+      counts[/** @type {keyof typeof counts} the in check above */ (finding.severity)] += 1;
   }
   return counts;
 }
 
+/** @param {AuditPage} home */
 function likelyTopPages(home) {
   const homeUrl = withoutHash(home.finalUrl || home.url);
   const homeOrigin = safeOrigin(homeUrl);
@@ -855,4 +931,5 @@ function likelyTopPages(home) {
   return picked;
 }
 
+/** @param {unknown} value */
 export const clampPageLimit = (value) => normalizeCrawlLimit(value);

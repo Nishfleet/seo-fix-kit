@@ -127,6 +127,7 @@ export function methodologyHtml(origin, env = {}, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
     path: "/methodology",
+    ...(newLook ? { mainClass: "nl-prose" } : {}),
     title: "How SEO Fix Kit works",
     description:
       "How SEO Fix Kit audits a site: real-browser rendering, a repair queue of confirmed problems, and reruns that mark each one fixed. Plus what it does not do.",

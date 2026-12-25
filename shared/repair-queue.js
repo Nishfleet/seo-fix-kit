@@ -3,6 +3,15 @@ import { openFindings, toFixList } from "./fix-order.js";
 import { cleanText, severityRank, slug } from "./text.js";
 import { onSite } from "./url.js";
 
+/** @typedef {{ title?: string | null, fix?: string | null, pageUrl?: string | null, page_url?: string | null, pageLabel?: string | null, page_label?: string | null }} RepairPageRef */
+/** @typedef {{ priority?: number | string, title?: string, severity?: string, pageUrl?: string, pageLabel?: string, proof?: string, fix?: string, snippet?: string, acceptance?: string, confidence?: string, source?: string, estimatedEffort?: string, workType?: string, issueId?: string, issue_id?: string }} RepairPlanItem */
+/** @typedef {{ repairPlan?: RepairPlanItem[], findings?: unknown, url?: string, origin?: string }} RepairReport */
+/** @typedef {{ id?: string, report_id?: string | null, owner_email?: string, issue_id?: string | null, issueId?: string, title?: string | null, severity?: string | null, page_url?: string | null, page_label?: string | null, proof?: string | null, fix?: string | null, snippet?: string | null, acceptance?: string | null, confidence?: string | null, source?: string | null, source_kind?: string | null, sourceKind?: string | null, estimated_effort?: string | null, work_type?: string | null, action_mode?: string | null, status?: string | null, rerun_status?: string | null, last_rerun_report_id?: string | null, created_at?: string, updated_at?: string, updated_by_email?: string | null, priority?: number | string }} RepairQueueRow A repair_queue_items row, or the snapshot the board builds from a finding or repair plan item */
+/** @typedef {{ id?: string, report_id?: string, owner_email?: string, queue_item_id?: string, issue_id?: string, issueId?: string, action_mode?: string | null, action_type?: string | null, approval_state?: string | null, execution_state?: string | null, executionState?: string | null, rerun_state?: string | null, source_proof?: string | null, proposed_change?: string | null, acceptance?: string | null, rerun_report_id?: string | null, created_at?: string, updated_at?: string | null, approved_at?: string | null, applied_at?: string | null, appliedAt?: string | null, updated_by_email?: string | null, client_decision?: string | null, client_decided_by?: string | null, client_decided_at?: string | null, client_note?: string | null }} RepairActionRow A repair_agent_actions row */
+/** @typedef {{ id?: string, actionType?: string | null, action_type?: string | null, approvalState?: string | null, approval_state?: string | null, executionState?: string | null, execution_state?: string | null, rerunState?: string | null, rerun_state?: string | null, rerunReportId?: string | null, rerun_report_id?: string | null, updatedAt?: string | null, updated_at?: string | null, approvedAt?: string | null, approved_at?: string | null, appliedAt?: string | null, applied_at?: string | null }} RepairActionLike An agent action in the API shape or as a row */
+/** @typedef {{ id?: string, status?: string | null, actionMode?: string | null, action_mode?: string | null, rerunStatus?: string | null, rerun_status?: string | null, lastRerunReportId?: string | null, last_rerun_report_id?: string | null, actionCount?: number, action_count?: number, latestAction?: RepairActionLike | null, latest_action?: RepairActionLike | null, updatedAt?: string, updated_at?: string, fix?: string | null, snippet?: string | null, acceptance?: string | null }} RepairItemLike A queue item in the API shape or as a row */
+/** @typedef {ReturnType<typeof queueItemResponse>} RepairQueueItem */
+
 const QUEUE_STATUSES = new Set([
   "open",
   "in_progress",
@@ -31,14 +40,17 @@ const EXECUTION_STATES = new Set(["not_started", "recorded", "applied", "blocked
 const RERUN_STATES = new Set(["not_run", "fixed", "still_open", "regressed", "new"]);
 const REPAIR_QUEUE_ITEM_LIMIT = 100;
 
+/** @param {unknown} value */
 const normalizedEnumValue = (value) =>
   String(value || "")
     .trim()
     .toLowerCase();
 
+/** @param {RepairReport} [report] @param {RepairQueueRow[]} [savedRows] @param {RepairActionRow[]} [actionRows] */
 function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
   const savedByIssue = new Map((savedRows || []).map((row) => [row.issue_id || row.issueId, row]));
   const actionsByIssue = groupActionsByIssue(actionRows);
+  /** @type {RepairQueueItem[]} */
   const items = [];
   const seen = new Set();
   const consumedPlanKeys = new Set();
@@ -104,7 +116,7 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
       (a, b) =>
         problemRank(a) - problemRank(b) ||
         (problemRank(a) === rank.size ? severityRank(a.severity) - severityRank(b.severity) : 0) ||
-        order.get(a) - order.get(b)
+        (order.get(a) ?? 0) - (order.get(b) ?? 0)
     );
   return leadsFirst(keepEveryProblem(ranked, (item) => issuePatternKey(item.title))).map((item, index) => ({
     ...item,
@@ -112,9 +124,12 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
   }));
 }
 
+/** @template {{ title: string }} T @param {T[]} list @returns {T[]} */
 function leadsFirst(list) {
   const seen = new Set();
+  /** @type {T[]} */
   const leads = [];
+  /** @type {T[]} */
   const rest = [];
   for (const item of list) {
     const key = issuePatternKey(item.title);
@@ -124,15 +139,18 @@ function leadsFirst(list) {
   return [...leads, ...rest];
 }
 
+/** @param {RepairQueueRow} [row] @param {Set<string>} [listedKeys] @param {RepairActionRow[]} [actions] */
 function staleDuplicate(row = {}, listedKeys = new Set(), actions = []) {
   if ((row.source_kind || row.sourceKind) !== "repair_plan" || actions?.length) return false;
   if (cleanQueueStatus(row.status) !== "open") return false;
   return listedKeys.has(repairPlanKey(row));
 }
 
+/** @param {RepairQueueRow} [snapshot] @param {RepairQueueRow} [saved] @param {RepairActionRow[]} [actions] */
 function queueItemResponse(snapshot = {}, saved = {}, actions = []) {
   const latestAction = latestByUpdatedAt(actions);
   const lastAppliedAt = latestAppliedAt(actions);
+  /** @type {RepairQueueRow} */
   const row = saved?.id ? saved : {};
   return {
     id: row.id || "",
@@ -165,6 +183,7 @@ function queueItemResponse(snapshot = {}, saved = {}, actions = []) {
   };
 }
 
+/** @param {any} [finding] the finding as the report holds it @param {RepairPlanItem} [plan] */
 const queueSnapshotFromFinding = (finding = {}, plan = {}) => ({
   priority: Number(plan.priority || 999),
   title: cleanText(finding.title || plan.title, 220),
@@ -184,6 +203,7 @@ const queueSnapshotFromFinding = (finding = {}, plan = {}) => ({
   rerun_status: "not_run"
 });
 
+/** @param {RepairPlanItem} [plan] */
 const queueSnapshotFromPlan = (plan = {}) => ({
   priority: Number(plan.priority || 999),
   title: cleanText(plan.title, 220),
@@ -203,6 +223,7 @@ const queueSnapshotFromPlan = (plan = {}) => ({
   rerun_status: "not_run"
 });
 
+/** @param {RepairActionRow} [row] */
 const agentActionResponse = (row = {}) => ({
   id: row.id || "",
   reportId: row.report_id || "",
@@ -228,6 +249,7 @@ const agentActionResponse = (row = {}) => ({
   clientNote: row.client_note || ""
 });
 
+/** @param {RepairItemLike} [item] */
 function apiRepairQueueStatusResponse(item = {}) {
   const latestAction = item.latestAction || null;
   return {
@@ -242,6 +264,7 @@ function apiRepairQueueStatusResponse(item = {}) {
   };
 }
 
+/** @param {RepairActionLike} [action] */
 const apiRepairActionStatusResponse = (action = {}) => ({
   id: action.id || "",
   action_type: cleanActionType(action.actionType || action.action_type),
@@ -254,7 +277,9 @@ const apiRepairActionStatusResponse = (action = {}) => ({
   applied_at: action.appliedAt || action.applied_at || ""
 });
 
+/** @param {RepairItemLike[]} [items] */
 function apiRepairQueueSummary(items = []) {
+  /** @type {Record<string, number>} */
   const counts = {
     total: 0,
     open: 0,
@@ -282,15 +307,18 @@ function apiRepairQueueSummary(items = []) {
   return counts;
 }
 
+/** @param {RepairItemLike} [item] */
 function repairNeedsRerun(item = {}) {
   const status = cleanQueueStatus(item.status);
   const rerunStatus = cleanRerunState(item.rerunStatus || item.rerun_status);
+  /** @type {RepairActionLike} */
   const latest = item.latestAction || item.latest_action || {};
   const latestExecution = cleanExecutionState(latest.executionState || latest.execution_state);
   if (["fixed", "regressed"].includes(status) || rerunStatus !== "not_run") return false;
   return status === "applied" || latestExecution === "applied";
 }
 
+/** @param {RepairItemLike} [item] */
 function defaultProposedChangeForItem(item = {}) {
   const lines = [
     item.fix ? `Fix: ${item.fix}` : "",
@@ -300,11 +328,14 @@ function defaultProposedChangeForItem(item = {}) {
   return cleanText(lines.join("\n\n"), 4000);
 }
 
+/** @param {RepairReport} [report] */
 const toFixRank = (report = {}) =>
   new Map((Array.isArray(report.findings) ? toFixList(report) : []).map((item, index) => [String(item.key), index]));
 
+/** @param {RepairReport} [report] */
 const problemRankFor = (report = {}) => {
   const rank = toFixRank(report);
+  /** @param {{ title?: unknown }} item */
   return (item) => rank.get(issuePatternKey(item.title)) ?? rank.size;
 };
 
@@ -315,6 +346,7 @@ function repairQueueFindings(report = {}) {
   return reportIssuesForQueue(report, problemRankFor(report));
 }
 
+/** @param {RepairReport} [report] @param {(item: { title?: unknown }) => number} [problemRank] @returns {any[]} */
 const reportIssuesForQueue = (report = {}, problemRank = () => 0) =>
   keepEveryProblem(
     (Array.isArray(report.findings) ? openFindings(report) : [])
@@ -325,6 +357,7 @@ const reportIssuesForQueue = (report = {}, problemRank = () => 0) =>
     (finding) => issuePatternKey(finding.title)
   );
 
+/** @template T @param {T[]} list @param {(entry: T) => string} keyOf @param {number} [limit] @returns {T[]} */
 function keepEveryProblem(list, keyOf, limit = REPAIR_QUEUE_ITEM_LIMIT) {
   const kept = new Set();
   const seen = new Set();
@@ -338,6 +371,7 @@ function keepEveryProblem(list, keyOf, limit = REPAIR_QUEUE_ITEM_LIMIT) {
   return list.filter((_, at) => kept.has(at));
 }
 
+/** @param {RepairPageRef} [item] */
 function planPage(item = {}) {
   const url = String(item.pageUrl || item.page_url || "").trim();
   const label = String(item.pageLabel || item.page_label || "").trim();
@@ -352,15 +386,19 @@ function planPage(item = {}) {
   return label.replace(/(.)\/$/, "$1").toLowerCase();
 }
 
+/** @param {RepairPageRef} [item] */
 const repairPlanKey = (item = {}) =>
   `${issuePatternKey(item.title || "")
     .trim()
     .toLowerCase()}|${planPage(item)}`;
 
+/** @param {RepairPageRef} [item] @param {number} [index] @param {string} [prefix] */
 const fallbackIssueId = (item = {}, index = 0, prefix = "issue") =>
   `${prefix}-${index + 1}-${slug(issuePatternKey(item.title || item.fix || "repair"), "repair")}`.slice(0, 120);
 
+/** @param {RepairActionRow[]} [rows] */
 function groupActionsByIssue(rows = []) {
+  /** @type {Map<string, RepairActionRow[]>} */
   const grouped = new Map();
   for (const row of rows || []) {
     const issueId = row.issue_id || row.issueId || "";
@@ -370,9 +408,11 @@ function groupActionsByIssue(rows = []) {
   return grouped;
 }
 
+/** @param {RepairActionRow[]} [rows] */
 const latestByUpdatedAt = (rows = []) =>
   [...rows].sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))[0] || null;
 
+/** @param {RepairActionRow[]} [rows] */
 const latestAppliedAt = (rows = []) =>
   [...rows]
     .filter((row) => cleanExecutionState(row.execution_state || row.executionState) === "applied")
@@ -381,48 +421,61 @@ const latestAppliedAt = (rows = []) =>
     .sort()
     .at(-1) || "";
 
+/** @param {unknown} value */
 function cleanQueueStatus(value) {
   const status = normalizedEnumValue(value);
   return QUEUE_STATUSES.has(status) ? status : "open";
 }
 
+/** @param {unknown} value */
 const canPatchRepairQueueStatus = (value) => QUEUE_PATCH_STATUSES.has(normalizedEnumValue(value));
 
+/** @param {unknown} value */
 function cleanActionMode(value) {
   const mode = normalizedEnumValue(value);
   return ACTION_MODES.has(mode) ? mode : "self_serve";
 }
 
+/** @param {unknown} value */
 function cleanActionType(value) {
   const type = normalizedEnumValue(value);
   return ACTION_TYPES.has(type) ? type : "draft_fix";
 }
 
+/** @param {unknown} value */
 function cleanApprovalState(value) {
   const state = normalizedEnumValue(value);
   return APPROVAL_STATES.has(state) ? state : "drafted";
 }
 
+/** @param {unknown} value */
 function cleanExecutionState(value) {
   const state = normalizedEnumValue(value);
   return EXECUTION_STATES.has(state) ? state : "not_started";
 }
 
+/** @param {unknown} value */
 function cleanRerunState(value) {
   const state = normalizedEnumValue(value);
   return RERUN_STATES.has(state) ? state : "not_run";
 }
 
+/** @param {unknown} value */
 const isApprovalState = (value) => APPROVAL_STATES.has(normalizedEnumValue(value));
 
+/** @param {unknown} value */
 const isExecutionState = (value) => EXECUTION_STATES.has(normalizedEnumValue(value));
 
+/** @param {unknown} value */
 const isRerunState = (value) => RERUN_STATES.has(normalizedEnumValue(value));
 
+/** @param {unknown} value */
 const isActionMode = (value) => ACTION_MODES.has(normalizedEnumValue(value));
 
+/** @param {unknown} value */
 const isActionType = (value) => ACTION_TYPES.has(normalizedEnumValue(value));
 
+/** @param {unknown} value */
 function cleanSeverity(value) {
   const severity = String(value || "")
     .trim()
@@ -430,6 +483,7 @@ function cleanSeverity(value) {
   return ["critical", "warning", "notice", "good"].includes(severity) ? severity : "notice";
 }
 
+/** @param {unknown} input */
 const cleanId = (input) => cleanText(input, 160).replace(/[^a-z0-9._:-]/gi, "-");
 
 export {

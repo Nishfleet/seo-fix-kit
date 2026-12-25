@@ -1,8 +1,27 @@
+/** @typedef {import("./audit/types").AuditBrowser} AuditBrowser */
+/** @typedef {import("./audit/types").BrowserTab} BrowserTab */
+/** @typedef {import("./audit/types").BrowserRequest} BrowserRequest */
+/** @typedef {import("./audit/types").FetchedText} FetchedText */
+/** @typedef {import("./audit/consent-snapshot.browser.js").ConsentButton} ConsentButton */
+/** @typedef {import("./audit/consent-snapshot.browser.js").ConsentSnapshot} ConsentSnapshot */
+/** @typedef {import("./audit/consent-snapshot.browser.js").SnapshotArgs} SnapshotArgs */
+/** @typedef {BrowserTab & { on(event: "request", listener: (request: BrowserRequest) => void): void, setExtraHTTPHeaders?(headers: Record<string, string>): Promise<void>, evaluateOnNewDocument?(fn: () => void): Promise<unknown> }} ConsentTab */
+/** @typedef {AuditBrowser & { createBrowserContext?(): Promise<{ newPage(): Promise<BrowserTab>, close(): Promise<void> }> }} ConsentBrowser */
+/** @typedef {ReturnType<typeof vendor>} TrackerVendor */
+/** @typedef {{ name: string, category: string, hosts: string[], cookies: string[] }} SeenVendor */
+/** @typedef {{ url: string, phase: string }} ProbeRequest */
+/** @typedef {{ before: ConsentSnapshot, after?: ConsentSnapshot | null, requests: ProbeRequest[], rejected: boolean }} ProbeRun */
+/** @typedef {ReturnType<typeof gpcFileStatus>} GpcFile */
+/** @typedef {ReturnType<typeof summarizeConsentProbe>} ConsentProbe */
+
+import { clickStoredReject, snapshotPage } from "./audit/consent-snapshot.browser.js";
+
 const SETTLE_MS = 3000;
 const NAVIGATION_TIMEOUT_MS = 20_000;
 const PROBE_TIMEOUT_MS = 50_000;
 const TCF_TIMEOUT_MS = 2000;
 
+/** @param {string} name @param {string} category @param {string[]} hosts @param {RegExp | null} [cookies] @param {string} [consentParam] */
 const vendor = (name, category, hosts, cookies = null, consentParam = "") => ({
   name,
   category,
@@ -73,6 +92,7 @@ export const TRACKER_VENDORS = [
   vendor("Tawk.to", "chat", ["embed.tawk.to", "tawk.to"], /^(Tawk|TawkConnectionTime)/)
 ];
 
+/** @type {Record<string, string>} */
 export const CATEGORY_LABELS = {
   ads: "ad pixel",
   analytics: "analytics",
@@ -228,6 +248,7 @@ const PUBLISHER_AD_HOSTS = [
 ];
 const PUBLISHER_AD_PATH = /adsbygoogle|\/gpt\.js|\/gampad\//;
 
+/** @param {string} url */
 const hostOf = (url) => {
   try {
     return new URL(url).hostname.toLowerCase();
@@ -236,9 +257,12 @@ const hostOf = (url) => {
   }
 };
 
+/** @param {string} host */
 const siteOf = (host) => host.split(".").slice(-2).join(".");
+/** @param {string} host @param {string} suffix */
 const hostMatches = (host, suffix) => host === suffix || host.endsWith(`.${suffix}`);
 
+/** @param {string} url @param {string} param */
 function consentDenied(url, param) {
   if (!param) return false;
   let gcs;
@@ -252,6 +276,7 @@ function consentDenied(url, param) {
   return (param === "ads" ? match[1] : match[2]) === "0";
 }
 
+/** @param {string} url @param {string} [pageUrl] */
 export function vendorForRequest(url, pageUrl = "") {
   const host = hostOf(url);
   if (!host || (pageUrl && siteOf(host) === siteOf(hostOf(pageUrl)))) return null;
@@ -267,10 +292,12 @@ export function vendorForRequest(url, pageUrl = "") {
   return found;
 }
 
+/** @param {string} [name] */
 export function vendorForStorageKey(name = "") {
   return TRACKER_VENDORS.find((item) => item.cookies?.test(name)) || null;
 }
 
+/** @param {string} [text] */
 function normalizeLabel(text = "") {
   return String(text)
     .toLowerCase()
@@ -284,9 +311,11 @@ const ALL_REJECT = Object.values(REJECT_WORDS).flat();
 const ALL_ACCEPT = Object.values(ACCEPT_WORDS).flat();
 const SHORT_EXACT = new Set(["ok", "okay", "tamam", "allow", "agree", "accept", "deny", "refuse", "reject", "decline"]);
 
+/** @param {string} label @param {string} phrase */
 const phraseIn = (label, phrase) =>
   SHORT_EXACT.has(phrase) ? label === phrase || label.startsWith(`${phrase} `) : label.includes(phrase);
 
+/** @param {string} [text] */
 export function classifyButton(text = "") {
   const label = normalizeLabel(text);
   if (!label || label.length > 48) return "";
@@ -296,15 +325,18 @@ export function classifyButton(text = "") {
   return "";
 }
 
+/** @param {{ found?: boolean, buttons?: ConsentButton[] } | null} [banner] */
 export function refusalParity(banner) {
   if (!banner?.found) return null;
   const buttons = banner.buttons || [];
+  /** @param {string} kind */
   const pick = (kind) =>
     buttons.filter((button) => button.kind === kind).sort((a, b) => b.width * b.height - a.width * a.height)[0] || null;
   const accept = pick("accept");
   const reject = pick("reject");
-  if (!accept) return { status: "no-accept", accept, reject };
-  if (!reject) return { status: "missing", accept, reject };
+  if (!accept) return { status: /** @type {const} */ ("no-accept"), accept, reject };
+  if (!reject) return { status: /** @type {const} */ ("missing"), accept, reject };
+  /** @type {string[]} */
   const problems = [];
   const acceptArea = accept.width * accept.height;
   const rejectArea = reject.width * reject.height;
@@ -318,250 +350,39 @@ export function refusalParity(banner) {
     problems.push(
       `"${reject.text}" text contrast is ${reject.textContrast.toFixed(1)}:1 against ${accept.textContrast.toFixed(1)}:1`
     );
-  return { status: problems.length ? "demoted" : "equal", accept, reject, problems };
+  return {
+    status: problems.length ? /** @type {const} */ ("demoted") : /** @type {const} */ ("equal"),
+    accept,
+    reject,
+    problems
+  };
 }
 
-function snapshotPage({ accept, reject, settings, shortExact, tcfTimeoutMs, gpcPattern, optOutPattern, adPath }) {
-  const all = (root, selector) => {
-    const found = [];
-    const visit = (node) => {
-      if (!node?.querySelectorAll) return;
-      found.push(...node.querySelectorAll(selector));
-      for (const element of node.querySelectorAll("*")) if (element.shadowRoot) visit(element.shadowRoot);
-    };
-    visit(root);
-    return found;
-  };
-  const visible = (element) => {
-    const rect = element.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) return false;
-    const style = getComputedStyle(element);
-    return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05;
-  };
-  const parseColor = (value) => {
-    const parts =
-      String(value)
-        .match(/[\d.]+/g)
-        ?.map(Number) || [];
-    if (parts.length < 3) return null;
-    return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
-  };
-  const parentOf = (element) => element.parentElement || element.getRootNode?.()?.host || null;
-  const backgroundOf = (element) => {
-    for (let node = element; node; node = parentOf(node)) {
-      const color = parseColor(getComputedStyle(node).backgroundColor);
-      if (color && color.a > 0.5) return color;
-    }
-    return { r: 255, g: 255, b: 255, a: 1 };
-  };
-  const luminance = ({ r, g, b }) => {
-    const channel = (value) => {
-      const c = value / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-  };
-  const contrast = (a, b) => {
-    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100;
-  };
-  const normalize = (text) =>
-    String(text || "")
-      .toLowerCase()
-      .replace(/[‘’]/g, "'")
-      .replace(/[^\p{L}\p{M}\p{N}' -]+/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  const has = (label, phrase) =>
-    shortExact.includes(phrase) ? label === phrase || label.startsWith(`${phrase} `) : label.includes(phrase);
-  const classify = (text) => {
-    const label = normalize(text);
-    if (!label || label.length > 48) return "";
-    if (reject.some((phrase) => has(label, phrase))) return "reject";
-    if (settings.some((phrase) => label.includes(phrase))) return "settings";
-    if (accept.some((phrase) => has(label, phrase))) return "accept";
-    return "";
-  };
-  const COOKIE_TEXT =
-    /cookie|consent|gdpr|datenschutz|confidentialité|privacidad|privacy|プライバシー|クッキー|쿠키|隐私|ملفات تعريف الارتباط|कुकी|çerez|ciasteczk|integritet|privacybeleid/i;
-  const CMP_SELECTORS = [
-    "#onetrust-banner-sdk",
-    "#CybotCookiebotDialog",
-    "#didomi-notice",
-    "#didomi-host",
-    "#usercentrics-root",
-    "#usercentrics-cmp-ui",
-    ".qc-cmp2-container",
-    "#truste-consent-track",
-    ".iubenda-cs-container",
-    "#cmplz-cookiebanner-container",
-    ".cky-consent-container",
-    "#cookie-law-info-bar",
-    "#BorlabsCookieBox",
-    ".osano-cm-window",
-    "#termly-code-snippet-support",
-    ".cc-window",
-    "#cookiescript_injected",
-    ".klaro",
-    "#axeptio_overlay",
-    "[id*='cookie' i][role='dialog']",
-    "[class*='cookie' i][role='dialog']",
-    "[aria-label*='cookie' i]",
-    "[aria-label*='consent' i]"
-  ];
-  const buttonSelector = "button, a, [role='button'], input[type='button'], input[type='submit']";
-  const buttonsIn = (root) =>
-    all(root, buttonSelector)
-      .filter(visible)
-      .map((element) => ({
-        element,
-        text: element.innerText || element.value || element.getAttribute("aria-label") || ""
-      }));
-  let banner = null;
-  for (const selector of CMP_SELECTORS) {
-    const candidate = all(document, selector).find(
-      (element) => visible(element) || (element.shadowRoot && buttonsIn(element.shadowRoot).length)
-    );
-    if (candidate) {
-      banner = candidate;
-      break;
-    }
-  }
-  if (!banner) {
-    const overlays = all(document, "body *").filter((element) => {
-      const style = getComputedStyle(element);
-      const overlay =
-        ["fixed", "sticky"].includes(style.position) ||
-        element.getAttribute("role") === "dialog" ||
-        element.getAttribute("aria-modal") === "true";
-      if (!overlay || !visible(element)) return false;
-      const text = (element.innerText || "").slice(0, 4000);
-      return COOKIE_TEXT.test(text) && buttonsIn(element).length > 0;
-    });
-    banner =
-      overlays.find(
-        (element) =>
-          !overlays.some((other) => other !== element && other.contains(element) && other.innerText.length < 4000)
-      ) ||
-      overlays[0] ||
-      null;
-  }
-  const bannerBackground = banner ? backgroundOf(banner) : null;
-  const buttons = banner
-    ? [...buttonsIn(banner), ...(banner.shadowRoot ? buttonsIn(banner.shadowRoot) : [])]
-        .map(({ element, text }) => {
-          const kind = classify(text);
-          if (!kind) return null;
-          const rect = element.getBoundingClientRect();
-          const style = getComputedStyle(element);
-          const own = parseColor(style.backgroundColor);
-          const fill = own && own.a > 0.5 ? own : bannerBackground;
-          const ink = parseColor(style.color) || { r: 0, g: 0, b: 0 };
-          const border = parseColor(style.borderTopColor);
-          const outlined =
-            parseFloat(style.borderTopWidth) >= 1 &&
-            style.borderTopStyle !== "none" &&
-            border &&
-            border.a > 0.5 &&
-            contrast(border, bannerBackground) >= 1.5;
-          return {
-            kind,
-            text: text.replace(/\s+/g, " ").trim().slice(0, 48),
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
-            fillContrast: contrast(fill, bannerBackground),
-            textContrast: contrast(ink, fill),
-            outlined: Boolean(outlined)
-          };
-        })
-        .filter(Boolean)
-    : [];
-  if (buttons.some((button) => button.kind === "reject")) {
-    const elements = [...buttonsIn(banner), ...(banner.shadowRoot ? buttonsIn(banner.shadowRoot) : [])];
-    const sized = elements
-      .filter(({ text }) => classify(text) === "reject")
-      .sort((a, b) => {
-        const area = (item) => item.element.getBoundingClientRect().width * item.element.getBoundingClientRect().height;
-        return area(b) - area(a);
-      })[0];
-    if (sized) globalThis.__sfkReject = sized.element;
-  }
-  const cookies = document.cookie
-    .split(";")
-    .map((part) => part.split("=")[0].trim())
-    .filter(Boolean);
-  let storage = [];
-  try {
-    storage = Object.keys(localStorage).slice(0, 200);
-  } catch {
-    storage = [];
-  }
-  const links = all(document, "a, button")
-    .map((element) => (element.innerText || element.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim())
-    .filter((text) => text && text.length < 80);
-  const optOutLink = links.find((text) => new RegExp(optOutPattern, "i").test(text)) || "";
-  const bodyText = (document.body?.innerText || "").slice(0, 30_000);
-  const gpcConfirmation = (bodyText.match(new RegExp(gpcPattern, "i")) || [""])[0];
-  const adTags =
-    Boolean(document.querySelector("ins.adsbygoogle")) ||
-    [...document.querySelectorAll("script[src]")].some((node) => new RegExp(adPath).test(node.src)) ||
-    Boolean(globalThis.googletag?.apiReady) ||
-    Array.isArray(globalThis.adsbygoogle);
-  const tcf = new Promise((resolve) => {
-    const api = globalThis.__tcfapi;
-    if (typeof api !== "function") return resolve({ present: false });
-    const timer = setTimeout(() => resolve({ present: true, responded: false }), tcfTimeoutMs);
-    try {
-      api("ping", 2, (ping) => {
-        const done = (data = {}) => {
-          clearTimeout(timer);
-          resolve({
-            present: true,
-            responded: true,
-            cmpId: Number(ping?.cmpId || data.cmpId || 0),
-            cmpLoaded: Boolean(ping?.cmpLoaded),
-            tcfPolicyVersion: Number(ping?.tcfPolicyVersion || data.tcfPolicyVersion || 0),
-            gdprApplies: ping?.gdprApplies ?? data.gdprApplies ?? null
-          });
-        };
-        if (ping?.tcfPolicyVersion) return done();
-        try {
-          api("getTCData", 2, (data) => done(data || {}));
-        } catch {
-          done();
-        }
-      });
-    } catch {
-      clearTimeout(timer);
-      resolve({ present: true, responded: false });
-    }
-  });
-  return tcf.then((tcfResult) => ({
-    banner: { found: Boolean(banner) && buttons.length > 0, buttons },
-    cookies,
-    storage,
-    optOutLink,
-    gpcConfirmation,
-    adTags,
-    tcf: tcfResult,
-    gpcSignal: globalThis.navigator?.globalPrivacyControl === true
-  }));
-}
-
+/** @param {BrowserTab} page @param {number} ms */
 const pause = (page, ms) =>
-  page.evaluate((wait) => new Promise((resolve) => setTimeout(resolve, wait)), ms).catch(() => {});
+  page
+    .evaluate(
+      /** @param {number} wait */
+      (wait) => new Promise((resolve) => setTimeout(resolve, wait)),
+      ms
+    )
+    .catch(() => {});
 
+/** @param {ConsentBrowser} browser */
 async function isolatedPage(browser) {
   const context =
     typeof browser.createBrowserContext === "function" ? await browser.createBrowserContext().catch(() => null) : null;
   if (context) {
-    const page = await context.newPage();
+    /** @description Playwright and Puppeteer tabs both have on; setExtraHTTPHeaders and evaluateOnNewDocument are optional-chained where used. */
+    const page = /** @type {ConsentTab} */ (await context.newPage());
     return { page, close: () => context.close().catch(() => {}) };
   }
-  const page = await browser.newPage();
+  /** @description As above: every supported tab has on. */
+  const page = /** @type {ConsentTab} */ (await browser.newPage());
   return { page, close: () => Promise.resolve(page.close()).catch(() => {}) };
 }
 
+/** @param {number} tcfTimeoutMs @returns {SnapshotArgs} */
 const snapshotArgs = (tcfTimeoutMs) => ({
   accept: ALL_ACCEPT,
   reject: ALL_REJECT,
@@ -573,8 +394,10 @@ const snapshotArgs = (tcfTimeoutMs) => ({
   adPath: PUBLISHER_AD_PATH.source
 });
 
+/** @param {ConsentBrowser} browser @param {string} url @param {{ prepare?: ((page: BrowserTab) => unknown) | undefined, gpc?: boolean, rejectAfter?: boolean, settleMs: number, tcfTimeoutMs: number }} options @returns {Promise<ProbeRun>} */
 async function renderOnce(browser, url, { prepare, gpc = false, rejectAfter = false, settleMs, tcfTimeoutMs }) {
   const { page, close } = await isolatedPage(browser);
+  /** @type {ProbeRequest[]} */
   const requests = [];
   let phase = "load";
   try {
@@ -596,18 +419,15 @@ async function renderOnce(browser, url, { prepare, gpc = false, rejectAfter = fa
       if (!/timeout/i.test(String(error?.message || ""))) throw error;
     });
     await pause(page, settleMs);
+    /** @type {ConsentSnapshot} */
     const before = await page.evaluate(snapshotPage, snapshotArgs(tcfTimeoutMs));
     if (!rejectAfter || !before.banner.buttons.some((button) => button.kind === "reject")) {
       return { before, requests, rejected: false };
     }
     phase = "after-reject";
-    const clicked = await page.evaluate(() => {
-      const target = globalThis.__sfkReject;
-      if (!target) return false;
-      target.click();
-      return true;
-    });
+    const clicked = await page.evaluate(clickStoredReject);
     await pause(page, settleMs);
+    /** @type {ConsentSnapshot | null} */
     let after = null;
     try {
       after = await page.evaluate(snapshotPage, snapshotArgs(0));
@@ -621,8 +441,11 @@ async function renderOnce(browser, url, { prepare, gpc = false, rejectAfter = fa
   }
 }
 
+/** @param {ProbeRequest[]} requests @param {string} phaseName @param {string[]} keys @param {string} pageUrl */
 function vendorsSeen(requests, phaseName, keys, pageUrl) {
+  /** @type {Map<string, SeenVendor>} */
   const seen = new Map();
+  /** @param {TrackerVendor | null} found @param {{ host?: string, cookie?: string }} detail */
   const add = (found, detail) => {
     if (!found) return;
     const entry = seen.get(found.name) || { name: found.name, category: found.category, hosts: [], cookies: [] };
@@ -638,6 +461,7 @@ function vendorsSeen(requests, phaseName, keys, pageUrl) {
   return [...seen.values()];
 }
 
+/** @param {{ url: string, first?: ProbeRun | null, gpcRun?: ProbeRun | null, gpcFile?: GpcFile }} run */
 export function summarizeConsentProbe({ url, first, gpcRun, gpcFile = null }) {
   if (!first?.before) return null;
   const before = first.before;
@@ -687,9 +511,13 @@ export function summarizeConsentProbe({ url, first, gpcRun, gpcFile = null }) {
   };
 }
 
+/** @param {ConsentBrowser} browser @param {string} url @param {{ settleMs?: number, tcfTimeoutMs?: number, timeoutMs?: number, prepare?: (page: BrowserTab) => unknown, gpcFile?: GpcFile | Promise<GpcFile> }} [options] @returns {Promise<ConsentProbe>} */
 export async function probeConsent(browser, url, options = {}) {
-  const settleMs = Number.isFinite(options.settleMs) ? options.settleMs : SETTLE_MS;
-  const tcfTimeoutMs = Number.isFinite(options.tcfTimeoutMs) ? options.tcfTimeoutMs : TCF_TIMEOUT_MS;
+  const settleMs = Number.isFinite(options.settleMs) ? /** @type {number} */ (options.settleMs) : SETTLE_MS;
+  const tcfTimeoutMs = Number.isFinite(options.tcfTimeoutMs)
+    ? /** @type {number} */ (options.tcfTimeoutMs)
+    : TCF_TIMEOUT_MS;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
   const work = (async () => {
     const first = await renderOnce(browser, url, {
@@ -710,17 +538,22 @@ export async function probeConsent(browser, url, options = {}) {
   try {
     return await Promise.race([
       work,
-      new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), options.timeoutMs || PROBE_TIMEOUT_MS);
-      })
+      new Promise(
+        /** @param {(value: null) => void} resolve */
+        (resolve) => {
+          timer = setTimeout(() => resolve(null), options.timeoutMs || PROBE_TIMEOUT_MS);
+        }
+      )
     ]);
   } catch {
     return null;
   } finally {
-    clearTimeout(timer);
+    /** @description The race's executor above sets timer synchronously, before anything is awaited. */
+    clearTimeout(/** @type {ReturnType<typeof setTimeout>} */ (timer));
   }
 }
 
+/** @param {FetchedText | null} [fetched] */
 export function gpcFileStatus(fetched) {
   if (!fetched) return null;
   if (!fetched.ok) return { found: false };
@@ -732,6 +565,7 @@ export function gpcFileStatus(fetched) {
   }
 }
 
+/** @param {SeenVendor[]} items */
 const describe = (items) =>
   items
     .map((item) => {
@@ -742,6 +576,7 @@ const describe = (items) =>
     })
     .join("; ");
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {{ pageUrl?: string, [field: string]: unknown }} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "issue",
   severity,
@@ -755,6 +590,7 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+/** @param {ConsentProbe} [probe] */
 export function consentFindings(probe) {
   if (!probe) return [];
   const findings = [];
@@ -910,6 +746,7 @@ export function consentFindings(probe) {
   return findings;
 }
 
+/** @param {GpcFile} [file] */
 function gpcFileLine(file) {
   if (!file) return "";
   if (!file.found) return " There is no /.well-known/gpc.json file.";

@@ -4,5 +4,5 @@
     "lib": ["es2022", "dom", "dom.iterable"],
     "types": []
   },
-  "include": ["shared/audit/page-facts.browser.js"]
+  "include": ["shared/audit/page-facts.browser.js", "shared/audit/consent-snapshot.browser.js"]
 }

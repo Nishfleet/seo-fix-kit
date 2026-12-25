@@ -13,6 +13,7 @@ const NESTED_QUANTIFIER = /\((?:[^()\\]|\\.)*[*+}](?:[^()\\]|\\.)*\)\s*[*+{]/;
 const QUANTIFIED_ALTERNATION = /\((?:[^()\\]|\\.)*\|(?:[^()\\]|\\.)*\)\s*[*+{]/;
 const BACK_REFERENCE = /\\[1-9]|\\k</;
 
+/** @param {unknown} value */
 const cleanTag = (value) =>
   String(value || "")
     .replace(/\s+/g, " ")
@@ -36,6 +37,7 @@ export function safeRegex(pattern) {
   }
 }
 
+/** @param {unknown} value */
 export function parsePositionBand(value) {
   const text = String(value ?? "").trim();
   let match = text.match(/^(\d{1,3})\s*(?:-|–|to)\s*(\d{1,3})$/);
@@ -52,6 +54,10 @@ export function parsePositionBand(value) {
   return null;
 }
 
+/** @typedef {{ tag?: unknown, match?: unknown, value?: unknown }} TagRule */
+/** @typedef {{ keyword: string, url?: string | null, position: number }} TagRow */
+
+/** @param {TagRule | null | undefined} input */
 export function cleanTagRule(input) {
   const tag = cleanTag(input?.tag);
   if (!tag) return { ok: false, error: "Name the group the rule adds keywords to." };
@@ -83,14 +89,16 @@ export function cleanTagRule(input) {
   return { ok: true, rule: { tag, match, value } };
 }
 
+/** @param {string | null | undefined} url */
 function pathOf(url) {
   try {
-    return new URL(url).pathname.toLowerCase();
+    return new URL(String(url)).pathname.toLowerCase();
   } catch {
     return "";
   }
 }
 
+/** @param {TagRule | null | undefined} rule @returns {((row: TagRow, monthly?: number) => boolean) | null} */
 export function tagRuleTest(rule) {
   const value = String(rule?.value ?? "");
   switch (rule?.match) {
@@ -123,12 +131,15 @@ export function tagRuleTest(rule) {
   }
 }
 
+/** @param {TagRow[] | null | undefined} latest @param {(TagRule | null | undefined)[] | null | undefined} rules @param {({ keyword?: unknown, monthly?: unknown } | null | undefined)[] | null} [volumes] */
 export function tagRuleRows(latest, rules, volumes = []) {
+  /** @type {Map<string, number>} */
   const monthly = new Map();
   for (const row of volumes || []) {
     const value = Number(row?.monthly);
     if (row?.keyword && Number.isFinite(value)) monthly.set(String(row.keyword), value);
   }
+  /** @type {{ keyword: string, tag: string, automatic: boolean }[]} */
   const out = [];
   for (const rule of (rules || []).slice(0, TAG_RULES_MAX)) {
     const test = tagRuleTest(rule);
@@ -141,6 +152,7 @@ export function tagRuleRows(latest, rules, volumes = []) {
   return out;
 }
 
+/** @param {unknown} text */
 export function parseKeywordLines(text) {
   const lines = String(text || "")
     .split(/\n+/)
@@ -169,6 +181,7 @@ export function parseKeywordLines(text) {
     .filter((row) => row.keyword);
 }
 
+/** @param {unknown} value */
 export function splitTagCell(value) {
   return [
     ...new Set(
