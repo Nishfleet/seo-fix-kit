@@ -44,6 +44,8 @@
     "shared/audit/render-page.js",
     "shared/audit/rules/page-delivery.js",
     "shared/audit/rules/page-security.js",
+    "shared/audit/crawl.js",
+    "shared/audit/static-facts.js",
     "shared/bot-walls.js",
     "shared/error-pages.js",
     "shared/html-scan.js",
