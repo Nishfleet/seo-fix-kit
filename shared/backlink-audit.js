@@ -27,10 +27,22 @@ const RISKY_SOURCE_PATTERNS = [
   "cbd"
 ];
 
+/** @typedef {{ id: string, sourceUrl: string, targetUrl: string, anyPage?: boolean, anchorText: string, statusHint: string, firstSeen: string, lastSeen: string }} BacklinkRow */
+/** @typedef {{ ok: boolean, status: number, evidence: string }} TargetStatus */
+/** @typedef {keyof typeof BACKLINK_SOURCES} BacklinkSourceId */
+/** @typedef {import("./audit/types").AuditFetcher} Fetcher */
+/** @typedef {{ fetcher?: Fetcher, privateAddressResolver?: import("./audit/types").PrivateDnsGuard, targetOrigin: string, targetHost: string, targetPageMap: Map<string, TargetStatus> }} InspectContext */
+
+/** @param {{ backlinks?: unknown, backlinkRows?: unknown, backlink_rows?: unknown, backlinkCsv?: unknown, backlink_csv?: unknown }} [input] rows as an array of objects, or CSV or tab-separated text
+ * @param {string} [targetUrl] the page a row points at when it names none
+ * @param {{ limit?: number, allowPrivate?: boolean }} [options]
+ * @returns {{ ok: false, error: string, assetLinks?: undefined } | { ok: true, rows: BacklinkRow[], assetLinks: number }} */
 export function parseBacklinkRows(input = {}, targetUrl = "", options = {}) {
   const raw =
     input.backlinks ?? input.backlinkRows ?? input.backlink_rows ?? input.backlinkCsv ?? input.backlink_csv ?? "";
+  /** @type {Record<string, unknown>[]} */
   const rows = Array.isArray(raw) ? raw : parseBacklinkText(raw);
+  /** @type {BacklinkRow[]} */
   const normalized = [];
   const seen = new Set();
   let assetLinks = 0;
@@ -75,6 +87,7 @@ export function parseBacklinkRows(input = {}, targetUrl = "", options = {}) {
   return { ok: true, rows: normalized, assetLinks };
 }
 
+/** @param {{ sourceUrl?: string, targetUrl?: string, anchorText?: string }[] | null} [rows] */
 export function backlinkRowsKey(rows = []) {
   return (rows || [])
     .map((row) => `${row.sourceUrl || ""}|${row.targetUrl || ""}|${row.anchorText || ""}`)
@@ -93,10 +106,19 @@ export const BACKLINK_SOURCES = {
   }
 };
 
+/** @param {unknown} value
+ * @returns {value is BacklinkSourceId} */
+const isBacklinkSource = (value) => Object.hasOwn(BACKLINK_SOURCES, String(value));
+
+/** @param {unknown} value
+ * @returns {BacklinkSourceId} */
 export function backlinkSource(value) {
-  return Object.hasOwn(BACKLINK_SOURCES, value) ? value : "self-serve-import";
+  return isBacklinkSource(value) ? value : "self-serve-import";
 }
 
+/** @param {{ url?: string, origin?: string, pages?: { ok?: boolean, status?: number, url?: string, finalUrl?: string }[] }} [report] the audit report so far
+ * @param {unknown} [input] the backlink rows to check, as an array or CSV text
+ * @param {{ source?: string, allowPrivate?: boolean, limit?: number, fetcher?: Fetcher, privateAddressResolver?: import("./audit/types").PrivateDnsGuard, keywords?: string[], spamUpdate?: { name?: string } | null }} [options] */
 export async function buildBacklinkAudit(report = {}, input = [], options = {}) {
   const source = backlinkSource(options.source);
   const parsed = parseBacklinkRows({ backlinks: input }, report.url || "", {
@@ -162,6 +184,7 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
   };
 }
 
+/** @param {{ status?: string, source?: string, summary?: { imported?: number, live?: number, lost?: number, toxicRisk?: number, brokenTargets?: number }, rows?: unknown[], repairOpportunities?: { priority?: number, severity?: string, title?: string, proof?: string, fix?: string, acceptance?: string }[] }} [audit] */
 export function backlinkAuditBriefLines(audit = {}) {
   if (audit.status !== "ready" || !audit.rows?.length) return [];
   const lines = [
@@ -193,6 +216,7 @@ export function backlinkAuditBriefLines(audit = {}) {
   return lines;
 }
 
+/** @param {unknown} [input] */
 function parseBacklinkText(input = "") {
   const text = String(input || "").trim();
   if (!text) return [];
@@ -212,7 +236,7 @@ function parseBacklinkText(input = "") {
     return headers.reduce((row, header, index) => {
       row[header] = cells[index] || "";
       return row;
-    }, {});
+    }, /** @type {Record<string, string>} */ ({}));
   });
 }
 
@@ -222,6 +246,7 @@ function normalizeHeader(value = "") {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+  /** @type {Record<string, string>} */
   const aliases = {
     source: "sourceUrl",
     source_url: "sourceUrl",
@@ -242,6 +267,8 @@ function normalizeHeader(value = "") {
   return aliases[key] || key;
 }
 
+/** @param {BacklinkRow} row
+ * @param {InspectContext} context */
 async function inspectBacklinkRow(row, context) {
   const source = await fetchSource(row.sourceUrl, context.fetcher, context.privateAddressResolver);
   const links = source.html ? extractLinks(source.html, row.sourceUrl) : [];
@@ -295,6 +322,9 @@ async function inspectBacklinkRow(row, context) {
   };
 }
 
+/** @param {string} url
+ * @param {Fetcher | undefined} fetcher
+ * @param {import("./audit/types").PrivateDnsGuard | undefined} privateAddressResolver */
 async function fetchSource(url, fetcher, privateAddressResolver) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -318,12 +348,21 @@ async function fetchSource(url, fetcher, privateAddressResolver) {
         : "";
     return { ok: response.ok, status: response.status, contentType, html: body, finalUrl };
   } catch (error) {
-    return { ok: false, status: 0, contentType: "", html: "", error: error?.message || "Could not fetch source page." };
+    return {
+      ok: false,
+      status: 0,
+      contentType: "",
+      html: "",
+      error: /** @type {{ message?: string } | null | undefined} */ (error)?.message || "Could not fetch source page."
+    };
   } finally {
     clearTimeout(timeout);
   }
 }
 
+/** @param {string} targetUrl
+ * @param {InspectContext} context
+ * @returns {Promise<TargetStatus>} */
 async function targetStatusFor(targetUrl, context) {
   const normalized = stripHash(targetUrl);
   const known = context.targetPageMap.get(normalized);
@@ -355,6 +394,7 @@ async function targetStatusFor(targetUrl, context) {
 }
 
 export function extractLinks(html = "", baseUrl = "") {
+  /** @type {{ href: string, rel: string, anchorText: string }[]} */
   const links = [];
   for (const match of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
     const href = attr(match[1], "href");
@@ -392,6 +432,7 @@ export function normalizeUrlForComparison(value = "") {
   }
 }
 
+/** @param {string} value */
 const comparableHost = (value) => {
   try {
     return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
@@ -400,6 +441,8 @@ const comparableHost = (value) => {
   }
 };
 
+/** @param {string} href
+ * @param {{ targetUrl: string, anyPage?: boolean }} row */
 function linkMatchesTarget(href, row) {
   if (normalizeUrlForComparison(href) === normalizeUrlForComparison(row.targetUrl)) return true;
   return Boolean(row.anyPage) && comparableHost(href) !== "" && comparableHost(href) === comparableHost(row.targetUrl);
@@ -420,6 +463,7 @@ function riskySourceSignals(sourceUrl = "") {
   return [...new Set(signals)].slice(0, 5);
 }
 
+/** @type {[label: string, pattern: RegExp][]} */
 const SALE_PAGE = [
   ["write-for-us page", /\bwrite[\s_-]*for[\s_-]*us\b/i],
   ["guest-post page", /\b(?:submit[\s_-]*(?:a[\s_-]*)?)?guest[\s_-]*posts?(?:ing)?\b/i],
@@ -428,6 +472,7 @@ const SALE_PAGE = [
 ];
 export const SELLS_POSTS_OUTBOUND = 150;
 
+/** @param {string} value */
 function urlPath(value) {
   try {
     return decodeURIComponent(new URL(value).pathname);
@@ -469,13 +514,20 @@ export function sellsPostsSignals(links = [], sourceUrl = "") {
   return signals;
 }
 
+/** @typedef {Awaited<ReturnType<typeof inspectBacklinkRow>>} InspectedBacklinkRow */
+
+/** @param {InspectedBacklinkRow[]} rows
+ * @param {string} targetHost */
 function anchorTextRisks(rows = [], targetHost = "") {
   const anchors = rows
     .map((row) => cleanText(row.discoveredAnchorText || row.anchorText || "", 120).toLowerCase())
     .filter(Boolean);
   const total = anchors.length;
   if (total < 3) return [];
-  const counts = anchors.reduce((map, anchor) => map.set(anchor, (map.get(anchor) || 0) + 1), new Map());
+  const counts = anchors.reduce(
+    (map, anchor) => map.set(anchor, (map.get(anchor) || 0) + 1),
+    /** @type {Map<string, number>} */ (new Map())
+  );
   const brandTokens = new Set(
     String(targetHost || "")
       .replace(/^www\./, "")
@@ -491,6 +543,7 @@ function anchorTextRisks(rows = [], targetHost = "") {
 
 export const EXACT_ANCHOR_SHARE = 0.3;
 const ANCHOR_GROUPS = ["brand", "url", "exact", "other"];
+/** @param {string} text */
 const words = (text) => text.split(/\s+/).filter(Boolean).length;
 
 /** @param {string} anchor a link's anchor text
@@ -508,7 +561,7 @@ export function anchorGroup(anchor = "", targetHost = "", keywords = []) {
   return exact ? "exact" : "other";
 }
 
-/** @param {any[]} rows audited backlink rows
+/** @param {{ live?: boolean, discoveredAnchorText?: string, anchorText?: string, sourceUrl: string }[]} rows audited backlink rows
  * @param {string} targetHost the audited site's host
  * @param {string[]} keywords the keywords the site tracks
  * @returns {{ total: number, counts: Record<string, number>, shares: Record<string, number>, exactLinks: { sourceUrl: string, anchor: string }[], keywordsKnown: boolean }} the anchor text mix in four groups */
@@ -517,6 +570,7 @@ export function anchorMix(rows = [], targetHost = "", keywords = []) {
     ...new Set(keywords.map((keyword) => cleanText(String(keyword || ""), 120).toLowerCase()).filter(Boolean))
   ];
   const counts = Object.fromEntries(ANCHOR_GROUPS.map((group) => [group, 0]));
+  /** @type {{ sourceUrl: string, anchor: string }[]} */
   const exactLinks = [];
   const live = rows.filter((row) => row.live);
   for (const row of live) {
@@ -532,6 +586,10 @@ export function anchorMix(rows = [], targetHost = "", keywords = []) {
   return { total, counts, shares, exactLinks, keywordsKnown: wanted.length > 0 };
 }
 
+/** @param {InspectedBacklinkRow[]} rows
+ * @param {ReturnType<typeof anchorTextRisks>} anchorRisks
+ * @param {{ name?: string } | null} [spamUpdate]
+ * @param {ReturnType<typeof anchorMix> | null} [mix] */
 function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = null, mix = null) {
   const items = [];
   const selling = rows.filter((row) => row.live && row.sellsPosts?.length);
@@ -553,7 +611,10 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = n
   const lost = rows.filter((row) => row.lost);
   if (lost.length) {
     const reasons = Object.entries(
-      lost.reduce((map, row) => ({ ...map, [row.lostReason]: (map[row.lostReason] || 0) + 1 }), {})
+      lost.reduce(
+        (map, row) => ({ ...map, [row.lostReason]: (map[row.lostReason] || 0) + 1 }),
+        /** @type {Record<string, number>} */ ({})
+      )
     )
       .map(([reason, count]) => `${count} ${LOST_REASON_TEXT[reason] || reason}`)
       .join(", ");
@@ -632,6 +693,7 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = n
   }));
 }
 
+/** @param {{ row: BacklinkRow, source: Awaited<ReturnType<typeof fetchSource>>, matchingLinks: ReturnType<typeof extractLinks>, targetStatus: TargetStatus, riskySignals: string[] }} proof */
 function backlinkProof({ row, source, matchingLinks, targetStatus, riskySignals }) {
   if (!source.ok) return `Source ${row.sourceUrl} returned ${source.status || source.error || "no response"}.`;
   if (!matchingLinks.length)
@@ -641,6 +703,8 @@ function backlinkProof({ row, source, matchingLinks, targetStatus, riskySignals 
   return `Source ${row.sourceUrl} links to ${matchingLinks[0].href} with anchor "${matchingLinks[0].anchorText || row.anchorText || "unknown"}".`;
 }
 
+/** @param {{ ok?: boolean, status?: number, url?: string, finalUrl?: string }[]} pages
+ * @returns {Map<string, TargetStatus>} */
 function pageStatusMap(pages = []) {
   const map = new Map();
   for (const page of pages) {
@@ -655,6 +719,7 @@ function pageStatusMap(pages = []) {
   return map;
 }
 
+/** @type {Record<string, string>} */
 const LOST_REASON_TEXT = {
   "page-gone": "linking page deleted",
   unreachable: "linking page not loading",

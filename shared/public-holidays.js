@@ -1,5 +1,8 @@
 const DAY_MS = 86_400_000;
 
+/** @typedef {{ name: string, on: (year: number) => number | null }} Holiday */
+
+/** @param {number} year */
 function easter(year) {
   const a = year % 19;
   const b = Math.floor(year / 100);
@@ -18,8 +21,11 @@ function easter(year) {
   return Date.UTC(year, month - 1, day);
 }
 
+/** @type {(month: number, day: number, name: string) => Holiday} */
 const fixed = (month, day, name) => ({ name, on: (year) => Date.UTC(year, month - 1, day) });
+/** @type {(offset: number, name: string) => Holiday} */
 const fromEaster = (offset, name) => ({ name, on: (year) => easter(year) + offset * DAY_MS });
+/** @type {(month: number, weekday: number, nth: number, name: string) => Holiday} */
 const nthWeekday = (month, weekday, nth, name) => ({
   name,
   on: (year) => {
@@ -32,6 +38,7 @@ const nthWeekday = (month, weekday, nth, name) => ({
     return last - ((new Date(last).getUTCDay() - weekday + 7) % 7) * DAY_MS;
   }
 });
+/** @type {(month: number, day: number, weekday: number, name: string) => Holiday} */
 const lastWeekdayOnOrBefore = (month, day, weekday, name) => ({
   name,
   on: (year) => {
@@ -39,6 +46,7 @@ const lastWeekdayOnOrBefore = (month, day, weekday, name) => ({
     return at - ((new Date(at).getUTCDay() - weekday + 7) % 7) * DAY_MS;
   }
 });
+/** @type {(dates: string[], name: string) => Holiday} */
 const dated = (dates, name) => ({
   name,
   on: (year) => {
@@ -61,6 +69,7 @@ const ASSUMPTION = fixed(8, 15, "Assumption Day");
 const ALL_SAINTS = fixed(11, 1, "All Saints' Day");
 const EPIPHANY = fixed(1, 6, "Epiphany");
 
+/** @type {Readonly<Record<string, Holiday[]>>} */
 export const COUNTRY_HOLIDAYS = Object.freeze({
   US: [
     NEW_YEAR,
@@ -235,6 +244,9 @@ export const COUNTRY_HOLIDAYS = Object.freeze({
 
 const FALLBACK = [CHRISTMAS, NEW_YEAR];
 
+/** @param {number} now
+ * @param {string | null | undefined} [regionCode]
+ * @returns {{ name: string, date: string }[]} */
 export function upcomingHolidays(now, regionCode = "", windowDays = 21) {
   const list = COUNTRY_HOLIDAYS[String(regionCode || "").toUpperCase()] || FALLBACK;
   const start = Math.floor(now / DAY_MS) * DAY_MS;
@@ -242,7 +254,10 @@ export function upcomingHolidays(now, regionCode = "", windowDays = 21) {
   const year = new Date(now).getUTCFullYear();
   return list
     .flatMap((holiday) => [year, year + 1].map((at) => ({ name: holiday.name, at: holiday.on(at) })))
-    .filter((holiday) => Number.isFinite(holiday.at) && holiday.at >= start && holiday.at <= end)
+    .filter(
+      /** @returns {holiday is { name: string, at: number }} */
+      (holiday) => holiday.at !== null && Number.isFinite(holiday.at) && holiday.at >= start && holiday.at <= end
+    )
     .sort((a, b) => a.at - b.at)
     .map((holiday) => ({ name: holiday.name, date: new Date(holiday.at).toISOString().slice(0, 10) }));
 }

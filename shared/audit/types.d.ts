@@ -143,6 +143,7 @@ export interface RenderedPageFacts extends PageView {
   appleTouchIcon?: string;
   videoEmbeds?: string[];
   domHygiene?: { overlays?: PageOverlay[] };
+  phoneHrefs?: string[];
 }
 
 export interface WaterfallSummary {
@@ -233,6 +234,7 @@ export interface AuditPage {
   static?: StaticPageFacts;
   rendered?: RenderedPageFacts;
   plainWall?: string;
+  localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
   storeFacts?: { products?: { hasOffer?: boolean }[] };
   resourceWaterfall?: {
@@ -342,3 +344,80 @@ export type UrlGuard = (url: string) => { ok: boolean; [field: string]: unknown 
 
 /** @description Says whether a host name resolves to a private address. */
 export type PrivateDnsGuard = (hostname: string) => Promise<boolean> | boolean;
+
+/** @description A fetch function the audit uses in place of the global one, as fetchPublicUrl takes it. */
+export type AuditFetcher = (input: string, init?: RequestInit) => Promise<Response> | Response;
+
+/** @description A postal address as the LocalBusiness schema reader keeps it. */
+export interface SchemaAddress {
+  streetAddress?: string;
+  postalCode?: string;
+}
+
+/** @description The phones, addresses and names that one or more LocalBusiness nodes carry. */
+export interface SchemaNap {
+  telephones?: string[];
+  addresses?: SchemaAddress[];
+  names?: string[];
+}
+
+/** @description One LocalBusiness node: the page's own, a listed partner location or a department. */
+export interface SchemaNapEntry extends SchemaNap {
+  name?: string;
+  url?: string;
+  locality?: string;
+  key?: string;
+}
+
+/** @description What a page's LocalBusiness JSON-LD says, as localBusinessSchema in local-depth.js sums it up. */
+export interface LocalBusinessSchema extends SchemaNap {
+  streetAddress?: boolean;
+  areaServed?: string[];
+  nodes?: SchemaNapEntry[];
+  partnersOnly?: boolean;
+  listed?: SchemaNapEntry[];
+  units?: SchemaNapEntry[];
+  organization?: SchemaNap;
+}
+
+/** @description A Google Business Profile location, with the fields the listing rules read. */
+export interface GoogleLocation {
+  name?: string;
+  title?: string;
+  websiteUri?: string;
+  phoneNumbers?: { primaryPhone?: string };
+  storefrontAddress?: {
+    addressLines?: string[];
+    locality?: string;
+    administrativeArea?: string;
+    postalCode?: string;
+    regionCode?: string;
+  };
+  metadata?: { mapsUri?: string };
+  regularHours?: { periods?: unknown[] };
+  specialHours?: { specialHourPeriods?: ({ startDate?: { year?: number; month?: number; day?: number } } | null)[] };
+  profile?: { description?: string };
+  categories?: { primaryCategory?: { displayName?: string }; additionalCategories?: unknown[] };
+  reviews?: GoogleReviews | null;
+}
+
+/** @description The latest reviews of a Google Business Profile location. */
+export interface GoogleReviews {
+  reviews?: { replied?: boolean; createTime?: string; starRating?: string }[];
+  totalReviewCount?: number;
+  averageRating?: number;
+}
+
+/** @description A Merchant Center product, with the fields the listing rules read. */
+export interface MerchantProduct {
+  name?: string;
+  productAttributes?: { link?: string };
+  attributes?: { link?: string };
+  productStatus?: { itemLevelIssues?: { severity?: string; code?: string; description?: string }[] };
+}
+
+/** @description What the connected Google accounts returned for the audited site. */
+export interface GoogleListings {
+  business?: { checked?: boolean; locations?: GoogleLocation[] } | null;
+  merchant?: { checked?: boolean; products?: MerchantProduct[] } | null;
+}

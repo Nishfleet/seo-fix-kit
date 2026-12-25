@@ -1,9 +1,16 @@
 import { upcomingHolidays } from "./public-holidays.js";
 
+/** @typedef {import("./audit/types").GoogleLocation} GoogleLocation */
+/** @typedef {import("./audit/types").GoogleListings} GoogleListings */
+/** @typedef {import("./audit/types").GoogleReviews} GoogleReviews */
+/** @typedef {import("./audit/types").MerchantProduct} MerchantProduct */
+
 const MAX_ISSUE_EXAMPLES = 3;
+/** @param {string[]} items */
 const listFormat = (items) =>
   items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
+/** @param {unknown} [value] */
 function hostOf(value = "") {
   try {
     return new URL(String(value)).hostname.toLowerCase().replace(/^www\./, "");
@@ -12,6 +19,8 @@ function hostOf(value = "") {
   }
 }
 
+/** @param {unknown} value
+ * @param {unknown} host */
 export function sameSite(value, host) {
   const listed = hostOf(value);
   const audited = String(host || "")
@@ -20,6 +29,7 @@ export function sameSite(value, host) {
   return Boolean(listed && audited && listed === audited);
 }
 
+/** @param {GoogleLocation} [location] */
 export function listingAddress(location = {}) {
   const address = location.storefrontAddress || {};
   return [
@@ -33,6 +43,9 @@ export function listingAddress(location = {}) {
     .join(", ");
 }
 
+/** @param {GoogleLocation[]} [locations]
+ * @param {string} [host]
+ * @returns {{ listing: GoogleLocation | null, elsewhere: GoogleLocation | null }} */
 export function pickListing(locations = [], host = "") {
   const matching = locations.filter((location) => sameSite(location.websiteUri, host));
   if (matching.length) return { listing: matching[0], elsewhere: null };
@@ -40,6 +53,8 @@ export function pickListing(locations = [], host = "") {
   return { listing: null, elsewhere: null };
 }
 
+/** @param {GoogleLocation | null | undefined} listing
+ * @param {Record<string, unknown>} [localSeo] the local SEO details the user entered */
 export function localSeoFromListing(listing, localSeo = {}) {
   if (!listing || localSeo.enabled) return localSeo;
   const phone = String(listing.phoneNumbers?.primaryPhone || "");
@@ -50,12 +65,15 @@ export function localSeoFromListing(listing, localSeo = {}) {
   return { ...localSeo, businessName, phone, address, googleBusinessProfileUrl };
 }
 
+/** @param {MerchantProduct[]} [products]
+ * @param {string} [host] */
 export function merchantIssueSummary(products = [], host = "") {
   const onSite = products.filter((product) =>
     sameSite(product.productAttributes?.link || product.attributes?.link || "", host)
   );
   const disapproved = new Set();
   const demoted = new Set();
+  /** @type {Map<string, { description: string, count: number, severity: string }>} */
   const issues = new Map();
   for (const product of onSite) {
     for (const issue of product.productStatus?.itemLevelIssues || []) {
@@ -77,15 +95,17 @@ export function merchantIssueSummary(products = [], host = "") {
   };
 }
 
+/** @type {Record<string, number>} */
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 const DAY_MS = 86_400_000;
 
+/** @param {GoogleReviews | null | undefined} reviews */
 export function reviewSummary(reviews, now = Date.now()) {
   if (!reviews) return null;
   const list = reviews.reviews || [];
   const unanswered = list.filter((review) => !review.replied);
   const oldest = unanswered
-    .map((review) => Date.parse(review.createTime))
+    .map((review) => Date.parse(String(review.createTime)))
     .filter(Number.isFinite)
     .reduce((min, time) => Math.min(min, time), Infinity);
   return {
@@ -93,11 +113,13 @@ export function reviewSummary(reviews, now = Date.now()) {
     average: Math.round((reviews.averageRating || 0) * 10) / 10,
     read: list.length,
     unanswered: unanswered.length,
-    unansweredLow: unanswered.filter((review) => (STARS[review.starRating] || 5) <= 3).length,
+    unansweredLow: unanswered.filter((review) => (STARS[String(review.starRating)] || 5) <= 3).length,
     oldestUnansweredDays: Number.isFinite(oldest) ? Math.max(0, Math.floor((now - oldest) / DAY_MS)) : 0
   };
 }
 
+/** @param {GoogleLocation} listing
+ * @param {number} now */
 function reviewFindings(listing, now) {
   const summary = reviewSummary(listing.reviews, now);
   if (!summary) return [];
@@ -134,6 +156,9 @@ function reviewFindings(listing, now) {
   return findings;
 }
 
+/** @param {GoogleListings["business"]} business
+ * @param {string} host
+ * @param {number} now */
 function businessFindings(business, host, now) {
   if (!business?.checked) return [];
   const { listing, elsewhere } = pickListing(business.locations || [], host);
@@ -218,6 +243,8 @@ function businessFindings(business, host, now) {
   return [...findings, ...reviewFindings(listing, now)];
 }
 
+/** @param {GoogleListings["merchant"]} merchant
+ * @param {string} host */
 function merchantFindings(merchant, host) {
   if (!merchant?.checked) return [];
   const summary = merchantIssueSummary(merchant.products || [], host);
@@ -254,18 +281,21 @@ function merchantFindings(merchant, host) {
   return findings;
 }
 
+/** @param {GoogleLocation} listing
+ * @param {number} now */
 function holidaysWithoutHours(listing, now) {
   const set = new Set(
     (listing.specialHours?.specialHourPeriods || [])
       .filter((row) => row?.startDate?.year)
       .map(
         (row) =>
-          `${row.startDate.year}-${String(row.startDate.month).padStart(2, "0")}-${String(row.startDate.day).padStart(2, "0")}`
+          `${row?.startDate?.year}-${String(row?.startDate?.month).padStart(2, "0")}-${String(row?.startDate?.day).padStart(2, "0")}`
       )
   );
   return upcomingHolidays(now, listing.storefrontAddress?.regionCode).filter((holiday) => !set.has(holiday.date));
 }
 
+/** @param {{ googleListings?: GoogleListings | null, hostname?: string, now?: number }} [context] */
 export function googleListingFindings({ googleListings = null, hostname = "", now = Date.now() } = {}) {
   if (!googleListings) return [];
   return [

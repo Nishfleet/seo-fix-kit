@@ -27,6 +27,7 @@ export const HOSTING_SUFFIXES = new Set(
   ).split(" ")
 );
 
+/** @param {unknown} value */
 export function cleanHost(value) {
   let host = String(value || "")
     .trim()
@@ -46,6 +47,7 @@ export function cleanHost(value) {
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : "";
 }
 
+/** @param {unknown} value */
 export function registrableDomain(value) {
   const host = cleanHost(value);
   if (!host || /^\d+(\.\d+){3}$/.test(host)) return "";
@@ -55,6 +57,7 @@ export function registrableDomain(value) {
   return labels.length <= keep ? host : labels.slice(-keep).join(".");
 }
 
+/** @param {unknown} name */
 export function reverseDomain(name) {
   return String(name || "")
     .split(".")
@@ -62,6 +65,7 @@ export function reverseDomain(name) {
     .join(".");
 }
 
+/** @param {string} text */
 export function fnv1a(text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) {
@@ -71,10 +75,14 @@ export function fnv1a(text) {
   return hash >>> 0;
 }
 
+/** @param {string} domain */
 export function shardOf(domain) {
   return fnv1a(domain) % LINK_GRAPH_SHARDS;
 }
 
+/** @param {number} harmonicPos
+ * @param {number} pagerankPos
+ * @param {number} total */
 export function authorityScore(harmonicPos, pagerankPos, total) {
   if (!(total > 1) || !(harmonicPos >= 1)) return 0;
   const pr = pagerankPos >= 1 ? pagerankPos : harmonicPos;
@@ -83,6 +91,8 @@ export function authorityScore(harmonicPos, pagerankPos, total) {
   return Math.max(0, Math.min(100, Math.round(100 * Math.sqrt(Math.max(0, share)))));
 }
 
+/** @param {DataView} index
+ * @param {number} shard */
 export function shardLocation(index, shard) {
   const base = shard * 12;
   return {
@@ -92,17 +102,28 @@ export function shardLocation(index, shard) {
   };
 }
 
+/** @param {string} release
+ * @param {number} pack */
 export function packKey(release, pack) {
   return `${LINK_GRAPH_PREFIX}/${release}/pack-${String(pack).padStart(4, "0")}.bin`;
 }
 
+/** @param {string} release */
 export function indexKey(release) {
   return `${LINK_GRAPH_PREFIX}/${release}/index.bin`;
 }
 
+/** @typedef {[domain: string, authority: number]} LinkGraphRef */
+/** @typedef {{ domain?: string, refs?: LinkGraphRef[] }} LinkGraphDomain */
+/** @typedef {{ domain: string, authority: number, linksTo: (string | undefined)[] }} LinkGapRow */
+
+/** @param {LinkGraphDomain | null | undefined} target
+ * @param {LinkGraphDomain[]} competitors
+ * @returns {LinkGapRow[]} */
 export function linkGap(target, competitors, limit = 25) {
   const own = new Set((target?.refs || []).map(([domain]) => domain));
   if (target?.domain) own.add(target.domain);
+  /** @type {Map<string, LinkGapRow>} */
   const gap = new Map();
   for (const competitor of competitors) {
     for (const [domain, authority] of competitor.refs || []) {
@@ -119,6 +140,7 @@ export function linkGap(target, competitors, limit = 25) {
     .slice(0, limit);
 }
 
+/** @param {{ status?: string, target: { domain?: string, authority?: number, referringDomains?: number }, linkGap: unknown[], backlinks?: { total?: unknown } | null } | null | undefined} profile */
 export function linkProfileTeaser(profile) {
   if (profile?.status !== "ready") return null;
   return {
