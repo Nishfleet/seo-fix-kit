@@ -356,7 +356,7 @@ export function scorePageHtml(origin, { id, host, points }) {
       .score-cta p { color: var(--ink-soft); margin: 0 0 16px; }
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin)}
     <main class="hero-light" id="main">
       <p class="score-eyebrow">Checked by SEO Fix Kit</p>

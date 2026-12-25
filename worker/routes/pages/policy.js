@@ -362,7 +362,7 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
       @media (max-width: 760px) { main { padding-top: 32px; } }
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin, path)}
     ${
       preview

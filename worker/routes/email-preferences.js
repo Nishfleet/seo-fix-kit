@@ -174,7 +174,7 @@ const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doct
       .links { display: flex; flex-wrap: wrap; gap: 12px; }
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin)}
     <main class="hero-light" id="main">
       <h1>${escapeHtml(title)}</h1>

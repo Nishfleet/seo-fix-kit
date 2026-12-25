@@ -350,7 +350,7 @@ test("only the 404, 500 and 503 pages get the new look's sticky footer", async (
   const { readFileSync } = await import("node:fs");
   const { maintenanceHtml, notFoundHtml, serverErrorHtml } = await import("../worker/routes/pages.js");
   for (const html of [notFoundHtml(ORIGIN), serverErrorHtml({ origin: ORIGIN }), maintenanceHtml({ origin: ORIGIN })]) {
-    assert.match(html, /<body class="error-page">/);
+    assert.match(html, /<body class="error-page"[ >]/);
   }
   const pricing = await (
     await app.fetch(
