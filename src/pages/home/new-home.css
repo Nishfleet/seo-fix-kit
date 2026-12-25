@@ -1558,8 +1558,9 @@
   padding: 0 clamp(16px, 2.4vw, 24px) 4px;
 }
 
-/* Phones: the crawl map shows its first three sections, the fix and the rerun, about half a screen; the other sections
-   and the legend are a tap away behind "See all sections". Wider screens show the whole map and no such button. */
+/* Phones: the crawl map shows its first three sections, its colour key, the fix and the rerun, about half a screen; the
+   other sections are a tap away behind "See all sections". Wider screens show the whole map and no such button. The
+   fix's code keeps each line whole and scrolls sideways rather than breaking inside a Liquid tag. */
 .nh .crawl-demo > figcaption {
   align-items: center;
 }
@@ -1580,8 +1581,14 @@
 }
 
 @media (max-width: 720px) {
-  .nh .crawl-demo:not([data-rows="all"]) :is(.crawl-demo-row:nth-child(n + 4), .crawl-demo-legend) {
+  .nh .crawl-demo:not([data-rows="all"]) .crawl-demo-row:nth-child(n + 4) {
     display: none;
+  }
+
+  .nh .crawl-demo-fix pre {
+    overflow-wrap: normal;
+    overflow-x: auto;
+    white-space: pre;
   }
 }
 

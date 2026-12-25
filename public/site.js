@@ -104,9 +104,29 @@
   const focusables = () =>
     [...nav.querySelectorAll("a[href], button:not([disabled])")].filter((element) => element.offsetParent !== null);
 
+  const sheet = button?.closest(".site-header-inner");
+  const shut = new Set();
+
   function setOpen(open) {
     button.setAttribute("aria-expanded", String(open));
     nav.toggleAttribute("data-open", open);
+    if (sheet)
+      for (const [name, value] of [
+        ["role", "dialog"],
+        ["aria-modal", "true"],
+        ["aria-label", "Menu"]
+      ])
+        if (open) sheet.setAttribute(name, value);
+        else sheet.removeAttribute(name);
+    for (const node of open ? document.body.children : []) {
+      if (node.contains(button) || node.inert) continue;
+      node.inert = true;
+      shut.add(node);
+    }
+    if (!open) {
+      for (const node of shut) node.inert = false;
+      shut.clear();
+    }
     if (open) focusables()[0]?.focus({ preventScroll: true });
   }
 

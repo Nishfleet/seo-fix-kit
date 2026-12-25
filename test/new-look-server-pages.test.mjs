@@ -90,10 +90,14 @@ const SERVED_PAGES = {
     /<section class="band site-end" aria-labelledby="site-end-title">/
   ],
   "/accessibility": [
-    /<main tabindex="-1" class="hero-light nl-prose nl-reading" id="main">/,
+    /<main tabindex="-1" class="hero-light nl-prose nl-reading band-split" id="main">/,
     /<section class="band site-end" aria-labelledby="site-end-title">/
   ],
-  "/press": [/<ul class="check-list" hidden>/, /<\/ul><ul class="brand-previews">/],
+  "/press": [
+    /<main tabindex="-1" class="hero-light band-split" id="main">/,
+    /<ul class="check-list" hidden>/,
+    /<\/ul><ul class="brand-previews">/
+  ],
   "/ai-prompts": [
     /<ul class="check-list prompt-list"><li><span>/,
     /<button type="button" class="prompt-copy" aria-label="Copy: /

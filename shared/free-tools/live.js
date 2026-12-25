@@ -114,6 +114,8 @@ export function headerCheck(_values, _measure, data) {
   if (!data) return waiting("read its response headers");
   if (data.error || data.botWall) return failed(data);
   const notes = [];
+  const failing = data.status >= 400;
+  if (failing) notes.push(error(`The URL returns ${data.status}, so search engines won't index it.`));
   const robots = header(data, "x-robots-tag");
   if (hasNoindex(robots)) notes.push(error(`X-Robots-Tag says "${robots}", so search engines will drop this URL.`));
   else if (mayBeGeneralNoindex(robots)) notes.push(warn(joinedNoindexNote(robots)));
@@ -129,7 +131,7 @@ export function headerCheck(_values, _measure, data) {
     preview: {
       kind: "stats",
       rows: [
-        { label: "Status", value: String(data.status) },
+        { label: "Status", value: String(data.status), ...(failing ? { tone: "bad" } : {}) },
         ...LIVE_HEADERS.filter((name) => header(data, name)).map((name) => ({
           label: name,
           value: header(data, name).slice(0, 240)
