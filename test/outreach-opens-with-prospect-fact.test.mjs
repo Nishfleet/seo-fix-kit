@@ -61,6 +61,9 @@ test("the page read is on the prospect's own domain, and a page that won't load 
   );
   assert.equal(page.url, "https://news.net/crm");
   assert.equal(page.linkedRival, "rival.com");
-  assert.ok(!asked.some((url) => new URL(url).hostname === "elsewhere.org"), "a URL on another domain is never fetched");
+  assert.ok(
+    !asked.some((url) => new URL(url).hostname === "elsewhere.org"),
+    "a URL on another domain is never fetched"
+  );
   assert.equal(await prospectPage({ domain: "down.net" }, fetcher, () => false), null);
 });
