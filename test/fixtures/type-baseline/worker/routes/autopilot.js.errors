@@ -42,7 +42,6 @@ TS2345: Argument of type '"The CMS connection is gone or for another site. Recon
 TS2345: Argument of type '"Your Pro or Agency plan ended, so Autopilot stopped."' is not assignable to parameter of type 'null | undefined'.
 TS2345: Argument of type '{ approvedBy: any; approvedAt: string; }' is not assignable to parameter of type 'null | undefined'.
 TS2345: Argument of type '{ dismissedBy: any; dismissedAt: string; }' is not assignable to parameter of type 'null | undefined'.
-TS2345: Argument of type '{ ok: boolean; results: { pageUrl: any; key: any; expected: any; live: any; ok: boolean; error: string; }[]; }' is not assignable to p
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'after' implicitly has an 'any' type.
 TS7006: Parameter 'change' implicitly has an 'any' type.
