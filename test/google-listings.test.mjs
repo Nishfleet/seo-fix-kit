@@ -902,7 +902,10 @@ test("a rejected automatic reply pauses auto replies and alerts the owner once",
   assert.equal(sent.length, 1, "the mode flip alerts the owner");
   const email = JSON.stringify(sent[0]);
   assert.match(email, /Google rejected an automatic reply on bean\.example, so we paused automatic replies/);
-  assert.match(email, /beta\/reports\/bean-example-1#insights/);
+  assert.match(
+    email,
+    /beta\/reports\/bean-example-1\?utm_source=email&utm_medium=email&utm_campaign=review-reply-rejected#insights/
+  );
   assert.doesNotMatch(email, /\u2014/);
 
   await pauseRejectedAutoReplies(env, watch, ["r-9"], now);
