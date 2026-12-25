@@ -1,13 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { AI_FIX_LIMITS, descriptionPixels, titlePixels } from "../../../shared/ai-page-fixes.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { queryKeys } from "../../lib/queries.js";
 import { aiFixAction, loadAiFixes } from "../../lib/requests.js";
 import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
 
-const GoldenPages = lazy(() => import("./GoldenPages.jsx"));
+const Golden = lazyWithPreload(() => import("./GoldenPages.jsx"));
+const GoldenPages = Golden.Component;
+
+/** @param {string} reportId */
+const aiFixesQuery = (reportId) => ({
+  queryKey: [...queryKeys.cmsFixes(reportId), "ai"],
+  queryFn: () => loadAiFixes(reportId)
+});
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient @param {{ reportId: string }} props
+ * @returns {Promise<void>} settles once the panel has its drafts and, where AI writing is on, its golden pages */
+export async function warm(queryClient, { reportId }) {
+  const data = await queryClient.ensureQueryData(aiFixesQuery(reportId));
+  if (data?.unlocked && data.configured) {
+    const golden = await Golden.preload();
+    await golden.warm(queryClient, { reportId });
+  }
+}
 
 const KINDS = [
   { key: "title", label: "Titles" },
@@ -143,8 +161,9 @@ export default function AiFixesPanel({ reportId }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("title");
   const [message, setMessage] = useState(null);
-  const key = [...queryKeys.cmsFixes(reportId), "ai"];
-  const { data } = useQuery({ queryKey: key, queryFn: () => loadAiFixes(reportId), enabled: Boolean(reportId) });
+  const query = aiFixesQuery(reportId);
+  const key = query.queryKey;
+  const { data } = useQuery({ ...query, enabled: Boolean(reportId) });
   const saved = (result) => {
     queryClient.setQueryData(key, (/** @type {Record<string, unknown>} */ old) => ({
       ...(old || {}),
@@ -227,16 +246,14 @@ export default function AiFixesPanel({ reportId }) {
         <p className="cms-note">AI-written fixes are switching on soon.</p>
       )}
       {data.configured && (
-        <Suspense fallback={null}>
-          <GoldenPages
-            busy={generate.isPending}
-            onWrite={(pageUrls) => {
-              setKind("title");
-              generate.mutate({ kinds: ["meta"], pageUrls, source: "golden" });
-            }}
-            reportId={reportId}
-          />
-        </Suspense>
+        <GoldenPages
+          busy={generate.isPending}
+          onWrite={(pageUrls) => {
+            setKind("title");
+            generate.mutate({ kinds: ["meta"], pageUrls, source: "golden" });
+          }}
+          reportId={reportId}
+        />
       )}
       {data.configured && (data.pages || []).length > 0 && (
         <SchemaFromUrl busy={fromUrl.isPending} onStart={(body) => fromUrl.mutate(body)} pages={data.pages} />
