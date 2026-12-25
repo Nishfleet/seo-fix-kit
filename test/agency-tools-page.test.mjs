@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AGENCY_TOOLS, AGENCY_TOOLS_PATH } from "../shared/agency-tools.js";
+import { AGENCY_TOOLS, AGENCY_TOOLS_PATH, SEO_FIX_KIT_ENTRY } from "../shared/agency-tools.js";
 import { ROOT_PUBLIC_PATHS } from "../shared/root-sitemap.js";
 import { THIN_PATHS } from "../shared/thin-pages.js";
 import { OFFER_KEYS, PAID_AGENCY_LIMITS, PLAN_LIST_PRICES } from "../shared/offers.js";
@@ -149,4 +149,56 @@ test("the agencies page tells teams with many client sites what Agency Workspace
   }
   assert.equal(PAID_AGENCY_LIMITS.clientSites, 25);
   assert.equal(PAID_AGENCY_LIMITS.teamSeats, 10);
+});
+
+test("the new look leads with a table of every tool, what it is best for and its checked entry price", async () => {
+  const { html } = await render("sfk_look=new");
+  const main = html.match(/<main\b[\s\S]*<\/main>/)[0];
+  const table = main.match(/<section class="tool-summary"[\s\S]*?<\/section>/)?.[0] || "";
+  assert.ok(table, "summary table");
+  assert.ok(main.indexOf('class="list-disclosure"') < main.indexOf('class="tool-summary"'));
+  assert.ok(main.indexOf('class="tool-summary"') < main.indexOf('class="band tool-pick"'));
+  const rows = [...table.matchAll(/<tr><th scope="row"><a href="#([^"]+)">([^<]+)<\/a><\/th>/g)];
+  assert.equal(rows.length, AGENCY_TOOLS.length + 1);
+  for (const [, id] of rows) assert.match(main, new RegExp(`<section class="band tool-pick" id="${id}"`));
+  for (const tool of AGENCY_TOOLS) {
+    assert.ok(table.includes(tool.bestFor), tool.name);
+    assert.ok(table.includes(tool.entry), tool.name);
+    assert.match(tool.entry, /pricing page\.$/, tool.name);
+    for (const figure of tool.entry.match(/\$[\d,]+|\b\d+ (?:user|sites|project|projects|websites)\b/g))
+      assert.ok(tool.startsAt.includes(figure.replace(/ .*/, "")), `${tool.name}: ${figure}`);
+  }
+  assert.ok(table.includes(SEO_FIX_KIT_ENTRY.bestFor));
+  assert.doesNotMatch((await render()).html, /class="tool-summary"/);
+});
+
+test("the new look folds each tool's long lists under a summary and keeps its facts in view", async () => {
+  const { html } = await render("sfk_look=new");
+  const sections = html.match(/<section class="band tool-pick"[\s\S]*?<\/section>/g);
+  assert.equal(sections.length, AGENCY_TOOLS.length + 1);
+  for (const section of sections) {
+    const fold = section.indexOf('<details class="tool-more">');
+    assert.ok(fold > section.indexOf('<dl class="tool-facts">'), section.slice(0, 80));
+    assert.ok(section.indexOf('<div class="vs-strengths">') > fold, section.slice(0, 80));
+  }
+  assert.doesNotMatch((await render()).html, /class="tool-more"/);
+});
+
+test("the new look's jump row starts with the summary and sits with the tools it links", async () => {
+  const { html } = await render("sfk_look=new");
+  const list = html.match(/<div class="tool-list">([\s\S]*?)\n {6}<\/div>/)?.[1] || "";
+  assert.match(list, /^<nav class="tool-index" aria-label="Tools on this list"><ol><li><a href="#at-a-glance">/);
+  assert.equal((list.match(/<section class="band tool-pick"/g) || []).length, AGENCY_TOOLS.length + 1);
+});
+
+test("the new look lists which tool to pick as one line per buyer, naming the same tools", async () => {
+  const { html } = await render("sfk_look=new");
+  const picks = html.match(/<ul class="pick-list">([\s\S]*?)<\/ul>/)?.[1] || "";
+  const items = picks.match(/<li>[\s\S]*?<\/li>/g) || [];
+  assert.equal(items.length, 5);
+  for (const item of items) assert.match(item, /^<li><strong>If [^<]+:<\/strong> <a href="#/);
+  const text = textOf(`<main>${picks}</main>`);
+  for (const name of ["Ahrefs", "Semrush", "SE Ranking", "AgencyAnalytics", "Search Atlas", "Alli AI", "SEO Fix Kit"])
+    assert.ok(text.includes(name), name);
+  assert.match(textOf((await render()).html), /Pick Ahrefs or Semrush if research data is the job/);
 });

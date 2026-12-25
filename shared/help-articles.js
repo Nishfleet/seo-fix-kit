@@ -1519,7 +1519,7 @@ export const HELP_ARTICLES = [
   },
   {
     slug: "ip-allowlist",
-    category: "plans",
+    category: "agency",
     title: "Only allow sign-ins and API keys from approved networks",
     seoTitle: "Limit sign-ins and API keys to your networks",
     summary: "Limit your workspace to your office or VPN addresses. It covers you, every teammate and every API key.",

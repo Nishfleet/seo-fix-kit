@@ -176,3 +176,32 @@ test("the API reference shows each request and response as copyable code in fold
   for (const { anchor } of common.values()) assert.match(html, new RegExp(`id="${anchor}"`));
   assert.match(html, /<script type="module" src="\/api-reference\.js"><\/script>/);
 });
+
+test("every documented parameter has a description, and none ends in a stray bar", () => {
+  const html = apiReferenceHtml(ORIGIN, { newLook: true });
+  const plain = (value = "") => value.replace(/<[^>]+>/g, "").trim();
+  const missing = [];
+  const stray = [];
+  let total = 0;
+  for (const article of html.split('<article class="api-op" id="').slice(1)) {
+    const id = article.slice(0, article.indexOf('"'));
+    const rows = article.matchAll(
+      /<li><p class="api-param-head"><code class="api-param-name">([^<]*)<\/code>[\s\S]*?<\/p>(?:<p class="api-param-text">([\s\S]*?)<\/p>)?<\/li>/g
+    );
+    for (const [, name, text] of rows) {
+      total += 1;
+      if (!plain(text)) missing.push(`${id} ${name}`);
+      else if (/\|\s*\.?$/.test(plain(text))) stray.push(`${id} ${name}`);
+    }
+  }
+  assert.ok(total > 500, `${total} parameters found`);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(stray, []);
+  const legacy = apiReferenceHtml(ORIGIN);
+  const cells = [...legacy.matchAll(/<tr><th><code>[^<]*<\/code><\/th><td>[^<]*<\/td><td>([\s\S]*?)<\/td><\/tr>/g)];
+  assert.equal(cells.length, total);
+  assert.deepEqual(
+    cells.filter(([, text]) => !plain(text)),
+    []
+  );
+});

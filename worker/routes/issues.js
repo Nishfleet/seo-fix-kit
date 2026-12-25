@@ -107,7 +107,9 @@ export function issueHtml(origin, slug, { newLook = false } = {}) {
     title: fitTitle(`${entry.name}: why it matters and how to fix it`, `${entry.name}: how to fix it`, entry.name),
     description: entry.summary || entry.why,
     eyebrow: area?.title || "Issue library",
-    ...(newLook ? { eyebrowHtml: `<p class="issue-crumb eyebrow hero-crumb">${crumb}</p>` } : {}),
+    ...(newLook
+      ? { eyebrowHtml: `<p class="issue-crumb eyebrow hero-crumb">${crumb}</p>`, mainClass: "nl-reading" }
+      : {}),
     heading: entry.name,
     lead: entry.why,
     extraStyle: STYLE,

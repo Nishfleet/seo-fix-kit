@@ -249,6 +249,19 @@ const categoryCards = (articles, origin, newLook, open) => {
     : cards;
 };
 
+const sectionJumps = (articles) =>
+  `
+      <nav class="help-sections" aria-label="Help sections"><ul>${HELP_CATEGORIES.map((category) => [
+        category,
+        articles.filter((article) => article.category === category.id).length
+      ])
+        .filter(([, count]) => count)
+        .map(
+          ([category, count]) =>
+            `<li><a href="#${category.id}">${escapeHtml(category.title)} <span class="side-count">${count}</span></a></li>`
+        )
+        .join("")}</ul></nav>`;
+
 const INDEX_PAGES = [
   { title: "Help center", path: "/docs", words: "docs help articles support" },
   { title: "API reference", path: "/docs/api", words: "api rest endpoints openapi developer" },
@@ -342,7 +355,7 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
               })
             : ""
         }
-      </form>
+      </form>${newLook && !words.length ? sectionJumps(shown) : ""}
       ${categories}
       <section class="band">
         <h2>Still stuck?</h2>

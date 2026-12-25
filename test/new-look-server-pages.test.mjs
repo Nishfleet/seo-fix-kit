@@ -53,7 +53,7 @@ const SERVED_PAGES = {
   "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
-  "/blog": [/<li class="post-row"><time datetime="/, /<div class="post-aside"><p class="post-read">\d+ min read<\/p>/],
+  "/blog": [/<li class="post-row"><time datetime="/, /<\/span> <p class="post-read">\d+ min read<\/p><\/li>/],
   "/docs/webhooks": [/<ul class="event-grid" aria-label="\d+ event names">/, /<details class="fold event-notes">/],
   "/docs": [/<ul class="help-cards">/],
   "/small-business-seo-audit": [
@@ -103,7 +103,10 @@ const SERVED_PAGES = {
     /<main tabindex="-1" class="hero-light nl-article" id="main">/,
     /<section class="band post-end">/
   ],
-  "/issues/llms-txt": [/<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/],
+  "/issues/llms-txt": [
+    /<main tabindex="-1" class="hero-light nl-reading" id="main">/,
+    /<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/
+  ],
   "/templates/technical-seo-checklist": [
     /<pre class="code-block growth-preview"[^>]* hidden role="group">/,
     /<table class="csv-table"/
@@ -112,7 +115,10 @@ const SERVED_PAGES = {
   "/checks": [/<p class="dot-links">/],
   "/seo-myths": [],
   "/glossary": [],
-  "/glossary/noindex": [/<main tabindex="-1" class="hero-light nl-reading" id="main">/],
+  "/glossary/noindex": [
+    /<main tabindex="-1" class="hero-light nl-reading" id="main">/,
+    /<section class="band site-end" aria-labelledby="site-end-title">/
+  ],
   "/templates": [],
   "/agent-skills": [],
   "/wordpress-seo-audit": [/<p class="lead">[^<]*<\/p><div class="hero-actions">\s*<a class="btn btn-primary" href=/],
@@ -120,7 +126,7 @@ const SERVED_PAGES = {
 };
 
 const PREVIEW_ONLY =
-  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs|nl-reading|site-end|post-aside/;
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs|nl-reading|site-end|post-aside|post-read/;
 
 test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
   for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
@@ -653,4 +659,22 @@ test("without JavaScript the page check's note says the check runs on our server
     assert.match(note, /^The check runs on our servers, but this form needs JavaScript/);
     assert.doesNotMatch(note, /runs in your browser/);
   }
+});
+
+test("glossary pages in the preview end with the plain next step, keeping the closing copy", async () => {
+  for (const path of ["/glossary", "/glossary/canonical-tag"]) {
+    const html = await preview(path);
+    assert.doesNotMatch(html, /class="site-cta"/, path);
+    const end = html.match(/<section class="band site-end"[\s\S]*?<\/section>/)?.[0] || "";
+    assert.match(end, /<h2 id="site-end-title">See what’s wrong with your site\.<\/h2>/, path);
+    assert.match(end, /Check one page free with no account, or audit the whole site and fix what it finds\./, path);
+  }
+});
+
+test("the featured blog card in the preview carries one summary, like every other card", async () => {
+  const html = await preview("/blog");
+  const featured = html.match(/<li class="post-row">[\s\S]*?<\/li>/)[0];
+  assert.equal((featured.match(/<span>/g) || []).length, 1);
+  assert.doesNotMatch(html, /post-excerpt|post-aside/);
+  assert.match(featured, /^<li class="post-row"><time datetime="[^"]+">[^<]+<\/time><a /);
 });

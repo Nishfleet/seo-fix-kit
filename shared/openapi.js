@@ -68,7 +68,8 @@ const GBP_EDIT_BODY = {
           description:
             'description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; additionalCategories: full list of up to 9 categories/gcid:... names; services: list of names; links: { whatsapp, sms, menu } (phone numbers or menu URL, "" removes); bookingLink: { type: APPOINTMENT | ONLINE_APPOINTMENT | DINING_RESERVATION | FOOD_ORDERING | FOOD_DELIVERY | FOOD_TAKEOUT | SHOP_ONLINE, uri }'
         }
-      }
+      },
+      description: "The field to change and its new value. value's format depends on the field."
     },
     locations: {
       type: "array",
@@ -212,7 +213,11 @@ export const OPENAPI = {
                 type: "object",
                 properties: {
                   brand: { type: "string", description: "Brand name as people write it" },
-                  aliases: { type: "array", items: { type: "string" } },
+                  aliases: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Up to 5 other names for the brand that count as a mention."
+                  },
                   competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
                   prompts: {
                     type: "array",
@@ -244,8 +249,18 @@ export const OPENAPI = {
                       "Engine keys to ask; all included engines when left out. chatgpt, claude and grok are accepted as aliases. Unknown keys are refused with a 400 that lists the engines that are on."
                   },
                   facts: { type: "string", description: "Facts about the brand that answers should get right" },
-                  personas: { type: "array", items: { type: "string" } },
-                  places: { type: "array", items: { type: "string" } },
+                  personas: {
+                    type: "array",
+                    items: { type: "string" },
+                    description:
+                      "Up to 3 kinds of asker, like a small agency owner, rotated across questions at no extra cost."
+                  },
+                  places: {
+                    type: "array",
+                    items: { type: "string" },
+                    description:
+                      "Up to 3 places the asker is in, like Austin, Texas, rotated across questions at no extra cost."
+                  },
                   repeats: {
                     type: "integer",
                     minimum: 1,
@@ -327,7 +342,11 @@ export const OPENAPI = {
                 type: "object",
                 properties: {
                   brand: { type: "string", description: "Brand name as people write it" },
-                  aliases: { type: "array", items: { type: "string" } },
+                  aliases: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Up to 5 other names for the brand that count as a mention."
+                  },
                   competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
                   prompts: {
                     type: "array",
@@ -359,8 +378,18 @@ export const OPENAPI = {
                       "Engine keys to ask; all included engines when left out. chatgpt, claude and grok are accepted as aliases. Unknown keys are refused with a 400 that lists the engines that are on."
                   },
                   facts: { type: "string", description: "Facts about the brand that answers should get right" },
-                  personas: { type: "array", items: { type: "string" } },
-                  places: { type: "array", items: { type: "string" } },
+                  personas: {
+                    type: "array",
+                    items: { type: "string" },
+                    description:
+                      "Up to 3 kinds of asker, like a small agency owner, rotated across questions at no extra cost."
+                  },
+                  places: {
+                    type: "array",
+                    items: { type: "string" },
+                    description:
+                      "Up to 3 places the asker is in, like Austin, Texas, rotated across questions at no extra cost."
+                  },
                   repeats: {
                     type: "integer",
                     minimum: 1,
@@ -850,23 +879,40 @@ export const OPENAPI = {
                 type: "object",
                 required: ["prompt"],
                 properties: {
-                  prompt: { type: "string", maxLength: 400 },
+                  prompt: { type: "string", maxLength: 400, description: "The question a buyer would ask." },
                   engines: {
                     type: "array",
                     items: {
                       type: "string",
                       enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave"]
-                    }
+                    },
+                    description: "Engines to ask. Defaults to every engine that is on."
                   },
-                  brand: { type: "string", maxLength: 60 },
-                  host: { type: "string", maxLength: 300 },
-                  competitors: { type: "array", maxItems: 5, items: { type: "string" } },
+                  brand: {
+                    type: "string",
+                    maxLength: 60,
+                    description: "Brand name to look for in the answers, like Acme."
+                  },
+                  host: {
+                    type: "string",
+                    maxLength: 300,
+                    description: "The brand's site, like example.com, to look for in the sources."
+                  },
+                  competitors: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string" },
+                    description: "Up to 5 competitor brands or domains, like rival.com."
+                  },
                   country: {
                     type: "string",
                     pattern: "^[A-Za-z]{2}$",
                     description: "Two-letter country to ask from, like GB. Defaults to the host's search country."
                   },
-                  confirm: { type: "boolean" }
+                  confirm: {
+                    type: "boolean",
+                    description: "true asks the engines. Leave out to get only the estimate."
+                  }
                 }
               }
             }
@@ -889,7 +935,15 @@ export const OPENAPI = {
       }
     },
     "/v1/ai-visibility/sites/{id}/prompt-volumes": {
-      parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "The tracked site's id from listAiVisibilitySites.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
       post: {
         operationId: "getAiPromptVolumes",
         summary: "AI search volume for a site's questions",
@@ -902,7 +956,14 @@ export const OPENAPI = {
             "application/json": {
               schema: {
                 type: "object",
-                properties: { keywords: { type: "array", maxItems: 50, items: { type: "string", maxLength: 400 } } }
+                properties: {
+                  keywords: {
+                    type: "array",
+                    maxItems: 50,
+                    items: { type: "string", maxLength: 400 },
+                    description: "Extra questions to size alongside the tracked ones, up to 50 in all."
+                  }
+                }
               }
             }
           }
@@ -953,7 +1014,7 @@ export const OPENAPI = {
                     description:
                       "Your tracked site, like example.co.uk, so a brand name or untracked rival is asked from its country."
                   },
-                  confirm: { type: "boolean" }
+                  confirm: { type: "boolean", description: "true runs the lookup. Leave out to get only the estimate." }
                 }
               }
             }
@@ -1893,7 +1954,12 @@ export const OPENAPI = {
                     maxLength: 2000,
                     description: "Page on the audited site. Defaults to the audited URL."
                   },
-                  keywords: { type: "array", maxItems: 30, items: { type: "string", maxLength: 80 } }
+                  keywords: {
+                    type: "array",
+                    maxItems: 30,
+                    items: { type: "string", maxLength: 80 },
+                    description: "Up to 30 keywords to write for. Defaults to the audit's keyword plan."
+                  }
                 }
               },
               example: { landing_url: "https://example.com/pricing", keywords: ["seo audit tool", "site audit"] }
@@ -2011,15 +2077,34 @@ export const OPENAPI = {
                     maxLength: 40,
                     description: "From paidAds.account.adGroups in getPaidAds."
                   },
-                  headlines: { type: "array", minItems: 3, maxItems: 15, items: { type: "string", maxLength: 60 } },
+                  headlines: {
+                    type: "array",
+                    minItems: 3,
+                    maxItems: 15,
+                    items: { type: "string", maxLength: 60 },
+                    description:
+                      "3 to 15 headlines. Repeats, headlines over 30 characters and headlines with ! are dropped, and at least 3 must remain."
+                  },
                   descriptions: {
                     type: "array",
                     minItems: 2,
                     maxItems: 4,
-                    items: { type: "string", maxLength: 120 }
+                    items: { type: "string", maxLength: 120 },
+                    description:
+                      "2 to 4 descriptions. Repeats and descriptions over 90 characters are dropped, and at least 2 must remain."
                   },
-                  path1: { type: "string", maxLength: 30 },
-                  path2: { type: "string", maxLength: 30 },
+                  path1: {
+                    type: "string",
+                    maxLength: 30,
+                    description:
+                      "First display URL path, like seo-audit. Spaces become hyphens and it is cut to 15 characters."
+                  },
+                  path2: {
+                    type: "string",
+                    maxLength: 30,
+                    description:
+                      "Second display URL path, like pricing. Spaces become hyphens and it is cut to 15 characters."
+                  },
                   final_url: { type: "string", maxLength: 2000, description: "Must be a page on the audited site." },
                   platform: { type: "string", enum: ["google", "microsoft"], default: "google" },
                   confirm: { type: "boolean", const: true, description: "Must be true." }
@@ -2263,7 +2348,10 @@ export const OPENAPI = {
                 type: "object",
                 required: ["connectionId"],
                 properties: {
-                  connectionId: { type: "string" },
+                  connectionId: {
+                    type: "string",
+                    description: "The id of a CMS connected for this audit's site, from getCmsFixes."
+                  },
                   ops: {
                     type: "array",
                     maxItems: 100,
@@ -2279,7 +2367,9 @@ export const OPENAPI = {
                         value: { type: ["string", "null"] },
                         issueIds: { type: "array", items: { type: "string" } }
                       }
-                    }
+                    },
+                    description:
+                      "Up to 100 fixes to preview, each with pageUrl, key and value. Leave out to preview every candidate."
                   }
                 }
               }
@@ -2575,7 +2665,10 @@ export const OPENAPI = {
                 type: "object",
                 required: ["connectionId", "ops"],
                 properties: {
-                  connectionId: { type: "string" },
+                  connectionId: {
+                    type: "string",
+                    description: "The id of a CMS connected for this audit's site, from getCmsFixes."
+                  },
                   ops: {
                     type: "array",
                     minItems: 1,
@@ -2592,7 +2685,8 @@ export const OPENAPI = {
                         value: { type: ["string", "null"] },
                         issueIds: { type: "array", items: { type: "string" } }
                       }
-                    }
+                    },
+                    description: "The approved fixes, 1 to 100, each with pageUrl, key and value as in the preview."
                   },
                   expectedBefore: {
                     description:
@@ -2614,8 +2708,14 @@ export const OPENAPI = {
                       { type: "object", additionalProperties: { type: ["string", "null"] } }
                     ]
                   },
-                  publish: { type: "boolean" },
-                  publishAll: { type: "boolean" }
+                  publish: {
+                    type: "boolean",
+                    description: "true also publishes the change on CMSs that save edits as drafts."
+                  },
+                  publishAll: {
+                    type: "boolean",
+                    description: "With publish, also publishes the site's other unpublished changes (Webflow, Duda)."
+                  }
                 }
               }
             }
@@ -2765,7 +2865,9 @@ export const OPENAPI = {
                   reviewer: { type: "string" },
                   comment: { type: "string" }
                 }
-              }
+              },
+              description:
+                "Up to 10 reviews from listReviews, each with its id and, if known, stars, reviewer and comment."
             }
           }
         }
@@ -2777,7 +2879,16 @@ export const OPENAPI = {
         "postReviewReply",
         "Post a review reply",
         "Posts the owner's reply under one review, publicly, replacing any reply already there. Only call it after the owner approved the text.",
-        { required: ["comment"], properties: { comment: { type: "string", maxLength: 4000 } } }
+        {
+          required: ["comment"],
+          properties: {
+            comment: {
+              type: "string",
+              maxLength: 4000,
+              description: "The reply the owner approved, up to 4,000 characters."
+            }
+          }
+        }
       )
     },
     "/v1/audits/{audit_id}/review-watch": {
@@ -2812,20 +2923,42 @@ export const OPENAPI = {
         {
           required: ["summary"],
           properties: {
-            summary: { type: "string", maxLength: 1500 },
+            summary: {
+              type: "string",
+              maxLength: 1500,
+              description: "The post text, up to 1,500 characters. Text with a phone number is refused."
+            },
             type: { type: "string", enum: ["STANDARD", "OFFER", "EVENT"] },
-            title: { type: "string", maxLength: 58 },
-            startAt: { type: "string" },
-            endAt: { type: "string" },
-            couponCode: { type: "string" },
-            redeemUrl: { type: "string" },
-            terms: { type: "string" },
+            title: {
+              type: "string",
+              maxLength: 58,
+              description: "Offer or event title, up to 58 characters. Needed for offers and events."
+            },
+            startAt: { type: "string", description: "Offer or event start, local time as YYYY-MM-DDTHH:MM." },
+            endAt: {
+              type: "string",
+              description: "Offer or event end, local time as YYYY-MM-DDTHH:MM, after startAt."
+            },
+            couponCode: { type: "string", description: "Offers only: a coupon code, up to 58 characters." },
+            redeemUrl: { type: "string", description: "Offers only: an https link where the offer is redeemed." },
+            terms: { type: "string", description: "Offers only: terms and conditions, up to 5,000 characters." },
             action: { type: "string", enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"] },
-            actionUrl: { type: "string" },
-            imageUrl: { type: "string" },
-            publishAt: { type: "string", format: "date-time" },
+            actionUrl: {
+              type: "string",
+              description: "The https page the button opens. Needed for every button but CALL; offers have no button."
+            },
+            imageUrl: { type: "string", description: "An https link to a photo for the post." },
+            publishAt: {
+              type: "string",
+              format: "date-time",
+              description: "When to publish, up to a year ahead. Leave out to publish now."
+            },
             repeat: { type: "string", enum: ["weekly", "monthly"] },
-            repeatUntil: { type: "string", format: "date" }
+            repeatUntil: {
+              type: "string",
+              format: "date",
+              description: "Last day of the repeats, YYYY-MM-DD, within a year."
+            }
           }
         }
       )
@@ -2869,11 +3002,25 @@ export const OPENAPI = {
                     properties: { name: { type: "string" }, email: { type: "string" }, phone: { type: "string" } }
                   }
                 }
-              ]
+              ],
+              description:
+                "CSV text with one customer per line, or a list of { name, email, phone }. Each needs an email for email or a mobile number for text."
             },
-            subject: { type: "string" },
-            body: { type: "string" },
-            sms: { type: "string" },
+            subject: {
+              type: "string",
+              description:
+                "Email subject, up to 160 characters. Leave out to use the saved one; what you send is saved for next time."
+            },
+            body: {
+              type: "string",
+              description:
+                "Email text, up to 3,000 characters. `{first name}` becomes the customer's first name and `{review link}` the review link, which is added at the end if missing. Leave out to use the saved text."
+            },
+            sms: {
+              type: "string",
+              description:
+                "Text message, up to 320 characters, with the same `{first name}` and `{review link}` placeholders. Leave out to use the saved text."
+            },
             remindDays: { type: "integer", enum: [0, 3, 5, 7, 10] }
           }
         }
@@ -2894,11 +3041,26 @@ export const OPENAPI = {
         "Saves the keywords to check (up to 10 on a Fix Pack, 25 on Pro, 100 on Agency Workspace; 409 over the cap), the marketplace (US, CA, MX, UK, DE, FR, IT, ES, IN, JP or AU), the store's ASINs and brand names to look for, and weekly (true re-checks every keyword once a week from the data allowance). Fields left out keep their saved values; brands default to the brands in the site's Product markup.",
         {
           properties: {
-            keywords: { type: "array", items: { type: "string", maxLength: 80 } },
+            keywords: {
+              type: "array",
+              items: { type: "string", maxLength: 80 },
+              description: "Amazon searches to track, up to the plan's cap."
+            },
             marketplace: { type: "string", enum: ["US", "CA", "MX", "UK", "DE", "FR", "IT", "ES", "IN", "JP", "AU"] },
-            asins: { type: "array", items: { type: "string", pattern: "^[A-Za-z0-9]{10}$" } },
-            brands: { type: "array", items: { type: "string", maxLength: 60 } },
-            weekly: { type: "boolean" }
+            asins: {
+              type: "array",
+              items: { type: "string", pattern: "^[A-Za-z0-9]{10}$" },
+              description: "The store's own ASINs, 10 letters or digits each."
+            },
+            brands: {
+              type: "array",
+              items: { type: "string", maxLength: 60 },
+              description: "The store's brand names on Amazon. Defaults to the brands in the site's Product markup."
+            },
+            weekly: {
+              type: "boolean",
+              description: "true re-checks every keyword once a week from the data allowance."
+            }
           }
         },
         "Shopping"
@@ -2910,7 +3072,15 @@ export const OPENAPI = {
         "checkAmazonSearch",
         "Check Amazon search now",
         "Reads the first 100 Amazon results for every tracked keyword (or only keywords, when sent) and returns the same body as GET with errors for keywords that failed. One paid lookup (about $0.004) per keyword from the plan's monthly data allowance; a keyword checked in the last 20 hours is answered from that check for free. Stops early, with an error on the keyword where it stopped, when the allowance runs out.",
-        { properties: { keywords: { type: "array", items: { type: "string", maxLength: 80 } } } },
+        {
+          properties: {
+            keywords: {
+              type: "array",
+              items: { type: "string", maxLength: 80 },
+              description: "Only these tracked keywords. Leave out to check every one."
+            }
+          }
+        },
         "Shopping"
       )
     },
@@ -2946,8 +3116,15 @@ export const OPENAPI = {
           required: ["source"],
           properties: {
             source: { type: "string", enum: ["facebook", "tripadvisor", "trustpilot"] },
-            url: { type: "string" },
-            pageId: { type: "string" }
+            url: {
+              type: "string",
+              description:
+                "Tripadvisor: the listing address. Trustpilot: the Trustpilot page, or blank for the site's domain."
+            },
+            pageId: {
+              type: "string",
+              description: "Facebook only: the Page id, once the owner has signed in with Facebook in the app."
+            }
           }
         }
       )
@@ -2962,8 +3139,15 @@ export const OPENAPI = {
           required: ["source", "reviewId", "comment"],
           properties: {
             source: { type: "string", enum: ["facebook", "trustpilot"] },
-            reviewId: { type: "string" },
-            comment: { type: "string", maxLength: 4000 }
+            reviewId: {
+              type: "string",
+              description: "The review's id from getReviewSources (sources[].reviews[].id)."
+            },
+            comment: {
+              type: "string",
+              maxLength: 4000,
+              description: "The reply the owner approved, up to 4,000 characters."
+            }
           }
         }
       )
@@ -2975,6 +3159,7 @@ export const OPENAPI = {
           name: "source",
           in: "path",
           required: true,
+          description: "The review site to stop reading.",
           schema: { type: "string", enum: ["facebook", "tripadvisor", "trustpilot"] }
         }
       ],
@@ -3007,7 +3192,12 @@ export const OPENAPI = {
           ...GBP_EDIT_BODY,
           properties: {
             ...GBP_EDIT_BODY.properties,
-            expectedBefore: { type: "object", additionalProperties: { type: "string" } }
+            expectedBefore: {
+              type: "object",
+              additionalProperties: { type: "string" },
+              description:
+                "Location name to its before value from the preview. A location changed since is skipped with status changed."
+            }
           }
         }
       )
@@ -3225,7 +3415,17 @@ export const OPENAPI = {
           required: true,
           content: {
             "application/json": {
-              schema: { type: "object", required: ["daily"], properties: { daily: { type: "boolean" } } },
+              schema: {
+                type: "object",
+                required: ["daily"],
+                properties: {
+                  daily: {
+                    type: "boolean",
+                    description:
+                      "true checks the busiest keywords every day; false goes back to checking them with each audit."
+                  }
+                }
+              },
               example: { daily: true }
             }
           }
@@ -3289,7 +3489,11 @@ export const OPENAPI = {
                       "google_play"
                     ]
                   },
-                  seed: { type: "string", maxLength: 80 },
+                  seed: {
+                    type: "string",
+                    maxLength: 80,
+                    description: "Seed keyword for a seed mode, like standing desk, up to 80 characters."
+                  },
                   target: { type: "string", description: "A domain, like rival.com." },
                   compare: {
                     type: "array",
@@ -3297,7 +3501,13 @@ export const OPENAPI = {
                     items: { type: "string" },
                     description: "mode traffic only: up to 20 more domains estimated side by side in one paid call."
                   },
-                  country: { type: "string", minLength: 2, maxLength: 2 }
+                  country: {
+                    type: "string",
+                    minLength: 2,
+                    maxLength: 2,
+                    description:
+                      "Two-letter country code for the search market, like us or gb. Defaults to the site's market."
+                  }
                 }
               },
               example: { mode: "ranked", target: "rival.com" }
@@ -3342,8 +3552,19 @@ export const OPENAPI = {
                 type: "object",
                 required: ["competitors"],
                 properties: {
-                  competitors: { type: "array", items: { type: "string" }, maxItems: 5 },
-                  country: { type: "string", minLength: 2, maxLength: 2 }
+                  competitors: {
+                    type: "array",
+                    items: { type: "string" },
+                    maxItems: 5,
+                    description: "Up to 5 competitor domains, like rival.com."
+                  },
+                  country: {
+                    type: "string",
+                    minLength: 2,
+                    maxLength: 2,
+                    description:
+                      "Two-letter country code for the search market, like us or gb. Defaults to the site's market."
+                  }
                 }
               },
               example: { competitors: ["rival.com", "other.com"] }
@@ -3387,7 +3608,13 @@ export const OPENAPI = {
                 type: "object",
                 properties: {
                   source: { type: "string", enum: ["auto", "stored"] },
-                  country: { type: "string", minLength: 2, maxLength: 2 }
+                  country: {
+                    type: "string",
+                    minLength: 2,
+                    maxLength: 2,
+                    description:
+                      "Two-letter country code for the search market, like us or gb. Defaults to the site's market."
+                  }
                 }
               },
               example: { source: "auto" }
@@ -3431,8 +3658,19 @@ export const OPENAPI = {
                 type: "object",
                 required: ["keywords"],
                 properties: {
-                  keywords: { type: "array", items: { type: "string", maxLength: 80 }, maxItems: 100 },
-                  country: { type: "string", minLength: 2, maxLength: 2 },
+                  keywords: {
+                    type: "array",
+                    items: { type: "string", maxLength: 80 },
+                    maxItems: 100,
+                    description: "Up to 100 keywords, like seo audit tool."
+                  },
+                  country: {
+                    type: "string",
+                    minLength: 2,
+                    maxLength: 2,
+                    description:
+                      "Two-letter country code for the search market, like us or gb. Defaults to the site's market."
+                  },
                   global: {
                     type: "boolean",
                     description: "Worldwide volume with a per-country breakdown instead of one market."
@@ -3480,8 +3718,14 @@ export const OPENAPI = {
                 type: "object",
                 required: ["keyword"],
                 properties: {
-                  keyword: { type: "string", maxLength: 80 },
-                  country: { type: "string", minLength: 2, maxLength: 2 }
+                  keyword: { type: "string", maxLength: 80, description: "The search to check, like seo audit tool." },
+                  country: {
+                    type: "string",
+                    minLength: 2,
+                    maxLength: 2,
+                    description:
+                      "Two-letter country code for the search market, like us or gb. Defaults to the site's market."
+                  }
                 }
               },
               example: { keyword: "best crm for startups" }
@@ -3524,10 +3768,29 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  competitor: { type: "string", maxLength: 253 },
-                  chatgpt: { type: "boolean" },
-                  keywords: { type: "array", maxItems: 5, items: { type: "string", maxLength: 80 } },
-                  country: { type: "string", minLength: 2, maxLength: 2 }
+                  competitor: {
+                    type: "string",
+                    maxLength: 253,
+                    description:
+                      "A competitor's domain, like rival.com. Leave out to list the domains advertising on your tracked keywords."
+                  },
+                  chatgpt: {
+                    type: "boolean",
+                    description: "true lists the advertisers ChatGPT shows for up to 5 keywords."
+                  },
+                  keywords: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string", maxLength: 80 },
+                    description: "For the ChatGPT check: up to 5 keywords. Defaults to the tracked keywords."
+                  },
+                  country: {
+                    type: "string",
+                    minLength: 2,
+                    maxLength: 2,
+                    description:
+                      "Two-letter country code for the ad market, like us or gb. Defaults to the site's market."
+                  }
                 }
               },
               example: { competitor: "rival.com" }
@@ -3591,7 +3854,17 @@ export const OPENAPI = {
           required: true,
           content: {
             "application/json": {
-              schema: { type: "object", required: ["csv"], properties: { csv: { type: "string" } } },
+              schema: {
+                type: "object",
+                required: ["csv"],
+                properties: {
+                  csv: {
+                    type: "string",
+                    description:
+                      "A competitor's Top Pages CSV export from Ahrefs, Semrush or any tool, or a plain list of URLs."
+                  }
+                }
+              },
               example: { csv: "URL,Traffic\\nhttps://rival.com/blog/a,1200" }
             }
           }
@@ -3632,14 +3905,34 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  target: { type: "string" },
+                  target: {
+                    type: "string",
+                    description:
+                      "A domain to look up, like rival.com. Defaults to the audited site. Not used by intersect or bulk."
+                  },
                   report: {
                     type: "string",
                     enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "bulk", "broken"]
                   },
-                  rivals: { type: "array", items: { type: "string" }, maxItems: 3 },
-                  targets: { type: "array", items: { type: "string" }, maxItems: 200 },
-                  country: { type: "string", minLength: 2, maxLength: 2 }
+                  rivals: {
+                    type: "array",
+                    items: { type: "string" },
+                    maxItems: 3,
+                    description: "For report intersect: up to 3 rival domains, like rival.com."
+                  },
+                  targets: {
+                    type: "array",
+                    items: { type: "string" },
+                    maxItems: 200,
+                    description: "For report bulk: up to 200 domains to compare."
+                  },
+                  country: {
+                    type: "string",
+                    minLength: 2,
+                    maxLength: 2,
+                    description:
+                      "For report bulk: two-letter country for the traffic and keyword counts, like gb. Defaults to the site's market."
+                  }
                 }
               },
               example: { report: "intersect", rivals: ["rival.com", "other.com"] }
@@ -3726,7 +4019,11 @@ export const OPENAPI = {
                 type: "object",
                 required: ["keyword"],
                 properties: {
-                  keyword: { type: "string", maxLength: 120 },
+                  keyword: {
+                    type: "string",
+                    maxLength: 120,
+                    description: "The search the posts are for, up to 120 characters."
+                  },
                   target_url: {
                     type: "string",
                     description: "Your page to link. Defaults to the page that ranks or matches best."
@@ -3746,7 +4043,9 @@ export const OPENAPI = {
                         "medium",
                         "x"
                       ]
-                    }
+                    },
+                    description:
+                      "Channels to draft for. Defaults to linkedin, facebook, google_doc, github_gist, youtube, reddit and instagram."
                   },
                   subreddit: { type: "string", description: "Your own subreddit, used to prefill the Reddit composer." }
                 }
@@ -3837,10 +4136,17 @@ export const OPENAPI = {
                 type: "object",
                 required: ["channel"],
                 properties: {
-                  channel: { type: "string" },
+                  channel: {
+                    type: "string",
+                    description: "The stack's channel to update, like linkedin or github_gist."
+                  },
                   status: { type: "string", enum: ["draft", "posted", "skipped"] },
                   post_url: { type: "string", description: "postUrl is also accepted." },
-                  body: { type: "string", maxLength: 8000 }
+                  body: {
+                    type: "string",
+                    maxLength: 8000,
+                    description: "An edited draft to keep in place of the AI draft, up to 8,000 characters."
+                  }
                 }
               },
               example: { channel: "linkedin", post_url: "https://www.linkedin.com/posts/acme_shopify-seo-activity-1" }
@@ -4452,9 +4758,15 @@ export const OPENAPI = {
                           }
                         }
                       ]
-                    }
+                    },
+                    description: "Up to 500 keywords to add: a keyword, or { keyword, tags } to put it in groups too."
                   },
-                  remove: { type: "array", maxItems: 500, items: { type: "string", maxLength: 120 } }
+                  remove: {
+                    type: "array",
+                    maxItems: 500,
+                    items: { type: "string", maxLength: 120 },
+                    description: "Up to 500 keywords to take off the list."
+                  }
                 }
               }
             }
@@ -4639,7 +4951,11 @@ export const OPENAPI = {
                 properties: {
                   domain: { type: "string", description: "The prospect's domain, like blog.com." },
                   status: { type: "string", enum: ["contacted", "replied", "won", "lost", "skipped"] },
-                  note: { type: "string", maxLength: 500 },
+                  note: {
+                    type: "string",
+                    maxLength: 500,
+                    description: "Who you wrote to and what you pitched, up to 500 characters."
+                  },
                   link_url: {
                     type: "string",
                     maxLength: 500,
@@ -4750,7 +5066,11 @@ export const OPENAPI = {
                   },
                   reason: { type: "string", enum: ["refused", "manual", "imported", "opted_out"] },
                   site: { type: "string", description: "Your site the request came from." },
-                  note: { type: "string", maxLength: 200 }
+                  note: {
+                    type: "string",
+                    maxLength: 200,
+                    description: "A note kept with the entry, up to 200 characters."
+                  }
                 }
               },
               example: { entries: ["editor@blog.com", "news-site.com"], reason: "refused", site: "client-a.com" }
@@ -4989,12 +5309,21 @@ export const OPENAPI = {
                 type: "object",
                 required: ["keyword"],
                 properties: {
-                  keyword: { type: "string", maxLength: 120 },
+                  keyword: { type: "string", maxLength: 120, description: "The search term the page should rank for." },
                   site: { type: "string", description: "Your site, so its own pages are left out of the comparison." },
                   country: { type: "string", minLength: 2, maxLength: 2, description: "Market, like US or GB." },
-                  competitorUrls: { type: "array", maxItems: 5, items: { type: "string" } },
+                  competitorUrls: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string" },
+                    description: "Up to 5 page URLs to compare instead of Google's top results."
+                  },
                   refresh: { type: "boolean", description: "Read the pages again even if a saved brief is fresh." },
-                  title: { type: "string", maxLength: 300 },
+                  title: {
+                    type: "string",
+                    maxLength: 300,
+                    description: "The draft's planned title tag, scored with html."
+                  },
                   html: { type: "string", description: "A draft in HTML or Markdown to score at once." },
                   saveDraft: {
                     type: "boolean",
@@ -5028,8 +5357,18 @@ export const OPENAPI = {
                     },
                     description: "Terms to add to the brief, each with how many times to use it."
                   },
-                  extraHeadings: { type: "array", maxItems: 20, items: { type: "string" } },
-                  extraQuestions: { type: "array", maxItems: 20, items: { type: "string" } },
+                  extraHeadings: {
+                    type: "array",
+                    maxItems: 20,
+                    items: { type: "string" },
+                    description: "Up to 20 headings to add to the outline."
+                  },
+                  extraQuestions: {
+                    type: "array",
+                    maxItems: 20,
+                    items: { type: "string" },
+                    description: "Up to 20 questions to add to the outline."
+                  },
                   targetWords: {
                     type: ["integer", "null"],
                     minimum: 100,
@@ -5064,7 +5403,13 @@ export const OPENAPI = {
     },
     "/v1/content-briefs/{brief_id}": {
       parameters: [
-        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+        {
+          name: "brief_id",
+          in: "path",
+          required: true,
+          description: "The brief id from createContentBrief.",
+          schema: { type: "string", pattern: "^[a-f0-9]{20}$" }
+        }
       ],
       get: {
         operationId: "getContentBrief",
@@ -5124,8 +5469,18 @@ export const OPENAPI = {
                     },
                     description: "Terms to add to the brief, each with how many times to use it."
                   },
-                  extraHeadings: { type: "array", maxItems: 20, items: { type: "string" } },
-                  extraQuestions: { type: "array", maxItems: 20, items: { type: "string" } },
+                  extraHeadings: {
+                    type: "array",
+                    maxItems: 20,
+                    items: { type: "string" },
+                    description: "Up to 20 headings to add to the outline. Replaces the ones added before."
+                  },
+                  extraQuestions: {
+                    type: "array",
+                    maxItems: 20,
+                    items: { type: "string" },
+                    description: "Up to 20 questions to add to the outline. Replaces the ones added before."
+                  },
                   targetWords: {
                     type: ["integer", "null"],
                     minimum: 100,
@@ -5160,7 +5515,13 @@ export const OPENAPI = {
     },
     "/v1/content-briefs/{brief_id}/draft": {
       parameters: [
-        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+        {
+          name: "brief_id",
+          in: "path",
+          required: true,
+          description: "The brief id from createContentBrief.",
+          schema: { type: "string", pattern: "^[a-f0-9]{20}$" }
+        }
       ],
       post: {
         operationId: "saveContentDraft",
@@ -5175,7 +5536,7 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  title: { type: "string", maxLength: 300 },
+                  title: { type: "string", maxLength: 300, description: "The draft's title tag, used in its score." },
                   html: { type: "string", description: "HTML or Markdown." },
                   status: { type: "string", enum: ["planned", "writing", "done"] },
                   keep_previous: {
@@ -5251,7 +5612,13 @@ export const OPENAPI = {
     },
     "/v1/content-briefs/{brief_id}/drafts": {
       parameters: [
-        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } },
+        {
+          name: "brief_id",
+          in: "path",
+          required: true,
+          description: "The brief id from createContentBrief.",
+          schema: { type: "string", pattern: "^[a-f0-9]{20}$" }
+        },
         {
           name: "at",
           in: "query",
@@ -5311,7 +5678,13 @@ export const OPENAPI = {
     },
     "/v1/content-briefs/{brief_id}/score": {
       parameters: [
-        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+        {
+          name: "brief_id",
+          in: "path",
+          required: true,
+          description: "The brief id from createContentBrief.",
+          schema: { type: "string", pattern: "^[a-f0-9]{20}$" }
+        }
       ],
       post: {
         operationId: "scoreContentDraft",
@@ -5326,7 +5699,11 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  title: { type: "string", maxLength: 300 },
+                  title: {
+                    type: "string",
+                    maxLength: 300,
+                    description: "The draft's title tag, if it isn't in the HTML."
+                  },
                   html: { type: "string", description: "HTML or Markdown." }
                 }
               },
@@ -5456,14 +5833,20 @@ export const OPENAPI = {
                 type: "object",
                 required: ["question"],
                 properties: {
-                  question: { type: "string", maxLength: 500 },
+                  question: {
+                    type: "string",
+                    maxLength: 500,
+                    description: "The question, in plain words, up to 500 characters."
+                  },
                   history: {
                     type: "array",
                     maxItems: 6,
                     items: {
                       type: "object",
                       properties: { role: { type: "string", enum: ["user", "assistant"] }, text: { type: "string" } }
-                    }
+                    },
+                    description:
+                      "Up to 6 earlier turns of the conversation, each with role and text, so a follow-up question keeps its context."
                   }
                 }
               },
@@ -5513,9 +5896,14 @@ export const OPENAPI = {
                 required: ["html"],
                 properties: {
                   html: { type: "string", description: "The draft body as HTML." },
-                  title: { type: "string", maxLength: 300 },
-                  keyword: { type: "string", maxLength: 120 },
-                  competitor_urls: { type: "array", maxItems: 5, items: { type: "string" } }
+                  title: { type: "string", maxLength: 300, description: "The planned title tag." },
+                  keyword: { type: "string", maxLength: 120, description: "The search term the page should rank for." },
+                  competitor_urls: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string" },
+                    description: "Up to 5 pages that rank for the term today, to score the draft against."
+                  }
                 }
               },
               example: {
@@ -5616,9 +6004,15 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  auditEmails: { type: "boolean" },
-                  lostLinkEmails: { type: "boolean" },
-                  newLinkEmails: { type: "boolean" },
+                  auditEmails: {
+                    type: "boolean",
+                    description: "Audit and alert emails as a whole. Link emails go out only while this is on."
+                  },
+                  lostLinkEmails: { type: "boolean", description: "Email when a linking site drops its link." },
+                  newLinkEmails: {
+                    type: "boolean",
+                    description: "Email when new sites link to you, as newLinkScope sets."
+                  },
                   newLinkScope: { type: "string", enum: ["strong", "all"] }
                 },
                 description:
@@ -5901,7 +6295,12 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  hosts: { type: "array", maxItems: 500, items: { type: "string" } },
+                  hosts: {
+                    type: "array",
+                    maxItems: 500,
+                    items: { type: "string" },
+                    description: "Domains to add, like example.com, up to 200 a call."
+                  },
                   text: { type: "string", maxLength: 20000, description: "Domains separated by new lines or commas." }
                 }
               },
@@ -6315,7 +6714,10 @@ export const OPENAPI = {
             "application/json": {
               schema: {
                 type: "object",
-                properties: { csv: { type: "string" }, base64: { type: "string" } }
+                properties: {
+                  csv: { type: "string", description: "The export as CSV text." },
+                  base64: { type: "string", description: "An .xlsx or .zip export, base64-encoded." }
+                }
               }
             }
           }
@@ -6581,7 +6983,9 @@ export const OPENAPI = {
                       enabled: { type: "boolean", description: "Turn the weekly check and uptime checks on or off." },
                       interval_days: { type: "integer", enum: [7, 14, 30], description: "Days between checks." },
                       max_pages: { type: "integer", minimum: 1, description: "Pages per crawl, capped by the plan." }
-                    }
+                    },
+                    description:
+                      "The weekly check's enabled, interval_days and max_pages. Send only the fields that change."
                   },
                   segments: {
                     type: "array",
@@ -6814,7 +7218,12 @@ export const OPENAPI = {
                 type: "object",
                 required: ["url"],
                 properties: {
-                  url: { type: "string", format: "uri" },
+                  url: {
+                    type: "string",
+                    format: "uri",
+                    description:
+                      "A public HTTPS URL: your own endpoint, or a Slack, Discord, Teams or Google Chat webhook URL."
+                  },
                   events: { $ref: "#/components/schemas/WebhookEventsInput" },
                   sites: {
                     type: "array",
@@ -6882,7 +7291,13 @@ export const OPENAPI = {
                 type: "object",
                 properties: {
                   events: { $ref: "#/components/schemas/WebhookEventsInput" },
-                  sites: { type: "array", maxItems: 50, items: { type: "string" } }
+                  sites: {
+                    type: "array",
+                    maxItems: 50,
+                    items: { type: "string" },
+                    description:
+                      "Domains like example.com, or an empty list for every site. Leave out to keep the current sites."
+                  }
                 }
               },
               example: { events: "default" }
@@ -6961,6 +7376,7 @@ export const OPENAPI = {
         {
           name: "status",
           in: "query",
+          description: "Only deliveries in this state.",
           schema: { type: "string", enum: ["pending", "retrying", "delivered", "failed"] }
         }
       ],
@@ -7178,8 +7594,20 @@ export const OPENAPI = {
                     default: 50000,
                     description: "targetPages, maxPages and max_pages are also accepted."
                   },
-                  max_concurrency: { type: "integer", minimum: 1, maximum: 8, default: 4 },
-                  crawl_delay_ms: { type: "integer", minimum: 250, maximum: 10000, default: 250 },
+                  max_concurrency: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 8,
+                    default: 4,
+                    description: "Pages rendered at once, from 1 to 8. Defaults to 4."
+                  },
+                  crawl_delay_ms: {
+                    type: "integer",
+                    minimum: 250,
+                    maximum: 10000,
+                    default: 250,
+                    description: "Milliseconds to wait between page loads, from 250 to 10,000. Defaults to 250."
+                  },
                   seed_urls: {
                     oneOf: [{ type: "array", items: { type: "string" } }, { type: "string" }],
                     description: "Extra start URLs on the same host, as an array or one per line."
@@ -7472,8 +7900,18 @@ export const OPENAPI = {
                 type: "object",
                 required: ["sitemap"],
                 properties: {
-                  site: { type: "string", maxLength: 300 },
-                  sitemap: { type: "string", format: "uri", maxLength: 2048 }
+                  site: {
+                    type: "string",
+                    maxLength: 300,
+                    description:
+                      "Search Console property, like sc-domain:example.com or https://example.com/, or just the domain. Optional when one property is connected."
+                  },
+                  sitemap: {
+                    type: "string",
+                    format: "uri",
+                    maxLength: 2048,
+                    description: "Sitemap URL on the property, like https://example.com/sitemap.xml."
+                  }
                 }
               }
             }
@@ -7610,8 +8048,18 @@ export const OPENAPI = {
                 type: "object",
                 required: ["url"],
                 properties: {
-                  site: { type: "string", maxLength: 300 },
-                  url: { type: "string", format: "uri", maxLength: 2048 }
+                  site: {
+                    type: "string",
+                    maxLength: 300,
+                    description:
+                      "Bing site, like https://example.com/, or a domain. Optional when one site is connected."
+                  },
+                  url: {
+                    type: "string",
+                    format: "uri",
+                    maxLength: 2048,
+                    description: "Full URL on the site, like https://example.com/pricing."
+                  }
                 }
               }
             }
@@ -7644,8 +8092,19 @@ export const OPENAPI = {
                 type: "object",
                 required: ["urls"],
                 properties: {
-                  site: { type: "string", maxLength: 300 },
-                  urls: { type: "array", minItems: 1, maxItems: 100, items: { type: "string", format: "uri" } }
+                  site: {
+                    type: "string",
+                    maxLength: 300,
+                    description:
+                      "Bing site, like https://example.com/, or a domain. Optional when one site is connected."
+                  },
+                  urls: {
+                    type: "array",
+                    minItems: 1,
+                    maxItems: 100,
+                    items: { type: "string", format: "uri" },
+                    description: "1 to 100 full URLs on the site."
+                  }
                 }
               }
             }
@@ -7695,8 +8154,18 @@ export const OPENAPI = {
                 type: "object",
                 required: ["sitemap"],
                 properties: {
-                  site: { type: "string", maxLength: 300 },
-                  sitemap: { type: "string", format: "uri", maxLength: 2048 }
+                  site: {
+                    type: "string",
+                    maxLength: 300,
+                    description:
+                      "Bing site, like https://example.com/, or a domain. Optional when one site is connected."
+                  },
+                  sitemap: {
+                    type: "string",
+                    format: "uri",
+                    maxLength: 2048,
+                    description: "Sitemap URL on the site, like https://example.com/sitemap.xml."
+                  }
                 }
               }
             }
@@ -7729,8 +8198,17 @@ export const OPENAPI = {
                 type: "object",
                 required: ["csv"],
                 properties: {
-                  site: { type: "string", maxLength: 300 },
-                  csv: { type: "string", maxLength: 5000000 }
+                  site: {
+                    type: "string",
+                    maxLength: 300,
+                    description:
+                      "Bing site, like https://example.com/, or a domain. Optional when one site is connected."
+                  },
+                  csv: {
+                    type: "string",
+                    maxLength: 5000000,
+                    description: "The CSV exported from Bing Webmaster Tools, AI Performance."
+                  }
                 }
               }
             }
@@ -7803,12 +8281,15 @@ export const OPENAPI = {
             name: "kind",
             in: "query",
             required: true,
+            description:
+              "comparison for queries that compare products, like vs or alternatives; question for queries that ask something.",
             schema: { type: "string", enum: ["comparison", "question"] }
           },
           {
             name: "period",
             in: "query",
             required: false,
+            description: "Date range. Defaults to 28d.",
             schema: { type: "string", enum: ["7d", "28d", "90d", "12m", "16m"], default: "28d" }
           },
           { $ref: "#/components/parameters/GscSite" }
@@ -7871,8 +8352,18 @@ export const OPENAPI = {
                     description:
                       "24h uses Google's hourly data for the last 24 hours and adds an hour dimension first; the newest hours are still filling in."
                   },
-                  startDate: { type: "string", format: "date", maxLength: 10 },
-                  endDate: { type: "string", format: "date", maxLength: 10 },
+                  startDate: {
+                    type: "string",
+                    format: "date",
+                    maxLength: 10,
+                    description: "First day, YYYY-MM-DD. Use with endDate instead of period."
+                  },
+                  endDate: {
+                    type: "string",
+                    format: "date",
+                    maxLength: 10,
+                    description: "Last day, YYYY-MM-DD. Use with startDate."
+                  },
                   dimensions: {
                     type: "array",
                     maxItems: 4,
@@ -7880,7 +8371,9 @@ export const OPENAPI = {
                       type: "string",
                       enum: ["query", "page", "date", "country", "device", "searchAppearance", "brandedClassification"]
                     },
-                    default: ["query"]
+                    default: ["query"],
+                    description:
+                      "Up to 4 dimensions to group rows by. Defaults to query, or date with scope generativeAi."
                   },
                   filters: {
                     type: "array",
@@ -7902,7 +8395,9 @@ export const OPENAPI = {
                         },
                         expression: { type: "string", minLength: 1, maxLength: 4096 }
                       }
-                    }
+                    },
+                    description:
+                      "Up to 10 filters, each with dimension, expression and optionally operator, like page contains /blog/."
                   },
                   filterLists: {
                     type: "array",
@@ -7938,8 +8433,20 @@ export const OPENAPI = {
                     description:
                       "generativeAi counts only clicks and impressions in Google's generative AI features (AI Overviews and AI Mode together), from 18 May 2026. It takes no query dimension or query filter, searchType web, webMultimodal or discover, and its rows have no position. Dimensions default to date."
                   },
-                  limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
-                  offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 }
+                  limit: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 5000,
+                    default: 500,
+                    description: "Rows to return, from 1 to 5,000. Defaults to 500."
+                  },
+                  offset: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 100000,
+                    default: 0,
+                    description: "Row to start from. Pass next_offset from the last call."
+                  }
                 }
               },
               example: {
@@ -8567,7 +9074,13 @@ export const OPENAPI = {
         required: ["url"],
         properties: {
           url: { type: "string", description: "Public site URL. targetUrl is also accepted." },
-          max_pages: { type: "integer", minimum: 1, maximum: 1000, default: 10 },
+          max_pages: {
+            type: "integer",
+            minimum: 1,
+            maximum: 1000,
+            default: 10,
+            description: "Most pages to crawl, from 1 to 1,000. Defaults to 10; values outside the range are clamped."
+          },
           rendered_crawl_target: {
             type: "integer",
             minimum: 0,
@@ -8603,7 +9116,7 @@ export const OPENAPI = {
               { type: "string" }
             ],
             description:
-              "Up to 10 rules that pull values from each page: a CSS selector (optionally with @attribute) or a /regex/. Lines can be prefixed with a name and |."
+              "Up to 10 rules that pull values from each page: a CSS selector (optionally with @attribute) or a /regex/. Start a rule with a name and a bar to label it, like `Price | .price`."
           },
           crawl_settings: {
             type: "object",
@@ -8632,19 +9145,31 @@ export const OPENAPI = {
                   password: { type: "string", maxLength: 200 }
                 }
               }
-            }
+            },
+            description:
+              "Crawl scope: include and exclude (up to 20 path patterns each; * is a wildcard), stripParams with paramNames, userAgent, urlList (up to 500 same-site URLs to crawl instead), followLinks (on by default, off with urlList) and auth (username and password for a staging site)."
           },
           backlinks: {
             oneOf: [{ type: "array", items: {} }, { type: "string" }],
             description: "Backlink rows or CSV to audit. backlink_csv is also accepted."
           },
           local_seo: { type: "object", additionalProperties: true, description: "Local business details." },
-          business_name: { type: "string" },
-          phone: { type: "string" },
-          address: { type: "string" },
+          business_name: {
+            type: "string",
+            description: "Business name for the local SEO checks. local_seo.businessName is also accepted."
+          },
+          phone: { type: "string", description: "Business phone number for the local SEO checks." },
+          address: { type: "string", description: "Business address for the local SEO checks." },
           gbp_url: { type: "string", description: "Google Business Profile URL." },
-          local_keywords: { oneOf: [{ type: "array", items: {} }, { type: "string" }] },
-          citations: { oneOf: [{ type: "array", items: {} }, { type: "string" }] },
+          local_keywords: {
+            oneOf: [{ type: "array", items: {} }, { type: "string" }],
+            description: "Up to 30 local searches, like plumber leeds, as an array or one per line."
+          },
+          citations: {
+            oneOf: [{ type: "array", items: {} }, { type: "string" }],
+            description:
+              "Up to 30 directory listings to check for your name, address and phone: URLs, rows with a url and the details listed there, or CSV."
+          },
           keyword_rows: {
             oneOf: [{ type: "array", items: {} }, { type: "string" }],
             description: "Keyword rank rows or CSV. gsc_rows and keyword_csv are also accepted."
