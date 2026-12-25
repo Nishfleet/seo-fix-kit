@@ -3,6 +3,7 @@ import { useState } from "react";
 import { BULK_LIMIT } from "../../../shared/bulk-limits.js";
 import { cleanDueOn, dueOnBounds } from "../../../shared/team-access.js";
 import { TRACKERS } from "../../../shared/trackers.js";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -14,13 +15,14 @@ function resultMessage(action, payload) {
     assign: `Assigned ${plural(changed, "problem")}.`,
     status: `Updated ${plural(changed, "problem")}.`,
     due: `Set the due date on ${plural(changed, "problem")}.`,
+    clearDue: `Cleared the due date on ${plural(changed, "problem")}.`,
     ignore: `Ignored ${plural(changed, "problem")}. They drop out of future reports.`,
     draft: `Drafted ${plural(changed, "change")} for review.`
   }[action];
   return skipped ? `${done} ${plural(skipped, "item")} didn’t apply.` : done;
 }
 
-/** @param {string} reportId @param {string[]} ids @param {Record<string, string>} change */
+/** @param {string} reportId @param {string[]} ids @param {Record<string, string | null>} change */
 async function bulkInParts(reportId, ids, change) {
   const total = { changed: 0, skipped: 0 };
   for (let start = 0; start < ids.length; start += BULK_LIMIT) {
@@ -40,6 +42,17 @@ function statusesToRestore(before, status) {
   for (const item of before) {
     if (item.status === status || !RESTORABLE.has(item.status)) continue;
     groups.set(item.status, [...(groups.get(item.status) || []), item.issueId]);
+  }
+  return groups;
+}
+
+/** @param {{ issueId: string, dueOn?: string }[]} before
+ * @returns {Map<string, string[]>} the problems to give a date back to, by the date each had before */
+function datesToRestore(before) {
+  const groups = new Map();
+  for (const item of before) {
+    if (!item.dueOn || !cleanDueOn(item.dueOn).ok) continue;
+    groups.set(item.dueOn, [...(groups.get(item.dueOn) || []), item.issueId]);
   }
   return groups;
 }
@@ -110,9 +123,25 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
     );
   }
 
-  function ignoreAll() {
-    if (!window.confirm(`Ignore ${plural(ids.length, "problem")}? They drop out of future reports.`)) return;
-    bulk("ignore");
+  function clearDue() {
+    const groups = datesToRestore(issues.filter((issue) => selected.has(issue.issueId)));
+    const undo = async () => {
+      try {
+        let restored = 0;
+        for (const [dueOn, groupIds] of groups) {
+          restored += (await bulkInParts(reportId, groupIds, { action: "due", dueOn })).changed;
+        }
+        await onDone(`Put back the due date on ${plural(restored, "problem")}.`, "success");
+      } catch (error) {
+        await onDone(error.message || "The due dates didn’t go back. Try again.", "error");
+      }
+    };
+    run(
+      "clearDue",
+      () => bulkInParts(reportId, ids, { action: "due", dueOn: null }),
+      (payload) => resultMessage("clearDue", payload),
+      groups.size ? undo : null
+    );
   }
 
   return (
@@ -178,6 +207,9 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         <button className="app-button-secondary" disabled={Boolean(busy)} type="submit">
           {busy === "due" ? "Setting…" : "Set due"}
         </button>
+        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={clearDue} type="button">
+          {busy === "clearDue" ? "Clearing…" : "Clear due date"}
+        </button>
       </form>
       {connected.length > 0 && (
         <label className="bulk-bar-field">
@@ -230,9 +262,13 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
             {busy === "ai" ? "Writing…" : "Write AI fixes"}
           </button>
         )}
-        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={ignoreAll} type="button">
-          Ignore
-        </button>
+        <ConfirmButton
+          className="app-button-secondary"
+          confirmLabel={`Ignore ${plural(ids.length, "problem")}`}
+          disabled={Boolean(busy)}
+          label="Ignore"
+          onConfirm={() => bulk("ignore")}
+        />
         <button className="text-button" onClick={onClear} type="button">
           Clear
         </button>
