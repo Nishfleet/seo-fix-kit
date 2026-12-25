@@ -287,7 +287,7 @@ ${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${ownHistorySectio
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
-        <p><a href="${origin}/check">Check a page on your site</a>, read <a href="${origin}/methodology">how the audit works</a>, or see <a href="${origin}/pricing">pricing</a>.</p>
+        <p${newLook ? ' class="link-line"' : ""}><a href="${origin}/check">Check a page on your site</a>, read <a href="${origin}/methodology">how the audit works</a>, or see <a href="${origin}/pricing">pricing</a>.</p>
       </section>
       ${newLook ? proofDetails(true) : ""}${siteCtaBand(origin)}
     </main>

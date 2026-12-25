@@ -10,6 +10,25 @@ const openReference = async (page, hash = "") => {
 test.describe("API reference on a wide screen in the new look", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
+  test("an endpoint's second description paragraph reads at the size and line height of its first", async ({
+    page
+  }) => {
+    await openReference(page);
+    const styles = await page.evaluate(() => {
+      const style = (selector) => [
+        ...new Set(
+          [...document.querySelectorAll(selector)].map((node) => {
+            const { fontSize, lineHeight } = getComputedStyle(node);
+            return `${fontSize}/${lineHeight}`;
+          })
+        )
+      ];
+      return { first: style("main .api-op > p"), second: style("main .api-more > p:not(.api-sdk)") };
+    });
+    expect(styles.first).toHaveLength(1);
+    expect(styles.second).toEqual(styles.first);
+  });
+
   test("scrolling the whole reference keeps the endpoint list still and marks the group being read", async ({
     page
   }) => {

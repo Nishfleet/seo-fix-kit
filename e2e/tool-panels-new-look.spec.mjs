@@ -24,6 +24,31 @@ test("without JavaScript the tools hide Example and Clear, and with it they show
   }
 });
 
+test("buttons that sit together in a tool's bar rest alike: Download as Copy, Clear ticks as Example and Clear", async ({
+  page
+}) => {
+  const resting = (locator) =>
+    locator.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const style = getComputedStyle(node);
+        return `${style.backgroundColor} ${style.borderTopColor} ${style.color}`;
+      })
+    );
+  await page.goto("/?look=new");
+  await page.goto("/tools/robots-txt");
+  const bar = page.locator("main .tool-code-actions .btn");
+  await expect(bar.getByText("Download")).toBeVisible();
+  expect(new Set(await resting(bar)).size).toBe(1);
+  await page.goto("/tools/meta-tags");
+  const example = page.locator("main .tool-panel-head .btn");
+  await expect(example.first()).toBeVisible();
+  const exampleStyle = await resting(example);
+  await page.goto("/tools/seo-checklist");
+  const clearTicks = page.locator("main .checklist-progress .btn");
+  await expect(clearTicks).toBeVisible();
+  expect([...new Set([...exampleStyle, ...(await resting(clearTicks))])]).toHaveLength(1);
+});
+
 test("at 320 px the Example and Clear labels line up with the panel heading", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/?look=new");
