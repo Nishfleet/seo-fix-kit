@@ -100,6 +100,21 @@ async function teamSeatLimitForOwner(env, ownerEmail, agency) {
 }
 
 /** @param {Env} env
+ * @param {string} ownerEmail
+ * @returns {Promise<"Agency" | "Pro" | "">}
+ */
+async function paidPlanName(env, ownerEmail) {
+  const live = new Set(
+    (await offerEntitlementsForOwner(env, ownerEmail))
+      .filter((row) => row.status === "active")
+      .map((row) => row.offer_key || row.offerKey)
+  );
+  if (live.has(OFFER_KEYS.AGENCY_WORKSPACE)) return "Agency";
+  if (live.has(OFFER_KEYS.MONITORING)) return "Pro";
+  return "";
+}
+
+/** @param {Env} env
  * @returns {Promise<boolean>}
  */
 async function monitoringCheckoutReady(env) {
@@ -146,5 +161,6 @@ export {
   offerEntitlementsForOwner,
   monitoringAccessForOwner,
   monitoringCheckoutReady,
+  paidPlanName,
   teamSeatLimitForOwner
 };

@@ -600,6 +600,7 @@ export function storeMarkupFindings({
     ...saleClaimFindings(pages, priceHistory, now, label),
     ...reviewVerificationFindings(pages, label),
     ...ebookAccessibilityFindings(pages, label),
+    ...model3dFindings(pages, label),
     ...apparelFindings(pages, label),
     ...localePriceFindings(pages, label),
     ...markupPriceFindings(pages, label),
@@ -1244,6 +1245,35 @@ export function isEuLocale(lang = "", currency = "") {
   return EU_LANGUAGES.has(primary) || String(currency).toUpperCase() === "EUR";
 }
 
+const MODEL_3D = /<model-viewer\b|"@type"\s*:\s*"3DModel"|\.(?:glb|gltf|usdz)(?:["'?#\s])/i;
+const SHOWN_IN_3D =
+  /\b(sofas?|couch(?:es)?|armchairs?|chairs?|tables?|desks?|beds?|mattress(?:es)?|wardrobes?|dressers?|bookcases?|shelv(?:es|ing)|cabinets?|lamps?|rugs?|stools?|sideboards?|sneakers|trainers|shoes|boots|sandals|heels|loafers)\b/i;
+const SHOWN_IN_3D_CATEGORY = /\b(furniture|home (?:&|and) garden|shoes|footwear)\b/i;
+
+/** @param {any[]} pages @param {(page: any) => string} label */
+function model3dFindings(pages, label) {
+  const candidates = pages.filter((page) =>
+    (page.storeFacts?.products || []).some(
+      (product) =>
+        product.hasOffer && (SHOWN_IN_3D.test(product.name || "") || SHOWN_IN_3D_CATEGORY.test(product.category || ""))
+    )
+  );
+  if (candidates.length < 3 || pages.some((page) => page.storeLegal?.model3d)) return [];
+  return [
+    finding(
+      "notice",
+      "Furniture and shoes have no 3D model to show in Google",
+      "Google can show home goods and shoes in 3D in Search and Shopping, in some countries (the US first), from a 3D model linked in Merchant Center. That needs a GLB or glTF model of the product, and none of these pages has one.",
+      `${plural(candidates.length, "product page")} for furniture or shoes, such as ${listed(candidates.map(label))}, and no 3D model (model-viewer, a .glb or .usdz file, or 3DModel markup) on any page.`,
+      "Start with your best sellers: get a GLB model (under 15 MB) from your supplier or a 3D scanning app, add its URL as the 3D model link [virtual_model_link] in your Merchant Center feed, and show it on the product page with the model-viewer element. Google reviews each model before it shows, which can take up to two weeks.",
+      {
+        source: "https://support.google.com/merchants/answer/13674896",
+        effort: "2-4 hours"
+      }
+    )
+  ];
+}
+
 export function storeLegalFacts({ html = "", bodyText = "", lang = "", links = [] } = {}) {
   const source = String(html || "").slice(0, 1_500_000);
   const struck = [];
@@ -1275,7 +1305,8 @@ export function storeLegalFacts({ html = "", bodyText = "", lang = "", links = [
     )
       ? { reviewVerification: true }
       : {}),
-    ...(epubLinks ? { epubLinks } : {})
+    ...(epubLinks ? { epubLinks } : {}),
+    ...(MODEL_3D.test(source) ? { model3d: true } : {})
   };
   return Object.keys(facts).length > 1 ? facts : null;
 }

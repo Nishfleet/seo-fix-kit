@@ -1,6 +1,8 @@
 ---
 name: verify
 description: Launch SEO Fix Kit locally (the Cloudflare Worker, its D1 database and the React app) and prove a feature works the way a user sees it, with screenshots, traces, API bodies and database rows as evidence. Use before calling a change to a page, route, sign-in, report or payment flow done, and for the run-proof line of a PR.
+metadata:
+  internal: true
 ---
 
 # Verify SEO Fix Kit

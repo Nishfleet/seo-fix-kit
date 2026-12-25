@@ -51,6 +51,7 @@ export function agentSkillsHtml(origin) {
             <h3>Any agent</h3>
             <p>Installs all ${AGENT_SKILLS.length} skills.</p>
             <pre class="code-block"><code>npx skills add seofixkit.com</code></pre>
+            <p>Or from GitHub: <code>npx skills add Nishfleet/seo-fix-kit</code></p>
           </div>
           <div>
             <h3>Claude Code plugin</h3>
