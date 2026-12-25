@@ -1123,7 +1123,7 @@ test("every prompt built from a report that carries Search Console data is liste
     ["worker/lib/ai-page-fixes.js", metaFacts(report, [url])],
     ["worker/lib/report-assistant.js", assistantPrompt(report, "What first?")],
     ["worker/routes/report-translation.js", translationStrings(report)],
-    ["worker/routes/agency.js", summaryFacts(report)],
+    ["worker/routes/agency/client-summaries.js", summaryFacts(report)],
     ["worker/lib/ad-copy.js", adCopyFacts(report, { landingUrl: url })]
   ];
   assert.ok(JSON.stringify(prompts[0][1]).includes(gsc), "the fixture really reaches an AI prompt");
