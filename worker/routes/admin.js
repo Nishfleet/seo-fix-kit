@@ -1108,6 +1108,7 @@ async function sendDailyOpsDigest(env) {
     .run();
   if (inserted?.meta?.changes === 0) return;
 
+  /** @type {Record<string, any> | null} */
   let snapshot = null;
   try {
     snapshot = { ...(await buildOpsSnapshot(env)), revenue: await revenueDigest(env) };

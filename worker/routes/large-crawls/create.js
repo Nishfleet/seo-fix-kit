@@ -1,5 +1,5 @@
 /** @description Starting a large crawl from the app or the API: body validation, the plan and quota checks, then the job and frontier writes. */
-import { publicAuditUrlStatus } from "../../../shared/audit-engine.js";
+import { publicAuditUrlStatus } from "../../../shared/audit-basics.js";
 import { buildCrawlInventory } from "../../../shared/crawl-inventory.js";
 import { resolvesToPrivateAddress } from "../../../shared/url-safety.js";
 import {
@@ -54,24 +54,35 @@ const LargeCrawlCreateBody = body(
   }
 );
 
+/** @typedef {import("./types").LargeCrawlAccess} LargeCrawlAccess */
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+/** @typedef {import("./types").LargeCrawlRouteOptions} LargeCrawlRouteOptions */
+/** @typedef {import("zod").output<typeof LargeCrawlCreateBody>} LargeCrawlCreateInput */
+
 export const LARGE_RENDERED_CRAWL_SYNC_FRONTIER_LIMIT = 1000;
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} [ctx] */
 export async function createLargeRenderedCrawl(request, env, ctx) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, LargeCrawlCreateBody);
-  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  if ("error" in parsed) return jsonNoStore(parsed.error, 400);
   return createLargeRenderedCrawlForAccess(request, env, access, parsed.data, { api: false, ctx });
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} [ctx] */
 export async function apiCreateLargeRenderedCrawl(request, env, ctx) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const parsed = await parseJsonBody(request, LargeCrawlCreateBody);
-  if (parsed.error) return jsonNoStore(parsed.error, 400);
-  return createLargeRenderedCrawlForAccess(request, env, access, parsed.data, { api: true, ctx });
+  if ("error" in parsed) return jsonNoStore(parsed.error, 400);
+  return createLargeRenderedCrawlForAccess(request, env, /** @type {LargeCrawlAccess} */ (access), parsed.data, {
+    api: true,
+    ctx
+  });
 }
 
+/** @param {Request} request @param {Env} env @param {LargeCrawlAccess} access @param {Partial<LargeCrawlCreateInput>} [body] @param {LargeCrawlRouteOptions} [options] */
 export async function createLargeRenderedCrawlForAccess(request, env, access, body = {}, options = {}) {
   const normalized = normalizeLargeRenderedCrawlRequest(body);
   if (!normalized.ok) return jsonNoStore({ error: normalized.error || "Enter a valid public website URL." }, 400);
@@ -165,9 +176,9 @@ export async function createLargeRenderedCrawlForAccess(request, env, access, bo
   if (created.job.frontierIngestionStatus === "partial") {
     options.ctx?.waitUntil?.(ingestRemainingLargeRenderedCrawlFrontier(env, created.job.id, normalized, access));
   }
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`)
-    .bind(created.job.id)
-    .first();
+  const row = /** @type {LargeCrawlJobRow} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(created.job.id).first()
+  );
   const response = await largeRenderedCrawlResponseForRow(env, row);
   await deliverApiWebhooks(env, access.ownerEmail, "large_crawl.created", {
     large_crawl: apiLargeRenderedCrawlResponse(response)

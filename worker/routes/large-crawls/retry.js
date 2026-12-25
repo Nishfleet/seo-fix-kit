@@ -12,18 +12,28 @@ import {
   apiLargeRenderedCrawlResponse
 } from "./responses.js";
 
+/** @typedef {import("./types").LargeCrawlAccess} LargeCrawlAccess */
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+/** @typedef {import("./types").LargeCrawlFrontierDbRow} LargeCrawlFrontierDbRow */
+/** @typedef {import("./types").LargeCrawlRouteOptions} LargeCrawlRouteOptions */
+
+/** @param {Request} request @param {Env} env */
 export async function retryLargeRenderedCrawl(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return retryLargeRenderedCrawlForAccess(request, env, access, "/api/large-crawls/", { api: false });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiRetryLargeRenderedCrawl(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  return retryLargeRenderedCrawlForAccess(request, env, access, "/v1/large-crawls/", { api: true });
+  return retryLargeRenderedCrawlForAccess(request, env, /** @type {LargeCrawlAccess} */ (access), "/v1/large-crawls/", {
+    api: true
+  });
 }
 
+/** @param {Request} request @param {Env} env @param {LargeCrawlAccess} access @param {string} prefix @param {LargeCrawlRouteOptions} [options] */
 export async function retryLargeRenderedCrawlForAccess(request, env, access, prefix, options = {}) {
   const id = pathId(request.url, prefix, "/retry");
   const loaded = await loadLargeRenderedCrawl(env, access, id);
@@ -36,7 +46,7 @@ export async function retryLargeRenderedCrawlForAccess(request, env, access, pre
   const retryResult = retryLargeRenderedCrawlFailures(
     largeCrawlJobFromRow(loaded.row),
     loaded.batches.map(largeCrawlBatchFromRow),
-    rows.results.map(largeCrawlFrontierFromRow)
+    /** @type {LargeCrawlFrontierDbRow[]} */ (rows.results).map(largeCrawlFrontierFromRow)
   );
   const now = new Date().toISOString();
   const retryableBatchIds = retryResult.batches.filter((batch) => batch.status === "queued").map((batch) => batch.id);
@@ -57,7 +67,9 @@ export async function retryLargeRenderedCrawlForAccess(request, env, access, pre
       ).bind(now, id)
     ]);
   }
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(id).first();
+  const row = /** @type {LargeCrawlJobRow} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(id).first()
+  );
   const response = await largeRenderedCrawlResponseForRow(env, row);
   return jsonNoStore(
     options.api

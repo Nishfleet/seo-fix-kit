@@ -493,7 +493,7 @@ export async function rankTrackingForAudit(
         "Google results answered slowly, so some keywords were not checked this time. They are checked on the next audit."
       );
     }
-    const found = results.filter(Boolean);
+    const found = /** @type {NonNullable<(typeof results)[number]>[]} */ (results.filter(Boolean));
     if (!found.length) return { status: "skipped", warnings };
     const withMobile = found.filter((row) => row.mobile);
     const [histories, mobileHistories] = await Promise.all([

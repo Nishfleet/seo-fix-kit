@@ -17,7 +17,6 @@ TS2339: Property 'referrals' does not exist on type 'never'.
 TS2339: Property 'referrals' does not exist on type 'never'.
 TS2339: Property 'referrals' does not exist on type 'never'.
 TS2339: Property 'share' does not exist on type 'never'.
-TS2345: Argument of type '"good"' is not assignable to parameter of type '"accent" | "bad" | undefined'.
 TS2345: Argument of type 'any[][]' is not assignable to parameter of type '("" | false | [string, string] | [string, string, { html?: boolean | undefined; }] | 
 TS7005: Variable 'emails' implicitly has an 'any[]' type.
 TS7006: Parameter 'emails' implicitly has an 'any[]' type.

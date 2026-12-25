@@ -253,7 +253,9 @@ export async function collectRankTasks(env, { fetcher = safeFetch, now = Date.no
     ).results || [];
   if (!rows.length) return { collected: 0 };
   const outcomes = await runBounded(rows, COLLECT_CONCURRENCY, (row) =>
-    collectOne(env, row, fetcher, now).catch(() => ({ status: "posted" }))
+    collectOne(env, row, fetcher, now).catch(
+      () => /** @type {{ status: string, snapshot?: undefined }} */ ({ status: "posted" })
+    )
   );
   const groups = new Map();
   const updates = [];
