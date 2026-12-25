@@ -1,8 +1,63 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { askReportAssistant } from "../../lib/requests.js";
+import { tidySpokenQuestion } from "../../lib/spoken-question.js";
 
 const STARTERS = ["What should I fix first?", "Why is my score not higher?", "Which pages need the most work?"];
+const MAX_QUESTION = 500;
+const VOICE_ERRORS = {
+  "not-allowed": "Allow microphone access in your browser to ask by voice.",
+  "service-not-allowed": "Allow microphone access in your browser to ask by voice.",
+  "no-speech": "We didn't hear anything. Try again, a little closer to the microphone.",
+  "audio-capture": "We couldn't find a microphone. Check it's connected, then try again.",
+  network: "Voice input needs a connection to your browser's speech service. Type your question instead."
+};
+/** @returns {any} the browser's speech recognition, where it has one */
+const speechRecognition = () =>
+  typeof window === "undefined"
+    ? null
+    : /** @type {any} */ (window).SpeechRecognition || /** @type {any} */ (window).webkitSpeechRecognition || null;
+
+/** @param {{ onText: (text: string) => void, onError: (message: string) => void }} handlers
+ * @returns {{ supported: boolean, listening: boolean, toggle: (before: string) => void }} voice input for one box */
+function useVoiceInput({ onText, onError }) {
+  const [listening, setListening] = useState(false);
+  const recognition = useRef(/** @type {any} */ (null));
+  const Recognition = speechRecognition();
+  useEffect(() => () => recognition.current?.abort(), []);
+  const toggle = (before) => {
+    if (recognition.current) {
+      recognition.current.stop();
+      return;
+    }
+    const listener = new Recognition();
+    listener.lang = document.documentElement.lang || navigator.language || "en";
+    listener.interimResults = true;
+    listener.continuous = false;
+    const lead = before.trim() ? `${before.trim()} ` : "";
+    listener.onresult = (event) => {
+      const heard = Array.from(event.results, (result) => result[0]?.transcript || "").join(" ");
+      onText(`${lead}${tidySpokenQuestion(heard)}`.slice(0, MAX_QUESTION));
+    };
+    listener.onerror = (event) => {
+      if (event.error !== "aborted")
+        onError(VOICE_ERRORS[event.error] || "Voice input stopped. Type your question instead.");
+    };
+    listener.onend = () => {
+      recognition.current = null;
+      setListening(false);
+    };
+    recognition.current = listener;
+    try {
+      listener.start();
+      setListening(true);
+    } catch {
+      recognition.current = null;
+      onError("Voice input couldn't start. Type your question instead.");
+    }
+  };
+  return { supported: Boolean(Recognition), listening, toggle };
+}
 
 export default function ReportAssistant({ reportId }) {
   const [question, setQuestion] = useState("");
@@ -19,6 +74,13 @@ export default function ReportAssistant({ reportId }) {
       setQuestion("");
     },
     onError: (caught) => setError(caught.message)
+  });
+  const voice = useVoiceInput({
+    onText: (text) => {
+      setError("");
+      setQuestion(text);
+    },
+    onError: setError
   });
   const submit = (text) => {
     const clean = text.trim();
@@ -64,15 +126,34 @@ export default function ReportAssistant({ reportId }) {
         <label htmlFor="assistant-question">Your question</label>
         <textarea
           id="assistant-question"
-          maxLength={500}
+          maxLength={MAX_QUESTION}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder="For example: how do I fix the duplicate titles?"
           rows={2}
           value={question}
         />
-        <button className="app-button" disabled={ask.isPending || question.trim().length < 3} type="submit">
-          {ask.isPending ? "Thinking…" : "Ask"}
-        </button>
+        <div className="cms-edge-actions">
+          <button className="app-button" disabled={ask.isPending || question.trim().length < 3} type="submit">
+            {ask.isPending ? "Thinking…" : "Ask"}
+          </button>
+          {voice.supported && (
+            <button
+              aria-pressed={voice.listening}
+              className="app-button app-button-secondary"
+              disabled={ask.isPending}
+              onClick={() => voice.toggle(question)}
+              title="Uses your browser's speech service"
+              type="button"
+            >
+              {voice.listening ? "Stop listening" : "Ask by voice"}
+            </button>
+          )}
+        </div>
+        {voice.listening && (
+          <p className="cms-note" role="status">
+            Listening… ask your question, then pause.
+          </p>
+        )}
       </form>
       {error && (
         <p className="cms-note cms-error" role="alert">

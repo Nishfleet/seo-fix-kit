@@ -1,6 +1,6 @@
 import { lazy, paramRoute, route } from "../lib/route-kit.js";
 
-const load_billing = () => import("../routes/billing.js");
+const load_billing_shopify_charges = () => import("../routes/billing/shopify-charges.js");
 const load_cms_connect_more = () => import("../routes/cms-connect-more.js");
 const load_cms_fixes = () => import("../routes/cms-fixes.js");
 const load_deploy_hooks = () => import("../routes/deploy-hooks.js");
@@ -26,7 +26,7 @@ const ROUTES = [
   ["post", "/api/fix-connections/:provider/token", paramRoute, lazy(load_cms_connect_more, "connectWithToken")],
   ["get", "/shopify", route, lazy(load_shopify_app, "launchShopifyApp")],
   ["get", "/api/shopify/callback", route, lazy(load_shopify_app, "finishShopifyInstall")],
-  ["get", "/api/shopify/billing/return", route, lazy(load_billing, "finishShopifyCharge")],
+  ["get", "/api/shopify/billing/return", route, lazy(load_billing_shopify_charges, "finishShopifyCharge")],
   ["get", "/api/reports/:id/cms-fixes", paramRoute, lazy(load_cms_fixes, "getCmsFixes")],
   ["get", "/api/reports/:id/wordpress-site", paramRoute, lazy(load_wordpress_site, "getWordPressSite")],
   [

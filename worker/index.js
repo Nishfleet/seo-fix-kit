@@ -191,6 +191,16 @@ app.use("*", async (c, next) => {
   await next();
   if (preview.look !== "new" && !preview.cookie) return;
   if (c.req.method !== "GET" || !c.res || !(c.res.headers.get("content-type") || "").startsWith("text/html")) return;
+  if (STREAMED_PAGES.has(c.res)) {
+    if (!preview.cookie) return;
+    const headers = new Headers(c.res.headers);
+    headers.append("set-cookie", lookCookieHeader(preview.cookie, new URL(c.req.url).protocol === "https:"));
+    const streamed = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+    STREAMED_PAGES.add(streamed);
+    c.res = undefined;
+    c.res = streamed;
+    return;
+  }
   const text = c.res.body ? await c.res.clone().text() : "";
   const switchable = hasLookSwitch(text);
   const bootsNewHome = preview.look === "new" && c.get("lookBoot") === true;
@@ -499,8 +509,12 @@ async function betaShell(c) {
     .then(async (response) => ({ status: response.status, text: await response.text() }));
   const page = withPrivateHeaders(await shell);
   if (page.status !== 200 || !(page.headers.get("content-type") || "").includes("text/html")) return page;
+  const looked = (html) =>
+    c.get("look") === "new" && hasLookSwitch(html)
+      ? withServerLook(html, { final: c.get("lookFinal") === true, origin: new URL(c.req.url).origin })
+      : html;
   return shellWithSummary(page, summary, {
-    rewrite: (html) => named(withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env))
+    rewrite: (html) => looked(named(withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env)))
   });
 }
 app.get("/beta", betaShell);

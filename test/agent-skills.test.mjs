@@ -164,3 +164,12 @@ test("the scheduled loop templates name every MCP tool they allow, and each work
     }
   }
 });
+
+test("installing the skills from the GitHub repo gets the product skills only, and the page shows that install line", () => {
+  const verify = readFileSync(".claude/skills/verify/SKILL.md", "utf8");
+  const frontmatter = verify.split("---")[1];
+  assert.match(frontmatter, /metadata:\n\s+internal: true/);
+  const page = readFileSync("worker/routes/agent-skills-page.js", "utf8");
+  assert.match(page, /npx skills add seofixkit\.com/);
+  assert.match(page, /npx skills add Nishfleet\/seo-fix-kit/);
+});

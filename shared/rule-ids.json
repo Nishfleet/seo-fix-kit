@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rules": [
     {
       "id": "a-bot-challenge-stopped-some-of-our-link-checks",
@@ -940,6 +940,11 @@
       "since": 1
     },
     {
+      "id": "clothing-products-leave-out-size-colour-or-who-theyre-for",
+      "title": "Clothing products leave out size, colour or who they're for",
+      "since": 2
+    },
+    {
       "id": "cloudflare-error-came-back",
       "title": "Cloudflare error … came back",
       "since": 1,
@@ -1155,6 +1160,11 @@
       "id": "full-recipe-markup-on-collection-pages",
       "title": "Full recipe markup on collection pages",
       "since": 1
+    },
+    {
+      "id": "furniture-and-shoes-have-no-3d-model-to-show-in-google",
+      "title": "Furniture and shoes have no 3D model to show in Google",
+      "since": 2
     },
     {
       "id": "ga4-misses-search-visits-because-its-tag-is-missing-on-some-page",
@@ -2256,6 +2266,11 @@
       "id": "product-markup-currency-doesnt-match-the-price-shown",
       "title": "Product markup currency doesn't match the price shown",
       "since": 1
+    },
+    {
+      "id": "product-markup-price-doesnt-match-the-price-shown",
+      "title": "Product markup price doesn't match the price shown",
+      "since": 2
     },
     {
       "id": "product-prices-have-expired-in-the-markup",

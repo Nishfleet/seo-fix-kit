@@ -1450,7 +1450,26 @@ export function withWinBacks(verdicts, lostCitations = []) {
   };
 }
 
-export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [], fanOut = [], peopleAlsoAsk = [] }) {
+/** @param {string} title a forum thread's page title @returns {string} the question in it, without the forum's
+ * own suffix ("… : r/smallbusiness", "… - Reddit", "… - Quora"), or "" when the title asks nothing */
+export function forumQuestion(title) {
+  const text = cleanText(title, 200)
+    .replace(/\s*(?:[:|–—-]\s*)?r\/\w+\s*$/i, "")
+    .replace(/\s*[|–—-]\s*(?:reddit|quora|stack exchange|stack overflow|hacker news)\b.*$/i, "")
+    .trim();
+  return /\?$/.test(text) || /^(?:who|what|which|where|when|why|how|is|are|can|should|do|does|any|anyone)\b/i.test(text)
+    ? text
+    : "";
+}
+
+export function promptIdeas({
+  tracked = [],
+  brandNames = [],
+  searchQueries = [],
+  fanOut = [],
+  peopleAlsoAsk = [],
+  forumThreads = []
+}) {
   const brand = namePattern(brandNames);
   const seen = new Set(tracked.map(ideaKey));
   const out = [];
@@ -1467,6 +1486,10 @@ export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [],
       add(row.query, "search", row.impressions ? `${row.impressions} impressions` : "");
   }
   for (const row of fanOut) add(row.query || row, "fan_out", row.seed || "");
+  for (const thread of forumThreads) {
+    const question = forumQuestion(thread.title || "");
+    if (question) add(question, "forum", `${thread.forum || "Forum"} thread AI answers cite`);
+  }
   return out.slice(0, DEPTH_LIMITS.ideas);
 }
 

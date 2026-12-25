@@ -430,3 +430,82 @@ test("in the new look Clients shows 25 at a time and a search narrows the list",
   await expect(rows).toHaveCount(25);
   await expect(range).toHaveText("1 – 25 of 30 clients");
 });
+
+test("a client can listen to the report summary with the browser's own voice, and stop it", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "client-listen");
+  await signIn(page, request, email);
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 48, reportUrl: "https://fernway.example/" }
+    })
+  ).json();
+  await page.goto(`/beta/reports/${id}?look=new#share`);
+  const send = page
+    .locator(".share-nl")
+    .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
+  await send.getByRole("button", { name: "Create link" }).click();
+  await expect(send.getByRole("status")).toContainText("Client link created.");
+  const href = await send.locator(".client-share-row a[href*='/r/']").first().getAttribute("href");
+
+  await page.addInitScript(() => {
+    window.__spoken = [];
+    let speaking = false;
+    const voice = {
+      get speaking() {
+        return speaking;
+      },
+      speak(line) {
+        speaking = true;
+        window.__spoken.push({ text: line.text, lang: line.lang });
+      },
+      cancel() {
+        speaking = false;
+      }
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: voice, configurable: true });
+    window.SpeechSynthesisUtterance = class {
+      constructor(text) {
+        this.text = text;
+      }
+    };
+  });
+  await page.goto(href);
+  const listen = page.getByRole("button", { name: "Listen to the summary" }).first();
+  await expect(listen).toBeVisible();
+  await listen.click();
+  const spoken = await page.evaluate(() => window.__spoken);
+  expect(spoken).toHaveLength(1);
+  expect(spoken[0].lang).toBe("en");
+  expect(spoken[0].text).toMatch(/problems/i);
+  const stop = page.getByRole("button", { name: "Stop" }).first();
+  await expect(stop).toHaveAttribute("aria-pressed", "true");
+  await stop.click();
+  await expect(page.getByRole("button", { name: "Listen to the summary" }).first()).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  );
+});
+
+test("the Listen button stays hidden where the browser can't speak", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "client-nolisten");
+  await signIn(page, request, email);
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(`/beta/reports/${id}?look=new#share`);
+  const send = page
+    .locator(".share-nl")
+    .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
+  await send.getByRole("button", { name: "Create link" }).click();
+  await expect(send.getByRole("status")).toContainText("Client link created.");
+  const href = await send.locator(".client-share-row a[href*='/r/']").first().getAttribute("href");
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "speechSynthesis", { value: undefined, configurable: true });
+  });
+  await page.goto(href);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Listen to the summary" })).toHaveCount(0);
+});

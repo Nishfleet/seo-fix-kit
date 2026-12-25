@@ -1,3 +1,5 @@
+const HERO_FIRST_SCREEN_PX = 900;
+const HERO_MIN_WIDTH_PX = 300;
 const DOCS = {
   title: "https://developers.google.com/search/docs/appearance/title-link",
   helpfulContent: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
@@ -399,9 +401,13 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       workType: "technical"
     });
   const ogImage = rendered.openGraph?.image || "";
+  const heroSized = (image) =>
+    (image.top == null || Number(image.top) < HERO_FIRST_SCREEN_PX) &&
+    (!image.displayWidth || Number(image.displayWidth) >= HERO_MIN_WIDTH_PX);
   const lazyHero = images.find(
     (image) =>
-      image?.loading === "lazy" && (image.fetchpriority === "high" || (ogImage && sameImage(image.src, ogImage)))
+      image?.loading === "lazy" &&
+      (image.fetchpriority === "high" || (ogImage && sameImage(image.src, ogImage) && heroSized(image)))
   );
   if (lazyHero)
     add("issue", "warning", "Lazy-loaded hero image slows Largest Contentful Paint", {

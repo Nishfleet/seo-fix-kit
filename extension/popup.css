@@ -92,6 +92,19 @@ body {
   width: 380px;
 }
 
+body[data-surface="panel"] {
+  min-width: 300px;
+  width: auto;
+}
+
+.dock {
+  flex: none;
+}
+
+.dock[hidden] {
+  display: none;
+}
+
 p,
 h2,
 h3,

@@ -443,7 +443,12 @@ export function CitedSourceValue({ sources = [] }) {
   );
 }
 
-const SOURCE_LABELS = { people_also_ask: "People also ask", search: "Search Console", fan_out: "AI follow-up search" };
+const SOURCE_LABELS = {
+  people_also_ask: "People also ask",
+  search: "Search Console",
+  fan_out: "AI follow-up search",
+  forum: "Forum question"
+};
 
 function BrandedIdeas({ ideas, onAdd }) {
   if (!ideas.length) return null;

@@ -4,7 +4,7 @@ import { forgetApprovedQuotes } from "./customer-quotes.js";
 import { deleteOwnerBriefs } from "./content-briefs.js";
 import { deleteBingOrganicCache } from "./bing-webmaster.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
-import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
+import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing/catalog.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
 import { sendWorkerEmail, SUPPORT_EMAIL } from "./email.js";
 import { cancelShopifySubscription, shopifyBilledConnection, shopifyCharge } from "./shopify-billing.js";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isPartialRefund } from "../worker/routes/billing.js";
+import { isPartialRefund } from "../worker/routes/billing/payment-records.js";
 
 test("partial refunds that add up to the full price count as a full refund", () => {
   const order = { payment_amount: 29900, payment_currency: "USD", refund_amount: null, refund_id: "" };

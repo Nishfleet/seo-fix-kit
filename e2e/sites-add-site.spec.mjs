@@ -16,7 +16,7 @@ for (const look of ["new", "old"]) {
 
     await expect(page).toHaveURL((url) => url.pathname === `/beta/sites/${host}`);
     const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toHaveText(host);
+    await expect(heading).toHaveAccessibleName(host);
     await expect(heading).toBeFocused();
     await expect(page.getByRole("heading", { name: "Verify that you own it" })).toBeVisible();
     await expect(page.getByText("Easiest: paste a tag into your homepage")).toBeVisible();

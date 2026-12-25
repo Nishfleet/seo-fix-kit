@@ -1158,6 +1158,33 @@
   position: relative;
 }
 
+/* A chart with an overlay (the dated note markers on a site's score line) lays it over the plot at the plot's own
+   width, so a marker lines up with the checks its day fell between and stays a control outside the slider. */
+:root[data-look="new"] .nl-chart-overlaid {
+  position: relative;
+}
+
+:root[data-look="new"] .nl-card > .nl-chart > .nl-chart-overlaid {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+:root[data-look="new"] .nl-chart-overlaid > .nl-chart-plot {
+  flex: 1 0 auto;
+}
+
+:root[data-look="new"] .nl-chart-overlay {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+:root[data-look="new"] .nl-chart-overlay .chart-notes-layer {
+  bottom: 0;
+}
+
 :root[data-look="new"] .nl-chart-plot svg {
   display: block;
   height: 100%;

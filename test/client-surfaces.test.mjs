@@ -110,7 +110,7 @@ test("a long email is cut in the middle, keeps its @domain whole while the name 
   }
 });
 
-const POPUP_FILES = ["popup.html", "popup.css", "popup.js", "account.js", "checks.js", "collect.js"];
+const POPUP_FILES = ["popup.html", "popup.css", "popup.js", "account.js", "checks.js", "collect.js", "chrome-ai.js"];
 
 async function openPopup(browser, { token, page: answer }) {
   const page = await browser.newPage({ viewport: { width: 380, height: 600 } });

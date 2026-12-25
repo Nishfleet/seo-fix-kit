@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addAgentJobRepairs, agentFormFacts, agentJobsCheck, formKind } from "../shared/agent-jobs.js";
+import { sellsGoods, siteKind } from "../shared/agent-readiness.js";
 
 const page = (url, html, extra = {}) => ({
   url,
@@ -99,4 +100,71 @@ test("blocked agents and a store without return policies fail the buy job", () =
     ["open", "policy"]
   );
   assert.equal(agentJobsCheck({ pages: [] }).status, "unknown");
+});
+
+test("a service page that marks up its price or review stars is not a shop, so agents aren't asked to buy there", () => {
+  const home = page("https://agency.example/", '<a href="/seo/">SEO</a><a href="/contact/">Contact</a>', {
+    schemaTypes: ["Organization", "WebSite"]
+  });
+  const offerService = page("https://agency.example/seo/", "<h1>SEO services</h1>", {
+    schemaTypes: ["Service", "Offer", "UnitPriceSpecification"]
+  });
+  const starsService = page("https://agency.example/ppc/", "<h1>PPC management</h1>", {
+    schemaTypes: ["Product", "Service", "AggregateRating"]
+  });
+  const pages = [home, offerService, starsService];
+  assert.equal(siteKind(pages), "content");
+  assert.equal(sellsGoods(offerService, true), false);
+  assert.equal(sellsGoods(starsService), false);
+  const check = agentJobsCheck({ pages }, { kind: siteKind(pages) });
+  assert.equal(
+    check.jobs.some((job) => job.job === "buy"),
+    false
+  );
+  const shop = page("https://shop.example/p/mug/", "<h1>Mug</h1>", { schemaTypes: ["Product", "Offer"] });
+  assert.equal(siteKind([home, shop]), "store");
+});
+
+test("booking a sales call isn't held to a paid appointment's cancellation terms and booking markup", () => {
+  const home = page("https://agency.example/", '<a href="/book-a-call/">Book a strategy call</a>');
+  const call = page("https://agency.example/book-a-call/", "<h1>Book a strategy call</h1>");
+  const callCheck = agentJobsCheck({ pages: [home, call] }, { kind: "content" }).jobs.find((job) => job.job === "book");
+  assert.deepEqual(
+    callCheck.steps.map((step) => step.key),
+    ["linked", "open", "captcha", "named", "frame"]
+  );
+  assert.equal(callCheck.ready, true);
+  const salon = page("https://salon.example/", '<a href="/book/">Book an appointment</a>');
+  const slots = page("https://salon.example/book/", "<h1>Book an appointment</h1>");
+  const salonCheck = agentJobsCheck({ pages: [salon, slots] }, { kind: "content" }).jobs.find(
+    (job) => job.job === "book"
+  );
+  assert.ok(salonCheck.steps.some((step) => step.key === "policy"));
+  assert.equal(salonCheck.ready, false);
+});
+
+test("a quote form that asks about payment features is a contact form, and a Proceed to Payment form is a purchase", () => {
+  assert.equal(
+    formKind(
+      '<form><input type="email" name="email"><label><input type="checkbox" name="features"><span>Online payments</span></label><textarea name="message"></textarea><button>Send my project</button></form>'
+    ),
+    "contact"
+  );
+  assert.equal(
+    formKind(
+      '<form id="order"><input type="email" name="email"><input name="website_url"><button type="submit">Proceed to Payment</button></form>'
+    ),
+    "buy"
+  );
+  assert.equal(formKind('<form action="/checkout"><input name="email"><button>Continue</button></form>'), "buy");
+});
+
+test("a booking page named only Schedule still counts as a sales call when the homepage links to it as one", () => {
+  const home = page(
+    "https://agency.example/",
+    '<a href="/schedule/">Book a call</a><a href="/schedule/">Book a consult</a>'
+  );
+  const schedule = page("https://agency.example/schedule/", "<h1>Schedule</h1>");
+  const check = agentJobsCheck({ pages: [home, schedule] }, { kind: "content" }).jobs.find((job) => job.job === "book");
+  assert.equal(check.ready, true);
 });

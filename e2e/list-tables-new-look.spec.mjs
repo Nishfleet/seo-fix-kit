@@ -50,3 +50,23 @@ test("in the new look Sites, Clients and Reports share column order, sort arrows
   expect(await arrowAfterLabel(reports)).not.toContain(false);
   expect(await nameWeight(reports.locator(".rl-host").first())).toBe(siteWeight);
 });
+
+test("in the new look the Sites and Reports lists name their tables after the page", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "table-names");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host: "named.example" } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 80, reportUrl: "https://named.example/" }
+  });
+
+  await page.goto("/beta/sites");
+  await expect(page.getByRole("heading", { level: 1, name: "Sites" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Sites", exact: true })).toContainText("named.example");
+
+  await page.goto("/beta/reports");
+  await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Reports", exact: true })).toContainText("named.example");
+});

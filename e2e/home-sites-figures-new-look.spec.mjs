@@ -70,7 +70,7 @@ test("A site with no audit says when its first check runs and shows 0 reports", 
   await seedSite(request, email, "fresh.example");
 
   await page.goto("/beta/sites/fresh.example");
-  await expect(page.getByText(/^No audit yet · first weekly check on \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
+  await expect(page.getByText(/^No audit yet · first weekly check on \d{1,2} [A-Z][a-z]{2}( \d{4})?$/)).toBeVisible();
   await expect(page.getByText(/Checked weekly/)).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /Reports/ })).toHaveText("Reports0");
   const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Sites" });
@@ -193,4 +193,23 @@ test("Home tells a fall once: a short two-weight title, grey lines, and a chart 
     });
     expect(stroke, "a falling site's line is grey, as on Sites and Clients").toBe(grey);
   }
+});
+
+test("a figure whose count did not move since the last check reads Same as the last check, not 0", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "same-as-last");
+  await signIn(page, request, email, { look: "new" });
+  await seedSite(request, email, "steady.example", [64, 64]);
+
+  await page.goto("/beta");
+  const toFix = page.locator(".nl-figure", { hasText: "To fix" });
+  await expect(toFix.locator(".nl-figure-note")).toHaveText("Same as the last check");
+  await expect(toFix.locator(".nl-figure-change")).toHaveCount(0);
+
+  await page.goto("/beta/sites/steady.example");
+  const score = page.locator(".nl-figure", { hasText: "Score" });
+  await expect(score.locator(".nl-figure-note")).toHaveText("Same as the last check");
+  await expect(score.locator(".nl-figure-change")).toHaveCount(0);
 });
