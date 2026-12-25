@@ -156,13 +156,7 @@ const START_TOOLS = ["meta-tags", "robots-txt"];
 const toolRows = (origin, tools) =>
   rowListHtml(tools.map((tool) => ({ href: `${origin}/tools/${tool.slug}`, name: tool.name, line: tool.short })));
 
-const TOOLS_CHECK = `
-      <form class="tools-check" action="/check" method="get">
-        <label for="tools-check-url">Free page check: see a page the way a browser does</label>
-        <div class="tools-check-row"><input id="tools-check-url" name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="url" class="field" placeholder="example.com/about"><button class="btn btn-primary" type="submit">Check this page</button></div>
-        <p class="field-error" id="tools-check-error" role="alert" hidden></p>
-      </form>
-      ${filterBoxHtml("Find a tool")}`;
+const TOOLS_FILTER = filterBoxHtml("Find a tool");
 
 function toolsIndexHtml(origin, { newLook = false } = {}) {
   const listed = new Set(
@@ -197,7 +191,7 @@ function toolsIndexHtml(origin, { newLook = false } = {}) {
     lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. Live checks fetch the address you enter from our server; the rest run in your browser and send nothing to us. None need an account.`,
     body: newLook
       ? `
-      <h2 class="sr-only" id="tools-start">Start here</h2>${TOOLS_CHECK}${categories}`
+      <h2 class="sr-only" id="tools-start">Start here</h2>${TOOLS_FILTER}${categories}`
       : `
       <h2 class="sr-only" id="tools-start">Start here</h2>
       <section class="tool-grid tools-start" aria-labelledby="tools-start">

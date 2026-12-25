@@ -101,7 +101,7 @@ function securityQuestionnaireCsv() {
 function securityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
-    mainClass: newLook ? "nl-prose nl-reading" : "",
+    mainClass: newLook ? "nl-prose nl-reading nl-long-read" : "",
     closing: newLook ? "light" : "band",
     withContents: newLook,
     path: "/security",

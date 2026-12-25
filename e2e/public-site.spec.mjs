@@ -2308,17 +2308,16 @@ test.describe("new public look", () => {
     await expect(page.locator(".site-skip")).toBeFocused();
   });
 
-  test("the free tools page check accepts a bare domain and explains an empty field inline", async ({ page }) => {
+  test("the free tools page check at the end accepts a bare domain, and an empty one is explained on the page check", async ({
+    page
+  }) => {
     await page.goto("/tools?look=new");
-    const field = page.locator("#tools-check-url");
+    const field = page.locator("main .site-cta input[name='url']");
     await expect(field).toHaveAttribute("type", "text");
     await field.press("Enter");
-    await expect(page.locator("#tools-check-error")).toBeVisible();
-    await expect(field).toBeFocused();
-    await expect(field).toHaveAttribute("aria-invalid", "true");
-    await expect(page).toHaveURL(/\/tools\?/);
+    await expect(page).toHaveURL(/\/check\?url=$/);
+    await page.goto("/tools?look=new");
     await field.fill("not a url");
-    await expect(page.locator("#tools-check-error")).toBeHidden();
     await field.press("Enter");
     await expect(page).toHaveURL(/\/check\?url=not\+a\+url/);
     await expect(page.locator("#url-field-error")).toBeVisible();
