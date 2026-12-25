@@ -55,6 +55,29 @@ export const ISSUE_CATEGORIES = [
   { key: "other", label: "Other" }
 ];
 
+/** @description Groups that cut across areas: a problem keeps its one area and can also sit in a group. "Lens-ready"
+ * holds what stops Google Lens, Circle to Search and Google Images from finding and matching a site's images. */
+export const ISSUE_GROUPS = [
+  {
+    key: "lens",
+    label: "Lens-ready images",
+    pattern:
+      /images missing alt|image alt text is too long|file names and alt text|not in an image sitemap|images load only as css backgrounds|lazy-loaded images have no real src|noimageindex|broken images|licensable image markup|image rights metadata|product images are smaller/i
+  }
+];
+
+const GROUP_KEYS = new Set(ISSUE_GROUPS.map((group) => group.key));
+
+/** @param {{ title?: string }} finding
+ * @param {string} key an area key from ISSUE_CATEGORIES or a group key from ISSUE_GROUPS
+ * @returns {boolean} whether the problem belongs under that choice in the Area filter */
+export function issueInArea(finding = {}, key = "all") {
+  if (key === "all") return true;
+  if (!GROUP_KEYS.has(key)) return issueCategory(finding) === key;
+  const group = ISSUE_GROUPS.find((item) => item.key === key);
+  return Boolean(group?.pattern.test(issuePatternKey(finding.title)));
+}
+
 export const ISSUE_SORTS = [
   { key: "priority", label: "Priority" },
   { key: "severity", label: "Severity" },
@@ -95,7 +118,7 @@ export function visibleIssueList(
   const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (issue) => {
     if (severity !== "all" && issue.severity !== severity) return false;
-    if (category !== "all" && issueCategory(issue) !== category) return false;
+    if (!issueInArea(issue, category)) return false;
     if (!words.length) return true;
     const haystack = [issue.title, issue.evidence, issue.fix, issue.pageLabel, pageOf(issue)].join(" ").toLowerCase();
     return words.every((word) => haystack.includes(word));
