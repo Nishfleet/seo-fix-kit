@@ -1,5 +1,9 @@
 import { pageKey } from "./search-data.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("./search-data.js").SearchPerformance} SearchPerformance */
+
 const DAY = 24 * 60 * 60 * 1000;
 const LIST_LIMIT = 25;
 const DECLINE_SHARE = 0.3;
@@ -7,6 +11,7 @@ const MIN_PREVIOUS_CLICKS = 10;
 const STALE_DAYS = 365;
 const VALUABLE_CLICKS = 20;
 
+/** @type {[string, RegExp][]} */
 const TYPE_RULES = [
   ["legal", /\/(privacy|terms|cookies?|legal|gdpr|dpa|imprint|impressum|refunds?)(\/|$|-)/i],
   ["contact", /\/(contact|about|team|careers|jobs|press)(\/|$|-)/i],
@@ -19,6 +24,7 @@ const TYPE_RULES = [
   ["tool", /\/(tools?|calculator|generator|checker|converter|templates?)(\/|$|-)/i],
   ["location", /\/(locations?|stores?|areas?|cities|near-me)(\/|$)/i]
 ];
+/** @type {[string, string[]][]} */
 const SCHEMA_TYPES = [
   ["product", ["Product", "ProductGroup"]],
   ["category", ["CollectionPage", "SearchResultsPage"]],
@@ -29,6 +35,7 @@ const SCHEMA_TYPES = [
   ["tool", ["SoftwareApplication", "WebApplication"]]
 ];
 
+/** @type {Record<string, string>} */
 export const PAGE_TYPE_LABELS = {
   home: "Home page",
   product: "Product pages",
@@ -43,6 +50,8 @@ export const PAGE_TYPE_LABELS = {
   other: "Other pages"
 };
 
+/** @param {string} [url]
+ * @param {string[]} [schemaTypes] */
 export function pageTypeOf(url = "", schemaTypes = []) {
   let path;
   try {
@@ -57,15 +66,21 @@ export function pageTypeOf(url = "", schemaTypes = []) {
   return "other";
 }
 
+/** @param {AuditPage} [page] */
 const crawledFacts = (page = {}) => ({
   pageType: pageTypeOf(page.finalUrl || page.url, page.rendered?.schemaTypes || page.static?.schemaTypes || []),
-  lastUpdated: Number.isFinite(page.schemaArticle?.newestDate) ? page.schemaArticle.newestDate : null,
+  lastUpdated: Number.isFinite(page.schemaArticle?.newestDate)
+    ? /** @type {number} */ (page.schemaArticle?.newestDate)
+    : null,
   wordCount: Number(page.rendered?.wordCount ?? page.static?.wordCount ?? 0)
 });
 
+/** @param {number | null} time */
 const isoDay = (time) => (time ? new Date(time).toISOString().slice(0, 10) : "");
 
+/** @param {{ pages?: AuditPage[], searchPerformance?: SearchPerformance | null, findings?: (AuditFinding | null | undefined)[], now?: number }} [input] */
 export function buildContentRefresh({ pages = [], searchPerformance = null, findings = [], now = Date.now() } = {}) {
+  /** @type {Map<string, AuditPage>} */
   const crawled = new Map();
   for (const page of pages) {
     if (page.isHtml === false) continue;
@@ -79,8 +94,9 @@ export function buildContentRefresh({ pages = [], searchPerformance = null, find
     const page = crawled.get(pageKey(row.url));
     const facts = page ? crawledFacts(page) : { pageType: pageTypeOf(row.url), lastUpdated: null, wordCount: 0 };
     const ageDays = facts.lastUpdated ? Math.floor((now - facts.lastUpdated) / DAY) : null;
-    const lost = row.previousClicks - row.clicks;
-    const declining = row.previousClicks >= MIN_PREVIOUS_CLICKS && lost >= row.previousClicks * DECLINE_SHARE;
+    const lost = Number(row.previousClicks) - row.clicks;
+    const declining =
+      Number(row.previousClicks) >= MIN_PREVIOUS_CLICKS && lost >= Number(row.previousClicks) * DECLINE_SHARE;
     const stale = ageDays !== null && ageDays > STALE_DAYS && row.clicks >= VALUABLE_CLICKS;
     if (!declining && !stale) continue;
     queue.push({
@@ -99,7 +115,7 @@ export function buildContentRefresh({ pages = [], searchPerformance = null, find
       priority: Math.max(0, lost) * (ageDays !== null && ageDays > STALE_DAYS ? 2 : 1) + (stale ? row.clicks / 4 : 0)
     });
   }
-  queue.sort((a, b) => b.priority - a.priority || b.previousClicks - a.previousClicks);
+  queue.sort((a, b) => b.priority - a.priority || Number(b.previousClicks) - Number(a.previousClicks));
 
   const openByPage = new Map();
   for (const finding of findings)
@@ -130,7 +146,7 @@ export function buildContentRefresh({ pages = [], searchPerformance = null, find
     if (row) {
       entry.clicks += row.clicks;
       entry.impressions += row.impressions;
-      entry.previousClicks += row.previousClicks;
+      entry.previousClicks += Number(row.previousClicks);
     }
     types.set(type, entry);
   }
@@ -144,6 +160,7 @@ export function buildContentRefresh({ pages = [], searchPerformance = null, find
   };
 }
 
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     return new URL(url).pathname || "/";
@@ -152,6 +169,7 @@ const pathOf = (url) => {
   }
 };
 
+/** @param {Pick<ReturnType<typeof buildContentRefresh>, "refreshQueue"> | null | undefined} refresh */
 export function contentRefreshRepairs(refresh) {
   const losing = (refresh?.refreshQueue || []).filter((item) => item.reason === "losing-clicks");
   const stale = (refresh?.refreshQueue || []).filter((item) => item.reason === "stale");

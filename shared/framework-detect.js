@@ -1,3 +1,5 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+
 const SIGNATURES = [
   {
     id: "next-pages",
@@ -98,6 +100,7 @@ const BUILDERS = [
   { id: "replit", name: "Replit", pattern: /replit\.(?:app|dev|com)/i }
 ];
 
+/** @param {string} html */
 function generatorOf(html) {
   const tag = /<meta\b[^>]*\bname=["']generator["'][^>]*>/i.exec(html)?.[0] || "";
   return /\bcontent=["']([^"']*)["']/i.exec(tag)?.[1]?.trim() || "";
@@ -115,7 +118,7 @@ export function detectFramework(html = "", { generator = "" } = {}) {
       id: signature.id,
       name: signature.name,
       family: signature.family,
-      evidence: byGenerator ? `generator: ${gen.slice(0, 60)}` : String(pattern.exec(text)[0]).slice(0, 80),
+      evidence: byGenerator ? `generator: ${gen.slice(0, 60)}` : String(pattern?.exec(text)?.[0]).slice(0, 80),
       ...(builder ? { builder: builder.id } : {})
     };
   }
@@ -134,6 +137,7 @@ export function detectFramework(html = "", { generator = "" } = {}) {
   return { id: "html", name: "Static HTML", family: "html", evidence: "" };
 }
 
+/** @param {{ pages?: (AuditPage | null | undefined)[] }} [report] */
 export function reportFramework(report = {}) {
   const page = (report.pages || []).find((entry) => entry?.static?.framework || entry?.rendered?.framework);
   return page?.static?.framework || page?.rendered?.framework || null;

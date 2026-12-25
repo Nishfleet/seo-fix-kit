@@ -4,6 +4,19 @@ import { slopHits } from "./page-content-rules.js";
 import { hostKey, pageKey } from "./search-data.js";
 import { buildQualityDepth } from "./quality-depth.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
+/** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
+/** @typedef {import("./audit/types").QualityAuthor} QualityAuthor */
+/** @typedef {import("./aeo-signals.js").SchemaNode} SchemaNode */
+/** @typedef {ReturnType<typeof facts>} QualityItem */
+/** @typedef {{ clicks: number, impressions: number, position: number }} SearchWindow */
+/** @typedef {SearchWindow & { url: string, clicks90: number, impressions90: number, previous: SearchWindow | null, yearAgo: SearchWindow | null }} SearchQualityRow */
+/** @typedef {{ complete?: boolean, pages?: SearchQualityRow[] }} QualitySearch */
+/** @typedef {{ keys?: unknown[], clicks?: unknown, impressions?: unknown, position?: unknown }} SearchConsoleRow */
+/** @typedef {{ url?: string, ok?: boolean, meta?: { ai?: string, stock?: string } }} ImageProbe */
+
 const LIST = 25;
 const SHOWN = 4;
 const SENTENCE_LIMIT = 300;
@@ -18,6 +31,7 @@ const QUALITY_RATIO_WARN = 0.5;
 const DECAY_MIN_PEAK = 10;
 const DECAY_SHARE = 0.7;
 const DISCOVER_IMAGE_WIDTH = 1200;
+/** @type {Record<string, string>} */
 const DOCS = {
   helpful: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
   spam: "https://developers.google.com/search/docs/essentials/spam-policies#site-reputation",
@@ -49,6 +63,7 @@ const STOCK_HOSTS =
   /(^|\.)(shutterstock\.com|istockphoto\.com|gettyimages\.[a-z.]+|unsplash\.com|pexels\.com|pixabay\.com|stock\.adobe\.com|ftcdn\.net|depositphotos\.com|dreamstime\.com|freepik\.com|123rf\.com|alamy\.com|bigstockphoto\.com)$/i;
 const STOCK_NAMES =
   /(^|[/_-])(shutterstock|istock|istockphoto|gettyimages|adobestock|depositphotos|dreamstime|pexels-photo|pexels|unsplash|pixabay|freepik|123rf|bigstock|stock-photo|stockphoto)[-_.\d]/i;
+/** @type {Record<string, RegExp>} */
 const TRUST_PATHS = {
   about:
     /\/(about(-us)?|our-story|company|who-we-are|team|ueber-uns|uber-uns|%C3%BCber-uns|über-uns|unternehmen|impressum|a-propos|qui-sommes-nous|sobre(-nosotros|-nos)?|quienes-somos|chi-siamo|over-ons|wie-zijn-wij|om-oss|om-os|o-nas|hakkimizda|会社概要|关于我们)(\/|$|\.)/i,
@@ -59,27 +74,37 @@ const TRUST_PATHS = {
   authors: /\/(authors?|team|people|writers?|contributors?|experts?)\//i
 };
 
+/** @param {string | undefined} url */
 const pathOf = (url) => {
   try {
-    return new URL(url).pathname || "/";
+    return new URL(String(url)).pathname || "/";
   } catch {
     return String(url || "");
   }
 };
+/** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, SHOWN).join(", ");
   return unique.length > SHOWN ? `${shown} and ${unique.length - SHOWN} more` : shown;
 };
+/** @param {number} count
+ * @param {string} one
+ * @param {string} [many] */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** @param {number} part
+ * @param {number} whole */
 const share = (part, whole) => (whole ? part / whole : 0);
+/** @param {number} value */
 const percent = (value) => `${Math.round(value * 100)}%`;
+/** @param {number[]} values */
 const median = (values) => {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 };
 
+/** @param {string} text */
 function hash(text) {
   let value = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
@@ -89,6 +114,7 @@ function hash(text) {
   return value;
 }
 
+/** @param {string} sentence */
 function templateKey(sentence) {
   return sentence
     .split(/\s+/)
@@ -100,7 +126,9 @@ function templateKey(sentence) {
     .trim();
 }
 
+/** @param {unknown} [text] */
 export function qualityTextFacts(text = "") {
+  /** @type {[number, number][]} */
   const sentences = [];
   for (const raw of String(text).split(/(?<=[.!?])\s+|\s*\n+\s*/)) {
     const words = raw.trim().split(/\s+/).filter(Boolean).length;
@@ -112,20 +140,29 @@ export function qualityTextFacts(text = "") {
   return sentences;
 }
 
+/** @param {unknown} value
+ * @returns {unknown[]} */
 const authorEntries = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+/** @param {unknown} value */
 const imageUrl = (value) => {
-  const first = authorEntries(value)[0];
+  const first = /** @type {string | { contentUrl?: unknown, url?: unknown } | null | undefined} */ (
+    authorEntries(value)[0]
+  );
   const url = typeof first === "string" ? first : first?.contentUrl || first?.url || "";
   return /^https?:\/\//i.test(String(url)) ? String(url).slice(0, 500) : "";
 };
 
+/** @param {SchemaNode[]} [nodes]
+ * @returns {import("./audit/types").QualitySchema} */
 export function qualitySchemaFacts(nodes = []) {
+  /** @type {QualityAuthor[]} */
   const authors = [];
   let orgName = "";
   for (const item of nodes) {
     if (!orgName && item.types.some((type) => type === "organization" || type.endsWith("business") || type === "store"))
       orgName = typeof item.node.name === "string" ? item.node.name.trim().slice(0, 80) : "";
-    for (const entry of authorEntries(item.node.author)) {
+    for (const value of authorEntries(item.node.author)) {
+      const entry = /** @type {string | Record<string, unknown> | null} */ (value);
       if (typeof entry === "string") {
         if (entry.trim()) authors.push({ name: entry.trim().slice(0, 80), type: "text", url: false, sameAs: 0 });
         continue;
@@ -143,6 +180,7 @@ export function qualitySchemaFacts(nodes = []) {
       });
     }
   }
+  /** @type {Map<string, { type: string, sameAs: number, url: boolean, image: string }>} */
   const people = new Map();
   for (const item of nodes) {
     const kind = item.types.includes("person") ? "person" : item.types.includes("organization") ? "organization" : "";
@@ -167,9 +205,10 @@ export function qualitySchemaFacts(nodes = []) {
   return { authors: authors.slice(0, 5), orgName };
 }
 
+/** @param {AuditPage} page */
 function facts(page) {
-  const rendered = page.rendered || {};
-  const raw = page.static || {};
+  const rendered = /** @type {RenderedPageFacts} */ (page.rendered || {});
+  const raw = /** @type {StaticPageFacts} */ (page.static || {});
   const url = page.finalUrl || page.url || "";
   return {
     url,
@@ -202,6 +241,12 @@ function facts(page) {
   };
 }
 
+/** @param {string} severity
+ * @param {string} title
+ * @param {string} why
+ * @param {string} evidence
+ * @param {string} fix
+ * @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return {
     type: "issue",
@@ -217,13 +262,16 @@ function finding(severity, title, why, evidence, fix, extra = {}) {
   };
 }
 
+/** @param {QualitySearch | null} search */
 function searchIndex(search) {
   if (!search?.pages?.length) return null;
   return new Map(search.pages.map((row) => [pageKey(row.url), row]));
 }
 
+/** @param {QualityItem[]} list */
 function templatePages(list) {
   if (list.length < TEMPLATE_MIN_PAGES) return [];
+  /** @type {Map<number, number>} */
   const seen = new Map();
   for (const item of list) for (const [key] of new Map(item.sentences)) seen.set(key, (seen.get(key) || 0) + 1);
   const limit = Math.max(2, Math.ceil(list.length * 0.2));
@@ -241,6 +289,7 @@ function templatePages(list) {
   return out;
 }
 
+/** @param {unknown} title */
 function isClickbait(title) {
   const value = String(title || "");
   if (CLICKBAIT.some((pattern) => pattern.test(value))) return true;
@@ -248,6 +297,7 @@ function isClickbait(title) {
   return caps.length >= 2;
 }
 
+/** @param {string} [src] */
 function stockImage(src = "") {
   try {
     const url = new URL(src);
@@ -257,6 +307,8 @@ function stockImage(src = "") {
   }
 }
 
+/** @param {QualityItem[]} list
+ * @param {string} origin */
 function brandTokens(list, origin) {
   const tokens = new Set();
   const host = hostKey(origin ? new URL(origin).hostname : "");
@@ -269,20 +321,25 @@ function brandTokens(list, origin) {
   return [...tokens].filter((token) => token.length >= 3);
 }
 
+/** @param {unknown} value */
 const squash = (value) =>
   String(value || "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "");
 
+/** @param {QualityItem[]} list
+ * @param {string[]} brands */
 function selfPromotingLists(list, brands) {
   if (!brands.length) return [];
   const out = [];
   for (const item of list) {
     if (!BEST_OF.test(item.title) && !BEST_OF.test(item.h1)) continue;
-    const entries = item.headings
-      .filter((heading) => heading.level === "h2" || heading.level === "h3")
-      .map((heading) => heading.text)
-      .filter((text) => text && text.split(/\s+/).length <= 10);
+    const entries = /** @type {string[]} */ (
+      item.headings
+        .filter((heading) => heading.level === "h2" || heading.level === "h3")
+        .map((heading) => heading.text)
+        .filter((text) => text && text.split(/\s+/).length <= 10)
+    );
     if (entries.length < 3) continue;
     const first = entries.find((text) => /^(#?\d+[.):]?\s|no\.\s*\d)/i.test(text)) || entries[0];
     if (brands.some((brand) => squash(first).includes(brand))) out.push({ url: item.url, first, title: item.title });
@@ -290,12 +347,15 @@ function selfPromotingLists(list, brands) {
   return out;
 }
 
+/** @param {string} path */
 function sectionOf(path) {
   const segment = path.split("/").filter(Boolean)[0] || "";
   return segment && !/\.[a-z]{2,5}$/i.test(segment) ? segment.toLowerCase() : "";
 }
 
+/** @param {QualityItem[]} list */
 function thirdPartySections(list) {
+  /** @type {Map<string, QualityItem[]>} */
   const sections = new Map();
   for (const item of list) {
     const section = sectionOf(item.path);
@@ -326,22 +386,29 @@ function thirdPartySections(list) {
   return out;
 }
 
+/** @param {QualityItem[]} htmlPages
+ * @returns {import("./quality-depth.js").SiteTrust} */
 function trustPages(htmlPages) {
   const urls = new Set();
   for (const item of htmlPages) {
     urls.add(item.path);
     for (const link of item.internalLinks) urls.add(pathOf(link.href));
   }
+  /** @type {Record<string, string>} */
   const found = {};
   for (const [name, pattern] of Object.entries(TRUST_PATHS))
     found[name] = [...urls].find((path) => pattern.test(path)) || "";
   return found;
 }
 
+/** @param {SearchWindow | null | undefined} window @returns {window is SearchWindow} */
+function hasClicks(window) {
+  return Boolean(window && window.clicks > 0);
+}
+
+/** @param {SearchQualityRow} row */
 function decayReason(row) {
-  const peak = [row.previous, row.yearAgo]
-    .filter((window) => window && window.clicks > 0)
-    .sort((a, b) => b.clicks - a.clicks)[0];
+  const peak = [row.previous, row.yearAgo].filter(hasClicks).sort((a, b) => b.clicks - a.clicks)[0];
   if (!peak || peak.clicks < DECAY_MIN_PEAK || row.clicks > peak.clicks * DECAY_SHARE) return null;
   const ctr = share(row.clicks, row.impressions);
   const peakCtr = share(peak.clicks, peak.impressions);
@@ -366,6 +433,7 @@ function decayReason(row) {
   };
 }
 
+/** @type {Record<string, string>} */
 const DECAY_LABELS = {
   lost: "dropped out of results",
   "rank-slip": "slipped in rankings",
@@ -373,23 +441,31 @@ const DECAY_LABELS = {
   "demand-drop": "fewer people search for it"
 };
 
+/** @param {QualityItem[]} list
+ * @param {Map<string, SearchQualityRow> | null} index
+ * @param {{ url: string }[]} templates */
 function prunePlan(list, index, templates) {
   const templateKeys = new Set(templates.map((item) => pageKey(item.url)));
+  /** @param {QualityItem} item */
   const clicksOf = (item) => (index ? index.get(item.key)?.clicks90 || 0 : null);
+  /** @param {QualityItem} item */
   const impressionsOf = (item) => (index ? index.get(item.key)?.impressions90 || 0 : null);
   const tokens = new Map(list.map((item) => [item.key, new Set(contentTokens(item.title || item.h1))]));
+  /** @param {QualityItem} item
+   * @returns {QualityItem | null} */
   const strongerTwin = (item) => {
-    const own = tokens.get(item.key);
+    const own = /** @type {Set<string>} */ (tokens.get(item.key));
     if (own.size < 2) return null;
     let best = null;
     for (const other of list) {
       if (other.key === item.key) continue;
-      const theirs = tokens.get(other.key);
+      const theirs = /** @type {Set<string>} */ (tokens.get(other.key));
       const common = [...own].filter((word) => theirs.has(word)).length;
       const similarity = common / new Set([...own, ...theirs]).size;
       if (similarity < 0.6) continue;
-      const stronger = index ? clicksOf(other) > clicksOf(item) : other.words > item.words;
-      if (stronger && (!best || (index ? clicksOf(other) > clicksOf(best) : other.words > best.words))) best = other;
+      const stronger = index ? Number(clicksOf(other)) > Number(clicksOf(item)) : other.words > item.words;
+      if (stronger && (!best || (index ? Number(clicksOf(other)) > Number(clicksOf(best)) : other.words > best.words)))
+        best = other;
     }
     return best;
   };
@@ -398,12 +474,12 @@ function prunePlan(list, index, templates) {
     const clicks = clicksOf(item);
     const impressions = impressionsOf(item);
     const thin = item.words < THIN_WORDS || templateKeys.has(item.key);
-    const weak = index ? clicks <= LOW_CLICKS : thin;
+    const weak = index ? Number(clicks) <= LOW_CLICKS : thin;
     if (!weak) continue;
     const twin = strongerTwin(item);
     let action = "";
     if (twin) action = "merge";
-    else if (index && impressions > 0 && clicks <= LOW_CLICKS && !thin) action = "improve";
+    else if (index && Number(impressions) > 0 && Number(clicks) <= LOW_CLICKS && !thin) action = "improve";
     else if (thin) action = "noindex";
     if (!action) continue;
     plan.push({
@@ -415,10 +491,12 @@ function prunePlan(list, index, templates) {
       words: item.words
     });
   }
+  /** @type {Record<string, number>} */
   const order = { merge: 0, noindex: 1, improve: 2 };
   return plan.sort((a, b) => order[a.action] - order[b.action] || (b.impressions || 0) - (a.impressions || 0));
 }
 
+/** @param {string} name */
 const slugOf = (name) =>
   String(name)
     .toLowerCase()
@@ -427,6 +505,8 @@ const slugOf = (name) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+/** @param {AuditPage[]} [pages]
+ * @param {number} [limit] */
 export function authorImageTargets(pages = [], limit = 5) {
   const targets = [];
   const seen = new Set();
@@ -439,7 +519,11 @@ export function authorImageTargets(pages = [], limit = 5) {
   return targets;
 }
 
+/** @param {QualityItem[]} htmlPages
+ * @param {QualityItem[]} articles
+ * @param {(ImageProbe | null)[]} [imageProbes] */
 export function madeUpAuthors(htmlPages, articles, imageProbes = []) {
+  /** @type {Map<string, { name: string, profile: boolean, images: Set<string>, pages: QualityItem[] }>} */
   const byName = new Map();
   for (const item of articles)
     for (const author of item.schema.authors) {
@@ -450,7 +534,9 @@ export function madeUpAuthors(htmlPages, articles, imageProbes = []) {
       entry.pages.push(item);
       byName.set(author.name, entry);
     }
-  const probes = new Map(imageProbes.filter((probe) => probe?.ok).map((probe) => [probe.url, probe.meta || {}]));
+  const probes = new Map(
+    /** @type {ImageProbe[]} */ (imageProbes.filter((probe) => probe?.ok)).map((probe) => [probe.url, probe.meta || {}])
+  );
   const traceless = [];
   const photos = [];
   for (const entry of byName.values()) {
@@ -482,6 +568,7 @@ export function madeUpAuthors(htmlPages, articles, imageProbes = []) {
   return { traceless, photos };
 }
 
+/** @param {{ pages?: AuditPage[], search?: QualitySearch | null, origin?: string, imageProbes?: (ImageProbe | null)[], rankTracking?: import("./content-signals.js").RankTracking | null }} [input] */
 export function buildQualityAudit({
   pages = [],
   search = null,
@@ -495,7 +582,8 @@ export function buildQualityAudit({
   const content = indexable.filter((item) => !SKIPPED_TYPES.has(pageTypeOf(item.url, item.schemaTypes)));
   const articles = indexable.filter((item) => item.article || pageTypeOf(item.url, item.schemaTypes) === "article");
   const index = searchIndex(search);
-  const complete = Boolean(index && search.complete);
+  const complete = Boolean(index && /** @type {QualitySearch} */ (search).complete);
+  /** @type {AuditFinding[]} */
   const findings = [];
 
   const templates = templatePages(indexable);
@@ -517,11 +605,16 @@ export function buildQualityAudit({
       )
   );
 
+  /** @type {{ id: string, question: string, pass: boolean, evidence: string }[]} */
   const questions = [];
+  /** @param {string} id
+   * @param {string} question
+   * @param {boolean} pass
+   * @param {string} evidence */
   const ask = (id, question, pass, evidence) => questions.push({ id, question, pass, evidence });
   if (content.length) {
     const firstHand = content.filter(
-      (item) => FIRST_HAND.test(item.text) || item.text.match(/\d+(\.\d+)?%/g)?.length >= 3
+      (item) => FIRST_HAND.test(item.text) || (item.text.match(/\d+(\.\d+)?%/g)?.length ?? 0) >= 3
     );
     ask(
       "original",
@@ -621,8 +714,8 @@ export function buildQualityAudit({
 
   let qualityRatio = null;
   if (complete && indexable.length >= QUALITY_RATIO_MIN_PAGES) {
-    const earning = indexable.filter((item) => (index.get(item.key)?.clicks90 || 0) > 0);
-    const unseen = indexable.filter((item) => !(index.get(item.key)?.impressions90 > 0));
+    const earning = indexable.filter((item) => (index?.get(item.key)?.clicks90 || 0) > 0);
+    const unseen = indexable.filter((item) => !((index?.get(item.key)?.impressions90 ?? 0) > 0));
     qualityRatio = {
       indexable: indexable.length,
       earning: earning.length,
@@ -636,7 +729,7 @@ export function buildQualityAudit({
           share(qualityRatio.noClicks, indexable.length) >= 0.75 ? "warning" : "notice",
           "Most indexable pages earn no search clicks",
           "Google judges quality across the whole site. A large share of pages that nobody clicks in search pulls the site's overall quality signal down and spreads crawling across pages that don't pay their way.",
-          `${qualityRatio.noClicks} of ${indexable.length} crawled indexable pages (${percent(share(qualityRatio.noClicks, indexable.length))}) had no Search Console clicks in 90 days; ${qualityRatio.noImpressions} had no impressions at all. Examples: ${listed(indexable.filter((item) => !(index.get(item.key)?.clicks90 > 0)).map((item) => item.path))}.`,
+          `${qualityRatio.noClicks} of ${indexable.length} crawled indexable pages (${percent(share(qualityRatio.noClicks, indexable.length))}) had no Search Console clicks in 90 days; ${qualityRatio.noImpressions} had no impressions at all. Examples: ${listed(indexable.filter((item) => !((index?.get(item.key)?.clicks90 ?? 0) > 0)).map((item) => item.path))}.`,
           "Follow the prune and merge plan: fold overlapping pages into the strongest one with a 301, improve pages that get impressions but no clicks, and noindex or remove thin pages nobody sees.",
           { acceptance: "A rerun shows more than half of indexable pages earning clicks.", docs: DOCS.helpful }
         )
@@ -823,6 +916,7 @@ export function buildQualityAudit({
     );
 
   const discoverPages = articles.length ? articles : [];
+  /** @type {{ pages: number, largePreview: number, bigImage: number, clickbait: number, ready?: number } | null} */
   const discover = discoverPages.length
     ? {
         pages: discoverPages.length,
@@ -865,16 +959,19 @@ export function buildQualityAudit({
       );
   }
 
+  /** @type {NonNullable<ReturnType<typeof decayReason>>[]} */
   let decay = [];
+  /** @type {{ url: string, impressions: number, clicks: number }[]} */
   let noindexedShown = [];
   if (index) {
-    decay = search.pages
-      .map(decayReason)
-      .filter(Boolean)
-      .sort((a, b) => b.lostClicks - a.lostClicks);
+    decay = /** @type {NonNullable<ReturnType<typeof decayReason>>[]} */ (
+      /** @type {SearchQualityRow[]} */ (/** @type {QualitySearch} */ (search).pages).map(decayReason).filter(Boolean)
+    ).sort((a, b) => b.lostClicks - a.lostClicks);
     if (decay.length) {
       const byReason = Object.keys(DECAY_LABELS)
-        .map((reason) => [reason, decay.filter((item) => item.reason === reason)])
+        .map(
+          (reason) => /** @type {[string, typeof decay]} */ ([reason, decay.filter((item) => item.reason === reason)])
+        )
         .filter(([, items]) => items.length);
       findings.push(
         finding(
@@ -897,11 +994,11 @@ export function buildQualityAudit({
       );
     }
     noindexedShown = htmlPages
-      .filter((item) => item.noindex && index.get(item.key)?.impressions > 0)
+      .filter((item) => item.noindex && (index.get(item.key)?.impressions ?? 0) > 0)
       .map((item) => ({
         url: item.url,
-        impressions: index.get(item.key).impressions,
-        clicks: index.get(item.key).clicks
+        impressions: /** @type {SearchQualityRow} */ (index.get(item.key)).impressions,
+        clicks: /** @type {SearchQualityRow} */ (index.get(item.key)).clicks
       }));
     if (noindexedShown.length)
       findings.push(
@@ -958,11 +1055,13 @@ export function buildQualityAudit({
   };
 }
 
+/** @param {unknown} value */
 const metric = (value) => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 };
 
+/** @param {{ current?: (SearchConsoleRow | null)[], previous?: (SearchConsoleRow | null)[], long?: (SearchConsoleRow | null)[], yearAgo?: (SearchConsoleRow | null)[], host?: string, rowLimit?: number }} [input] */
 export function searchQualityPages({
   current = [],
   previous = [],
@@ -972,12 +1071,17 @@ export function searchQualityPages({
   rowLimit = 5000
 } = {}) {
   const wanted = hostKey(host);
+  /** @type {Map<string, SearchQualityRow>} */
   const rows = new Map();
+  /** @param {SearchConsoleRow | null} row
+   * @returns {SearchWindow} */
   const windowOf = (row) => ({
     clicks: metric(row?.clicks),
     impressions: metric(row?.impressions),
     position: metric(row?.position)
   });
+  /** @param {(SearchConsoleRow | null)[] | undefined} list
+   * @param {(entry: SearchQualityRow, row: SearchConsoleRow) => unknown} apply */
   const visit = (list, apply) => {
     for (const row of list || []) {
       const url = String(row?.keys?.[0] || "");
@@ -999,7 +1103,7 @@ export function searchQualityPages({
         previous: null,
         yearAgo: null
       };
-      apply(entry, row);
+      apply(entry, /** @type {SearchConsoleRow} */ (row));
       rows.set(key, entry);
     }
   };

@@ -8,6 +8,15 @@ import {
   passageCitability
 } from "./content-signals.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("./audit/types").FirstScreen} FirstScreen */
+/** @typedef {ReturnType<typeof import("./content-signals.js").staticContentSignals>} ContentSignals */
+/** @typedef {import("./audit/types").QualityAuthor} QualityAuthor */
+/** @typedef {{ url: string, path: string, title: string, h1: string, text: string, words: number, images: { src?: string }[], externalLinks: unknown[], schemaTypes: string[], schema: { authors: QualityAuthor[], orgName: string }, article: boolean, hasAuthor: boolean, dated: boolean, newestDate: number | null, signals: ContentSignals | null, firstScreen: FirstScreen | null, indexable?: boolean }} QualityPage */
+/** @typedef {{ about?: string, authors?: string, contact?: string, editorial?: string }} SiteTrust */
+/** @typedef {QualityPage & { type: string, stockImages: number, sources: number, clickbait: boolean, affiliateUndisclosed: boolean, contradiction: string }} TypedQualityPage */
+
 const LIST = 25;
 const SHOWN = 4;
 const MIN_PAGES = 3;
@@ -22,6 +31,7 @@ const CREDENTIALS =
   /\b(ph\.?d|m\.?d\.?|d\.?o\.?|rn|np|pharm\.?d|cpa|cfa|cfp|j\.?d\.?|esq\.?|mba|msc|bsc|p\.?eng|chartered|certified|licensed|accredited|board[- ]certified|\d+\+? years? (of )?(experience|in the field)|former [a-z]+ (at|for)|(senior|lead|head of|principal) [a-z]+)\b/i;
 const NOT_CHECKOUT = /\/(checkout|cart|basket|account|my-account|billing|payment)(\/|$)/i;
 
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     return new URL(url).pathname || "/";
@@ -29,14 +39,26 @@ const pathOf = (url) => {
     return String(url || "");
   }
 };
+/** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, SHOWN).join(", ");
   return unique.length > SHOWN ? `${shown} and ${unique.length - SHOWN} more` : shown;
 };
+/** @param {number} count
+ * @param {string} one
+ * @param {string} [many] */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** @param {number} part
+ * @param {number} whole */
 const share = (part, whole) => (whole ? part / whole : 0);
 
+/** @param {string} severity
+ * @param {string} title
+ * @param {string} why
+ * @param {string} evidence
+ * @param {string} fix
+ * @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return {
     type: "issue",
@@ -54,6 +76,8 @@ function finding(severity, title, why, evidence, fix, extra = {}) {
 
 const FUTURE_LEAD = /\b(?:by|until|till|before|through|bis|d'ici|hasta|entro|tegen)\s+$/i;
 
+/** @param {unknown} title
+ * @param {Date} [now] */
 const titleYear = (title, now = new Date()) => {
   const text = String(title);
   const thisYear = now.getUTCFullYear();
@@ -64,19 +88,22 @@ const titleYear = (title, now = new Date()) => {
   return years.length ? Math.max(...years) : 0;
 };
 
+/** @param {{ title?: string, newestDate?: number | null }} item */
 export function selfContradiction(item) {
   const year = titleYear(item.title);
   if (!year || !Number.isFinite(item.newestDate)) return "";
-  const updated = new Date(item.newestDate).getUTCFullYear();
+  const updated = new Date(/** @type {number} */ (item.newestDate)).getUTCFullYear();
   return year > updated ? `title says ${year}, but the page was last dated ${updated}` : "";
 }
 
+/** @type {Record<string, Record<string, number>>} */
 const WEIGHTS = {
   article: { experience: 0.3, expertise: 0.3, authority: 0.2, trust: 0.2 },
   product: { experience: 0.2, expertise: 0.15, authority: 0.2, trust: 0.45 },
   home: { experience: 0.1, expertise: 0.2, authority: 0.4, trust: 0.3 },
   other: { experience: 0.2, expertise: 0.25, authority: 0.25, trust: 0.3 }
 };
+/** @param {string} type */
 const weightFor = (type) =>
   WEIGHTS[
     type === "article" || type === "docs"
@@ -88,8 +115,10 @@ const weightFor = (type) =>
           : "other"
   ];
 
+/** @param {TypedQualityPage} item
+ * @param {{ trust: SiteTrust }} site */
 function pageProfile(item, site) {
-  const signals = item.signals || {};
+  const signals = /** @type {Partial<ContentSignals>} */ (item.signals || {});
   const stockShare = item.images.length ? share(item.stockImages, item.images.length) : 0;
   const named = item.hasAuthor || hasByline(item.text.slice(0, 1500));
   const person = item.schema.authors.some(
@@ -97,7 +126,12 @@ function pageProfile(item, site) {
   );
   const points = {
     experience: [FIRST_HAND.test(item.text), stockShare <= 0.3],
-    expertise: [named, CREDENTIALS.test(item.text), item.words >= 300, item.sources > 0 || signals.cite > 0],
+    expertise: [
+      named,
+      CREDENTIALS.test(item.text),
+      item.words >= 300,
+      item.sources > 0 || /** @type {number} */ (signals.cite) > 0
+    ],
     authority: [person, Boolean(site.trust.about), Boolean(site.trust.authors || site.trust.about)],
     trust: [
       Boolean(site.trust.contact),
@@ -106,11 +140,13 @@ function pageProfile(item, site) {
       !item.affiliateUndisclosed
     ]
   };
+  /** @type {Record<string, number>} */
   const dimensions = {};
   for (const [name, checks] of Object.entries(points))
     dimensions[name] = Math.round((100 * checks.filter(Boolean).length) / checks.length);
   const weights = weightFor(item.type);
   let score = Math.round(Object.entries(weights).reduce((sum, [name, weight]) => sum + dimensions[name] * weight, 0));
+  /** @type {[string, number][]} */
   const vetoes = [];
   if (item.clickbait) vetoes.push(["clickbait", 60]);
   if (item.affiliateUndisclosed) vetoes.push(["undisclosed-affiliate", 50]);
@@ -119,12 +155,14 @@ function pageProfile(item, site) {
   return { score, dimensions, vetoes: vetoes.map(([reason]) => reason) };
 }
 
+/** @type {Record<string, string>} */
 const VETO_LABELS = {
   clickbait: "clickbait title",
   "undisclosed-affiliate": "affiliate links with no disclosure",
   "self-contradiction": "title year newer than the content"
 };
 
+/** @param {{ htmlPages?: QualityPage[], pages?: AuditPage[], trust?: SiteTrust, isClickbait?: (title: string) => boolean, isStock?: (src: string | undefined) => boolean, rankTracking?: import("./content-signals.js").RankTracking | null }} input */
 export function buildQualityDepth({
   htmlPages = [],
   pages = [],
@@ -133,6 +171,7 @@ export function buildQualityDepth({
   isStock = () => false,
   rankTracking = null
 }) {
+  /** @type {AuditFinding[]} */
   const findings = [];
   const indexable = htmlPages.filter((item) => item.indexable);
   const typed = indexable.map((item) => {
@@ -177,7 +216,9 @@ export function buildQualityDepth({
   const enough = htmlPages.length >= MIN_PAGES;
   const articles = typed.filter((item) => item.type === "article");
 
-  const undisclosed = typed.filter((item) => item.affiliateUndisclosed);
+  const undisclosed = /** @type {(TypedQualityPage & { signals: ContentSignals })[]} */ (
+    typed.filter((item) => item.affiliateUndisclosed)
+  );
   if (undisclosed.length)
     findings.push(
       finding(
@@ -303,7 +344,7 @@ export function buildQualityDepth({
         "notice",
         "Sections are hard for AI answers to quote",
         "AI answers lift single passages. A section that answers its heading in the first sentence, runs 120-180 words, names its subject and carries a number is the easiest to quote. This score is a heuristic from those four signals, not a forecast of citations.",
-        `${weak.length} of ${plural(passages.length, "H2/H3 section")} score under ${CITABILITY_LIMITS.weakScore}/100 (average ${citability.average}). Weakest: ${listed(weak.map((row) => `${pathOf(row.url)} "${row.heading.slice(0, 50)}" (${row.score}: ${row.fixes[0]})`))}.`,
+        `${weak.length} of ${plural(passages.length, "H2/H3 section")} score under ${CITABILITY_LIMITS.weakScore}/100 (average ${citability?.average}). Weakest: ${listed(weak.map((row) => `${pathOf(row.url)} "${row.heading.slice(0, 50)}" (${row.score}: ${row.fixes[0]})`))}.`,
         'Rewrite the weakest sections first: answer the heading in the opening sentence, name the subject instead of "it" or "this", add one number or named source, and keep each block between 120 and 180 words.',
         {
           acceptance: `A rerun shows fewer than 40% of sections under ${CITABILITY_LIMITS.weakScore}/100.`,
@@ -328,7 +369,9 @@ export function buildQualityDepth({
       )
     );
 
-  const rendered = typed.filter((item) => item.firstScreen);
+  const rendered = /** @type {(TypedQualityPage & { firstScreen: FirstScreen })[]} */ (
+    typed.filter((item) => item.firstScreen)
+  );
   const landing = rendered.filter((item) => CTA_TYPES.has(item.type) && !NOT_CHECKOUT.test(item.path));
   const noCta = landing.filter((item) => !item.firstScreen.ctas?.length);
   const noValue = landing.filter(
@@ -393,7 +436,7 @@ export function buildQualityDepth({
         }
       )
     );
-  if (enough && proofPages.length && !cro.socialProof)
+  if (enough && proofPages.length && !cro?.socialProof)
     findings.push(
       finding(
         "notice",

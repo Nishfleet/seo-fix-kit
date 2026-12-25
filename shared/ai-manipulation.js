@@ -32,10 +32,13 @@ const stripTags = (value = "") => {
 
 export function aiManipulationFacts(html = "", pageUrl = "") {
   const source = String(html || "");
+  /** @type {{ where: string, text: string }[]} */
   const hidden = [];
   const seen = new Set();
+  /** @param {string} where
+   * @param {string} text */
   const note = (where, text) => {
-    const match = text.match(INJECTION);
+    const match = INJECTION.exec(text);
     if (!match) return;
     const snippet = clip(text.slice(Math.max(0, match.index - 40), match.index + 120));
     if (seen.has(snippet) || hidden.length >= 5) return;
