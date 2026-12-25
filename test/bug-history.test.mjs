@@ -62,12 +62,13 @@ const iso = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
 const ctx = { waitUntil() {}, passThroughOnException() {} };
 
 const secret = fc.stringMatching(/^[A-Za-z]{6,12}$/).map((word) => `SECRET${word}`);
+const shownTitle = fc.stringMatching(/^[A-Za-z]{6,12}$/).map((word) => `TITLE${word}`);
 const reportArb = fc
   .tuple(
     fc.array(
       fc.record({
         severity: fc.constantFrom("critical", "warning", "notice", "good"),
-        title: secret,
+        title: shownTitle,
         why: secret,
         evidence: secret,
         fix: secret,
