@@ -89,33 +89,62 @@ test.describe("public page spacing in the new look", () => {
   });
 
   for (const width of [320, 390]) {
-    test(`at ${width}px no line of a dot-separated link list starts with a dot`, async ({ page }) => {
+    test(`at ${width}px no line of a dot-separated link list starts or ends with a dot`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       for (const path of ["/checks", "/vs/screaming-frog"]) {
         await page.goto(path);
-        const lines = await page.locator("main p.dot-links").evaluateAll((paragraphs) =>
-          paragraphs.flatMap((paragraph) => {
-            const rows = new Map();
-            const walker = document.createTreeWalker(paragraph, 4);
-            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-              for (let index = 0; index < node.data.length; index += 1) {
-                const range = document.createRange();
-                range.setStart(node, index);
-                range.setEnd(node, index + 1);
-                const rect = range.getClientRects()[0];
-                if (!rect) continue;
-                const top = Math.round(rect.top);
-                rows.set(top, (rows.get(top) || "") + node.data[index]);
-              }
+        for (const paragraph of await page.locator("main p.dot-links").all()) {
+          const shot = await paragraph.screenshot({ scale: "css" });
+          const stray = await paragraph.evaluate(async (node, png) => {
+            const image = document.createElement("img");
+            image.src = `data:image/png;base64,${png}`;
+            await image.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const paint = canvas.getContext("2d", { willReadFrequently: true });
+            paint.drawImage(image, 0, 0);
+            const { data } = paint.getImageData(0, 0, image.width, image.height);
+            const ground = data.slice(0, 3);
+            const inked = (x0, x1, y0, y1) => {
+              for (let y = Math.max(0, Math.round(y0)); y < Math.min(image.height, Math.round(y1)); y += 1)
+                for (let x = Math.max(0, Math.round(x0)); x < Math.min(image.width, Math.round(x1)); x += 1) {
+                  const at = (y * image.width + x) * 4;
+                  if (Math.max(...[0, 1, 2].map((c) => Math.abs(data[at + c] - ground[c]))) > 60) return true;
+                }
+              return false;
+            };
+            const frame = node.getBoundingClientRect();
+            const rows = [];
+            for (const link of node.querySelectorAll("a")) {
+              const range = document.createRange();
+              range.selectNodeContents(link);
+              const ink = range.getClientRects()[0];
+              const item = {
+                text: link.textContent,
+                left: ink.left - frame.left,
+                right: ink.right - frame.left,
+                top: ink.top - frame.top,
+                bottom: ink.bottom - frame.top
+              };
+              const row = rows.find((items) => Math.abs(items[0].top - item.top) < 4);
+              if (row) row.push(item);
+              else rows.push([item]);
             }
-            return [...rows.values()].map((row) => row.trim());
-          })
-        );
-        expect(lines.length, path).toBeGreaterThan(1);
-        expect(
-          lines.filter((line) => line.startsWith("·") || line.startsWith(".")),
-          path
-        ).toEqual([]);
+            const lead = node.textContent.split(rows[0][0].text)[0];
+            const found = [];
+            rows.forEach((row, index) => {
+              const [first] = row;
+              const end = row.at(-1);
+              if ((index > 0 || !/\p{L}/u.test(lead)) && inked(0, first.left - 1, first.top, first.bottom))
+                found.push(`a dot before ${first.text}`);
+              if (index < rows.length - 1 && inked(end.right + 2, frame.width, end.top, end.bottom))
+                found.push(`a dot after ${end.text}`);
+            });
+            return found;
+          }, shot.toString("base64"));
+          expect(stray, `${path} at ${width}px`).toEqual([]);
+        }
       }
     });
   }
