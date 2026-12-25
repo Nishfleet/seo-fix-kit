@@ -10,6 +10,7 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
 import { approvedQuotes } from "../lib/customer-quotes.js";
 import { ownSiteSpeed } from "../lib/performance.js";
+import { ownScoreHistory } from "../lib/own-score-history.js";
 import { lazy, LLMS_LINK, originOf, textResponse } from "../lib/route-kit.js";
 import { isLocalizedPageReady, localizedPageResponse, withPageHreflang } from "../routes/localized-pages.js";
 import * as pages from "../routes/pages.js";
@@ -257,15 +258,19 @@ export function register(app) {
     const acceptsMarkdown =
       new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
     if (look.newLook && !acceptsMarkdown) c.set("lookFinal", true);
-    return acceptsMarkdown
-      ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
-      : textResponse(
-          pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env), look),
-          "text/html; charset=utf-8",
-          {
-            "cache-control": "public, max-age=900"
-          }
-        );
+    if (acceptsMarkdown)
+      return textResponse(
+        pages.proofCaseMarkdown(originOf(c), await ownScoreHistory(c.env)),
+        "text/markdown; charset=utf-8"
+      );
+    const [speed, quotes, history] = await Promise.all([
+      ownSiteSpeed(c.env),
+      approvedQuotes(c.env),
+      ownScoreHistory(c.env)
+    ]);
+    return textResponse(pages.proofCaseHtml(originOf(c), speed, quotes, look, history), "text/html; charset=utf-8", {
+      "cache-control": "public, max-age=900"
+    });
   }
   app.get("/proof", proofPage);
   app.get("/proof.md", proofPage);
