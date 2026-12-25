@@ -531,3 +531,158 @@ export interface WebflowSchemaSplit {
   owner: Record<string, unknown>[];
   ours: Record<string, unknown>[];
 }
+
+/* Repository templates */
+
+/** @description Route path to the template files that could render it. */
+export type RouteTable = Map<string, string[]>;
+
+/** @description A fix for one page, or the site-wide llms.txt link, as the repository planner gets it. */
+export interface TemplateOp {
+  pageUrl: string;
+  key: string;
+  value?: unknown;
+}
+
+/** @description What the GitHub and GitLab routes know about a repository before reading any template. */
+export interface RepoInput {
+  framework?: undefined;
+  paths: Set<string> | string[];
+  packageJson?: unknown;
+  nextRoutes?: RouteTable;
+  routesConfig?: unknown;
+  truncated?: boolean;
+  templates?: Map<string, string> | Record<string, string>;
+  siteLinks?: TemplateOp[];
+}
+
+/** @description A repository's framework and the routes found for it. */
+export interface RouteContext {
+  paths: Set<string>;
+  packageJson?: unknown;
+  framework: string;
+  nextRoutes: RouteTable;
+  pagesRoutes: RouteTable;
+  nuxtRoutes: RouteTable;
+  svelteRoutes: RouteTable;
+  astroRoutes: RouteTable;
+  remixRoutes: RouteTable;
+}
+
+export interface TemplateMatch {
+  path: string;
+  kind: string;
+  shell?: boolean;
+  reason?: undefined;
+}
+
+export interface TemplateMiss {
+  reason: string;
+  path?: undefined;
+  kind?: undefined;
+  shell?: undefined;
+}
+
+export type TemplateFound = TemplateMatch | TemplateMiss;
+
+/** @description An edited source, or why the file was left as is. */
+export type EditResult = { source: string; reason?: undefined } | { reason: string; source?: undefined };
+
+/** @description The file being edited and a way to read the other repository files the edit depends on. */
+export interface TemplateContext {
+  path?: string;
+  read?: (path: string) => string | undefined;
+}
+
+/** @description Where a head-like element's children start and end, in a source and its masked copy. */
+export interface HeadRange {
+  start: number;
+  end: number;
+  masked: string;
+  openStart?: number;
+}
+
+/** @description How one template language writes text, attribute values and JSON-LD, and spots values built in code. */
+export interface TemplateDialect {
+  text: (value: string) => string;
+  attrValue: (value: string) => string;
+  jsonLdBlocks: (source: string) => unknown[];
+  jsonLdMarkup: (json: string) => string;
+  code: (text: string) => boolean;
+  close?: string;
+}
+
+export interface TagAttribute {
+  value: string;
+  start: number;
+  end: number;
+  name: string;
+}
+
+/** @description One member of a JavaScript object literal: a named property, or a spread or other entry. */
+export type ObjectProp =
+  | { spread: true; from: number; to: number; name?: undefined }
+  | {
+      spread?: undefined;
+      name: string;
+      from: number;
+      to: number;
+      valueStart: number;
+      valueEnd: number;
+      valueText: string;
+    };
+
+export type NamedProp = Extract<ObjectProp, { name: string }>;
+
+export interface ArrayItem {
+  from: number;
+  to: number;
+}
+
+/** @description An array entry; props and values are set when it is a plain object literal. */
+export interface ObjectItem extends ArrayItem {
+  props: ObjectProp[] | null;
+  open?: number;
+  close?: number;
+  values?: Record<string, string | null>;
+}
+
+/** @description A plain object literal entry of an array. */
+export interface PlainObjectItem extends ArrayItem {
+  props: ObjectProp[];
+  open: number;
+  close: number;
+  values: Record<string, string | null>;
+}
+
+/** @description A call such as useHead({...}) whose argument is an object literal. */
+export interface OpenCall {
+  name: string;
+  code?: undefined;
+  open: number;
+  close: number;
+}
+
+/** @description A call such as useHead(...), and where its object argument is unless that argument is built in code. */
+export type CallObject = OpenCall | { name: string; code: true; open?: undefined; close?: undefined };
+
+export interface TemplateFields {
+  fields: Record<string, unknown>;
+  jsonLd: unknown[];
+  text?: string;
+}
+
+export interface TemplateChange {
+  pageUrl: string;
+  key: string;
+  label: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface TemplateSkip {
+  pageUrl: string;
+  key: string;
+  label: string;
+  reason: string;
+}
