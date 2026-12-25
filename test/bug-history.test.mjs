@@ -107,14 +107,7 @@ const reportArb = fc
     secrets: [
       ...findings
         .filter((finding) => finding.severity !== "good")
-        .flatMap((finding) => [
-          finding.title,
-          finding.why,
-          finding.evidence,
-          finding.fix,
-          finding.snippet,
-          finding.pageUrl
-        ]),
+        .flatMap((finding) => [finding.why, finding.evidence, finding.fix, finding.snippet, finding.pageUrl]),
       ...extras
     ]
   }));

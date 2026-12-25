@@ -5595,6 +5595,14 @@
   white-space: nowrap;
 }
 
+.teaser-title {
+  color: var(--ink);
+  flex: 1 1 200px;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .teaser-points {
   color: var(--accent);
   font-size: var(--text-13);

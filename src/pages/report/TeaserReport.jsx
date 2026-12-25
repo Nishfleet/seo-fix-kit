@@ -126,9 +126,13 @@ export function TeaserReport({ report }) {
               {locked.locked.slice(0, 8).map((item) => (
                 <li key={item.id} className={item.severity}>
                   <span className="teaser-severity">{SEVERITY_LABELS[item.severity] || item.severity}</span>
-                  <span className="teaser-blur" aria-hidden="true">
-                    ████████ ██████ ██ ████ ███████
-                  </span>
+                  {item.title ? (
+                    <span className="teaser-title">{item.title}</span>
+                  ) : (
+                    <span className="teaser-blur" aria-hidden="true">
+                      ████████ ██████ ██ ████ ███████
+                    </span>
+                  )}
                   <span className="teaser-area">{item.area}</span>
                   {item.scoreGain > 0 && <span className="teaser-points">{`+${item.scoreGain} pts`}</span>}
                   {item.clicksAtStake > 0 && (
@@ -463,9 +467,7 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                     <tbody>
                       {shown.map((item) => (
                         <tr className={item.severity} key={item.id}>
-                          <td>
-                            <span className="rnl-teaser-lock">Locked</span>
-                          </td>
+                          <td>{item.title || <span className="rnl-teaser-lock">Locked</span>}</td>
                           <td className="rnl-row-sev">
                             <i aria-hidden="true" />
                             {SEVERITY_LABELS[item.severity] || item.severity}
