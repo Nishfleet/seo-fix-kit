@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS account_recovery_requests (
   ready_at TEXT,
   finish_expires_at TEXT,
   ready_emailed_at TEXT,
+  -- The owner's second warning, two days before the wait ends, carries its own cancel link.
+  owner_reminded_at TEXT,
+  reminder_cancel_hash TEXT,
   cancelled_at TEXT,
   completed_at TEXT
 );
@@ -38,3 +41,4 @@ CREATE INDEX IF NOT EXISTS idx_account_recovery_requests_token ON account_recove
 CREATE INDEX IF NOT EXISTS idx_account_recovery_requests_finish ON account_recovery_requests(finish_hash);
 CREATE INDEX IF NOT EXISTS idx_account_recovery_requests_cancel ON account_recovery_requests(cancel_hash);
 CREATE INDEX IF NOT EXISTS idx_account_recovery_requests_account ON account_recovery_requests(account_email, status);
+CREATE INDEX IF NOT EXISTS idx_account_recovery_requests_reminder_cancel ON account_recovery_requests(reminder_cancel_hash);

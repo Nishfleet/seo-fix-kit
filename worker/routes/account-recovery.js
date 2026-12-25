@@ -20,19 +20,26 @@ import { same } from "../lib/email-language.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { htmlResponse, maskEmail, unsubscribePageHtml } from "./email-preferences.js";
 
-const ContactBody = body({ email: z.string().trim().min(3).max(254) });
+const ContactBody = body({
+  email: z.string().trim().min(3).max(254),
+  code: z.string().trim().max(12).optional()
+});
 
 /** @param {Request} request
  * @param {any} env
  * @param {boolean} [write]
  * @returns {Promise<{ response: Response } | { email: string }>} the signed-in person's own account; founder and support sessions can look but not change it */
+/** @param {Request} request
+ * @param {any} env
+ * @param {boolean} [write]
+ * @returns {Promise<{ response: Response } | { email: string, sessionHash: string }>} the signed-in person's own account; founder and support sessions can look but not change it */
 async function person(request, env, write = false) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   if (write && (access.accessMode === "founder-override" || access.accessMode === "support")) {
     return { response: jsonNoStore({ error: "Founder and support sessions can't change account recovery." }, 403) };
   }
-  return { email: access.userEmail || access.ownerEmail };
+  return { email: access.userEmail || access.ownerEmail, sessionHash: access.sessionHash || "" };
 }
 
 async function getAccountRecovery(request, env) {
@@ -49,12 +56,23 @@ async function saveRecoveryContact(request, env) {
   const result = await inviteRecoveryContact(env, {
     ownerEmail: who.email,
     contactEmail: parsed.data.email,
+    code: parsed.data.code || "",
+    sessionHash: who.sessionHash,
     origin: new URL(request.url).origin,
     request
   });
   if (!result.ok) return jsonNoStore({ error: result.error }, result.status);
+  if (result.step === "code") {
+    return jsonNoStore({
+      ok: true,
+      step: "code",
+      contactEmail: result.contactEmail,
+      message: `We sent a 6-digit code to ${who.email}. Enter it to confirm it's you.`
+    });
+  }
   return jsonNoStore({
     ok: true,
+    step: "sent",
     message: `We emailed ${result.contactEmail}. They become your recovery contact when they accept.`,
     ...(await recoveryState(env, who.email))
   });

@@ -54,6 +54,15 @@ export function recoveryInviteMessage({ ownerEmail, link, days, t = same }) {
   });
 }
 
+/** @param {{ code: string, contactEmail: string, minutes: number, t?: Translate }} options */
+export function recoveryCodeMessage({ code, contactEmail, minutes, t = same }) {
+  const subject = t(`Your code to add a recovery contact: ${code}`);
+  const body = t(
+    `Enter ${code} in SEO Fix Kit to invite ${contactEmail} as your recovery contact. A recovery contact can take over your account after a 7-day wait, so only enter it if you asked for this. The code works once and expires in ${minutes} minutes. If you didn't ask, someone may be signed in to your account: sign out every device under Settings, Security.`
+  );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+}
+
 /** @param {{ contactEmail: string, t?: Translate }} options */
 export function recoveryAcceptedMessage({ contactEmail, t = same }) {
   return message({
@@ -78,11 +87,13 @@ export function recoveryStartLinkMessage({ link, minutes, t = same }) {
   });
 }
 
-/** @param {{ contactEmail: string, readyAt: string, cancelLink: string, t?: Translate }} options */
-export function recoveryRequestedMessage({ contactEmail, readyAt, cancelLink, t = same }) {
+/** @param {{ contactEmail: string, readyAt: string, cancelLink: string, reminder?: boolean, t?: Translate }} options */
+export function recoveryRequestedMessage({ contactEmail, readyAt, cancelLink, reminder = false, t = same }) {
   const when = recoveryTime(readyAt, t);
   return message({
-    subject: t(`${contactEmail} asked to recover your SEO Fix Kit account`),
+    subject: reminder
+      ? t(`Reminder: your SEO Fix Kit account moves to ${contactEmail} on ${when}`)
+      : t(`${contactEmail} asked to recover your SEO Fix Kit account`),
     body: t(
       `Your recovery contact ${contactEmail} started recovering your SEO Fix Kit account. If you don't cancel, the account moves to ${contactEmail} on ${when}: reports, sites, plan, teammates and connections go with it, and every device signed in to your account is signed out. If you still have access, cancel now. Cancelling also removes them as your recovery contact.`
     ),
@@ -135,14 +146,14 @@ export function recoveryCompletedMessage({ oldEmail, newEmail, forOwner, t = sam
     ? message({
         subject: t("Your SEO Fix Kit account was recovered"),
         body: t(
-          `Your recovery contact ${newEmail} finished recovering your SEO Fix Kit account, so it now signs in with ${newEmail} instead of ${oldEmail}. Every device was signed out and its passkeys were removed. If you didn't expect this, reply to this email straight away.`
+          `Your recovery contact ${newEmail} finished recovering your SEO Fix Kit account, so it now signs in with ${newEmail} instead of ${oldEmail}. Every device was signed out, and its passkeys and API keys were removed. If you didn't expect this, reply to this email straight away.`
         ),
         t
       })
     : message({
         subject: t("You recovered the SEO Fix Kit account"),
         body: t(
-          `The account that used ${oldEmail} now signs in with ${newEmail}. Sign in with this address to open it. Add a passkey and a recovery contact of your own under Settings, Security.`
+          `The account that used ${oldEmail} now signs in with ${newEmail}. Sign in with this address to open it. Its API keys were turned off, so make new ones under Developers if you need them, and add a passkey and a recovery contact of your own under Settings, Security. Receipts from Dodo Payments still go to the email on the billing profile: change it with Manage billing.`
         ),
         t
       });

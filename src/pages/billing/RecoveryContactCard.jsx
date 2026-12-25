@@ -5,12 +5,7 @@ import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
-import {
-  cancelAccountRecovery,
-  fetchAccountRecovery,
-  removeRecoveryContact,
-  saveRecoveryContact
-} from "../../lib/requests.js";
+import { fetchAccountRecovery, removeRecoveryContact, saveRecoveryContact } from "../../lib/requests.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 
 const ROW_STYLE = {
@@ -26,6 +21,8 @@ export default function RecoveryContactCard() {
   const queryClient = useQueryClient();
   const recovery = useQuery({ queryKey: queryKeys.accountRecovery, queryFn: fetchAccountRecovery });
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [codeFor, setCodeFor] = useState("");
   const [notice, setNotice] = useState({ tone: "", text: "" });
   const settle = (data, text) => {
     queryClient.setQueryData(queryKeys.accountRecovery, data);
@@ -35,7 +32,14 @@ export default function RecoveryContactCard() {
   const invite = useMutation({
     mutationFn: saveRecoveryContact,
     onSuccess: (data) => {
+      if (data.step === "code") {
+        setCodeFor(String(data.contactEmail || ""));
+        setNotice({ tone: "success", text: data.message });
+        return;
+      }
       setEmail("");
+      setCode("");
+      setCodeFor("");
       settle(data, data.message);
     },
     onError: failed
@@ -45,16 +49,12 @@ export default function RecoveryContactCard() {
     onSuccess: (data) => settle(data, "Recovery contact removed."),
     onError: failed
   });
-  const cancel = useMutation({
-    mutationFn: cancelAccountRecovery,
-    onSuccess: (data) => settle(data, "Recovery cancelled. That person is no longer your recovery contact."),
-    onError: failed
-  });
-  const busy = invite.isPending || remove.isPending || cancel.isPending;
+  const busy = invite.isPending || remove.isPending;
   const contact = recovery.data?.contact;
   const request = recovery.data?.request;
   const waitDays = recovery.data?.waitDays || 7;
   const typed = email.trim();
+  const askingCode = Boolean(codeFor) && codeFor === typed.toLowerCase();
 
   return (
     <section className="app-card" aria-labelledby="recovery-contact-title">
@@ -72,15 +72,9 @@ export default function RecoveryContactCard() {
         </div>
       </div>
       {request && (
-        <StatusMessage tone="error">
-          <span>
-            <strong>{request.contactEmail}</strong> started recovering this account. It moves to them on{" "}
-            {shortDate(request.readyAt)} unless you cancel.
-          </span>{" "}
-          <button className="text-button" disabled={busy} onClick={() => cancel.mutate()} type="button">
-            {cancel.isPending ? "Cancelling…" : "Cancel the recovery"}
-          </button>
-        </StatusMessage>
+        <p className="app-card-subtle">
+          A recovery by {request.contactEmail} is in progress. Cancel it from the notice at the top of the page.
+        </p>
       )}
       {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
       {recovery.isPending ? (
@@ -113,7 +107,9 @@ export default function RecoveryContactCard() {
               className="developer-webhook-form settings-email-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (typed) invite.mutate(typed);
+                if (!typed) return;
+                if (askingCode && code.trim()) invite.mutate({ email: typed, code: code.trim() });
+                else invite.mutate({ email: typed });
               }}
             >
               <label htmlFor="recovery-contact-email">{contact ? "Replace with" : "Their email"}</label>
@@ -123,16 +119,47 @@ export default function RecoveryContactCard() {
                   autoComplete="off"
                   id="recovery-contact-email"
                   inputMode="email"
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setCode("");
+                  }}
                   placeholder="Like a personal email"
                   spellCheck={false}
                   type="email"
                   value={email}
                 />
-                <button className="app-button-secondary" disabled={!typed || busy} type="submit">
-                  {invite.isPending ? "Sending…" : "Send invite"}
-                </button>
+                {!askingCode && (
+                  <button className="app-button-secondary" disabled={!typed || busy} type="submit">
+                    {invite.isPending ? "Sending…" : "Continue"}
+                  </button>
+                )}
               </div>
+              {askingCode && (
+                <>
+                  <label htmlFor="recovery-contact-code">Code sent to your email</label>
+                  <div className="audit-row">
+                    <input
+                      autoComplete="one-time-code"
+                      id="recovery-contact-code"
+                      inputMode="numeric"
+                      maxLength={7}
+                      onChange={(event) => setCode(event.target.value)}
+                      value={code}
+                    />
+                    <button className="app-button-secondary" disabled={!code.trim() || busy} type="submit">
+                      {invite.isPending ? "Checking…" : "Send invite"}
+                    </button>
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => invite.mutate({ email: typed })}
+                      type="button"
+                    >
+                      Send a new code
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
           )}
         </>

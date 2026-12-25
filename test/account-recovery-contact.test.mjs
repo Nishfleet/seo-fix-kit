@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
-import { sendRecoveryReadyEmails } from "../worker/lib/account-recovery.js";
+import { sendRecoveryOwnerReminders, sendRecoveryReadyEmails } from "../worker/lib/account-recovery.js";
+import { suppressRecipient } from "../worker/lib/email-guard.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -62,13 +63,18 @@ const actions = (w, owner = OWNER) =>
     .rows(`SELECT action FROM workspace_audit_log WHERE owner_email = '${owner}' ORDER BY created_at`)
     .map((row) => row.action);
 
+const codeIn = (message) => String(message?.text || "").match(/\b(\d{6})\b/)?.[1] || "";
+
+async function invite(w, token, email = CONTACT) {
+  const asked = await call(w.env, "/api/account/recovery/contact", { method: "PUT", token, body: { email } });
+  if (asked.json?.step !== "code") return asked;
+  const code = codeIn(lastTo(w, OWNER));
+  return call(w.env, "/api/account/recovery/contact", { method: "PUT", token, body: { email, code } });
+}
+
 async function withActiveContact(w) {
   const token = session(w.db);
-  const invited = await call(w.env, "/api/account/recovery/contact", {
-    method: "PUT",
-    token,
-    body: { email: CONTACT }
-  });
+  const invited = await invite(w, token);
   assert.equal(invited.status, 200, invited.text);
   const accept = tokenIn(lastTo(w, CONTACT), "/account/recovery/accept");
   const accepted = await call(w.env, "/account/recovery/accept", { method: "POST", form: { token: accept } });
@@ -94,10 +100,30 @@ test("a recovery contact counts only once they accept, and the owner hears about
   const own = await call(w.env, "/api/account/recovery/contact", { method: "PUT", token, body: { email: OWNER } });
   assert.equal(own.status, 400, "not the owner's own address");
 
+  const asked = await call(w.env, "/api/account/recovery/contact", { method: "PUT", token, body: { email: CONTACT } });
+  assert.equal(asked.json.step, "code", "a code goes to the owner's own address first");
+  assert.deepEqual(
+    w.sent.map((message) => message.to),
+    [OWNER],
+    "nobody else hears anything yet"
+  );
+  const code = codeIn(lastTo(w, OWNER));
+  const elsewhere = await call(w.env, "/api/account/recovery/contact", {
+    method: "PUT",
+    token: session(w.db),
+    body: { email: CONTACT, code }
+  });
+  assert.equal(elsewhere.status, 401, "a stolen second session can't use the code");
+  const otherContact = await call(w.env, "/api/account/recovery/contact", {
+    method: "PUT",
+    token,
+    body: { email: "else@gmail.example", code }
+  });
+  assert.equal(otherContact.status, 401, "the code is for one contact");
   const invited = await call(w.env, "/api/account/recovery/contact", {
     method: "PUT",
     token,
-    body: { email: CONTACT }
+    body: { email: CONTACT, code }
   });
   assert.equal(invited.json.contact.status, "invited");
   const before = await call(w.env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: CONTACT } });
@@ -203,6 +229,17 @@ test("after the wait the contact gets a finish link, and finishing moves the acc
     name: "Laptop",
     created_at: new Date().toISOString()
   });
+  const now = new Date().toISOString();
+  w.db.insert("api_tokens", {
+    id: "key-1",
+    owner_email: OWNER,
+    token_hash: "h1",
+    token_prefix: "sfk_1",
+    status: "active",
+    created_at: now,
+    updated_at: now
+  });
+  w.db.insert("workspace_ip_allowlist", { owner_email: OWNER, cidrs_json: '["203.0.113.0/24"]', updated_at: now });
   await startedRecovery(w);
   endWait(w);
   const outcomes = await sendRecoveryReadyEmails(w.env, { appOrigin: ORIGIN });
@@ -217,6 +254,16 @@ test("after the wait the contact gets a finish link, and finishing moves the acc
   assert.equal((await call(w.env, "/api/beta/session", { token: ownerSession })).status, 401, "old devices signed out");
   assert.equal(w.db.rows("SELECT owner_email FROM beta_sessions")[0].owner_email, CONTACT);
   assert.equal(w.db.rows("SELECT COUNT(*) AS n FROM passkeys")[0].n, 0, "the old owner's passkeys are gone");
+  assert.equal(
+    w.db.rows("SELECT status FROM api_tokens")[0].status,
+    "revoked",
+    "the old owner's API keys stop working"
+  );
+  assert.equal(
+    w.db.rows("SELECT COUNT(*) AS n FROM workspace_ip_allowlist")[0].n,
+    0,
+    "the old networks don't lock them out"
+  );
   assert.equal(w.db.rows("SELECT COUNT(*) AS n FROM account_recovery_contacts")[0].n, 0);
   assert.match(String(lastTo(w, OWNER).subject), /was recovered/);
   assert.ok(actions(w, CONTACT).includes("recovery.completed"), "the activity log moves with the account");
@@ -233,4 +280,65 @@ test("removing the contact cancels a recovery in progress", async () => {
   const late = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: link } });
   assert.equal(late.status, 409);
   assert.equal(w.db.rows("SELECT owner_email FROM beta_sessions")[0].owner_email, OWNER);
+});
+
+test("the owner is warned again two days before the account can move, with a cancel link of its own", async () => {
+  const w = world();
+  await withActiveContact(w);
+  const { cancel } = await startedRecovery(w);
+  assert.deepEqual(await sendRecoveryOwnerReminders(w.env, { appOrigin: ORIGIN }), [], "not yet");
+  w.db.exec(
+    `UPDATE account_recovery_requests SET ready_at = '${new Date(Date.now() + 86_400_000).toISOString()}' WHERE status = 'waiting'`
+  );
+  assert.deepEqual(await sendRecoveryOwnerReminders(w.env, { appOrigin: ORIGIN }), ["sent"]);
+  assert.deepEqual(await sendRecoveryOwnerReminders(w.env, { appOrigin: ORIGIN }), [], "once only");
+  const reminder = lastTo(w, OWNER);
+  assert.match(String(reminder.subject), /^Reminder: your SEO Fix Kit account moves to/);
+  const second = tokenIn(reminder, "/account/recovery/cancel");
+  assert.ok(second && second !== cancel);
+  const done = await call(w.env, "/account/recovery/cancel", { method: "POST", form: { token: second } });
+  assert.equal(done.status, 200, done.text);
+  const firstAfter = await call(w.env, `/account/recovery/cancel?token=${cancel}`);
+  assert.equal(firstAfter.status, 404, "both links die once it's cancelled");
+});
+
+test("a recovery only starts once the owner's warning has gone out, and it goes out even to an address that bounced", async () => {
+  const w = world();
+  await withActiveContact(w);
+  await suppressRecipient(w.env, { email: OWNER, reason: "hard_bounce", source: "test" });
+  await startedRecovery(w);
+  assert.match(String(lastTo(w, OWNER).subject), /asked to recover/, "security warnings skip the bounce list");
+
+  const v = world();
+  await withActiveContact(v);
+  await call(v.env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: CONTACT } });
+  const link = tokenIn(lastTo(v, CONTACT), "/account/recovery/continue");
+  const send = v.env.EMAIL.send;
+  v.env.EMAIL.send = async (message) => {
+    if (message.to === OWNER) throw new Error("provider down");
+    return send(message);
+  };
+  const failed = await call(v.env, "/account/recovery/start", { method: "POST", form: { token: link } });
+  assert.equal(failed.status, 409);
+  assert.match(failed.text, /couldn.{1,6}t email the account.{1,6}s owner/);
+  assert.equal(v.db.rows("SELECT status FROM account_recovery_requests")[0].status, "asked");
+  v.env.EMAIL.send = send;
+  const retried = await call(v.env, "/account/recovery/start", { method: "POST", form: { token: link } });
+  assert.equal(retried.status, 200, "the same link works once the email can go out");
+});
+
+test("an email change by the owner stops a recovery of the old address", async () => {
+  const w = world();
+  await withActiveContact(w);
+  await startedRecovery(w);
+  w.db.insert("email_change_requests", {
+    token_hash: sha256("a".repeat(64)),
+    user_email: OWNER,
+    new_email: "owner-new@acme.dev",
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 3_600_000).toISOString()
+  });
+  const moved = await call(w.env, "/account/email-change", { method: "POST", form: { token: "a".repeat(64) } });
+  assert.equal(moved.status, 200, moved.text);
+  assert.equal(w.db.rows("SELECT status FROM account_recovery_requests WHERE status = 'waiting'").length, 0);
 });

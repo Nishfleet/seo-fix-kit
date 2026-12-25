@@ -404,8 +404,13 @@ export const saveIpAllowlist = async (cidrs, confirmLockout = false) =>
 export const fetchAccountRecovery = async () =>
   apiFetch("/api/account/recovery", { fallbackError: "Your recovery contact didn’t load. Try again." });
 
-export const saveRecoveryContact = async (email) =>
-  send("PUT", "/api/account/recovery/contact", { email }, "The invite didn’t send. Try again.");
+export const saveRecoveryContact = async ({ email, code = "" }) =>
+  send(
+    "PUT",
+    "/api/account/recovery/contact",
+    code ? { email, code } : { email },
+    "The invite didn’t send. Try again."
+  );
 
 export const removeRecoveryContact = async () =>
   send("DELETE", "/api/account/recovery/contact", undefined, "Your recovery contact wasn’t removed. Try again.");

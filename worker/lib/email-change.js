@@ -226,7 +226,8 @@ export async function sendEmailChangeCode(env, { userEmail, newEmail, sessionHas
   if (!checked.ok) return checked;
   const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
   const recent = await env.WAITLIST_DB.prepare(
-    "SELECT COUNT(*) AS n FROM email_change_codes WHERE user_email = ? AND created_at > ?"
+    `SELECT COUNT(*) AS n FROM email_change_codes WHERE user_email = ? AND created_at > ? AND
+      new_email NOT LIKE 'recovery-contact:%'`
   )
     .bind(from, dayAgo)
     .first();
@@ -568,6 +569,13 @@ export async function confirmEmailChange(env, token, now = new Date()) {
   }
   const language = await recipientLanguage(env, pending.user_email).catch(() => "en");
   const moved = await moveAccountEmail(env, pending.user_email, pending.new_email, now);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE account_recovery_requests SET status = 'cancelled', cancelled_at = ? WHERE account_email = ? AND
+      status IN ('asked', 'waiting')`
+  )
+    .bind(now.toISOString(), pending.user_email)
+    .run()
+    .catch(() => null);
   await send(
     env,
     pending.user_email,

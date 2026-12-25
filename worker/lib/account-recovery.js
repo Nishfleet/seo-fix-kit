@@ -6,6 +6,7 @@ import { sendWorkerEmail } from "./email.js";
 import {
   recoveryAcceptedMessage,
   recoveryCancelledMessage,
+  recoveryCodeMessage,
   recoveryCompletedMessage,
   recoveryInviteMessage,
   recoveryReadyMessage,
@@ -13,17 +14,22 @@ import {
   recoveryStartLinkMessage,
   recoveryWaitingMessage
 } from "./recovery-emails.js";
-import { sha256Hex } from "./security.js";
+import { constantTimeEqual, sha256Hex } from "./security.js";
 import { normalizeEmail } from "./text.js";
 
 /** @description How long the owner has to cancel a recovery before the contact can finish it. */
 export const RECOVERY_WAIT_DAYS = 7;
 /** @description How long the contact has to finish once the wait is over. */
 export const RECOVERY_FINISH_DAYS = 14;
+/** @description The owner's second warning goes out this long before the wait ends. */
+export const RECOVERY_REMINDER_DAYS = 2;
 export const RECOVERY_INVITE_DAYS = 7;
 export const RECOVERY_START_MINUTES = 60;
 const DAILY_START_LINKS = 3;
 const DAILY_INVITES = 5;
+const CODE_MINUTES = 10;
+const CODE_ATTEMPTS = 3;
+const DAILY_CODES = 5;
 const DAY_MS = 86_400_000;
 
 const randomHex32 = () =>
@@ -91,9 +97,12 @@ function waitingRequestFor(env, accountEmail) {
 }
 
 /** @param {any} env
- * @param {{ ownerEmail: string, contactEmail: string, origin: string, request?: Request, now?: Date }} options
- * @returns {Promise<{ ok: boolean, status?: number, error?: string, contactEmail?: string }>} whether the invite went out */
-export async function inviteRecoveryContact(env, { ownerEmail, contactEmail, origin, request, now = new Date() }) {
+ * @param {{ ownerEmail: string, contactEmail: string, code?: string, sessionHash?: string, origin: string, request?: Request, now?: Date }} options without a code, a 6-digit code goes to the owner's own address first, so a stolen session alone can't name a contact
+ * @returns {Promise<{ ok: boolean, step?: "code" | "sent", status?: number, error?: string, contactEmail?: string }>} */
+export async function inviteRecoveryContact(
+  env,
+  { ownerEmail, contactEmail, code = "", sessionHash = "", origin, request, now = new Date() }
+) {
   const owner = normalizeEmail(ownerEmail);
   const contact = cleanNewEmail(contactEmail);
   if (!contact) return { ok: false, status: 400, error: "Enter a valid email address." };
@@ -119,6 +128,9 @@ export async function inviteRecoveryContact(env, { ownerEmail, contactEmail, ori
     .catch(() => null);
   if (Number(recent?.n || 0) >= DAILY_INVITES)
     return { ok: false, status: 429, error: "Too many invites today. Try again tomorrow." };
+  if (!code) return sendOwnerCode(env, { owner, contact, sessionHash, now });
+  const proved = await spendOwnerCode(env, { owner, contact, sessionHash, code, now });
+  if (!proved.ok) return proved;
   const token = randomHex32();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO account_recovery_contacts (owner_email, contact_email, status, invite_hash, invite_expires_at, invited_at,
@@ -138,7 +150,7 @@ export async function inviteRecoveryContact(env, { ownerEmail, contactEmail, ori
         days: RECOVERY_INVITE_DAYS,
         t
       }),
-    "recovery-invite",
+    "account-recovery:invite",
     owner
   );
   if (!sent) {
@@ -148,7 +160,85 @@ export async function inviteRecoveryContact(env, { ownerEmail, contactEmail, ori
     return { ok: false, status: 503, error: "The invite email didn't send. Try again in a minute." };
   }
   await recordWorkspaceEvent(env, request, { ownerEmail: owner, action: "recovery_contact.invited", target: contact });
-  return { ok: true, contactEmail: contact };
+  return { ok: true, step: "sent", contactEmail: contact };
+}
+
+/** @description The owner's code reuses the email change code table, with the contact address marked so it can't
+ * confirm an email change and an email change code can't confirm a contact.
+ * @param {string} contact
+ * @returns {string} */
+const codeTarget = (contact) => `recovery-contact:${contact}`;
+const codeHash = (id, code) => sha256Hex(`recovery-contact-code:${id}:${code}`);
+
+function randomSixDigits() {
+  const values = new Uint32Array(1);
+  const limit = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+  do crypto.getRandomValues(values);
+  while (values[0] >= limit);
+  return String(values[0] % 1_000_000).padStart(6, "0");
+}
+
+async function sendOwnerCode(env, { owner, contact, sessionHash, now }) {
+  const recent = await env.WAITLIST_DB.prepare(
+    "SELECT COUNT(*) AS n FROM email_change_codes WHERE user_email = ? AND new_email LIKE 'recovery-contact:%' AND created_at > ?"
+  )
+    .bind(owner, new Date(now.getTime() - DAY_MS).toISOString())
+    .first();
+  if (Number(recent?.n || 0) >= DAILY_CODES)
+    return { ok: false, status: 429, error: "Too many codes asked for today. Try again tomorrow." };
+  const id = crypto.randomUUID();
+  const code = randomSixDigits();
+  const created = now.toISOString();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      "UPDATE email_change_codes SET used_at = ? WHERE user_email = ? AND new_email LIKE 'recovery-contact:%' AND used_at IS NULL"
+    ).bind(created, owner),
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO email_change_codes (id, user_email, new_email, session_hash, code_hash, attempts, created_at,
+        expires_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
+    ).bind(
+      id,
+      owner,
+      codeTarget(contact),
+      String(sessionHash || ""),
+      await codeHash(id, code),
+      created,
+      later(now, CODE_MINUTES * 60_000)
+    )
+  ]);
+  const sent = await send(
+    env,
+    owner,
+    (t) => recoveryCodeMessage({ code, contactEmail: contact, minutes: CODE_MINUTES, t }),
+    "account-recovery:code"
+  );
+  if (!sent) return { ok: false, status: 503, error: "The code email didn't send. Try again in a minute." };
+  return { ok: true, step: "code", contactEmail: contact };
+}
+
+async function spendOwnerCode(env, { owner, contact, sessionHash, code, now }) {
+  const wrong = { ok: false, status: 401, error: "That code isn't right, or it expired. Ask for a new one." };
+  const digits = String(code || "").replace(/[\s-]/g, "");
+  if (!/^\d{6}$/.test(digits)) return wrong;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, code_hash FROM email_change_codes WHERE user_email = ? AND new_email = ? AND session_hash = ? AND
+      used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(owner, codeTarget(contact), String(sessionHash || ""), now.toISOString())
+    .first();
+  if (!row) return wrong;
+  const counted = await env.WAITLIST_DB.prepare(
+    `UPDATE email_change_codes SET attempts = attempts + 1, used_at = CASE WHEN attempts + 1 >= ? THEN ? ELSE used_at
+      END WHERE id = ? AND used_at IS NULL RETURNING attempts`
+  )
+    .bind(CODE_ATTEMPTS, now.toISOString(), row.id)
+    .first();
+  if (!counted) return wrong;
+  if (!constantTimeEqual(await codeHash(row.id, digits), String(row.code_hash))) return wrong;
+  await env.WAITLIST_DB.prepare("UPDATE email_change_codes SET used_at = COALESCE(used_at, ?) WHERE id = ?")
+    .bind(now.toISOString(), row.id)
+    .run();
+  return { ok: true };
 }
 
 /** @param {any} env
@@ -184,7 +274,7 @@ export async function acceptRecoveryInvite(env, token, request, now = new Date()
     env,
     invite.owner_email,
     (t) => recoveryAcceptedMessage({ contactEmail: invite.contact_email, t }),
-    "recovery-accepted"
+    "account-recovery:accepted"
   );
   await recordWorkspaceEvent(env, request, {
     ownerEmail: invite.owner_email,
@@ -274,7 +364,7 @@ export async function askToRecover(env, { accountEmail, contactEmail, origin, no
         minutes: RECOVERY_START_MINUTES,
         t
       }),
-    "recovery-start-link",
+    "account-recovery:start-link",
     account
   );
   return { ok: true };
@@ -300,7 +390,7 @@ async function sendFinishLink(env, row, { origin, now }) {
       ready
         ? recoveryReadyMessage({ link, finishBy: row.finish_expires_at, t })
         : recoveryWaitingMessage({ readyAt: row.ready_at, link, t }),
-    ready ? "recovery-ready" : "recovery-waiting",
+    ready ? "account-recovery:ready" : "account-recovery:waiting",
     row.account_email
   );
 }
@@ -334,7 +424,8 @@ const stillContact = (env, row) =>
 
 /** @param {any} env
  * @param {{ token: string, origin: string, request?: Request, now?: Date }} options
- * @returns {Promise<{ ok: boolean, error?: string, readyAt?: string }>} starts the wait and tells the owner */
+ * @returns {Promise<{ ok: boolean, error?: string, readyAt?: string }>} starts the wait and tells the owner; the
+ * wait only counts once that email has gone out, so a failed send puts the attempt back where it was */
 export async function startRecovery(env, { token, origin, request, now = new Date() }) {
   const found = await recoveryForToken(env, token, now);
   if (!found || found.step !== "start") return { ok: false, error: "This link has expired or was already used." };
@@ -356,7 +447,7 @@ export async function startRecovery(env, { token, origin, request, now = new Dat
     )
     .run();
   if (Number(started?.meta?.changes || 0) !== 1) return { ok: false, error: "This link was already used." };
-  await send(
+  const warned = await send(
     env,
     row.account_email,
     (t) =>
@@ -366,13 +457,26 @@ export async function startRecovery(env, { token, origin, request, now = new Dat
         cancelLink: `${origin}/account/recovery/cancel?token=${cancelToken}`,
         t
       }),
-    "recovery-requested"
+    "account-recovery:requested"
   );
+  if (!warned) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE account_recovery_requests SET status = 'asked', started_at = NULL, ready_at = NULL,
+        finish_expires_at = NULL, cancel_hash = NULL WHERE id = ? AND status = 'waiting'`
+    )
+      .bind(row.id)
+      .run();
+    return {
+      ok: false,
+      error:
+        "We couldn't email the account's owner, so the recovery didn't start. Open this link again in a few minutes."
+    };
+  }
   await send(
     env,
     row.contact_email,
     (t) => recoveryWaitingMessage({ readyAt, link: `${origin}/account/recovery/continue?token=${token}`, t }),
-    "recovery-waiting",
+    "account-recovery:waiting",
     row.account_email
   );
   await recordWorkspaceEvent(env, request, {
@@ -390,7 +494,8 @@ export async function startRecovery(env, { token, origin, request, now = new Dat
 export async function recoveryForCancel(env, token) {
   if (!isToken(token)) return null;
   return env.WAITLIST_DB.prepare(
-    "SELECT * FROM account_recovery_requests WHERE cancel_hash = ? AND status = 'waiting' LIMIT 1"
+    `SELECT * FROM account_recovery_requests WHERE (cancel_hash = ?1 OR reminder_cancel_hash = ?1) AND
+      status = 'waiting' LIMIT 1`
   )
     .bind(await sha256Hex(token))
     .first();
@@ -407,7 +512,7 @@ export async function cancelRecovery(env, { accountEmail, request, now = new Dat
   if (!contacts.length) return { ok: true, cancelled: false };
   await env.WAITLIST_DB.prepare("DELETE FROM account_recovery_contacts WHERE owner_email = ?").bind(account).run();
   for (const contact of contacts) {
-    await send(env, contact, (t) => recoveryCancelledMessage({ t }), "recovery-cancelled", account);
+    await send(env, contact, (t) => recoveryCancelledMessage({ t }), "account-recovery:cancelled", account);
     await recordWorkspaceEvent(env, request, {
       ownerEmail: account,
       action: "recovery.cancelled",
@@ -419,7 +524,9 @@ export async function cancelRecovery(env, { accountEmail, request, now = new Dat
 
 /** @param {any} env
  * @param {{ token: string, request?: Request, now?: Date }} options
- * @returns {Promise<{ ok: boolean, error?: string, oldEmail?: string, newEmail?: string }>} moves the account to the contact */
+ * @returns {Promise<{ ok: boolean, error?: string, oldEmail?: string, newEmail?: string }>} moves the account to the
+ * contact, signs out every device, and removes what belonged to the person who lost it: passkeys, API keys and
+ * connected apps, and an allowlist of their networks that would lock the new holder out */
 export async function finishRecovery(env, { token, request, now = new Date() }) {
   const found = await recoveryForToken(env, token, now);
   if (!found || found.step !== "finish")
@@ -449,25 +556,30 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
       "UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL"
     ).bind(at, newEmail),
     env.WAITLIST_DB.prepare("DELETE FROM passkeys WHERE owner_email = ?").bind(newEmail),
+    env.WAITLIST_DB.prepare(
+      `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ?, refresh_hash = NULL WHERE
+        owner_email = ? AND status = 'active'`
+    ).bind(at, at, newEmail),
+    env.WAITLIST_DB.prepare("DELETE FROM workspace_ip_allowlist WHERE owner_email = ?").bind(newEmail),
     env.WAITLIST_DB.prepare("DELETE FROM account_recovery_contacts WHERE owner_email = ?").bind(newEmail)
   ]);
   await send(
     env,
     oldEmail,
     (t) => recoveryCompletedMessage({ oldEmail, newEmail, forOwner: true, t }),
-    "recovery-completed-owner",
+    "account-recovery:completed-owner",
     newEmail
   );
   await send(
     env,
     newEmail,
     (t) => recoveryCompletedMessage({ oldEmail, newEmail, forOwner: false, t }),
-    "recovery-completed-contact"
+    "account-recovery:completed-contact"
   );
   await recordWorkspaceEvent(env, request, {
     ownerEmail: newEmail,
     action: "recovery.completed",
-    target: `from ${oldEmail}; every device signed out and passkeys removed`,
+    target: `from ${oldEmail}; every device signed out, passkeys and API keys removed, allowed networks cleared`,
     actor: newEmail
   });
   return { ok: true, oldEmail, newEmail };
@@ -496,6 +608,48 @@ export async function sendRecoveryReadyEmails(env, { appOrigin, now = new Date()
       .run();
     if (Number(claimed?.meta?.changes || 0) !== 1) continue;
     const sent = await sendFinishLink(env, row, { origin: appOrigin, now });
+    outcomes.push(sent ? "sent" : "error");
+  }
+  return outcomes;
+}
+
+/** @description Scheduled: the owner's second warning, two days before a recovery can finish, with a fresh cancel
+ * link. The first link keeps working too.
+ * @param {any} env
+ * @param {{ appOrigin: string, now?: Date }} options
+ * @returns {Promise<string[]>} one outcome per recovery */
+export async function sendRecoveryOwnerReminders(env, { appOrigin, now = new Date() }) {
+  if (!env?.WAITLIST_DB || !isEmailConfigured(env)) return [];
+  const at = now.toISOString();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, account_email, contact_email, ready_at FROM account_recovery_requests WHERE status = 'waiting' AND
+      cancelled_at IS NULL AND owner_reminded_at IS NULL AND ready_at > ? AND ready_at <= ? LIMIT 50`
+  )
+    .bind(at, later(now, RECOVERY_REMINDER_DAYS * DAY_MS))
+    .all();
+  const outcomes = [];
+  for (const row of results) {
+    const cancelToken = randomHex32();
+    const claimed = await env.WAITLIST_DB.prepare(
+      `UPDATE account_recovery_requests SET owner_reminded_at = ?, reminder_cancel_hash = ? WHERE id = ? AND
+        owner_reminded_at IS NULL AND status = 'waiting'`
+    )
+      .bind(at, await sha256Hex(cancelToken), row.id)
+      .run();
+    if (Number(claimed?.meta?.changes || 0) !== 1) continue;
+    const sent = await send(
+      env,
+      row.account_email,
+      (t) =>
+        recoveryRequestedMessage({
+          contactEmail: row.contact_email,
+          readyAt: row.ready_at,
+          cancelLink: `${appOrigin}/account/recovery/cancel?token=${cancelToken}`,
+          reminder: true,
+          t
+        }),
+      "account-recovery:reminder"
+    );
     outcomes.push(sent ? "sent" : "error");
   }
   return outcomes;

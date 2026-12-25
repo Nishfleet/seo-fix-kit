@@ -24,6 +24,17 @@ test("an owner names a recovery contact who accepts, a recovery starts, and the 
   await page.goto("/beta/settings/security");
   const card = page.getByRole("region", { name: "Recovery contact" });
   await card.getByLabel("Their email").fill(contact);
+  await card.getByRole("button", { name: "Continue" }).click();
+  await expect(card.getByText(`We sent a 6-digit code to ${owner}.`, { exact: false })).toBeVisible();
+  let code = "";
+  await expect
+    .poll(async () => {
+      const messages = await (await request.get(`/__e2e/emails?to=${encodeURIComponent(owner)}`)).json();
+      code = String(messages.at(-1)?.text || "").match(/\b(\d{6})\b/)?.[1] || "";
+      return code;
+    })
+    .not.toBe("");
+  await card.getByLabel("Code sent to your email").pressSequentially(code, { delay: 80 });
   await card.getByRole("button", { name: "Send invite" }).click();
   await expect(card.getByText(`We emailed ${contact}.`)).toBeVisible();
   await expect(card.getByText(/waiting for them to accept/)).toBeVisible();
@@ -44,9 +55,13 @@ test("an owner names a recovery contact who accepts, a recovery starts, and the 
   await visitor.close();
 
   await page.reload();
-  await expect(card.getByText(`${contact} started recovering this account.`, { exact: false })).toBeVisible();
-  await card.getByRole("button", { name: "Cancel the recovery" }).click();
-  await expect(card.getByText("Recovery cancelled. That person is no longer your recovery contact.")).toBeVisible();
+  const notice = page.getByRole("alert").filter({ hasText: `${contact} is recovering this account.` });
+  await expect(notice).toBeVisible();
+  await page.goto("/beta");
+  await expect(notice, "the warning shows on every app page").toBeVisible();
+  await notice.getByRole("button", { name: "Cancel the recovery" }).click();
+  await expect(notice).toHaveCount(0);
+  await page.goto("/beta/settings/security");
   await expect(card.getByRole("group", { name: "Your recovery contact" })).toHaveCount(0);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);

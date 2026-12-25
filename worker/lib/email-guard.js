@@ -21,6 +21,7 @@ export const ALWAYS_ATTEMPT_TAGS = new Set([
   "team-invite",
   "account-deleted",
   "email-change",
+  "account-recovery",
   "billing-alert",
   "fix-pack-payment",
   "repair-sprint-payment",
