@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { cancelGbpPost, createGbpPost, fetchGbpPosts } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 
@@ -56,6 +57,8 @@ function when(value) {
 }
 
 export default function GooglePosts({ reportId }) {
+  const checks = useFieldErrors();
+  const id = useId();
   const [state, setState] = useState({ status: "loading", posts: [], error: "", note: "" });
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState("");
@@ -123,7 +126,7 @@ export default function GooglePosts({ reportId }) {
       </p>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.note && <StatusMessage tone="success">{state.note}</StatusMessage>}
-      <form className="content-score-form" onSubmit={submit}>
+      <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(submit)(event)}>
         <label>
           Kind of post
           <select {...field("type")}>
@@ -138,16 +141,24 @@ export default function GooglePosts({ reportId }) {
           <>
             <label>
               {form.type === "OFFER" ? "Offer title" : "Event title"}
-              <input maxLength={58} required {...field("title")} />
+              <input {...checks.fieldProps(`${id}-title`, "Title")} maxLength={58} required {...field("title")} />
             </label>
+            {checks.errorFor(`${id}-title`)}
             <label>
               Starts
-              <input required type="datetime-local" {...field("startAt")} />
+              <input
+                {...checks.fieldProps(`${id}-start`, "Starts")}
+                required
+                type="datetime-local"
+                {...field("startAt")}
+              />
             </label>
+            {checks.errorFor(`${id}-start`)}
             <label>
               Ends
-              <input required type="datetime-local" {...field("endAt")} />
+              <input {...checks.fieldProps(`${id}-end`, "Ends")} required type="datetime-local" {...field("endAt")} />
             </label>
+            {checks.errorFor(`${id}-end`)}
           </>
         )}
         {form.type === "OFFER" && (
@@ -158,8 +169,15 @@ export default function GooglePosts({ reportId }) {
             </label>
             <label>
               Link to redeem online (optional)
-              <input inputMode="url" placeholder="https://" type="url" {...field("redeemUrl")} />
+              <input
+                {...checks.fieldProps(`${id}-redeem`, "Link to redeem")}
+                inputMode="url"
+                placeholder="https://"
+                type="url"
+                {...field("redeemUrl")}
+              />
             </label>
+            {checks.errorFor(`${id}-redeem`)}
             <label>
               Terms (optional)
               <textarea maxLength={5000} rows={2} {...field("terms")} />
@@ -168,8 +186,15 @@ export default function GooglePosts({ reportId }) {
         )}
         <label>
           {form.type === "STANDARD" ? "Post" : "Details"}
-          <textarea maxLength={1500} required rows={4} {...field("summary")} />
+          <textarea
+            {...checks.fieldProps(`${id}-summary`, "Details")}
+            maxLength={1500}
+            required
+            rows={4}
+            {...field("summary")}
+          />
         </label>
+        {checks.errorFor(`${id}-summary`)}
         <label hidden={form.type === "OFFER"}>
           Button
           <select {...field("action")}>
@@ -181,15 +206,32 @@ export default function GooglePosts({ reportId }) {
           </select>
         </label>
         {form.type !== "OFFER" && form.action && form.action !== "CALL" && (
-          <label>
-            Button link
-            <input inputMode="url" placeholder="https://" required type="url" {...field("actionUrl")} />
-          </label>
+          <>
+            <label>
+              Button link
+              <input
+                {...checks.fieldProps(`${id}-action-url`, "Button link")}
+                inputMode="url"
+                placeholder="https://"
+                required
+                type="url"
+                {...field("actionUrl")}
+              />
+            </label>
+            {checks.errorFor(`${id}-action-url`)}
+          </>
         )}
         <label>
           Photo link (optional)
-          <input inputMode="url" placeholder="https://" type="url" {...field("imageUrl")} />
+          <input
+            {...checks.fieldProps(`${id}-image`, "Photo link")}
+            inputMode="url"
+            placeholder="https://"
+            type="url"
+            {...field("imageUrl")}
+          />
         </label>
+        {checks.errorFor(`${id}-image`)}
         <label>
           Publish at (leave empty to post now)
           <input type="datetime-local" {...field("publishAt")} />

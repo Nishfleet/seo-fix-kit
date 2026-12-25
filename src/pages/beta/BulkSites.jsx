@@ -2,6 +2,7 @@ import "./bulk-sites.css";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { Badge } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { postSiteClaimBulk } from "../../lib/requests.js";
@@ -24,6 +25,7 @@ function summaryText(summary = {}, limit = {}) {
 }
 
 export function BulkSites() {
+  const checks = useFieldErrors();
   const queryClient = useQueryClient();
   const [list, setList] = useState("");
   const [fileError, setFileError] = useState("");
@@ -47,16 +49,17 @@ export function BulkSites() {
 
   return (
     <form
+      {...checks.formProps}
       className="site-claim-form bulk-sites-form"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         addAll.mutate(list);
-      }}
+      })}
     >
       <label htmlFor="bulk-site-list">Domains, one per line</label>
       <textarea
+        {...checks.fieldProps("bulk-site-list", "Domains")}
         autoCapitalize="none"
-        id="bulk-site-list"
         onChange={(event) => setList(event.target.value)}
         placeholder={"example.com\nclient-two.com\nhttps://shop.example.org"}
         required
@@ -64,6 +67,7 @@ export function BulkSites() {
         spellCheck={false}
         value={list}
       />
+      {checks.errorFor("bulk-site-list")}
       <div className="bulk-sites-actions">
         <button className="app-button" disabled={addAll.isPending || !list.trim()} type="submit">
           {addAll.isPending ? "Adding…" : "Add all"}

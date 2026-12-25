@@ -4,7 +4,8 @@ import { cleanFilters, filtersAreDefault } from "../../../shared/saved-views.js"
 import { queryKeys } from "../../lib/queries.js";
 import { createSavedView, deleteSavedView, fetchSavedViews } from "../../lib/requests.js";
 import { toast } from "../../lib/toast.js";
-import { useFocusRequest } from "../../lib/use-focus-result.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 
 const sameFilters = (scope, a, b) => JSON.stringify(cleanFilters(scope, a)) === JSON.stringify(cleanFilters(scope, b));
 
@@ -14,10 +15,15 @@ export function SavedViews({ scope, filters, onApply }) {
   const views = useQuery({ queryKey: queryKeys.savedViews, queryFn: fetchSavedViews });
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState("");
-  const nameRef = useRef(null);
   const deleting = useRef(null);
-  const drafting = Boolean(draft);
-  useFocusRequest(drafting, () => nameRef.current?.focus());
+  const {
+    openerProps,
+    region,
+    field: nameRef
+  } = useInPlaceForm(Boolean(draft), (open) => {
+    if (!open) setDraft(null);
+  });
+  const checks = useFieldErrors();
   const list = (views.data?.views || []).filter((view) => view.scope === scope);
   const active = list.find((view) => sameFilters(scope, view.filters, filters)) || null;
   const store = (data) => queryClient.setQueryData(queryKeys.savedViews, data);
@@ -103,32 +109,42 @@ export function SavedViews({ scope, filters, onApply }) {
         </button>
       )}
       {canSave && !draft && (
-        <button className="app-button-secondary" onClick={() => setDraft({ name: "", shared: false })} type="button">
+        <button
+          {...openerProps}
+          className="app-button-secondary"
+          onClick={() => {
+            checks.clear();
+            setDraft({ name: "", shared: false });
+          }}
+          type="button"
+        >
           Save view
         </button>
       )}
       {draft && (
         <form
+          {...checks.formProps}
           aria-label="Save this view"
           className="saved-views-form"
-          onSubmit={(event) => {
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             save.mutate();
-          }}
+          })}
+          ref={region}
         >
           <label htmlFor={`${id}-name`} className="visually-hidden">
             View name
           </label>
           <input
-            id={`${id}-name`}
+            {...checks.fieldProps(`${id}-name`, "View name")}
             maxLength={60}
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            onKeyDown={(event) => event.key === "Escape" && setDraft(null)}
             placeholder="Name this view"
             ref={nameRef}
             required
             value={draft.name}
           />
+          {checks.errorFor(`${id}-name`)}
           <label className="saved-views-share">
             <input
               checked={draft.shared}

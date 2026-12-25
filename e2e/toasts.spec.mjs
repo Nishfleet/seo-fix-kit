@@ -18,14 +18,14 @@ test("adding and removing a teammate each confirm with a short notice that goes 
   const email = await signIn(page, request, testInfo, "toast-team");
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace", subscription: true } });
   await page.goto("/beta/settings/team?look=new");
-  await page.getByRole("button", { name: "Add a teammate" }).click();
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
   const mate = uniqueEmail(testInfo, "toast-mate");
   await page.locator("#settings-team-email").fill(mate);
-  await page.locator("form.settings-form").getByRole("button", { name: /^Add/ }).click();
+  await page.getByRole("button", { name: "Send invite" }).click();
   const notices = page.getByRole("region", { name: "Notifications" });
-  await expect(notices.getByText(`Added ${mate} as editor`)).toBeVisible();
+  await expect(notices.getByText("Invite sent.")).toBeVisible();
   await page.clock.runFor(6000);
-  await expect(notices.getByText(`Added ${mate} as editor`)).toHaveCount(0);
+  await expect(notices.getByText("Invite sent.")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: `Remove ${mate}`, exact: true }).click();

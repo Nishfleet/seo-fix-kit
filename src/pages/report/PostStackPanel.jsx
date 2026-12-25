@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { postStacksQuery, publishAccountsQuery } from "./report-view-queries.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const NEXT_LABELS = {
   post: "Ready to post",
@@ -39,6 +40,8 @@ const OPEN_LABELS = {
 };
 
 function PostCard({ post, busy, onRecord, account, onPublish }) {
+  const checks = useFieldErrors();
+  const urlId = useId();
   const [url, setUrl] = useState(post.postUrl || "");
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -96,15 +99,17 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
       )}
       {post.status !== "skipped" && (
         <form
+          {...checks.formProps}
           className="link-engine-actions"
-          onSubmit={(event) => {
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             onRecord(post.channel, { postUrl: url });
-          }}
+          })}
         >
           <label>
             Posted at
             <input
+              {...checks.fieldProps(urlId, "Posted at")}
               type="url"
               value={url}
               placeholder="https://"
@@ -112,6 +117,7 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
               required
             />
           </label>
+          {checks.errorFor(urlId)}
           <button type="submit" className="app-button-secondary" disabled={busy || !url || url === post.postUrl}>
             Save link
           </button>
@@ -122,6 +128,8 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
 }
 
 function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
+  const gistChecks = useFieldErrors();
+  const tokenId = useId();
   const [token, setToken] = useState("");
   const gist = accounts.github_gist;
   const docs = accounts.google_doc;
@@ -159,15 +167,17 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
             </button>
           ) : (
             <form
+              {...gistChecks.formProps}
               className="link-engine-actions"
-              onSubmit={(event) => {
+              onSubmit={gistChecks.guard((event) => {
                 event.preventDefault();
                 onSaveGist(token);
-              }}
+              })}
             >
               <label>
                 Gist-only token
                 <input
+                  {...gistChecks.fieldProps(tokenId, "Gist-only token")}
                   type="password"
                   value={token}
                   autoComplete="off"
@@ -176,6 +186,7 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
                   required
                 />
               </label>
+              {gistChecks.errorFor(tokenId)}
               <button type="submit" className="app-button-secondary" disabled={busy || !token}>
                 Connect
               </button>
@@ -229,6 +240,8 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
 }
 
 export function PostStackPanel({ reportId }) {
+  const checks = useFieldErrors();
+  const keywordId = useId();
   const queryClient = useQueryClient();
   const stacks = useQuery(postStacksQuery(reportId));
   const publishAccounts = useQuery(publishAccountsQuery());
@@ -299,16 +312,24 @@ export function PostStackPanel({ reportId }) {
         </div>
       )}
       <form
+        {...checks.formProps}
         className="link-engine-actions"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           draft(keyword);
-        }}
+        })}
       >
         <label>
           Keyword
-          <input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={120} required />
+          <input
+            {...checks.fieldProps(keywordId, "Keyword")}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            maxLength={120}
+            required
+          />
         </label>
+        {checks.errorFor(keywordId)}
         <label>
           Your subreddit (optional)
           <input value={subreddit} placeholder="r/yourbrand" onChange={(event) => setSubreddit(event.target.value)} />

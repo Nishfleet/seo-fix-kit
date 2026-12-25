@@ -19,6 +19,7 @@ import {
   sendOutreachEmail
 } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const PROVIDER_LABELS = { google: "Gmail", microsoft: "Outlook" };
 
@@ -109,6 +110,7 @@ function ProofFields({ site, proof, onChange }) {
 }
 
 export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent, onClose }) {
+  const checks = useFieldErrors();
   const [proof, setProof] = useState(() => savedProof(site));
   const variables = useMemo(() => pitchVariables(opportunity, { site, proof }), [opportunity, site, proof]);
   const shownProof = useRef(variables.proof_lines);
@@ -232,7 +234,12 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
   }
 
   return (
-    <form className="outreach-composer" onSubmit={send} aria-label={`Email ${opportunity.domain}`}>
+    <form
+      {...checks.formProps}
+      className="outreach-composer"
+      onSubmit={checks.guard(send)}
+      aria-label={`Email ${opportunity.domain}`}
+    >
       <div className="outreach-composer-head">
         <h4>Email {opportunity.domain}</h4>
         <button className="app-button-secondary" onClick={onClose} type="button">
@@ -242,8 +249,8 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       {!connected && <MailboxConnect mailbox={mailbox} />}
       <label htmlFor={`outreach-to-${opportunity.domain}`}>To</label>
       <input
+        {...checks.fieldProps(`outreach-to-${opportunity.domain}`, "To")}
         autoComplete="off"
-        id={`outreach-to-${opportunity.domain}`}
         list={`outreach-contacts-${opportunity.domain}`}
         onChange={(event) => setTo(event.target.value)}
         placeholder={contacts.status === "loading" ? "Looking for a contact on their site…" : "editor@example.com"}
@@ -251,6 +258,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
         type="email"
         value={to}
       />
+      {checks.errorFor(`outreach-to-${opportunity.domain}`)}
       <datalist id={`outreach-contacts-${opportunity.domain}`}>
         {contacts.rows.map((email) => (
           <option key={email} value={email} />
@@ -285,19 +293,21 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       )}
       <label htmlFor={`outreach-subject-${opportunity.domain}`}>Subject</label>
       <input
-        id={`outreach-subject-${opportunity.domain}`}
+        {...checks.fieldProps(`outreach-subject-${opportunity.domain}`, "Subject")}
         onChange={(event) => setSubject(event.target.value)}
         required
         value={subject}
       />
+      {checks.errorFor(`outreach-subject-${opportunity.domain}`)}
       <label htmlFor={`outreach-body-${opportunity.domain}`}>Message</label>
       <textarea
-        id={`outreach-body-${opportunity.domain}`}
+        {...checks.fieldProps(`outreach-body-${opportunity.domain}`, "Message")}
         onChange={(event) => setBody(event.target.value)}
         required
         rows={9}
         value={body}
       />
+      {checks.errorFor(`outreach-body-${opportunity.domain}`)}
       <fieldset className="outreach-follow-ups">
         <legend>Follow-ups, sent only if they don’t reply</legend>
         {connected && !mailbox.mailbox.canRead && (

@@ -9,6 +9,7 @@ import { endSplitTest, loadCmsFixes, saveGoal, startSplitTest } from "../../lib/
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { proofQuery } from "./report-view-queries.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const GOAL_LABELS = {
   clicks: "Google clicks a month",
@@ -121,6 +122,7 @@ const dayLabel = (iso) => {
 const exampleDay = () => dayLabel(new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10));
 
 function GoalForm({ reportId, onSaved }) {
+  const checks = useFieldErrors();
   const [metric, setMetric] = useState("clicks");
   const [target, setTarget] = useState("");
   const [by, setBy] = useState("");
@@ -132,14 +134,15 @@ function GoalForm({ reportId, onSaved }) {
   });
   return (
     <form
+      {...checks.formProps}
       className="cms-connect-option proof-goal-form"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         const day = parseDay(by);
         setBadDate(day === null);
         if (day === null) return;
         save.mutate(day);
-      }}
+      })}
     >
       <label htmlFor="goal-metric">Goal</label>
       <select id="goal-metric" onChange={(event) => setMetric(event.target.value)} value={metric}>
@@ -151,7 +154,7 @@ function GoalForm({ reportId, onSaved }) {
       </select>
       <label htmlFor="goal-target">Target</label>
       <input
-        id="goal-target"
+        {...checks.fieldProps("goal-target", "Target")}
         inputMode="numeric"
         min="0"
         onChange={(event) => setTarget(event.target.value)}
@@ -159,6 +162,7 @@ function GoalForm({ reportId, onSaved }) {
         type="number"
         value={target}
       />
+      {checks.errorFor("goal-target")}
       <label htmlFor="goal-by">By (optional)</label>
       <input
         aria-describedby={badDate ? "goal-by-error" : undefined}
