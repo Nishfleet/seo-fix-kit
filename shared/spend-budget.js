@@ -54,7 +54,8 @@ export function spendMonth(now = Date.now()) {
 
 /** @param {unknown} budgetUsd @param {unknown} spentUsd */
 export function createAllowance(budgetUsd, spentUsd) {
-  let left = Math.max(0, Number(budgetUsd) - Math.max(0, Number(spentUsd) || 0));
+  const budget = Number(budgetUsd);
+  let left = Math.max(0, (Number.isNaN(budget) ? 0 : budget) - Math.max(0, Number(spentUsd) || 0));
   let used = 0;
   let calls = 0;
   /** @type {Map<string, { calls: number, used: number }>} */

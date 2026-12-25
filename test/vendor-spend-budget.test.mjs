@@ -106,3 +106,12 @@ test("allowances in different workers reserve spend in the database, so together
   const global = rows.filter((row) => row.owner_email === "*").reduce((sum, row) => sum + row.usd, 0);
   assert.equal(Number(global.toFixed(6)), 0.9, "the daily total counts each call once");
 });
+
+test("an allowance with a missing or non-numeric budget allows nothing, and Infinity still means no limit", () => {
+  for (const budget of [undefined, "abc", NaN]) {
+    const allowance = createAllowance(budget, 0);
+    assert.equal(allowance.take(0.01), false, String(budget));
+    assert.equal(allowance.take(0), true, String(budget));
+  }
+  assert.equal(createAllowance(Infinity, 0).take(1000), true);
+});
