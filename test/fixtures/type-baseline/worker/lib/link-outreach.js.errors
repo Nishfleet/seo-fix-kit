@@ -20,8 +20,6 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'fetcher' implicitly has an 'any' type.
 TS7006: Parameter 'key' implicitly has an 'any' type.
-TS7006: Parameter 'key' implicitly has an 'any' type.
-TS7006: Parameter 'limit' implicitly has an 'any' type.
 TS7006: Parameter 'load' implicitly has an 'any' type.
 TS7006: Parameter 'maxAgeMs' implicitly has an 'any' type.
 TS7006: Parameter 'message' implicitly has an 'any' type.

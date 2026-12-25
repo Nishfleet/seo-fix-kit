@@ -2,9 +2,7 @@ TS18047: 'report' is possibly 'null'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'now' does not exist on type '{}'.
-TS2339: Property 'ok' does not exist on type '{ url: string | undefined; kind: "job" | "livestream"; expired: boolean; }'.
 TS2339: Property 'pages' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
-TS2345: Argument of type '(item: { url: string | undefined; kind: "job" | "livestream"; expired: boolean; }) => Promise<{ url: string | undefined; ok: boolean; 
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
