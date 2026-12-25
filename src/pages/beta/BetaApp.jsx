@@ -62,6 +62,7 @@ import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
+import { isFieldError } from "../../lib/use-field-errors.jsx";
 import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
@@ -292,6 +293,7 @@ export function BetaApp() {
   const [developerStatus, setDeveloperStatus] = useState("idle");
   const [developerMessage, setDeveloperMessage] = useState("");
   const [apiTokenSecret, setApiTokenSecret] = useState("");
+  const apiTokenSecretId = useRef("");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookSites, setWebhookSites] = useState([]);
   const [webhookSecret, setWebhookSecret] = useState("");
@@ -494,9 +496,16 @@ export function BetaApp() {
       navigate(sitePath(host), { state: { focusHeading: true } });
       toast(`${host} added`);
     } catch (error) {
+      const message = error.message || "Couldn’t add this site. Check the domain and try again.";
+      if (isFieldError(error)) {
+        setSiteStatus("idle");
+        setSiteMessage("");
+        return message;
+      }
       setSiteStatus("error");
-      setSiteMessage(error.message || "Couldn’t add this site. Check the domain and try again.");
+      setSiteMessage(message);
     }
+    return "";
   }
 
   async function verifySite(claimId) {
@@ -596,6 +605,7 @@ export function BetaApp() {
     try {
       const payload = await postDeveloperToken(expiresInDays, readOnly, cmsWrite, name);
       setApiTokenSecret(payload.tokenSecret || "");
+      apiTokenSecretId.current = payload.token?.id || "";
       setDeveloperStatus("success");
       setDeveloperMessage(payload.message || "API key created.");
       await refreshDeveloper();
@@ -626,6 +636,7 @@ export function BetaApp() {
     setDeveloperMessage("Revoking API key…");
     try {
       await deleteDeveloperToken(tokenId);
+      if (tokenId === apiTokenSecretId.current) setApiTokenSecret("");
       if (newLookOn()) {
         setDeveloperStatus("idle");
         setDeveloperMessage("");
@@ -657,9 +668,16 @@ export function BetaApp() {
       );
       await refreshDeveloper();
     } catch (error) {
+      const message = error.message || "The endpoint wasn’t added. Check the URL and try again.";
+      if (isFieldError(error)) {
+        setDeveloperStatus("idle");
+        setDeveloperMessage("");
+        return message;
+      }
       setDeveloperStatus("error");
-      setDeveloperMessage(error.message || "The endpoint wasn’t added. Check the URL and try again.");
+      setDeveloperMessage(message);
     }
+    return "";
   }
 
   async function updateWebhook(webhookId, changes) {

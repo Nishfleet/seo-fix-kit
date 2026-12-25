@@ -6,6 +6,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { queryKeys } from "../../lib/queries.js";
 import { aiFixAction } from "../../lib/requests.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { aiFixesQuery } from "./report-view-queries.js";
 import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
@@ -112,6 +113,7 @@ function Draft({ draft, onReview, busy }) {
 function SchemaFromUrl({ pages, busy, onStart }) {
   const [pageUrl, setPageUrl] = useState(pages[0] || "");
   const [sourceUrl, setSourceUrl] = useState("");
+  const checks = useFieldErrors();
   return (
     <details className="ai-schema-from-url">
       <summary>Start structured data from another page</summary>
@@ -121,10 +123,11 @@ function SchemaFromUrl({ pages, busy, onStart }) {
         your monthly AI allowance.
       </p>
       <form
-        onSubmit={(event) => {
+        {...checks.formProps}
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           onStart({ pageUrl, sourceUrl });
-        }}
+        })}
       >
         <label>
           Your page
@@ -139,13 +142,16 @@ function SchemaFromUrl({ pages, busy, onStart }) {
         <label>
           Page to start from
           <input
+            {...checks.fieldProps("schema-source-url", "Page to start from")}
             onChange={(event) => setSourceUrl(event.target.value)}
             placeholder="https://example.com/product/best-seller"
+            required
             type="url"
             value={sourceUrl}
           />
         </label>
-        <button className="app-button-secondary" disabled={busy || !pageUrl || !sourceUrl} type="submit">
+        {checks.errorFor("schema-source-url")}
+        <button className="app-button-secondary" disabled={busy || !pageUrl} type="submit">
           {busy ? "Adapting…" : "Adapt it for my page"}
         </button>
       </form>

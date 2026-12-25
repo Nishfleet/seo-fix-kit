@@ -3,6 +3,7 @@ import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { Badge, LoadError } from "../../components/AppStates.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const KEY = ["openai-ads"];
 
@@ -11,6 +12,7 @@ export function OpenaiAdsCard() {
   const status = useQuery({ queryKey: KEY, queryFn: () => apiFetch("/api/openai-ads", { requireOkFlag: false }) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEY });
   const [apiKey, setApiKey] = useState("");
+  const checks = useFieldErrors();
   const save = useMutation({
     mutationFn: (/** @type {string} */ value) =>
       apiFetch("/api/openai-ads", { method: "PUT", body: { apiKey: value } }),
@@ -70,24 +72,27 @@ export function OpenaiAdsCard() {
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
       {needsKey && (
         <form
-          onSubmit={(event) => {
+          {...checks.formProps}
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             save.mutate(apiKey.trim());
-          }}
+          })}
         >
           <label htmlFor="openai-ads-key">OpenAI Ads API key</label>
           <input
+            {...checks.fieldProps("openai-ads-key", "API key")}
             autoComplete="off"
-            id="openai-ads-key"
             onChange={(event) => setApiKey(event.target.value)}
             placeholder="In Ads Manager: Settings, API keys"
             spellCheck={false}
+            required
             type="password"
             value={apiKey}
           />
+          {checks.errorFor("openai-ads-key")}
           <StatusMessage tone="error">{save.error?.message}</StatusMessage>
           <div className="google-data-actions">
-            <button className="app-button" disabled={save.isPending || !apiKey.trim()} type="submit">
+            <button className="app-button" disabled={save.isPending} type="submit">
               {save.isPending ? "Checking with OpenAI…" : "Save key"}
             </button>
           </div>

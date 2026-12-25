@@ -9,6 +9,7 @@ import { LEAD_CATEGORIES, leadRows } from "../../../../shared/agency-leads.js";
 import { LoadingState, NoMatches } from "../../../components/look/Look.jsx";
 import { enc, get, send, KEYS, PAGE_SIZE, plural, firstOnPage } from "./helpers.js";
 import { ListSearch, ListPager } from "./ListControls.jsx";
+import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
 
 function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
@@ -135,6 +136,7 @@ export function ProspectsTab() {
         : false
   });
   const [list, setList] = useState("");
+  const checks = useFieldErrors();
   const start = useMutation({
     mutationFn: () => send("POST", "/api/agency/prospects", { list }),
     onSuccess: (data) => {
@@ -161,20 +163,23 @@ export function ProspectsTab() {
           site needs help. Up to 100 at a time.
         </p>
         <form
+          {...checks.formProps}
           className="aiv-form agency-wide"
-          onSubmit={(event) => {
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             start.mutate();
-          }}
+          })}
         >
           <label htmlFor="prospect-list">Websites, one per line</label>
           <textarea
-            id="prospect-list"
+            {...checks.fieldProps("prospect-list", "Websites")}
             onChange={(event) => setList(event.target.value)}
             placeholder={"acme.com\nhttps://shop.example.org"}
+            required
             rows={5}
             value={list}
           />
+          {checks.errorFor("prospect-list")}
           <label htmlFor="prospect-file">Or upload a CSV</label>
           <input
             accept=".csv,.txt,text/csv,text/plain"
@@ -185,7 +190,7 @@ export function ProspectsTab() {
             }}
             type="file"
           />
-          <button className="app-button" disabled={start.isPending || !list.trim()} type="submit">
+          <button className="app-button" disabled={start.isPending} type="submit">
             {start.isPending ? "Starting…" : "Check these sites"}
           </button>
         </form>
@@ -259,6 +264,7 @@ export function ProspectsNew() {
   const [finding, setFinding] = useState(false);
   const [fileName, setFileName] = useState("");
   const [list, setList] = useState("");
+  const checks = useFieldErrors();
   const start = useMutation({
     mutationFn: () => send("POST", "/api/agency/prospects", { list }),
     onSuccess: (data) => {
@@ -411,20 +417,23 @@ export function ProspectsNew() {
         >
           <p className="agency-muted">Up to 100 sites at a time. Each homepage gets a one-page check.</p>
           <form
+            {...checks.formProps}
             className="aiv-form agency-wide agency-nl-form"
-            onSubmit={(event) => {
+            onSubmit={checks.guard((event) => {
               event.preventDefault();
               start.mutate();
-            }}
+            })}
           >
             <label htmlFor="prospect-list">Websites, one per line</label>
             <textarea
-              id="prospect-list"
+              {...checks.fieldProps("prospect-list", "Websites")}
               onChange={(event) => setList(event.target.value)}
               placeholder={"acme.com\nhttps://shop.example.org"}
+              required
               rows={6}
               value={list}
             />
+            {checks.errorFor("prospect-list")}
             <div className="agency-nl-file">
               <input
                 accept=".csv,.txt,text/csv,text/plain"
@@ -449,7 +458,7 @@ export function ProspectsNew() {
               <button className="app-button-secondary" onClick={() => setChecking(false)} type="button">
                 Cancel
               </button>
-              <button className="app-button" disabled={start.isPending || !list.trim()} type="submit">
+              <button className="app-button" disabled={start.isPending} type="submit">
                 {start.isPending ? "Starting…" : "Check these sites"}
               </button>
             </div>

@@ -1,5 +1,5 @@
 import { isPrivateHostname } from "./url-safety.js";
-import { PRIVATE_URL_MESSAGE } from "./public-check/url.js";
+import { INVALID_URL_MESSAGE, PRIVATE_URL_MESSAGE } from "./public-check/url.js";
 
 export const VERSION = "0.9.0";
 
@@ -54,4 +54,19 @@ export function publicAuditUrlStatus(value) {
   }
 
   return { ok: true };
+}
+
+/** @description What is wrong with an address typed for an audit, in the words the audit API answers with, or "" when it can be audited. The audit form checks it before starting a run and POST /api/audit refuses with it.
+ * @param {unknown} input
+ * @returns {string}
+ */
+export function auditAddressError(input) {
+  let url;
+  try {
+    url = normalizeUrl(input);
+  } catch {
+    return INVALID_URL_MESSAGE;
+  }
+  const status = publicAuditUrlStatus(url);
+  return status.ok ? "" : status.error || INVALID_URL_MESSAGE;
 }

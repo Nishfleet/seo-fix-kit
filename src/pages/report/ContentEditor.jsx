@@ -33,6 +33,7 @@ const ENGINE_NAMES = {
 function AiVisibilityCard({ reportId, keyword }) {
   const [pageUrl, setPageUrl] = useState("");
   const [state, setState] = useState({ status: "idle", data: null, error: "" });
+  const checks = useFieldErrors();
 
   async function check(event) {
     event.preventDefault();
@@ -52,16 +53,18 @@ function AiVisibilityCard({ reportId, keyword }) {
   return (
     <aside aria-label="AI visibility for this search term" className="content-editor-ai">
       <h4>AI answers for “{keyword}”</h4>
-      <form className="content-score-form" onSubmit={check}>
+      <form {...checks.formProps} className="content-score-form" onSubmit={checks.guard(check)}>
         <label>
           Page address (optional)
           <input
+            {...checks.fieldProps("content-ai-page", "Page address")}
             onChange={(event) => setPageUrl(event.target.value)}
             placeholder="https://"
             type="url"
             value={pageUrl}
           />
         </label>
+        {checks.errorFor("content-ai-page")}
         <button className="app-button-secondary" disabled={state.status === "loading"} type="submit">
           {state.status === "loading" ? "Checking…" : "Check AI answers"}
         </button>
