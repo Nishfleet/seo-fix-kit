@@ -30,6 +30,19 @@ async function bulkInParts(reportId, ids, change) {
   return total;
 }
 
+const RESTORABLE = new Set(["open", "in_progress", "ignored"]);
+
+/** @param {{ issueId: string, status: string }[]} before @param {string} status
+ * @returns {Map<string, string[]>} the problems to put back, by the status each had before */
+function statusesToRestore(before, status) {
+  const groups = new Map();
+  for (const item of before) {
+    if (item.status === status || !RESTORABLE.has(item.status)) continue;
+    groups.set(item.status, [...(groups.get(item.status) || []), item.issueId]);
+  }
+  return groups;
+}
+
 export default function BulkBar({ reportId, selected, issues, members, onDone, onClear }) {
   const [busy, setBusy] = useState("");
   const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers, staleTime: 60_000 });
@@ -39,11 +52,11 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
     ...new Set(issues.filter((issue) => selected.has(issue.issueId) && issue.pageUrl).map((issue) => issue.pageUrl))
   ].slice(0, 40);
 
-  async function run(key, work, message) {
+  async function run(key, work, message, undo = null) {
     setBusy(key);
     try {
       const payload = await work();
-      await onDone(typeof message === "function" ? message(payload) : message, "success");
+      await onDone(typeof message === "function" ? message(payload) : message, "success", undo);
     } catch (error) {
       await onDone(error.message || "That didn’t work. Try again.", "error");
     } finally {
@@ -57,6 +70,35 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
       () => bulkInParts(reportId, ids, { action, ...extra }),
       (payload) => resultMessage(action, payload)
     );
+
+  function changeStatus(status) {
+    const before = issues
+      .filter((issue) => selected.has(issue.issueId))
+      .map((issue) => ({ issueId: issue.issueId, status: issue.queueStatus || issue.status }));
+    const groups = statusesToRestore(before, status);
+    const undo = async () => {
+      try {
+        let restored = 0;
+        for (const [previous, groupIds] of groups) {
+          restored += (await bulkInParts(reportId, groupIds, { action: "status", status: previous })).changed;
+        }
+        await onDone(`Put back the status on ${plural(restored, "problem")}.`, "success");
+      } catch (error) {
+        await onDone(error.message || "The status didn’t go back. Try again.", "error");
+      }
+    };
+    run(
+      "status",
+      () => bulkInParts(reportId, ids, { action: "status", status }),
+      (payload) => resultMessage("status", payload),
+      groups.size ? undo : null
+    );
+  }
+
+  function ignoreAll() {
+    if (!window.confirm(`Ignore ${plural(ids.length, "problem")}? They drop out of future reports.`)) return;
+    bulk("ignore");
+  }
 
   return (
     <div aria-label={`${plural(ids.length, "problem")} selected`} className="bulk-bar" role="toolbar">
@@ -83,7 +125,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
       </label>
       <label className="bulk-bar-field">
         <span>Status</span>
-        <select disabled={Boolean(busy)} onChange={(event) => bulk("status", { status: event.target.value })} value="">
+        <select disabled={Boolean(busy)} onChange={(event) => changeStatus(event.target.value)} value="">
           <option disabled value="">
             Set status…
           </option>
@@ -152,7 +194,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
             {busy === "ai" ? "Writing…" : "Write AI fixes"}
           </button>
         )}
-        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={() => bulk("ignore")} type="button">
+        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={ignoreAll} type="button">
           Ignore
         </button>
         <button className="text-button" onClick={onClear} type="button">
