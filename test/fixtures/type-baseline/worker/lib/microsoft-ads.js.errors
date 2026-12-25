@@ -1,1 +1,0 @@
-TS2345: Argument of type '{ account: { id: string; name: string; currency: string; customerId?: string; }; campaigns: { id: string; name: string; bidding: strin

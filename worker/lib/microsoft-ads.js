@@ -527,7 +527,7 @@ export function parseMicrosoftReports({ accountId, campaigns = [], searchTerms =
         adGroup: row.AdGroupName,
         adGroupId: digits(row.AdGroupId)
       })),
-    conversionActions: null
+    conversionActions: undefined
   };
 }
 

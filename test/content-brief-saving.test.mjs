@@ -20,7 +20,13 @@ import {
 } from "../worker/lib/content-briefs.js";
 import { createContentBrief } from "../worker/routes/content-score.js";
 import { clientText } from "../shared/client-locale.js";
-import { getSharedBrief, getSharedBriefDrafts, saveSharedBriefDraft } from "../worker/routes/content-briefs.js";
+import {
+  getSharedBrief,
+  getSharedBriefDrafts,
+  saveSharedBriefDraft,
+  shareSiteBrief,
+  updateSiteBrief
+} from "../worker/routes/content-briefs.js";
 import { moveAccountEmail } from "../worker/lib/email-change.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { app } from "../worker/index.js";
@@ -694,4 +700,64 @@ test("MCP content_brief with save_draft and keep_previous keeps the draft it rep
     [310, 300],
     "keep_previous keeps the replaced draft even within 10 minutes of the same client's last save"
   );
+});
+
+test("sharing or customising a brief that is deleted mid-request answers 404, not a crash", async () => {
+  const db = createTestD1();
+  const session = randomBytes(32).toString("hex");
+  const day = 86_400_000;
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(session).digest("hex"),
+    owner_email: OWNER.toLowerCase(),
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + day).toISOString(),
+    last_seen_at: new Date().toISOString(),
+    access_mode: "self-serve"
+  });
+  db.seed("audit_reports", {
+    id: "shop-example-com-brief",
+    url: "https://shop.example.com/",
+    origin: "https://shop.example.com",
+    score: 80,
+    summary_json: "{}",
+    report_json: JSON.stringify({ url: "https://shop.example.com/" }),
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    owner_email: OWNER.toLowerCase(),
+    owner_session_hash: "s",
+    target_host: "shop.example.com",
+    expires_at: new Date(Date.now() + 30 * day).toISOString()
+  });
+  const reports = memoryR2();
+  const put = reports.put.bind(reports);
+  let armed = false;
+  reports.put = async (key, value) => {
+    await put(key, value);
+    if (!armed || !key.endsWith(".entry.json")) return;
+    armed = false;
+    for (const stored of [...reports.store.keys()])
+      if (!stored.startsWith("content-briefs/shares/")) reports.store.delete(stored);
+  };
+  const env = { REPORTS: reports, WAITLIST_DB: db };
+  const ownerRequest = (id, tail, method, body) =>
+    new Request(`https://seofixkit.com/api/reports/shop-example-com-brief/content-briefs/${id}${tail}`, {
+      method,
+      headers: { cookie: `sfk_beta_session=${session}`, "content-type": "application/json" },
+      body: JSON.stringify(body)
+    });
+
+  const shared = await madeBrief(env);
+  armed = true;
+  const share = await shareSiteBrief(ownerRequest(shared.id, "/share", "POST", { mode: "view" }), env);
+  assert.equal(share.status, 404, "the brief went away after the share was made");
+  assert.deepEqual(await share.json(), { error: "Brief not found." });
+
+  const customised = await madeBrief(env);
+  armed = true;
+  const patched = await updateSiteBrief(
+    ownerRequest(customised.id, "", "PATCH", { notes: "Lead with the heel drop." }),
+    env
+  );
+  assert.equal(patched.status, 404, "the brief went away after its overrides were saved");
+  assert.deepEqual(await patched.json(), { error: "Brief not found." });
 });

@@ -71,10 +71,14 @@
   background: #ffffff;
 }
 
+:root[data-look="new"] {
+  --app-sidebar-w: 240px;
+}
+
 :root[data-look="new"] .app-shell {
   color: var(--ink);
   font-size: 14px;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--app-sidebar-w) minmax(0, 1fr);
 }
 
 :root[data-look="new"] .app-shell :where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
@@ -976,6 +980,10 @@
 
 /* A destructive step, such as an armed confirm ("Ignore 3 problems"), keeps the secondary shape in the error colour
    so it never reads like the buttons around it. */
+:root[data-look="new"] .app-shell .menu-button-item.danger-text {
+  color: var(--bad);
+}
+
 :root[data-look="new"] .app-shell .app-button-secondary.danger-text {
   border-color: color-mix(in srgb, var(--bad) 45%, var(--line-1));
   color: var(--bad);
@@ -987,17 +995,22 @@
   }
 }
 
-/* The bulk bar: one row of controls one control high, and its text buttons as tall as the controls beside them. */
-:root[data-look="new"] .app-shell .bulk-bar .bulk-bar-clear {
+/* The bulk bar: one row of controls one control high. A text button in a row of bordered buttons (the bar's Clear, a
+   teammate form's Cancel) is as tall as the buttons beside it. */
+:root[data-look="new"] .app-shell :is(.bulk-bar .bulk-bar-clear, .team-member-edit-actions > .text-button) {
   min-height: var(--control-h);
   padding-inline: 8px;
 }
 
 @media (min-width: 721px) {
   :root[data-look="new"] .app-shell .bulk-bar {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  :root[data-look="new"] .app-shell .bulk-bar-row {
     align-items: center;
     gap: 8px;
-    padding: 8px 12px;
   }
 
   :root[data-look="new"] .app-shell .bulk-bar-actions {
@@ -1027,6 +1040,23 @@
   :root[data-look="new"] .app-shell .bulk-bar-field :is(select, input) {
     min-height: var(--control-h);
     min-width: 0;
+    width: auto;
+  }
+
+  :root[data-look="new"] .app-shell .bulk-bar .menu-button-trigger {
+    min-height: var(--control-h);
+    padding-inline: 8px;
+  }
+}
+
+/* Below 1200 the bar needs the room: Due names itself through the date field and the Set due beside it. */
+@media (min-width: 721px) and (max-width: 1199px) {
+  :root[data-look="new"] .app-shell .bulk-bar-due .bulk-bar-field span {
+    block-size: 1px;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
   }
 }
 
