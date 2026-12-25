@@ -1,4 +1,0 @@
-TS2339: Property 'entry' does not exist on type '{ status: 400; error: "Status must be planned, writing or done."; } | { status: 404; error: "Brief not found.";
-TS2339: Property 'error' does not exist on type '{ status: 400; error: "Status must be planned, writing or done."; } | { status: 404; error: "Brief not found.";
-TS2345: Argument of type 'BriefEntry | null' is not assignable to parameter of type 'BriefEntry'.
-TS2345: Argument of type '{ status: 400; error: "Status must be planned, writing or done."; } | { status: 404; error: "Brief not found."; } | { entry: BriefEntr

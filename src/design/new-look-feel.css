@@ -331,7 +331,8 @@
 }
 
 .toaster {
-  bottom: 24px;
+  --toaster-floor: 24px;
+  bottom: var(--toaster-floor);
   display: grid;
   gap: 8px;
   inset-inline-start: 24px;
@@ -420,7 +421,20 @@
 /* Wherever the phone tab bar shows, toasts sit above it (and the home indicator) rather than over its tabs. */
 @media (max-width: 860px) {
   .toaster {
-    bottom: calc(16px + var(--app-tabbar-h));
+    --toaster-floor: calc(16px + var(--app-tabbar-h));
+  }
+}
+
+/* Toasts stack above whatever floats at the bottom: the bulk bar publishes its height as --bulk-bar-h while it is
+   open, and floats --bulk-bar-bottom up from the bottom of the screen. */
+:root:has(.bulk-bar) .toaster {
+  bottom: max(var(--toaster-floor), calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + 8px));
+}
+
+/* Beside the sidebar, toasts start in the content column rather than over the navigation. */
+@media (min-width: 861px) {
+  :root:has(.app-sidebar) .toaster {
+    inset-inline-start: calc(var(--app-sidebar-w) + 24px);
   }
 }
 

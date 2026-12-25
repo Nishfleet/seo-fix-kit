@@ -3,10 +3,12 @@ import { parseKeywordLines } from "../../../shared/rank-tag-rules.js";
 import { apiErrorMessage } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useRankKeywords } from "./useRankKeywords.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 export default function TrackedKeywords({ reportId }) {
   const { list, save } = useRankKeywords(reportId);
   const [draft, setDraft] = useState("");
+  const checks = useFieldErrors();
   const [state, setState] = useState({ busy: false, error: "", saved: false });
 
   async function change(body) {
@@ -52,19 +54,19 @@ export default function TrackedKeywords({ reportId }) {
           ))}
         </ul>
       )}
-      <form className="tracked-keyword-form" onSubmit={add}>
+      <form {...checks.formProps} className="tracked-keyword-form" onSubmit={checks.guard(add)}>
         <label className="visually-hidden" htmlFor="tracked-keyword-input">
           Keywords to track
         </label>
         <textarea
-          id="tracked-keyword-input"
+          {...checks.fieldProps("tracked-keyword-input", "Keywords", "tracked-keyword-hint")}
           onChange={(event) => setDraft(event.target.value)}
-          aria-describedby="tracked-keyword-hint"
+          required
           placeholder={"One per line. Add groups after a comma:\nplumber leeds, local; emergency"}
           rows={3}
           value={draft}
         />
-        <button className="app-button-secondary" disabled={state.busy || !draft.trim()} type="submit">
+        <button className="app-button-secondary" disabled={state.busy} type="submit">
           {state.busy ? "Saving…" : "Track"}
         </button>
       </form>

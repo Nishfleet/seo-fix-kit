@@ -1,10 +1,6 @@
 /** @description Starting a private audit from the app: the audit input fields, body validation, quota and plan checks, then creating and queueing the job. */
-import {
-  clampPageLimit,
-  normalizeUrl,
-  parseAuditCompetitorUrls,
-  publicAuditUrlStatus
-} from "../../../shared/audit-engine.js";
+import { clampPageLimit, normalizeUrl, parseAuditCompetitorUrls } from "../../../shared/audit-engine.js";
+import { auditAddressError } from "../../../shared/audit-basics.js";
 import { parseBacklinkRows } from "../../../shared/backlink-audit.js";
 import { parseExtractionRules } from "../../../shared/custom-extraction.js";
 import { crawlSettingsActive, parseCrawlSettings } from "../../../shared/crawl-settings.js";
@@ -110,16 +106,9 @@ export async function runPrivateAudit(request, env, ctx) {
   if (parsed.error) return json(parsed.error, 400);
   const body = parsed.data;
 
-  let targetUrl;
-  try {
-    targetUrl = normalizeUrl(body.url || "");
-  } catch {
-    return json({ error: "Enter a valid public website URL." }, 400);
-  }
-  const publicUrlCheck = publicAuditUrlStatus(targetUrl);
-  if (!publicUrlCheck.ok) {
-    return json({ error: publicUrlCheck.error }, 400);
-  }
+  const addressError = auditAddressError(body.url || "");
+  if (addressError) return json({ error: addressError }, 400);
+  const targetUrl = normalizeUrl(body.url || "");
 
   const competitorInput = parseAuditCompetitorUrls(body, targetUrl);
   if (!competitorInput.ok) {

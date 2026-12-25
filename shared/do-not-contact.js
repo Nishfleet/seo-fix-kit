@@ -29,6 +29,10 @@ export const DO_NOT_CONTACT_REASONS = Object.freeze({
 export const DO_NOT_CONTACT_LIMIT = 5000;
 export const RECENT_CONTACT_DAYS = 30;
 
+/** @typedef {{ kind: "email" | "domain", entry: string }} DoNotContactEntry */
+/** @typedef {{ from?: string, subject?: string, snippet?: string }} MailMessage */
+
+/** @param {unknown} value @returns {DoNotContactEntry | null} */
 export function doNotContactEntry(value) {
   const text = String(value || "")
     .trim()
@@ -43,10 +47,12 @@ export function doNotContactEntry(value) {
   return { kind: "domain", entry: domain };
 }
 
+/** @param {unknown} input @returns {{ entries: DoNotContactEntry[], skipped: number }} */
 export function parseDoNotContact(input) {
   const tokens = (Array.isArray(input) ? input : String(input || "").split(/[\s,;|]+/))
     .map((token) => String(token || "").trim())
     .filter(Boolean);
+  /** @type {Map<string, DoNotContactEntry>} */
   const seen = new Map();
   let skipped = 0;
   for (const token of tokens) {
@@ -60,6 +66,7 @@ export function parseDoNotContact(input) {
   return { entries: [...seen.values()], skipped };
 }
 
+/** @param {{ to?: string | null, domain?: string | null }} [target] @returns {string[]} */
 export function doNotContactKeys({ to = "", domain = "" } = {}) {
   const address = String(to || "")
     .trim()
@@ -75,6 +82,7 @@ export function doNotContactKeys({ to = "", domain = "" } = {}) {
   return [...keys];
 }
 
+/** @template {{ entry?: string | null }} T @param {T[] | null | undefined} entries @param {{ to?: string | null, domain?: string | null }} [target] @returns {T | null} */
 export function doNotContactHit(entries, target) {
   const keys = new Set(doNotContactKeys(target));
   return (entries || []).find((row) => keys.has(String(row?.entry || "").toLowerCase())) || null;
@@ -83,18 +91,22 @@ export function doNotContactHit(entries, target) {
 const OPT_OUT =
   /\b(unsubscribe|opt(?:ed)?[\s-]?out|remove\s+(?:me|us|my\s+(?:email|address))|take\s+(?:me|us)\s+off|(?:stop|quit)\s+(?:e-?mailing|contacting|messaging|sending|spamming)|(?:do\s+not|don[’']?t|never)\s+(?:contact|e-?mail|write\s+to|message)\s+(?:me|us)|no\s+(?:more|further)\s+e-?mails|not\s+interested[,.!\s]+(?:please\s+)?(?:stop|remove|don))/i;
 
+/** @param {unknown} text */
 export function optOutText(text) {
   return OPT_OUT.test(String(text || "").replace(/\s+/g, " "));
 }
 
+/** @param {unknown} value */
 const addressOf = (value) => (String(value || "").match(/<([^>]+)>/)?.[1] || String(value || "")).trim().toLowerCase();
 
+/** @param {unknown} value */
 const bareSubject = (value) =>
   String(value || "")
     .replace(/^\s*(?:(?:re|aw|sv|fwd?):\s*)+/i, "")
     .trim()
     .toLowerCase();
 
+/** @param {MailMessage[] | null | undefined} messages @param {unknown} ownAddress @returns {string} the address that asked to stop, or "" */
 export function optOutReply(messages, ownAddress) {
   const own = addressOf(ownAddress);
   const ownSubjects = new Set(
@@ -112,6 +124,7 @@ export function optOutReply(messages, ownAddress) {
   return "";
 }
 
+/** @param {{ site?: string | null, sentAt?: string | null, to?: string | null } | null | undefined} row @param {number} [now] */
 export function recentContactNote(row, now = Date.now()) {
   if (!row?.site || !row?.sentAt) return "";
   const sent = Date.parse(row.sentAt);

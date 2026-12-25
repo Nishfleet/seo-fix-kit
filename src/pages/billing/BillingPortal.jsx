@@ -31,6 +31,7 @@ import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailCh
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
@@ -92,9 +93,13 @@ function SignInEmailCard({ email }) {
   const [newEmail, setNewEmail] = useState("");
   const [code, setCode] = useState("");
   const [codeFor, setCodeFor] = useState("");
+  const checks = useFieldErrors();
   const change = useMutation({
     mutationFn: requestEmailChange,
-    onSuccess: (data) => setCodeFor(data?.step === "code" ? String(data.newEmail || "") : "")
+    onSuccess: (data) => setCodeFor(data?.step === "code" ? String(data.newEmail || "") : ""),
+    onError: (error, request) => {
+      if (isFieldError(error)) checks.setError(request.code ? "email-change-code" : "new-sign-in-email", error.message);
+    }
   });
   const typed = newEmail.trim();
   const askingCode = Boolean(codeFor) && codeFor === typed.toLowerCase();
@@ -118,54 +123,53 @@ function SignInEmailCard({ email }) {
         </div>
       </div>
       <form
+        {...checks.formProps}
         className="developer-webhook-form settings-email-form"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           if (!typed) return;
           if (askingCode && code.trim()) change.mutate({ newEmail: typed, code: code.trim() });
           else change.mutate({ newEmail: typed });
-        }}
+        })}
       >
         <label htmlFor="new-sign-in-email">New email</label>
         <div className="audit-row">
           <input
+            {...checks.fieldProps("new-sign-in-email", "New email")}
             autoCapitalize="none"
             autoComplete="email"
-            id="new-sign-in-email"
             inputMode="email"
             onChange={(event) => {
               setNewEmail(event.target.value);
               setCode("");
             }}
+            required
             spellCheck={false}
             type="email"
             value={newEmail}
           />
           {!askingCode && (
-            <button
-              className="app-button-secondary"
-              disabled={!typed || change.isPending}
-              ref={continueButton}
-              type="submit"
-            >
+            <button className="app-button-secondary" disabled={change.isPending} ref={continueButton} type="submit">
               {change.isPending ? "Sending…" : "Continue"}
             </button>
           )}
         </div>
+        {checks.errorFor("new-sign-in-email")}
         {askingCode && (
           <>
             <label htmlFor="email-change-code">Code sent to {email}</label>
             <div className="audit-row">
               <input
+                {...checks.fieldProps("email-change-code", "Code")}
                 autoComplete="one-time-code"
-                id="email-change-code"
                 inputMode="numeric"
                 maxLength={7}
                 onChange={(event) => setCode(event.target.value)}
                 ref={codeField}
+                required
                 value={code}
               />
-              <button className="app-button-secondary" disabled={!code.trim() || change.isPending} type="submit">
+              <button className="app-button-secondary" disabled={change.isPending} type="submit">
                 {change.isPending ? "Checking…" : "Send confirmation link"}
               </button>
               <button
@@ -177,16 +181,20 @@ function SignInEmailCard({ email }) {
                 Send a new code
               </button>
             </div>
+            {checks.errorFor("email-change-code")}
           </>
         )}
       </form>
-      {change.isError && <StatusMessage tone="error">{change.error.message}</StatusMessage>}
+      {change.isError && !isFieldError(change.error) && (
+        <StatusMessage tone="error">{change.error.message}</StatusMessage>
+      )}
       {change.isSuccess && <StatusMessage tone="success">{change.data?.message}</StatusMessage>}
     </section>
   );
 }
 
 function DeleteAccountCard({ ownerEmail, onDeleted }) {
+  const checks = useFieldErrors();
   const [confirmEmail, setConfirmEmail] = useState("");
   const remove = useMutation({ mutationFn: deleteOwnAccount, onSuccess: onDeleted });
   const typed = confirmEmail.trim().toLowerCase();
@@ -210,18 +218,19 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
         </div>
       </div>
       <form
+        {...checks.formProps}
         className="developer-webhook-form"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           if (matches) remove.mutate(confirmEmail.trim());
-        }}
+        })}
       >
         <label htmlFor="delete-account-email">Type your email to confirm</label>
         <div className="audit-row">
           <input
+            {...checks.fieldProps("delete-account-email", "Email")}
             autoCapitalize="none"
             autoComplete="off"
-            id="delete-account-email"
             inputMode="email"
             onChange={(event) => setConfirmEmail(event.target.value)}
             spellCheck={false}
@@ -232,6 +241,7 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
             {remove.isPending ? "Deleting…" : "Delete account"}
           </button>
         </div>
+        {checks.errorFor("delete-account-email")}
       </form>
       {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}
     </section>
@@ -253,6 +263,7 @@ function DownloadDataRow() {
 }
 
 function DeleteAccountRow({ ownerEmail, onDeleted }) {
+  const checks = useFieldErrors();
   const dialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
   const [confirmEmail, setConfirmEmail] = useState("");
   const remove = useMutation({ mutationFn: deleteOwnAccount, onSuccess: onDeleted });
@@ -278,10 +289,11 @@ function DeleteAccountRow({ ownerEmail, onDeleted }) {
       </div>
       <dialog aria-labelledby="delete-account-dialog-title" className="settings-dialog" onClose={close} ref={dialogRef}>
         <form
-          onSubmit={(event) => {
+          {...checks.formProps}
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             if (matches) remove.mutate(confirmEmail.trim());
-          }}
+          })}
         >
           <h2 id="delete-account-dialog-title">Delete your account?</h2>
           <p>
@@ -295,15 +307,16 @@ function DeleteAccountRow({ ownerEmail, onDeleted }) {
           </p>
           <label htmlFor="delete-account-email">Type your email to confirm</label>
           <input
+            {...checks.fieldProps("delete-account-email", "Email")}
             autoCapitalize="none"
             autoComplete="off"
-            id="delete-account-email"
             inputMode="email"
             onChange={(event) => setConfirmEmail(event.target.value)}
             spellCheck={false}
             type="email"
             value={confirmEmail}
           />
+          {checks.errorFor("delete-account-email")}
           {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}
           <div className="settings-dialog-actions">
             <button className="app-button-secondary" onClick={close} type="button">

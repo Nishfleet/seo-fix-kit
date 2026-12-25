@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "../../components/AppStates.jsx";
 import { addDoNotContact, fetchDoNotContact, removeDoNotContact } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const REASON_TONES = { opted_out: "bad", refused: "warn", manual: "neutral", imported: "neutral" };
 const SHOWN = 50;
@@ -18,6 +19,7 @@ const addedText = ({ added, alreadyListed, skipped }) =>
 export function DoNotContactList({ site, refreshKey = 0, onChange }) {
   const [list, setList] = useState({ status: "loading", entries: [], limit: 0 });
   const [text, setText] = useState("");
+  const checks = useFieldErrors();
   const [filter, setFilter] = useState("");
   const [state, setState] = useState({ busy: false, message: "", tone: "" });
 
@@ -92,18 +94,20 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
         Nobody here is emailed again, from any of your sites or clients. Replies that ask to be removed are added on
         their own. A domain blocks every address at it.
       </p>
-      <form className="dnc-add" onSubmit={add}>
+      <form {...checks.formProps} className="dnc-add" onSubmit={checks.guard(add)}>
         <label htmlFor="dnc-entries">Add emails or domains</label>
         <textarea
-          id="dnc-entries"
+          {...checks.fieldProps("dnc-entries", "Emails or domains")}
           onChange={(event) => setText(event.target.value)}
           placeholder={"editor@blog.com\nnews-site.com"}
+          required
           rows={3}
           spellCheck={false}
           value={text}
         />
+        {checks.errorFor("dnc-entries")}
         <div className="link-engine-actions">
-          <button className="app-button" disabled={state.busy || !text.trim()} type="submit">
+          <button className="app-button" disabled={state.busy} type="submit">
             {state.busy ? "Saving…" : "Add to list"}
           </button>
           <input

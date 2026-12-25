@@ -6,7 +6,8 @@ import { createTeamMember, loadTeam, revokeTeamMember } from "../../lib/requests
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { toast } from "../../lib/toast.js";
 import { useNewLook } from "../../lib/new-look.js";
-import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 
@@ -28,6 +29,9 @@ function AddTeammate({ onDone }) {
       setDraft({ email: "", name: "", role: "editor" });
       setOpen(false);
       onDone();
+    },
+    onError: (error) => {
+      if (isFieldError(error)) checks.setError("settings-team-email", error.message);
     }
   });
   const openForm = () => {
@@ -85,14 +89,14 @@ function AddTeammate({ onDone }) {
         They see every site. To limit them to some sites, edit them from a report’s Team tab.
       </p>
       <div className="settings-form-actions">
-        <button className="app-button" disabled={add.isPending} type="submit">
+        <BusyButton busy={add.isPending} className="app-button" type="submit">
           {newLook ? (add.isPending ? "Sending…" : "Send invite") : add.isPending ? "Adding…" : "Add teammate"}
-        </button>
+        </BusyButton>
         <button className="text-button" onClick={() => setOpen(false)} type="button">
           Cancel
         </button>
       </div>
-      {add.isError && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
+      {add.isError && !isFieldError(add.error) && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
     </form>
   );
 }

@@ -117,6 +117,7 @@ function Settings({ serp, busy, onSave }) {
   const [bands, setBands] = useState(alerts.bands.join(", "));
   const [notifyGains, setNotifyGains] = useState(alerts.notifyGains);
   const [notifyPageChanges, setNotifyPageChanges] = useState(alerts.notifyPageChanges);
+  const alertChecks = useFieldErrors();
   return (
     <>
       <div className="cms-connect">
@@ -155,8 +156,9 @@ function Settings({ serp, busy, onSave }) {
           </button>
         </form>
         <form
+          {...alertChecks.formProps}
           className="invite-form"
-          onSubmit={(event) => {
+          onSubmit={alertChecks.guard((event) => {
             event.preventDefault();
             onSave({
               dropBy: Number(dropBy),
@@ -167,12 +169,20 @@ function Settings({ serp, busy, onSave }) {
                 .filter(Boolean)
                 .map(Number)
             });
-          }}
+          })}
         >
           <label>
             Alert when a keyword falls or rises this many places
-            <input type="number" min="1" max="50" value={dropBy} onChange={(event) => setDropBy(event.target.value)} />
+            <input
+              {...alertChecks.fieldProps("serp-alert-places", "Places")}
+              type="number"
+              min="1"
+              max="50"
+              value={dropBy}
+              onChange={(event) => setDropBy(event.target.value)}
+            />
           </label>
+          {alertChecks.errorFor("serp-alert-places")}
           <label>
             Alert when a keyword enters or leaves the top
             <input

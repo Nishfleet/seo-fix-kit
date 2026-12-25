@@ -1,18 +1,17 @@
-TS18048: 'followUps.plan' is possibly 'undefined'.
-TS18048: 'followUps.plan' is possibly 'undefined'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'optedOut' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'optedOut' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'optedOut' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'optedOut' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'optedOut' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'optedOut' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'optedOut' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'optedOut' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'optedOut' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
 TS2339: Property 'replied' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'replied' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'replied' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'replied' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
-TS2339: Property 'replied' does not exist on type 'string | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'replied' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'replied' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'replied' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'replied' does not exist on type '"" | { optedOut: string; replied?: undefined; } | { optedOut?: undefined; replied: string; }'.
+TS2339: Property 'snippet' does not exist on type 'ThreadMessage'.
 TS7006: Parameter 'address' implicitly has an 'any' type.
 TS7006: Parameter 'address' implicitly has an 'any' type.
 TS7006: Parameter 'address' implicitly has an 'any' type.

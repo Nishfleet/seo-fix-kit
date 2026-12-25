@@ -7,6 +7,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { toast } from "../../lib/toast.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { addComment, deleteComment, loadComments } from "../../lib/requests.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const NONE = [];
 const MENTION_DRAFT = /(^|[\s(])@([^\s@]*)$/u;
@@ -42,6 +43,7 @@ export default function IssueComments({ reportId, issueId }) {
     field
   );
   const listId = useId();
+  const checks = useFieldErrors();
   const choices = mention
     ? people.filter((person) => `${person.email} ${person.name}`.toLowerCase().includes(mention.text)).slice(0, 6)
     : NONE;
@@ -167,9 +169,10 @@ export default function IssueComments({ reportId, issueId }) {
         </ol>
       )}
       {thread.data?.canComment !== false && (
-        <form className="issue-comment-form" onSubmit={onSubmit}>
+        <form {...checks.formProps} className="issue-comment-form" onSubmit={checks.guard(onSubmit)}>
           <div className="issue-comment-field">
             <textarea
+              {...checks.fieldProps(`${listId}-draft`, "Comment")}
               aria-activedescendant={choices.length ? `${listId}-${active}` : undefined}
               aria-autocomplete="list"
               aria-controls={choices.length ? listId : undefined}
@@ -181,6 +184,7 @@ export default function IssueComments({ reportId, issueId }) {
               onKeyDown={onKeyDown}
               placeholder="Add a comment. Type @ to mention a teammate."
               ref={field}
+              required
               role="combobox"
               rows={2}
               value={draft}
@@ -206,6 +210,7 @@ export default function IssueComments({ reportId, issueId }) {
               </ul>
             )}
           </div>
+          {checks.errorFor(`${listId}-draft`)}
           <div className="issue-comment-actions">
             <label className="issue-comment-toggle">
               <input
@@ -215,7 +220,7 @@ export default function IssueComments({ reportId, issueId }) {
               />
               Client can see this
             </label>
-            <button className="app-button-secondary" disabled={busy || !draft.trim()} type="submit">
+            <button className="app-button-secondary" disabled={busy} type="submit">
               {busy ? "Posting…" : "Comment"}
             </button>
           </div>

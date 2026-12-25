@@ -64,7 +64,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .audit-row button:hover:not(:disabled) {
+  :root[data-look="new"] .audit-row button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--accent-hover);
   }
 }

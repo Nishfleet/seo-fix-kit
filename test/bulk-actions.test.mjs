@@ -288,3 +288,20 @@ test("a bulk Ignore can be undone, and the undo leaves problems ignored earlier 
     ["https://client.example/p1"]
   );
 });
+
+test("a bulk Ignore sets the board status to ignored, the same as Status Ignored, so the rows leave the Active view", async () => {
+  const { db, call } = world();
+  const owner = session(db, OWNER);
+  const viaIgnore = await call(owner, "POST", BULK, { issueIds: ["problem-2", "problem-3"], action: "ignore" });
+  assert.equal(viaIgnore.status, 200, viaIgnore.text);
+  const viaStatus = await call(owner, "POST", BULK, { issueIds: ["problem-4"], action: "status", status: "ignored" });
+  assert.equal(viaStatus.status, 200, viaStatus.text);
+  const issues = new Map(viaStatus.json.issues.map((issue) => [issue.issueId, issue.status]));
+  const queue = new Map(viaStatus.json.queue.map((item) => [item.issueId, item.status]));
+  for (const id of ["problem-2", "problem-3", "problem-4"]) {
+    assert.equal(issues.get(id), "ignored", `${id} is ignored on the board`);
+    assert.equal(queue.get(id), "ignored", `${id} is ignored in the repair queue`);
+  }
+  assert.equal(issues.get("problem-1"), "open");
+  assert.equal(queue.get("problem-1"), "open");
+});

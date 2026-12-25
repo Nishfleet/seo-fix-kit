@@ -92,10 +92,11 @@ export function SignInSent({
           pattern="[0-9]{6}"
           placeholder="123456"
           required
+          title="Enter the 6 digits from the email."
           value={code}
         />
         {checks.errorFor("signin-code")}
-        <button className="signin-submit" disabled={codeState.status === "working" || code.length !== 6} type="submit">
+        <button className="signin-submit" disabled={codeState.status === "working"} type="submit">
           {codeState.status === "working" ? "Signing in…" : "Sign in with code"}
         </button>
         {codeState.status === "error" && (

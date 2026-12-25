@@ -267,12 +267,12 @@ export function glossaryIndexHtml(origin, { newLook = false } = {}) {
 export function glossaryTermHtml(origin, slug, { newLook = false } = {}) {
   const entry = GLOSSARY_BY_SLUG.get(slug);
   if (!entry) return null;
-  const related = (entry.related || []).map((key) => GLOSSARY_BY_SLUG.get(key)).filter(Boolean);
+  const related = (entry.related || []).map((key) => GLOSSARY_BY_SLUG.get(key)).filter((other) => other !== undefined);
   const checks = [
     entry.tool && [entry.tool, "Check it with our free tool"],
     entry.blog && [entry.blog, "Read the full guide"],
     entry.integration && [`/integrations/${entry.integration}`, "Connect it to SEO Fix Kit"]
-  ].filter(Boolean);
+  ].filter((check) => Array.isArray(check));
   const trail = [
     ["/glossary", "Glossary"],
     [`/glossary/${entry.slug}`, entry.term]
@@ -289,7 +289,7 @@ export function glossaryTermHtml(origin, slug, { newLook = false } = {}) {
     description: `${entry.definition} ${entry.why}`,
     eyebrow: "SEO glossary",
     heading: entry.term,
-    lead: entry.lead,
+    lead: entry.lead || entry.definition,
     breadcrumbs: crumbs(origin, trail),
     ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     body: `

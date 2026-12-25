@@ -114,3 +114,30 @@ test("the Invite form names a missing or malformed email inline instead of a bro
   await expect(email, "the error clears once the email will do").not.toHaveAttribute("aria-invalid", "true");
   await expect(card.getByText("Enter a full email address", { exact: false })).toHaveCount(0);
 });
+
+test("closing the Invite form with Esc drops what was typed, and its Cancel is one control high", async ({
+  page,
+  request
+}, testInfo) => {
+  await openPaidBoard(page, request, testInfo, "invite-esc-clears");
+  const card = page.locator("#report-panel-repair .team-member-card");
+  const invite = card.getByRole("button", { name: "Invite", exact: true });
+  await invite.click();
+  const cancel = card.getByRole("button", { name: "Cancel" });
+  const send = card.getByRole("button", { name: "Send invite" });
+  const controlHeight = await card.evaluate((element) =>
+    parseFloat(getComputedStyle(element).getPropertyValue("--control-h"))
+  );
+  expect(Math.round((await cancel.boundingBox())?.height || 0), "Cancel is one control high").toBe(controlHeight);
+  expect(Math.round((await send.boundingBox())?.height || 0), "as tall as Send invite").toBe(controlHeight);
+
+  const email = card.getByLabel("Email");
+  await email.fill("half-typed@exa");
+  await card.getByLabel("Name").fill("Half typed");
+  await page.keyboard.press("Escape");
+  await expect(email).toHaveCount(0);
+  await expect(invite).toBeFocused();
+  await invite.click();
+  await expect(card.getByLabel("Email"), "the draft went with the form").toHaveValue("");
+  await expect(card.getByLabel("Name")).toHaveValue("");
+});

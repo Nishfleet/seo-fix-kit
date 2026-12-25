@@ -19,6 +19,7 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { useFocusResult } from "../../lib/use-focus-result.js";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { colorContrast } from "../../../shared/email-layout.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
@@ -78,6 +79,10 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
   );
   const [createdShareId, setCreatedShareId] = useState("");
   const newShareCopy = useFocusResult(createdShareId, createLinkRef);
+  const shareRemoval = useRemovalFocus(
+    shares.map((share) => share.id),
+    createLinkRef
+  );
   const focusedRequest = useRef(0);
   useEffect(() => {
     const button = createLinkRef.current;
@@ -385,7 +390,11 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
               confirmLabel="Revoke link"
               disabled={status === "loading"}
               label="Revoke"
-              onConfirm={() => onShareRevoke(share.id)}
+              onConfirm={() => {
+                shareRemoval.removing(share.id);
+                onShareRevoke(share.id);
+              }}
+              ref={shareRemoval.actionRef(share.id)}
             />
           </div>
         </article>
