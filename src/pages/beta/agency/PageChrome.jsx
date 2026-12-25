@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { Icon } from "../../../components/Icon.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
 import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
-import { enc, plural } from "./helpers.js";
+import { enc, failedEmailKinds, plural } from "./helpers.js";
 import { IntakeLink } from "./Intake.jsx";
 
 export const LockedCard = () => (
@@ -61,10 +61,23 @@ export function PageMenu({ data, archivedCount, onArchived, onSettings }) {
   );
 }
 
-export function Attention({ awaiting, newIntake, onOpen, onAdd }) {
-  if (!awaiting.length && !newIntake.length) return null;
+export function Attention({ awaiting, newIntake, emailFailures = null, onOpen, onAdd }) {
+  const failed = Number(emailFailures?.count) || 0;
+  if (!awaiting.length && !newIntake.length && !failed) return null;
   return (
     <div className="agency-attention">
+      {failed > 0 && (
+        <p>
+          <span aria-hidden="true" className="agency-dot agency-dot-failed" />
+          <span>
+            <strong>{plural(failed, "client email")} didn’t send</strong> in the last 7 days (
+            {failedEmailKinds(emailFailures)}).{" "}
+            {failed === 1
+              ? "Check the client’s address, then send it again."
+              : "Check those clients’ addresses, then send them again."}
+          </span>
+        </p>
+      )}
       {awaiting.length > 0 && (
         <p>
           <span aria-hidden="true" className="agency-dot" />

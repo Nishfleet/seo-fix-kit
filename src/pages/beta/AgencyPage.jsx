@@ -109,6 +109,7 @@ export default function AgencyPage() {
         <>
           <Attention
             awaiting={active.filter((client) => client.awaitingApproval)}
+            emailFailures={data.clientEmailFailures}
             newIntake={data.newIntake}
             onAdd={() => setAdding(true)}
             onOpen={setOpenHost}

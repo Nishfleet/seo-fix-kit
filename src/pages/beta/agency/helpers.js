@@ -61,3 +61,15 @@ export function focusClientRow(host) {
     /** @type {HTMLElement | null} */ (document.querySelector(`[data-row-host="${CSS.escape(host)}"]`))?.focus()
   );
 }
+
+/** @description Which client emails failed, for example "2 reports and 1 sign-in link". */
+export function failedEmailKinds(failures) {
+  const parts = [
+    [failures?.reports, "report"],
+    [failures?.signIns, "sign-in link"],
+    [failures?.invites, "invite"]
+  ]
+    .filter(([count]) => Number(count) > 0)
+    .map(([count, noun]) => plural(Number(count), noun));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] || "";
+}
