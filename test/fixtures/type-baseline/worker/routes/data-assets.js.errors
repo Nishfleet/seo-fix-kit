@@ -1,5 +1,4 @@
-TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
-TS2345: Argument of type '{ site: any; pages: any; keywordRows: any; cities: any; competitorPages: any[]; now: number; }' is not assignable to parameter of type
+TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
