@@ -122,6 +122,7 @@ export interface PageView {
   headTags?: HeadTags;
   metaRefresh?: string;
   viewport?: string;
+  favicon?: string;
   framework?: FrameworkFacts | null;
   schemaJson?: string[];
 }
@@ -255,6 +256,15 @@ export interface RenderedPageFacts extends PageView {
   assetHeaders?: AssetHeader[];
   fontsWithoutDisplay?: string[];
   viewportHeight?: number;
+  tls?: TlsDetails | null;
+  libraries?: { name: string; version: string }[];
+}
+
+/** @description The certificate end, in seconds since 1970, the TLS version and the issuer of the connection the rendered page loaded over. */
+export interface TlsDetails {
+  validTo: number | null;
+  protocol: string;
+  issuer: string;
 }
 
 /** @description A script, stylesheet, image or font the rendered page loaded, with the caching and compression headers it came with. */
