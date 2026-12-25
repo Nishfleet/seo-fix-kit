@@ -141,6 +141,7 @@ export async function updateDeveloperApiToken(request, env) {
     .run();
   if (!Number(result?.meta?.changes || 0)) return jsonNoStore({ error: "API key not found." }, 404);
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM api_tokens WHERE id = ?`).bind(id).first();
+  if (!row) return jsonNoStore({ error: "API key not found." }, 404);
   const usage = await apiKeyUsage(env, [id]);
   return jsonNoStore({
     ok: true,
