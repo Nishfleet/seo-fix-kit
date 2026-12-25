@@ -11,11 +11,14 @@ const ACCOUNT_PATH =
 const SIGN_IN_PATH = /^\/(log-?in|sign-?in|sign-?up|register|account|my-account|dashboard|app|auth|beta)(\/|$)/i;
 const SIGN_IN_TITLE = /^\s*(sign|log)\s?(in|on|up)\b|^\s*create (an |your )?account\b/i;
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+
+/** @param {AuditPage} page */
 export function isPrivateSignInPage(page) {
   if (!page.indexability?.reasons?.some((reason) => reason.code === "noindex")) return false;
   const path = (() => {
     try {
-      return new URL(page.rendered?.finalUrl || page.finalUrl || page.url).pathname;
+      return new URL(String(page.rendered?.finalUrl || page.finalUrl || page.url)).pathname;
     } catch {
       return "";
     }
@@ -32,6 +35,7 @@ export const NAV_LIMITS = Object.freeze({
   minMenuLinks: 3
 });
 
+/** @param {unknown} [value] */
 export function navKey(value = "") {
   const url = comparableUrl(value);
   if (!url) return "";
@@ -40,14 +44,17 @@ export function navKey(value = "") {
   return `${parsed.origin}${path.toLowerCase()}${parsed.search}`;
 }
 
+/** @param {string} a
+ * @param {unknown} b */
 function sameOrigin(a, b) {
   try {
-    return new URL(a).origin === new URL(b).origin;
+    return new URL(a).origin === new URL(String(b)).origin;
   } catch {
     return false;
   }
 }
 
+/** @param {string} key */
 function pathOf(key) {
   try {
     return new URL(key).pathname || "/";
@@ -56,20 +63,25 @@ function pathOf(key) {
   }
 }
 
+/** @param {string[]} items */
 function examples(items = [], limit = EXAMPLE_LIMIT) {
   const shown = items.slice(0, limit).join(", ");
   return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
 }
 
+/** @param {{ rel?: string }} link */
 const isNofollow = (link = {}) => /\bnofollow\b/i.test(String(link.rel || ""));
 
+/** @param {AuditPage[]} pages */
 export function homePage(pages = []) {
   return pages.find((page) => pathOf(navKey(page.rendered?.finalUrl || page.url)) === "/") || pages[0] || null;
 }
 
+/** @param {AuditPage} [page] */
 export function menuLinks(page = {}) {
   const self = navKey(page.rendered?.finalUrl || page.url);
   const seen = new Set();
+  /** @type {string[]} */
   const keys = [];
   for (const link of page.rendered?.internalLinks || []) {
     if (!link?.nav || isNofollow(link)) continue;
@@ -81,16 +93,19 @@ export function menuLinks(page = {}) {
   return keys;
 }
 
+/** @param {AuditPage} [page] */
 export function clientOnlyMenuLinks(page = {}) {
   const raw = new Set((page.static?.links || page.static?.internalLinks || []).map((link) => navKey(link?.href)));
   return menuLinks(page).filter((key) => !raw.has(key));
 }
 
+/** @param {{ pages?: AuditPage[], rules?: import("./site-audit-rules.js").RobotsRules | null, knownUrls?: string[] }} [context] */
 export function navFindings({ pages = [], rules = null, knownUrls = [] } = {}) {
   const home = homePage(pages);
   if (!home) return [];
   const menu = menuLinks(home);
   if (!menu.length) return [];
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
 
   const staticWords = Number(home.static?.wordCount || 0);
@@ -113,6 +128,7 @@ export function navFindings({ pages = [], rules = null, knownUrls = [] } = {}) {
     }
   }
 
+  /** @type {Map<string, AuditPage>} */
   const crawled = new Map();
   for (const page of pages) {
     for (const value of [page.url, page.finalUrl, page.rendered?.finalUrl]) {

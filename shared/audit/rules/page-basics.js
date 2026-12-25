@@ -11,6 +11,7 @@ import {
 import { displayWidth, hasWideCharacters } from "../../word-count.js";
 import { DOCS } from "../limits.js";
 
+/** @param {import("../types").PageHeading[]} headings */
 function headingHierarchyIssue(headings = []) {
   const levels = headings
     .filter((heading) => !heading.hidden && !heading.chrome)
