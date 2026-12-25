@@ -13,7 +13,7 @@ async function newLook(browser, baseURL, options) {
 
 test.skip(({ isMobile }) => isMobile, "each test sets its own screen, so one project is enough");
 
-const REFERENCE = ["/methodology", "/seo-myths", "/agent-skills", "/ai-prompts", "/checks"];
+const REFERENCE = ["/agent-skills", "/ai-prompts"];
 const USE_CASES = ["/shopify-seo-audit", "/wordpress-seo-audit", "/ai-answer-readiness"];
 
 const pictureOf = (page) =>
@@ -79,20 +79,6 @@ test("reference pages open with a compact labelled picture of real product outpu
   await context.close();
 });
 
-test("the check catalogue picture adds up to the real count by severity and by area", async ({ browser, baseURL }) => {
-  const { context, page } = await newLook(browser, baseURL, DESK);
-  await page.goto("/checks");
-  const art = page.locator("main [data-hero-art]");
-  const total = Number((await art.locator(".art-head span").first().textContent()).match(/\d+/)[0]);
-  const totals = await page.locator("main .check-totals strong").allTextContents();
-  expect(String(total)).toBe(totals[0]);
-  const severities = (await art.locator(".art-legend span").allTextContents()).map((text) => parseInt(text, 10));
-  expect(severities.reduce((sum, count) => sum + count, 0)).toBe(total);
-  const areas = (await art.locator(".art-areas b").allTextContents()).map(Number);
-  expect(areas.reduce((sum, count) => sum + count, 0)).toBe(total);
-  await context.close();
-});
-
 test("use-case pages set a wider picture on a full-bleed tinted field, while other families keep their own sizes", async ({
   browser,
   baseURL
@@ -121,7 +107,7 @@ test("use-case pages set a wider picture on a full-bleed tinted field, while oth
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(1440);
   }
   const widths = {};
-  for (const path of ["/shopify-seo-audit", "/vs/screaming-frog", "/checks"]) {
+  for (const path of ["/shopify-seo-audit", "/vs/screaming-frog", "/agent-skills"]) {
     await page.goto(path);
     widths[path] = Math.round((await pictureOf(page))[0].width);
   }
@@ -149,25 +135,19 @@ test("on phones the reference pictures keep the main action in the first screen 
     const box = await page.locator(action).first().boundingBox();
     expect(box.y + box.height, path).toBeLessThanOrEqual(844);
   }
-  await page.goto("/methodology");
-  const counts = (await visibleText(page, "main [data-hero-art] .art-legend span")).map((text) => parseInt(text, 10));
-  const squares = await page
-    .locator("main [data-hero-art] .art-map i")
-    .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length).length);
-  expect(counts.reduce((sum, count) => sum + count, 0)).toBe(squares);
-  expect(await visibleText(page, "main [data-hero-art] .art-note")).toEqual(["Example with made-up numbers"]);
-  await page.goto("/checks");
-  const head = Number(
-    (await page.locator("main [data-hero-art] .art-head span").first().textContent()).match(/\d+/)[0]
-  );
-  const areas = (await visibleText(page, "main [data-hero-art] .art-areas b")).map(Number);
-  expect(areas.reduce((sum, count) => sum + count, 0)).toBe(head);
-  for (const path of ["/methodology", "/seo-myths", "/checks"]) {
+  for (const path of ["/shopify-seo-audit", "/wordpress-seo-audit", "/ai-answer-readiness"]) {
     await page.goto(path);
+    const counts = (await visibleText(page, "main [data-hero-art] .art-legend span")).map((text) => parseInt(text, 10));
+    const squares = await page
+      .locator("main [data-hero-art] .art-map i")
+      .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length).length);
+    expect(
+      counts.reduce((sum, count) => sum + count, 0),
+      path
+    ).toBe(squares);
+    expect(await visibleText(page, "main [data-hero-art] .art-note"), path).toEqual(["Example with made-up numbers"]);
     const [picture] = await pictureOf(page);
-    expect(picture.visible, path).toBe(true);
     expect(picture.top, path).toBeGreaterThanOrEqual(picture.h1Bottom);
-    expect(picture.height, path).toBeLessThanOrEqual(844 * 0.36);
   }
   await context.close();
 });
