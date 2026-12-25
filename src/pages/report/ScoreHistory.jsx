@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api.js";
-import { Card, EmptyState, LoadingState } from "../../components/look/Look.jsx";
+import { Card, EmptyState, EmptyVisual, LoadingState } from "../../components/look/Look.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
@@ -118,6 +118,7 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
         minHeight={200}
         text="This is the first check of this site. Check again later to see the score over time."
         title="No history yet"
+        visual={<EmptyVisual kind="chart" />}
       />
     );
   const points = scored.map((step) => ({

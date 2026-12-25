@@ -164,18 +164,6 @@
   }
 }
 
-/* Fixed tab: the empty state starts at the left edge like every other empty state. */
-:root[data-look="new"] .report-layout .fixed-section .nl-empty {
-  align-content: start;
-  justify-content: flex-start;
-  padding: 16px 0;
-  text-align: start;
-}
-
-:root[data-look="new"] .report-layout .fixed-section .nl-empty-text {
-  text-wrap: pretty;
-}
-
 /* "Other" is a group name, not a path, so it keeps the body font. */
 :root[data-look="new"] .rnl-band-name.rr4-band-other {
   font-family: inherit;
