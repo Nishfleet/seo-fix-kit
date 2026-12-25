@@ -84,3 +84,27 @@ test("in the new look the Share view loads as its send form and sharing list, ea
     ).toBeLessThanOrEqual(2);
   await context.close();
 });
+
+test("in the new look the Share view keeps one loading shape from the report request until the view's code arrives", async ({
+  page,
+  request,
+  browser
+}, testInfo) => {
+  const { context, fresh, path } = await coldShareView(testInfo, request, page, browser, "share-one-shape");
+  const releaseView = await holdRequests(fresh, /\/assets\/ReportView-[\w-]+\.js$/);
+  const releaseReport = await holdRequests(fresh, /\/api\/reports\/[\w-]+$/);
+  await fresh.goto(path);
+  const loading = fresh.getByRole("status", { name: "Loading Share and white-label" });
+  await expect(loading.locator(".nl-skel-share")).toBeVisible();
+  const shape = await loading.elementHandle();
+  releaseReport();
+  await expect(fresh.getByRole("navigation", { name: "Breadcrumb" })).toContainText("acme-widgets.example");
+  expect(
+    await shape.evaluate((node) => node.isConnected),
+    "the loading shape drawn while the report loads is the one still shown while the view's code loads"
+  ).toBe(true);
+  await expect(loading.locator(".nl-skel-share")).toBeVisible();
+  releaseView();
+  await expect(fresh.getByRole("button", { name: "Create link" })).toBeVisible();
+  await context.close();
+});
