@@ -13,6 +13,12 @@ const TOC_MARK = /\b(toc|table-of-contents|table_of_contents)\b/i;
 
 export const CITABILITY_LIMITS = Object.freeze({ minWords: 120, maxWords: 180, weakScore: 50 });
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {{ heading?: string, level?: string, text?: string, words?: number }} Passage */
+/** @typedef {{ url?: string, title?: string }} SerpHit */
+/** @typedef {{ status?: string, keywords?: { keyword?: string, position: number, url?: string, top?: SerpHit[] }[] }} RankTracking */
+
+/** @param {unknown} html */
 const textOf = (html) =>
   String(html || "")
     .replace(/<[^>]*>/g, " ")
@@ -24,17 +30,22 @@ const textOf = (html) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {string} tag
+ * @param {string} name */
 const attrOf = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, "i"))?.[1] || "";
 
 const LINK_LIST_SHARE = 0.6;
 const INTERACTIVE = /<(input|textarea|select|button|output)\b/i;
 
+/** @param {string} markup
+ * @param {number} index */
 function insideLink(markup, index) {
   const before = markup.slice(0, index).toLowerCase();
   const opened = Math.max(before.lastIndexOf("<a "), before.lastIndexOf("<a>"), before.lastIndexOf("<a\n"));
   return opened > before.lastIndexOf("</a>");
 }
 
+/** @param {string} markup */
 function passageParts(markup) {
   const starts = [...markup.matchAll(/<h[23]\b/gi)]
     .map((match) => match.index)
@@ -42,6 +53,8 @@ function passageParts(markup) {
   return starts.map((start, position) => markup.slice(start, starts[position + 1] ?? markup.length));
 }
 
+/** @param {string} markup
+ * @param {number} words */
 function linkShare(markup, words) {
   const linked = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map((match) => textOf(match[1])).join(" ");
   const linkedWords = countWords(linked);
@@ -112,8 +125,10 @@ export function isAffiliateLink(href = "", rel = "") {
 export const AFFILIATE_DISCLOSURE =
   /\b(affiliate (links?|commission|partner)|we (may )?earn (a )?(small )?commission|as an amazon associate|paid links?|commission (if|when) you (buy|purchase)|we may receive (a )?(compensation|commission)|this (post|page|article) contains affiliate)\b/i;
 
+/** @param {unknown} text */
 const firstSentence = (text) => String(text).split(/(?<=[.!?])\s+|(?<=[。！？])/)[0] || "";
 
+/** @param {unknown} heading */
 function headingSubject(heading) {
   return String(heading)
     .replace(/[?:!.]+$/, "")
@@ -121,6 +136,7 @@ function headingSubject(heading) {
     .trim();
 }
 
+/** @param {Passage} [passage] */
 export function passageCitability(passage = {}) {
   const sentence = firstSentence(passage.text);
   const headingWords = contentTokens(headingSubject(passage.heading));
@@ -138,7 +154,8 @@ export function passageCitability(passage = {}) {
         : 0;
   const pronoun = PRONOUN_OPENER.test(sentence.trim());
   const facts =
-    /\d/.test(passage.text) || /\b(according to|source:|study|survey|report(ed)? by|data from)\b/i.test(passage.text);
+    /\d/.test(String(passage.text)) ||
+    /\b(according to|source:|study|survey|report(ed)? by|data from)\b/i.test(String(passage.text));
   const score = (answersHeading ? 30 : 0) + lengthPoints + (pronoun ? 0 : 20) + (facts ? 25 : 0);
   const fixes = [];
   if (!answersHeading) fixes.push("open with a sentence that answers the heading in its own words");
@@ -173,12 +190,17 @@ export const INTENT_LABELS = {
   local: "location pages"
 };
 
+/** @param {string} url
+ * @param {string} [title] */
 export function intentOf(url, title = "") {
   const type = classifyPage(url, title);
   for (const [family, types] of Object.entries(INTENT_FAMILIES)) if (types.has(type)) return { type, family };
   return { type, family: "" };
 }
 
+/** @param {RankTracking | null | undefined} tracking
+ * @param {AuditPage[]} [pages]
+ * @param {number} [limit] */
 export function intentMismatches(tracking, pages = [], limit = 20) {
   if (tracking?.status !== "ready") return [];
   const titles = new Map();
@@ -189,7 +211,9 @@ export function intentMismatches(tracking, pages = [], limit = 20) {
   const out = [];
   for (const row of tracking.keywords || []) {
     if (!(row.position > 0) || !row.url) continue;
-    const results = (row.top || []).filter((hit) => hit.url && hit.url !== row.url);
+    const results = /** @type {(SerpHit & { url: string })[]} */ (
+      (row.top || []).filter((hit) => hit.url && hit.url !== row.url)
+    );
     const families = new Map();
     let classified = 0;
     for (const hit of results) {

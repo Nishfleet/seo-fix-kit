@@ -147,6 +147,8 @@ export interface StaticPageFacts extends PageView {
   };
   botRobots?: { googlebot?: string; bingbot?: string; "googlebot-news"?: string };
   pinterest?: { verify?: boolean; signals?: boolean };
+  videoEmbeds?: string[];
+  videoSources?: string[];
 }
 
 /** @description How many ad slots a rendered page shows, how many sit beside the main text, and how much of the first screen they cover. */
