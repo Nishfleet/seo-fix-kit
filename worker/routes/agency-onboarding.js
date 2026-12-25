@@ -22,7 +22,7 @@ import { hasAgencyWorkspace } from "../lib/paid-features.js";
 import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
 import { checkQuotaSet, sha256Hex, requestNetworkHash } from "../lib/security.js";
 import { cleanText, dayWindow, hourWindow, normalizeDnsTxt, parseJson, randomHex } from "../lib/text.js";
-import { body, parseJsonBody, text } from "../lib/validation.js";
+import { body, flag, parseJsonBody, text } from "../lib/validation.js";
 import { dnsRecordCheck } from "./access.js";
 import { agencyAccess, hostParam, htmlResponse, knownClientHost, logWork, proposalOrigin } from "./agency.js";
 import { clientLocaleFor } from "../lib/workspace-settings.js";
@@ -33,7 +33,7 @@ const INTAKE_ID = /^[a-f0-9]{24}$/;
 const INTAKE_PER_IP_HOUR = 5;
 const INTAKE_PER_LINK_DAY = 30;
 const AccessBody = body({ item: text(40), status: text(20) });
-const IntakeLinkBody = body({ host: text(253) });
+const IntakeLinkBody = body({ host: text(253), rotate: flag() });
 const SenderBody = body({ senderName: text(80), replyTo: text(200), senderAddress: text(200) });
 
 const nowIso = () => new Date().toISOString();
@@ -73,18 +73,40 @@ export async function createIntakeLink(request, env) {
   if (parsed.data.host && (!host || !(await knownClientHost(env, gate.owner, host)))) {
     return json({ error: "Client not found." }, 404);
   }
-  await env.WAITLIST_DB.prepare(
+  const now = nowIso();
+  const insert = env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO agency_intake_links (id, owner_email, host, created_at) VALUES (?, ?, ?, ?)`
-  )
-    .bind(randomHex(12), gate.owner, host, nowIso())
-    .run();
+  ).bind(randomHex(12), gate.owner, host, now);
+  if (parsed.data.rotate) {
+    await env.WAITLIST_DB.batch([
+      env.WAITLIST_DB.prepare(
+        `UPDATE agency_intake_links SET revoked_at = ? WHERE owner_email = ? AND host = ? AND revoked_at IS NULL`
+      ).bind(now, gate.owner, host),
+      insert
+    ]);
+  } else await insert.run();
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id FROM agency_intake_links WHERE owner_email = ? AND host = ? AND revoked_at IS NULL`
   )
     .bind(gate.owner, host)
     .first();
   const origin = await proposalOrigin(env, gate.owner, new URL(request.url).origin);
-  return jsonNoStore({ ok: true, host, url: `${origin}/intake/${row.id}` });
+  return jsonNoStore({ ok: true, id: row.id, host, url: `${origin}/intake/${row.id}`, rotated: parsed.data.rotate });
+}
+
+/** @description Turn an intake link off for good. The form then says the link is gone, and no answers come in. */
+export async function revokeIntakeLink(request, env, params) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const id = String(params.id || "");
+  if (!INTAKE_ID.test(id)) return json({ error: "That intake link was not found." }, 404);
+  const updated = await env.WAITLIST_DB.prepare(
+    `UPDATE agency_intake_links SET revoked_at = ? WHERE id = ? AND owner_email = ? AND revoked_at IS NULL`
+  )
+    .bind(nowIso(), id, gate.owner)
+    .run();
+  if (!Number(updated?.meta?.changes || 0)) return json({ error: "That intake link was not found." }, 404);
+  return jsonNoStore({ ok: true, id, revoked: true });
 }
 
 export async function dismissIntake(request, env, params) {
@@ -333,3 +355,49 @@ export function verifySenderHandler({ check = dnsRecordCheck } = {}) {
 }
 
 export const verifySender = verifySenderHandler();
+
+const RECHECK_EVERY_MS = 7 * 86_400_000;
+const RECHECK_FAILED_AFTER_MS = 86_400_000;
+
+/** @description Weekly re-check of sending domains that can actually send (verified and on the owner allow-list). A domain that changes hands keeps the old TXT record only by luck, so when the record is missing on two checks in a row, verified_at is cleared and mail falls back to our address with the agency's name. A failed DNS lookup is not counted against the domain. */
+export async function recheckSenderDomains(env, { now = new Date(), limit = 20, check = dnsRecordCheck } = {}) {
+  const allowed = allowedSenderDomains(env.SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS);
+  if (!allowed.length) return { checked: 0, cleared: 0 };
+  const iso = now.toISOString();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM agency_sender_settings WHERE verified_at IS NOT NULL AND sender_address IS NOT NULL AND
+      verification_token IS NOT NULL AND (last_checked_at IS NULL OR last_checked_at <= ? OR (last_error IS NOT NULL AND
+      last_checked_at <= ?)) ORDER BY COALESCE(last_checked_at, verified_at) LIMIT ?`
+  )
+    .bind(
+      new Date(now.getTime() - RECHECK_EVERY_MS).toISOString(),
+      new Date(now.getTime() - RECHECK_FAILED_AFTER_MS).toISOString(),
+      limit
+    )
+    .all();
+  let checked = 0;
+  let cleared = 0;
+  for (const row of results) {
+    if (!allowed.includes(senderDomain(row.sender_address))) continue;
+    checked += 1;
+    const result = await check(senderDnsName(row.sender_address), "TXT", (data) =>
+      normalizeDnsTxt(data).includes(row.verification_token)
+    );
+    const missing = !result.ok && !/lookup failed/i.test(result.error || "");
+    const clear = missing && Boolean(row.last_error);
+    if (clear) cleared += 1;
+    await env.WAITLIST_DB.prepare(
+      `UPDATE agency_sender_settings SET verified_at = ?, last_checked_at = ?, last_error = ?, updated_at = ? WHERE
+        owner_email = ?`
+    )
+      .bind(
+        clear ? null : row.verified_at,
+        iso,
+        result.ok ? null : missing ? cleanText(result.error, 200) : row.last_error,
+        iso,
+        row.owner_email
+      )
+      .run();
+  }
+  return { checked, cleared };
+}

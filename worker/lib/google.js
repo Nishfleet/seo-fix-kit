@@ -29,6 +29,7 @@ import {
 } from "../../shared/search-pulse.js";
 import { analyticsPagesFromTraffic, trafficSourceForAudit } from "./analytics-sources.js";
 import { runBounded } from "./bounded.js";
+import { bingAiCitedPages, citedSiteUrls } from "./own-ai-citations.js";
 import { googleConfigured, sealingConfigured } from "./google-config.js";
 import { latestTrafficAlert, loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { loadGoogleUpdates } from "./site-notes.js";
@@ -818,7 +819,11 @@ export async function searchDataForAudit(env, job) {
         ga4Pages: privacy ? analyticsPagesFromTraffic(privacy.traffic) : analytics?.pages || [],
         gscPages
       });
-      const inspections = await inspectUrls(accessToken, link.gscSiteUrl, candidates);
+      const [inspections, aiCitedUrls, bingAiPages] = await Promise.all([
+        inspectUrls(accessToken, link.gscSiteUrl, candidates),
+        citedSiteUrls(env, ownerEmail, host).catch(() => null),
+        bingAiCitedPages(env, ownerEmail, host).catch(() => [])
+      ]);
       searchOpportunities = buildSearchOpportunities({
         host,
         range: ranges.current,
@@ -829,6 +834,9 @@ export async function searchDataForAudit(env, job) {
         gscPagesPrevious: comparisonMissing ? null : gscPagesPrevious || [],
         inspections,
         sitemaps,
+        aiPages,
+        aiCitedUrls,
+        bingAiPages,
         now
       });
     }

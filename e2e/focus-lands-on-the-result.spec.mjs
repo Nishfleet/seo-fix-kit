@@ -16,7 +16,7 @@ test("after creating a share link, focus is on its Copy button", async ({ page, 
   await expect(create).toBeEnabled();
   await create.focus();
   await page.keyboard.press("Enter");
-  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Client link created.");
   await expect(send.locator(".client-share-row").first().getByRole("button", { name: "Copy link" })).toBeFocused();
 });
 
