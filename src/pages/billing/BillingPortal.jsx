@@ -3,8 +3,9 @@ import HeardAbout from "../../components/HeardAbout.jsx";
 import { heardAboutQuery } from "../../lib/heard-about-query.js";
 import { billingExtrasQuery } from "../../lib/billing-extras-query.js";
 import { planPaymentsQuery } from "../../lib/plan-payments-query.js";
+import { useSettingsTabPending } from "../../lib/settings-tab-queries.js";
 import BillingExtras from "./BillingExtras.jsx";
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
@@ -21,7 +22,7 @@ import {
   monitoringCheckoutOutcome
 } from "../../monitoring-checkout.js";
 import { PageHeader } from "../../components/AppShell.jsx";
-import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Badge, CardSkeletons, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -33,15 +34,20 @@ import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
 
-const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
-const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
-const RecoveryContactCard = lazy(() => import("./RecoveryContactCard.jsx"));
+const loadSecurityCard = () => import("./SecurityCard.jsx");
+const SecurityCard = lazy(loadSecurityCard);
+const loadActivityCard = () => import("./ActivityCard.jsx");
+const ActivityCard = lazy(loadActivityCard);
+const loadRecoveryContactCard = () => import("./RecoveryContactCard.jsx");
+const RecoveryContactCard = lazy(loadRecoveryContactCard);
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
 const AppearanceCard = lazy(() => import("./AppearanceCard.jsx"));
-const SearchTermSharingCard = lazy(() => import("./SearchTermSharingCard.jsx"));
+const loadSearchTermSharingCard = () => import("./SearchTermSharingCard.jsx");
+const SearchTermSharingCard = lazy(loadSearchTermSharingCard);
 const TeamSettings = lazy(() => import("./TeamSettings.jsx"));
 const TeamSignInPanel = lazy(() => import("./TeamSignInPanel.jsx"));
-const PushCard = lazy(() => import("../beta/PushCard.jsx"));
+const loadPushCard = () => import("../beta/PushCard.jsx");
+const PushCard = lazy(loadPushCard);
 const SsoCard = lazy(() => import("../beta/SsoCard.jsx").then((module) => ({ default: module.SsoCard })));
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
@@ -474,6 +480,24 @@ function SettingsTabs({ tab }) {
   );
 }
 
+const TAB_CHUNKS = {
+  security: [loadSecurityCard, loadRecoveryContactCard, loadActivityCard],
+  notifications: [loadPushCard],
+  privacy: [loadSearchTermSharingCard]
+};
+
+const TAB_SKELETONS = {
+  security: { cards: [8, 2, 3], label: "Loading security" },
+  notifications: { cards: [4, 1], label: "Loading notifications" },
+  privacy: { cards: [3], label: "Loading privacy and data" }
+};
+
+/** @param {{ tab: string, newLook: boolean }} props */
+function TabSkeleton({ tab, newLook }) {
+  const { cards, label } = TAB_SKELETONS[tab];
+  return newLook ? <CardSkeletons cards={cards} label={label} /> : <SkeletonRows rows={2} label={label} />;
+}
+
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
   const pathTab = settingsTabFromPath(useLocation().pathname);
   const newLook = useNewLook();
@@ -494,6 +518,11 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const cardDataPending =
     tab === "billing" && (heardQuery.isPending || extrasQuery.isPending || planPayments.isPending);
   const billing = cardDataPending ? null : billingQuery.data || null;
+  const tabDataPending = useSettingsTabPending(tab);
+  const tabSkeleton = TAB_SKELETONS[tab];
+  useEffect(() => {
+    for (const load of TAB_CHUNKS[tab] || []) load();
+  }, [tab]);
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
@@ -636,23 +665,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         {tab === "billing" &&
           (billingQuery.isPending || cardDataPending) &&
           (newLook ? (
-            [3, 2, 2].map((rows, index) => (
-              <section
-                aria-hidden={index ? true : undefined}
-                aria-label={index ? undefined : "Loading billing"}
-                className="app-card nl-skel-section"
-                key={index}
-              >
-                <div aria-hidden="true" className="app-card-head">
-                  <span className="nl-loading-bar nl-skel-head" />
-                </div>
-                <div aria-hidden="true" className="nl-loading">
-                  {Array.from({ length: rows }, (_, row) => (
-                    <span className="nl-loading-bar" key={row} style={{ width: `${72 - row * 18}%` }} />
-                  ))}
-                </div>
-              </section>
-            ))
+            <CardSkeletons cards={[3, 2, 2]} label="Loading billing" />
           ) : (
             <section className="app-card" aria-label="Loading billing">
               <SkeletonRows rows={4} label="Loading billing" />
@@ -879,7 +892,16 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
             <PaymentHistory newLook={newLook} payments={payments} />
           </>
         )}
-        <Suspense fallback={<SkeletonRows rows={2} label="Loading settings" />}>
+        {tabSkeleton && tabDataPending && <TabSkeleton tab={tab} newLook={newLook} />}
+        <Suspense
+          fallback={
+            tabSkeleton ? (
+              <TabSkeleton tab={tab} newLook={newLook} />
+            ) : (
+              <SkeletonRows rows={2} label="Loading settings" />
+            )
+          }
+        >
           {tab === "general" && <SignInEmailCard email={billing?.owner?.email || ownerEmail} />}
           {tab === "general" && newLook && (
             <>
@@ -887,7 +909,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <RegionalSettingsCard />
             </>
           )}
-          {tab === "notifications" && (
+          {tab === "notifications" && !tabDataPending && (
             <>
               <EmailUpdatesCard />
               <PushCard />
@@ -902,7 +924,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <SsoCard />
             </>
           )}
-          {tab === "security" && (
+          {tab === "security" && !tabDataPending && (
             <>
               <SecurityCard onSignedOut={onSignedOut} />
               <RecoveryContactCard />
@@ -915,7 +937,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <RegionalSettingsCard />
             </>
           )}
-          {tab === "privacy" && <PrivacyTab ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />}
+          {tab === "privacy" && !tabDataPending && <PrivacyTab ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />}
         </Suspense>
       </div>
     </div>

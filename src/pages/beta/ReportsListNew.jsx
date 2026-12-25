@@ -129,7 +129,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
               }}
               type="button"
             >
-              Try again
+              Run again
             </button>
           )}
         </td>
@@ -439,6 +439,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                   <LoadError
                     message="The full list didn’t load, so only your newest reports are showing."
                     onRetry={() => reportPages.refetch()}
+                    retryLabel="Reload reports"
                   />
                 )}
                 {!loaded ? (

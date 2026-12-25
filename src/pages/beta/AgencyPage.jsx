@@ -33,7 +33,7 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 const TREND_CHECKS = 3;
 
 const enc = encodeURIComponent;
-const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
+const get = (path) => apiFetch(path, { fallbackError: "This didn’t load." });
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t save. Try again." });
 const KEYS = {
   clients: ["agency", "clients"],

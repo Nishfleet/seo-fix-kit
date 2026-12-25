@@ -9,7 +9,8 @@ import { useNewLook } from "../../lib/new-look.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
-import { fetchAccountSecurity, removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
+import { accountSecurityQuery } from "../../lib/settings-tab-queries.js";
+import { removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
 
 const ACTIVE_NOW_MS = 5 * 60_000;
 
@@ -86,7 +87,7 @@ function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm 
 
 export default function SecurityCard({ onSignedOut = () => {} }) {
   const queryClient = useQueryClient();
-  const security = useQuery({ queryKey: queryKeys.accountSecurity, queryFn: fetchAccountSecurity });
+  const security = useQuery(accountSecurityQuery);
   const [notice, setNotice] = useState({ tone: "", text: "" });
   const [networksOpen, setNetworksOpen] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.accountSecurity });

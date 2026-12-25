@@ -133,7 +133,7 @@ function RegionalForm({ settings }) {
 export default function RegionalSettingsCard() {
   const settings = useQuery({
     queryKey: KEY,
-    queryFn: () => apiFetch("/api/account/regional", { fallbackError: "Your settings didn’t load. Try again." })
+    queryFn: () => apiFetch("/api/account/regional", { fallbackError: "Your settings didn’t load." })
   });
   return (
     <section className="app-card" aria-labelledby="regional-title">

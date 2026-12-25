@@ -659,7 +659,7 @@ test("the next person to sign in on a shared browser never sees the last person'
 
   let workspace = "held";
   const held = [];
-  const failure = { json: { ok: false, error: "Your dashboard didn’t load. Try again." } };
+  const failure = { json: { ok: false, error: "Your dashboard didn’t load." } };
   await page.route(/\/api\/(account\/summary|reports)(\?|$)/, (route) =>
     workspace === "held" ? held.push(route) : route.fulfill(failure)
   );

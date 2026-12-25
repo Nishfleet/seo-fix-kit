@@ -139,6 +139,14 @@
   }
 }
 
+/* Text buttons and sort headers draw as plain text but keep a 24 px target (WCAG 2.5.8): 4 px of padding above and
+   below, taken back by the same negative margin so the text and everything around it stay where they were. Touch
+   screens grow the target to 26 px with the rule below. */
+:root[data-look="new"] .app-shell :where(.text-button, .rl-sort, .agency-nl-sort) {
+  margin-block: -4px;
+  padding-block: 4px;
+}
+
 @media (pointer: coarse) {
   :root[data-look="new"]
     .app-shell
@@ -474,6 +482,7 @@
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* The topbar search is one control high, the same as the Help button beside it (the topbar is hidden on phones). */
 :root[data-look="new"] .nl-search {
   align-items: center;
   background: var(--surface-well);
@@ -485,7 +494,7 @@
   font: inherit;
   font-size: 14px;
   gap: 8px;
-  height: 36px;
+  height: var(--control-h);
   max-width: 480px;
   padding: 0 8px 0 12px;
   width: 100%;

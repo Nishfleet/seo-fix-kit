@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "../../api.js";
 import { Link } from "../../lib/router.jsx";
-import { queryKeys } from "../../lib/queries.js";
-import { fetchBingWebmasterStatus, fetchGoogleStatus } from "../../lib/requests.js";
+import {
+  bingStatusQuery,
+  googleStatusQuery,
+  highLevelStatusQuery,
+  microsoftAdsStatusQuery,
+  openaiAdsStatusQuery
+} from "../../lib/integration-status-queries.js";
 
-/** @param {{ isPending?: boolean, isError?: boolean, data?: any }} query */
+/** @param {{ isError?: boolean, data?: any }} query */
 function stateOf(query) {
-  if (query.isPending) return { label: "Checking…", tone: "muted" };
   if (query.isError) return { label: "Couldn’t check", tone: "muted" };
   const data = query.data || {};
   if (data.configured === false) return null;
@@ -16,21 +19,14 @@ function stateOf(query) {
   return { label: "Not connected", tone: "muted" };
 }
 
+/** @description Developers, Integrations (new look): one row per integration this server offers. Draw it once every
+ * status query has answered, so a row is never shown and then taken away. */
 export function IntegrationsList() {
-  const google = useQuery({ queryKey: queryKeys.google, queryFn: fetchGoogleStatus });
-  const bing = useQuery({ queryKey: queryKeys.bingWebmaster, queryFn: fetchBingWebmasterStatus });
-  const microsoft = useQuery({
-    queryKey: ["microsoft-ads"],
-    queryFn: () => apiFetch("/api/microsoft-ads", { requireOkFlag: false })
-  });
-  const openai = useQuery({
-    queryKey: ["openai-ads"],
-    queryFn: () => apiFetch("/api/openai-ads", { requireOkFlag: false })
-  });
-  const highlevel = useQuery({
-    queryKey: ["gohighlevel"],
-    queryFn: () => apiFetch("/api/gohighlevel", { requireOkFlag: false })
-  });
+  const google = useQuery(googleStatusQuery);
+  const bing = useQuery(bingStatusQuery);
+  const microsoft = useQuery(microsoftAdsStatusQuery);
+  const openai = useQuery(openaiAdsStatusQuery);
+  const highlevel = useQuery(highLevelStatusQuery);
   const rows = [
     {
       name: "Google Search Console and Analytics",
