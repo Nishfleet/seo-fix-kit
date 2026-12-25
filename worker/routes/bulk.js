@@ -1,3 +1,4 @@
+import { BULK_LIMIT } from "../../shared/bulk-limits.js";
 import { ignoreRuleFor } from "../../shared/ignored-issues.js";
 import { normalizeRepairQueuePatchItems, reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -18,7 +19,7 @@ import {
   saveIssueCollaborations
 } from "./reports.js";
 
-export const BULK_LIMIT = 50;
+export { BULK_LIMIT };
 const MANUAL_STATUSES = ["open", "in_progress", "ignored"];
 
 const BulkBody = body({

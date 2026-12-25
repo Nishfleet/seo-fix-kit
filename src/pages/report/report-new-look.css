@@ -1560,6 +1560,20 @@
   margin-top: 48px;
 }
 
+/* The Repair board's sections (board, proposals, CMS, pull request, questions, hand-off) keep one rhythm, and its
+   prose keeps one reading measure. */
+:root[data-look="new"] .report-layout #report-panel-repair {
+  row-gap: var(--space-64);
+}
+
+:root[data-look="new"] .report-layout #report-panel-repair > * {
+  margin-top: 0;
+}
+
+:root[data-look="new"] .report-layout #report-panel-repair p {
+  max-width: 65ch;
+}
+
 :root[data-look="new"]
   .report-layout
   .report-tab-panel
@@ -1921,6 +1935,20 @@
   color: var(--ink-3);
   font-size: 13px;
   margin: 12px 0 0;
+}
+
+/* The list footer: how many rows are drawn, next to the button that draws more. */
+:root[data-look="new"] .report-layout .issue-board-show-more {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+
+:root[data-look="new"] .report-layout .issue-board-show-more p {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 0;
 }
 
 /* Checkout return and cancel notes: a quiet strip, not a second hero. */
@@ -2635,11 +2663,6 @@
 :root[data-look="new"] .report-layout .fix-kit-code-hosts .github-pr {
   border-top: 0;
   padding-top: 0;
-}
-
-/* Text in the pull request section keeps a readable measure. */
-:root[data-look="new"] .report-layout .fix-kit-code-hosts p {
-  max-width: 65ch;
 }
 
 /* GitHub and GitLab sit side by side as two matching connect buttons; a host with more to show takes the full row. */

@@ -912,6 +912,14 @@
   margin: 0 0 0 2px;
 }
 
+/* The select-all checkbox and its count; "Select all N" sits beside it once every drawn row is ticked. */
+.issue-board-select-all label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 14px;
+}
+
 .issue-board-row.selected .issue-board-card {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
