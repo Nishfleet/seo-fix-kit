@@ -1,13 +1,3 @@
 TS18047: 'moves' is possibly 'null'.
 TS18047: 'moves' is possibly 'null'.
-TS2339: Property 'entered' does not exist on type 'never'.
-TS2339: Property 'gained' does not exist on type 'never'.
-TS2339: Property 'left' does not exist on type 'never'.
-TS2339: Property 'pageChanged' does not exist on type 'never'.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7031: Binding element 'drops' implicitly has an 'any[]' type.
-TS7031: Binding element 'email' implicitly has an 'any' type.
-TS7031: Binding element 'payload' implicitly has an 'any' type.
-TS7031: Binding element 'threshold' implicitly has an 'any' type.
