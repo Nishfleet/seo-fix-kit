@@ -61,7 +61,7 @@ export function isPrivateHost(value = "") {
 /** @param {(input: string, init?: RequestInit) => Promise<Response> | Response} fetcher
  * @param {string} url
  * @param {RequestInit} [init]
- * @param {{ maxRedirects?: number, allowPrivate?: boolean, privateAddressResolver?: (hostname: string) => boolean | Promise<boolean>, stopRedirect?: (target: string) => boolean }} [options]
+ * @param {{ maxRedirects?: number, allowPrivate?: boolean, privateAddressResolver?: ((hostname: string) => boolean | Promise<boolean>) | null, stopRedirect?: (target: string) => boolean }} [options]
  * @returns {Promise<{ response: Response, finalUrl: string, redirectChain: { status: number, from: string, to: string }[], stoppedAt?: string }>}
  */
 export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {}, options = {}) {

@@ -724,7 +724,7 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
       @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .measure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .result-head, .result-next, .result-body, .result-foot { padding-left: 16px; padding-right: 16px; } .check-form .row, .compare-form .row { flex-direction: column; } .compare-table th, .compare-table td { padding: 9px 10px; } main { padding-top: 32px; } }
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin, "/check")}
     <main class="hero-light" id="main">
       <section class="box-min enter">

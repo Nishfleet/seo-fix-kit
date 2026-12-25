@@ -2,6 +2,7 @@
 
 import type { siteSignalFacts } from "../site-signal-rules.js";
 import type { technicalFacts } from "../technical-rules.js";
+import type { ResourceWaterfall } from "../resource-waterfall.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -24,6 +25,7 @@ export interface PageHeading {
 /** @description One <img> as the rendered-page collector records it. */
 export interface PageImage {
   src?: string;
+  naturalWidth?: number;
   alt?: string;
   hasAlt?: boolean;
   role?: string;
@@ -137,18 +139,48 @@ export interface RenderedPageFacts extends PageView {
   imagesMissingAlt?: PageImage[];
   tableCount?: number;
   googlebotRobots?: string;
+  resourceTimings?: ResourceTiming[];
+  resourceTimingsTotal?: number;
+  navigationTiming?: NavigationTiming;
   accessibility?: AccessibilityReport;
   links?: { href?: string; text?: string; rawHref?: string; position?: string }[];
   twitter?: { image?: string };
   appleTouchIcon?: string;
   videoEmbeds?: string[];
   domHygiene?: { overlays?: PageOverlay[] };
+  phoneHrefs?: string[];
 }
 
-export interface WaterfallSummary {
-  totalTransferBytes: number;
-  scriptBytes: number;
-  imageBytes: number;
+/** @description One PerformanceResourceTiming row as the rendered-page collector copies it. */
+export interface ResourceTiming {
+  name?: string;
+  url?: string;
+  initiatorType?: string;
+  transferSize?: number;
+  encodedBodySize?: number;
+  decodedBodySize?: number;
+  startTime?: number;
+  startTimeMs?: number;
+  duration?: number;
+  durationMs?: number;
+  responseEnd?: number;
+  renderBlockingStatus?: string;
+  nextHopProtocol?: string;
+  protocol?: string;
+}
+
+/** @description Navigation milestones from the rendered page, in milliseconds. */
+export interface NavigationTiming {
+  domContentLoadedMs?: number;
+  loadEventMs?: number;
+  [field: string]: unknown;
+}
+
+/** @description One hop of a redirect chain. */
+export interface RedirectStep {
+  status?: number;
+  from?: string;
+  to?: string;
 }
 
 /** @description One checked link, image, script or other resource. */
@@ -165,6 +197,7 @@ export interface ResourceCheck {
   finalUrl?: string;
   contentLength?: number;
   guarded?: boolean;
+  redirectChain?: RedirectStep[];
 }
 
 /** @description A script or stylesheet the rendered page asked for that answered with an error. */
@@ -219,6 +252,7 @@ export interface AuditPage {
   isHtml?: boolean;
   status?: number;
   wordCount?: number;
+  title?: string;
   renderMode?: string;
   rawUnavailable?: boolean;
   transferSize?: number;
@@ -233,13 +267,11 @@ export interface AuditPage {
   static?: StaticPageFacts;
   rendered?: RenderedPageFacts;
   plainWall?: string;
+  localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
+  redirectChain?: RedirectStep[];
   storeFacts?: { products?: { hasOffer?: boolean }[] };
-  resourceWaterfall?: {
-    summary?: WaterfallSummary;
-    resources?: { url?: string }[];
-    renderBlockingCandidates?: { url?: string }[];
-  };
+  resourceWaterfall?: Partial<ResourceWaterfall>;
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
@@ -288,7 +320,11 @@ export interface RepairPlanItem {
 
 /** @description A page the crawl finished: fetched raw and rendered, with its links and images checked. */
 export type CrawledPage = AuditPage &
-  Required<Pick<AuditPage, "url" | "static" | "rendered" | "linkChecks" | "imageChecks">>;
+  Required<Pick<AuditPage, "url" | "static" | "linkChecks" | "imageChecks">> & { rendered: CompleteRenderedFacts };
+
+/** @description Rendered facts of a crawled page. Both the browser collector and the static fallback always fill these. */
+export type CompleteRenderedFacts = RenderedPageFacts &
+  Required<Pick<RenderedPageFacts, "openGraph" | "twitter" | "images" | "imagesMissingAlt" | "schemaTypes">>;
 
 /** @description One request a browser tab makes, as Playwright or Puppeteer hands it over. Each driver has a different
  * subset of these methods, so the render code checks for each before calling it. */
@@ -342,3 +378,80 @@ export type UrlGuard = (url: string) => { ok: boolean; [field: string]: unknown 
 
 /** @description Says whether a host name resolves to a private address. */
 export type PrivateDnsGuard = (hostname: string) => Promise<boolean> | boolean;
+
+/** @description A fetch function the audit uses in place of the global one, as fetchPublicUrl takes it. */
+export type AuditFetcher = (input: string, init?: RequestInit) => Promise<Response> | Response;
+
+/** @description A postal address as the LocalBusiness schema reader keeps it. */
+export interface SchemaAddress {
+  streetAddress?: string;
+  postalCode?: string;
+}
+
+/** @description The phones, addresses and names that one or more LocalBusiness nodes carry. */
+export interface SchemaNap {
+  telephones?: string[];
+  addresses?: SchemaAddress[];
+  names?: string[];
+}
+
+/** @description One LocalBusiness node: the page's own, a listed partner location or a department. */
+export interface SchemaNapEntry extends SchemaNap {
+  name?: string;
+  url?: string;
+  locality?: string;
+  key?: string;
+}
+
+/** @description What a page's LocalBusiness JSON-LD says, as localBusinessSchema in local-depth.js sums it up. */
+export interface LocalBusinessSchema extends SchemaNap {
+  streetAddress?: boolean;
+  areaServed?: string[];
+  nodes?: SchemaNapEntry[];
+  partnersOnly?: boolean;
+  listed?: SchemaNapEntry[];
+  units?: SchemaNapEntry[];
+  organization?: SchemaNap;
+}
+
+/** @description A Google Business Profile location, with the fields the listing rules read. */
+export interface GoogleLocation {
+  name?: string;
+  title?: string;
+  websiteUri?: string;
+  phoneNumbers?: { primaryPhone?: string };
+  storefrontAddress?: {
+    addressLines?: string[];
+    locality?: string;
+    administrativeArea?: string;
+    postalCode?: string;
+    regionCode?: string;
+  };
+  metadata?: { mapsUri?: string };
+  regularHours?: { periods?: unknown[] };
+  specialHours?: { specialHourPeriods?: ({ startDate?: { year?: number; month?: number; day?: number } } | null)[] };
+  profile?: { description?: string };
+  categories?: { primaryCategory?: { displayName?: string }; additionalCategories?: unknown[] };
+  reviews?: GoogleReviews | null;
+}
+
+/** @description The latest reviews of a Google Business Profile location. */
+export interface GoogleReviews {
+  reviews?: { replied?: boolean; createTime?: string; starRating?: string }[];
+  totalReviewCount?: number;
+  averageRating?: number;
+}
+
+/** @description A Merchant Center product, with the fields the listing rules read. */
+export interface MerchantProduct {
+  name?: string;
+  productAttributes?: { link?: string };
+  attributes?: { link?: string };
+  productStatus?: { itemLevelIssues?: { severity?: string; code?: string; description?: string }[] };
+}
+
+/** @description What the connected Google accounts returned for the audited site. */
+export interface GoogleListings {
+  business?: { checked?: boolean; locations?: GoogleLocation[] } | null;
+  merchant?: { checked?: boolean; products?: MerchantProduct[] } | null;
+}
