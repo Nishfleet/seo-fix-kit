@@ -203,6 +203,7 @@ export async function updateSiteBrief(request, env) {
       ? await setBriefStatus(env, loaded.ownerEmail, loaded.briefId, String(input.status || ""))
       : { entry: await ownedEntry(env, loaded) };
   if (set.error) return failed(set);
+  if (!set.entry) return jsonNoStore({ error: "Brief not found." }, 404);
   return jsonNoStore({
     ok: true,
     brief: appBriefEntry(set.entry, loaded.origin),
@@ -234,6 +235,7 @@ export async function shareSiteBrief(request, env) {
   });
   if (made.error) return failed(made);
   const entry = await ownedEntry(env, loaded);
+  if (!entry) return jsonNoStore({ error: "Brief not found." }, 404);
   return jsonNoStore({ ok: true, brief: appBriefEntry(entry, loaded.origin) });
 }
 
