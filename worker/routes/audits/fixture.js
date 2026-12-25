@@ -1,5 +1,6 @@
 /** @description The JavaScript-rendered demo page used to prove the audit handles rendered content. */
 
+/** @param {string} origin */
 export function renderedFixture(origin) {
   return `<!doctype html>
 <html lang="en">
