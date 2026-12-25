@@ -9,6 +9,11 @@ const MIN_VIEWS = 20;
 const MIN_PAGE_VIEWS = 10;
 const DAY_MS = 86_400_000;
 
+/** @typedef {{ label: string, good: number, poor: number, unit: string, max: number }} RumLimits */
+/** @typedef {{ p75: number | null, views: number, rating: string, last7?: number | null, before?: number | null }} RumMetricSummary */
+/** @typedef {{ day: string, device?: string, metric: string, bucket: number, views?: number | string | null }} RumBucketRow */
+/** @typedef {{ path: string, device: string, views: number | string, lcp_poor?: number | null, inp_poor?: number | null, cls_poor?: number | null, lcp_element?: string | null }} RumPageRow */
+
 export const RUM_METRICS = Object.freeze({
   lcp: { label: "Largest Contentful Paint", good: 2500, poor: 4000, unit: "ms", max: 60_000 },
   inp: { label: "Interaction to Next Paint", good: 200, poor: 500, unit: "ms", max: 60_000 },
@@ -46,6 +51,7 @@ export function aiBrowserOf(hint = "") {
   return found ? `${found[0]} browser` : "";
 }
 
+/** @param {unknown} referrerHost @param {unknown} [utmSource] */
 export function aiEngineOf(referrerHost, utmSource) {
   for (const value of [referrerHost, utmSource]) {
     const host = String(value || "")
@@ -58,13 +64,15 @@ export function aiEngineOf(referrerHost, utmSource) {
   return "";
 }
 
+/** @param {string} metric @param {number | null | undefined} value */
 export function rumRating(metric, value) {
-  const limits = RUM_METRICS[metric];
+  const limits = /** @type {Record<string, RumLimits | undefined>} */ (RUM_METRICS)[metric];
   if (!limits || value === null || value === undefined) return "";
   if (value <= limits.good) return "good";
   return value <= limits.poor ? "needs-improvement" : "poor";
 }
 
+/** @param {string} metric @param {number} value */
 export function bucketOf(metric, value) {
   if (metric === "cls") return Math.min(100, Math.floor(value * 100));
   if (value < 1000) return Math.floor(value / 25) * 25;
@@ -73,8 +81,10 @@ export function bucketOf(metric, value) {
   return 30_000;
 }
 
+/** @param {string} metric @param {number} bucket */
 const bucketValue = (metric, bucket) => (metric === "cls" ? bucket / 100 : bucket);
 
+/** @param {{ bucket: number, views: number }[]} rows @param {string} metric */
 export function p75(rows, metric) {
   const sorted = rows.filter((row) => row.views > 0).sort((a, b) => a.bucket - b.bucket);
   const total = sorted.reduce((sum, row) => sum + row.views, 0);
@@ -84,9 +94,10 @@ export function p75(rows, metric) {
     seen += row.views;
     if (seen >= total * 0.75) return bucketValue(metric, row.bucket);
   }
-  return bucketValue(metric, sorted.at(-1).bucket);
+  return bucketValue(metric, /** @type {{ bucket: number }} */ (sorted.at(-1)).bucket);
 }
 
+/** @param {unknown} value */
 function cleanPath(value) {
   let path = String(value || "/").slice(0, 400);
   if (!path.startsWith("/")) return "/";
@@ -94,12 +105,14 @@ function cleanPath(value) {
   return path.slice(0, 200);
 }
 
+/** @param {unknown} value */
 function cleanElement(value) {
   let out = "";
   for (const char of String(value || "").slice(0, 120)) if (/[\w#.\-: >()[\]="']/.test(char)) out += char;
   return out.slice(0, 80);
 }
 
+/** @param {Record<string, any>} body */
 function missingSource(body) {
   const host = String(body.r || "")
     .toLowerCase()
@@ -110,6 +123,7 @@ function missingSource(body) {
   return "direct";
 }
 
+/** @param {{ path: string, source: string, views?: number | string | null }[]} [rows] */
 export function summarizeMissingPages(rows = []) {
   const pages = new Map();
   for (const row of rows) {
@@ -135,10 +149,12 @@ export function summarizeMissingPages(rows = []) {
     }));
 }
 
+/** @param {Record<string, any> | null | undefined} body */
 export function cleanRumView(body) {
   if (!body || typeof body !== "object") return null;
   const key = String(body.k || "");
   if (!key.startsWith(RUM_KEY_PREFIX) || key.length > 80) return null;
+  /** @type {Record<string, number>} */
   const metrics = {};
   for (const [metric, limits] of Object.entries(RUM_METRICS)) {
     const raw = body[metric];
@@ -158,6 +174,7 @@ export function cleanRumView(body) {
   };
 }
 
+/** @param {unknown} value */
 function hostnameOf(value) {
   try {
     return new URL(String(value || "")).hostname.toLowerCase();
@@ -166,6 +183,7 @@ function hostnameOf(value) {
   }
 }
 
+/** @param {unknown} origin @param {unknown} host */
 export function originMatches(origin, host) {
   const hostname = hostnameOf(origin);
   const bare = String(host || "")
@@ -174,8 +192,10 @@ export function originMatches(origin, host) {
   return Boolean(bare) && (hostname === bare || hostname.endsWith(`.${bare}`));
 }
 
+/** @param {number} now @param {number} days */
 const dayBefore = (now, days) => new Date(now - days * DAY_MS).toISOString().slice(0, 10);
 
+/** @param {RumBucketRow[]} rows */
 function metricsFrom(rows) {
   const byMetric = new Map();
   for (const row of rows) {
@@ -183,6 +203,7 @@ function metricsFrom(rows) {
     const buckets = byMetric.get(row.metric);
     buckets.set(row.bucket, (buckets.get(row.bucket) || 0) + Number(row.views || 0));
   }
+  /** @type {Record<string, RumMetricSummary>} */
   const out = {};
   for (const metric of Object.keys(RUM_METRICS)) {
     const buckets = byMetric.get(metric);
@@ -195,14 +216,17 @@ function metricsFrom(rows) {
   return out;
 }
 
+/** @param {{ buckets?: RumBucketRow[], pages?: RumPageRow[], now?: number }} [options] */
 export function summarizeRum({ buckets = [], pages = [], now = Date.now() } = {}) {
   const since = dayBefore(now, RUM_WINDOW_DAYS);
   const freshSince = dayBefore(now, RUM_FRESH_DAYS);
   const rows = buckets.filter((row) => row.day >= since);
+  /** @param {RumBucketRow[]} list @param {string} metric */
   const views = (list, metric) =>
     list.filter((row) => row.metric === metric).reduce((sum, row) => sum + Number(row.views || 0), 0);
   const total = Math.max(views(rows, "lcp"), views(rows, "ttfb"));
-  if (total < MIN_VIEWS) return { status: "waiting", views: total, windowDays: RUM_WINDOW_DAYS };
+  if (total < MIN_VIEWS) return { status: /** @type {const} */ ("waiting"), views: total, windowDays: RUM_WINDOW_DAYS };
+  /** @type {Record<string, { views: number, metrics: Record<string, RumMetricSummary>, passes: boolean }>} */
   const devices = {};
   for (const device of DEVICES) {
     const mine = rows.filter((row) => row.device === device);
@@ -231,6 +255,7 @@ export function summarizeRum({ buckets = [], pages = [], now = Date.now() } = {}
   const slowPages = pages
     .filter((page) => Number(page.views) >= MIN_PAGE_VIEWS)
     .map((page) => {
+      /** @param {number | null | undefined} count */
       const share = (count) => Math.round((Number(count || 0) / Number(page.views)) * 100);
       return {
         path: page.path,
@@ -246,7 +271,7 @@ export function summarizeRum({ buckets = [], pages = [], now = Date.now() } = {}
     .sort((a, b) => b.lcpPoor + b.inpPoor + b.clsPoor - (a.lcpPoor + a.inpPoor + a.clsPoor) || b.views - a.views)
     .slice(0, 10);
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     windowDays: RUM_WINDOW_DAYS,
     freshDays: RUM_FRESH_DAYS,
     views: total,
@@ -257,6 +282,7 @@ export function summarizeRum({ buckets = [], pages = [], now = Date.now() } = {}
   };
 }
 
+/** @param {{ engine: string, path: string, views?: number | string | null }[]} [rows] */
 export function summarizeAiVisits(rows = []) {
   const engines = new Map();
   const pages = new Map();
@@ -269,6 +295,7 @@ export function summarizeAiVisits(rows = []) {
     pages.set(row.path, page);
   }
   const total = [...engines.values()].reduce((sum, views) => sum + views, 0);
+  /** @param {Map<string, number>} map */
   const sorted = (map) =>
     [...map]
       .map(([engine, views]) => ({ engine, views }))
@@ -292,6 +319,7 @@ export const OWN_SITE_RUM = Object.freeze({
 
 export const ownRumAttribute = () => ` data-rum="${OWN_SITE_RUM.key}"`;
 
+/** @param {{ scriptUrl: string, key: string }} options */
 export const rumSnippet = ({ scriptUrl, key }) => `<script async src="${scriptUrl}" data-key="${key}"></script>`;
 
 export const RUM_SCRIPT = `(function () {

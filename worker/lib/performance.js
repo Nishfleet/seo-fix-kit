@@ -5,6 +5,7 @@ const BUCKET_COLUMNS = [...LATENCY_EDGES_MS, Infinity].map((_, index) => `b${ind
 const OTHER_SAMPLE_RATE = 0.2;
 const ALERT_MIN_REQUESTS = 20;
 
+/** @type {ReadonlyArray<{ label: string, p95Ms: number, matches: (route: string) => boolean }>} */
 export const LATENCY_BUDGETS = Object.freeze([
   { label: "/api/public-check", p95Ms: 12000, matches: (route) => route === "POST /api/public-check" },
   { label: "/api/reports/:id", p95Ms: 1500, matches: (route) => route === "GET /api/reports/:id" },
@@ -14,6 +15,7 @@ export const LATENCY_BUDGETS = Object.freeze([
 
 const dbTimers = new WeakMap();
 
+/** @param {Request} request @returns {(ms: number) => void} */
 export function trackDbTime(request) {
   const timer = { ms: 0 };
   dbTimers.set(request, timer);
@@ -22,41 +24,50 @@ export function trackDbTime(request) {
   };
 }
 
+/** @param {Request} request */
 export const dbTimeOf = (request) => dbTimers.get(request)?.ms ?? null;
 
+/** @param {number} ms */
 export function bucketIndex(ms) {
   const index = LATENCY_EDGES_MS.findIndex((edge) => ms < edge);
   return index === -1 ? LATENCY_EDGES_MS.length : index;
 }
 
+/** @param {number[]} counts @returns {number | null} */
 export function p95FromBuckets(counts) {
   const total = counts.reduce((sum, count) => sum + Number(count || 0), 0);
   if (!total) return null;
   let seen = 0;
   for (let index = 0; index < counts.length; index += 1) {
     seen += Number(counts[index] || 0);
-    if (seen >= total * 0.95) return LATENCY_EDGES_MS[index] ?? LATENCY_EDGES_MS.at(-1);
+    if (seen >= total * 0.95) return LATENCY_EDGES_MS[index] ?? /** @type {number} */ (LATENCY_EDGES_MS.at(-1));
   }
-  return LATENCY_EDGES_MS.at(-1);
+  return /** @type {number} */ (LATENCY_EDGES_MS.at(-1));
 }
 
+/** @param {number} totalMs @param {number | null | undefined} dbMs */
 export function serverTimingHeader(totalMs, dbMs) {
   const parts = [`total;dur=${totalMs.toFixed(1)}`];
   if (dbMs !== null && dbMs !== undefined) parts.push(`db;dur=${dbMs.toFixed(1)};desc="D1"`);
   return parts.join(", ");
 }
 
+/** @param {string} method @param {string | null | undefined} pattern */
 export const routeKey = (method, pattern) =>
   `${method} ${pattern && pattern !== "*" ? pattern : "other"}`.slice(0, 160);
 
+/** @param {string} route */
 export const isBudgeted = (route) => LATENCY_BUDGETS.some((budget) => budget.matches(route));
 
+/** @param {string} route @param {number} [random] */
 export function shouldSample(route, random = Math.random()) {
   return isBudgeted(route) || random < OTHER_SAMPLE_RATE;
 }
 
+/** @param {Date} date */
 const hourOf = (date) => date.toISOString().slice(0, 13);
 
+/** @param {D1Database} db @param {string} route @param {number} ms @param {Date} [now] */
 export async function recordLatency(db, route, ms, now = new Date()) {
   try {
     const column = BUCKET_COLUMNS[bucketIndex(ms)];
@@ -72,6 +83,7 @@ export async function recordLatency(db, route, ms, now = new Date()) {
   }
 }
 
+/** @param {Env} env @param {string} sinceHour */
 async function latencyRows(env, sinceHour) {
   const { results } = await env.WAITLIST_DB.prepare(
     `SELECT route, SUM(count) AS count, ${BUCKET_COLUMNS.map((column) => `SUM(${column}) AS ${column}`).join(", ")}
@@ -82,6 +94,7 @@ async function latencyRows(env, sinceHour) {
   return results || [];
 }
 
+/** @param {Record<string, unknown>[]} rows */
 export function budgetReport(rows) {
   return LATENCY_BUDGETS.map((budget) => {
     const counts = BUCKET_COLUMNS.map(() => 0);
@@ -104,8 +117,10 @@ export function budgetReport(rows) {
   });
 }
 
+/** @param {number} hours */
 const sinceHours = (hours) => hourOf(new Date(Date.now() - hours * 3_600_000));
 
+/** @param {Env} env */
 export async function latencyOverBudget(env) {
   try {
     const report = budgetReport(await latencyRows(env, sinceHours(1)));
@@ -119,6 +134,10 @@ export async function latencyOverBudget(env) {
   }
 }
 
+/** @typedef {{ p75: number | null, rating: string }} SpeedReading */
+/** @typedef {{ ready: boolean, views: number, [metric: string]: unknown }} OwnSiteSpeed */
+
+/** @param {Env} env @returns {Promise<OwnSiteSpeed>} */
 export async function ownSiteSpeed(env) {
   try {
     const since = new Date(Date.now() - (RUM_WINDOW_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
@@ -128,7 +147,9 @@ export async function ownSiteSpeed(env) {
     )
       .bind(OWN_SITE_RUM.owner, OWN_SITE_RUM.host, since)
       .all();
-    const summary = summarizeRum({ buckets: results || [] });
+    const summary = summarizeRum({
+      buckets: /** @type {import("../../shared/real-visitors.js").RumBucketRow[]} */ (results || [])
+    });
     if (summary.status !== "ready") return { ready: false, views: summary.views };
     const metrics = summary.devices.desktop?.metrics || {};
     return {
@@ -146,6 +167,7 @@ export async function ownSiteSpeed(env) {
   }
 }
 
+/** @param {string} metric @param {number | null | undefined} value */
 export const formatSpeedValue = (metric, value) =>
   value === null || value === undefined
     ? "n/a"
@@ -155,6 +177,7 @@ export const formatSpeedValue = (metric, value) =>
         ? `${(value / 1000).toFixed(1)} s`
         : `${Math.round(value)} ms`;
 
+/** @param {Env} env */
 export async function speedDigestLines(env) {
   const [own, latency] = await Promise.all([
     ownSiteSpeed(env),
@@ -162,7 +185,7 @@ export async function speedDigestLines(env) {
   ]);
   const ownLine = own.ready
     ? `seofixkit.com real visitors, p75 over ${RUM_WINDOW_DAYS} days: ${CORE_METRICS.map(
-        (metric) => `${metric.toUpperCase()} ${formatSpeedValue(metric, own[metric].p75)}`
+        (metric) => `${metric.toUpperCase()} ${formatSpeedValue(metric, /** @type {SpeedReading} */ (own[metric]).p75)}`
       ).join(", ")} (${own.views} views)`
     : `seofixkit.com real visitors: ${own.views} views so far, p75 shows at 20`;
   const apiLine = `API p95, last 24 hours: ${latency
