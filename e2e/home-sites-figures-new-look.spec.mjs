@@ -70,7 +70,7 @@ test("A site with no audit says when its first check runs and shows 0 reports", 
   await seedSite(request, email, "fresh.example");
 
   await page.goto("/beta/sites/fresh.example");
-  await expect(page.getByText(/^No audit yet · first weekly check on \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
+  await expect(page.getByText(/^No audit yet · first weekly check on \d{1,2} [A-Z][a-z]{2}( \d{4})?$/)).toBeVisible();
   await expect(page.getByText(/Checked weekly/)).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /Reports/ })).toHaveText("Reports0");
   const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Sites" });
