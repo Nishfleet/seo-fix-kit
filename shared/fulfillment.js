@@ -14,6 +14,7 @@ export const FIX_REQUEST_STATUSES = new Set(STATUSES);
 
 export const ADMIN_EDITABLE_FIX_REQUEST_STATUSES = new Set(["checkout_created", "in_progress", "delivered"]);
 
+/** @param {unknown} value @param {string} [fallback] */
 export function normalizeFixRequestStatus(value, fallback = "new") {
   const status = String(value || "")
     .trim()
@@ -21,7 +22,9 @@ export function normalizeFixRequestStatus(value, fallback = "new") {
   return FIX_REQUEST_STATUSES.has(status) ? status : fallback;
 }
 
+/** @param {unknown} status */
 export function fixRequestStatusLabel(status) {
+  /** @type {Record<string, string>} */
   const labels = {
     new: "Request saved",
     checkout_created: "Checkout not finished",
@@ -36,6 +39,11 @@ export function fixRequestStatusLabel(status) {
   return labels[normalizeFixRequestStatus(status)] || labels.new;
 }
 
+/** @typedef {{ status?: string, paid_at?: string | null, paidAt?: string | null, payment_id?: string | null,
+ *   paymentId?: string | null, customer_note?: string | null, customerNote?: string | null, delivery_url?: string | null,
+ *   deliveryUrl?: string | null, final_report_id?: string | null, finalReportId?: string | null }} FixRequestFields */
+/** @typedef {{ status?: string, executable?: number, approvedExecutable?: number, approved_executable?: number }} ProposalSummary */
+/** @param {FixRequestFields} [fixRequest] @param {ProposalSummary | null} [proposalSummary] */
 export function repairDeliveryReadiness(fixRequest = {}, proposalSummary = {}) {
   const status = normalizeFixRequestStatus(fixRequest.status || "new");
   const paymentConfirmed = Boolean(
@@ -99,18 +107,23 @@ export function repairDeliveryReadiness(fixRequest = {}, proposalSummary = {}) {
   };
 }
 
+/** @param {string} id @param {string} label */
 const readinessBlocker = (id, label) => ({ id, label });
 
+/** @param {{ EMAIL?: { send?: unknown }, SEOFIXKIT_EMAIL_FROM?: string } | null | undefined} env */
 export function isEmailConfigured(env) {
   const emailBindingReady = typeof env?.EMAIL?.send === "function";
   const fromEmail = normalizeEmail(senderEmail(env?.SEOFIXKIT_EMAIL_FROM || ""));
   return Boolean(emailBindingReady && fromEmail);
 }
 
+/** @param {{ SEOFIXKIT_ADMIN_EMAIL?: string } | null | undefined} env */
 export function adminNotificationEmail(env) {
   return normalizeEmail(env?.SEOFIXKIT_ADMIN_EMAIL || "");
 }
 
+/** @typedef {{ source: string, signIns: number, buyers: number, fixPackRevenueMinor?: Record<string, number> }} SourceRow */
+/** @param {SourceRow[] | null} [sources] */
 function sourceLines(sources = []) {
   return (sources || []).map((entry) => {
     const money = Object.entries(entry.fixPackRevenueMinor || {})
@@ -120,6 +133,7 @@ function sourceLines(sources = []) {
   });
 }
 
+/** @param {Record<string, number> | null | undefined} sales @param {Record<string, number> | null | undefined} subscriptions @param {any} revenue */
 function salesLines(sales, subscriptions, revenue) {
   if (!sales) return [];
   return [
@@ -136,12 +150,16 @@ function salesLines(sales, subscriptions, revenue) {
   ];
 }
 
+/** @param {unknown} minor */
 const usd = (minor) => `$${Math.round(Number(minor || 0) / 100).toLocaleString("en-US")}`;
+/** @param {number | null | undefined} value */
 const pctText = (value) => (value === null || value === undefined ? "n/a" : `${value}%`);
 
+/** @param {any} revenue the revenue section of the ops snapshot */
 function revenueLines(revenue) {
   if (!revenue?.month) return [];
   const { month, lastMonth, rates, channels = [] } = revenue;
+  /** @param {string} label @param {{ refunded: number, refundPct: number | null, disputed: number, disputePct: number | null, paid: number }} entry */
   const rateLine = (label, entry) =>
     `${label}: ${entry.refunded} refunded (${pctText(entry.refundPct)}), ${entry.disputed} disputed (${pctText(entry.disputePct)}) of ${entry.paid} paid`;
   return [
@@ -154,12 +172,13 @@ function revenueLines(revenue) {
       : []),
     ...(channels.length
       ? [
-          `Lifetime revenue by first touch: ${channels.map((row) => `${row.channel} ${usd(row.revenueMinor)} from ${row.payers} (LTV ${usd(row.ltvMinor)})`).join(", ")}`
+          `Lifetime revenue by first touch: ${channels.map((/** @type {{ channel: string, revenueMinor: number, payers: number, ltvMinor: number }} */ row) => `${row.channel} ${usd(row.revenueMinor)} from ${row.payers} (LTV ${usd(row.ltvMinor)})`).join(", ")}`
         ]
       : [])
   ];
 }
 
+/** @param {any} health the account-health section of the ops snapshot @param {Array<{ reason: string, count: number }>} [cancelReasons] */
 function healthLines(health, cancelReasons = []) {
   if (!health) return [];
   return [
@@ -169,11 +188,14 @@ function healthLines(health, cancelReasons = []) {
     `Activation: ${health.activation.activated} of ${health.activation.cohort} sign-ins from 1 to 30 days ago ran an audit (${health.activation.pct}%)`,
     `Retention: ${health.retention.retained} of ${health.retention.subscribers} subscribers older than 28 days audited in the last 28 days (${health.retention.pct}%)`,
     ...(health.heaviest || []).map(
-      (row) => `Heaviest, 30 days: ${row.owner}: ${row.audits} audits, ${row.pages} pages, ${row.aiAnswers} AI answers`
+      (/** @type {{ owner: string, audits: number, pages: number, aiAnswers: number }} */ row) =>
+        `Heaviest, 30 days: ${row.owner}: ${row.audits} audits, ${row.pages} pages, ${row.aiAnswers} AI answers`
     )
   ];
 }
 
+/** @typedef {{ provider: string, model: string, answered: number, failed: number, failing?: boolean, lastError?: string }} EngineRow */
+/** @param {EngineRow[] | null} [engines] */
 function aiEngineLines(engines = []) {
   return (engines || []).map(
     (engine) =>
@@ -199,8 +221,9 @@ function paymentCheckLine(checks) {
   return `${parts.join(", ")} in 24h`;
 }
 
+/** @param {{ appOrigin: string, snapshot: Record<string, any> }} input the daily ops snapshot from the admin metrics */
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
-  const failingEngines = (snapshot.aiEngines || []).filter((engine) => engine.failing).length;
+  const failingEngines = (snapshot.aiEngines || []).filter((/** @type {EngineRow} */ engine) => engine.failing).length;
   const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue${
     failingEngines ? `, ${failingEngines} AI engine${failingEngines === 1 ? "" : "s"} failing` : ""
   }`;
@@ -240,25 +263,30 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   ]
     .filter(Boolean)
     .join("\n");
+  /** @param {string} title @param {string[]} lines */
   const section = (title, lines) => (lines.length ? emailSubheading(title) + emailList(lines, { tone: "muted" }) : "");
   const html = [
     emailEyebrow("Daily ops digest"),
     emailHeading(`${snapshot.openPaid} paid open, ${snapshot.overdue} overdue`),
     emailDetails([
-      ["Paid open", String(snapshot.openPaid)],
+      /** @type {[string, string]} */ (["Paid open", String(snapshot.openPaid)]),
       ["In progress", String(snapshot.inProgress)],
       ["Delivered today", String(snapshot.deliveredToday)],
       ["Overdue", String(snapshot.overdue)],
       ["Webhook errors", String(snapshot.webhookErrors)],
-      ...(snapshot.paymentReconcile ? [["Payment checks", paymentCheckLine(snapshot.paymentReconcile)]] : []),
+      ...(snapshot.paymentReconcile
+        ? [/** @type {[string, string]} */ (["Payment checks", paymentCheckLine(snapshot.paymentReconcile)])]
+        : []),
       ["Email errors", String(snapshot.emailErrors)],
       [
         "Audits",
         `${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`
       ],
       ["Monitors overdue", String(snapshot.overdueSchedules ?? 0)],
-      ...(snapshot.customerEmails ? [["Customer emails", customerEmailsLine(snapshot.customerEmails)]] : []),
-      ...(snapshot.support ? [["Support", supportStatsLine(snapshot.support)]] : []),
+      ...(snapshot.customerEmails
+        ? [/** @type {[string, string]} */ (["Customer emails", customerEmailsLine(snapshot.customerEmails)])]
+        : []),
+      ...(snapshot.support ? [/** @type {[string, string]} */ (["Support", supportStatsLine(snapshot.support)])] : []),
       ["Oldest open request", snapshot.oldestOpenCreatedAt || ""]
     ]),
     section("Sales, last 7 days", sales),
@@ -275,6 +303,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   return { subject, text, html, preheader: `${snapshot.openPaid} paid open, ${snapshot.overdue} overdue.` };
 }
 
+/** @param {unknown} input */
 export function normalizeEmail(input) {
   const email = String(input || "")
     .trim()
@@ -284,15 +313,19 @@ export function normalizeEmail(input) {
   return email;
 }
 
+/** @param {unknown} value */
 function senderEmail(value) {
   const raw = String(value || "").trim();
   const match = raw.match(/<([^>]+)>/);
   return match ? match[1] : raw;
 }
 
+/** @param {{ text: string }} input */
 export function buildBillingAlertEmail({ text }) {
   const [first = "", ...rest] = String(text || "").split("\n");
+  /** @type {Array<[string, string]>} */
   const rows = [];
+  /** @type {string[]} */
   const notes = [];
   for (const line of rest) {
     const match = line.match(/^([^:]{1,40}): (.*)$/);
@@ -312,6 +345,7 @@ export function buildBillingAlertEmail({ text }) {
   };
 }
 
+/** @param {{ appOrigin: string, line: string }} input */
 export function buildOpsAlertEmail({ appOrigin, line }) {
   return {
     subject: `SEO Fix Kit alert: ${line}`,
