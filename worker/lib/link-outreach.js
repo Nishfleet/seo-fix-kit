@@ -213,10 +213,20 @@ export async function contactsFor(
 ) {
   const domain = registrableDomain(domainInput);
   if (!domain) throw new LinkOutreachError("Pass a site, like blog.com.", 400, "BAD_DOMAIN");
-  return cached(env, `link-outreach/contacts/${domain}.json`, 30 * DAY_MS, now, async () => {
+  return cached(env, `link-outreach/contacts-v2/${domain}.json`, 30 * DAY_MS, now, async () => {
     const get = politeFetcher(fetcher, privateAddressResolver);
     const home = (await get(`https://${domain}/`)) || (await get(`https://www.${domain}/`));
-    if (!home?.ok) return { domain, emails: [], pages: [], socials: [], writeForUs: false, reachable: false };
+    if (!home?.ok)
+      return {
+        domain,
+        emails: [],
+        pages: [],
+        socials: [],
+        writeForUs: false,
+        guestPostPage: "",
+        sellsLinks: [],
+        reachable: false
+      };
     const first = contactsFromHtml(home.html, home.url);
     const more = await runBounded(first.pages.slice(0, 3), 3, async (url) => {
       const page = await get(url);
@@ -230,7 +240,11 @@ export async function contactsFor(
       emails: unique("emails", 6),
       pages: unique("pages", 4),
       socials: unique("socials", 4),
-      writeForUs: all.some((row) => row.writeForUs)
+      writeForUs: all.some((row) => row.writeForUs),
+      guestPostPage: all.find((row) => row.guestPostPage)?.guestPostPage || "",
+      sellsLinks: [
+        ...new Map(all.flatMap((row) => row.sellsLinks || []).map((row) => [row.label, row])).values()
+      ].slice(0, 3)
     };
   });
 }
