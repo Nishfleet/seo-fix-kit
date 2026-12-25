@@ -1921,6 +1921,61 @@ ${Object.entries(SPEED_LABELS)
       </section>`
     : "";
 
+const problemsText = (count) => `${count} ${count === 1 ? "problem" : "problems"}`;
+const historyFact = (row) => `${row.score}/100, ${problemsText(row.findings)} (${row.day})`;
+const historyDay = (day) =>
+  `<time datetime="${day}">${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</time>`;
+const historyFactHtml = (row) => `${row.score}/100, ${problemsText(row.findings)}, ${historyDay(row.day)}`;
+
+/** @param {object|null} history from ownScoreHistory: first, latest, lowest and weekly rows of our own daily audits
+ * @param {string} origin site origin
+ * @param {boolean} newLook new-look page, which folds the weekly table away
+ * @returns {string} the "our own site" section, or "" with no history so the page never shows an empty block */
+const ownHistorySection = (history, origin, newLook) => {
+  if (!history?.count) return "";
+  const host = escapeHtml(history.host);
+  const table = `<table class="history-table">
+            <caption>The last audit recorded in each week. Weeks start on Monday.</caption>
+            <thead><tr><th scope="col">Week of</th><th scope="col">Score</th><th scope="col">Problems</th></tr></thead>
+            <tbody>
+${history.weeks.map((row) => `              <tr><th scope="row">${historyDay(row.week)}</th><td>${row.score}/100</td><td>${row.findings}</td></tr>`).join("\n")}
+            </tbody>
+          </table>`;
+  return `
+      <section class="receipt own-history" aria-label="Our own site, audited every day">
+        <h2>Our own site, audited every day</h2>
+        <p>Every day SEO Fix Kit runs its own automated audit of <code>https://${host}/</code>, the same audit customers run, from our own account. These are the scores it recorded over the last ${history.windowDays} days, one per day (the last audit of each day). They are audit scores only: no traffic or ranking claim is made. Read <a href="${origin}/methodology">how the audit works</a>.</p>
+        <dl>
+          <dt>First recorded</dt><dd>${historyFactHtml(history.first)}</dd>
+          <dt>Latest</dt><dd>${historyFactHtml(history.latest)}</dd>
+          <dt>Lowest</dt><dd>${historyFactHtml(history.lowest)}</dd>
+          <dt>Days recorded</dt><dd>${history.count}</dd>
+        </dl>
+        ${newLook ? `<details class="fold"><summary>Score by week</summary>${table}</details>` : table}
+      </section>`;
+};
+
+/** @param {object|null} history from ownScoreHistory
+ * @param {string} origin site origin
+ * @returns {string} the same facts as ownHistorySection, as Markdown, or "" with no history */
+const ownHistoryMarkdown = (history, origin) =>
+  history?.count
+    ? `## Our own site, audited every day
+
+Every day SEO Fix Kit runs its own automated audit of https://${history.host}/, the same audit customers run, from our own account. These are the scores it recorded over the last ${history.windowDays} days, one per day (the last audit of each day). They are audit scores only: no traffic or ranking claim is made. How the audit works: ${origin}/methodology
+
+- First recorded: ${historyFact(history.first)}
+- Latest: ${historyFact(history.latest)}
+- Lowest: ${historyFact(history.lowest)}
+- Days recorded: ${history.count}
+
+| Week of | Score | Problems |
+| --- | --- | --- |
+${history.weeks.map((row) => `| ${row.week} | ${row.score} | ${row.findings} |`).join("\n")}
+
+`
+    : "";
+
 const PROOF_STEP_CHANGES = [
   `The first audit found ${PROOF_CASE.before.findings} problems.`,
   "Fix 1: faster fonts and styles, clearer headings, and contact details search engines can read.",
@@ -1968,7 +2023,7 @@ const proofDetails = (newLook) =>
     ? `<details class="fold"><summary>What each fix changed, in technical terms</summary>${proofChanges(true).trim()}</details><details class="fold"><summary>Case details</summary>${proofReceipt().trim()}</details><details class="fold"><summary>What this case study does not claim</summary>${proofBoundary(true).trim()}</details>`
     : `${proofReceipt()}${proofChanges(false)}${proofBoundary(false)}`;
 
-function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}) {
+function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}, history = null) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
   return `<!doctype html>
@@ -2015,6 +2070,12 @@ ${ldBlock(
       .receipt dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
       .receipt dt { color: var(--ink-muted); font-weight: 500; }
       .receipt dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+      .history-table { border-collapse: collapse; margin: 16px 0 0; max-width: 560px; width: 100%; }
+      .history-table caption { color: var(--ink-muted); font-size: 14px; margin-bottom: 8px; text-align: left; }
+      .history-table th, .history-table td { border-bottom: 1px solid var(--line); font-size: 15px; padding: 8px 12px; text-align: left; }
+      .history-table thead th { color: var(--ink); font-weight: 600; }
+      .history-table tbody th, .history-table td { color: var(--ink-soft); font-weight: 500; }
+      .history-table :is(td, thead th:not(:first-child)) { font-variant-numeric: tabular-nums; text-align: right; }
       .boundary { background: var(--gold-surface); border: 1px solid var(--gold-line); border-radius: var(--radius-lg); padding: 20px 22px; margin: 24px 0; }
       @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .receipt dl { grid-template-columns: 1fr; gap: 2px 0; } .receipt dd { margin-bottom: 8px; } main { padding-top: 32px; } }
     </style>
@@ -2042,7 +2103,7 @@ ${ldBlock(
           <p>Score <strong>${PROOF_CASE.after.score}</strong>/100 &middot; ${PROOF_CASE.after.findings} problems</p>
         ${stepChange(newLook, 2)}</article>
       </section>
-${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${customerQuotesHtml(quotes)}
+${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${ownHistorySection(history, origin, newLook)}${customerQuotesHtml(quotes)}
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
@@ -2055,7 +2116,10 @@ ${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${customerQuotesHt
 </html>`;
 }
 
-const proofCaseMarkdown = (origin) => `# SEO Fix Kit case study: 85 to 100 in two fixes (${PROOF_CASE.caseDate})
+const proofCaseMarkdown = (
+  origin,
+  history = null
+) => `# SEO Fix Kit case study: 85 to 100 in two fixes (${PROOF_CASE.caseDate})
 
 Our founder’s ${PROOF_CASE.siteLabel} (${PROOF_CASE.site}) went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} problems after two owner-approved changes. Published with consent, with internal details removed.
 
@@ -2088,7 +2152,7 @@ ${PROOF_CASE.changes.map((change) => `- ${change.label}: ${change.summary}`).joi
 - Published with the founder’s consent, with internal details removed. It is not a paid Fix Pack delivery.
 - Another site will start from different numbers and end at different ones. This result applies to this site only.
 
-## How to read this page
+${ownHistoryMarkdown(history, origin)}## How to read this page
 
 The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit https://${PROOF_CASE.site}/ again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.
 
