@@ -1,0 +1,41 @@
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'benchmark' implicitly has an 'any' type.
+TS7006: Parameter 'benchmark' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any' type.
+TS7006: Parameter 'field' implicitly has an 'any' type.
+TS7006: Parameter 'gap' implicitly has an 'any' type.
+TS7006: Parameter 'heading' implicitly has an 'any' type.
+TS7006: Parameter 'heading' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'tokens' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7006: Parameter 'wordCount' implicitly has an 'any' type.
+TS7031: Binding element 'competitors' implicitly has an 'any' type.
+TS7031: Binding element 'competitors' implicitly has an 'any' type.
+TS7031: Binding element 'competitors' implicitly has an 'any' type.
+TS7031: Binding element 'heading' implicitly has an 'any' type.
+TS7031: Binding element 'heading' implicitly has an 'any' type.
+TS7031: Binding element 'type' implicitly has an 'any' type.
+TS7031: Binding element 'type' implicitly has an 'any' type.

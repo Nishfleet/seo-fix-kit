@@ -1,0 +1,34 @@
+TS7005: Variable 'table' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'candidate' implicitly has an 'any' type.
+TS7006: Parameter 'checkpoint' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pool' implicitly has an 'any' type.
+TS7006: Parameter 'saved' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'twin' implicitly has an 'any' type.
+TS7006: Parameter 'twin' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7034: Variable 'table' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ $same: string[]; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ $same: string[]; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

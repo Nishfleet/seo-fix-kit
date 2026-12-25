@@ -1,0 +1,3 @@
+TS7006: Parameter 'image' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.

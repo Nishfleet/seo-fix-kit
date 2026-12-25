@@ -1,0 +1,26 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'name' does not exist on type '{}'.
+TS2339: Property 'name' does not exist on type '{}'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'appOrigin' implicitly has an 'any' type.
+TS7006: Parameter 'details' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'schedule' implicitly has an 'any' type.
+TS7006: Parameter 'schedule' implicitly has an 'any' type.
+TS7006: Parameter 'since' implicitly has an 'any' type.
+TS7006: Parameter 'storedSchedule' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'kind' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'unsubscribeUrl' implicitly has an 'any' type.
+TS7031: Binding element 'url' implicitly has an 'any' type.

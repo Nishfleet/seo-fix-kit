@@ -1,0 +1,32 @@
+TS2339: Property 'DODO_SEOFIXKIT_CHECKOUT_HOST_ALLOWLIST' does not exist on type '{}'.
+TS2339: Property 'amount' does not exist on type '{}'.
+TS2339: Property 'amount_total' does not exist on type '{}'.
+TS2339: Property 'apiKey' does not exist on type '{}'.
+TS2339: Property 'brandId' does not exist on type '{}'.
+TS2339: Property 'breakup' does not exist on type '{}'.
+TS2339: Property 'checkout_currency' does not exist on type '{}'.
+TS2339: Property 'currency' does not exist on type '{}'.
+TS2339: Property 'current_breakup' does not exist on type '{}'.
+TS2339: Property 'discount' does not exist on type '{}'.
+TS2339: Property 'displayPrice' does not exist on type '{}'.
+TS2339: Property 'display_price' does not exist on type '{}'.
+TS2339: Property 'environment' does not exist on type '{}'.
+TS2339: Property 'formattedTotal' does not exist on type '{}'.
+TS2339: Property 'formatted_total' does not exist on type '{}'.
+TS2339: Property 'payment_currency' does not exist on type '{}'.
+TS2339: Property 'productId' does not exist on type '{}'.
+TS2339: Property 'subtotal' does not exist on type '{}'.
+TS2339: Property 'tax' does not exist on type '{}'.
+TS2339: Property 'total' does not exist on type '{}'.
+TS2339: Property 'total_amount' does not exist on type '{}'.
+TS2339: Property 'total_price' does not exist on type '{}'.
+TS2339: Property 'webhookSecret' does not exist on type '{}'.
+TS7006: Parameter 'customerMessage' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

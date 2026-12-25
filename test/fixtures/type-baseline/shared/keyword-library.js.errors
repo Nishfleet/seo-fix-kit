@@ -1,0 +1,3 @@
+TS2339: Property 'impressions' does not exist on type '{}'.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.

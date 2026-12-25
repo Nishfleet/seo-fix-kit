@@ -1,0 +1,8 @@
+TS2339: Property 'check' does not exist on type '{ build: (facts?: SnippetFacts | undefined, context?: { url?: string | undefined; brand?: string | undefined; h
+TS2339: Property 'check' does not exist on type '{ build: (facts?: SnippetFacts | undefined, context?: { url?: string | undefined; brand?: string | undefined; h
+TS2339: Property 'check' does not exist on type '{ build: (facts?: SnippetFacts | undefined, context?: { url?: string | undefined; brand?: string | undefined; h
+TS2339: Property 'check' does not exist on type '{ build: (facts?: SnippetFacts | undefined, context?: { url?: string | undefined; brand?: string | undefined; h
+TS2339: Property 'fromSummary' does not exist on type '{ build: (facts?: SnippetFacts | undefined, context?: { url?: string | undefined; brand?: string | undefi
+TS2339: Property 'pageSummaries' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.

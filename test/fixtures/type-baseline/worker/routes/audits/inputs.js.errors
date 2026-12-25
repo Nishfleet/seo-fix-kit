@@ -1,0 +1,16 @@
+TS18047: 'localCitations' is possibly 'null'.
+TS18047: 'localCitations' is possibly 'null'.
+TS18047: 'localCitations' is possibly 'null'.
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2339: Property 'gap' does not exist on type '{ status: string; country: any; trades: string[]; checkedAt: string; directories: ({ id: string; name: string; do
+TS2345: Argument of type '{ keywordRows: any; searchConsoleRows: never[] | { query: string; pageUrl: string; clicks: number; impressions: number; ctr: number; p
+TS2353: Object literal may only specify known properties, and 'localSeo' does not exist in type '{ now?: number | undefined; }'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'inputs' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7031: Binding element 'competitorUrls' implicitly has an 'any' type.
+TS7031: Binding element 'importedBacklinkRows' implicitly has an 'any' type.
+TS7031: Binding element 'importedBacklinkRows' implicitly has an 'any' type.
+TS7031: Binding element 'importedKeywordRows' implicitly has an 'any' type.
+TS7031: Binding element 'importedKeywordRows' implicitly has an 'any' type.

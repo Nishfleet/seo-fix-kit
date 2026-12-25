@@ -1,0 +1,11 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS2345: Argument of type '{ host: string; at: string; }' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7031: Binding element 'competitorUrls' implicitly has an 'any[]' type.

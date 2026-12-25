@@ -1,0 +1,117 @@
+TS18047: 'a.days' is possibly 'null'.
+TS18047: 'a.days' is possibly 'null'.
+TS18047: 'a.days' is possibly 'null'.
+TS18047: 'b.days' is possibly 'null'.
+TS18047: 'b.days' is possibly 'null'.
+TS18047: 'b.days' is possibly 'null'.
+TS18047: 'other' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS18047: 'range' is possibly 'null'.
+TS2322: Type 'string | undefined' is not assignable to type 'string'.
+TS2339: Property 'appearance' does not exist on type '{}'.
+TS2339: Property 'bad' does not exist on type '{ date?: string | undefined; month?: number | undefined; day?: number | undefined; year?: number | undefined; }'.
+TS2339: Property 'country' does not exist on type '{}'.
+TS2339: Property 'country' does not exist on type '{}'.
+TS2339: Property 'date' does not exist on type '{}'.
+TS2339: Property 'date' does not exist on type '{}'.
+TS2339: Property 'date' does not exist on type '{}'.
+TS2339: Property 'date' does not exist on type '{}'.
+TS2339: Property 'date' does not exist on type '{}'.
+TS2339: Property 'date' does not exist on type '{}'.
+TS2339: Property 'date' does not exist on type '{}'.
+TS2339: Property 'device' does not exist on type '{}'.
+TS2339: Property 'device' does not exist on type '{}'.
+TS2339: Property 'hours' does not exist on type '{ key: string; impressions: number; clicks: number; surfaces?: Record<string, number> | undefined; estimated?: 
+TS2339: Property 'page' does not exist on type '{}'.
+TS2339: Property 'page' does not exist on type '{}'.
+TS2339: Property 'periods' does not exist on type '{ unit: string; looksWeekly: boolean; days: { key: string; impressions: number; clicks: number; surfaces?: Re
+TS2339: Property 'query' does not exist on type '{}'.
+TS2339: Property 'some' does not exist on type 'string | RegExp[]'.
+TS2339: Property 'start' does not exist on type 'false | { start: string; end: string; }'.
+TS2339: Property 'surfaces' does not exist on type '{ key: any; impressions: any; clicks: any; }'.
+TS2345: Argument of type 'object' is not assignable to parameter of type '{ parts: object[][]; }'.
+TS2345: Argument of type '{ date: string; month?: undefined; year?: undefined; day?: undefined; } | { date?: undefined; month: number; year?: undefined; day?: u
+TS2353: Object literal may only specify known properties, and 'bad' does not exist in type '{ date?: string | undefined; month?: number | undefined; day?: numbe
+TS2353: Object literal may only specify known properties, and 'periods' does not exist in type '{ unit: string; looksWeekly: boolean; days: { key: string; impre
+TS2353: Object literal may only specify known properties, and 'start' does not exist in type '{ key: any; }'.
+TS2532: Object is possibly 'undefined'.
+TS2532: Object is possibly 'undefined'.
+TS7005: Variable 'out' implicitly has an 'any[]' type.
+TS7005: Variable 'run' implicitly has an 'any' type.
+TS7005: Variable 'runs' implicitly has an 'any[]' type.
+TS7006: Parameter 'aiDays' implicitly has an 'any[]' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'cell' implicitly has an 'any' type.
+TS7006: Parameter 'cells' implicitly has an 'any' type.
+TS7006: Parameter 'cells' implicitly has an 'any' type.
+TS7006: Parameter 'cells' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'days' implicitly has an 'any[]' type.
+TS7006: Parameter 'fit' implicitly has an 'any' type.
+TS7006: Parameter 'fit' implicitly has an 'any' type.
+TS7006: Parameter 'flags' implicitly has an 'any' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'last' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'order' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'searchDays' implicitly has an 'any[]' type.
+TS7006: Parameter 'side' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'table' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'today' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.
+TS7006: Parameter 'year' implicitly has an 'any' type.
+TS7006: Parameter 'year' implicitly has an 'any' type.
+TS7006: Parameter 'year' implicitly has an 'any' type.
+TS7031: Binding element 'days' implicitly has an 'any' type.
+TS7031: Binding element 'days' implicitly has an 'any' type.
+TS7031: Binding element 'parts' implicitly has an 'any' type.
+TS7031: Binding element 'plain' implicitly has an 'any' type.
+TS7034: Variable 'out' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'run' implicitly has type 'any' in some locations where its type cannot be determined.
+TS7034: Variable 'runs' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ date?: string | undefined; month?: number | unde
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ verdict: number; past: boolean; even: boolean; }
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ verdict: number; past: boolean; even: boolean; }
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ verdict: number; past: boolean; even: boolean; }
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

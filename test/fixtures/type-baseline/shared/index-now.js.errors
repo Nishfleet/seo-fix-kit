@@ -1,0 +1,8 @@
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'urls' implicitly has an 'any' type.
+TS7006: Parameter 'urls' implicitly has an 'any[]' type.

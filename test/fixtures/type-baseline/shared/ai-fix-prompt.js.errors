@@ -1,0 +1,47 @@
+TS18047: 'guide' is possibly 'null'.
+TS18047: 'guide' is possibly 'null'.
+TS2339: Property 'acceptance' does not exist on type 'never'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'evidence' does not exist on type '{}'.
+TS2339: Property 'finalUrl' does not exist on type '{}'.
+TS2339: Property 'finalUrl' does not exist on type '{}'.
+TS2339: Property 'findings' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'patternFor' does not exist on type '{}'.
+TS2339: Property 'patternFor' does not exist on type '{}'.
+TS2339: Property 'patternFor' does not exist on type '{}'.
+TS2339: Property 'platformSeoAudit' does not exist on type '{}'.
+TS2339: Property 'platformSeoAudit' does not exist on type '{}'.
+TS2339: Property 'platformSeoAudit' does not exist on type '{}'.
+TS2339: Property 'proof' does not exist on type '{}'.
+TS2339: Property 'repairPlan' does not exist on type '{}'.
+TS2339: Property 'score' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'why' does not exist on type '{}'.
+TS2339: Property 'why' does not exist on type '{}'.
+TS2345: Argument of type 'number' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'candidate' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'guide' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.

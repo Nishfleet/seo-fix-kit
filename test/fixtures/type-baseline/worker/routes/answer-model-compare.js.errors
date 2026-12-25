@@ -1,0 +1,21 @@
+TS2339: Property 'costUsd' does not exist on type '{ model: any; status: string; error: string; latencyMs: number; tokens: { input: number; output: number; sear
+TS2339: Property 'costUsd' does not exist on type '{ model: any; status: string; error: string; latencyMs: number; tokens: { input: number; output: number; sear
+TS2339: Property 'costUsd' does not exist on type '{ model: any; status: string; error: string; latencyMs: number; tokens: { input: number; output: number; sear
+TS2339: Property 'data' does not exist on type '{ data: { brand: string; domain: string; prompts?: unknown[] | null | undefined; models?: unknown[] | null | und
+TS2339: Property 'error' does not exist on type '{ data: { brand: string; domain: string; prompts?: unknown[] | null | undefined; models?: unknown[] | null | un
+TS2339: Property 'error' does not exist on type '{ data: { brand: string; domain: string; prompts?: unknown[] | null | undefined; models?: unknown[] | null | un
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'model' does not exist on type 'never'.
+TS2740: Type 'Record<string, any>' is missing the following properties from type 'Env': WAITLIST_DB, REPORTS, BACKUP_BUCKET, BACKUP_WORKFLOW, and 14 more.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'init' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'model' implicitly has an 'any' type.
+TS7006: Parameter 'model' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'prompt' implicitly has an 'any' type.
+TS7006: Parameter 'prompt' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.

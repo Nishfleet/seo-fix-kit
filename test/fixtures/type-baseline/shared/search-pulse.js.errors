@@ -1,0 +1,35 @@
+TS2532: Object is possibly 'undefined'.
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'byDay' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'days' implicitly has an 'any' type.
+TS7006: Parameter 'days' implicitly has an 'any' type.
+TS7006: Parameter 'earliest' implicitly has an 'any' type.
+TS7006: Parameter 'first' implicitly has an 'any' type.
+TS7006: Parameter 'fresh' implicitly has an 'any' type.
+TS7006: Parameter 'fresh' implicitly has an 'any' type.
+TS7006: Parameter 'freshStart' implicitly has an 'any' type.
+TS7006: Parameter 'last' implicitly has an 'any' type.
+TS7006: Parameter 'lastDay' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'number' implicitly has an 'any' type.
+TS7006: Parameter 'results' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'stored' implicitly has an 'any' type.
+TS7006: Parameter 'stored' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'weekBefore' implicitly has an 'any' type.
+TS7031: Binding element 'day' implicitly has an 'any' type.
+TS7031: Binding element 'earliestDay' implicitly has an 'any' type.
+TS7031: Binding element 'endDay' implicitly has an 'any' type.
+TS7031: Binding element 'history' implicitly has an 'any' type.
+TS7031: Binding element 'hours' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pulse' implicitly has an 'any' type.
+TS7031: Binding element 'ranges' implicitly has an 'any' type.
+TS7031: Binding element 'weekBefore' implicitly has an 'any' type.

@@ -1,0 +1,168 @@
+TS18048: 'stem' is possibly 'undefined'.
+TS2339: Property 'keywordRankAudit' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'scannedAt' does not exist on type '{}'.
+TS2339: Property 'some' does not exist on type 'string | string[]'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2345: Argument of type 'any' is not assignable to parameter of type 'never'.
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'competitor' implicitly has an 'any' type.
+TS7006: Parameter 'f' implicitly has an 'any' type.
+TS7006: Parameter 'f' implicitly has an 'any' type.
+TS7006: Parameter 'h' implicitly has an 'any' type.
+TS7006: Parameter 'heading' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'intro' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'map' implicitly has an 'any' type.
+TS7006: Parameter 'markdown' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'price' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'skills' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'spec' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'what' implicitly has an 'any' type.
+TS7006: Parameter 'word' implicitly has an 'any' type.
+TS7006: Parameter 'year' implicitly has an 'any' type.
+TS7031: Binding element 'gaps' implicitly has an 'any' type.
+TS7031: Binding element 'page' implicitly has an 'any' type.
+TS7031: Binding element 'rows' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ "intro-rewrites": (report: any, pages: any, spec

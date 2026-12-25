@@ -1,0 +1,22 @@
+TS2339: Property 'finalUrl' does not exist on type '{}'.
+TS2339: Property 'finalUrl' does not exist on type '{}'.
+TS2339: Property 'indexability' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type 'never'.
+TS2339: Property 'pages' does not exist on type 'never'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'rendered' does not exist on type '{}'.
+TS2339: Property 'static' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'reason' implicitly has an 'any' type.
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ noindex: string; robots: string; canonicalised: str
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ noindex: string; robots: string; canonicalised: str
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ status: number; title: string; description: stri
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ status: number; title: string; description: stri
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ status: number; title: string; description: stri
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ status: number; title: string; description: stri

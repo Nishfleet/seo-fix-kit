@@ -1,0 +1,6 @@
+TS7006: Parameter 'accept' implicitly has an 'any' type.
+TS7006: Parameter 'param' implicitly has an 'any' type.
+TS7006: Parameter 'param' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'types' implicitly has an 'any' type.

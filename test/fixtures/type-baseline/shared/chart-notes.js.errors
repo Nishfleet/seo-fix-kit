@@ -1,0 +1,31 @@
+TS2532: Object is possibly 'undefined'.
+TS7005: Variable 'groups' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'months' implicitly has an 'any[]' type.
+TS7006: Parameter 'months' implicitly has an 'any[]' type.
+TS7006: Parameter 'note' implicitly has an 'any' type.
+TS7006: Parameter 'note' implicitly has an 'any' type.
+TS7006: Parameter 'notes' implicitly has an 'any' type.
+TS7006: Parameter 'notes' implicitly has an 'any' type.
+TS7006: Parameter 'points' implicitly has an 'any[]' type.
+TS7006: Parameter 'positionOf' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'audits' implicitly has an 'any[]' type.
+TS7031: Binding element 'fixPacks' implicitly has an 'any[]' type.
+TS7031: Binding element 'fixes' implicitly has an 'any[]' type.
+TS7031: Binding element 'pullRequests' implicitly has an 'any[]' type.
+TS7034: Variable 'groups' implicitly has type 'any[]' in some locations where its type cannot be determined.

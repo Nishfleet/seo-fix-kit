@@ -1,0 +1,40 @@
+TS2322: Type 'GoogleLocation | null' is not assignable to type 'null | undefined'.
+TS2322: Type 'GoogleLocation | null' is not assignable to type 'null | undefined'.
+TS2339: Property 'fetcher' does not exist on type '{ now?: number | undefined; }'.
+TS2339: Property 'googleListings' does not exist on type '{ now?: number | undefined; }'.
+TS2339: Property 'localRankGrid' does not exist on type '{ now?: number | undefined; }'.
+TS2339: Property 'localSeo' does not exist on type '{ now?: number | undefined; }'.
+TS2339: Property 'performance' does not exist on type 'GoogleLocation'.
+TS2345: Argument of type '{ host: string; at: string; }' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'googleListings' implicitly has an 'any' type.
+TS7006: Parameter 'grid' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'profile' implicitly has an 'any' type.
+TS7006: Parameter 'rival' implicitly has an 'any' type.
+TS7006: Parameter 'rival' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'grid' implicitly has an 'any' type.
+TS7031: Binding element 'localSeo' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'plan' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ founder: 3; agency_workspace: 3; proof_mon
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ openai: "ChatGPT"; anthropic: "Claude";
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ openai: 0.02; anthropic: 0.05; perplexity: 0.008
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ openai: 0.02; anthropic: 0.05; perplexity: 0.008
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ openai: 0.02; anthropic: 0.05; perplexity: 0.008

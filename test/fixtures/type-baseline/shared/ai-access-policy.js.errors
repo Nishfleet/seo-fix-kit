@@ -1,0 +1,6 @@
+TS18047: 'ratio' is possibly 'null'.
+TS18047: 'ratio' is possibly 'null'.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ GPTBot: "ChatGPT"; "OAI-SearchBot": "ChatGPT"; "
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ allow: string; allow_watch: string; charge: stri

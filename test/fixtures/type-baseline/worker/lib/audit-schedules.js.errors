@@ -1,0 +1,5 @@
+TS7006: Parameter 'completedAt' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'schedule' implicitly has an 'any' type.

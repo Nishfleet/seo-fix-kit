@@ -791,6 +791,11 @@ export function readImageMetadata(bytes) {
   };
 }
 
+/** @description Whether an image probe is one imageProbeTargets sampled for the image rights checks. The same probe list also carries product images (Merchant checks), author photos (quality audit) and the site logo (site name checks), which must not switch on the image rights vertical or its findings.
+ * @param {{ ok?: boolean, kind?: string } | null | undefined} probe
+ */
+const isVerticalImageProbe = (probe) => Boolean(probe?.ok) && (probe?.kind === "licensed" || probe?.kind === "article");
+
 /** @param {AuditPage[]} [pages] */
 export function imageProbeTargets(pages = []) {
   /** @type {{ url: string, kind: string, page: string | undefined }[]} */
@@ -1784,9 +1789,7 @@ function imageChecks({ rows, imageProbes }) {
         { source: SOURCES.imageRights, effort: "30-60 min" }
       )
     );
-  const probes = /** @type {ReadImageProbe[]} */ (
-    (imageProbes || []).filter((probe) => probe && probe.ok && !["product", "author"].includes(probe.kind))
-  );
+  const probes = /** @type {ReadImageProbe[]} */ ((imageProbes || []).filter(isVerticalImageProbe));
   const stripped = probes.filter((probe) => probe.kind === "licensed" && !probe.meta.rights);
   if (stripped.length)
     findings.push(
@@ -2042,9 +2045,7 @@ export function buildVerticalAudit(
   const pages = report.pages || [];
   const kinds = siteVerticals(pages, { newsEntries });
   if (kinds.publisher) kinds.news = true;
-  const sampled = /** @type {ReadImageProbe[]} */ (
-    (imageProbes || []).filter((probe) => probe?.ok && !["product", "author"].includes(probe.kind))
-  );
+  const sampled = /** @type {ReadImageProbe[]} */ ((imageProbes || []).filter(isVerticalImageProbe));
   if (sampled.some((probe) => probe.meta.rights || probe.meta.ai || probe.meta.c2pa)) kinds.images = true;
   const findings = (report.findings || []).filter((item) => item.category === "verticals");
   const verticals = Object.keys(VERTICAL_LABELS)

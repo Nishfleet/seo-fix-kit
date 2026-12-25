@@ -1,0 +1,33 @@
+TS2339: Property 'confidence' does not exist on type '{}'.
+TS2339: Property 'evidence' does not exist on type '{}'.
+TS2339: Property 'findings' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'pageLabel' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'previousEvidence' does not exist on type '{}'.
+TS2339: Property 'previousSeverity' does not exist on type '{}'.
+TS2339: Property 'ruleId' does not exist on type '{}'.
+TS2339: Property 'severity' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'type' does not exist on type '{}'.
+TS2339: Property 'type' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7006: Parameter 'brief' implicitly has an 'any' type.
+TS7006: Parameter 'delta' implicitly has an 'any' type.
+TS7006: Parameter 'delta' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issues' implicitly has an 'any[]' type.
+TS7006: Parameter 'issues' implicitly has an 'any[]' type.

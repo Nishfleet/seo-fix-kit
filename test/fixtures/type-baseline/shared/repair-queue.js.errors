@@ -1,0 +1,211 @@
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'actionCount' does not exist on type '{}'.
+TS2339: Property 'actionMode' does not exist on type '{}'.
+TS2339: Property 'actionType' does not exist on type '{}'.
+TS2339: Property 'action_count' does not exist on type '{}'.
+TS2339: Property 'action_mode' does not exist on type '{}'.
+TS2339: Property 'action_mode' does not exist on type '{}'.
+TS2339: Property 'action_mode' does not exist on type '{}'.
+TS2339: Property 'action_mode' does not exist on type '{}'.
+TS2339: Property 'action_type' does not exist on type '{}'.
+TS2339: Property 'action_type' does not exist on type '{}'.
+TS2339: Property 'appliedAt' does not exist on type '{}'.
+TS2339: Property 'applied_at' does not exist on type '{}'.
+TS2339: Property 'applied_at' does not exist on type '{}'.
+TS2339: Property 'approvalState' does not exist on type '{}'.
+TS2339: Property 'approval_state' does not exist on type '{}'.
+TS2339: Property 'approval_state' does not exist on type '{}'.
+TS2339: Property 'approvedAt' does not exist on type '{}'.
+TS2339: Property 'approved_at' does not exist on type '{}'.
+TS2339: Property 'approved_at' does not exist on type '{}'.
+TS2339: Property 'client_decided_at' does not exist on type '{}'.
+TS2339: Property 'client_decided_by' does not exist on type '{}'.
+TS2339: Property 'client_decision' does not exist on type '{}'.
+TS2339: Property 'client_note' does not exist on type '{}'.
+TS2339: Property 'confidence' does not exist on type '{}'.
+TS2339: Property 'confidence' does not exist on type '{}'.
+TS2339: Property 'confidence' does not exist on type '{}'.
+TS2339: Property 'confidence' does not exist on type '{}'.
+TS2339: Property 'confidence' does not exist on type '{}'.
+TS2339: Property 'created_at' does not exist on type '{}'.
+TS2339: Property 'created_at' does not exist on type '{}'.
+TS2339: Property 'estimatedEffort' does not exist on type '{}'.
+TS2339: Property 'estimatedEffort' does not exist on type '{}'.
+TS2339: Property 'estimated_effort' does not exist on type '{}'.
+TS2339: Property 'estimated_effort' does not exist on type '{}'.
+TS2339: Property 'evidence' does not exist on type '{}'.
+TS2339: Property 'executionState' does not exist on type '{}'.
+TS2339: Property 'execution_state' does not exist on type '{}'.
+TS2339: Property 'execution_state' does not exist on type '{}'.
+TS2339: Property 'findings' does not exist on type '{}'.
+TS2339: Property 'findings' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'fix' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'issue_id' does not exist on type '{}'.
+TS2339: Property 'issue_id' does not exist on type '{}'.
+TS2339: Property 'issue_id' does not exist on type '{}'.
+TS2339: Property 'lastRerunReportId' does not exist on type '{}'.
+TS2339: Property 'last_rerun_report_id' does not exist on type '{}'.
+TS2339: Property 'last_rerun_report_id' does not exist on type '{}'.
+TS2339: Property 'latestAction' does not exist on type '{}'.
+TS2339: Property 'latestAction' does not exist on type '{}'.
+TS2339: Property 'latest_action' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'pageLabel' does not exist on type '{}'.
+TS2339: Property 'pageLabel' does not exist on type '{}'.
+TS2339: Property 'pageLabel' does not exist on type '{}'.
+TS2339: Property 'pageLabel' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'page_label' does not exist on type '{}'.
+TS2339: Property 'page_label' does not exist on type '{}'.
+TS2339: Property 'page_label' does not exist on type '{}'.
+TS2339: Property 'page_url' does not exist on type '{}'.
+TS2339: Property 'page_url' does not exist on type '{}'.
+TS2339: Property 'page_url' does not exist on type '{}'.
+TS2339: Property 'priority' does not exist on type '{}'.
+TS2339: Property 'priority' does not exist on type '{}'.
+TS2339: Property 'priority' does not exist on type '{}'.
+TS2339: Property 'priority' does not exist on type '{}'.
+TS2339: Property 'proof' does not exist on type '{}'.
+TS2339: Property 'proof' does not exist on type '{}'.
+TS2339: Property 'proof' does not exist on type '{}'.
+TS2339: Property 'proof' does not exist on type '{}'.
+TS2339: Property 'proposed_change' does not exist on type '{}'.
+TS2339: Property 'queue_item_id' does not exist on type '{}'.
+TS2339: Property 'repairPlan' does not exist on type '{}'.
+TS2339: Property 'repairPlan' does not exist on type '{}'.
+TS2339: Property 'report_id' does not exist on type '{}'.
+TS2339: Property 'report_id' does not exist on type '{}'.
+TS2339: Property 'report_id' does not exist on type '{}'.
+TS2339: Property 'rerunReportId' does not exist on type '{}'.
+TS2339: Property 'rerunState' does not exist on type '{}'.
+TS2339: Property 'rerunStatus' does not exist on type '{}'.
+TS2339: Property 'rerunStatus' does not exist on type '{}'.
+TS2339: Property 'rerun_report_id' does not exist on type '{}'.
+TS2339: Property 'rerun_report_id' does not exist on type '{}'.
+TS2339: Property 'rerun_state' does not exist on type '{}'.
+TS2339: Property 'rerun_state' does not exist on type '{}'.
+TS2339: Property 'rerun_status' does not exist on type '{}'.
+TS2339: Property 'rerun_status' does not exist on type '{}'.
+TS2339: Property 'rerun_status' does not exist on type '{}'.
+TS2339: Property 'rerun_status' does not exist on type '{}'.
+TS2339: Property 'severity' does not exist on type '{}'.
+TS2339: Property 'severity' does not exist on type '{}'.
+TS2339: Property 'severity' does not exist on type '{}'.
+TS2339: Property 'severity' does not exist on type '{}'.
+TS2339: Property 'severity' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'snippet' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'source' does not exist on type '{}'.
+TS2339: Property 'sourceKind' does not exist on type '{}'.
+TS2339: Property 'source_kind' does not exist on type '{}'.
+TS2339: Property 'source_kind' does not exist on type '{}'.
+TS2339: Property 'source_kind' does not exist on type '{}'.
+TS2339: Property 'source_proof' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'updatedAt' does not exist on type '{}'.
+TS2339: Property 'updatedAt' does not exist on type '{}'.
+TS2339: Property 'updated_at' does not exist on type '{}'.
+TS2339: Property 'updated_at' does not exist on type '{}'.
+TS2339: Property 'updated_at' does not exist on type '{}'.
+TS2339: Property 'updated_at' does not exist on type '{}'.
+TS2339: Property 'updated_by_email' does not exist on type '{}'.
+TS2339: Property 'updated_by_email' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'workType' does not exist on type '{}'.
+TS2339: Property 'workType' does not exist on type '{}'.
+TS2339: Property 'work_type' does not exist on type '{}'.
+TS2339: Property 'work_type' does not exist on type '{}'.
+TS2532: Object is possibly 'undefined'.
+TS2532: Object is possibly 'undefined'.
+TS2554: Expected 0 arguments, but got 1.
+TS2554: Expected 0 arguments, but got 1.
+TS7005: Variable 'leads' implicitly has an 'any[]' type.
+TS7005: Variable 'leads' implicitly has an 'any[]' type.
+TS7005: Variable 'rest' implicitly has an 'any[]' type.
+TS7005: Variable 'rest' implicitly has an 'any[]' type.
+TS7006: Parameter '_' implicitly has an 'any' type.
+TS7006: Parameter 'actionRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'actions' implicitly has an 'any[]' type.
+TS7006: Parameter 'actions' implicitly has an 'any[]' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any[]' type.
+TS7006: Parameter 'keyOf' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'savedRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7022: 'issueId' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+TS7034: Variable 'leads' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'rest' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ total: number; open: number; in_progress: number
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ total: number; open: number; in_progress: number

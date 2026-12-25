@@ -1,0 +1,10 @@
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'account' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'names' implicitly has an 'any' type.
+TS7006: Parameter 'offset' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.

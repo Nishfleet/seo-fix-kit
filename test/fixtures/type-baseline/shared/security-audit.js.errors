@@ -1,0 +1,34 @@
+TS2339: Property 'finalUrl' does not exist on type 'never'.
+TS2339: Property 'headers' does not exist on type 'never'.
+TS2339: Property 'length' does not exist on type 'never'.
+TS2339: Property 'length' does not exist on type 'never'.
+TS2339: Property 'length' does not exist on type 'never'.
+TS2339: Property 'length' does not exist on type 'never'.
+TS2339: Property 'length' does not exist on type 'never'.
+TS2339: Property 'match' does not exist on type 'never'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'ok' does not exist on type 'never'.
+TS2339: Property 'rendered' does not exist on type 'never'.
+TS2339: Property 'rendered' does not exist on type 'never'.
+TS2339: Property 'url' does not exist on type 'never'.
+TS7006: Parameter 'answer' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'evidence' implicitly has an 'any' type.
+TS7006: Parameter 'fetchImpl' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'hostname' implicitly has an 'any' type.
+TS7006: Parameter 'libraries' implicitly has an 'any[]' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'probe' implicitly has an 'any' type.
+TS7006: Parameter 'record' implicitly has an 'any' type.
+TS7006: Parameter 'record' implicitly has an 'any' type.
+TS7006: Parameter 'record' implicitly has an 'any' type.
+TS7006: Parameter 'record' implicitly has an 'any' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7006: Parameter 'test' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'why' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type '"/.env"' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type '"/.git/HEAD"' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type '"/.well-known/security.txt"' can't be used to index type '{}'.

@@ -1,0 +1,5 @@
+TS7006: Parameter 'keywords' implicitly has an 'any[]' type.
+TS7006: Parameter 'points' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'day' implicitly has an 'any' type.
+TS7031: Binding element 'day' implicitly has an 'any' type.

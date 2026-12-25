@@ -1,0 +1,17 @@
+TS7005: Variable 'found' implicitly has an 'any[]' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'people' implicitly has an 'any[]' type.
+TS7006: Parameter 'section' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'comments' implicitly has an 'any[]' type.
+TS7031: Binding element 'escape' implicitly has an 'any' type.
+TS7031: Binding element 'issues' implicitly has an 'any[]' type.
+TS7034: Variable 'found' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ discussionEyebrow: string; discussionTitle: string;
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

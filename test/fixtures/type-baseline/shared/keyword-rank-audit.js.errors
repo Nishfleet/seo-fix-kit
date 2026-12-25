@@ -1,0 +1,97 @@
+TS18048: 'parsed.rows' is possibly 'undefined'.
+TS18048: 'parsed.rows' is possibly 'undefined'.
+TS2339: Property 'allowPrivate' does not exist on type '{}'.
+TS2339: Property 'allowPrivate' does not exist on type '{}'.
+TS2339: Property 'gscRows' does not exist on type '{}'.
+TS2339: Property 'gsc_rows' does not exist on type '{}'.
+TS2339: Property 'keywordCsv' does not exist on type '{}'.
+TS2339: Property 'keywordRankRows' does not exist on type '{}'.
+TS2339: Property 'keywordRows' does not exist on type '{}'.
+TS2339: Property 'keyword_csv' does not exist on type '{}'.
+TS2339: Property 'keyword_rank_rows' does not exist on type '{}'.
+TS2339: Property 'keyword_rows' does not exist on type '{}'.
+TS2339: Property 'limit' does not exist on type '{}'.
+TS2339: Property 'limit' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'repairOpportunities' does not exist on type '{}'.
+TS2339: Property 'repairOpportunities' does not exist on type '{}'.
+TS2339: Property 'rows' does not exist on type '{}'.
+TS2339: Property 'rows' does not exist on type '{}'.
+TS2339: Property 'searchConsoleRows' does not exist on type '{}'.
+TS2339: Property 'search_console_rows' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'supersededRepairs' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'volumes' does not exist on type '{}'.
+TS7005: Variable 'repairs' implicitly has an 'any[]' type.
+TS7006: Parameter 'checks' implicitly has an 'any' type.
+TS7006: Parameter 'checks' implicitly has an 'any' type.
+TS7006: Parameter 'clicks' implicitly has an 'any' type.
+TS7006: Parameter 'impressions' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any[]' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'keyFn' implicitly has an 'any' type.
+TS7006: Parameter 'left' implicitly has an 'any' type.
+TS7006: Parameter 'left' implicitly has an 'any' type.
+TS7006: Parameter 'pageMap' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'repairOpportunities' implicitly has an 'any' type.
+TS7006: Parameter 'right' implicitly has an 'any' type.
+TS7006: Parameter 'right' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'tokens' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'volumes' implicitly has an 'any' type.
+TS7034: Variable 'repairs' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ query: string; keyword: string; search_query: st

@@ -1,0 +1,22 @@
+TS2339: Property 'assetHeaders' does not exist on type '{}'.
+TS2339: Property 'body' does not exist on type 'never'.
+TS2339: Property 'contentType' does not exist on type 'never'.
+TS2339: Property 'head' does not exist on type 'never'.
+TS2339: Property 'head' does not exist on type 'never'.
+TS2339: Property 'status' does not exist on type 'never'.
+TS2339: Property 'status' does not exist on type 'never'.
+TS2339: Property 'status' does not exist on type 'never'.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'evidence' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'image' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'why' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.

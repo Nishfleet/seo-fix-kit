@@ -1,0 +1,38 @@
+TS2339: Property 'data' does not exist on type '{ data: { checks?: { name: string; ok: boolean; durationMs?: number | undefined; detail?: string | undefined; }[
+TS2339: Property 'data' does not exist on type '{ data: { checks?: { name: string; ok: boolean; durationMs?: number | undefined; detail?: string | undefined; }[
+TS2339: Property 'data' does not exist on type '{ data: { checks?: { name: string; ok: boolean; durationMs?: number | undefined; detail?: string | undefined; }[
+TS2339: Property 'error' does not exist on type '{ data: { checks?: { name: string; ok: boolean; durationMs?: number | undefined; detail?: string | undefined; }
+TS2339: Property 'error' does not exist on type '{ data: { checks?: { name: string; ok: boolean; durationMs?: number | undefined; detail?: string | undefined; }
+TS2339: Property 'period' does not exist on type '{}'.
+TS2339: Property 'split' does not exist on type 'string | number'.
+TS2345: Argument of type 'Record<string, any>[]' is not assignable to parameter of type '{ name: string; updated_at?: string | undefined; last_ok_at?: string | 
+TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'bindings' implicitly has an 'any[]' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'sql' implicitly has an 'any' type.
+TS7022: 'listed' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ check: { table: string; ts: string; where: string; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.

@@ -1,0 +1,25 @@
+TS2339: Property 'added' does not exist on type '{ ok: boolean; error: string; keywords?: undefined; skipped?: undefined; added?: undefined; removed?: undefined
+TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; keywords?: undefined; skipped?: undefined; added?: undefined; removed?: undefined
+TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; rule?: undefined; } | { error?: undefined; ok: boolean; rule: { tag: string; matc
+TS2339: Property 'keywords' does not exist on type '{ ok: boolean; error: string; keywords?: undefined; skipped?: undefined; added?: undefined; removed?: undefi
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'skipped' does not exist on type '{ ok: boolean; error: string; keywords?: undefined; skipped?: undefined; added?: undefined; removed?: undefin
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'rawUrl' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.

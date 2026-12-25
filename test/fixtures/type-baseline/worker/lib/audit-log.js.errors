@@ -1,0 +1,42 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS2349: This expression is not callable.
+TS2349: This expression is not callable.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'events' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'json' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'routeKey' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7031: Binding element 'action' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ "team.member_added": "Teammate added"; "te
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ "team.member_added": "Teammate added"; "te

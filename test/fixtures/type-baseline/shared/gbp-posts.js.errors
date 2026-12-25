@@ -1,0 +1,27 @@
+TS18048: 'topic.topic' is possibly 'undefined'.
+TS2339: Property 'action' does not exist on type '{}'.
+TS2339: Property 'actionUrl' does not exist on type '{}'.
+TS2339: Property 'endAt' does not exist on type 'never'.
+TS2339: Property 'imageUrl' does not exist on type '{}'.
+TS2339: Property 'publishAt' does not exist on type '{}'.
+TS2339: Property 'publishAt' does not exist on type '{}'.
+TS2339: Property 'repeat' does not exist on type '{}'.
+TS2339: Property 'repeatUntil' does not exist on type '{}'.
+TS2339: Property 'startAt' does not exist on type 'never'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'type' does not exist on type 'never'.
+TS2339: Property 'type' does not exist on type 'never'.
+TS2531: Object is possibly 'null'.
+TS2698: Spread types may only be created from object types.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'publishAt' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'time' implicitly has an 'any' type.
+TS7006: Parameter 'time' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ LEARN_MORE: "Learn more"; BOOK: "Book";
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ STANDARD: "Update"; OFFER: "Offer"; EVE
