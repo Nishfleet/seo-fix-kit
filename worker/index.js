@@ -62,6 +62,7 @@ import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } fr
 import { betaAccessStatus } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
+import { withPageShape } from "./lib/new-look-shape.js";
 import { parseLocalizedPath } from "../shared/localized-pages.js";
 import { refreshLocalizedPages } from "./routes/localized-pages.js";
 import { withD1Retry } from "./lib/d1-retry.js";
@@ -211,7 +212,8 @@ app.use("*", async (c, next) => {
       ? withServerLook(text, {
           final: c.get("lookFinal") === true,
           origin: new URL(c.req.url).origin,
-          path: new URL(c.req.url).pathname
+          path: new URL(c.req.url).pathname,
+          shape: withPageShape
         })
       : text;
   const headers = new Headers(c.res.headers);
@@ -518,7 +520,8 @@ async function betaShell(c) {
       ? withServerLook(html, {
           final: c.get("lookFinal") === true,
           origin: new URL(c.req.url).origin,
-          path: new URL(c.req.url).pathname
+          path: new URL(c.req.url).pathname,
+          shape: withPageShape
         })
       : html;
   return shellWithSummary(page, summary, {
