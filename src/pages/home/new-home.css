@@ -1590,15 +1590,27 @@
     display: none;
   }
 
+  /* On a phone the code is 13px and wraps whole: each added line keeps its "+" in the gutter and its continuation
+     hangs under the code, so no line is cut at the card's edge. */
   .nh .crawl-demo-fix pre {
-    overflow-wrap: normal;
-    overflow-x: auto;
-    white-space: pre;
+    font-size: 13px;
+    line-height: 1.5;
+    padding-block: 10px;
   }
 
-  /* The code scrolls instead of wrapping; its right edge fades while there is more to scroll. */
-  .nh .crawl-demo-fix pre[data-more]:not(:focus-visible) {
-    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  .nh .crawl-demo-card {
+    row-gap: 12px;
+  }
+
+  .nh .crawl-demo-fix-title {
+    padding-block: 10px;
+  }
+
+  .nh .crawl-demo-fix ins {
+    display: inline-block;
+    padding-left: 2ch;
+    width: 100%;
+    text-indent: -2ch;
   }
 }
 

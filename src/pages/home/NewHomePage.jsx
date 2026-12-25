@@ -190,7 +190,7 @@ export function NewHomePage() {
               </p>
               <HeroCheckForm />
             </div>
-            <div className="home-hero-map enter" style={{ "--enter-delay": "200ms" }}>
+            <div className="home-hero-map">
               <CrawlDemo />
             </div>
           </div>
