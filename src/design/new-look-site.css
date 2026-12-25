@@ -5081,7 +5081,8 @@
   text-decoration: none;
 }
 
-/* Section links and filter chips stretch to fill each row they wrap onto, so no row ends on one short chip. */
+/* Section links and filter chips stretch to fill each row they wrap onto, so no row ends on one short chip. From
+   601px the chips run inline and their rows are balanced, so a wrapped row set ends on a row as full as the others. */
 :root[data-look="new"] body[data-site-header] main .help-sections ul > li {
   flex-grow: 1;
   max-width: none;
@@ -5095,6 +5096,36 @@
 
 :root[data-look="new"] body[data-site-header] main .group-chips button {
   flex-grow: 1;
+}
+
+@media (min-width: 400px) {
+  :root[data-look="new"] body[data-site-header] main .help-sections ul {
+    display: block;
+    line-height: 0;
+    text-wrap: balance;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .help-sections ul > li {
+    display: inline-block;
+    line-height: 1.4;
+    margin: 0 8px 8px 0;
+    vertical-align: top;
+  }
+}
+
+@media (min-width: 601px) {
+  :root[data-look="new"] body[data-site-header] main .group-chips.is-wired {
+    display: block;
+    line-height: 0;
+    text-wrap: balance;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .group-chips > button {
+    display: inline-block;
+    line-height: 1.4;
+    margin: 0 6px 6px 0;
+    vertical-align: top;
+  }
 }
 
 :root[data-look="new"] body[data-site-header] main .help-sections .side-count {
@@ -6266,6 +6297,12 @@
   }
 }
 
+@media (min-width: 1024px) and (max-width: 1179px) {
+  :root[data-look="new"] main.nl-hub > :is(.hero, .enter).has-art {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  }
+}
+
 :root[data-look="new"] main .hero-art {
   background: var(--surface-well);
   border-radius: 12px;
@@ -6329,7 +6366,7 @@
   border-top: 1px solid var(--line-2);
 }
 
-:root[data-look="new"] main .art-row strong {
+:root[data-look="new"] body[data-site-header] main .art-row strong {
   color: var(--ink);
   display: block;
   font-size: 14px;
@@ -6426,7 +6463,7 @@
   margin: 12px 0 6px;
 }
 
-:root[data-look="new"] main .hero-art .art-score strong {
+:root[data-look="new"] body[data-site-header] main .hero-art .art-score strong {
   color: var(--ink);
   font-size: 40px;
   font-variant-numeric: tabular-nums;
@@ -6503,8 +6540,14 @@
   font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.65;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: pre-wrap;
+}
+
+/* A header value breaks only between its words, never inside a token such as max-age=31536000. */
+:root[data-look="new"] main .art-code .art-tok {
+  display: inline-block;
+  max-width: 100%;
 }
 
 :root[data-look="new"] main .art-line {
@@ -6587,6 +6630,10 @@
   background: var(--accent-line);
 }
 
+:root[data-look="new"] main .art-tally .art-more {
+  display: none;
+}
+
 :root[data-look="new"] main .art-tally b {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -6648,11 +6695,10 @@
 :root[data-look="new"] main .art-sheet :is(th, td) {
   border-bottom: 1px solid var(--line-2);
   color: var(--ink-2);
-  overflow: hidden;
+  overflow-wrap: break-word;
   padding: 8px 8px 8px 0;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  vertical-align: top;
 }
 
 :root[data-look="new"] main .art-sheet th {
@@ -6707,7 +6753,7 @@
   display: block;
 }
 
-:root[data-look="new"] main .hero-art .art-steps strong {
+:root[data-look="new"] body[data-site-header] main .hero-art .art-steps strong {
   color: var(--ink);
   display: block;
   font-size: 20px;
@@ -6715,14 +6761,14 @@
   font-weight: var(--weight-semibold);
 }
 
-:root[data-look="new"] main .hero-art .art-title {
+:root[data-look="new"] body[data-site-header] main .hero-art .art-title {
   color: var(--ink);
   font-size: 17px;
   font-weight: var(--weight-bold);
   margin: 12px 0 4px;
 }
 
-:root[data-look="new"] main .hero-art .art-text {
+:root[data-look="new"] body[data-site-header] main .hero-art .art-text {
   color: var(--ink-2);
   font-size: 14px;
   margin: 0 0 8px;
@@ -6756,6 +6802,46 @@
   display: none;
 }
 
+/* A tool result in a picture lists its values as rows, name then value, each value whole and in the code face, as
+   the live result shows them. */
+:root[data-look="new"] body[data-site-header] main .art-result .tool-stats {
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+}
+
+:root[data-look="new"] body[data-site-header] main .art-result .tool-stats > div {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line-2);
+  column-gap: 16px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: 8px 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-result .tool-stats dt {
+  color: var(--ink-3);
+  font-size: 13px;
+  overflow-wrap: break-word;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-result .tool-stats > div dd {
+  color: var(--ink);
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  line-height: 1.45;
+  margin: 0;
+  overflow: visible;
+  overflow-wrap: break-word;
+  -webkit-line-clamp: none;
+  white-space: normal;
+}
+
 :root[data-look="new"] main .hero-art .art-note {
   color: var(--ink-3);
   margin: 8px 4px 0;
@@ -6787,17 +6873,14 @@
     .hero-art
     :is(
       .art-layer,
-      .art-note,
       .art-chips,
       .art-evidence,
       .art-trend,
-      .art-files li:nth-child(n + 4),
+      .art-files li:nth-child(n + 3),
       .art-rows > li:nth-child(n + 3),
-      .art-tally li:nth-child(n + 4),
+      .art-tally li:nth-child(n + 4):not(.art-more),
       .art-sheet tr:nth-child(n + 4),
-      .art-result .tool-notes,
-      .tool-measure > div:nth-child(n + 3),
-      .tool-stats > div:nth-child(n + 3)
+      .art-sheet :is(th, td):first-child
     ) {
     display: none;
   }
@@ -6807,9 +6890,33 @@
   }
 
   :root[data-look="new"] main .art-head span + span,
-  :root[data-look="new"] main .art-is-report .art-foot,
-  :root[data-look="new"] main .art-result :is(.tool-measure, .tool-stats) {
+  :root[data-look="new"] main .art-is-report .art-foot {
     display: none;
+  }
+
+  /* A tool result keeps one verdict on phones: its first note, or its verdict box, in place of the value rows. */
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .art-result
+    :is(.tool-measure, .tool-stats, .verdict ~ .tool-notes, .tool-notes ~ .verdict) {
+    display: none;
+  }
+
+  :root[data-look="new"] main .art-tally .art-more {
+    display: grid;
+  }
+
+  :root[data-look="new"] main .art-tally li {
+    grid-template-columns: 6.5em minmax(0, 1fr) 2em;
+  }
+
+  :root[data-look="new"] main .art-is-guide .art-text:not(.art-step) {
+    display: none;
+  }
+
+  :root[data-look="new"] main .art-sheet :is(th, td):last-child {
+    width: 36%;
   }
 
   :root[data-look="new"] main .art-map {
@@ -6819,6 +6926,29 @@
 
   :root[data-look="new"] main .art-is-headers .art-line:nth-child(n + 4) {
     display: none;
+  }
+
+  /* Pricing shows its plans and their sign-up buttons first on phones, and the picture after them. */
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art {
+    display: contents;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .plans {
+    order: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-art {
+    margin-block: 24px;
+    order: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .plans ~ * {
+    order: 3;
   }
 }
 
@@ -6983,9 +7113,10 @@
 }
 
 /* Index and hub pages carry a larger headline and section heads, as Stripe's do; reference pages keep their quieter
-   40px headline. */
+   40px headline. The hub headline holds to three lines beside the picture, with a narrower picture column below 1180px,
+   and steps down to 32px on small phones. */
 :root[data-look="new"] body[data-site-header] main.nl-hub h1 {
-  font-size: clamp(40px, 5.4vw, 64px);
+  font-size: clamp(32px, 4.45vw, 64px);
   letter-spacing: -0.03em;
   line-height: 1.04;
 }
@@ -6999,12 +7130,12 @@
 :root[data-look="new"]
   body[data-site-header]
   main:is(.nl-article, .nl-reading, .nl-prose):not(.nl-hub)
-  :is(.band, .growth-section, .help-article)
+  :is(.band, .growth-section, .help-article, .legal-body)
   > p:not([class]),
 :root[data-look="new"]
   body[data-site-header]
   main:is(.nl-article, .nl-reading, .nl-prose):not(.nl-hub)
-  :is(.band, .growth-section, .help-article)
+  :is(.band, .growth-section, .help-article, .legal-body)
   > :is(ul, ol)
   > li {
   color: var(--ink);

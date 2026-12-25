@@ -5,6 +5,7 @@ import { CHANGELOG } from "../../shared/acquisition-pages.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
 import { TEMPLATES } from "../../shared/templates.js";
 import { HELP_ARTICLES } from "../../shared/help-articles.js";
+import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { FREE_TOOLS, defaultValues } from "../../shared/free-tools/catalog.js";
 import { renderOutput } from "../../shared/free-tools/render.js";
 
@@ -47,12 +48,25 @@ const trendLine = (points, width = 120, height = 32) => {
 const problemRow = ({ tone, name, meta, end = "" }) =>
   `<li class="art-row"><i class="art-sev sq-${tone}"></i><span><strong>${esc(name)}</strong>${meta ? `<small>${esc(meta)}</small>` : ""}</span>${end ? `<em>${esc(end)}</em>` : ""}</li>`;
 
+const tallyRow = (label, count, latest = false) =>
+  `<li${latest ? ' class="is-latest"' : ""}><span>${esc(label)}</span><span class="art-map">${"<i></i>".repeat(count)}</span><b>${count}</b></li>`;
+
+const PHONE_TALLY_ROWS = 3;
+
+const tallyList = (rows) => {
+  const rest = rows.slice(PHONE_TALLY_ROWS);
+  const more = rest.length
+    ? `<li class="art-more"><span>${esc(`+ ${rest.length} more`)}</span><span></span><b>${rest.reduce((sum, row) => sum + row.count, 0)}</b></li>`
+    : "";
+  return `<ul class="art-tally">${rows.map((row, index) => tallyRow(row.label, row.count, row.latest && !index)).join("")}${more}</ul>`;
+};
+
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 const firstSentence = (text) => String(text).match(/^[^.!?]*[.!?]/)?.[0] || String(text);
 
 const figure = ({ kind, label, head, body, layer = "", note }) =>
-  `<figure class="hero-art art-is-${kind}" role="img" aria-label="${esc(label)}" data-hero-art><div class="art-card"><p class="art-head">${head}</p>${body}</div>${layer}${note ? `<figcaption class="art-note">${esc(note)}</figcaption>` : ""}</figure>`;
+  `<div class="hero-art art-is-${kind}" role="img" aria-label="${esc(label)}" data-hero-art><div class="art-card"><p class="art-head">${head}</p>${body}</div>${layer}${note ? `<p class="art-note">${esc(note)}</p>` : ""}</div>`;
 
 const navyLayer = (title, text) =>
   `<div class="art-layer"><p class="art-layer-title">${esc(title)}</p><p>${esc(text)}</p></div>`;
@@ -122,12 +136,7 @@ const glossaryIndexArt = () => {
     kind: "tally",
     label: `${GLOSSARY.length} glossary terms in ${rows.length} groups, one square per term`,
     head: `<span>${GLOSSARY.length} terms</span><span>One square per term</span>`,
-    body: `<ul class="art-tally">${rows
-      .map(
-        (row) =>
-          `<li><span>${esc(row.label)}</span><span class="art-map">${"<i></i>".repeat(row.count)}</span><b>${row.count}</b></li>`
-      )
-      .join("")}</ul>`
+    body: tallyList(rows)
   });
 };
 
@@ -314,6 +323,20 @@ const docsArt = () => {
   });
 };
 
+const blogArt = () => {
+  const post = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!post) return "";
+  const headings = post.sections.slice(0, 2).map((section) => section.heading.replace(/^\d+\.\s*/, ""));
+  return figure({
+    kind: "guide",
+    label: `The newest guide, ${post.title}, with its first ${plural(headings.length, "section")}`,
+    head: `<span>Blog</span><span>Newest guide</span>`,
+    body: `<p class="art-title">${esc(post.title)}</p><p class="art-text">${esc(post.description)}</p>${headings
+      .map((heading, index) => `<p class="art-text art-step"><b>${index + 1}</b>${esc(heading)}</p>`)
+      .join("")}`
+  });
+};
+
 const weekOf = (date) => {
   const day = new Date(`${date}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
@@ -340,12 +363,7 @@ const changelogArt = () => {
     kind: "tally",
     label: `${total} changes shipped in the last ${plural(weeks.length, "week")}, one square per change`,
     head: `<span>${total} changes in ${plural(weeks.length, "week")}</span><span>One square per change</span>`,
-    body: `<ul class="art-tally">${weeks
-      .map(
-        (week, index) =>
-          `<li${index ? "" : ' class="is-latest"'}><span>${esc(shortDay(week.start))}</span><span class="art-map">${"<i></i>".repeat(week.count)}</span><b>${week.count}</b></li>`
-      )
-      .join("")}</ul>`
+    body: tallyList(weeks.map((week) => ({ label: shortDay(week.start), count: week.count, latest: true })))
   });
 };
 
@@ -372,6 +390,13 @@ const findingArt = () =>
     note: MADE_UP
   });
 
+const codeTokens = (text) =>
+  text
+    .trim()
+    .split(/\s+/)
+    .map((token) => `<span class="art-tok">${esc(token)}</span>`)
+    .join(" ");
+
 const SECURITY_HEADERS = [
   "strict-transport-security: max-age=31536000; includeSubDomains; preload",
   "x-content-type-options: nosniff",
@@ -387,7 +412,7 @@ const securityArt = () =>
     head: "<span>seofixkit.com</span><span>Response headers</span>",
     body: `<div class="art-code">${SECURITY_HEADERS.map((line) => {
       const [name, value] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
-      return `<span class="art-line"><b>${esc(name)}:</b>${esc(value)}</span>`;
+      return `<span class="art-line"><b>${esc(name)}:</b> ${codeTokens(value)}</span>`;
     }).join("")}</div>`
   });
 
@@ -481,6 +506,7 @@ export function heroArtFor(path) {
   if ((match = /^\/tools\/([\w-]+)$/.exec(path))) return toolArt(match[1]);
   if (path === "/tools") return toolsIndexArt();
   if (path === "/docs") return docsArt();
+  if (path === "/blog") return blogArt();
   if (path === "/changelog") return changelogArt();
   if (path === "/about" || path === "/press") return findingArt();
   if (path === "/security") return securityArt();

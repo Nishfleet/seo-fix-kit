@@ -303,8 +303,9 @@ export function closingHtml(end, current, origin) {
 }
 
 export function withClosing(html, path, fallbackOrigin = "") {
-  const end = endFor(path, html);
-  if (!end) return html;
+  const found = endFor(path, html);
+  if (!found) return html;
+  const end = found.kind === "navy" && /data-band="navy"/.test(html) ? { ...found, kind: "split" } : found;
   const current = closingBlock(html);
   if (!current) return html;
   if (current.light && end.kind !== "end") return html;
@@ -327,8 +328,15 @@ export function withClosing(html, path, fallbackOrigin = "") {
 
 const HUBS = /^\/(tools|issues|vs|integrations|templates|blog|changelog)$/;
 
-export const withHubClass = (html, path) =>
-  HUBS.test(path) ? html.replace(/<main\b([^>]*?)\sclass="([^"]*)"/, '<main$1 class="$2 nl-hub"') : html;
+const MAIN_CLASSES = [
+  [HUBS, "nl-hub"],
+  [/^\/pricing$/, "nl-plans-first"]
+];
+
+export const withHubClass = (html, path) => {
+  const extra = MAIN_CLASSES.find(([pattern]) => pattern.test(path))?.[1];
+  return extra ? html.replace(/<main\b([^>]*?)\sclass="([^"]*)"/, `<main$1 class="$2 ${extra}"`) : html;
+};
 
 export function withPageShape(html, path = "", origin = "") {
   if (!path) return html;
