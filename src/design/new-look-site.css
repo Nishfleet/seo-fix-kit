@@ -3834,14 +3834,6 @@
   outline: 0;
 }
 
-@media (max-width: 960px) {
-  :root[data-look="new"] .site-header .brand {
-    align-items: center;
-    display: inline-flex;
-    min-height: 40px;
-  }
-}
-
 /* Round 8. */
 :root[data-look="new"] body:has(.site-header) .case-figure {
   flex-wrap: nowrap;
@@ -3889,14 +3881,6 @@
 
 :root[data-look="new"] body:has(.site-header) main .roadmap-item > a:focus-visible {
   outline: 0;
-}
-
-@media (max-width: 760px) {
-  :root[data-look="new"] body:has(.site-header) main .compare-block-links a {
-    align-items: center;
-    display: inline-flex;
-    min-height: 44px;
-  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .tool-field-error {
@@ -5605,6 +5589,15 @@
     white-space: nowrap;
   }
 
+  :root[data-look="new"] body:has(.site-header) main .tool-table tbody :is(th, td) {
+    padding-block: 0;
+    vertical-align: middle;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .tool-table tbody tr {
+    height: 44px;
+  }
+
   :root[data-look="new"] body:has(.site-header) main .tool-table tr > :first-child {
     background: var(--surface-card);
     left: 0;
@@ -5689,6 +5682,88 @@
 /* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target. */
 :root[data-look="new"] body:has(.site-header) main a[href^="#err-"] {
   padding: 4px;
+}
+
+/* Stand-alone targets that switch on the pointer, not the width: at least 24px with a mouse and 44px on touch,
+   whatever the screen size, so a touch tablet at 820px gets the touch size. Header and footer included. */
+:root[data-look="new"] .site-header .brand,
+:root[data-look="new"] :is(.site-foot, .site-footer) a.brand {
+  align-items: center;
+  display: inline-flex;
+  min-height: 24px;
+}
+
+:root[data-look="new"]
+  body:has(.site-header)
+  main
+  :is(
+    .compare-block-head h3 > a,
+    .compare-block-links a,
+    .tool-summary th > a,
+    .tool-pick > p:last-child > a,
+    p.tools-lede > a,
+    .case-band > p:last-child > a,
+    p > a.cta,
+    a[href$="/blog/feed.xml"],
+    .side-nav > a.side-home,
+    .support-mail,
+    .myth-index li > a
+  ) {
+  align-items: center;
+  display: inline-flex;
+  min-height: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-nav > a.side-home {
+  display: flex;
+  margin-bottom: 4px;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] .site-header .brand,
+  :root[data-look="new"] :is(.site-foot, .site-footer) a.brand,
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(
+      .compare-block-head h3 > a,
+      .compare-block-links a,
+      .tool-summary th > a,
+      .tool-pick > p:last-child > a,
+      p.tools-lede > a,
+      .case-band > p:last-child > a,
+      p > a.cta,
+      a[href$="/blog/feed.xml"],
+      .side-nav > a.side-home,
+      .support-mail,
+      .myth-index li > a
+    ) {
+    min-height: 44px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .support-mail {
+    padding-block: 0;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(.growth-terms li > a, .group-chips button, .hero-crumb a, .tool-summary th > a) {
+    min-width: 44px;
+  }
+}
+
+/* A long row of dot-separated links (six or more, such as "Other comparisons") stacks into a list on narrow screens
+   instead of wrapping into ragged lines of one or two links. */
+@media (max-width: 480px) {
+  :root[data-look="new"] body:has(.site-header) main p.dot-links:has(> .dot-item:nth-of-type(6)) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p.dot-links:has(> .dot-item:nth-of-type(6)) .dot-item::before {
+    content: none;
+  }
 }
 
 /* Support on a wide screen: the page's text on the left, and the ways to reach us (the address, the reply promise,
