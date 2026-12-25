@@ -420,6 +420,54 @@ export default function SerpInsightsPanel({ reportId }) {
         </>
       )}
 
+      {serp.pageTypes?.rows.length > 0 && (
+        <>
+          <h3>What kind of page ranks</h3>
+          <p className="app-card-subtle">
+            Read from each top 10 result&apos;s address and title.
+            {serp.pageTypes.mismatches > 0
+              ? ` On ${formatCount(serp.pageTypes.mismatches)} ${
+                  serp.pageTypes.mismatches === 1 ? "keyword" : "keywords"
+                }, most of the top 10 is a different kind of page from yours.`
+              : ""}
+          </p>
+          <TableExport
+            filename="ranking-page-types"
+            label="ranking page types"
+            rows={[
+              ["Keyword", "Your position", "Your page type", "Top 10 by page type", "Takeaway"],
+              ...serp.pageTypes.rows.map((row) => [
+                row.keyword,
+                row.position || "",
+                row.ownLabel,
+                row.counts.map((item) => item.text).join("; "),
+                row.takeaway
+              ])
+            ]}
+          />
+          <div className="keyword-rank-grid">
+            {serp.pageTypes.rows.slice(0, 10).map((row) => (
+              <article key={`type-${row.keyword}`} className={`keyword-rank-row${row.mismatch ? " is-lost" : ""}`}>
+                <div>
+                  <span>
+                    {row.keyword}
+                    {row.position > 0 ? ` · ${rank(row.position)}` : ""}
+                  </span>
+                  <strong>{row.takeaway}</strong>
+                  <small>{row.counts.map((item) => item.text).join(" · ")}</small>
+                </div>
+                {row.mismatch && (
+                  <p>
+                    Google favours {row.counts[0].label} here. Make or link a page of that kind, or reshape yours to
+                    match what searchers expect.
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
       {(serp.wrongPages.length > 0 || serp.switches.length > 0) && (
         <>
           <h3>Google ranks the wrong page</h3>
