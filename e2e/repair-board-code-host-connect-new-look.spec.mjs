@@ -26,6 +26,17 @@ const placeIn = async (button, section) =>
     await section.elementHandle()
   );
 
+/** @param {import("@playwright/test").Locator} upper
+ * @param {import("@playwright/test").Locator} lower
+ * @returns {Promise<number>} how far the top of lower sits below the bottom of upper, both read from one layout, so
+ *   panels still arriving higher up the page move them together instead of between two reads */
+const gapBelow = async (upper, lower) =>
+  lower.evaluate(
+    (element, above) =>
+      element.getBoundingClientRect().top - /** @type {Element} */ (above).getBoundingClientRect().bottom,
+    await upper.elementHandle()
+  );
+
 /** @param {import("@playwright/test").Locator} locator */
 const look = (locator) =>
   locator.evaluate((element) => {
@@ -48,15 +59,14 @@ test("connecting GitLab opens in place without moving the button and Esc returns
   const section = page.getByRole("region", { name: "Get the fixes as a pull request" });
   const gitlab = section.getByRole("button", { name: "Connect GitLab", exact: true });
   const form = section.getByRole("group", { name: "Connect GitLab" });
+  await expect(section.getByRole("button", { name: "Connect GitHub", exact: true })).toBeVisible();
   const before = await placeIn(gitlab, section);
 
   await gitlab.click();
   await expect(gitlab).toHaveAttribute("aria-expanded", "true");
   await expect(form.getByLabel("GitLab address (gitlab.com or your own)"), "focus moves into the form").toBeFocused();
   expect(await placeIn(gitlab, section), "the button stays where it was clicked").toEqual(before);
-  const formTop = await form.evaluate((element) => element.getBoundingClientRect().top);
-  const buttonBottom = await gitlab.evaluate((element) => element.getBoundingClientRect().bottom);
-  expect(formTop, "the form opens below the connect buttons").toBeGreaterThanOrEqual(buttonBottom);
+  expect(await gapBelow(gitlab, form), "the form opens below the connect buttons").toBeGreaterThanOrEqual(0);
 
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
