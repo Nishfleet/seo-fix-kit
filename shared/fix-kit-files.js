@@ -754,13 +754,9 @@ export function buildFixKitFiles(stored = {}) {
   if (pageRows.length) files.push({ path: "pages.csv", header: pageRows[0], content: csv(pageRows) });
   const extractionRows = extractionCsvRows(report.customExtraction);
   if (extractionRows.length) files.push({ path: "extraction.csv", content: csv(extractionRows) });
-  const firstPage =
-    /** @type {(AuditPage & { metaDescription?: string, description?: string }) | undefined} @description a known bug: audit pages keep their meta description at rendered.description, so neither field read here is ever set and citations.csv gets an empty Description column */ (
-      report.pages?.[0]
-    );
   const citationRows = citationChecklistRows(report.localSeoPack, {
     website: report.url || "",
-    description: firstPage?.metaDescription || firstPage?.description || ""
+    description: report.pages?.[0]?.rendered?.description || report.pages?.[0]?.static?.description || ""
   });
   if (citationRows.length > 1) files.push({ path: "citations.csv", content: csv(citationRows) });
   files.push(...storeFeedFiles(report));
