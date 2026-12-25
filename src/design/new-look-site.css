@@ -20,7 +20,8 @@
   --accent-line: #00915e;
   --bad: #c23a2f;
   --warn: #c27a12;
-  --warn-ink: #8a5a12;
+  /* Deep enough for 12px amber labels on --warn-soft to keep 4.5:1 while a card fades in, not only at rest. */
+  --warn-ink: #7a4f0f;
   --square-fine: #dfe5ec;
   --square-notice: #b5c0cf;
   --warn-soft: #fdf3e3;
@@ -355,6 +356,7 @@
 
 :root[data-look="new"] body:has(.site-header) .compare thead th span {
   color: var(--ink-3);
+  font-size: max(12px, 0.93em);
 }
 
 :root[data-look="new"] body:has(.site-header) .compare tbody th {
@@ -601,6 +603,15 @@
   content: "";
   inset: 0;
   position: absolute;
+}
+
+/* Sample report, repair queue: the severity sits on its own line above the title on every card, whatever the title's
+   length, so every card's header has the same shape. */
+:root[data-look="new"] body:has(.site-header) .demo-queue-head {
+  align-items: flex-start;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 4px;
 }
 
 /* Sample report: severity as a small square and a word, as in the app; problems as rows, not boxes. */
@@ -1022,6 +1033,111 @@
 
   :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown tfoot tr:last-child {
     border-bottom: 0;
+  }
+}
+
+/* Sample report on phones: each "Raw HTML vs after render" row is a small card. The field name on top, then a labelled
+   row for each reading. Words wrap whole; only a URL too long for the line breaks inside itself. The list of every page
+   crawled does the same, with the path on top and its four figures in a two-by-two grid. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table:is(.demo-proof, .demo-page-table),
+  :root[data-look="new"]
+    body:has(.site-header)
+    .demo-scroll
+    .demo-table:is(.demo-proof, .demo-page-table)
+    :is(caption, tbody) {
+    display: block;
+    width: 100%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table:is(.demo-proof, .demo-page-table) thead {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table:is(.demo-proof, .demo-page-table) tr {
+    border-bottom: 1px solid var(--line-2);
+    display: grid;
+    gap: 6px 16px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 0;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    .demo-scroll
+    .demo-table:is(.demo-proof, .demo-page-table)
+    tr:last-child {
+    border-bottom: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table:is(.demo-proof, .demo-page-table) :is(th, td) {
+    border: 0;
+    display: block;
+    overflow-wrap: break-word;
+    padding: 0;
+    white-space: normal;
+    width: auto;
+    word-break: normal;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-proof td {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 6.5em minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table:is(.demo-proof, .demo-page-table) td::before {
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-proof td:nth-of-type(1)::before {
+    content: "Raw HTML";
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-proof td:nth-of-type(2)::before {
+    content: "After render";
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 10px 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table th {
+    flex: 1 1 calc(100% - 6.5em);
+    overflow-wrap: anywhere;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table td {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table td:nth-of-type(1) {
+    margin-left: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table td:nth-of-type(n + 2) {
+    color: var(--ink-3);
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table td:nth-of-type(1)::before {
+    content: "Score ";
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table td:nth-of-type(2)::before {
+    content: "Words ";
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table td:nth-of-type(3)::before {
+    content: "Links ";
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-page-table td:nth-of-type(4)::before {
+    content: "Problems ";
   }
 }
 
@@ -1553,9 +1669,47 @@
   width: 100%;
 }
 
-:root[data-look="new"] body:has(.site-header) main .list-filter-empty {
-  color: var(--ink-3);
+/* "Nothing matches", the same on every filtered list and the help center search: a quiet panel with the line and a
+   Clear search action. The search field's clear button keeps a gap from the text. */
+:root[data-look="new"] body:has(.site-header) main .filter-empty {
+  align-items: center;
+  background: var(--surface-well);
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
   margin: 12px 0 0;
+  max-width: 560px;
+  padding: 12px 12px 12px 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .filter-empty p {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .filter-empty strong {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-count:has(~ .filter-empty:not([hidden])) {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+:root[data-look="new"] body:has(.site-header) main input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
+  margin-left: 12px;
 }
 
 :root[data-look="new"] body:has(.site-header) main .list-tools {
@@ -1805,9 +1959,85 @@
   }
 }
 
+/* Blog index: the featured post's read time and opening paragraph show only where it has room for a second column.
+   With two columns of cards, a last card left alone spans the row; with three, the last one or two cards widen to
+   close the row. */
+:root[data-look="new"] body:has(.site-header) main .post-aside {
+  display: none;
+}
+
+@media (min-width: 761px) and (max-width: 1023.98px) {
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:nth-child(even):last-child {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (min-width: 1024px) {
   :root[data-look="new"] body:has(.site-header) main .post-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:nth-child(3n + 2):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:nth-child(3n):last-child {
+    grid-column: span 2;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child {
+    column-gap: 56px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child::before {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > a {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > span {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > :is(time, .post-aside) {
+    border-left: 1px solid var(--line-2);
+    grid-column: 2;
+    padding-left: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > time {
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > .post-aside {
+    align-content: start;
+    display: grid;
+    gap: 16px;
+    grid-row: 2 / 4;
+    margin-top: -10px;
+    padding-top: 2px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-aside p {
+    margin: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-read {
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-excerpt {
+    color: var(--ink-2);
+    font-size: 15px;
+    line-height: 1.6;
   }
 }
 
@@ -2444,7 +2674,9 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .check-area > summary > span {
+  flex: none;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 :root[data-look="new"] body:has(.site-header) main .check-area > summary::after {
@@ -2954,45 +3186,6 @@
   padding-top: 0;
 }
 
-@media (max-width: 640px) {
-  :root[data-look="new"] body:has(.site-header) main .api-params thead {
-    display: none;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params tr {
-    border-bottom: 1px solid var(--line-2);
-    display: grid;
-    gap: 2px 12px;
-    grid-template-columns: auto 1fr;
-    padding: 10px 0;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td),
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):is(:first-child, :nth-child(2)) {
-    border: 0;
-    padding: 0;
-    width: auto;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2) {
-    overflow-wrap: normal;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child code {
-    overflow-wrap: normal;
-    white-space: nowrap;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2) {
-    color: var(--ink-3);
-    font-size: 13px;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(3) {
-    grid-column: 1 / -1;
-  }
-}
-
 /* Round 4: page structure. */
 :root[data-look="new"] body:has(.site-header) main .hero-crumb {
   font-size: 14px;
@@ -3059,9 +3252,30 @@
   }
 }
 
-/* Each link in a "·" list keeps its dot (or closing full stop) on its own line, so no line starts with an orphan dot. */
-:root[data-look="new"] body:has(.site-header) main .dot-links :is(a, .dot-item) {
+/* A "·" list of links wraps as a row of items. Each dot is drawn in the gap before an item, and the paragraph clips
+   the dot of an item that starts a line, so no line starts or ends with a dot. */
+:root[data-look="new"] body:has(.site-header) main p.dot-links {
+  align-items: baseline;
+  column-gap: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline: -4px;
+  overflow-x: clip;
+  padding-inline: 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .dot-links .dot-item {
+  position: relative;
   white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .dot-links .dot-item + .dot-item::before {
+  color: var(--ink-3);
+  content: "\00b7" / "";
+  inset-inline-start: -13px;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 :root[data-look="new"] body:has(.site-header) main .tool-code .code-block.is-clipped {
@@ -3206,23 +3420,6 @@
 }
 
 /* Round 6. */
-:root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child {
-  white-space: nowrap;
-  width: 1%;
-}
-
-:root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child code {
-  overflow-wrap: normal;
-}
-
-:root[data-look="new"] body:has(.site-header) main .api-params {
-  table-layout: auto;
-}
-
-:root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2) {
-  width: 22%;
-}
-
 :root[data-look="new"] body:has(.site-header) main :is(.tool-code-actions, .tool-panel-head) .btn {
   white-space: nowrap;
 }
@@ -3610,7 +3807,7 @@
 
 @media (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) main .btn-sm {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"]
@@ -3620,7 +3817,7 @@
     a {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -3629,12 +3826,6 @@
 }
 
 /* Round 10. */
-@media (max-width: 640px) {
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):is(:first-child, :nth-child(2)) {
-    width: auto;
-  }
-}
-
 @media (max-width: 360px) {
   :root[data-look="new"] body:has(.site-header) main .btn-lg {
     font-size: 15px;
@@ -3650,13 +3841,13 @@
   :root[data-look="new"] body:has(.site-header) main .hero-crumb a {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] .site-footer .brand {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -3838,19 +4029,19 @@
 @media (pointer: coarse) {
   :root[data-look="new"] .site-nav > a,
   :root[data-look="new"] .site-nav-trigger {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
 /* Touch: every link a thumb is meant to hit is at least 40px tall. */
 @media (pointer: coarse) {
   :root[data-look="new"] .site-header .brand {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main .side-nav :is(a, summary),
   :root[data-look="new"] body:has(.site-header) main .check-area > summary {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main .side-nav li a {
@@ -3865,14 +4056,14 @@
   :root[data-look="new"] body:has(.site-header) main :is(.help-cards, .issue-cards) > li > a {
     align-items: center;
     display: flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main :is(.check-list, .myth-checks, .myth-sources) li > a,
   :root[data-look="new"] body:has(.site-header) main .roadmap-item > a {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
@@ -4037,6 +4228,60 @@
     padding: 0 0 8px;
     position: static;
   }
+}
+
+/* API reference parameters, as in Stripe's reference: a stacked list with hairlines between entries. The name, its
+   type, where it goes and a Required mark share one line; the description sits under them across the column. */
+:root[data-look="new"] body:has(.site-header) main .api-param-list {
+  border-top: 1px solid var(--line-2);
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-list > li {
+  border-bottom: 1px solid var(--line-2);
+  margin: 0;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-list p {
+  margin: 0;
+  max-width: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-name {
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-head > span {
+  color: var(--ink-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-head > .api-param-required {
+  color: var(--warn-ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-text {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+  margin-top: 4px;
 }
 
 /* API reference: each endpoint's request and response sit in a sticky code column beside its text on a wide screen.
@@ -4439,7 +4684,6 @@
   :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table :is(th, td),
   :root[data-look="new"] body:has(.site-header) main :is(.demo-meta, .demo-facts, .demo-rerun-metrics) dt,
   :root[data-look="new"] body:has(.site-header) .demo-focal p:is(.demo-focal-proof, .demo-focal-why),
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2),
   :root[data-look="new"] body:has(.site-header) main .demo-band-all {
     font-size: 14px;
   }
@@ -4494,6 +4738,17 @@
   ):not([aria-invalid="true"]):focus-visible {
   border-color: var(--accent);
   box-shadow: none;
+}
+
+/* A field with an error keeps the error colour when focused, so it never reads as valid. */
+:root[data-look="new"]
+  body:has(.site-header)
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="submit"], [type="button"]),
+    textarea,
+    select
+  )[aria-invalid="true"]:focus-visible {
+  outline-color: var(--bad);
 }
 
 /* Reading measure: prose on help articles and the security page stops at about 70 characters a line. */
@@ -4582,19 +4837,76 @@
   font-size: 24px;
 }
 
+/* The white-label sample follows the request form in the HTML, so phones reach the form first. From 1024px it moves
+   under the lead, and the form spans both rows on the right: copy and proof on the left, the action on the right. */
+:root[data-look="new"] body:has(.site-header) main > .hero-split > .client-report {
+  margin: 32px 0 0;
+}
+
 @media (min-width: 1024px) {
   :root[data-look="new"] body:has(.site-header) main > .hero-split {
     align-items: start;
     display: grid;
-    gap: 48px;
+    gap: 40px 48px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+    grid-template-rows: auto 1fr;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split > .hero-copy {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   :root[data-look="new"] body:has(.site-header) main > .hero-split > .free-fix {
+    grid-column: 2;
+    grid-row: 1 / span 2;
     margin: 0;
     padding: 24px;
   }
 
+  :root[data-look="new"] body:has(.site-header) main > .hero-split > .client-report {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split > .client-report {
+    gap: 12px;
+    padding: 24px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .client-fixes li {
+    font-size: 15px;
+    padding: 10px 0;
+  }
+
+  /* Below the hero, each section puts its heading in a left column and its list on the right, so the sections use
+     the page width the hero sets instead of a narrow column with an empty right half. */
+  :root[data-look="new"] body:has(.site-header) main > .agency-band {
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band > :not(h2) {
+    grid-column: 2;
+    max-width: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band > :first-child + * > li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band .check-list > li {
+    max-width: none;
+  }
   :root[data-look="new"] body:has(.site-header) main > .hero-split :is(.free-fix-offer, .free-fix-steps li) {
     font-size: 15px;
     line-height: 1.5;
@@ -4614,6 +4926,18 @@
 
   :root[data-look="new"] body:has(.site-header) main > .hero-split .hero-actions {
     display: none;
+  }
+}
+
+/* Between 1024 and 1280 the left column is narrow, so the form column gives up 40px and the sample's figure shrinks,
+   to keep the two columns ending near the same line. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root[data-look="new"] body:has(.site-header) main > .hero-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .client-figure {
+    font-size: 40px;
   }
 }
 
@@ -4668,14 +4992,124 @@
   margin: 20px 0 0;
 }
 
+/* An error sits right under its own field (4px), well clear of the next label. */
+:root[data-look="new"] body:has(.site-header) main .free-fix-field .field-error {
+  margin: -2px 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-next {
+  margin: 16px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-sent p.free-fix-next:last-child {
+  margin-top: 16px;
+}
+
 @media (max-width: 760px) {
   :root[data-look="new"] body:has(.site-header) main .free-fix {
     padding: 20px 16px;
   }
 
+  :root[data-look="new"] body:has(.site-header) main .free-fix-next .btn {
+    width: 100%;
+  }
+
   :root[data-look="new"] body:has(.site-header) main .free-fix-form .btn {
     justify-self: stretch;
   }
+}
+
+/* Pointer targets: list links, contents entries, crumbs and folds are at least 24px tall (WCAG 2.5.8). Inline links
+   get the room as padding, which leaves the lines where they were; stand-alone links and folds get a minimum height.
+   Touch screens keep their larger sizes. */
+@media not (pointer: coarse) {
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(.demo-table th, .legal-toc li, .growth-crumbs, .growth-note)
+    a {
+    padding-block: 4px;
+  }
+}
+
+@media (min-width: 761px) and (not (pointer: coarse)) {
+  :root[data-look="new"] body:has(.site-header) :is(.demo-focal-head a, .demo-band-all),
+  :root[data-look="new"] body:has(.site-header) .site-foot nav > a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 24px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-band-all {
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .site-foot nav {
+    gap: 3px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .check-area > summary {
+    min-height: 24px;
+  }
+}
+
+/* Touch: the free tools' buttons, the Menu button and the help center's own lists are at least 44px each way, the
+   size phone platforms ask for. */
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main :is(.tool-code-actions, .tool-panel-head, .tool-field) .btn,
+  :root[data-look="new"] body:has(.site-header) main :is(.help-cards, .issue-cards) > li > a,
+  :root[data-look="new"] body:has(.site-header) main :is(.side-nav, .help-jump) li a {
+    min-height: 44px;
+  }
+
+  :root[data-look="new"] .site-header .site-menu-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p.tools-lede > a:only-child {
+    padding-block: 14px;
+  }
+}
+
+/* Reference pages (legal, help articles and the API reference, the glossary and blog posts) take a quieter headline
+   than the marketing pages, as Stripe's do, so the page type shows in the hierarchy. */
+:root[data-look="new"] body:has(.site-header) main:is(.legal-page, .nl-article, .nl-reading) h1 {
+  font-size: clamp(32px, 3.4vw, 40px);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+/* Legal and help pages end with a plain next step under a hairline instead of the dark call-to-action band. */
+:root[data-look="new"] body:has(.site-header) main .site-end {
+  border-top: 1px solid var(--line-2);
+  margin-top: 24px;
+  padding: 32px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .site-end h2 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .site-end p {
+  margin: 0 0 12px;
+  max-width: 68ch;
+}
+
+:root[data-look="new"] body:has(.site-header) main .site-end-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .site-end-links a {
+  align-items: center;
+  display: inline-flex;
+  font-weight: var(--weight-medium);
+  gap: 6px;
+  min-height: 44px;
+  text-decoration: none;
 }
 
 /* Best tools for agencies: the disclosure note, a jump row to each tool, and each tool's facts above its strengths. */
@@ -4752,4 +5186,60 @@
   :root[data-look="new"] body:has(.site-header) main .tool-index a {
     padding-block: 12px;
   }
+}
+
+/* Touch: stand-alone links and buttons are at least 44px tall: prompt Copy buttons, link rows, breadcrumbs, glossary
+   terms, arrow links and the links that end a section. Inline links get the room as padding, so lines stay put;
+   links inside running text keep their line height. */
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main button.prompt-copy {
+    min-height: 44px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p.dot-links a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 44px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
+  :root[data-look="new"] body:has(.site-header) main .issue-body > p:last-child > a {
+    padding-block: 14px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.growth-crumbs, .hero-crumb, .help-crumb, .issue-crumb) a {
+    margin-block: -13px;
+    padding-block: 14px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .growth-terms li > a {
+    display: inline-block;
+    margin-block: -11px -9px;
+    padding-block: 11px 9px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main a.link-arrow {
+    padding-block: 12px;
+  }
+}
+
+/* Pointer targets: link rows, crumbs, the myth lists, an issue's closing links and arrow links are at least 24px
+   tall. */
+@media not (pointer: coarse) {
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(p.dot-links, .hero-crumb, .myth-index li, .myth-sources li, .issue-body > p:last-child)
+    a {
+    padding-block: 4px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main a.link-arrow {
+    min-height: 24px;
+  }
+}
+
+/* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target. */
+:root[data-look="new"] body:has(.site-header) main a[href^="#err-"] {
+  padding: 4px;
 }

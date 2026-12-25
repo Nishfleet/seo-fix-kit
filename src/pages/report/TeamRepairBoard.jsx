@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import {
   repairActionImplementationPackAvailable,
@@ -27,7 +27,8 @@ import {
   dueText,
   localDay,
   reportProblemCounts,
-  sameSiteIssues
+  sameSiteIssues,
+  withProblemStatus
 } from "../../lib/repair-board.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -36,23 +37,37 @@ import { SavedViews } from "./SavedViews.jsx";
 import {
   loadReportCollaboration,
   saveReportCollaboration,
-  loadRepairQueue,
   saveRepairQueue,
   createRepairAction,
   updateRepairAction,
   createTeamMember,
   updateTeamMember,
-  revokeTeamMember,
-  loadTeam
+  revokeTeamMember
 } from "../../lib/requests.js";
+import { useRepairBoard } from "./repair-board-data.js";
 import { TableExport } from "../../components/TableExport.jsx";
 
 const NO_ITEMS = [];
 const BulkBar = lazy(() => import("./BulkBar.jsx"));
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
+const BOARD_PAGE = 12;
 
 const fixes = (count) => `${formatCount(count)} ${count === 1 ? "page fix" : "page fixes"}`;
+
+/** @param {string} listKey */
+function useShownRows(listKey) {
+  const fresh = { key: listKey, count: BOARD_PAGE, focus: -1 };
+  const [more, setMore] = useState(fresh);
+  if (more.key !== listKey) setMore(fresh);
+  const current = more.key === listKey ? more : fresh;
+  const firstNew = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    if (current.focus >= 0) firstNew.current?.focus();
+  }, [current.focus]);
+  const showMore = () => setMore({ key: listKey, count: current.count + BOARD_PAGE, focus: current.count });
+  return { limit: current.count, focusRow: current.focus, firstNew, showMore };
+}
 
 function boardCountLine(shown, listed) {
   return shown < listed ? `Showing 1–${formatCount(shown)} of ${fixes(listed)}` : fixes(listed);
@@ -64,21 +79,38 @@ function titleWithoutPath(issue) {
   return path && title.endsWith(` on ${path}`) ? title.slice(0, -` on ${path}`.length) : title;
 }
 
-async function fetchRepairBoard(reportId) {
-  const [collaborationPayload, queuePayload, teamPayload] = await Promise.all([
-    loadReportCollaboration(reportId),
-    loadRepairQueue(reportId),
-    loadTeam().catch(() => ({ members: [], sites: [] }))
-  ]);
-  return {
-    members: collaborationPayload.members || [],
-    team: teamPayload.members || [],
-    seatLimit: typeof teamPayload.seatLimit === "number" ? teamPayload.seatLimit : null,
-    sites: teamPayload.sites || [],
-    viewerEmail: collaborationPayload.viewerEmail || "",
-    today: collaborationPayload.today || "",
-    issues: mergeRepairQueueWithCollaboration(queuePayload.items || [], collaborationPayload.issues || [])
-  };
+/** @param {{ rows: number }} props */
+function QueueRowsLoading({ rows }) {
+  return (
+    <div aria-busy="true" className="issue-board-loading">
+      <span className="visually-hidden" role="status">
+        Loading repair queue…
+      </span>
+      {rows > 1 && (
+        <span aria-hidden="true" className="issue-board-select-all rb-loading-text">
+          <input disabled tabIndex={-1} type="checkbox" />
+          Select all
+        </span>
+      )}
+      {Array.from({ length: rows }, (_, index) => (
+        <div aria-hidden="true" className="issue-board-row issue-board-row-loading" key={index}>
+          <input className="issue-board-check" disabled tabIndex={-1} type="checkbox" />
+          <div className="issue-board-card">
+            <div className="issue-board-summary">
+              <span className="status-pill">Warning</span>
+              <span className="issue-board-title">
+                <h3>Loading this fix</h3>
+                <small>/page</small>
+              </span>
+              <span className="issue-board-meta">
+                <span className="status-pill">Open</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function SitesPicker({ id, sites, value, onChange }) {
@@ -142,18 +174,17 @@ const hostsPayload = (value) => (value.all ? [] : value.hosts);
 export function TeamRepairBoard({ report }) {
   const queryClient = useQueryClient();
   const boardKey = queryKeys.repairBoard(report.id);
-  const board = useQuery({
-    queryKey: boardKey,
-    queryFn: () => fetchRepairBoard(report.id),
-    enabled: Boolean(report.id)
-  });
+  const board = useRepairBoard(report.id);
   const members = board.data?.members || NO_ITEMS;
   const team = board.data?.team || NO_ITEMS;
   const sites = board.data?.sites || NO_ITEMS;
   const seatLimit = board.data?.seatLimit ?? null;
   const overLimit = team.filter((member) => member.overLimit).length;
   const loadedIssues = board.data?.issues || NO_ITEMS;
-  const issues = useMemo(() => sameSiteIssues(loadedIssues, report.url), [loadedIssues, report.url]);
+  const issues = useMemo(
+    () => withProblemStatus(sameSiteIssues(loadedIssues, report.url), report.repairProposals),
+    [loadedIssues, report.url, report.repairProposals]
+  );
   const reportCounts = useMemo(() => reportProblemCounts(report.findings), [report.findings]);
   const newLook = useNewLook();
   const today = board.data?.today || localDay();
@@ -173,6 +204,30 @@ export function TeamRepairBoard({ report }) {
   const [actionStatus, setStatus] = useState("idle");
   const [actionMessage, setMessage] = useState("");
   const [selected, setSelected] = useState(() => new Set());
+  const [inviting, setInviting] = useState(false);
+  const inviteRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const emailRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const invitedOnce = useRef(false);
+  useEffect(() => {
+    if (inviting) {
+      invitedOnce.current = true;
+      emailRef.current?.focus();
+    } else if (invitedOnce.current) inviteRef.current?.focus();
+  }, [inviting]);
+  const closeInvite = () => setInviting(false);
+  const inviteForm = useRef(/** @type {HTMLFormElement | null} */ (null));
+  useEffect(() => {
+    if (!inviting) return undefined;
+    function closeOnEscape(event) {
+      if (event.key !== "Escape" || !inviteForm.current?.contains(/** @type {Node} */ (event.target))) return;
+      event.preventDefault();
+      setInviting(false);
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [inviting]);
+  const loadingRows = Math.min(BOARD_PAGE, reportCounts.pageFixes);
+  const metricValue = (count) => (newLook && board.isPending ? "–" : count);
   const status =
     actionStatus !== "idle"
       ? actionStatus
@@ -186,7 +241,9 @@ export function TeamRepairBoard({ report }) {
   const message =
     actionMessage ||
     (board.isLoading
-      ? "Loading repair queue…"
+      ? newLook
+        ? ""
+        : "Loading repair queue…"
       : board.isError
         ? board.error?.message || "The repair queue didn’t load. Reload the page to try again."
         : "");
@@ -208,7 +265,9 @@ export function TeamRepairBoard({ report }) {
     [issues, statusFilter, assigneeFilter, myEmail]
   );
 
-  const shownIssues = visibleIssues.slice(0, 12);
+  const rowsShown = useShownRows(`${statusFilter}|${assigneeFilter}`);
+  const shownIssues = visibleIssues.slice(0, newLook ? rowsShown.limit : BOARD_PAGE);
+  const moreCount = Math.min(BOARD_PAGE, visibleIssues.length - shownIssues.length);
   const shownSelected = shownIssues.filter((issue) => selected.has(issue.issueId)).length;
 
   function toggleSelected(issueId) {
@@ -257,7 +316,8 @@ export function TeamRepairBoard({ report }) {
       const { all, hosts, ...member } = draftMember;
       await createTeamMember({ ...member, hosts: hostsPayload({ all, hosts }) });
       setDraftMember(NEW_MEMBER);
-      await reloadBoard("Teammate added.");
+      await reloadBoard(newLook ? "Invite sent." : "Teammate added.");
+      closeInvite();
     } catch (error) {
       setStatus("error");
       setMessage(error.message || "The teammate wasn’t added. Check the email and try again.");
@@ -418,6 +478,172 @@ export function TeamRepairBoard({ report }) {
     />
   );
 
+  const teamCard = (
+    <div className="team-member-card">
+      {newLook && (
+        <div className="client-report-card-head">
+          <strong>Teammates</strong>
+          {!inviting && (
+            <button aria-expanded="false" onClick={() => setInviting(true)} ref={inviteRef} type="button">
+              Invite
+            </button>
+          )}
+        </div>
+      )}
+      {(!newLook || inviting) && (
+        <form className="team-member-form" onSubmit={onMemberCreate} ref={inviteForm}>
+          {!newLook && (
+            <div className="client-report-card-head">
+              <strong>Teammates</strong>
+              <button disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)} type="submit">
+                Add
+              </button>
+            </div>
+          )}
+          <label htmlFor="team-email">Email</label>
+          <input
+            id="team-email"
+            inputMode="email"
+            onChange={(event) => setDraftMember((current) => ({ ...current, email: event.target.value }))}
+            placeholder="teammate@example.com"
+            ref={emailRef}
+            required
+            type="email"
+            value={draftMember.email}
+          />
+          <label htmlFor="team-name">Name</label>
+          <input
+            id="team-name"
+            onChange={(event) => setDraftMember((current) => ({ ...current, name: event.target.value }))}
+            placeholder="Optional"
+            value={draftMember.name}
+          />
+          <label htmlFor="team-role">Role</label>
+          <select
+            id="team-role"
+            onChange={(event) => setDraftMember((current) => ({ ...current, role: event.target.value }))}
+            value={draftMember.role}
+          >
+            <option value="editor">Editor</option>
+            <option value="viewer">Viewer</option>
+            <option value="admin">Admin</option>
+          </select>
+          <SitesPicker
+            id="team-new-sites"
+            onChange={(next) => setDraftMember((current) => ({ ...current, ...next }))}
+            sites={sites}
+            value={draftMember}
+          />
+          {newLook && (
+            <div className="team-member-edit-actions">
+              <button className="text-button" onClick={() => closeInvite()} type="button">
+                Cancel
+              </button>
+              <button
+                className="action-link paid-action"
+                disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)}
+                type="submit"
+              >
+                Send invite
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+
+      <div className="team-member-list">
+        {overLimit > 0 && (
+          <p className="team-seat-notice" role="status">
+            <strong>
+              {overLimit === 1 ? "1 teammate is" : `${overLimit} teammates are`} over your plan’s seat limit
+            </strong>
+            <span>
+              {seatLimit
+                ? `Your plan includes ${seatLimit === 1 ? "1 seat" : `${seatLimit} seats`}, so only the first ${seatLimit === 1 ? "teammate you added" : `${seatLimit} teammates you added`} can sign in. Remove someone to give their seat to another teammate, or upgrade for more seats.`
+                : "Your plan doesn’t include teammates, so nobody can sign in to this workspace. Upgrade to bring them back."}
+            </span>
+          </p>
+        )}
+        {team.map((member) =>
+          editing?.id === member.id ? (
+            <form className="team-member-row team-member-edit" key={member.id} onSubmit={onMemberUpdate}>
+              <strong>{member.name || member.email}</strong>
+              <label htmlFor={`team-role-${member.id}`}>Role</label>
+              <select
+                id={`team-role-${member.id}`}
+                onChange={(event) => setEditing((current) => current && { ...current, role: event.target.value })}
+                value={editing.role}
+              >
+                <option value="editor">Editor</option>
+                <option value="viewer">Viewer</option>
+                <option value="admin">Admin</option>
+              </select>
+              <SitesPicker
+                id={`team-sites-${member.id}`}
+                onChange={(next) => setEditing((current) => current && { ...current, ...next })}
+                sites={sites}
+                value={editing}
+              />
+              <div className="team-member-edit-actions">
+                <button className="text-button" onClick={() => setEditing(null)} type="button">
+                  Cancel
+                </button>
+                <button
+                  className="action-link paid-action"
+                  disabled={status === "loading" || (!editing.all && !editing.hosts.length)}
+                  type="submit"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className={member.overLimit ? "team-member-row is-over-limit" : "team-member-row"} key={member.id}>
+              <div>
+                <strong>
+                  {member.name || member.email}
+                  {member.overLimit && <em className="team-seat-tag">No seat</em>}
+                  {member.status === "invited" && <em className="team-seat-tag">Invited, not joined yet</em>}
+                </strong>
+                <span>
+                  {member.email} · {teamRoleLabel(member.role)} · {sitesSummary(member.hosts)}
+                </span>
+              </div>
+              <span className="team-member-actions">
+                <button
+                  className="text-button"
+                  disabled={status === "loading"}
+                  onClick={() => startEdit(member)}
+                  type="button"
+                >
+                  Edit
+                </button>
+                <button
+                  className="text-button"
+                  disabled={status === "loading"}
+                  onClick={() => onMemberRevoke(member.id)}
+                  type="button"
+                >
+                  Remove
+                </button>
+              </span>
+            </div>
+          )
+        )}
+        {!team.length && (
+          <p
+            aria-hidden={board.isPending || undefined}
+            className={board.isPending ? "quiet-note rb-loading-text" : "quiet-note"}
+          >
+            {newLook
+              ? "No teammates yet. Invite one to assign problems."
+              : "No teammates yet. Add one to assign problems."}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <section className="team-repair-panel">
       <div className="section-heading queue-heading">
@@ -469,9 +695,10 @@ export function TeamRepairBoard({ report }) {
             value={formatCount(reportCounts.problems)}
           />
         )}
-        <Metric label="Drafted" value={boardCounts.drafted} />
-        <Metric label="Approved" value={boardCounts.approved} />
-        <Metric label="Fixed" value={boardCounts.fixed} />
+        <Metric label="Drafted" value={metricValue(boardCounts.drafted)} />
+        <Metric label="Approved" value={metricValue(boardCounts.approved)} />
+        {newLook && <Metric label="Applied" value={metricValue(boardCounts.applied)} />}
+        <Metric label="Fixed" value={metricValue(boardCounts.fixed)} />
       </div>
       {!newLook && reportCounts.pageFixes > 0 && (
         <p className="quiet-note team-board-count">
@@ -483,136 +710,19 @@ export function TeamRepairBoard({ report }) {
       )}
 
       <div className="team-collab-grid">
-        <div className="team-member-card">
-          <form className="team-member-form" onSubmit={onMemberCreate}>
-            <div className="client-report-card-head">
-              <strong>Teammates</strong>
-              <button disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)} type="submit">
-                Add
-              </button>
-            </div>
-            <label htmlFor="team-email">Email</label>
-            <input
-              id="team-email"
-              inputMode="email"
-              onChange={(event) => setDraftMember((current) => ({ ...current, email: event.target.value }))}
-              placeholder="teammate@example.com"
-              required
-              type="email"
-              value={draftMember.email}
-            />
-            <label htmlFor="team-name">Name</label>
-            <input
-              id="team-name"
-              onChange={(event) => setDraftMember((current) => ({ ...current, name: event.target.value }))}
-              placeholder="Optional"
-              value={draftMember.name}
-            />
-            <label htmlFor="team-role">Role</label>
-            <select
-              id="team-role"
-              onChange={(event) => setDraftMember((current) => ({ ...current, role: event.target.value }))}
-              value={draftMember.role}
-            >
-              <option value="editor">Editor</option>
-              <option value="viewer">Viewer</option>
-              <option value="admin">Admin</option>
-            </select>
-            <SitesPicker
-              id="team-new-sites"
-              onChange={(next) => setDraftMember((current) => ({ ...current, ...next }))}
-              sites={sites}
-              value={draftMember}
-            />
-          </form>
-
-          <div className="team-member-list">
-            {overLimit > 0 && (
-              <p className="team-seat-notice" role="status">
-                <strong>
-                  {overLimit === 1 ? "1 teammate is" : `${overLimit} teammates are`} over your plan’s seat limit
-                </strong>
-                <span>
-                  {seatLimit
-                    ? `Your plan includes ${seatLimit === 1 ? "1 seat" : `${seatLimit} seats`}, so only the first ${seatLimit === 1 ? "teammate you added" : `${seatLimit} teammates you added`} can sign in. Remove someone to give their seat to another teammate, or upgrade for more seats.`
-                    : "Your plan doesn’t include teammates, so nobody can sign in to this workspace. Upgrade to bring them back."}
-                </span>
-              </p>
-            )}
-            {team.map((member) =>
-              editing?.id === member.id ? (
-                <form className="team-member-row team-member-edit" key={member.id} onSubmit={onMemberUpdate}>
-                  <strong>{member.name || member.email}</strong>
-                  <label htmlFor={`team-role-${member.id}`}>Role</label>
-                  <select
-                    id={`team-role-${member.id}`}
-                    onChange={(event) => setEditing((current) => current && { ...current, role: event.target.value })}
-                    value={editing.role}
-                  >
-                    <option value="editor">Editor</option>
-                    <option value="viewer">Viewer</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                  <SitesPicker
-                    id={`team-sites-${member.id}`}
-                    onChange={(next) => setEditing((current) => current && { ...current, ...next })}
-                    sites={sites}
-                    value={editing}
-                  />
-                  <div className="team-member-edit-actions">
-                    <button className="text-button" onClick={() => setEditing(null)} type="button">
-                      Cancel
-                    </button>
-                    <button
-                      className="action-link paid-action"
-                      disabled={status === "loading" || (!editing.all && !editing.hosts.length)}
-                      type="submit"
-                    >
-                      Save
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className={member.overLimit ? "team-member-row is-over-limit" : "team-member-row"} key={member.id}>
-                  <div>
-                    <strong>
-                      {member.name || member.email}
-                      {member.overLimit && <em className="team-seat-tag">No seat</em>}
-                      {member.status === "invited" && <em className="team-seat-tag">Invited, not joined yet</em>}
-                    </strong>
-                    <span>
-                      {member.email} · {teamRoleLabel(member.role)} · {sitesSummary(member.hosts)}
-                    </span>
-                  </div>
-                  <span className="team-member-actions">
-                    <button
-                      className="text-button"
-                      disabled={status === "loading"}
-                      onClick={() => startEdit(member)}
-                      type="button"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="text-button"
-                      disabled={status === "loading"}
-                      onClick={() => onMemberRevoke(member.id)}
-                      type="button"
-                    >
-                      Remove
-                    </button>
-                  </span>
-                </div>
-              )
-            )}
-            {!team.length && <p className="quiet-note">No teammates yet. Add one to assign problems.</p>}
-          </div>
-        </div>
-
+        {!newLook && teamCard}
         <div className="issue-board-column">
           {!newLook && exportControl}
-          {newLook && visibleIssues.length > 0 && (
-            <p className="team-board-count">{boardCountLine(shownIssues.length, visibleIssues.length)}</p>
+          {newLook && (board.isPending ? loadingRows > 0 : visibleIssues.length > 0) && (
+            <p className="team-board-count">
+              {board.isPending ? (
+                <span aria-hidden="true" className="rb-loading-text">
+                  {boardCountLine(loadingRows, loadingRows)}
+                </span>
+              ) : (
+                boardCountLine(shownIssues.length, visibleIssues.length)
+              )}
+            </p>
           )}
           <div className="issue-board-list">
             {shownIssues.length > 1 && (
@@ -634,7 +744,7 @@ export function TeamRepairBoard({ report }) {
                 )}
               </label>
             )}
-            {shownIssues.map((issue) => (
+            {shownIssues.map((issue, index) => (
               <div
                 className={`issue-board-row${selected.has(issue.issueId) ? " selected" : ""}`}
                 data-shortcut-scope=""
@@ -649,7 +759,10 @@ export function TeamRepairBoard({ report }) {
                   type="checkbox"
                 />
                 <details className={`issue-board-card ${issue.status}`} data-shortcut-row="">
-                  <summary className="issue-board-summary">
+                  <summary
+                    className="issue-board-summary"
+                    ref={index === rowsShown.focusRow ? rowsShown.firstNew : undefined}
+                  >
                     <span className={`status-pill ${issue.severity}`}>{issue.severity}</span>
                     <span className="issue-board-title">
                       <h3>{newLook ? titleWithoutPath(issue) : issue.title}</h3>
@@ -926,6 +1039,11 @@ export function TeamRepairBoard({ report }) {
                 </details>
               </div>
             ))}
+            {newLook && moreCount > 0 && (
+              <button className="app-button-secondary issue-board-show-more" onClick={rowsShown.showMore} type="button">
+                {`Show ${formatCount(moreCount)} more`}
+              </button>
+            )}
             {!newLook && visibleIssues.length > shownIssues.length && (
               <p className="quiet-note issue-board-more">
                 {`Showing the first ${shownIssues.length} of ${visibleIssues.length}. Download CSV has them all.`}
@@ -943,13 +1061,15 @@ export function TeamRepairBoard({ report }) {
                 />
               </Suspense>
             )}
-            {!visibleIssues.length && (
+            {board.isPending && newLook && <QueueRowsLoading rows={loadingRows} />}
+            {board.isSuccess && !visibleIssues.length && (
               <p className="quiet-note">
                 {statusFilter === "mine" ? "Nothing is assigned to you on this site." : "No fixes with this status."}
               </p>
             )}
           </div>
         </div>
+        {newLook && teamCard}
       </div>
     </section>
   );

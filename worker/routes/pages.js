@@ -298,14 +298,16 @@ const ctaActionLinks = (origin, { primary = CTA_PRIMARY, secondary = CTA_SECONDA
 
 const heroActions = (origin, cta) => `<div class="hero-actions">${ctaActionLinks(origin, cta, "")}</div>`;
 
+const siteCtaDefaults = {
+  title: "See what’s wrong with your site.",
+  text: "SEO Fix Kit shows what’s wrong with your site and how to fix it. Check one page free with no account, or audit the whole site and fix what it finds.",
+  primary: CTA_PRIMARY,
+  secondary: CTA_SECONDARY
+};
+
 const siteCtaBand = (
   origin,
-  {
-    title = "See what’s wrong with your site.",
-    text = "SEO Fix Kit shows what’s wrong with your site and how to fix it. Check one page free with no account, or audit the whole site and fix what it finds.",
-    primary = CTA_PRIMARY,
-    secondary = CTA_SECONDARY
-  } = {}
+  { title = siteCtaDefaults.title, text = siteCtaDefaults.text, primary = CTA_PRIMARY, secondary = CTA_SECONDARY } = {}
 ) => `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
         <h2 id="site-cta-title">${escapeHtml(title)}</h2>${
           text
@@ -315,6 +317,19 @@ const siteCtaBand = (
         }
         <div class="site-cta-actions">${ctaActionLinks(origin, { primary, secondary })}</div>
       </section>`;
+
+const siteEnd = (
+  origin,
+  { title, text, primary = CTA_PRIMARY, secondary = CTA_SECONDARY } = {}
+) => `<section class="band site-end" aria-labelledby="site-end-title">
+        <h2 id="site-end-title">${escapeHtml(title)}</h2>${text ? `<p>${escapeHtml(text)}</p>` : ""}
+        <p class="site-end-links"><a href="${origin}${primary.href}">${escapeHtml(primary.label)} <span aria-hidden="true">→</span></a>${
+          secondary ? `<a href="${origin}${secondary.href}">${escapeHtml(secondary.label)}</a>` : ""
+        }</p>
+      </section>`;
+
+const pageEnd = (origin, cta, closing) =>
+  closing === "none" ? "" : closing === "light" ? siteEnd(origin, cta ?? siteCtaDefaults) : siteCtaBand(origin, cta);
 
 const CHECK = { href: "/check", label: "Check a page free" };
 const SIGN_UP = { href: "/#get-started", label: "Create a free account" };
@@ -1742,7 +1757,8 @@ function publicProductPageHtml({
   withHeroActions = false,
   afterHero = "",
   heroAside = "",
-  nextSteps = true
+  nextSteps = true,
+  closing = "band"
 }) {
   const extraLd = structuredData.map(ldBlock);
   if (softwareDescription) {
@@ -1845,7 +1861,7 @@ ${extraLd.join("\n")}
       }
       ${faqSection}
       ${nextSteps ? nextStepLinks(origin, path) : ""}
-      ${siteCtaBand(origin, closingCta(path, body))}
+      ${pageEnd(origin, closingCta(path, body), closing)}
     </main>
     ${siteFooter(origin)}${scripts}
   </body>
@@ -2468,10 +2484,10 @@ const blogIndexHtml = (origin, { newLook = false } = {}) =>
     heading: "Guides to fixing what search engines and AI see",
     lead: "The SEO Fix Kit blog has short, practical guides to the problems our audits find most often, and how to fix them.",
     body: `
-      <section class="band"><ul class="check-list${newLook ? " post-grid" : ""}">${BLOG_POSTS.map((post) =>
+      <section class="band"><ul class="check-list${newLook ? " post-grid" : ""}">${BLOG_POSTS.map((post, index) =>
         newLook
           ? `
-        <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> </li>`
+        <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> ${index === 0 ? `<div class="post-aside"><p class="post-read">${readingMinutes(post)} min read</p><p class="post-excerpt">${blogParagraphHtml(post.sections[0]?.paragraphs[0] || "")}</p></div>` : ""}</li>`
           : `
         <li><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><br /><span>${escapeHtml(post.description)}</span> <time datetime="${post.date}">${longDate(post.date)}</time></li>`
       ).join("")}</ul>

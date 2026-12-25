@@ -139,7 +139,7 @@ export default function ReportAssistant({ reportId }) {
           {voice.supported && (
             <button
               aria-pressed={voice.listening}
-              className="app-button app-button-secondary"
+              className="text-button assistant-voice"
               disabled={ask.isPending}
               onClick={() => voice.toggle(question)}
               title="Uses your browser's speech service"

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { storageGet, storageSet } from "../../storage.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchTours, markTourSeen } from "../../lib/requests.js";
+import { focusInPlace } from "../../lib/focus-in-place.js";
 import { placeCard, TOUR_STEPS, visibleTarget } from "../../lib/coach-marks.js";
 
 const TOUR = "first-report";
@@ -11,11 +12,9 @@ const STORAGE_KEY = "sfk-tour-first-report";
 
 /** @param {Element | null} before @param {{ current: HTMLElement | null } | undefined} heading */
 function returnFocus(before, heading) {
-  const target =
-    before instanceof HTMLElement && before !== document.body && before.isConnected && before.getClientRects().length
-      ? before
-      : heading?.current;
-  target?.focus();
+  if (before instanceof HTMLElement && before !== document.body && before.isConnected && before.getClientRects().length)
+    focusInPlace(before);
+  else focusInPlace(heading?.current, { reveal: false });
 }
 
 /** @param {KeyboardEvent} event @param {HTMLElement} card */

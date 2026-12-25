@@ -53,7 +53,7 @@ const SERVED_PAGES = {
   "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
-  "/blog": [/<li class="post-row"><time datetime="/],
+  "/blog": [/<li class="post-row"><time datetime="/, /<div class="post-aside"><p class="post-read">\d+ min read<\/p>/],
   "/docs/webhooks": [/<ul class="event-grid" aria-label="\d+ event names">/, /<details class="fold event-notes">/],
   "/docs": [/<ul class="help-cards">/],
   "/small-business-seo-audit": [
@@ -85,8 +85,14 @@ const SERVED_PAGES = {
     /<p class="form-note" data-short="true">Public pages only, one at a time\.<\/p>/,
     /<section class="check-example" aria-label="Example result">[\s\S]*?<\/section><section class="grid check-facts"/
   ],
-  "/security": [/<main tabindex="-1" class="hero-light nl-prose" id="main">/],
-  "/accessibility": [/<main tabindex="-1" class="hero-light nl-prose" id="main">/],
+  "/security": [
+    /<main tabindex="-1" class="hero-light nl-prose nl-reading" id="main">/,
+    /<section class="band site-end" aria-labelledby="site-end-title">/
+  ],
+  "/accessibility": [
+    /<main tabindex="-1" class="hero-light nl-prose nl-reading" id="main">/,
+    /<section class="band site-end" aria-labelledby="site-end-title">/
+  ],
   "/press": [/<ul class="check-list" hidden>/, /<\/ul><ul class="brand-previews">/],
   "/ai-prompts": [
     /<ul class="check-list prompt-list"><li><span>/,
@@ -106,7 +112,7 @@ const SERVED_PAGES = {
   "/checks": [/<p class="dot-links">/],
   "/seo-myths": [],
   "/glossary": [],
-  "/glossary/noindex": [],
+  "/glossary/noindex": [/<main tabindex="-1" class="hero-light nl-reading" id="main">/],
   "/templates": [],
   "/agent-skills": [],
   "/wordpress-seo-audit": [/<p class="lead">[^<]*<\/p><div class="hero-actions">\s*<a class="btn btn-primary" href=/],
@@ -114,7 +120,7 @@ const SERVED_PAGES = {
 };
 
 const PREVIEW_ONLY =
-  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs/;
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs|nl-reading|site-end|post-aside/;
 
 test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
   for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
@@ -209,17 +215,22 @@ test("final preview text uses curly apostrophes and keeps the brand name on one 
   assert.ok(html.includes("<footer>it's</footer>"));
 });
 
-test("a paragraph of three or more links split by dots keeps each dot with the link before it", () => {
+test("a paragraph of three or more links split by dots becomes a row of link items with no dots in the text", () => {
   const links = `<a href="/a">a</a> · <a href="/b">b</a> · <a href="/c">c</a>`;
   const html = typesetPreviewMain(
     `<main><p>Other: ${links}.</p><p>${links.replace(/ · <a href="\/c">c<\/a>/, "")}</p></main>`
   );
   assert.ok(
     html.includes(
-      `<p class="dot-links">Other: <span class="dot-item"><a href="/a">a</a>&nbsp;·</span> <span class="dot-item"><a href="/b">b</a>&nbsp;·</span> <span class="dot-item"><a href="/c">c</a>.</span></p>`
+      `<p class="dot-links">Other: <span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a>.</span></p>`
     )
   );
   assert.ok(html.includes(`<p><a href="/a">a</a> · <a href="/b">b</a></p>`));
+  assert.ok(
+    typesetPreviewMain(`<main><p>${links}</p></main>`).includes(
+      `<p class="dot-links"><span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a></span></p>`
+    )
+  );
 });
 
 test("the preview header carries the check-a-page link in the menu, on pages the script still reshapes too @old-look", async () => {

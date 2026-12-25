@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { apiFetch } from "../../api.js";
+import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
@@ -36,6 +37,11 @@ function useRowStates(report) {
   const mine = (proposals.data?.proposals || []).filter((proposal) => proposal.reportId === report.id);
   const opened = mine.filter((proposal) => proposal.firstViewedAt).length;
   return {
+    loading:
+      tools.isPending ||
+      summary.isPending ||
+      badge.isPending ||
+      (tools.data?.agencyActive === true && proposals.isPending),
     summary: !summary.data
       ? ""
       : summary.data.summary
@@ -97,6 +103,7 @@ export default function ShareTabNew({ report, focusCreateLink = 0 }) {
   const [open, setOpen] = useState("");
   const states = useRowStates(report);
   const row = ROWS.find((item) => item.key === open);
+  if (states.loading) return <ShareViewShape label="Loading sharing options" />;
   return (
     <div className="share-nl">
       <section aria-labelledby="share-nl-send-title" className="share-nl-send">

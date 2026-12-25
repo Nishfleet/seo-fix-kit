@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { entityFindings, lookupWikidataEntity, officialSiteVariants } from "../shared/entity-rules.js";
-import { aiReferralSummary } from "../worker/lib/google.js";
+import { GA4_AI_FILTER, aiReferralSummary } from "../worker/lib/google.js";
 
-const row = (host, source, page, sessions, events = 0) => ({
-  dimensionValues: [{ value: host }, { value: source }, { value: page }],
+const row = (host, source, page, sessions, events = 0, channel = "Referral") => ({
+  dimensionValues: [{ value: host }, { value: source }, { value: page }, { value: channel }],
   metricValues: [{ value: String(sessions) }, { value: String(events) }]
 });
 
@@ -26,6 +26,34 @@ test("GA4 rows become AI assistant visits by source and landing page, for this h
     ["ChatGPT", "Perplexity", "Gemini"]
   );
   assert.deepEqual(summary.pages[0], { path: "/guide", sessions: 7 });
+});
+
+test("GA4's own AI Assistant channel counts assistants we don't name, and Grok is named", () => {
+  const summary = aiReferralSummary(
+    [
+      row("shop.example", "grok.com", "/", 3),
+      row("shop.example", "Kimi.com", "/pricing", 2, 1, "AI Assistant"),
+      row("shop.example", "", "/", 1, 0, "AI Assistant"),
+      row("shop.example", "kimi.com", "/", 4, 0, "Referral")
+    ],
+    "shop.example"
+  );
+  assert.deepEqual(
+    summary.sources.map((item) => [item.source, item.sessions]),
+    [
+      ["Grok", 3],
+      ["kimi.com", 2],
+      ["Other AI assistant", 1]
+    ]
+  );
+  assert.equal(summary.sessions, 6);
+  const [byName, byChannel] = GA4_AI_FILTER.orGroup.expressions.map((item) => item.filter);
+  assert.equal(byName.fieldName, "sessionSource");
+  assert.match("grok.com", new RegExp(byName.stringFilter.value));
+  assert.deepEqual(byChannel, {
+    fieldName: "sessionDefaultChannelGroup",
+    stringFilter: { matchType: "EXACT", value: "AI Assistant" }
+  });
 });
 
 test("Wikidata lookup asks for every official-website spelling and reads the first item", async () => {

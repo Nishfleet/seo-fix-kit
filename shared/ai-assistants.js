@@ -5,6 +5,7 @@ export const AI_ASSISTANT_SOURCES = [
   ["Copilot", /(^|\.)copilot\.microsoft\.com$|^copilot\.cloud\.microsoft$/],
   ["Claude", /(^|\.)claude\.ai$/],
   ["DeepSeek", /(^|\.)chat\.deepseek\.com$/],
+  ["Grok", /(^|\.)grok\.com$/],
   ["Meta AI", /(^|\.)meta\.ai$/],
   ["You.com", /(^|\.)you\.com$/]
 ];

@@ -902,7 +902,7 @@ export function BetaApp() {
       <LoadingAuditState
         page
         message={`Loading ${viewTitle}…`}
-        shape={{ shape: "view", title: viewTitle, actions: location.hash === "#share" ? 2 : 0 }}
+        shape={{ shape: "view", title: viewTitle, view: location.hash.slice(1) }}
       />
     ) : (
       <LoadingAuditState page message="Loading report…" shape={{ shape: "report" }} />
@@ -1166,6 +1166,7 @@ export function BetaApp() {
                 input?.select();
               }}
               onRetry={() => auditFormRef.current?.requestSubmit()}
+              origin={auditFormRef}
               status={auditStatus}
               target={targetUrl}
             />

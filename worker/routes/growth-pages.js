@@ -241,6 +241,7 @@ export function glossaryIndexHtml(origin, { newLook = false } = {}) {
     eyebrow: "Glossary",
     heading: "SEO terms, explained plainly.",
     lead: `${GLOSSARY.length} terms from technical SEO and AI search. Each one says what it is, why it matters and how to check or fix it.`,
+    ...(newLook ? { mainClass: "nl-reading" } : {}),
     body: newLook
       ? `
       ${filterBoxHtml("Find a term")}${sections}`
@@ -263,7 +264,7 @@ export function glossaryIndexHtml(origin, { newLook = false } = {}) {
   });
 }
 
-export function glossaryTermHtml(origin, slug) {
+export function glossaryTermHtml(origin, slug, { newLook = false } = {}) {
   const entry = GLOSSARY_BY_SLUG.get(slug);
   if (!entry) return null;
   const related = (entry.related || []).map((key) => GLOSSARY_BY_SLUG.get(key)).filter(Boolean);
@@ -290,6 +291,7 @@ export function glossaryTermHtml(origin, slug) {
     heading: entry.term,
     lead: entry.lead,
     breadcrumbs: crumbs(origin, trail),
+    ...(newLook ? { mainClass: "nl-reading" } : {}),
     body: `
       <section class="growth-section">
         <h2>Why it matters</h2>

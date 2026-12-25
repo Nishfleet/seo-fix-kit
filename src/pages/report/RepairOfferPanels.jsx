@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { repairSprintEligibilityFromProposals } from "../../../shared/offers.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
@@ -15,7 +15,9 @@ import { monitoringCheckoutErrorOutcome, monitoringCheckoutOutcome } from "../..
 import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { FixKitIncludes } from "./FixKitPanel.jsx";
 import { beforeAfterText, formatDate } from "../../lib/format.js";
-import { proposalStatusLabel, checkoutHeading, checkoutMessage } from "../../lib/labels.js";
+import { proposalStatusLabel, checkoutHeading, checkoutMessage, repairStatusLabel } from "../../lib/labels.js";
+import { proposalChoices, proposalStatuses } from "../../lib/repair-board.js";
+import { useRepairBoard } from "./repair-board-data.js";
 import { queryKeys } from "../../lib/queries.js";
 import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from "../../lib/requests.js";
 import Sentence from "../../components/Sentence.jsx";
@@ -29,7 +31,7 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = n
   return (
     <section className={`fix-status-panel ${status}`}>
       <div>
-        <p className="beta-eyebrow">Fix Pack</p>
+        {!newLookOn() && <p className="beta-eyebrow">Fix Pack</p>}
         <h2>{label}</h2>
         <p>{message}</p>
       </div>
@@ -88,10 +90,16 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = n
 }
 
 export function RepairProposalPanel({ reportId, initialProposals, repairSprint }) {
-  const [updatedById, setUpdatedById] = useState({});
   const queryClient = useQueryClient();
-  const proposals = initialProposals.map((proposal) => updatedById[proposal.id] || proposal);
+  const proposals = initialProposals;
+  const board = useRepairBoard(reportId);
+  const statusById = proposalStatuses(proposals, board.data?.issues);
   const [savingId, setSavingId] = useState("");
+  const [decided, setDecided] = useState({ id: "", at: 0 });
+  const summaryRefs = useRef(new Map());
+  useEffect(() => {
+    if (decided.id) summaryRefs.current.get(decided.id)?.focus();
+  }, [decided]);
   const [sprintCheckoutStatus, setSprintCheckoutStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
@@ -110,10 +118,20 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
       showMessage(result.error || "That change didn’t save. Try again.", true);
       return;
     }
-    setUpdatedById((current) => ({ ...current, [proposal.id]: result.proposal }));
+    queryClient.setQueryData(
+      queryKeys.report(reportId),
+      (/** @type {{ repairProposals?: any[] } | undefined} */ report) =>
+        report?.repairProposals
+          ? {
+              ...report,
+              repairProposals: report.repairProposals.map((item) => (item.id === proposal.id ? result.proposal : item))
+            }
+          : report
+    );
     queryClient.invalidateQueries({ queryKey: queryKeys.report(reportId), exact: true });
     setSprintCheckoutStatus("idle");
-    showMessage(action === "approve" ? "Repair approved." : "Repair dismissed.");
+    setDecided((current) => ({ id: proposal.id, at: current.at + 1 }));
+    showMessage(action === "approve" ? "Repair approved." : newLookOn() ? "Repair ignored." : "Repair dismissed.");
   }
 
   async function startRepairSprintCheckout() {
@@ -141,7 +159,7 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
 
   const executableProposals = proposals.filter((proposal) => proposal.executionMode !== "unsupported");
   const executableCount = executableProposals.length;
-  const approvedCount = executableProposals.filter((proposal) => proposal.approvalStatus === "approved").length;
+  const approvedCount = executableProposals.filter((proposal) => statusById.get(proposal.id) === "approved").length;
   const currentRepairSprint = {
     ...repairSprint,
     ...repairSprintEligibilityFromProposals(proposals, repairSprint.hasPaidRequest ? { status: "paid" } : null, {
@@ -184,7 +202,32 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
       <StatusMessage tone={messageIsError ? "error" : "success"}>{message}</StatusMessage>
       <div className={newLook ? "repair-proposal-list repair-proposal-rows" : "repair-proposal-list"}>
         {proposals.map((proposal) => {
-          const actions = (
+          const problem = statusById.get(proposal.id) || "open";
+          const choices = proposalChoices(problem);
+          const actions = newLook ? (
+            <div className="proposal-actions">
+              {choices.approve && proposal.executionMode !== "unsupported" && (
+                <button
+                  className="action-link paid-action"
+                  disabled={savingId === proposal.id}
+                  onClick={() => updateProposal(proposal, "approve")}
+                  type="button"
+                >
+                  {savingId === proposal.id ? "Saving…" : "Approve"}
+                </button>
+              )}
+              {choices.dismiss && (
+                <button
+                  className="action-link"
+                  disabled={savingId === proposal.id}
+                  onClick={() => updateProposal(proposal, "dismiss")}
+                  type="button"
+                >
+                  Ignore
+                </button>
+              )}
+            </div>
+          ) : (
             <div className="proposal-actions">
               <button
                 className="action-link paid-action"
@@ -240,17 +283,24 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
           );
           if (newLook) {
             return (
-              <article className={`repair-proposal-row ${proposal.approvalStatus}`} key={proposal.id}>
+              <article className={`repair-proposal-row ${problem}`} key={proposal.id}>
                 <details>
-                  <summary>
+                  <summary
+                    ref={(node) => {
+                      if (node) summaryRefs.current.set(proposal.id, node);
+                      else summaryRefs.current.delete(proposal.id);
+                    }}
+                  >
                     <span className="proposal-row-title">{proposal.issueTitle || proposal.generatedTitle}</span>
-                    <span className="status-pill">{proposal.executionModeLabel || proposal.executionMode}</span>
-                    {proposal.approvalStatus && proposal.approvalStatus !== "pending" && (
-                      <span className="status-pill">{proposalStatusLabel(proposal.approvalStatus)}</span>
-                    )}
-                    {proposal.deliveryStatus && proposal.deliveryStatus !== "draft" && (
-                      <span className="status-pill">{proposalStatusLabel(proposal.deliveryStatus)}</span>
-                    )}
+                    <span className="proposal-row-pills">
+                      <span className="status-pill">{proposal.executionModeLabel || proposal.executionMode}</span>
+                      {problem !== "open" && (
+                        <span className={`status-pill ${problem}`}>{repairStatusLabel(problem)}</span>
+                      )}
+                      {proposal.deliveryStatus && proposal.deliveryStatus !== "draft" && (
+                        <span className="status-pill">{proposalStatusLabel(proposal.deliveryStatus)}</span>
+                      )}
+                    </span>
                   </summary>
                   <div className="proposal-row-body">
                     {proposal.proposal?.fix && <p>{proposal.proposal.fix}</p>}

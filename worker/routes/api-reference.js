@@ -148,21 +148,30 @@ const typeOf = (field) => {
 const row = (name, type, where, required, description) =>
   `<tr><th><code>${text(name)}</code></th><td>${text(type)}, ${where}${required ? ", required" : ""}</td><td>${prose(description)}</td></tr>`;
 
-const parameterRows = (operation) =>
+const listItem = (name, type, where, required, description) =>
+  `<li><p class="api-param-head"><code class="api-param-name">${text(name)}</code> <span class="api-param-type">${text(type)}</span> <span class="api-param-in">${where}</span>${required ? ' <span class="api-param-required">Required</span>' : ""}</p>${description ? `<p class="api-param-text">${prose(description)}</p>` : ""}</li>`;
+
+const parameterRows = (operation, render = row) =>
   operation.parameters
     .map((parameter) =>
-      row(parameter.name, typeOf(parameter.schema || {}), text(parameter.in), parameter.required, parameter.description)
+      render(
+        parameter.name,
+        typeOf(parameter.schema || {}),
+        text(parameter.in),
+        parameter.required,
+        parameter.description
+      )
     )
     .join("");
 
-const bodyRows = (operation) => {
+const bodyRows = (operation, render = row) => {
   const schema = resolve(resolve(operation.requestBody)?.content?.["application/json"]?.schema);
   if (!schema?.properties) return "";
   const required = new Set(schema.required || []);
   return Object.entries(schema.properties)
     .map(([name, property]) => {
       const field = resolve(property);
-      return row(
+      return render(
         name,
         typeOf(field),
         "body",
@@ -271,15 +280,15 @@ const operationHtml = (operation, origin, common) => {
 };
 
 const foldedOperationHtml = (operation, origin, common) => {
-  const rows = parameterRows(operation) + bodyRows(operation);
-  const count = (rows.match(/<tr>/g) || []).length;
+  const rows = parameterRows(operation, listItem) + bodyRows(operation, listItem);
+  const count = (rows.match(/<li>/g) || []).length;
   const request = requestOf(operation, origin);
   const response = responseExample(operation);
   const [lead, rest] = splitDescription(operation.description);
   return `
 <article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(lead)}</p><details class="api-fold api-more"><summary>${foldLabel(count)}</summary>${
     rest ? `<p>${prose(rest)}</p>` : ""
-  }${rows ? `<h4>Parameters</h4>${paramsTable(rows)}` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request)}${
+  }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request)}${
     response
       ? `<details class="api-fold api-response"><summary><span>Response <code>${response.status}</code></span></summary>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}</details>`
       : ""
@@ -386,6 +395,7 @@ pip install seofixkit           # Python, standard library only`
     heading: "API reference",
     lead: `${operations.length} endpoints, generated from the OpenAPI spec that also builds the SDKs, so this page and the clients never drift from the API.`,
     extraStyle: STYLE,
+    ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     scripts: `\n    <script type="module" src="/api-reference.js"></script>`,
     body: newLook
       ? `

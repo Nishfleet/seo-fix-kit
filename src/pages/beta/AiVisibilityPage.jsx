@@ -36,6 +36,7 @@ import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
 import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/look/Look.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
+import { InlineNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate as lookDate } from "../../lib/look-date.js";
 import {
@@ -340,7 +341,11 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         : data.ready
           ? "First check starts within 15 minutes."
           : "Waiting for checks to be switched on.";
-  const open = (key) => onParams({ site: sites.length > 1 ? site.host : "", view: key });
+  const [focusField, setFocusField] = useState("");
+  const open = (key, field = "") => {
+    setFocusField(field);
+    onParams({ site: sites.length > 1 ? site.host : "", view: key });
+  };
   const close = () => {
     if (new URLSearchParams(window.location.search).get("view") === view) onParams({ view: "" });
   };
@@ -475,7 +480,16 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
       </section>
       {view && (
         <Drawer onClose={close} title={VIEWS[view]}>
-          <ViewBody data={data} engines={engines} onDone={close} onOpen={open} site={site} sites={sites} view={view} />
+          <ViewBody
+            data={data}
+            engines={engines}
+            focusField={focusField}
+            onDone={close}
+            onOpen={open}
+            site={site}
+            sites={sites}
+            view={view}
+          />
         </Drawer>
       )}
       {question && (
@@ -507,20 +521,42 @@ function Sparkline({ values }) {
 }
 
 /** @description Says plainly when a result rests on asking each question once, because AI answers change from one
- * ask to the next, and points to the setting that asks 2 or 3 times where the plan has it.
- * @param {{ site: any, repeatLimit: number, onOpen: (tab: string) => void }} props */
+ * ask to the next, and opens the settings at the field that asks 2 or 3 times where the plan has it.
+ * @param {{ site: any, repeatLimit: number, onOpen: (tab: string, field?: string) => void }} props */
 function SingleRunNote({ site, repeatLimit, onOpen }) {
+  const newLook = useNewLook();
   if ((site.repeats || 1) > 1) return null;
+  const text =
+    "Single run: each question was asked once per engine in this check. AI answers change from one ask to the next, so read these numbers as a rough guide.";
+  const upsell = "Pro asks each question twice per check, and Agency Workspace up to 3 times.";
+  const label = `Ask each question ${repeatLimit === 2 ? "twice" : `up to ${repeatLimit} times`}`;
+  const ask = () => onOpen("settings", "repeats");
+  if (newLook)
+    return (
+      <InlineNotice
+        action={
+          repeatLimit > 1 && (
+            <button className="app-button-secondary" onClick={ask} type="button">
+              {label}
+            </button>
+          )
+        }
+        className="aiv-single-run"
+        role="note"
+      >
+        {text}
+        {repeatLimit > 1 ? null : ` ${upsell}`}
+      </InlineNotice>
+    );
   return (
     <p className="form-message info aiv-single-run" role="note">
-      Single run: each question was asked once per engine in this check. AI answers change from one ask to the next, so
-      read these numbers as a rough guide.{" "}
+      {text}{" "}
       {repeatLimit > 1 ? (
-        <button className="text-button" onClick={() => onOpen("settings")} type="button">
-          Ask each question {repeatLimit === 2 ? "twice" : `up to ${repeatLimit} times`}
+        <button className="text-button" onClick={ask} type="button">
+          {label}
         </button>
       ) : (
-        "Pro asks each question twice per check, and Agency Workspace up to 3 times."
+        upsell
       )}
     </p>
   );
@@ -999,7 +1035,7 @@ function OldDrawer({ title, onClose, children }) {
 
 const Loading = ({ children }) => <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>{children}</Suspense>;
 
-function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
+function ViewBody({ view, site, sites, data, engines, onDone, onOpen, focusField = "" }) {
   const summary = site.latest?.summary;
   const brand = summary?.shareOfVoice?.find((row) => row.isBrand);
   if (view === "add")
@@ -1036,7 +1072,7 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
           runCap={data.runCap ?? null}
           dailyTopLimit={data.plan.dailyTopLimit || 0}
           engines={engines}
-          focusQuestions
+          focusField={focusField || "questions"}
           onSaved={onDone}
           repeatLimit={data.plan.repeatLimit || 1}
           site={site}
@@ -1592,7 +1628,7 @@ function EditForm({
   repeatLimit,
   dailyTopLimit,
   engines = [],
-  focusQuestions = false,
+  focusField = "",
   costPerSite = null,
   allowanceUsd = null,
   runCap = null
@@ -1605,6 +1641,7 @@ function EditForm({
     site.competitors.map((entity) => entity.host || entity.name).join("\n")
   );
   const [prompts, setPrompts] = useState(site.prompts.map((prompt) => prompt.text).join("\n"));
+  const focusQuestions = focusField === "questions";
   const [resting, setResting] = useState(focusQuestions);
   const wake = () => setResting(false);
   const [tagChoices, setTagChoices] = useState(() => savedTagChoices(site.prompts));
@@ -1805,6 +1842,7 @@ function EditForm({
         <>
           <label htmlFor={`aiv-repeats-${site.id}`}>Times to ask each question per check</label>
           <select
+            data-autofocus={focusField === "repeats" || undefined}
             id={`aiv-repeats-${site.id}`}
             onChange={(event) => setRepeats(Number(event.target.value))}
             value={repeats}

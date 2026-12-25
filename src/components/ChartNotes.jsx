@@ -2,9 +2,16 @@ import { useId, useState } from "react";
 import { groupNotes, NOTE_GLYPH, NOTE_KIND_LABEL } from "../../shared/chart-notes.js";
 import { upcomingGoogleUpdates } from "../../shared/google-updates.js";
 import { Link } from "../lib/router.jsx";
+import { useChartWidth } from "../lib/use-chart-width.js";
 import "./chart-notes.css";
 
 const SHOWN = 6;
+const TARGET = 24;
+const COARSE_TARGET = 44;
+
+function targetSize() {
+  return typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? COARSE_TARGET : TARGET;
+}
 
 function noteDate(day) {
   return new Intl.DateTimeFormat(undefined, {
@@ -55,12 +62,16 @@ function Marker({ group, onToggle, open }) {
   );
 }
 
+/** @param {{ notes: any[], positionOf: (note: any) => number, step?: number }} props notes closer than one tap
+ *   target on the drawn chart share a marker that lists each of them, so every marker stays its own target
+ * @returns {import("react").ReactNode} */
 export function NoteMarkers({ notes, positionOf, step = 0.015 }) {
   const [openAt, setOpenAt] = useState(-1);
+  const { ref, width } = useChartWidth(0, 1);
   if (!notes?.length) return null;
-  const groups = groupNotes(notes, positionOf, step);
+  const groups = groupNotes(notes, positionOf, width > 0 ? Math.max(step, targetSize() / width) : step);
   return (
-    <div className="chart-notes-layer">
+    <div className="chart-notes-layer" ref={ref}>
       {groups.map((group, index) => (
         <Marker
           group={group}

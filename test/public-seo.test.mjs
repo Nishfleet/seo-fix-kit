@@ -47,6 +47,15 @@ test("every page in the sitemap is a 200 that can be indexed, with its own title
   }
 });
 
+const REAL_PROFILES = ["https://github.com/Nishfleet/seo-fix-kit"];
+
+test("the home page's Organization links the profiles we really own with sameAs", () => {
+  const organization = ldBlocks(homepage)
+    .flatMap((json) => nodes(JSON.parse(json)))
+    .find((node) => node["@type"] === "Organization");
+  assert.deepEqual(organization?.sameAs, REAL_PROFILES);
+});
+
 test("every sitemap page has Open Graph and Twitter tags and valid structured data, with no invented profiles", () => {
   for (const [path, { html }] of [...pages, ["/", { html: homepage }]]) {
     const url = path === "/" ? `${ORIGIN}/` : `${ORIGIN}${path}`;
@@ -58,7 +67,9 @@ test("every sitemap page has Open Graph and Twitter tags and valid structured da
     assert.ok(blocks.length > 0, path);
     assert.deepEqual(structuredDataProblems(blocks), [], path);
     for (const node of blocks.flatMap((json) => nodes(JSON.parse(json)))) {
-      if (node["@type"] === "Organization") assert.equal(node.sameAs, undefined, `${path} lists profiles`);
+      if (node["@type"] === "Organization")
+        for (const profile of [node.sameAs || []].flat())
+          assert.ok(REAL_PROFILES.includes(profile), `${path} lists a profile we don't own: ${profile}`);
     }
   }
 });

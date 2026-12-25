@@ -44,13 +44,80 @@ export function repairBoardCounts(issues = []) {
   return issues.reduce(
     (counts, issue) => {
       counts.total += 1;
-      if (issue.status === "drafted") counts.drafted += 1;
-      if (issue.status === "approved") counts.approved += 1;
-      if (issue.status === "fixed") counts.fixed += 1;
+      if (issue.status in counts) counts[issue.status] += 1;
       return counts;
     },
-    { total: 0, drafted: 0, approved: 0, fixed: 0 }
+    { total: 0, drafted: 0, approved: 0, applied: 0, fixed: 0 }
   );
+}
+
+const PROPOSAL_DECIDES = new Set(["open", "drafted"]);
+
+/** @param {string} queueStatus the repair queue's own status for a problem
+ * @param {string} [approval] the proposed fix's approval for the same problem
+ * @returns {string} the one status the board shows: recorded work or a hand-set status wins, and an approval or a
+ *   dismissal speaks only for a problem nothing has happened to yet */
+export function problemStatus(queueStatus = "open", approval = "") {
+  const status = queueStatus || "open";
+  if (!PROPOSAL_DECIDES.has(status)) return status;
+  if (approval === "approved") return "approved";
+  if (approval === "dismissed") return "ignored";
+  return status;
+}
+
+const titleKey = (title) =>
+  String(title || "")
+    .trim()
+    .toLowerCase();
+
+/** @param {any[]} proposals
+ * @returns {(issue: { issueId?: string, title?: string }) => any} the proposed fix for a queue row, matched on the
+ *   problem's id, or on its title where the proposal came from the repair plan under its own id */
+export function proposalLookup(proposals = []) {
+  const byId = new Map();
+  const byTitle = new Map();
+  for (const proposal of proposals || []) {
+    if (proposal.issueId && !byId.has(proposal.issueId)) byId.set(proposal.issueId, proposal);
+    const key = titleKey(proposal.issueTitle);
+    if (key && !byTitle.has(key)) byTitle.set(key, proposal);
+  }
+  return (issue) => byId.get(issue.issueId) || byTitle.get(titleKey(issue.title));
+}
+
+/** @param {any[]} issues queue rows
+ * @param {any[]} proposals proposed fixes for the same report
+ * @returns {any[]} the rows with `status` as the one status the board shows and `queueStatus` as the queue's own */
+export function withProblemStatus(issues = [], proposals = []) {
+  if (!proposals?.length) return issues;
+  const proposalOf = proposalLookup(proposals);
+  return issues.map((issue) => {
+    const status = problemStatus(issue.status, proposalOf(issue)?.approvalStatus);
+    return status === issue.status ? issue : { ...issue, status, queueStatus: issue.status };
+  });
+}
+
+/** @param {any[]} proposals
+ * @param {any[]} issues queue rows, with or without their problem status
+ * @returns {Map<string, string>} each proposal's id and the status of its problem, the same one its queue row shows */
+export function proposalStatuses(proposals = [], issues = []) {
+  const rows = withProblemStatus(issues, proposals);
+  const byId = new Map(rows.map((issue) => [issue.issueId, issue]));
+  const byTitle = new Map(rows.map((issue) => [titleKey(issue.title), issue]));
+  return new Map(
+    (proposals || []).map((proposal) => {
+      const row = byId.get(proposal.issueId) || byTitle.get(titleKey(proposal.issueTitle));
+      return [proposal.id, row ? row.status : problemStatus("open", proposal.approvalStatus)];
+    })
+  );
+}
+
+/** @param {string} status the problem's status
+ * @returns {{ approve: boolean, dismiss: boolean }} which decisions still mean something for a proposed fix */
+export function proposalChoices(status = "open") {
+  return {
+    approve: !["approved", "applied", "fixed"].includes(status),
+    dismiss: !["ignored", "applied", "fixed"].includes(status)
+  };
 }
 
 export function collaborationStatusForQueueStatus(status) {

@@ -23,6 +23,7 @@ import {
   issueRows,
   visibleIssueList
 } from "../../../shared/issue-list.js";
+import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { findingAnchor, formatCount, hostKey, safeHostnameLabel } from "../../lib/format.js";
@@ -538,11 +539,13 @@ export function ReportView({
   const maxPages = report.summary?.maxPages || DEFAULT_CRAWL_PAGES;
   const morePages = CRAWL_DEPTH_TIERS.find((tier) => tier.pages > maxPages)?.pages || 0;
   const score = Number(report.score);
-  const fixKit = useQuery({
+  const fixKitQuery = useQuery({
     queryKey: queryKeys.fixKit(report.id),
     queryFn: () => loadFixKit(report.id),
     enabled: Boolean(report.id && !report.teaser)
-  }).data;
+  });
+  const fixKit = fixKitQuery.data;
+  const fixKitDue = newLook && fixPackBought && fixKitQuery.isPending;
   const fixesUnlocked = Boolean(fixKit?.unlocked);
   const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
   const filesNeedFixPack = !fixesUnlocked && !fixPackBought && !report.teaser && topFixes.length > 0;
@@ -1086,7 +1089,7 @@ export function ReportView({
       {(checkoutReturned || (report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt))) && !subView && (
         <FixRequestStatusPanel
           action={
-            newLook && fixesUnlocked ? (
+            newLook && (fixesUnlocked || fixKitDue) ? (
               <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
                 Open the Repair board <span aria-hidden="true">→</span>
               </button>
@@ -1127,6 +1130,10 @@ export function ReportView({
               <DownloadLink className="app-button-secondary" href={fixKitDownloadUrl(report.id)}>
                 Download fix files
               </DownloadLink>
+            </div>
+          ) : key === "repair" && fixKitDue ? (
+            <div aria-hidden="true" className="rr5-view-actions rb-loading-text">
+              <span className="app-button-secondary">Download fix files</span>
             </div>
           ) : key === "share" ? (
             <div className="rr5-view-actions">
@@ -1437,7 +1444,7 @@ export function ReportView({
 
             <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share", newLook)}>
               {newLook ? (
-                <Suspense fallback={null}>
+                <Suspense fallback={<ShareViewShape label="Loading sharing options" />}>
                   <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
                 </Suspense>
               ) : (

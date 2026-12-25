@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { loadTrackers } from "../../lib/requests.js";
+import { ConnectTracker, GitLabSignIn } from "./IntegrationsPanel.jsx";
 
-export default function GitLabMergeRequest({ reportId }) {
+/** @param {{ reportId: string, offerConnect?: boolean }} props */
+export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
   const queryClient = useQueryClient();
   const path = `/api/reports/${encodeURIComponent(reportId)}/gitlab-mr`;
   const history = useQuery({
@@ -14,8 +17,44 @@ export default function GitLabMergeRequest({ reportId }) {
       return payload;
     }
   });
+  const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers, enabled: offerConnect });
   const [state, setState] = useState({ busy: false, error: "", opened: null });
-  if (!history.data?.connected) return null;
+  const [connecting, setConnecting] = useState(false);
+  const formId = useId();
+  if (!history.data?.connected) {
+    const ways = trackers.data;
+    if (!offerConnect || !history.isSuccess || !(ways?.available || ways?.gitlabSignIn)) return null;
+    return (
+      <div className="github-pr" aria-label="GitLab merge request">
+        <button
+          aria-controls={formId}
+          aria-expanded={connecting}
+          className="app-button-secondary"
+          onClick={() => setConnecting((open) => !open)}
+          type="button"
+        >
+          Connect GitLab
+        </button>
+        {connecting && (
+          <div className="gitlab-connect" id={formId}>
+            {ways.available && (
+              <ConnectTracker
+                only="gitlab"
+                onSaved={() =>
+                  Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ["gitlab-mr", reportId] }),
+                    queryClient.invalidateQueries({ queryKey: ["trackers"] })
+                  ])
+                }
+                providers={ways.providers}
+              />
+            )}
+            {ways.gitlabSignIn && <GitLabSignIn reportId={reportId} />}
+          </div>
+        )}
+      </div>
+    );
+  }
   async function open() {
     setState({ busy: true, error: "", opened: null });
     const { ok, payload } = await apiRequest(path, { method: "POST", body: {} });
@@ -31,7 +70,7 @@ export default function GitLabMergeRequest({ reportId }) {
     await queryClient.invalidateQueries({ queryKey: ["gitlab-mr", reportId] });
   }
   return (
-    <div className="github-pr">
+    <div className="github-pr" aria-label="GitLab merge request">
       <p>
         Open a merge request in <strong>{history.data.connected}</strong> with the fix files and the page template edits
         we can make safely. Nothing changes until you merge it.

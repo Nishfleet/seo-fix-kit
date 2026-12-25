@@ -6031,7 +6031,7 @@ export const OPENAPI = {
         operationId: "getAiReferrals",
         summary: "AI referral visits from GA4",
         description:
-          "Reads the connected GA4 property for the site: sessions and key events sent by AI assistants by source and landing page, key events per session for AI visitors against organic search, pages with Google organic visits but no AI visits, and crawls per AI visit when a crawler beacon is installed. Up to 100 reports a day.",
+          "Reads the connected GA4 property for the site: sessions and key events sent by AI assistants (the assistants we name, plus any others GA4 files under its own AI Assistant channel) by source and landing page, key events per session for AI visitors against organic search, pages with Google organic visits but no AI visits, and crawls per AI visit when a crawler beacon is installed. Up to 100 reports a day.",
         tags: ["Sites"],
         parameters: [
           {
