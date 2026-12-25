@@ -88,12 +88,33 @@ export function ReportMenu({
     };
   }, []);
 
+  useEffect(() => {
+    const menu = ref.current;
+    const panel = panelRef.current;
+    if (!menu || !panel) return;
+    const fit = () => {
+      const head = menu.querySelector("summary");
+      if (menu.open && head) fitPanel(panel, head);
+    };
+    const sizes = new ResizeObserver(fit);
+    const opened = new MutationObserver(() => {
+      sizes.disconnect();
+      if (!menu.open) return;
+      fit();
+      sizes.observe(panel);
+      sizes.observe(document.documentElement);
+    });
+    opened.observe(menu, { attributes: true, attributeFilter: ["open"] });
+    return () => {
+      opened.disconnect();
+      sizes.disconnect();
+    };
+  }, []);
+
   function onToggle() {
     const menu = ref.current;
     const panel = panelRef.current;
-    const head = menu?.querySelector("summary");
-    if (!menu?.open || !panel || !head) return;
-    fitPanel(panel, head);
+    if (!menu?.open || !panel) return;
     if (className !== "report-menu" || document.documentElement.dataset.look !== "new") return;
     if (panel.contains(document.activeElement)) return;
     const first = [...panel.querySelectorAll(FIRST)].find((item) => item.getClientRects().length > 0);

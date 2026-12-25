@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { loadTrackers } from "../../lib/requests.js";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { ConnectTracker, GitLabSignIn } from "./IntegrationsPanel.jsx";
 
 /** @param {{ reportId: string, offerConnect?: boolean }} props */
@@ -21,24 +22,27 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
   const [state, setState] = useState({ busy: false, error: "", opened: null });
   const [connecting, setConnecting] = useState(false);
   const formId = useId();
+  const { opener: openerRef, region: regionRef, field: fieldRef } = useInPlaceForm(connecting, setConnecting);
   if (!history.data?.connected) {
     const ways = trackers.data;
     if (!offerConnect || !history.isSuccess || !(ways?.available || ways?.gitlabSignIn)) return null;
     return (
-      <div className="github-pr" aria-label="GitLab merge request">
+      <>
         <button
           aria-controls={formId}
           aria-expanded={connecting}
           className="app-button-secondary"
           onClick={() => setConnecting((open) => !open)}
+          ref={openerRef}
           type="button"
         >
           Connect GitLab
         </button>
         {connecting && (
-          <div className="gitlab-connect" id={formId}>
+          <div aria-label="Connect GitLab" className="gitlab-connect" id={formId} ref={regionRef} role="group">
             {ways.available && (
               <ConnectTracker
+                fieldRef={fieldRef}
                 only="gitlab"
                 onSaved={() =>
                   Promise.all([
@@ -49,10 +53,10 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
                 providers={ways.providers}
               />
             )}
-            {ways.gitlabSignIn && <GitLabSignIn reportId={reportId} />}
+            {ways.gitlabSignIn && <GitLabSignIn fieldRef={ways.available ? undefined : fieldRef} reportId={reportId} />}
           </div>
         )}
-      </div>
+      </>
     );
   }
   async function open() {

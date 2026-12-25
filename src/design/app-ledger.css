@@ -495,6 +495,12 @@ body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
   padding: 20px 24px 28px;
 }
 
+/* A field the panel focuses, or the person tabs to, stops short of the panel's top and bottom edges, so its label
+   above and its hint below stay in view. */
+.side-panel-body :where(a, button, input, select, textarea, summary) {
+  scroll-margin-block: 72px;
+}
+
 .side-panel-foot {
   align-items: center;
   border-top: 1px solid var(--line);

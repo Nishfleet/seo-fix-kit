@@ -200,6 +200,18 @@
   margin: 0;
 }
 
+/* The trend's notes line is drawn with the page, before the notes list's own module and styles arrive, so its type
+   lives here and the line never changes size as the rest loads. */
+.spark-notes-details {
+  font-size: 13px;
+  margin: 4px 16px 0;
+}
+
+.spark-notes-details summary {
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
 .app-site .spark-notes-details {
   margin: -16px 0 0;
 }
@@ -679,10 +691,4 @@
 .sites-add .sites-add-cancel {
   min-height: 32px;
   padding: 0 4px;
-}
-
-/* A new site's page opens with focus on its heading, so keyboard and screen-reader users start at the verify steps.
-   The heading is not a control, so it shows no ring. */
-.app-site .app-page-header h1:focus {
-  outline: none;
 }

@@ -13,9 +13,11 @@ import {
   parseHnHits,
   parseMastodonStatuses,
   promisedLinkVerdict,
+  prospectPageFacts,
   safeUrl,
   topicTerms
 } from "../../shared/link-outreach.js";
+import { matchingPage, pageLinkAssets, rivalPageGap } from "../../shared/page-link-assets.js";
 import { cleanText } from "../../shared/text.js";
 import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { runBounded } from "./bounded.js";
@@ -209,14 +211,38 @@ export async function journalistRequestsFor(env, report, { fetcher = safeFetch, 
 export async function contactsFor(
   env,
   domainInput,
-  { fetcher = safeFetch, privateAddressResolver, now = Date.now() } = {}
+  { fetcher = safeFetch, privateAddressResolver, now = Date.now(), siteLanguage = "" } = {}
 ) {
+  const contacts = await siteContacts(env, domainInput, { fetcher, privateAddressResolver, now });
+  const yours = String(siteLanguage || "")
+    .toLowerCase()
+    .split(/[-_]/)[0];
+  return {
+    ...contacts,
+    languageMismatch: Boolean(yours && contacts.language && contacts.language !== yours),
+    siteLanguage: yours
+  };
+}
+
+async function siteContacts(env, domainInput, { fetcher, privateAddressResolver, now }) {
   const domain = registrableDomain(domainInput);
   if (!domain) throw new LinkOutreachError("Pass a site, like blog.com.", 400, "BAD_DOMAIN");
-  return cached(env, `link-outreach/contacts/${domain}.json`, 30 * DAY_MS, now, async () => {
+  return cached(env, `link-outreach/contacts-v3/${domain}.json`, 30 * DAY_MS, now, async () => {
     const get = politeFetcher(fetcher, privateAddressResolver);
     const home = (await get(`https://${domain}/`)) || (await get(`https://www.${domain}/`));
-    if (!home?.ok) return { domain, emails: [], pages: [], socials: [], writeForUs: false, reachable: false };
+    if (!home?.ok)
+      return {
+        domain,
+        emails: [],
+        pages: [],
+        socials: [],
+        writeForUs: false,
+        guestPostPage: "",
+        sellsLinks: [],
+        siteKind: [],
+        language: "",
+        reachable: false
+      };
     const first = contactsFromHtml(home.html, home.url);
     const more = await runBounded(first.pages.slice(0, 3), 3, async (url) => {
       const page = await get(url);
@@ -230,7 +256,13 @@ export async function contactsFor(
       emails: unique("emails", 6),
       pages: unique("pages", 4),
       socials: unique("socials", 4),
-      writeForUs: all.some((row) => row.writeForUs)
+      writeForUs: all.some((row) => row.writeForUs),
+      guestPostPage: all.find((row) => row.guestPostPage)?.guestPostPage || "",
+      sellsLinks: [
+        ...new Map(all.flatMap((row) => row.sellsLinks || []).map((row) => [row.label, row])).values()
+      ].slice(0, 3),
+      siteKind: first.siteKind || [],
+      language: first.language || ""
     };
   });
 }
@@ -271,6 +303,25 @@ export async function checkPromisedLinks(
   });
 }
 
+/** @param {any} opportunity the prospect being pitched
+ * @param {typeof fetch} fetcher the fetcher to read the page with
+ * @param {(host: string) => Promise<boolean> | boolean} [privateAddressResolver] refuses hosts that resolve to private addresses
+ * @returns {Promise<null | { url: string, title: string, facts: string[], linkSentence: string, linkedRival: string }>} the facts on the prospect's most relevant page, or null when it can't be read */
+export async function prospectPage(opportunity = {}, fetcher = safeFetch, privateAddressResolver = undefined) {
+  const domain = registrableDomain(opportunity.domain || "");
+  if (!domain) return null;
+  const url = [
+    opportunity.brokenLink?.from,
+    opportunity.listUrl,
+    ...(opportunity.keywords || []).map((row) => row?.url),
+    `https://${domain}/`
+  ].find((value) => value && registrableDomain(value) === domain);
+  const result = await politeFetcher(fetcher, privateAddressResolver)(url).catch(() => null);
+  if (!result?.ok || !result.html) return null;
+  const facts = prospectPageFacts(result.html, opportunity.linksTo || []);
+  return facts.facts.length ? { url: result.url || url, ...facts } : null;
+}
+
 export async function draftOutreachEmail(
   env,
   { ownerEmail, accessMode, report, opportunity, contactName = "" },
@@ -294,6 +345,7 @@ export async function draftOutreachEmail(
     );
   const site = registrableDomain(report?.url || "");
   const home = (report?.pages || [])[0] || {};
+  const page = await prospectPage(opportunity, fetcher);
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   let payload;
   try {
@@ -320,7 +372,8 @@ export async function draftOutreachEmail(
                 pitchUrl: opportunity.pitchUrl || "",
                 brokenLink: opportunity.brokenLink || null,
                 contactName: cleanText(contactName, 60),
-                siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300)
+                siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300),
+                page
               })
             }
           ]
@@ -341,4 +394,30 @@ export async function draftOutreachEmail(
   if (!draft?.subject || !draft?.body)
     throw new LinkOutreachError("The email writer didn't return a usable draft. Try again.", 502, "DRAFT_FAILED");
   return { subject: cleanText(draft.subject, 120), body: String(draft.body).slice(0, 3000) };
+}
+
+/** @param {any} report the owner's report
+ * @param {{ rivalUrl?: string, rivalTitle?: string }} rival the rival page that earns links
+ * @param {{ fetcher?: typeof fetch, privateAddressResolver?: (host: string) => Promise<boolean> | boolean }} [options]
+ * @returns {Promise<{ rivalUrl: string, ourPage: string, missing: { key: string, rival: string, ours: string, proof: string }[] }>}
+ * what the rival page gives writers that the owner's page on the same subject lacks */
+export async function rivalPageGapFor(report, rival = {}, { fetcher = safeFetch, privateAddressResolver } = {}) {
+  const rivalUrl = safeUrl(rival.rivalUrl || "")?.href || "";
+  const site = registrableDomain(report?.url || "");
+  if (!rivalUrl || registrableDomain(rivalUrl) === site)
+    throw new LinkOutreachError("Pass a rival page's URL.", 400, "BAD_URL");
+  const get = politeFetcher(fetcher, privateAddressResolver);
+  const theirs = await get(rivalUrl).catch(() => null);
+  if (!theirs?.ok || !theirs.html)
+    throw new LinkOutreachError("That rival page didn't load, or its robots.txt blocks us.", 502, "RIVAL_UNREACHABLE");
+  const pages = (report?.pages || []).filter((page) => registrableDomain(page?.url || "") === site);
+  const ourUrl = matchingPage(`${rival.rivalTitle || ""} ${rivalUrl}`, pages);
+  const ours = ourUrl ? await get(ourUrl).catch(() => null) : null;
+  return {
+    rivalUrl,
+    ...rivalPageGap(
+      { url: rivalUrl, assets: pageLinkAssets(theirs.html, theirs.url || rivalUrl) },
+      ours?.ok && ours.html ? { url: ourUrl, assets: pageLinkAssets(ours.html, ours.url || ourUrl) } : null
+    )
+  };
 }

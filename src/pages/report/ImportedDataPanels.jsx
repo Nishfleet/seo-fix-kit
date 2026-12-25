@@ -202,6 +202,13 @@ export function BacklinkAuditPanel({ audit, history = null }) {
         <Metric label="Risky" value={summary.toxicRisk || 0} />
         <Metric label="Broken" value={summary.brokenTargets || 0} />
       </div>
+      {audit.anchorMix?.total > 0 && (
+        <p className="quiet-note backlink-anchor-mix">
+          Link text on live links: brand {audit.anchorMix.shares.brand}%, URL {audit.anchorMix.shares.url}%,{" "}
+          {audit.anchorMix.keywordsKnown ? `target keyword ${audit.anchorMix.shares.exact}%, ` : ""}other{" "}
+          {audit.anchorMix.shares.other}%.
+        </p>
+      )}
       {summary.assetLinksFiltered > 0 && (
         <p className="quiet-note">
           {summary.assetLinksFiltered} links to images, scripts or CDN hosts were left out. They are files your pages

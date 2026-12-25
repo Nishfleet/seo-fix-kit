@@ -416,7 +416,11 @@ export const OPENAPI = {
                     description:
                       "Adds the follow-up questions AI answers suggest most (seen in 2 or more answers) to the tracked questions after each check, up to 2 a check on Pro and 5 on Agency Workspace, within the 25-question limit"
                   },
-                  status: { type: "string", enum: ["active", "paused"] }
+                  status: {
+                    type: "string",
+                    enum: ["active", "paused"],
+                    description: "paused stops the site's checks until it is set back to active."
+                  }
                 }
               },
               example: { prompts: ["best crm for small teams"], status: "active" }
@@ -1001,7 +1005,12 @@ export const OPENAPI = {
                 required: ["target"],
                 properties: {
                   target: { type: "string", maxLength: 300, description: "A domain like rival.com or a brand name." },
-                  platform: { type: "string", enum: ["google", "chat_gpt"] },
+                  platform: {
+                    type: "string",
+                    enum: ["google", "chat_gpt"],
+                    description:
+                      "Where to count mentions: google for Google AI Overviews (the default), or chat_gpt for ChatGPT, US English only."
+                  },
                   country: {
                     type: "string",
                     pattern: "^[A-Za-z]{2}$",
@@ -2018,8 +2027,19 @@ export const OPENAPI = {
                     items: { type: "string", maxLength: 200 },
                     description: "Change ids from getPaidAds."
                   },
-                  platform: { type: "string", enum: ["google", "microsoft", "openai"], default: "google" },
-                  confirm: { type: "boolean", const: true, description: "Must be true." }
+                  platform: {
+                    type: "string",
+                    enum: ["google", "microsoft", "openai"],
+                    default: "google",
+                    description:
+                      "The connected account that gets the changes: google for Google Ads (the default), microsoft for Microsoft Advertising, or openai for OpenAI Ads (ChatGPT ads)."
+                  },
+                  confirm: {
+                    type: "boolean",
+                    const: true,
+                    description:
+                      "Send true once the owner has approved the changes. Without it the request is refused with a 400 and nothing changes."
+                  }
                 }
               },
               example: { change_ids: ["negative:123:free"], platform: "google", confirm: true }
@@ -2106,8 +2126,19 @@ export const OPENAPI = {
                       "Second display URL path, like pricing. Spaces become hyphens and it is cut to 15 characters."
                   },
                   final_url: { type: "string", maxLength: 2000, description: "Must be a page on the audited site." },
-                  platform: { type: "string", enum: ["google", "microsoft"], default: "google" },
-                  confirm: { type: "boolean", const: true, description: "Must be true." }
+                  platform: {
+                    type: "string",
+                    enum: ["google", "microsoft"],
+                    default: "google",
+                    description:
+                      "The connected account the ad is added to: google for Google Ads (the default) or microsoft for Microsoft Advertising."
+                  },
+                  confirm: {
+                    type: "boolean",
+                    const: true,
+                    description:
+                      "Send true once the owner has approved the ad. Without it the request is refused with a 400 and no ad is added."
+                  }
                 }
               },
               example: {
@@ -2274,9 +2305,24 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  approval_state: { type: "string", enum: ["drafted", "approved", "ignored"] },
-                  execution_state: { type: "string", enum: ["not_started", "recorded", "applied", "blocked"] },
-                  rerun_state: { type: "string", enum: ["not_run", "fixed", "still_open", "regressed", "new"] },
+                  approval_state: {
+                    type: "string",
+                    enum: ["drafted", "approved", "ignored"],
+                    description:
+                      "drafted, approved or ignored. Moving to approved fires repair_action.approved, and an action must be approved before it can be applied."
+                  },
+                  execution_state: {
+                    type: "string",
+                    enum: ["not_started", "recorded", "applied", "blocked"],
+                    description:
+                      "not_started, recorded, applied or blocked. applied needs an approved action and fires repair_action.applied."
+                  },
+                  rerun_state: {
+                    type: "string",
+                    enum: ["not_run", "fixed", "still_open", "regressed", "new"],
+                    description:
+                      "What a rerun showed. fixed, still_open, regressed and new need an applied action and rerun_report_id; not_run clears the proof. fixed and regressed fire their repair_action webhooks."
+                  },
                   rerun_report_id: {
                     type: ["string", "null"],
                     description: "Report id or audit id of the rerun that proves the result."
@@ -2902,7 +2948,17 @@ export const OPENAPI = {
         "setReviewWatch",
         "Set the review alert mode",
         "Turns low-star review alerts on or off, and optionally auto replies to 4 and 5 star reviews. Pro and Agency Workspace.",
-        { required: ["mode"], properties: { mode: { type: "string", enum: ["off", "alerts", "auto_positive"] } } }
+        {
+          required: ["mode"],
+          properties: {
+            mode: {
+              type: "string",
+              enum: ["off", "alerts", "auto_positive"],
+              description:
+                "off stops watching, alerts tells the owner about new low-star reviews, and auto_positive also replies to new 4 and 5 star reviews, up to a daily cap."
+            }
+          }
+        }
       )
     },
     "/v1/audits/{audit_id}/review-watch/replies/{review_id}": {
@@ -2928,7 +2984,11 @@ export const OPENAPI = {
               maxLength: 1500,
               description: "The post text, up to 1,500 characters. Text with a phone number is refused."
             },
-            type: { type: "string", enum: ["STANDARD", "OFFER", "EVENT"] },
+            type: {
+              type: "string",
+              enum: ["STANDARD", "OFFER", "EVENT"],
+              description: "STANDARD posts an update. OFFER and EVENT also need title, startAt and endAt."
+            },
             title: {
               type: "string",
               maxLength: 58,
@@ -2942,7 +3002,11 @@ export const OPENAPI = {
             couponCode: { type: "string", description: "Offers only: a coupon code, up to 58 characters." },
             redeemUrl: { type: "string", description: "Offers only: an https link where the offer is redeemed." },
             terms: { type: "string", description: "Offers only: terms and conditions, up to 5,000 characters." },
-            action: { type: "string", enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"] },
+            action: {
+              type: "string",
+              enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"],
+              description: "The button on the post. Every button but CALL needs actionUrl; offers have no button."
+            },
             actionUrl: {
               type: "string",
               description: "The https page the button opens. Needed for every button but CALL; offers have no button."
@@ -2953,7 +3017,12 @@ export const OPENAPI = {
               format: "date-time",
               description: "When to publish, up to a year ahead. Leave out to publish now."
             },
-            repeat: { type: "string", enum: ["weekly", "monthly"] },
+            repeat: {
+              type: "string",
+              enum: ["weekly", "monthly"],
+              description:
+                "Posts it again every week or month: the next copy is queued after each one goes out, until repeatUntil or until the queued copy is cancelled."
+            },
             repeatUntil: {
               type: "string",
               format: "date",
@@ -2985,7 +3054,12 @@ export const OPENAPI = {
         {
           required: ["customers"],
           properties: {
-            channel: { type: "string", enum: ["email", "sms"] },
+            channel: {
+              type: "string",
+              enum: ["email", "sms"],
+              description:
+                "email (the default) sends from the owner's connected Gmail or Outlook; sms sends a text through the owner's own Twilio."
+            },
             destination: {
               type: "string",
               enum: ["google", "facebook", "trustpilot", "tripadvisor"],
@@ -3021,7 +3095,12 @@ export const OPENAPI = {
               description:
                 "Text message, up to 320 characters, with the same `{first name}` and `{review link}` placeholders. Leave out to use the saved text."
             },
-            remindDays: { type: "integer", enum: [0, 3, 5, 7, 10] }
+            remindDays: {
+              type: "integer",
+              enum: [0, 3, 5, 7, 10],
+              description:
+                "Days before one reminder goes to anyone who hasn't opened the link; 0 sends no reminder. Leave out to keep the saved setting, 5 days at first."
+            }
           }
         }
       )
@@ -3046,7 +3125,11 @@ export const OPENAPI = {
               items: { type: "string", maxLength: 80 },
               description: "Amazon searches to track, up to the plan's cap."
             },
-            marketplace: { type: "string", enum: ["US", "CA", "MX", "UK", "DE", "FR", "IT", "ES", "IN", "JP", "AU"] },
+            marketplace: {
+              type: "string",
+              enum: ["US", "CA", "MX", "UK", "DE", "FR", "IT", "ES", "IN", "JP", "AU"],
+              description: "The Amazon store to search, by its two-letter country code, like US or UK."
+            },
             asins: {
               type: "array",
               items: { type: "string", pattern: "^[A-Za-z0-9]{10}$" },
@@ -3115,7 +3198,12 @@ export const OPENAPI = {
         {
           required: ["source"],
           properties: {
-            source: { type: "string", enum: ["facebook", "tripadvisor", "trustpilot"] },
+            source: {
+              type: "string",
+              enum: ["facebook", "tripadvisor", "trustpilot"],
+              description:
+                "The review site to add. tripadvisor and trustpilot take url; facebook takes pageId once the owner has signed in with Facebook in the app."
+            },
             url: {
               type: "string",
               description:
@@ -3138,7 +3226,12 @@ export const OPENAPI = {
         {
           required: ["source", "reviewId", "comment"],
           properties: {
-            source: { type: "string", enum: ["facebook", "trustpilot"] },
+            source: {
+              type: "string",
+              enum: ["facebook", "trustpilot"],
+              description:
+                "Where the review is. facebook posts the reply as the Page's comment; trustpilot needs the owner to have signed in with Trustpilot in the app."
+            },
             reviewId: {
               type: "string",
               description: "The review's id from getReviewSources (sources[].reviews[].id)."
@@ -3487,7 +3580,9 @@ export const OPENAPI = {
                       "youtube",
                       "app_store",
                       "google_play"
-                    ]
+                    ],
+                    description:
+                      "Which lookup to run. The description above says what each mode returns and whether it takes seed or target."
                   },
                   seed: {
                     type: "string",
@@ -3607,7 +3702,12 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
-                  source: { type: "string", enum: ["auto", "stored"] },
+                  source: {
+                    type: "string",
+                    enum: ["auto", "stored"],
+                    description:
+                      "auto (the default) makes one paid call when stored results find fewer than 3 competitors; stored uses only the stored results, at no cost."
+                  },
                   country: {
                     type: "string",
                     minLength: 2,
@@ -3912,7 +4012,9 @@ export const OPENAPI = {
                   },
                   report: {
                     type: "string",
-                    enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "bulk", "broken"]
+                    enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "bulk", "broken"],
+                    description:
+                      "Which list to return, as the description above sets out. Leave out for the domain's summary with 12 months of history."
                   },
                   rivals: {
                     type: "array",
@@ -4140,7 +4242,11 @@ export const OPENAPI = {
                     type: "string",
                     description: "The stack's channel to update, like linkedin or github_gist."
                   },
-                  status: { type: "string", enum: ["draft", "posted", "skipped"] },
+                  status: {
+                    type: "string",
+                    enum: ["draft", "posted", "skipped"],
+                    description: "draft, posted or skipped for this channel. Sending post_url sets posted for you."
+                  },
                   post_url: { type: "string", description: "postUrl is also accepted." },
                   body: {
                     type: "string",
@@ -4191,7 +4297,14 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 required: ["channel"],
-                properties: { channel: { type: "string", enum: ["github_gist", "google_doc", "linkedin"] } }
+                properties: {
+                  channel: {
+                    type: "string",
+                    enum: ["github_gist", "google_doc", "linkedin"],
+                    description:
+                      "Where to publish the draft, from the account connected in the app: a GitHub gist, a Google Doc published to the web, or a LinkedIn post."
+                  }
+                }
               },
               example: { channel: "github_gist" }
             }
@@ -4587,7 +4700,12 @@ export const OPENAPI = {
                 type: "object",
                 minProperties: 1,
                 properties: {
-                  devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                  devices: {
+                    type: "string",
+                    enum: ["desktop", "mobile", "both"],
+                    description:
+                      "The device Google rank checks use from the next audit. both checks half as many keywords on each device, so the checks per audit stay the same."
+                  },
                   engines: {
                     type: "array",
                     maxItems: 2,
@@ -4950,7 +5068,11 @@ export const OPENAPI = {
                 required: ["domain", "status"],
                 properties: {
                   domain: { type: "string", description: "The prospect's domain, like blog.com." },
-                  status: { type: "string", enum: ["contacted", "replied", "won", "lost", "skipped"] },
+                  status: {
+                    type: "string",
+                    enum: ["contacted", "replied", "won", "lost", "skipped"],
+                    description: "Where things stand with this prospect: contacted, replied, won, lost or skipped."
+                  },
                   note: {
                     type: "string",
                     maxLength: 500,
@@ -5064,7 +5186,12 @@ export const OPENAPI = {
                     oneOf: [{ type: "string" }, { type: "array", items: { type: "string" }, maxItems: 5000 }],
                     description: "Emails or domains. entry (one value) is also accepted."
                   },
-                  reason: { type: "string", enum: ["refused", "manual", "imported", "opted_out"] },
+                  reason: {
+                    type: "string",
+                    enum: ["refused", "manual", "imported", "opted_out"],
+                    description:
+                      "Why the entry is listed, kept with it. Leave out for manual with one entry, or imported with several."
+                  },
                   site: { type: "string", description: "Your site the request came from." },
                   note: {
                     type: "string",
@@ -5335,7 +5462,11 @@ export const OPENAPI = {
                     description:
                       "With saveDraft, keep the draft it replaces in the brief's history whatever the timing (keep_previous also works)."
                   },
-                  status: { type: "string", enum: ["planned", "writing", "done"] },
+                  status: {
+                    type: "string",
+                    enum: ["planned", "writing", "done"],
+                    description: "The brief's status in Your briefs: planned, writing or done."
+                  },
                   notes: {
                     type: "string",
                     maxLength: 2000,
@@ -5538,7 +5669,12 @@ export const OPENAPI = {
                 properties: {
                   title: { type: "string", maxLength: 300, description: "The draft's title tag, used in its score." },
                   html: { type: "string", description: "HTML or Markdown." },
-                  status: { type: "string", enum: ["planned", "writing", "done"] },
+                  status: {
+                    type: "string",
+                    enum: ["planned", "writing", "done"],
+                    description:
+                      "Moves the brief along in Your briefs: planned, writing or done, with or without a draft."
+                  },
                   keep_previous: {
                     type: "boolean",
                     description: "Always keep the draft this save replaces in the history."
@@ -6013,7 +6149,12 @@ export const OPENAPI = {
                     type: "boolean",
                     description: "Email when new sites link to you, as newLinkScope sets."
                   },
-                  newLinkScope: { type: "string", enum: ["strong", "all"] }
+                  newLinkScope: {
+                    type: "string",
+                    enum: ["strong", "all"],
+                    description:
+                      "Which new linking sites you hear about: strong (the default) for strong ones only, or all for every one, which helps spot spam bursts."
+                  }
                 },
                 description:
                   "snake_case names (audit_emails, lost_link_emails, new_link_emails, new_link_scope) are accepted too."
@@ -9389,12 +9530,16 @@ export const OPENAPI = {
       ActionMode: {
         type: "string",
         enum: ["self_serve", "teammate", "fix_pack", "cms_draft", "github_pr"],
-        default: "self_serve"
+        default: "self_serve",
+        description:
+          "Who makes the fix: the owner (self_serve, the default), a teammate, a Fix Pack, a CMS draft or a GitHub pull request. It is kept on the action and sent in its webhooks."
       },
       ActionType: {
         type: "string",
         enum: ["draft_fix", "metadata_copy", "schema_snippet", "fix_pack_handoff", "cms_draft", "github_pr_draft"],
-        default: "draft_fix"
+        default: "draft_fix",
+        description:
+          "The kind of fix: draft_fix (the default), metadata_copy, schema_snippet, fix_pack_handoff, cms_draft or github_pr_draft. It is kept on the action and sent in its webhooks."
       },
       RepairQueueItemPatch: {
         type: "object",

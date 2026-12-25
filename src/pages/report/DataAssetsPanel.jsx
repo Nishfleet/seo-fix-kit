@@ -2,7 +2,65 @@ import { useEffect, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
-import { fetchDataAssets } from "../../lib/requests.js";
+import { fetchDataAssets, runLinkOutreach } from "../../lib/requests.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+/** @param {{ reportId: string, rival: { url: string, title?: string, domain: string } }} props */
+function RivalPageGap({ reportId, rival }) {
+  const [state, setState] = useState(
+    /** @type {{ busy: boolean, gap: any, error: string }} */ ({ busy: false, gap: null, error: "" })
+  );
+
+  async function compare() {
+    setState({ busy: true, gap: null, error: "" });
+    try {
+      const payload = await runLinkOutreach(reportId, "rival-gap", {
+        rivalUrl: rival.url,
+        rivalTitle: rival.title || ""
+      });
+      setState({ busy: false, gap: payload.gap, error: "" });
+    } catch (error) {
+      setState({ busy: false, gap: null, error: error.message });
+    }
+  }
+
+  const { gap } = state;
+  return (
+    <div>
+      {!gap && (
+        <button className="app-button-secondary" disabled={state.busy} onClick={compare} type="button">
+          {state.busy ? "Comparing…" : `What my page lacks next to ${rival.domain}'s`}
+        </button>
+      )}
+      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {gap && (
+        <div>
+          <p>
+            {gap.ourPage ? (
+              <>
+                Your page {gap.ourPage} next to {gap.rivalUrl}:
+              </>
+            ) : (
+              <>You have no page on this yet. To earn the same links, a new page needs what {gap.rivalUrl} has:</>
+            )}
+          </p>
+          {gap.missing.length ? (
+            <ul>
+              {gap.missing.map((row) => (
+                <li key={row.key}>
+                  Theirs has {row.rival}
+                  {gap.ourPage ? `; yours has ${row.ours}` : ""}.
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>Your page already has everything theirs gives writers to quote.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** @param {{ reportId: string }} props */
 export function DataAssetsPanel({ reportId }) {
@@ -73,6 +131,7 @@ export function DataAssetsPanel({ reportId }) {
             <details>
               <summary>Who links and what to publish</summary>
               <p>Who links: {idea.linkers.join("; ")}.</p>
+              {idea.competitorProof?.[0] && <RivalPageGap reportId={reportId} rival={idea.competitorProof[0]} />}
               <ol>
                 {idea.outline.map((line) => (
                   <li key={line}>{line}</li>

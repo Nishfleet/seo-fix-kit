@@ -23,6 +23,7 @@ import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverOnce, deliveryReport, releaseExpiredEmailClaims } from "./email-claims.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { parseJson } from "./text.js";
+import { registrableDomain } from "../../shared/link-graph.js";
 import { configuredEngines } from "./ai-answer-engines.js";
 import { hydrateReportRow } from "./report-data.js";
 import { formatMinorCurrency } from "./plan-pricing.js";
@@ -786,6 +787,48 @@ export function weeklyProgress(report = {}) {
   };
 }
 
+const LOST_LINK_STATUSES = ["missing", "page-gone", "nofollow", "noindex"];
+
+/** @param {any} env
+ * @param {string} ownerEmail
+ * @param {string} host the site the weekly email is about
+ * @param {Date} now
+ * @returns {Promise<{ contacted: number, replied: number, live: number, lost: number } | null>} the owner's link
+ * outreach for the site over the last 7 days, and the links won that are live now, or null when there is none */
+export async function outreachWeek(env, ownerEmail, host, now) {
+  const site = registrableDomain(host || "");
+  if (!site) return null;
+  const since = new Date(now.getTime() - 7 * 24 * HOUR).toISOString();
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT COALESCE(SUM(contacted_at >= ?), 0) AS contacted, COALESCE(SUM(replied_at >= ?), 0) AS replied,
+       COALESCE(SUM(link_status = 'live'), 0) AS live,
+       COALESCE(SUM(link_status IN (${LOST_LINK_STATUSES.map(() => "?").join(", ")}) AND link_checked_at >= ?), 0) AS lost
+     FROM outreach_prospects WHERE owner_email = ? AND site_domain = ?`
+  )
+    .bind(since, since, ...LOST_LINK_STATUSES, since, ownerEmail, site)
+    .first();
+  const week = {
+    contacted: Number(row?.contacted || 0),
+    replied: Number(row?.replied || 0),
+    live: Number(row?.live || 0),
+    lost: Number(row?.lost || 0)
+  };
+  return week.contacted || week.replied || week.live || week.lost ? week : null;
+}
+
+/** @param {{ contacted: number, replied: number, live: number, lost: number } | null} week
+ * @returns {string[]} the weekly email's outreach lines */
+function outreachLines(week) {
+  if (!week) return [];
+  const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+  const lines = [
+    `Link outreach in the last 7 days: ${count(week.contacted, "site contacted", "sites contacted")}, ${count(week.replied, "reply", "replies")}, ${count(week.lost, "link lost", "links lost")}.`
+  ];
+  if (week.live) lines.push(week.live === 1 ? "1 link you won is live." : `${week.live} links you won are live.`);
+  if (week.replied) lines.push("Open the report's link opportunities to sort each reply and copy a suggested answer.");
+  return lines;
+}
+
 function isoWeekKey(now) {
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
@@ -800,6 +843,7 @@ function buildWeeklyTasks({
   reportId = "",
   tasks = [],
   progress = null,
+  outreach = null,
   unsubscribeUrl,
   t = same
 }) {
@@ -837,7 +881,8 @@ function buildWeeklyTasks({
       ...fixedLines,
       count === 1
         ? "This is the fix from your latest report that should raise your score the most. Do it first and leave the rest for later."
-        : "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later."
+        : "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later.",
+      ...outreachLines(outreach)
     ],
     translateBullets: false,
     numbered: true,
@@ -934,7 +979,8 @@ async function dueWeeklyTasks(env, now) {
         host: row.target_host,
         kind: row.kind,
         tasks,
-        progress: weeklyProgress(kept)
+        progress: weeklyProgress(kept),
+        outreach: await outreachWeek(env, row.owner_email, row.target_host, now).catch(() => null)
       });
   }
   return due;
@@ -1701,6 +1747,7 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
             reportId: row.reportId,
             tasks: row.tasks,
             progress: row.progress,
+            outreach: row.outreach,
             unsubscribeUrl,
             t
           })

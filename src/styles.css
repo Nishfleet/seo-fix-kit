@@ -90,9 +90,16 @@ a {
   }
 }
 
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Elements that only script focuses (tabindex="-1": a heading after an action, a "Saved" status, a drawer) are read
+   out, not operated, so they show no ring, whichever look is on. Controls keep theirs, and a rule that names an element
+   (the app's main region after the skip link) can still ask for one. */
+:where([tabindex="-1"]:not(a, button, input, select, textarea, summary)):focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

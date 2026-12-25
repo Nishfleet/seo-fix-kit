@@ -1,3 +1,4 @@
+import { salePageLinks } from "./backlink-audit.js";
 import { anchorsIn, htmlText, pageDirectives } from "./link-check.js";
 import { registrableDomain } from "./link-graph.js";
 
@@ -129,15 +130,82 @@ export function matchJournalistRequests(requests, terms, now = Date.now(), maxAg
     .slice(0, 15);
 }
 
+const LINK_PRICE =
+  /(?:[$€£]\s?\d[\d,.]*|\d[\d,.]*\s?(?:usd|eur|gbp|dollars?|euros?))[^.\n]{0,40}\b(?:per|for an?|\/)\s*(?:sponsored\s+|guest\s+)?(?:post|article|link|backlink)s?\b|\b(?:dofollow|do-follow)\s+(?:links?|backlinks?)\b[^.\n]{0,40}(?:[$€£]\s?\d|\bprice|\bpackage)/i;
+
+/** @param {string} html the prospect's page
+ * @param {URL} page where it was read
+ * @returns {{ label: string, href: string }[]} each sign that the site sells posts or links, with the URL that shows it */
+export function sellsLinksSigns(html, page) {
+  const links = anchorsIn(html).flatMap((anchor) => {
+    try {
+      return [{ href: new URL(anchor.href, page).href, anchorText: anchor.text }];
+    } catch {
+      return [];
+    }
+  });
+  const signs = salePageLinks(links, page.href).filter((row) => row.label === "sponsored-post page");
+  const price = htmlText(html).match(LINK_PRICE);
+  if (price) signs.push({ label: `prices for posts or links ("${price[0].trim().slice(0, 80)}")`, href: page.href });
+  return signs;
+}
+
+const SHOP_GENERATOR = /cdn\.shopify\.com|woocommerce|bigcommerce|prestashop|magento|wix-ecommerce/i;
+const FORUM_GENERATOR =
+  /<meta[^>]+name=["']generator["'][^>]+content=["'][^"']*(?:discourse|phpbb|vbulletin|xenforo|invision|mybb|smf|flarum|nodebb)/i;
+const DIRECTORY_TEXT = /\b(?:submit|add|list|claim) your (?:site|website|listing|business|company|link)\b/i;
+
+/** @param {string} html the prospect's home page
+ * @param {URL} page where it was read
+ * @returns {{ kind: "shop" | "forum" | "directory", proof: string, href: string }[]} what kind of site it looks
+ * like, when it's one that rarely gives editorial links, with what showed it */
+export function siteKindSigns(html, page) {
+  const source = String(html || "");
+  const text = htmlText(source);
+  const signs = [];
+  const shop =
+    (/"@type"\s*:\s*"(?:Product|OfferCatalog)"/.test(source) && "product markup") ||
+    (/<meta[^>]+property=["']og:type["'][^>]+content=["']product/i.test(source) && "product page tags") ||
+    (SHOP_GENERATOR.exec(source)?.[0] && `built on ${SHOP_GENERATOR.exec(source)[0].replace(/^cdn\.|\.com$/gi, "")}`) ||
+    (/\badd to (?:cart|basket|bag)\b/i.test(text) && '"Add to cart" buttons');
+  if (shop) signs.push({ kind: "shop", proof: shop, href: page.href });
+  const forum =
+    (FORUM_GENERATOR.exec(source) && "forum software") ||
+    (/"@type"\s*:\s*"DiscussionForumPosting"/.test(source) && "forum post markup") ||
+    (/^\/(?:forums?|community|boards?)(?:\/|$)/i.test(page.pathname) && "a forum address");
+  if (forum) signs.push({ kind: "forum", proof: forum, href: page.href });
+  const directory = DIRECTORY_TEXT.exec(text)?.[0];
+  if (directory) signs.push({ kind: "directory", proof: `"${directory}"`, href: page.href });
+  return signs;
+}
+
+/** @param {string} html a page
+ * @returns {string} the page's language, as its primary subtag ("en", "de"), or "" when it doesn't say */
+export function pageLanguage(html) {
+  const lang = /<html\b[^>]*\blang=["']?([a-z]{2,3})(?:[-_][a-z0-9]+)?/i.exec(String(html || ""))?.[1] || "";
+  return lang.toLowerCase();
+}
+
 export function contactsFromHtml(html, pageUrl) {
   const page = safeUrl(pageUrl);
-  if (!page) return { emails: [], pages: [], socials: [], writeForUs: false };
+  if (!page)
+    return {
+      emails: [],
+      pages: [],
+      socials: [],
+      writeForUs: false,
+      guestPostPage: "",
+      sellsLinks: [],
+      siteKind: [],
+      language: ""
+    };
   const emails = new Set();
   const pages = new Set();
   const socials = new Set();
   let writeForUs = /write for us|guest post|contribut(?:e|or) guidelines|submit (?:a|your) (?:post|article)/i.test(
     htmlText(html)
   );
+  let guestPostPage = "";
   for (const anchor of anchorsIn(html)) {
     if (/^mailto:/i.test(anchor.href)) {
       const address = decodeURIComponent(anchor.href.slice(7).split("?")[0]).trim().toLowerCase();
@@ -154,7 +222,10 @@ export function contactsFromHtml(html, pageUrl) {
     url.hash = "";
     if (registrableDomain(url.hostname) === registrableDomain(page.hostname)) {
       if (CONTACT_PATH.test(`${url.pathname} ${anchor.text}`) && url.href !== page.href) pages.add(url.href);
-      if (/write-for-us|guest-post|contribute/i.test(url.pathname)) writeForUs = true;
+      if (/write-for-us|guest-post|contribute/i.test(url.pathname)) {
+        writeForUs = true;
+        guestPostPage ||= url.href;
+      }
     } else if (SOCIAL.test(url.hostname) && url.pathname.length > 1) {
       socials.add(url.href);
     }
@@ -168,7 +239,11 @@ export function contactsFromHtml(html, pageUrl) {
     emails: ranked.slice(0, 6),
     pages: [...pages].slice(0, 4),
     socials: [...socials].slice(0, 4),
-    writeForUs
+    writeForUs,
+    guestPostPage,
+    sellsLinks: sellsLinksSigns(html, page),
+    siteKind: siteKindSigns(html, page),
+    language: pageLanguage(html)
   };
 }
 
@@ -206,6 +281,53 @@ export const PROMISED_LINK_LABELS = Object.freeze({
   unreachable: "Page didn't load"
 });
 
+const FACT_MIN = 40;
+const FACT_MAX = 240;
+const BLOCK = /<(p|li|td|h[1-3]|blockquote|figcaption)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
+
+function sentencesOf(text) {
+  return String(text || "")
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= FACT_MIN && sentence.length <= FACT_MAX);
+}
+
+/** @param {string} html the prospect's page
+ * @param {string[]} rivals rival domains the page may link to
+ * @returns {{ title: string, facts: string[], linkSentence: string, linkedRival: string }} the page's title, up to four sentences worth quoting (figures first), and the sentence that holds a link to a rival */
+export function prospectPageFacts(html = "", rivals = []) {
+  const body = String(html || "")
+    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    .slice(0, 400_000);
+  const title =
+    htmlText(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || "") ||
+    htmlText(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(body)?.[1] || "");
+  const wanted = new Set(rivals.map(registrableDomain).filter(Boolean));
+  const sentences = [];
+  let linkSentence = "";
+  let linkedRival = "";
+  for (const [, , inner] of body.matchAll(BLOCK)) {
+    const text = htmlText(inner);
+    if (!linkSentence && wanted.size) {
+      const anchor = anchorsIn(inner).find((link) => wanted.has(registrableDomain(link.href)));
+      if (anchor) {
+        linkedRival = registrableDomain(anchor.href);
+        const parts = String(text)
+          .split(/(?<=[.!?])\s+/)
+          .map((part) => part.trim());
+        linkSentence = (parts.find((part) => anchor.text && part.includes(anchor.text)) || text).slice(0, FACT_MAX);
+      }
+    }
+    for (const sentence of sentencesOf(text)) if (!sentences.includes(sentence)) sentences.push(sentence);
+    if (sentences.length >= 40) break;
+  }
+  const facts = [
+    ...sentences.filter((sentence) => /\d/.test(sentence)),
+    ...sentences.filter((sentence) => !/\d/.test(sentence))
+  ].slice(0, 4);
+  return { title: title.slice(0, 160), facts, linkSentence, linkedRival };
+}
+
 export const OUTREACH_EMAIL_SCHEMA = {
   type: "object",
   properties: { subject: { type: "string" }, body: { type: "string" } },
@@ -220,18 +342,31 @@ export function outreachEmailPrompt({
   pitchUrl = "",
   contactName = "",
   siteSummary = "",
-  brokenLink = null
+  brokenLink = null,
+  page = null
 }) {
   const broken = brokenLink?.deadUrl ? brokenLink : null;
+  const facts = page?.facts?.length ? page.facts : [];
   return [
     `Write a short outreach email from the team at ${site} to the editor of ${prospect}, asking them to consider linking to ${pitchUrl || `a page on ${site}`}.`,
+    facts.length
+      ? [
+          `Their page "${page.title || page.url}" (${page.url}) says, word for word:`,
+          ...facts.map((fact, index) => `${index + 1}. "${fact}"`),
+          page.linkSentence ? `It links to ${page.linkedRival} in this sentence: "${page.linkSentence}"` : "",
+          "Open the email with one of these sentences, quoted exactly and naming the page title, so they see you read it. Quote nothing else from their site."
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "",
+    "Lead with what their readers get from our page (one concrete figure, tool or step), then the ask. If something on their page is out of date or wrong, offering the correction is the best opener.",
     broken
       ? `This is a broken-link pitch: their page ${broken.from || `on ${prospect}`} links to ${broken.deadUrl}${broken.deadTitle ? ` ("${broken.deadTitle}")` : ""}, which now returns 404. Name their page and the dead link, then offer ${pitchUrl || "our page"} as a working replacement.`
       : "",
     `Why this site: ${reasons.join("; ") || "it covers the same topic"}.`,
     siteSummary ? `What ${site} does: ${siteSummary}` : "",
     contactName ? `Address it to ${contactName}.` : "Use a plain greeting without a made-up name.",
-    "Rules: under 120 words; one specific reason their readers benefit; no flattery, no 'I hope this finds you well', no offer of payment or link swaps, no invented facts or statistics; end with a one-line ask they can answer yes or no. Subject under 60 characters, lower-key, not clickbait.",
+    "Rules: under 120 words; one specific reason their readers benefit; no flattery, no 'I hope this finds you well', no offer of payment or link swaps and no link back in return, no invented facts or statistics; end with a one-line ask they can answer yes or no. Subject under 60 characters, lower-key, not clickbait.",
     'Return JSON {"subject","body"}.'
   ]
     .filter(Boolean)
