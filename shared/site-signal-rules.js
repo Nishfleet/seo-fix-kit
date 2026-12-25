@@ -6,10 +6,10 @@ import { hreflangCodeProblem } from "./iso-codes.js";
 /** @typedef {[RegExp, string][]} HostTable */
 /** @typedef {{ page?: string, amp?: string, status?: number | null, canonical?: string }} AmpProbe */
 /** @typedef {{ path?: string, status?: number | null, redirected?: boolean, body?: string }} AppLinkProbe */
-/** @typedef {{ status?: number, finalUrl?: string, lang?: string, title?: string }} LocaleProbe */
-/** @typedef {{ host?: string, status?: number, linksBack?: boolean, sitemap?: boolean }} DocsProbe */
+/** @typedef {{ status?: number | null, finalUrl?: string, lang?: string, title?: string }} LocaleProbe */
+/** @typedef {{ host?: string, status?: number | null, linksBack?: boolean, sitemap?: boolean }} DocsProbe */
 /** @typedef {{ amp?: AmpProbe[], appLinks?: AppLinkProbe[], locale?: LocaleProbe | null, docs?: DocsProbe[] }} SiteSignalProbes */
-/** @typedef {{ url: string, status: number, bytes: number, certain?: boolean, title?: string, tagged?: boolean, lang?: string }} PdfProbe */
+/** @typedef {{ url: string, status: number | null, bytes: number, certain?: boolean, title?: string, tagged?: boolean, lang?: string }} PdfProbe */
 /** @typedef {{ green?: boolean, hostedBy?: string }} GreenHost */
 /** @typedef {{ pdfs?: PdfProbe[], greenHost?: GreenHost | null, sessions28?: number }} ExperienceProbes */
 

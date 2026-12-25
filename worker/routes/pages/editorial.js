@@ -185,7 +185,7 @@ const blogFeedLink = (origin) =>
 
 /** @param {{ sections: { heading: string }[] }} post @param {boolean} featured */
 const postCover = (post, featured) =>
-  `<div class="post-cover" aria-hidden="true"${featured ? " data-hero-art" : ""}><strong>In this guide</strong>${post.sections
+  `<div class="post-cover" aria-hidden="true"><strong>In this guide</strong>${post.sections
     .slice(0, featured ? 4 : 3)
     .map(
       (section, index) =>

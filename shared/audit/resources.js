@@ -107,7 +107,7 @@ export function prefetchDeclaredImages({ url, rendered }, checkUrl) {
 /** @param {{ url: string, rendered: import("./types").RenderedPageFacts }[]} pages
  * @param {import("./types").UrlChecker} fetchOnce */
 export async function checkDeclaredImages(pages, fetchOnce) {
-  /** @type {{ pageUrl: string, key: string, url: string, ok: boolean, status?: number, contentType: string, error: string, redirected: boolean }[]} */
+  /** @type {{ pageUrl: string, key: string, url: string, ok: boolean, status?: number | null, contentType: string, error: string, redirected: boolean }[]} */
   const results = [];
   const seen = new Set();
   const probedOrigins = new Set();

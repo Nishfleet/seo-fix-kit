@@ -19,7 +19,7 @@ import { byteLength, robotsBodyForFixes, robotsStatusText } from "./crawl.js";
 /** @typedef {{ count?: number, reason?: string, browserLost?: boolean, errorPages?: number }} FailedPages */
 
 /** @description Builds the report's first shape from the crawl: identity, timing, pages, performance, discovery files and the fix pack.
- * @param {{ clock: import("./types").AuditClock, findings: import("./types").AuditFinding[], fixPack: unknown, llmsTxt?: Partial<import("./types").TextFetchResult>, maxPages: number, origin: string, pagePerformance: Awaited<ReturnType<typeof import("./performance.js").collectTopPagePerformance>>, pages: AuditPage[], performance: unknown, robots: FetchedText | null, sideHome?: AuditPage | null, siteHome?: AuditPage | null, sitemap?: FetchedText | null, startUrl: string, startedAt: number }} context
+ * @param {{ clock: import("./types").AuditClock, findings: import("./types").AuditFinding[], fixPack: import("./types").FixPackItem[], llmsTxt?: Partial<import("./types").TextFetchResult>, maxPages: number, origin: string, pagePerformance: Awaited<ReturnType<typeof import("./performance.js").collectTopPagePerformance>>, pages: AuditPage[], performance: Awaited<ReturnType<typeof import("./performance.js").collectPerformanceInsights>>, robots: FetchedText | null, sideHome?: AuditPage | null, siteHome?: AuditPage | null, sitemap?: FetchedText | null, startUrl: string, startedAt: number }} context
  */
 export function buildBaseReport({
   clock,
@@ -45,7 +45,7 @@ export function buildBaseReport({
     scannedAt: new Date(startedAt).toISOString(),
     durationMs: clock.now() - startedAt,
     score: 0,
-    summary: null,
+    summary: /** @type {ReturnType<typeof import("./finalize-report.js").summarize> | null} */ (null),
     crawlDepth: crawlDepthSummary(maxPages),
     renderCoverage: renderCoverage(pages),
     warnings: /** @type {ReportWarning[]} */ ([]),
@@ -59,7 +59,7 @@ export function buildBaseReport({
       fieldData: result.fieldData
     })),
     pages,
-    pageSummaries: [],
+    pageSummaries: /** @type {ReturnType<typeof import("./finalize-report.js").buildPageSummaries>} */ ([]),
     findings,
     llmsTxt: discoveryFileSummary(llmsTxt),
     crawlerAccess: robotsAccess(robots, landedAddress(pages[0]) || startUrl),
@@ -152,7 +152,7 @@ export function addCrawlWarnings(
 
 /** @description Adds the content-policy, quality, buying-psychology and carbon sections, clears the per-page facts they used, and returns the ones whose findings join the site list.
  * @param {{ contentPolicy?: ReturnType<typeof contentPolicyFindings>["summary"], qualityAudit?: Partial<ReturnType<typeof buildQualityAudit>>, buyingPsychology?: NonNullable<ReturnType<typeof buildBuyingPsychology>["summary"]>, carbon?: Omit<NonNullable<ReturnType<typeof carbonSummary>>, "heaviest"> & { heaviestPath: string } }} report
- * @param {{ imageProbes?: import("../quality-audit.js").ImageProbe[], options: { searchQualityPages?: import("../quality-audit.js").QualitySearch | null, rankTracking?: import("../content-signals.js").RankTracking | null, searchPerformance?: { totals?: { sessions?: number } } }, origin: string, pages: AuditPage[], policyRules: import("../content-policy.js").PolicyRule[] }} context
+ * @param {{ imageProbes?: (import("../quality-audit.js").ImageProbe | null)[], options: { searchQualityPages?: import("../quality-audit.js").QualitySearch | null, rankTracking?: import("../content-signals.js").RankTracking | null, searchPerformance?: { totals?: { sessions?: number } } }, origin: string, pages: AuditPage[], policyRules: import("../content-policy.js").PolicyRule[] }} context
  */
 export function addPageQualitySections(report, { imageProbes, options, origin, pages, policyRules }) {
   const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;

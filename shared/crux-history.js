@@ -1,3 +1,10 @@
+/** @typedef {{ year?: number, month?: number, day?: number }} CruxDate */
+/** @typedef {{ record?: { collectionPeriods?: { lastDate?: CruxDate }[], metrics?: Record<string, { percentilesTimeseries?: { p75s?: unknown } } | undefined> } }} CruxHistoryPayload */
+/** @typedef {{ latest: number | null, before: number | null, rating: string, change: number | null }} TrendRow */
+/** @typedef {{ origin?: string, domain?: string, own?: boolean, trend: Record<string, TrendRow>, lcpParts?: Record<string, number> }} CruxSite */
+/** @typedef {{ status?: string, sites: CruxSite[] }} CruxHistoryReport */
+
+/** @template T @param {(T | null)[]} [values] @returns {T | null} */
 const lastValue = (values = []) => {
   for (let index = values.length - 1; index >= 0; index -= 1) if (values[index] !== null) return values[index];
   return null;
@@ -32,29 +39,36 @@ export const LCP_PARTS = Object.freeze({
   }
 });
 
+/** @param {CruxDate} [value] */
 const dateOf = (value) =>
   value?.year ? `${value.year}-${String(value.month).padStart(2, "0")}-${String(value.day).padStart(2, "0")}` : "";
 
+/** @param {unknown} value */
 const numberOrNull = (value) => {
   const number = Number(value);
   return value === null || value === undefined || value === "NaN" || !Number.isFinite(number) ? null : number;
 };
 
+/** @param {string} metric @param {number | null} value */
 export function rating(metric, value) {
   const spec = Object.values(CRUX_METRICS).find((row) => row.key === metric);
   if (!spec || value === null) return "";
   return value <= spec.good ? "good" : value <= spec.poor ? "needs-improvement" : "poor";
 }
 
+/** @param {unknown} payload */
 export function parseCruxHistory(payload) {
-  const record = payload?.record;
+  /** @description The Chrome UX Report answer as parsed JSON: every read below is optional or checked with Array.isArray. */
+  const record = /** @type {CruxHistoryPayload | null | undefined} */ (payload)?.record;
   if (!record?.metrics) return null;
   const periods = (record.collectionPeriods || []).map((period) => dateOf(period.lastDate));
+  /** @type {Record<string, (number | null)[]>} */
   const series = {};
   for (const [name, spec] of Object.entries(CRUX_METRICS)) {
     const values = record.metrics[name]?.percentilesTimeseries?.p75s;
     if (Array.isArray(values)) series[spec.key] = values.map(numberOrNull);
   }
+  /** @type {Record<string, (number | null)[]>} */
   const parts = {};
   for (const [name, spec] of Object.entries(LCP_PARTS)) {
     const values = record.metrics[name]?.percentilesTimeseries?.p75s;
@@ -68,6 +82,7 @@ export function parseCruxHistory(payload) {
  *   image found late, image download, shown late), or null when Chrome publishes none for the site
  */
 export function lcpParts(history) {
+  /** @type {Record<string, number>} */
   const latest = {};
   for (const [key, values] of Object.entries(history?.parts || {})) {
     const value = lastValue(values);
@@ -82,12 +97,14 @@ export function lcpParts(history) {
 export function slowestLcpPart(parts) {
   const ranked = Object.values(LCP_PARTS)
     .filter((spec) => Number.isFinite(parts?.[spec.key]))
-    .map((spec) => ({ ...spec, value: parts[spec.key] }))
+    .map((spec) => ({ ...spec, value: /** @type {number} */ (parts?.[spec.key]) }))
     .sort((a, b) => b.value - a.value);
   return ranked[0] || null;
 }
 
+/** @param {{ series: Record<string, (number | null)[]> }} history @param {number} [weeksBack] */
 export function siteTrend(history, weeksBack = 12) {
+  /** @type {Record<string, TrendRow>} */
   const out = {};
   for (const [metric, values] of Object.entries(history.series)) {
     const latest = lastValue(values);
@@ -103,9 +120,11 @@ export function siteTrend(history, weeksBack = 12) {
   return out;
 }
 
+/** @param {string} metric @param {number | null} value */
 const shown = (metric, value) =>
   value === null ? "no data" : metric === "cls" ? value.toFixed(2) : `${(value / 1000).toFixed(2)} s`;
 
+/** @param {CruxHistoryReport | null} [history] */
 export function cruxHistoryFindings(history) {
   if (history?.status !== "ready") return [];
   const [site, ...rivals] = history.sites;
@@ -115,9 +134,10 @@ export function cruxHistoryFindings(history) {
   for (const spec of Object.values(CRUX_METRICS)) {
     const mine = site.trend[spec.key];
     if (!mine || mine.latest === null) continue;
+    const mineLatest = mine.latest;
     const better = rivals.filter((rival) => {
       const theirs = rival.trend[spec.key]?.latest;
-      return theirs !== null && theirs !== undefined && theirs < mine.latest && rating(spec.key, theirs) === "good";
+      return theirs !== null && theirs !== undefined && theirs < mineLatest && rating(spec.key, theirs) === "good";
     });
     const worsening = mine.change !== null && mine.change > (spec.key === "cls" ? 0.05 : spec.good * 0.2);
     if (mine.rating === "good" && !worsening) continue;
@@ -135,8 +155,11 @@ export function cruxHistoryFindings(history) {
         ...(spec.key === "lcp" && slowest
           ? [
               `Where the time goes on pages whose main element is an image: ${Object.values(LCP_PARTS)
-                .filter((part) => Number.isFinite(site.lcpParts[part.key]))
-                .map((part) => `${part.label.toLowerCase()} ${shown("lcp", site.lcpParts[part.key])}`)
+                .filter((part) => Number.isFinite(site.lcpParts?.[part.key]))
+                .map(
+                  (part) =>
+                    `${part.label.toLowerCase()} ${shown("lcp", /** @type {number} */ (site.lcpParts?.[part.key]))}`
+                )
                 .join(", ")}.`
             ]
           : [])
@@ -158,6 +181,7 @@ export function cruxHistoryFindings(history) {
   return findings;
 }
 
+/** @param {CruxHistoryReport | null} [history] */
 export function cruxHistoryTeaser(history) {
   if (history?.status !== "ready") return null;
   const site = history.sites.find((row) => row.own);

@@ -456,6 +456,8 @@ export function templateDownload(slug, filename) {
   };
 }
 
+const FIRST_COMPARISONS = 3;
+
 const compareBlock = (origin, item) => {
   const href = `${origin}/vs/${item.slug}`;
   return `<li><div class="compare-block-head"><h3><a href="${href}">${esc(item.rival)}</a></h3></div><dl><div><dt>${esc(item.rival)} is stronger at</dt><dd>${esc(item.theyWin[0])}</dd></div><div><dt>SEO Fix Kit is stronger at</dt><dd>${esc(item.weWin[0])}</dd></div></dl><details class="compare-pick"><summary>Which to pick</summary><p>${esc(item.bestFor)}</p></details><p class="compare-block-links"><a href="${href}">Full comparison</a> · <a href="${href}#switching">Why teams switch</a></p></li>`;
@@ -481,7 +483,15 @@ export function comparisonsIndexHtml(origin, { newLook = false } = {}) {
         newLook
           ? `
         <h2>Tool by tool</h2>
-        <ol class="compare-blocks">${COMPARISONS.map((item) => compareBlock(origin, item)).join("")}</ol>`
+        <ol class="compare-blocks">${COMPARISONS.slice(0, FIRST_COMPARISONS)
+          .map((item) => compareBlock(origin, item))
+          .join("")}</ol>
+      </section>
+      <section class="growth-section">
+        <h2>${COMPARISONS.length - FIRST_COMPARISONS} more tools</h2>
+        <ol class="compare-blocks">${COMPARISONS.slice(FIRST_COMPARISONS)
+          .map((item) => compareBlock(origin, item))
+          .join("")}</ol>`
           : `
         <h2>At a glance</h2>
         <div class="table-scroll">

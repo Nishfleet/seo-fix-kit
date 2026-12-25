@@ -1005,7 +1005,7 @@ function leftoverCodeFindings(pages, label) {
   ];
 }
 
-/** @typedef {{ pages?: AuditPage[], url?: string, origin?: string, crawlerAccess?: { ai?: { agent?: string, allowed?: boolean }[] } }} StoreReport */
+/** @typedef {{ pages?: AuditPage[], url?: string, origin?: string, crawlerAccess?: { ai?: { agent?: string, allowed?: boolean }[] } | null }} StoreReport */
 
 /** @param {StoreReport} [report] */
 export function expiredItemsCsvRows(report = {}) {

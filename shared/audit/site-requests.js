@@ -17,10 +17,10 @@ import { discoverSitemap } from "./crawl.js";
 /** @typedef {ReturnType<typeof import("./crawl.js").createCrawlPolicy>} CrawlPolicy */
 /** @typedef {{ competitorUrls?: unknown, competitor_urls?: unknown, competitors?: unknown, [field: string]: unknown }} CompetitorUrlInput */
 /** @typedef {{ appOrigin?: string, fetchText: (url: string) => Promise<FetchedText>, options: { appOrigin?: string, skipSiteProbes?: boolean }, origin: string, startUrl: string, startedAt: number }} SiteFetchInput */
-/** @typedef {{ allowLocalAudits?: boolean, browserPending?: unknown, competitorsPending?: Promise<unknown> | null, crawlPending: Promise<{ checkpoint?: unknown, pages: AuditPage[] }>, crawlPolicy: CrawlPolicy, fetchImpl: (input: string, init?: RequestInit) => Promise<Response>, inspectPage: (url: string, tabs: RenderTabs, extraction: never[], options: { polite?: CrawlPolicy["polite"] }) => Promise<AuditPage | null>, maxPages: number, options: CompetitorUrlInput & { crawlInventoryMaxUrls?: number, crawlInventoryMaxSitemaps?: number, skipCompetitors?: boolean }, origin: string, privateDnsGuard?: PrivateDnsGuard | null, robotsPending: Promise<FetchedText | null>, sitemapPending: Promise<{ url?: string, ok?: boolean } | null>, startConsentProbe: () => Promise<unknown>, startUrl: string, stopAt?: number | null, tabs: RenderTabs & { close(): unknown }, urlGuard?: UrlGuard }} SideTaskInput */
+/** @typedef {{ allowLocalAudits?: boolean, browserPending?: unknown, competitorsPending?: Promise<unknown> | null, crawlPending: Promise<{ checkpoint?: unknown, pages: AuditPage[] }>, crawlPolicy: CrawlPolicy, fetchImpl: (input: string, init?: RequestInit) => Promise<Response>, inspectPage: (url: string, tabs: RenderTabs, extraction: never[], options: { polite?: CrawlPolicy["polite"] }) => Promise<import("./types").AddressedPage | null>, maxPages: number, options: CompetitorUrlInput & { crawlInventoryMaxUrls?: number, crawlInventoryMaxSitemaps?: number, skipCompetitors?: boolean }, origin: string, privateDnsGuard?: PrivateDnsGuard | null, robotsPending: Promise<FetchedText | null>, sitemapPending: Promise<{ url?: string, ok?: boolean } | null>, startConsentProbe: () => Promise<unknown>, startUrl: string, stopAt?: number | null, tabs: RenderTabs & { close(): unknown }, urlGuard?: UrlGuard }} SideTaskInput */
 
 /** @description Starts fetching robots.txt, the sitemap, llms.txt, a missing-page probe and the host variants. Our own app origin is answered from what we serve instead. */
-/** @param {SiteFetchInput} input */
+/** @template {FetchedText} T @param {Omit<SiteFetchInput, "fetchText"> & { fetchText: (url: string) => Promise<T> }} input */
 export function startSiteFetches({ appOrigin, fetchText, options, origin, startUrl, startedAt }) {
   const isAppOrigin = origin === (options.appOrigin || appOrigin);
   const robotsPending = isAppOrigin
@@ -55,7 +55,7 @@ export function startSiteFetches({ appOrigin, fetchText, options, origin, startU
 }
 
 /** @description Starts the tasks that run beside the crawl or wait for it to finish without a checkpoint, and returns their pending results with the promise that the browser has been released. */
-/** @param {SideTaskInput} input */
+/** @template C @param {Omit<SideTaskInput, "startConsentProbe"> & { startConsentProbe: () => Promise<C> | null }} input */
 export function startSideTasks({
   allowLocalAudits,
   browserPending,

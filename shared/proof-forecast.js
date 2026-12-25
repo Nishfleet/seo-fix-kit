@@ -1,3 +1,13 @@
+/** @typedef {{ status?: string, range?: { startDate?: string, endDate?: string } | null, strikingDistance?: ReturnType<typeof import("./search-opportunities.js").strikingDistancePages> }} ForecastOpportunities */
+/** @typedef {{ keywords?: { keyword?: string, aiOverview?: unknown }[] }} ForecastRankTracking */
+/** @typedef {{ searchOpportunities?: ForecastOpportunities | null, search_opportunities?: ForecastOpportunities | null, rankTracking?: ForecastRankTracking | null, rank_tracking?: ForecastRankTracking | null }} ForecastReport */
+/** @typedef {{ position: number, clicks: number, gain: number }} ForecastTarget */
+/** @typedef {{ query: string, url: string, position: number, monthlyImpressions: number, clicksNow: number, aiOverview: boolean | null, targets: ForecastTarget[] }} ForecastRow */
+/** @typedef {{ day: string, page?: string, clicks?: number, impressions?: number, keyEvents?: number, revenue?: number }} DailyRow */
+/** @typedef {{ id?: string, label?: string, source?: string, appliedAt?: string, pages?: string[] }} FixApplication */
+/** @typedef {{ startedAt?: string, endedAt?: string | null, testPages?: string[], controlPages?: string[] }} SplitTest */
+/** @typedef {{ now?: number, windowDays?: number }} ImpactOptions */
+
 const DAY_MS = 86_400_000;
 export const IMPACT_WINDOW_DAYS = 28;
 export const MIN_DAYS_AFTER = 7;
@@ -5,12 +15,14 @@ export const TYPICAL_CTR = [0.28, 0.155, 0.11, 0.08, 0.06, 0.045, 0.035, 0.028, 
 export const AI_OVERVIEW_SOURCE = "https://ahrefs.com/blog/ai-overviews-reduce-clicks-update/";
 export const FORECAST_TARGETS = [3, 1];
 
+/** @param {unknown} position */
 export function typicalCtr(position) {
   const rank = Math.max(1, Math.round(Number(position) || 0));
   if (rank <= TYPICAL_CTR.length) return TYPICAL_CTR[rank - 1];
   return rank <= 20 ? 0.01 : 0.003;
 }
 
+/** @param {unknown} position */
 export function aiOverviewFactor(position) {
   const rank = Math.max(1, Math.round(Number(position) || 1));
   if (rank === 1) return 0.42;
@@ -18,6 +30,7 @@ export function aiOverviewFactor(position) {
   return 0.492 + ((0.806 - 0.492) * (rank - 2)) / 8;
 }
 
+/** @param {string} [value] */
 export const pageKey = (value = "") => {
   try {
     const url = new URL(value);
@@ -28,11 +41,16 @@ export const pageKey = (value = "") => {
   }
 };
 
+/** @param {string | number} value */
 const day = (value) => new Date(value).toISOString().slice(0, 10);
+/** @param {string | number} value @param {number} days */
 const addDays = (value, days) => day(Date.parse(`${day(value)}T00:00:00Z`) + days * DAY_MS);
+/** @param {Record<string, unknown>[]} rows @param {string} field */
 const sum = (rows, field) => rows.reduce((total, row) => total + (Number(row[field]) || 0), 0);
+/** @param {number} value @param {number} [places] */
 const rounded = (value, places = 1) => Math.round(value * 10 ** places) / 10 ** places;
 
+/** @param {ForecastReport} [report] */
 export function searchForecast(report = {}) {
   const opportunities = report.searchOpportunities || report.search_opportunities;
   if (opportunities?.status !== "ready") return { status: "skipped" };
@@ -48,6 +66,7 @@ export function searchForecast(report = {}) {
       row
     ])
   );
+  /** @type {ForecastRow[]} */
   const rows = [];
   for (const page of opportunities.strikingDistance || []) {
     for (const query of page.queries || []) {
@@ -73,6 +92,7 @@ export function searchForecast(report = {}) {
   }
   if (!rows.length) return { status: "empty" };
   rows.sort((a, b) => b.targets[0].gain - a.targets[0].gain);
+  /** @param {number} position */
   const gainAt = (position) =>
     rows.reduce((total, row) => total + (row.targets.find((target) => target.position === position)?.gain || 0), 0);
   return {
@@ -89,6 +109,7 @@ export function searchForecast(report = {}) {
   };
 }
 
+/** @param {{ id?: unknown, pageUrl?: string, pages?: string[] }[]} [findings] @param {{ status?: string, windowDays?: number, pages?: { url: string, clicks: number }[] } | null} [searchPerformance] */
 export function clicksAtStake(findings = [], searchPerformance = null) {
   const pages = new Map(
     (searchPerformance?.status === "ready" ? searchPerformance.pages || [] : []).map((page) => [
@@ -97,7 +118,9 @@ export function clicksAtStake(findings = [], searchPerformance = null) {
     ])
   );
   const windowDays = Number(searchPerformance?.windowDays) || IMPACT_WINDOW_DAYS;
+  /** @type {Map<string, number>} */
   const byFinding = new Map();
+  /** @type {Set<string>} */
   const counted = new Set();
   let total = 0;
   if (!pages.size) return { byFinding, total };
@@ -119,6 +142,7 @@ export function clicksAtStake(findings = [], searchPerformance = null) {
   return { byFinding, total: Math.round(total) };
 }
 
+/** @param {DailyRow[]} rows @param {string} from @param {string} to */
 function windowTotals(rows, from, to) {
   const inside = rows.filter((row) => row.day >= from && row.day <= to);
   return {
@@ -128,20 +152,23 @@ function windowTotals(rows, from, to) {
   };
 }
 
+/** @param {FixApplication[]} [applications] @param {DailyRow[]} [daily] @param {ImpactOptions} [options] */
 export function fixImpact(applications = [], daily = [], { now = Date.now(), windowDays = IMPACT_WINDOW_DAYS } = {}) {
   const today = day(now);
   const lastFullDay = addDays(today, -3);
+  /** @type {Map<string, DailyRow[]>} */
   const byPage = new Map();
   for (const row of daily) {
     const key = pageKey(row.page);
     if (!key) continue;
     if (!byPage.has(key)) byPage.set(key, []);
-    byPage.get(key).push(row);
+    byPage.get(key)?.push(row);
   }
   return applications
     .filter((application) => application.appliedAt)
     .map((application) => {
-      const start = day(application.appliedAt);
+      /** @description The filter above keeps only applications with an appliedAt. */
+      const start = day(/** @type {string} */ (application.appliedAt));
       const after = Math.min(windowDays, Math.round((Date.parse(lastFullDay) - Date.parse(start)) / DAY_MS));
       const pages = [...new Set((application.pages || []).map(pageKey).filter(Boolean))];
       const rows = pages.flatMap((key) => byPage.get(key) || []);
@@ -156,6 +183,7 @@ export function fixImpact(applications = [], daily = [], { now = Date.now(), win
       if (after < MIN_DAYS_AFTER) return { ...base, status: "waiting", readyOn: addDays(start, MIN_DAYS_AFTER + 3) };
       const beforeTotals = windowTotals(rows, addDays(start, -after), addDays(start, -1));
       const afterTotals = windowTotals(rows, addDays(start, 1), addDays(start, after));
+      /** @param {"clicks" | "impressions" | "keyEvents"} field */
       const change = (field) =>
         beforeTotals[field] ? rounded(((afterTotals[field] - beforeTotals[field]) / beforeTotals[field]) * 100) : null;
       return {
@@ -177,14 +205,20 @@ export function fixImpact(applications = [], daily = [], { now = Date.now(), win
     });
 }
 
+/** @param {string} text */
 const hash = (text) => {
   let value = 2166136261;
   for (const char of String(text)) value = Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0;
   return value;
 };
 
+/** @param {string[]} [pages] @param {string} [seed] */
 export function splitTestGroups(pages = [], seed = "") {
-  const unique = [...new Map(pages.map((url) => [pageKey(url), url]).filter(([key]) => key)).entries()];
+  const unique = [
+    ...new Map(
+      pages.map((url) => /** @type {[string, string]} */ ([pageKey(url), url])).filter(([key]) => key)
+    ).entries()
+  ];
   const ordered = unique.sort((a, b) => hash(`${seed}:${a[0]}`) - hash(`${seed}:${b[0]}`) || a[0].localeCompare(b[0]));
   const half = Math.ceil(ordered.length / 2);
   return {
@@ -193,22 +227,27 @@ export function splitTestGroups(pages = [], seed = "") {
   };
 }
 
+/** @param {SplitTest} [test] @param {DailyRow[]} [daily] @param {ImpactOptions} [options] */
 export function splitTestResult(test = {}, daily = [], { now = Date.now(), windowDays = IMPACT_WINDOW_DAYS } = {}) {
-  const start = day(test.startedAt);
+  /** @description Every stored split test has a start; a missing one throws in toISOString, as it always has. */
+  const start = day(/** @type {string} */ (test.startedAt));
   const end = test.endedAt ? day(test.endedAt) : addDays(day(now), -3);
   const after = Math.min(windowDays, Math.round((Date.parse(end) - Date.parse(start)) / DAY_MS));
+  /** @param {string[]} urls */
   const groupRows = (urls) => {
     const keys = new Set(urls.map(pageKey));
     return daily.filter((row) => keys.has(pageKey(row.page)));
   };
   if (after < MIN_DAYS_AFTER)
     return { status: "running", daysAfter: Math.max(0, after), readyOn: addDays(start, MIN_DAYS_AFTER + 3) };
+  /** @param {DailyRow[]} rows */
   const measure = (rows) => ({
     before: windowTotals(rows, addDays(start, -after), addDays(start, -1)).clicks,
     after: windowTotals(rows, addDays(start, 1), addDays(start, after)).clicks
   });
   const testClicks = measure(groupRows(test.testPages || []));
   const controlClicks = measure(groupRows(test.controlPages || []));
+  /** @param {{ before: number, after: number }} group */
   const ratio = (group) => (group.before ? group.after / group.before : null);
   const testRatio = ratio(testClicks);
   const controlRatio = ratio(controlClicks);
@@ -227,10 +266,11 @@ export function splitTestResult(test = {}, daily = [], { now = Date.now(), windo
 
 export const GOAL_METRICS = ["clicks", "keyEvents", "revenue"];
 
+/** @param {{ metric?: string, target?: number, by?: string }} [goal] @param {{ history?: DailyRow[], analytics?: DailyRow[], now?: number }} [sources] */
 export function goalProgress(goal = {}, { history = [], analytics = [], now = Date.now() } = {}) {
   const to = day(now);
   const from = addDays(to, -30);
-  const field = GOAL_METRICS.includes(goal.metric) ? goal.metric : "clicks";
+  const field = goal.metric && GOAL_METRICS.includes(goal.metric) ? goal.metric : "clicks";
   const rows = field === "clicks" ? history : analytics;
   const current = sum(
     rows.filter((row) => row.day > from && row.day <= to),

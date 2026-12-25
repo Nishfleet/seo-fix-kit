@@ -11,7 +11,8 @@ import { logoProbeTargets } from "../site-name-rules.js";
 /** @typedef {import("../vertical-rules.js").ImageProbe} ImageProbe */
 /** @typedef {import("../competitor-benchmark.js").BenchmarkReport} BenchmarkReport */
 /** @typedef {NonNullable<NonNullable<Parameters<typeof buildCompetitorPlaybook>[0]>["competitors"]>[number]} PlaybookCompetitor */
-/** @typedef {BenchmarkReport & { warnings: string[], crawlerAccess?: Record<string, unknown> | null, youtubeEmbeds?: unknown, brandAuthority?: NonNullable<Awaited<ReturnType<typeof lookupBrandAuthority>>>, competitorBenchmark?: ReturnType<typeof buildCompetitorBenchmark>, competitorPlaybook?: ReturnType<typeof buildCompetitorPlaybook> }} SectionReport */
+/** @typedef {import("./report-sections.js").ReportWarning} ReportWarning */
+/** @typedef {BenchmarkReport & { warnings: ReportWarning[], crawlerAccess?: Record<string, unknown> | null, youtubeEmbeds?: unknown, brandAuthority?: NonNullable<Awaited<ReturnType<typeof lookupBrandAuthority>>>, competitorBenchmark?: ReturnType<typeof buildCompetitorBenchmark>, competitorPlaybook?: ReturnType<typeof buildCompetitorPlaybook> }} SectionReport */
 /** @typedef {{ aiReach?: Record<string, unknown> | null, youtubeEmbeds?: unknown, wikidata?: import("../brand-authority.js").WikidataLookup }} SiteProbes */
 
 /** @description Probes image metadata, folds AI crawler reach and YouTube embeds into the report, looks up brand authority, and returns the image probes the sections after it use. */
@@ -54,7 +55,7 @@ export async function addSiteProbeSections(
 }
 
 /** @description Waits for the competitor audits and the browser release, then adds the competitor benchmark, its warnings and the competitor playbook. */
-/** @param {SectionReport} report @param {{ browserReleased: Promise<unknown>, competitorSitemapsPending: Promise<(PlaybookCompetitor | null)[]>, competitorsPending: Promise<{ reports: (BenchmarkReport | null)[], warnings: string[] }>, inventoryUrls: { url: string }[], pages: import("./types").CrawledPage[], startUrl: string, startedAt: number }} context */
+/** @param {SectionReport} report @param {{ browserReleased: Promise<unknown>, competitorSitemapsPending: Promise<(PlaybookCompetitor | null)[]>, competitorsPending: Promise<{ reports: (BenchmarkReport | null)[], warnings: ReportWarning[] }>, inventoryUrls: { url: string }[], pages: import("./types").CrawledPage[], startUrl: string, startedAt: number }} context */
 export async function addCompetitorSections(
   report,
   { browserReleased, competitorSitemapsPending, competitorsPending, inventoryUrls, pages, startUrl, startedAt }

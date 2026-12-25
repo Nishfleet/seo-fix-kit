@@ -37,6 +37,7 @@ const FAMILY_PAGES = [
   "/templates",
   "/templates/technical-seo-checklist",
   "/docs",
+  "/blog",
   "/changelog",
   "/about",
   "/press",
@@ -83,17 +84,50 @@ test("every family picture is one labelled image with nothing inside it to focus
   for (const path of FAMILY_PAGES) {
     const art = heroArtFor(path);
     assert.ok(art, path);
-    assert.equal((art.match(/<figure class="hero-art/g) || []).length, 1, path);
-    assert.match(art, /^<figure class="hero-art [^"]+" role="img" aria-label="[^"]{20,}" data-hero-art>/, path);
+    assert.equal((art.match(/class="hero-art/g) || []).length, 1, path);
+    assert.match(art, /^<div class="hero-art [^"]+" role="img" aria-label="[^"]{20,}" data-hero-art>/, path);
+    assert.doesNotMatch(art, /<figure|<figcaption/, path);
     assert.doesNotMatch(art, /<(a|button|input|select|textarea|pre)\b|tabindex=|role="status"|aria-live/, path);
   }
 });
 
 test("pictures marked as examples say so, and real ones name where they come from", () => {
   for (const path of ["/issues", "/vs", "/shopify-seo-audit", "/pricing", "/about", "/tools/redirect-checker"])
-    assert.match(heroArtFor(path), /<figcaption class="art-note">Example/, path);
+    assert.match(heroArtFor(path), /<p class="art-note">Example/, path);
   assert.match(heroArtFor("/proof"), /Real audits from the case study/);
-  assert.match(heroArtFor("/security"), /max-age=31536000; includeSubDomains; preload/);
+  assert.match(
+    heroArtFor("/security"),
+    /<span class="art-tok">max-age=31536000;<\/span> <span class="art-tok">includeSubDomains;<\/span> <span class="art-tok">preload<\/span>/
+  );
+});
+
+test("a tally picture's rows after the third add up in one more row, so a phone crop matches the total", () => {
+  for (const path of ["/glossary", "/changelog"]) {
+    const art = heroArtFor(path);
+    const total = Number(/<p class="art-head"><span>(\d+) /.exec(art)[1]);
+    const counts = [
+      ...art.matchAll(
+        /<li(?: class="is-latest")?><span>[^<]*<\/span><span class="art-map">[^]*?<\/span><b>(\d+)<\/b><\/li>/g
+      )
+    ].map((match) => Number(match[1]));
+    assert.equal(
+      counts.reduce((sum, count) => sum + count, 0),
+      total,
+      path
+    );
+    const more = /<li class="art-more"><span>\+ (\d+) more<\/span><span><\/span><b>(\d+)<\/b><\/li>/.exec(art);
+    if (counts.length > 3) {
+      assert.ok(more, path);
+      assert.equal(Number(more[1]), counts.length - 3, path);
+      assert.equal(counts.slice(0, 3).reduce((sum, count) => sum + count, 0) + Number(more[2]), total, path);
+    } else assert.equal(more, null, path);
+  }
+});
+
+test("the blog opens with its newest guide as its picture", () => {
+  const art = heroArtFor("/blog");
+  assert.match(art, /aria-label="The newest guide, /);
+  assert.match(art, /<p class="art-title">[^<]+<\/p>/);
 });
 
 test("the picture joins the hero beside its own text and keeps every nested section", () => {
@@ -132,6 +166,14 @@ test("closing calls to action take their family's words and form, and leave othe
   );
   const vs = withClosing(band(origin), "/vs/screaming-frog", origin);
   assert.match(vs, /data-end="navy"/);
+  const navyBand = `<main><section class="band" data-band="navy"><h2>Where each tool is stronger</h2></section>${band(origin).slice(6)}`;
+  const vsWithBand = withClosing(navyBand, "/vs/screaming-frog", origin);
+  assert.match(
+    vsWithBand,
+    /data-end="split"/,
+    "a page with a navy band closes on a plain split row, not a second navy band"
+  );
+  assert.doesNotMatch(vsWithBand, /data-end="navy"/);
   assert.match(vs, /href="https:\/\/seofixkit\.com\/demo">See a sample report/);
   const shop = withClosing(band(origin), "/shopify-seo-audit", origin);
   assert.match(shop, /Audit your own Shopify store\./);
@@ -161,12 +203,13 @@ const REFERENCE_PAGES = ["/methodology", "/seo-myths", "/agent-skills", "/ai-pro
 test("reference pages each open with one labelled picture and nothing inside it to focus", () => {
   for (const path of REFERENCE_PAGES) {
     const art = heroArtFor(path);
-    assert.equal((art.match(/<figure class="hero-art/g) || []).length, 1, path);
-    assert.match(art, /^<figure class="hero-art [^"]+" role="img" aria-label="[^"]{40,}" data-hero-art>/, path);
+    assert.equal((art.match(/class="hero-art /g) || []).length, 1, path);
+    assert.match(art, /^<div class="hero-art [^"]+" role="img" aria-label="[^"]{40,}" data-hero-art>/, path);
+    assert.doesNotMatch(art, /<figure\b/, path);
     assert.doesNotMatch(art, /<(a|button|input|select|textarea|pre)\b|tabindex=|role="status"|aria-live/, path);
   }
-  assert.match(heroArtFor("/methodology"), /<figcaption class="art-note">Example/);
-  assert.match(heroArtFor("/ai-prompts"), /<figcaption class="art-note">Example/);
+  assert.match(heroArtFor("/methodology"), /<p class="art-note">Example/);
+  assert.match(heroArtFor("/ai-prompts"), /<p class="art-note">Example/);
 });
 
 test("the audit loop's rerun map turns exactly the losing and warning pages green, and the score adds up", () => {

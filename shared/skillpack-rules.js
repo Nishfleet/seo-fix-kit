@@ -115,7 +115,7 @@ const sectionsOf = (page) =>
 /** @param {string} [code] */
 const regionOf = (code = "") => String(code).split(/[-_]/)[1]?.toUpperCase() || "";
 
-/** @param {{ pages?: AuditPage[], robots?: FetchedText | null, performance?: { agenticBrowsing?: AgenticBrowsing } | null, rslProbe?: FetchedText | null }} [input] */
+/** @param {{ pages?: AuditPage[], robots?: FetchedText | null, performance?: { status?: string, agenticBrowsing?: AgenticBrowsing } | null, rslProbe?: FetchedText | null }} [input] */
 export function skillpackFindings({ pages = [], robots = null, performance = null, rslProbe = null } = {}) {
   /** @type {AuditFinding[]} */
   const findings = [];

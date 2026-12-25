@@ -1,10 +1,15 @@
 import { csvCell, requestIpHash, sha256Hex } from "./security.js";
 import { cleanText } from "./text.js";
 
+/** @typedef {{ member?: { email?: string }, action?: string, changed?: number, mentioned?: string[], token?: { label?: string }, webhook?: { url?: string }, domain?: { domain?: string }, brief?: { keyword?: string, share?: { mode?: string } }, site?: { host?: string }, schedule?: { targetHost?: string }, host?: string, pullRequest?: { url?: string }, approved?: { count?: number }, dismissed?: number, tracker?: { provider?: string }, passkey?: { name?: string }, signedOut?: boolean, revoked?: number, appsDisconnected?: number, apiKeysRevoked?: number, cidrs?: string[], requirePasskey?: boolean }} AuditedResponse The fields audited routes' JSON responses carry that name what changed */
+/** @typedef {[string, ((json: AuditedResponse | null) => unknown)?]} AuditedRoute The action a route records, and how to read its target from the response */
+/** @typedef {{ id: unknown, at: unknown, actor: unknown, action: unknown, label: unknown, target: unknown, country: unknown }} WorkspaceEvent */
+
 const AUDIT_KEEP_DAYS = 400;
 
 const SUPPORT_ACTOR = "SEO Fix Kit support";
 
+/** @type {Readonly<Record<string, string>>} */
 const AUDIT_ACTIONS = Object.freeze({
   "team.member_added": "Teammate added",
   "team.member_removed": "Teammate removed",
@@ -80,6 +85,7 @@ const AUDIT_ACTIONS = Object.freeze({
   "team_sign_in.changed": "Teammate sign-in rule changed"
 });
 
+/** @type {Map<string, AuditedRoute>} */
 const AUDITED_ROUTES = new Map(
   Object.entries({
     "POST /api/team/members": ["team.member_added", (json) => json?.member?.email],
@@ -170,6 +176,7 @@ const AUDITED_ROUTES = new Map(
   })
 );
 
+/** @param {string} url */
 function safeHost(url) {
   try {
     return new URL(url).hostname;
@@ -178,11 +185,13 @@ function safeHost(url) {
   }
 }
 
+/** @param {Request} request */
 function requestCountry(request) {
   const country = String(request?.cf?.country || request?.headers?.get("cf-ipcountry") || "").toUpperCase();
   return /^[A-Z]{2}$/.test(country) && !["XX", "T1"].includes(country) ? country : "";
 }
 
+/** @param {Env} env @param {Request | null | undefined} request @param {{ ownerEmail: string, action: string, target?: string, actor?: string }} event */
 async function recordWorkspaceEvent(env, request, { ownerEmail, action, target = "", actor = "" }) {
   if (!env?.WAITLIST_DB || !ownerEmail || !AUDIT_ACTIONS[action]) return;
   try {
@@ -202,16 +211,18 @@ async function recordWorkspaceEvent(env, request, { ownerEmail, action, target =
       )
       .run();
   } catch (error) {
-    console.error("Workspace audit write failed", error?.message);
+    console.error("Workspace audit write failed", /** @type {Error | undefined} */ (error)?.message);
   }
 }
 
+/** @param {Request} request */
 function sessionToken(request) {
   const cookies = request.headers.get("cookie") || "";
   const match = cookies.match(/(?:^|;\s*)(?:__Host-sfk_session|sfk_beta_session)=([^;]+)/);
   return request.headers.get("x-beta-session") || (match ? decodeURIComponent(match[1]) : "");
 }
 
+/** @param {Env} env @param {Request} request */
 async function sessionOwner(env, request) {
   const token = sessionToken(request);
   if (!token) return { owner: "", actor: "" };
@@ -222,10 +233,11 @@ async function sessionOwner(env, request) {
   )
     .bind(await sha256Hex(token))
     .first();
-  const actor = row?.access_mode === "support" ? SUPPORT_ACTOR : row?.owner_email || "";
-  return { owner: row?.workspace || row?.owner_email || "", actor };
+  const actor = row?.access_mode === "support" ? SUPPORT_ACTOR : String(row?.owner_email || "");
+  return { owner: String(row?.workspace || row?.owner_email || ""), actor };
 }
 
+/** @param {Env} env @param {Request} request @param {string} routeKey @param {Record<string, string | undefined>} params @param {Response | null | undefined} response */
 async function auditRouteResponse(env, request, routeKey, params, response) {
   const entry = AUDITED_ROUTES.get(routeKey);
   if (!entry || !response || response.status >= 400) return;
@@ -246,6 +258,7 @@ async function auditRouteResponse(env, request, routeKey, params, response) {
   await recordWorkspaceEvent(env, request, { ownerEmail, action, target, actor });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {{ limit?: number, before?: string }} [options] @returns {Promise<WorkspaceEvent[]>} */
 async function listWorkspaceEvents(env, ownerEmail, { limit = 100, before = "" } = {}) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, actor, action, target, country, created_at FROM workspace_audit_log WHERE owner_email = ? AND
@@ -258,13 +271,15 @@ async function listWorkspaceEvents(env, ownerEmail, { limit = 100, before = "" }
     at: row.created_at,
     actor: row.actor,
     action: row.action,
-    label: AUDIT_ACTIONS[row.action] || row.action,
+    label: AUDIT_ACTIONS[String(row.action)] || row.action,
     target: row.target,
     country: row.country
   }));
 }
 
+/** @param {WorkspaceEvent[]} events */
 function workspaceEventsCsv(events) {
+  /** @type {unknown[][]} */
   const rows = [["Time (UTC)", "Who", "What", "Action code", "Item", "Country"]];
   for (const event of events)
     rows.push([event.at, event.actor, event.label, event.action, event.target, event.country]);

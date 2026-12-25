@@ -2,18 +2,29 @@ import { hasNofollow, hasNoindex } from "./robots-directives.js";
 import { pageBacklinks } from "./backlinks.js";
 import { registrableDomain } from "./link-graph.js";
 
+/** @typedef {ReturnType<typeof pageBacklinks>[number]} PageBacklink */
+/** @typedef {{ status: string, url?: string, noindex?: boolean, links: PageBacklink[] }} PageCheck A linking page as fetched: ok, gone or failed, with the backlinks it holds */
+/** @typedef {{ status: string, reason?: string, movedTo?: string, target?: string, anchor?: string, nofollow?: boolean }} LinkVerdict */
+/** @typedef {LinkVerdict & { checkedAt?: string, stable?: number }} LivePage */
+/** @typedef {{ source: string, target: string, anchor?: string, nofollow?: boolean, firstSeen?: string }} DiscoveredLink */
+/** @typedef {{ pages?: Record<string, LivePage>, discovered?: DiscoveredLink[] }} LiveFileLike */
+
 export const CRAWLER_AGENT_TOKEN = "SEOFixKitBot";
 export const CRAWLER_USER_AGENT = `${CRAWLER_AGENT_TOKEN}/1.0 (+https://seofixkit.com/bot)`;
 export const LIVE_DISCOVERED_CAP = 300;
 
+/** @type {Record<string, string>} */
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", "#x27": "'", "#x2F": "/" };
+/** @param {unknown} value */
 const decode = (value) => String(value || "").replace(/&(#?\w+);/g, (match, name) => ENTITIES[name] ?? match);
 
+/** @param {string} tag @param {string} name */
 function attr(tag, name) {
   const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i").exec(tag);
   return match ? decode(match[1] ?? match[2] ?? match[3]) : null;
 }
 
+/** @param {unknown} html */
 export const htmlText = (html) =>
   decode(
     String(html)
@@ -23,6 +34,7 @@ export const htmlText = (html) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {unknown} html */
 function withoutComments(html) {
   const [first, ...rest] = String(html || "").split("<!--");
   return [
@@ -34,6 +46,7 @@ function withoutComments(html) {
   ].join(" ");
 }
 
+/** @param {unknown} html */
 export function anchorsIn(html) {
   const text = withoutComments(html);
   const anchors = [];
@@ -50,6 +63,7 @@ export function anchorsIn(html) {
   return anchors;
 }
 
+/** @param {unknown} html @param {string} [robotsHeader] */
 export function pageDirectives(html, robotsHeader = "") {
   let base = "";
   let nofollow = hasNofollow(robotsHeader);
@@ -66,6 +80,7 @@ export function pageDirectives(html, robotsHeader = "") {
   return { base, nofollow, noindex };
 }
 
+/** @param {string} pageUrl @param {unknown} html @param {Set<string>} targets @param {string} [robotsHeader] */
 export function htmlBacklinks(pageUrl, html, targets, robotsHeader = "") {
   const { base, nofollow } = pageDirectives(html, robotsHeader);
   const links = anchorsIn(html).map((anchor) => ({
@@ -88,6 +103,7 @@ export function htmlBacklinks(pageUrl, html, targets, robotsHeader = "") {
 const LINK_LIST =
   /resource|links?\b|partner|sponsor|friends|blogroll|directory|recommend|useful|suppliers|members|vendors/i;
 
+/** @param {string} pageUrl @param {unknown} html @param {number} [limit] */
 export function linkListPages(pageUrl, html, limit = 2) {
   let page;
   try {
@@ -112,6 +128,7 @@ export function linkListPages(pageUrl, html, limit = 2) {
   return [...out];
 }
 
+/** @param {string} value */
 const pathOf = (value) => {
   try {
     const url = new URL(value);
@@ -121,6 +138,7 @@ const pathOf = (value) => {
   }
 };
 
+/** @param {PageCheck} result @param {string} domain @param {string} [source] @returns {LinkVerdict} */
 export function verifyPage(result, domain, source = "") {
   if (result.status === "gone") return { status: "page-gone", reason: "page-gone" };
   if (result.status !== "ok") return { status: "unchecked" };
@@ -145,8 +163,11 @@ export const LOST_REASONS = Object.freeze({
   "now-nofollow": "The link is still there, but now nofollow, so it passes no ranking credit."
 });
 
+/** @param {{ domain: string, crawl: unknown, checkedAt: string, known: { source: string }[], previous?: LiveFileLike | null, results: Map<string, PageCheck> }} input */
 export function liveFile({ domain, crawl, checkedAt, known, previous, results }) {
+  /** @type {Record<string, LivePage>} */
   const pages = {};
+  /** @type {Record<string, number>} */
   const counts = { live: 0, removed: 0, "page-gone": 0, unchecked: 0 };
   const sources = new Set(known.map((link) => link.source));
   for (const source of sources) {
@@ -170,7 +191,9 @@ export function liveFile({ domain, crawl, checkedAt, known, previous, results })
       pages[source] = { ...verdict, checkedAt, stable: same ? (before.stable || 0) + 1 : 0 };
     }
   }
+  /** @type {Map<string, DiscoveredLink>} */
   const discovered = new Map();
+  /** @param {DiscoveredLink} link @param {string} firstSeen */
   const keep = (link, firstSeen) => {
     if (sources.has(link.source) || discovered.size >= LIVE_DISCOVERED_CAP) return;
     const key = `${link.source} ${link.target}`;
@@ -201,12 +224,14 @@ export function liveFile({ domain, crawl, checkedAt, known, previous, results })
   };
 }
 
+/** @param {{ checkedAt?: string, stable?: unknown } | null | undefined} page @param {number} now */
 export function dueForCheck(page, now) {
   if (!page?.checkedAt) return true;
   const days = 7 * 2 ** Math.min(Number(page.stable || 0), 3);
   return now - Date.parse(page.checkedAt) >= days * 86_400_000 - 12 * 3_600_000;
 }
 
+/** @param {{ source: string }[]} links @param {number} cap */
 export function pagesToCheck(links, cap) {
   const bySource = new Map();
   for (const link of links) {

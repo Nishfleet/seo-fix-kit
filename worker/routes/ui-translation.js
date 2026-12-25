@@ -119,6 +119,7 @@ async function sortRetired(env, language, overlay, wanted, now) {
   return kept;
 }
 
+/** @param {Env} env @param {{ fetcher?: typeof safeFetch, strings?: string[] | null, now?: number }} [options] */
 export async function translateMissingUiStrings(env, { fetcher = safeFetch, strings = null, now = Date.now() } = {}) {
   if (!translatorConfigured(env) || !env.REPORTS) return { translated: 0 };
   const lastRun = await readJsonObject(env, RUN_KEY);
