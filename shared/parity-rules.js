@@ -1,6 +1,6 @@
 import { hasNoindex } from "./robots-directives.js";
 
-/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AddressedPage} AddressedPage */
 /** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
 /** @typedef {{ url: string, desktop?: StaticPageFacts, mobile?: StaticPageFacts }} ParitySampleResult */
 
@@ -22,7 +22,7 @@ const pathOf = (url) => {
   }
 };
 
-/** @param {AuditPage[]} [pages] */
+/** @param {AddressedPage[]} [pages] */
 export function paritySample(pages = []) {
   const ok = pages.filter((page) => page.isHtml !== false && Number(page.status) >= 200 && Number(page.status) < 300);
   const [home, ...rest] = ok;

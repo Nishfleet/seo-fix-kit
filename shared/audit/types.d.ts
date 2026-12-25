@@ -402,6 +402,7 @@ export interface TextFetchResult extends FetchedText {
   responseTimeMs: number | null;
   contentLength: number;
   stoppedAt?: string;
+  unanswered?: boolean;
   htmlBytes?: number;
   head?: Uint8Array;
 }
@@ -460,6 +461,9 @@ export interface AuditPage {
   personalData?: ReturnType<typeof findPersonalData>;
   merchantGaps?: string[];
 }
+
+/** @description A page record that has its address, as every crawled page does. */
+export type AddressedPage = AuditPage & { url: string };
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
 export interface PlatformLimit {
