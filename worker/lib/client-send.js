@@ -3,7 +3,7 @@ import { deliveryReport, recordEmailFailure, releaseExpiredEmailClaims, settleEm
 import { publishedClientSummary } from "./client-summary.js";
 import { reportJsonForRow } from "./report-data.js";
 import { parseJson } from "./text.js";
-import { primaryVerifiedReportDomain, reportBrandingForOwner } from "../routes/shares.js";
+import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./report-branding.js";
 
 export const HOLD_HOURS = 72;
 export const SUMMARY_FALLBACKS = ["send", "skip"];

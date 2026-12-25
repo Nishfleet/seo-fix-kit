@@ -7,7 +7,7 @@ import { hasAgencyWorkspace } from "../../lib/paid-features.js";
 import { saveAuditReportWithContext } from "../../lib/report-data.js";
 import { cleanText, parseJson } from "../../lib/text.js";
 import { body, parseJsonBody, z } from "../../lib/validation.js";
-import { auditUrl } from "../audits.js";
+import { auditUrl } from "../audits/engine.js";
 import { auditWhenBrowserFrees, friendlyCheckError } from "../public-check.js";
 import { nowIso, agencyAccess } from "./common.js";
 

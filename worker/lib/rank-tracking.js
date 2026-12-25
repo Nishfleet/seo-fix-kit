@@ -25,12 +25,33 @@ import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from 
 import { rankTagIndex, rankTagsFor } from "./rank-tag-index.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
-import { LIVE_COST_USD, WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { LIVE_COST_USD, WEEKLY_DEPTH } from "../../shared/rank-plan.js";
 import { litescrapeAsSerper, overviewDeferred } from "../../shared/litescrape.js";
 import { dailyRankSettings, queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
-import { rankDailyAddonActive } from "./addons.js";
+import {
+  dataForSeoOn,
+  litescrapeOn,
+  serpProviders,
+  dataForSeoRouted,
+  serpProvider,
+  rankPlanFor,
+  rankDevicesFor,
+  rankPlaceFor,
+  serpReady
+} from "./rank-settings.js";
 
-import { BudgetSpentError, routeCall, routeProviders } from "./provider-router.js";
+export {
+  dataForSeoOn,
+  litescrapeOn,
+  serpProviders,
+  dataForSeoRouted,
+  serpProvider,
+  rankPlanFor,
+  rankDevicesFor,
+  rankPlaceFor
+};
+
+import { BudgetSpentError, routeCall } from "./provider-router.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
@@ -51,43 +72,11 @@ export function aiModeOn(env, market, hl) {
   return dataForSeoOn(env) && env?.AI_MODE_TRACKING !== "false" && AI_MODE_MARKETS.has(market) && hl === "en";
 }
 
-export function dataForSeoOn(env) {
-  return Boolean(String(env?.DATAFORSEO_LOGIN || "").trim() && String(env?.DATAFORSEO_PASSWORD || "").trim());
-}
-
-export function litescrapeOn(env) {
-  return Boolean(String(env?.LITESCRAPE_API_KEY || "").trim()) && String(env?.LITESCRAPE_LIVE || "").trim() === "true";
-}
-
-const serpReady = (env) => (provider) => {
-  if (provider === "dataforseo") return dataForSeoOn(env);
-  if (provider === "litescrape") return litescrapeOn(env);
-  return provider === "serper" && Boolean(String(env?.SERPER_API_KEY || "").trim());
-};
-
 export const SERP_PROVIDER_LABELS = Object.freeze({
   dataforseo: "Google results via DataForSEO",
   serper: "Google results via serper.dev",
   litescrape: "Google results via Litescrape"
 });
-
-export function serpProviders(env) {
-  return routeProviders(env, "serp", serpReady(env));
-}
-
-export function dataForSeoRouted(env) {
-  return serpProviders(env).includes("dataforseo");
-}
-
-export function serpProvider(env) {
-  return serpProviders(env)[0] || "";
-}
-
-export async function rankPlanFor(env, ownerEmail, plan, now = Date.now()) {
-  const dailyAddon = plan ? await rankDailyAddonActive(env, ownerEmail, now) : false;
-  const provider = dataForSeoRouted(env) ? "dataforseo" : serpProvider(env);
-  return rankPlan(plan, { provider, dailyAddon });
-}
 
 export function rankTrackingOn(env) {
   return Boolean(serpProvider(env));
@@ -558,21 +547,6 @@ export async function rankTrackingForAudit(
   }
 }
 
-export async function rankDevicesFor(env, ownerEmail, domain) {
-  if (!env?.WAITLIST_DB || !ownerEmail || !domain) return "desktop";
-  try {
-    const row = await env.WAITLIST_DB.prepare(
-      `SELECT devices FROM rank_device_sites WHERE owner_email = ? AND site_domain = ?`
-    )
-      .bind(ownerEmail, domain)
-      .first();
-    return row?.devices || "desktop";
-  } catch (error) {
-    console.error("Rank device setting could not be read", error);
-    return "desktop";
-  }
-}
-
 export async function rankEnginesFor(env, ownerEmail, domain) {
   if (!env?.WAITLIST_DB || !ownerEmail || !domain) return [];
   const row = await env.WAITLIST_DB.prepare(
@@ -594,21 +568,6 @@ export async function saveRankEngines(env, ownerEmail, domain, engines, now = Da
   )
     .bind(ownerEmail, domain, cleanEngines(engines).join(","), new Date(now).toISOString())
     .run();
-}
-
-export async function rankPlaceFor(env, ownerEmail, domain) {
-  if (!env?.WAITLIST_DB || !ownerEmail || !domain) return null;
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT place_code, place_name FROM rank_device_sites WHERE owner_email = ? AND site_domain = ?`
-  )
-    .bind(ownerEmail, domain)
-    .first()
-    .catch((error) => {
-      console.error("Rank place setting could not be read", error);
-      return null;
-    });
-  const code = Number(row?.place_code) || 0;
-  return code && row?.place_name ? { code, name: String(row.place_name) } : null;
 }
 
 export async function saveRankPlace(env, ownerEmail, domain, place, now = Date.now()) {

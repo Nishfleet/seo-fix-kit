@@ -127,6 +127,8 @@ interface EnvSecrets {
   // Keyword search volumes (worker/lib/keyword-volumes.js, docs/keyword-volumes.md).
   MSADS_DEVELOPER_TOKEN?: string;
   SERPER_API_KEY?: string;
+  LITESCRAPE_API_KEY?: string;
+  LITESCRAPE_LIVE?: string;
   CRUX_API_KEY?: string;
   CLOUDFLARE_RADAR_TOKEN?: string;
   TRAFFIC_TRANCO?: string;

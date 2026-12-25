@@ -6,23 +6,14 @@ import { parseJson } from "../lib/text.js";
 import { UI_AUDIENCE, translateBatch, translatorConfigured } from "./report-translation.js";
 import { aiBudgetLeftUsd, isAiBudgetError } from "../lib/spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { overlayKey, readOverlay, readStatic } from "../lib/ui-overlays.js";
+
+export { readOverlay, readStatic };
 
 const BATCH_SIZE = 60;
 const PER_RUN = 360;
-const overlayKey = (language) => `ui-translations/${language}.json`;
 const AVAILABLE_KEY = "ui-translations/available.json";
 const READY_SHARE = 0.9;
-
-export async function readOverlay(env, language) {
-  const object = await env.REPORTS?.get(overlayKey(language));
-  return object ? parseJson(await object.text(), {}) : {};
-}
-
-export async function readStatic(env, language) {
-  if (!env.ASSETS) return {};
-  const response = await env.ASSETS.fetch(new Request(`https://seofixkit.com/i18n/${language}.json`)).catch(() => null);
-  return response?.ok ? await response.json().catch(() => ({})) : {};
-}
 
 export async function getUiTranslation(request, env) {
   const language = new URL(request.url).pathname.split("/").pop() || "";
