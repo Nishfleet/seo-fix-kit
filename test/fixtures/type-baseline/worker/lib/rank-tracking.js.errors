@@ -1,0 +1,166 @@
+TS2322: Type '(provider: any) => boolean' is not assignable to type '() => boolean'.
+TS2322: Type '{ code: number; name: string; }' is not assignable to type 'null | undefined'.
+TS2339: Property 'budgetSpent' does not exist on type '{ queued: number; budgetSpent?: undefined; } | { queued: number; budgetSpent: boolean; } | { queued: numb
+TS2339: Property 'budgetSpent' does not exist on type '{ queued: number; budgetSpent?: undefined; } | { queued: number; budgetSpent: boolean; } | { queued: numb
+TS2339: Property 'budgetSpent' does not exist on type '{ queued: number; }'.
+TS2339: Property 'keyword' does not exist on type 'string'.
+TS2339: Property 'keyword' does not exist on type 'string'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'mobile' does not exist on type 'string'.
+TS2339: Property 'mobile' does not exist on type 'string'.
+TS2339: Property 'mobile' does not exist on type 'string'.
+TS2339: Property 'mobile' does not exist on type 'string'.
+TS2339: Property 'refund' does not exist on type 'never'.
+TS2339: Property 'take' does not exist on type 'never'.
+TS2345: Argument of type '(keyword: string) => Promise<{ keyword: string; position: any; url: any; competitors: any; difficulty: number | null; top: any; aiOver
+TS2345: Argument of type '{ host: string; at: string; }' is not assignable to parameter of type 'null | undefined'.
+TS2698: Spread types may only be created from object types.
+TS7005: Variable 'mobileSnapshots' implicitly has an 'any[]' type.
+TS7005: Variable 'snapshots' implicitly has an 'any[]' type.
+TS7005: Variable 'snapshots' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'competitors' implicitly has an 'any' type.
+TS7006: Parameter 'devices' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'engine' implicitly has an 'any' type.
+TS7006: Parameter 'engines' implicitly has an 'any' type.
+TS7006: Parameter 'engines' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'gl' implicitly has an 'any' type.
+TS7006: Parameter 'gl' implicitly has an 'any' type.
+TS7006: Parameter 'hl' implicitly has an 'any' type.
+TS7006: Parameter 'hl' implicitly has an 'any' type.
+TS7006: Parameter 'hl' implicitly has an 'any' type.
+TS7006: Parameter 'hl' implicitly has an 'any' type.
+TS7006: Parameter 'hl' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'market' implicitly has an 'any' type.
+TS7006: Parameter 'memo' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'overview' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'place' implicitly has an 'any' type.
+TS7006: Parameter 'place' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'ref' implicitly has an 'any' type.
+TS7006: Parameter 'ref' implicitly has an 'any' type.
+TS7006: Parameter 'rival' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'snapshots' implicitly has an 'any' type.
+TS7006: Parameter 'storedMarket' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'tracked' implicitly has an 'any' type.
+TS7006: Parameter 'tracked' implicitly has an 'any' type.
+TS7006: Parameter 'tracked' implicitly has an 'any' type.
+TS7031: Binding element 'competitorUrls' implicitly has an 'any' type.
+TS7031: Binding element 'keywordRows' implicitly has an 'any' type.
+TS7031: Binding element 'searchConsoleRows' implicitly has an 'any' type.
+TS7034: Variable 'mobileSnapshots' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'snapshots' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ dataforseo: "Google results via DataForSEO
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ dataforseo: 0.003; serper: 0.001; litescra
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google"; bing: "Bing"; yahoo: "Ya
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ google: "Google"; bing: "Bing"; yahoo: 

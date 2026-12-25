@@ -1,0 +1,13 @@
+TS2345: Argument of type '{ reportId: string; host?: undefined; } | { reportId?: undefined; host: string; }' is not assignable to parameter of type 'null | unde
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'loaded' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'tracking' implicitly has an 'any' type.

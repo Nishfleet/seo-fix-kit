@@ -1,0 +1,20 @@
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'targetHost' implicitly has an 'any' type.
+TS7031: Binding element 'byEmail' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'pageUrl' implicitly has an 'any' type.
+TS7031: Binding element 'pattern' implicitly has an 'any' type.
+TS7031: Binding element 'rule' implicitly has an 'any' type.
+TS7031: Binding element 'targetHost' implicitly has an 'any' type.
+TS7031: Binding element 'targetHost' implicitly has an 'any' type.

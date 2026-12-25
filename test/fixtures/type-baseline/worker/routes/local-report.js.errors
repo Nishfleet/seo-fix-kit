@@ -1,0 +1,23 @@
+TS18047: 'report' is possibly 'null'.
+TS18049: 'loaded.report' is possibly 'null' or 'undefined'.
+TS18049: 'loaded.report' is possibly 'null' or 'undefined'.
+TS18049: 'loaded.report' is possibly 'null' or 'undefined'.
+TS18049: 'report' is possibly 'null' or 'undefined'.
+TS2339: Property 'localDepth' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'localDepth' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'localRankGrid' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'grid' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'lockedMessage' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.

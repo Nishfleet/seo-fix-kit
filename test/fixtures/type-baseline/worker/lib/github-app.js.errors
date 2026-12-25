@@ -1,0 +1,55 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS2741: Property 'body' is missing in type '{ method: string; token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | u
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: any; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; token:
+TS2741: Property 'body' is missing in type '{ token: string; }' but required in type '{ body: any; method?: string | undefined; scheme?: string | undefined; tok
+TS7006: Parameter 'branch' implicitly has an 'any' type.
+TS7006: Parameter 'branch' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'content' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'file' implicitly has an 'any' type.
+TS7006: Parameter 'installationId' implicitly has an 'any' type.
+TS7006: Parameter 'length' implicitly has an 'any' type.
+TS7006: Parameter 'maxBytes' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'paths' implicitly has an 'any' type.
+TS7006: Parameter 'pem' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'repo' implicitly has an 'any' type.
+TS7006: Parameter 'repo' implicitly has an 'any' type.
+TS7006: Parameter 'repo' implicitly has an 'any' type.
+TS7006: Parameter 'repoId' implicitly has an 'any' type.
+TS7006: Parameter 'repoId' implicitly has an 'any' type.
+TS7006: Parameter 'state' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'userToken' implicitly has an 'any' type.
+TS7006: Parameter 'userToken' implicitly has an 'any' type.
+TS7006: Parameter 'userToken' implicitly has an 'any' type.
+TS7031: Binding element 'body' implicitly has an 'any' type.
+TS7031: Binding element 'token' implicitly has an 'any' type.

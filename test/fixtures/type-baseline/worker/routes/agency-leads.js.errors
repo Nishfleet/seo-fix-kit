@@ -1,0 +1,12 @@
+TS2339: Property 'data' does not exist on type '{ data: { category: string; city: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { category: string; city: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { category: string; city: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { category: string; city: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS7006: Parameter '_ctx' implicitly has an 'any' type.
+TS7006: Parameter '_origin' implicitly has an 'any' type.
+TS7006: Parameter '_params' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'init' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.

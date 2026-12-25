@@ -1,0 +1,20 @@
+TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null | undefined' is not assignable to param
+TS7006: Parameter 'action' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'loaded' implicitly has an 'any' type.
+TS7006: Parameter 'prefix' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'stackId' implicitly has an 'any' type.

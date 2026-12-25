@@ -1,0 +1,21 @@
+TS2339: Property 'searchOpportunities' does not exist on type '{}'.
+TS2345: Argument of type 'number | null' is not assignable to parameter of type 'number'.
+TS7006: Parameter 'baseline' implicitly has an 'any' type.
+TS7006: Parameter 'crawled' implicitly has an 'any[]' type.
+TS7006: Parameter 'curve' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'golden' implicitly has an 'any' type.
+TS7006: Parameter 'inspection' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'position' implicitly has an 'any' type.
+TS7006: Parameter 'position' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'rank' implicitly has an 'any' type.
+TS7006: Parameter 'reason' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'daily' implicitly has an 'any[]' type.
+TS7031: Binding element 'inspections' implicitly has an 'any[]' type.

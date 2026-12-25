@@ -1,0 +1,2 @@
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.

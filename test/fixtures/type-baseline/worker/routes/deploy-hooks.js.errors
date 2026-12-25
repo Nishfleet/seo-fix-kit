@@ -1,0 +1,31 @@
+TS2339: Property 'now' does not exist on type '{}'.
+TS2339: Property 'startAudit' does not exist on type '{}'.
+TS7006: Parameter 'accessMode' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fields' implicitly has an 'any' type.
+TS7006: Parameter 'hook' implicitly has an 'any' type.
+TS7006: Parameter 'hook' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'scheduleId' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ vercel: string; netlify: string; }'.

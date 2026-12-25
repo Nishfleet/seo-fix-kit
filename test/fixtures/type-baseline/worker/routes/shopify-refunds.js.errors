@@ -1,0 +1,32 @@
+TS2339: Property 'addon' does not exist on type '{ ok: boolean; chargeId: any; }'.
+TS2339: Property 'data' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { err
+TS2339: Property 'data' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { err
+TS2339: Property 'data' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { err
+TS2339: Property 'error' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { er
+TS2339: Property 'error' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { er
+TS2339: Property 'fixRequest' does not exist on type '{ ok: boolean; chargeId: any; }'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS7006: Parameter 'amount' implicitly has an 'any' type.
+TS7006: Parameter 'chargeId' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plans' implicitly has an 'any' type.
+TS7006: Parameter 'plans' implicitly has an 'any' type.
+TS7006: Parameter 'reason' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'amount' implicitly has an 'any' type.
+TS7031: Binding element 'chargeId' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'reason' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ proof_monitoring: string; agency_workspace: string;

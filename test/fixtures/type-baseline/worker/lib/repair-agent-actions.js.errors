@@ -1,0 +1,68 @@
+TS2339: Property 'acceptance' does not exist on type '{}'.
+TS2339: Property 'actionMode' does not exist on type '{ ok: boolean; actionMode: string; actionType: string; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'actionType' does not exist on type '{ ok: boolean; actionMode: string; actionType: string; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'approvalState' does not exist on type '{ ok: boolean; approvalState: string; executionState: string; rerunState: string; rerunReportId: string
+TS2339: Property 'client' does not exist on type '{}'.
+TS2339: Property 'error' does not exist on type '{ ok: boolean; actionMode: string; actionType: string; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'error' does not exist on type '{ ok: boolean; approvalState: string; executionState: string; rerunState: string; rerunReportId: string; } | { 
+TS2339: Property 'error' does not exist on type '{ ok: boolean; update: { existing: any; status: string; actionMode: string; rerunStatus: any; rerunReportId: an
+TS2339: Property 'executionState' does not exist on type '{ ok: boolean; approvalState: string; executionState: string; rerunState: string; rerunReportId: strin
+TS2339: Property 'freshAfterMs' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'issue' does not exist on type '{}'.
+TS2339: Property 'issueId' does not exist on type '{}'.
+TS2339: Property 'issue_id' does not exist on type '{}'.
+TS2339: Property 'proposedChange' does not exist on type '{}'.
+TS2339: Property 'proposed_change' does not exist on type '{}'.
+TS2339: Property 'reportId' does not exist on type '{}'.
+TS2339: Property 'report_id' does not exist on type '{}'.
+TS2339: Property 'report_id' does not exist on type '{}'.
+TS2339: Property 'rerunReportId' does not exist on type '{ ok: boolean; approvalState: string; executionState: string; rerunState: string; rerunReportId: string
+TS2339: Property 'rerunState' does not exist on type '{ ok: boolean; approvalState: string; executionState: string; rerunState: string; rerunReportId: string; }
+TS2339: Property 'rerunState' does not exist on type '{}'.
+TS2339: Property 'rerunState' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{ ok: boolean; actionMode: string; actionType: string; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'status' does not exist on type '{ ok: boolean; approvalState: string; executionState: string; rerunState: string; rerunReportId: string; } | {
+TS2339: Property 'status' does not exist on type '{ ok: boolean; update: { existing: any; status: string; actionMode: string; rerunStatus: any; rerunReportId: a
+TS2339: Property 'update' does not exist on type '{ ok: boolean; update: { existing: any; status: string; actionMode: string; rerunStatus: any; rerunReportId: a
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'actionId' implicitly has an 'any' type.
+TS7006: Parameter 'db' implicitly has an 'any' type.
+TS7006: Parameter 'doc' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'prefix' implicitly has an 'any' type.
+TS7006: Parameter 'queueItemId' implicitly has an 'any' type.
+TS7006: Parameter 'rawUrl' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'results' implicitly has an 'any[]' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'state' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7031: Binding element 'ctx' implicitly has an 'any' type.
+TS7031: Binding element 'env' implicitly has an 'any' type.
+TS7031: Binding element 'label' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'report' implicitly has an 'any' type.

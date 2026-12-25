@@ -1,0 +1,13 @@
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'hostname' implicitly has an 'any' type.
+TS7006: Parameter 'limit' implicitly has an 'any' type.
+TS7006: Parameter 'pkg' implicitly has an 'any' type.
+TS7006: Parameter 'pkg' implicitly has an 'any' type.
+TS7006: Parameter 'resolver' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

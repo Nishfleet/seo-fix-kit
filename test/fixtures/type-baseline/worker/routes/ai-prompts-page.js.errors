@@ -1,0 +1,3 @@
+TS7006: Parameter 'example' implicitly has an 'any' type.
+TS7006: Parameter 'newLook' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.

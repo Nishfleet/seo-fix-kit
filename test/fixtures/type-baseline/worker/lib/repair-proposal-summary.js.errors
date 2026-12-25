@@ -1,0 +1,4 @@
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequestId' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequestIds' implicitly has an 'any[]' type.

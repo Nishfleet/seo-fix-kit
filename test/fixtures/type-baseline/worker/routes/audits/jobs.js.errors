@@ -1,0 +1,39 @@
+TS2339: Property 'backlinkRows' does not exist on type '{}'.
+TS2339: Property 'competitorUrls' does not exist on type '{}'.
+TS2339: Property 'crawlAuth' does not exist on type '{}'.
+TS2339: Property 'crawlAuth' does not exist on type '{}'.
+TS2339: Property 'crawlAuthSealed' does not exist on type '{}'.
+TS2339: Property 'crawlAuthSealed' does not exist on type '{}'.
+TS2339: Property 'crawlSettings' does not exist on type '{}'.
+TS2339: Property 'crawlSettings' does not exist on type '{}'.
+TS2339: Property 'extractionRules' does not exist on type '{}'.
+TS2339: Property 'keywordRows' does not exist on type '{}'.
+TS2339: Property 'localSeo' does not exist on type '{}'.
+TS2339: Property 'renderedCrawlTarget' does not exist on type '{}'.
+TS2339: Property 'rows' does not exist on type '{ ok: false; error: string; assetLinks?: undefined; } | { ok: true; rows: BacklinkRow[]; assetLinks: number; }'.
+TS2339: Property 'scheduleId' does not exist on type '{}'.
+TS2339: Property 'template' does not exist on type '{}'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'backlinkRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'competitorUrls' implicitly has an 'any[]' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'extractionRules' implicitly has an 'any[]' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'keywordRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'maxPages' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.

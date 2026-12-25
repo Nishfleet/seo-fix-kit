@@ -1,0 +1,10 @@
+TS2769: No overload matches this call.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'brandHost' implicitly has an 'any' type.
+TS7006: Parameter 'brandHost' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any[]' type.
+TS7006: Parameter 'skip' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

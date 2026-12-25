@@ -1,0 +1,16 @@
+TS2339: Property 'brand' does not exist on type '{}'.
+TS2339: Property 'competitors' does not exist on type '{}'.
+TS7006: Parameter 'answered' implicitly has an 'any[]' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'entity' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'position' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sample' implicitly has an 'any' type.
+TS7006: Parameter 'sample' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.

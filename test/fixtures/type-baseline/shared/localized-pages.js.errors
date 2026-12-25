@@ -1,0 +1,62 @@
+TS7005: Variable 'skip' implicitly has an 'any[]' type.
+TS7005: Variable 'skip' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'all' implicitly has an 'any' type.
+TS7006: Parameter 'all' implicitly has an 'any' type.
+TS7006: Parameter 'all' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'href' implicitly has an 'any' type.
+TS7006: Parameter 'href' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'langs' implicitly has an 'any' type.
+TS7006: Parameter 'langs' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'pathname' implicitly has an 'any' type.
+TS7006: Parameter 'rest' implicitly has an 'any' type.
+TS7006: Parameter 'strings' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'translate' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'dictionary' implicitly has an 'any' type.
+TS7031: Binding element 'lang' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7031: Binding element 'onTag' implicitly has an 'any' type.
+TS7031: Binding element 'onText' implicitly has an 'any' type.
+TS7031: Binding element 'origin' implicitly has an 'any' type.
+TS7031: Binding element 'path' implicitly has an 'any' type.
+TS7031: Binding element 'ready' implicitly has an 'any' type.
+TS7031: Binding element 'skipping' implicitly has an 'any' type.
+TS7031: Binding element 'skipping' implicitly has an 'any' type.
+TS7034: Variable 'skip' implicitly has type 'any[]' in some locations where its type cannot be determined.

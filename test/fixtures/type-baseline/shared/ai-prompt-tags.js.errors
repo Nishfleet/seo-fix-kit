@@ -1,0 +1,36 @@
+TS2339: Property 'aliases' does not exist on type '{}'.
+TS2339: Property 'brand' does not exist on type '{}'.
+TS2339: Property 'branded' does not exist on type '{}'.
+TS2339: Property 'branded' does not exist on type '{}'.
+TS2339: Property 'competitors' does not exist on type '{}'.
+TS2339: Property 'host' does not exist on type '{}'.
+TS2339: Property 'intent' does not exist on type '{}'.
+TS2339: Property 'intent' does not exist on type '{}'.
+TS2339: Property 'name' does not exist on type '{}'.
+TS2339: Property 'promptTags' does not exist on type '{}'.
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'choices' implicitly has an 'any' type.
+TS7006: Parameter 'entity' implicitly has an 'any' type.
+TS7006: Parameter 'next' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'prompt' implicitly has an 'any' type.
+TS7006: Parameter 'prompt' implicitly has an 'any' type.
+TS7006: Parameter 'prompts' implicitly has an 'any[]' type.
+TS7006: Parameter 'prompts' implicitly has an 'any[]' type.
+TS7006: Parameter 'prompts' implicitly has an 'any[]' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any[]' type.
+TS7006: Parameter 'saved' implicitly has an 'any[]' type.
+TS7006: Parameter 'segments' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'texts' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

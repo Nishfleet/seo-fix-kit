@@ -1,0 +1,5 @@
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2538: Type 'RegExp' cannot be used as an index type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.

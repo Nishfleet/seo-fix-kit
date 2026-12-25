@@ -1,0 +1,24 @@
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'nodes' implicitly has an 'any[]' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7023: 'imageOf' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its retu
+TS7023: 'text' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return 
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ el: string; uk: string; eu: string; }'.

@@ -1,0 +1,38 @@
+TS18046: 'error' is of type 'unknown'.
+TS18047: 'match' is possibly 'null'.
+TS2339: Property 'audience' does not exist on type '{ wait?: ((ms: any) => Promise<any>) | undefined; }'.
+TS2339: Property 'paid' does not exist on type 'Error'.
+TS2339: Property 'retryAfter' does not exist on type 'Error'.
+TS2339: Property 'status' does not exist on type 'Error'.
+TS2345: Argument of type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null' is not assignable to parameter of type
+TS7006: Parameter 'block' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'language' implicitly has an 'any' type.
+TS7006: Parameter 'language' implicitly has an 'any' type.
+TS7006: Parameter 'language' implicitly has an 'any' type.
+TS7006: Parameter 'language' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'strings' implicitly has an 'any' type.
+TS7006: Parameter 'strings' implicitly has an 'any' type.
+TS7006: Parameter 'strings' implicitly has an 'any' type.
+TS7031: Binding element 'enabled' implicitly has an 'any' type.
+TS7031: Binding element 'language' implicitly has an 'any' type.
+TS7031: Binding element 'paid' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: string; de: string; fr: string; pt: string; 

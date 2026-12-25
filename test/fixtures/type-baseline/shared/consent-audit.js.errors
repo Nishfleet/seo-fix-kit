@@ -1,0 +1,163 @@
+TS18047: 'button' is possibly 'null'.
+TS2304: Cannot find name 'getComputedStyle'.
+TS2304: Cannot find name 'getComputedStyle'.
+TS2304: Cannot find name 'getComputedStyle'.
+TS2304: Cannot find name 'getComputedStyle'.
+TS2339: Property 'cmpId' does not exist on type '{}'.
+TS2339: Property 'gdprApplies' does not exist on type '{}'.
+TS2339: Property 'gpcFile' does not exist on type '{}'.
+TS2339: Property 'navigator' does not exist on type 'typeof globalThis'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'prepare' does not exist on type '{}'.
+TS2339: Property 'prepare' does not exist on type '{}'.
+TS2339: Property 'settleMs' does not exist on type '{}'.
+TS2339: Property 'settleMs' does not exist on type '{}'.
+TS2339: Property 'tcfPolicyVersion' does not exist on type '{}'.
+TS2339: Property 'tcfTimeoutMs' does not exist on type '{}'.
+TS2339: Property 'tcfTimeoutMs' does not exist on type '{}'.
+TS2339: Property 'test' does not exist on type 'never'.
+TS2339: Property 'timeoutMs' does not exist on type '{}'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'RegExp' is not assignable to parameter of type 'null | undefined'.
+TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+TS7005: Variable 'found' implicitly has an 'any[]' type.
+TS7005: Variable 'requests' implicitly has an 'any[]' type.
+TS7005: Variable 'requests' implicitly has an 'any[]' type.
+TS7005: Variable 'storage' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'banner' implicitly has an 'any' type.
+TS7006: Parameter 'browser' implicitly has an 'any' type.
+TS7006: Parameter 'browser' implicitly has an 'any' type.
+TS7006: Parameter 'browser' implicitly has an 'any' type.
+TS7006: Parameter 'button' implicitly has an 'any' type.
+TS7006: Parameter 'button' implicitly has an 'any' type.
+TS7006: Parameter 'category' implicitly has an 'any' type.
+TS7006: Parameter 'cookie' implicitly has an 'any' type.
+TS7006: Parameter 'data' implicitly has an 'any' type.
+TS7006: Parameter 'detail' implicitly has an 'any' type.
+TS7006: Parameter 'element' implicitly has an 'any' type.
+TS7006: Parameter 'element' implicitly has an 'any' type.
+TS7006: Parameter 'element' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'evidence' implicitly has an 'any' type.
+TS7006: Parameter 'fetched' implicitly has an 'any' type.
+TS7006: Parameter 'file' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'found' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'hosts' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'param' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'phaseName' implicitly has an 'any' type.
+TS7006: Parameter 'phrase' implicitly has an 'any' type.
+TS7006: Parameter 'phrase' implicitly has an 'any' type.
+TS7006: Parameter 'phrase' implicitly has an 'any' type.
+TS7006: Parameter 'phrase' implicitly has an 'any' type.
+TS7006: Parameter 'phrase' implicitly has an 'any' type.
+TS7006: Parameter 'ping' implicitly has an 'any' type.
+TS7006: Parameter 'probe' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'requests' implicitly has an 'any' type.
+TS7006: Parameter 'root' implicitly has an 'any' type.
+TS7006: Parameter 'root' implicitly has an 'any' type.
+TS7006: Parameter 'selector' implicitly has an 'any' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7006: Parameter 'tcfTimeoutMs' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'wait' implicitly has an 'any' type.
+TS7006: Parameter 'why' implicitly has an 'any' type.
+TS7017: Element implicitly has an 'any' type because type 'typeof globalThis' has no index signature.
+TS7017: Element implicitly has an 'any' type because type 'typeof globalThis' has no index signature.
+TS7017: Element implicitly has an 'any' type because type 'typeof globalThis' has no index signature.
+TS7017: Element implicitly has an 'any' type because type 'typeof globalThis' has no index signature.
+TS7017: Element implicitly has an 'any' type because type 'typeof globalThis' has no index signature.
+TS7031: Binding element 'accept' implicitly has an 'any' type.
+TS7031: Binding element 'adPath' implicitly has an 'any' type.
+TS7031: Binding element 'b' implicitly has an 'any' type.
+TS7031: Binding element 'first' implicitly has an 'any' type.
+TS7031: Binding element 'g' implicitly has an 'any' type.
+TS7031: Binding element 'gpcPattern' implicitly has an 'any' type.
+TS7031: Binding element 'gpcRun' implicitly has an 'any' type.
+TS7031: Binding element 'optOutPattern' implicitly has an 'any' type.
+TS7031: Binding element 'prepare' implicitly has an 'any' type.
+TS7031: Binding element 'r' implicitly has an 'any' type.
+TS7031: Binding element 'reject' implicitly has an 'any' type.
+TS7031: Binding element 'settings' implicitly has an 'any' type.
+TS7031: Binding element 'settleMs' implicitly has an 'any' type.
+TS7031: Binding element 'shortExact' implicitly has an 'any' type.
+TS7031: Binding element 'tcfTimeoutMs' implicitly has an 'any' type.
+TS7031: Binding element 'tcfTimeoutMs' implicitly has an 'any' type.
+TS7031: Binding element 'url' implicitly has an 'any' type.
+TS7034: Variable 'found' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'requests' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'storage' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ ads: string; analytics: string; replay: string; cha

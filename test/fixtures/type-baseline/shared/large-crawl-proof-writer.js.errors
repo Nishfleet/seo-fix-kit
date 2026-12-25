@@ -1,0 +1,6 @@
+TS2339: Property 'SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN' does not exist on type '{}'.
+TS2339: Property 'headers' does not exist on type '{ env?: {} | undefined; trustedRenderer?: boolean | undefined; }'.
+TS7006: Parameter 'headers' implicitly has an 'any' type.
+TS7006: Parameter 'left' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'right' implicitly has an 'any' type.

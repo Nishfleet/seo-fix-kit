@@ -1,0 +1,61 @@
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS18047: 'metrics' is possibly 'null'.
+TS7005: Variable 'changes' implicitly has an 'any[]' type.
+TS7005: Variable 'outcomes' implicitly has an 'any[]' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'alert' implicitly has an 'any' type.
+TS7006: Parameter 'alert' implicitly has an 'any' type.
+TS7006: Parameter 'alert' implicitly has an 'any' type.
+TS7006: Parameter 'appOrigin' implicitly has an 'any' type.
+TS7006: Parameter 'appOrigin' implicitly has an 'any' type.
+TS7006: Parameter 'dimensions' implicitly has an 'any' type.
+TS7006: Parameter 'endDate' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'lines' implicitly has an 'any' type.
+TS7006: Parameter 'metrics' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sinceDay' implicitly has an 'any' type.
+TS7006: Parameter 'sinceDay' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'startDate' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'today' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'unsubscribeUrl' implicitly has an 'any' type.
+TS7034: Variable 'changes' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'outcomes' implicitly has type 'any[]' in some locations where its type cannot be determined.

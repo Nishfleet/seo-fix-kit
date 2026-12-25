@@ -1,0 +1,103 @@
+TS18047: 'platform' is possibly 'null'.
+TS18047: 'platform' is possibly 'null'.
+TS18047: 'platform' is possibly 'null'.
+TS18047: 'platform' is possibly 'null'.
+TS18047: 'plugin' is possibly 'null'.
+TS2339: Property 'attachments' does not exist on type '{ status: string; } | { attachments: never[]; feeds: never[]; replytocom: never[]; status: string; }'.
+TS2339: Property 'bodyText' does not exist on type '{}'.
+TS2339: Property 'bodyText' does not exist on type '{}'.
+TS2339: Property 'feeds' does not exist on type '{ status: string; } | { attachments: never[]; feeds: never[]; replytocom: never[]; status: string; }'.
+TS2339: Property 'finalUrl' does not exist on type '{}'.
+TS2339: Property 'imageChecks' does not exist on type '{}'.
+TS2339: Property 'label' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pageUrl' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'renderBlockingStatus' does not exist on type '{}'.
+TS2339: Property 'renderBlockingStatus' does not exist on type '{}'.
+TS2339: Property 'rendered' does not exist on type '{}'.
+TS2339: Property 'repairOpportunities' does not exist on type '{}'.
+TS2339: Property 'repairOpportunities' does not exist on type '{}'.
+TS2339: Property 'replytocom' does not exist on type '{ status: string; } | { attachments: never[]; feeds: never[]; replytocom: never[]; status: string; }'.
+TS2339: Property 'resourceWaterfall' does not exist on type '{}'.
+TS2339: Property 'static' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'summary' does not exist on type '{}'.
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'type' does not exist on type '{}'.
+TS2339: Property 'type' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'wordCount' does not exist on type '{}'.
+TS7005: Variable 'items' implicitly has an 'any[]' type.
+TS7006: Parameter 'app' implicitly has an 'any' type.
+TS7006: Parameter 'app' implicitly has an 'any' type.
+TS7006: Parameter 'app' implicitly has an 'any' type.
+TS7006: Parameter 'app' implicitly has an 'any' type.
+TS7006: Parameter 'appResources' implicitly has an 'any' type.
+TS7006: Parameter 'categoryPages' implicitly has an 'any[]' type.
+TS7006: Parameter 'categoryPages' implicitly has an 'any[]' type.
+TS7006: Parameter 'denominator' implicitly has an 'any' type.
+TS7006: Parameter 'evidenceRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'evidenceRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'evidenceRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'evidenceRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'evidenceRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'evidenceRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'generators' implicitly has an 'any[]' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any[]' type.
+TS7006: Parameter 'keyFn' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'numerator' implicitly has an 'any' type.
+TS7006: Parameter 'pluginResources' implicitly has an 'any' type.
+TS7006: Parameter 'productPages' implicitly has an 'any[]' type.
+TS7006: Parameter 'productPages' implicitly has an 'any[]' type.
+TS7006: Parameter 'productPages' implicitly has an 'any[]' type.
+TS7006: Parameter 'resource' implicitly has an 'any' type.
+TS7006: Parameter 'resource' implicitly has an 'any' type.
+TS7006: Parameter 'resource' implicitly has an 'any' type.
+TS7006: Parameter 'resource' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'scripts' implicitly has an 'any[]' type.
+TS7006: Parameter 'seoPlugins' implicitly has an 'any' type.
+TS7006: Parameter 'signals' implicitly has an 'any[]' type.
+TS7006: Parameter 'signals' implicitly has an 'any[]' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'wordpressDetected' implicitly has an 'any' type.
+TS7031: Binding element 'checks' implicitly has an 'any' type.
+TS7031: Binding element 'ecommerceDetected' implicitly has an 'any' type.
+TS7031: Binding element 'shopifyDetected' implicitly has an 'any' type.
+TS7031: Binding element 'wordpressDetected' implicitly has an 'any' type.
+TS7034: Variable 'items' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ attachments: never[]; feeds: never[]; replytocom
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ attachments: never[]; feeds: never[]; replytocom

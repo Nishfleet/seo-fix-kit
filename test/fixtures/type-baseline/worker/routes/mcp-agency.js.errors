@@ -1,0 +1,44 @@
+TS7006: Parameter 'annotations' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'call' implicitly has an 'any' type.
+TS7006: Parameter 'description' implicitly has an 'any' type.
+TS7006: Parameter 'inputSchema' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'run' implicitly has an 'any' type.
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'client' implicitly has an 'any' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'confirm' implicitly has an 'any' type.
+TS7031: Binding element 'confirm' implicitly has an 'any' type.
+TS7031: Binding element 'confirm' implicitly has an 'any' type.
+TS7031: Binding element 'email' implicitly has an 'any' type.
+TS7031: Binding element 'email' implicitly has an 'any' type.
+TS7031: Binding element 'hosts' implicitly has an 'any' type.
+TS7031: Binding element 'include_archived' implicitly has an 'any' type.
+TS7031: Binding element 'intake_link_id' implicitly has an 'any' type.
+TS7031: Binding element 'next_steps' implicitly has an 'any' type.
+TS7031: Binding element 'note' implicitly has an 'any' type.
+TS7031: Binding element 'proposal_id' implicitly has an 'any' type.
+TS7031: Binding element 'rotate' implicitly has an 'any' type.
+TS7031: Binding element 'send' implicitly has an 'any' type.
+TS7031: Binding element 'share_id' implicitly has an 'any' type.
+TS7031: Binding element 'unpublish' implicitly has an 'any' type.
+TS7031: Binding element 'urls' implicitly has an 'any' type.

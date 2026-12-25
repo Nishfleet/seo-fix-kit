@@ -1,0 +1,41 @@
+TS2339: Property 'map' does not exist on type 'string | string[]'.
+TS2345: Argument of type 'string | string[]' is not assignable to parameter of type '(string | [string, string])[]'.
+TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
+TS7006: Parameter 'build' implicitly has an 'any' type.
+TS7006: Parameter 'dueOn' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'assignerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'authorEmail' implicitly has an 'any' type.
+TS7031: Binding element 'body' implicitly has an 'any' type.
+TS7031: Binding element 'body' implicitly has an 'any' type.
+TS7031: Binding element 'body' implicitly has an 'any' type.
+TS7031: Binding element 'clientEmail' implicitly has an 'any' type.
+TS7031: Binding element 'eyebrow' implicitly has an 'any' type.
+TS7031: Binding element 'from' implicitly has an 'any' type.
+TS7031: Binding element 'hosts' implicitly has an 'any[]' type.
+TS7031: Binding element 'issueTitle' implicitly has an 'any' type.
+TS7031: Binding element 'issueTitle' implicitly has an 'any' type.
+TS7031: Binding element 'items' implicitly has an 'any[]' type.
+TS7031: Binding element 'link' implicitly has an 'any' type.
+TS7031: Binding element 'link' implicitly has an 'any' type.
+TS7031: Binding element 'link' implicitly has an 'any' type.
+TS7031: Binding element 'overdue' implicitly has an 'any[]' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'reportId' implicitly has an 'any' type.
+TS7031: Binding element 'subject' implicitly has an 'any' type.
+TS7031: Binding element 't' implicitly has an 'any' type.
+TS7031: Binding element 'tag' implicitly has an 'any' type.
+TS7031: Binding element 'today' implicitly has an 'any[]' type.
+TS7031: Binding element 'tomorrow' implicitly has an 'any[]' type.
+TS7031: Binding element 'why' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ admin: string; editor: string; viewer: string; }

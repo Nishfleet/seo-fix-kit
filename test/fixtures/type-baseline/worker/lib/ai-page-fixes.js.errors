@@ -1,0 +1,28 @@
+TS2345: Argument of type '{ reportId: any; }' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'allowance' implicitly has an 'any' type.
+TS7006: Parameter 'block' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'content' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'model' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'schema' implicitly has an 'any' type.
+TS7006: Parameter 'size' implicitly has an 'any' type.
+TS7006: Parameter 'src' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'unmetered' implicitly has an 'any' type.
+TS7006: Parameter 'usd' implicitly has an 'any' type.
+TS7031: Binding element 'accessMode' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'pageUrls' implicitly has an 'any[]' type.
+TS7031: Binding element 'report' implicitly has an 'any' type.

@@ -1,0 +1,3 @@
+TS7006: Parameter 'country' implicitly has an 'any' type.
+TS7006: Parameter 'trades' implicitly has an 'any[]' type.
+TS7019: Rest parameter 'texts' implicitly has an 'any[]' type.

@@ -1,0 +1,15 @@
+TS18048: 'competitorUrls' is possibly 'undefined'.
+TS18048: 'keywordRows' is possibly 'undefined'.
+TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; maxPages?: number | undefined; renderedCrawlTarget?: number | undefin
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; maxPages?: number | undefined; renderedCrawlTarget?: number | undefi
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; maxPages?: number | undefined; renderedCrawlTarget?: number | undefi
+TS2345: Argument of type '{ include: string[]; exclude: string[]; stripParams: any; paramNames: string[]; userAgent: any; urlList: string[]; followLinks: boolea
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'schema' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.

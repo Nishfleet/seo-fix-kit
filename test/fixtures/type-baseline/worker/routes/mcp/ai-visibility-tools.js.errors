@@ -1,0 +1,23 @@
+TS7006: Parameter 'call' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7031: Binding element 'day' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'keywords' implicitly has an 'any' type.
+TS7031: Binding element 'question' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'site_id' implicitly has an 'any' type.
+TS7031: Binding element 'window' implicitly has an 'any' type.

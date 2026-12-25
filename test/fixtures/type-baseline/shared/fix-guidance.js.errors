@@ -1,0 +1,11 @@
+TS7006: Parameter 'framework' implicitly has an 'any' type.
+TS7006: Parameter 'guide' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'topic' implicitly has an 'any' type.
+TS7006: Parameter 'topic' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ "next-app": { head: string; schema: string; body: s
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ "next-app": { head: string; schema: string; body: s
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ "robots-txt": string; llms: string; sitemap: string
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ next: string; remix: string; "static-site": string;
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: string; description: string; canonical: stri

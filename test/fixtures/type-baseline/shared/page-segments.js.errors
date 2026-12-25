@@ -1,0 +1,36 @@
+TS18047: 'prior.score' is possibly 'null'.
+TS18047: 'stats.score' is possibly 'null'.
+TS2339: Property 'createdAt' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'pageSummaries' does not exist on type '{}'.
+TS2339: Property 'pages' does not exist on type 'never'.
+TS2339: Property 'pages' does not exist on type 'never'.
+TS2339: Property 'scannedAt' does not exist on type '{}'.
+TS7005: Variable 'other' implicitly has an 'any[]' type.
+TS7005: Variable 'other' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'current' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'matches' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pageSummaries' implicitly has an 'any[]' type.
+TS7006: Parameter 'pageSummaries' implicitly has an 'any[]' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'pathFor' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'segment' implicitly has an 'any' type.
+TS7006: Parameter 'segments' implicitly has an 'any' type.
+TS7006: Parameter 'segments' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7034: Variable 'other' implicitly has type 'any[]' in some locations where its type cannot be determined.

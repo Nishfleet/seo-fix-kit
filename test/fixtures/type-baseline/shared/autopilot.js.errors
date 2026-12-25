@@ -1,0 +1,15 @@
+TS2339: Property 'applied' does not exist on type '{}'.
+TS2339: Property 'key' does not exist on type 'never'.
+TS2339: Property 'ok' does not exist on type 'never'.
+TS2339: Property 'pageUrl' does not exist on type 'never'.
+TS2339: Property 'rolledBack' does not exist on type '{}'.
+TS2345: Argument of type 'string' is not assignable to parameter of type 'never'.
+TS7005: Variable 'failed' implicitly has an 'any[]' type.
+TS7005: Variable 'failed' implicitly has an 'any[]' type.
+TS7005: Variable 'kept' implicitly has an 'any[]' type.
+TS7005: Variable 'kept' implicitly has an 'any[]' type.
+TS7006: Parameter 'changes' implicitly has an 'any[]' type.
+TS7006: Parameter 'picks' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7034: Variable 'failed' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'kept' implicitly has type 'any[]' in some locations where its type cannot be determined.

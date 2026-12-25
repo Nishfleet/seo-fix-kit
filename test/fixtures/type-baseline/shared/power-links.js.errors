@@ -1,0 +1,39 @@
+TS2339: Property 'backlinkAudit' does not exist on type '{}'.
+TS2339: Property 'backlink_audit' does not exist on type '{}'.
+TS2339: Property 'crawlIntelligence' does not exist on type '{}'.
+TS2339: Property 'crawl_intelligence' does not exist on type '{}'.
+TS2339: Property 'keywordRankAudit' does not exist on type '{}'.
+TS2339: Property 'keywordRows' does not exist on type '{}'.
+TS2339: Property 'keyword_rank_audit' does not exist on type '{}'.
+TS2339: Property 'keyword_rows' does not exist on type '{}'.
+TS2339: Property 'origin' does not exist on type '{}'.
+TS2339: Property 'pageSummaries' does not exist on type '{}'.
+TS2339: Property 'pageSummaries' does not exist on type '{}'.
+TS2339: Property 'page_summaries' does not exist on type '{}'.
+TS2339: Property 'page_summaries' does not exist on type '{}'.
+TS2339: Property 'searchOpportunities' does not exist on type '{}'.
+TS2339: Property 'searchPerformance' does not exist on type '{}'.
+TS2339: Property 'search_opportunities' does not exist on type '{}'.
+TS2339: Property 'search_performance' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'anchor' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'almost' implicitly has an 'any[]' type.
+TS7031: Binding element 'almost' implicitly has an 'any[]' type.
+TS7031: Binding element 'power' implicitly has an 'any[]' type.
+TS7031: Binding element 'power' implicitly has an 'any[]' type.

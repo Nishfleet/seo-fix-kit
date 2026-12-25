@@ -1,0 +1,17 @@
+TS7005: Variable 'clusters' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'blocks' implicitly has an 'any[]' type.
+TS7006: Parameter 'fact' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any[]' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sentence' implicitly has an 'any' type.
+TS7006: Parameter 'sentenceKeys' implicitly has an 'any' type.
+TS7006: Parameter 'sentences' implicitly has an 'any[]' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'word' implicitly has an 'any' type.
+TS7034: Variable 'clusters' implicitly has type 'any[]' in some locations where its type cannot be determined.

@@ -1,0 +1,24 @@
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7031: Binding element 'add_headings' implicitly has an 'any' type.
+TS7031: Binding element 'add_questions' implicitly has an 'any' type.
+TS7031: Binding element 'add_terms' implicitly has an 'any' type.
+TS7031: Binding element 'at' implicitly has an 'any' type.
+TS7031: Binding element 'at' implicitly has an 'any' type.
+TS7031: Binding element 'brief_id' implicitly has an 'any' type.
+TS7031: Binding element 'brief_id' implicitly has an 'any' type.
+TS7031: Binding element 'brief_id' implicitly has an 'any' type.
+TS7031: Binding element 'call' implicitly has an 'any' type.
+TS7031: Binding element 'competitor_urls' implicitly has an 'any' type.
+TS7031: Binding element 'country' implicitly has an 'any' type.
+TS7031: Binding element 'draft' implicitly has an 'any' type.
+TS7031: Binding element 'draft' implicitly has an 'any' type.
+TS7031: Binding element 'exclude_terms' implicitly has an 'any' type.
+TS7031: Binding element 'keep_previous' implicitly has an 'any' type.
+TS7031: Binding element 'keyword' implicitly has an 'any' type.
+TS7031: Binding element 'notes' implicitly has an 'any' type.
+TS7031: Binding element 'save_draft' implicitly has an 'any' type.
+TS7031: Binding element 'site' implicitly has an 'any' type.
+TS7031: Binding element 'status' implicitly has an 'any' type.
+TS7031: Binding element 'target_words' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.

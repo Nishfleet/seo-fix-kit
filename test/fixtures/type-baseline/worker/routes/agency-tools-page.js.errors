@@ -1,0 +1,37 @@
+TS2339: Property 'map' does not exist on type 'string | string[]'.
+TS2339: Property 'replace' does not exist on type 'string | string[]'.
+TS7006: Parameter 'date' implicitly has an 'any' type.
+TS7006: Parameter 'date' implicitly has an 'any' type.
+TS7006: Parameter 'entries' implicitly has an 'any' type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'newLook' implicitly has an 'any' type.
+TS7006: Parameter 'newLook' implicitly has an 'any' type.
+TS7006: Parameter 'newLook' implicitly has an 'any' type.
+TS7006: Parameter 'newLook' implicitly has an 'any' type.
+TS7006: Parameter 'newLook' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'price' implicitly has an 'any' type.
+TS7006: Parameter 'prices' implicitly has an 'any' type.
+TS7006: Parameter 'prices' implicitly has an 'any' type.
+TS7006: Parameter 'prices' implicitly has an 'any' type.
+TS7006: Parameter 'prices' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'suits' implicitly has an 'any' type.
+TS7006: Parameter 'summary' implicitly has an 'any' type.
+TS7006: Parameter 'tool' implicitly has an 'any' type.
+TS7006: Parameter 'tool' implicitly has an 'any' type.
+TS7006: Parameter 'tool' implicitly has an 'any' type.
+TS7031: Binding element 'first' implicitly has an 'any' type.
+TS7031: Binding element 'second' implicitly has an 'any' type.
