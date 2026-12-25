@@ -4,6 +4,10 @@ export const DEPLOY_PROVIDERS = { vercel: "Vercel", netlify: "Netlify" };
 export const DEPLOY_DEBOUNCE_MS = 10 * 60_000;
 const PLATFORM_HOST = /(^|\.)(vercel\.app|vercel\.sh|now\.sh|netlify\.app|netlify\.com)$/;
 
+/** @typedef {{ type?: string, context?: string, state?: string, custom_domain?: string, domain_aliases?: string | string[], ssl_url?: string, url?: string,
+ *   payload?: { target?: string | null, alias?: string | string[], deployment?: { url?: string, alias?: string | string[], meta?: { alias?: string | string[] } } } }} DeployPayload */
+
+/** @param {{ get: (name: string) => string | null }} headers @param {DeployPayload | null | undefined} payload @returns {"vercel" | "netlify" | ""} */
 export function deployProvider(headers, payload) {
   if (headers.get("x-vercel-signature") || String(payload?.type || "").startsWith("deployment.")) return "vercel";
   if (headers.get("x-webhook-signature") || headers.get("x-netlify-event") || "context" in (payload || {}))
@@ -11,6 +15,7 @@ export function deployProvider(headers, payload) {
   return "";
 }
 
+/** @param {unknown} value */
 function hostOf(value) {
   const raw = String(value || "")
     .trim()
@@ -23,7 +28,9 @@ function hostOf(value) {
   }
 }
 
+/** @param {string} provider @param {DeployPayload} [payload] @returns {string[]} */
 export function deployHosts(provider, payload = {}) {
+  /** @param {string | string[] | undefined} value @returns {string[]} */
   const list = (value) => (Array.isArray(value) ? value : value ? [value] : []);
   const raw =
     provider === "vercel"
@@ -37,11 +44,13 @@ export function deployHosts(provider, payload = {}) {
   return [...new Set(raw.map(hostOf).filter(Boolean))];
 }
 
+/** @param {string} provider @param {DeployPayload} [payload] */
 export function deployLink(provider, payload = {}) {
   const host = deployHosts(provider, payload)[0];
   return host ? `https://${host}` : "";
 }
 
+/** @param {string} provider @param {DeployPayload | null | undefined} payload @param {string} siteHost @returns {{ ignored: string, ok?: undefined } | { ok: true, ignored?: undefined }} */
 export function evaluateDeploy(provider, payload, siteHost) {
   if (provider === "vercel") {
     if (payload?.type !== "deployment.succeeded") return { ignored: "Not a finished deploy." };
@@ -51,16 +60,25 @@ export function evaluateDeploy(provider, payload, siteHost) {
     if (payload?.state && payload.state !== "ready") return { ignored: "Not a finished deploy." };
   } else return { ignored: "Not a Vercel or Netlify deploy." };
   const own = registrableDomain(hostOf(siteHost));
-  const custom = deployHosts(provider, payload).filter((host) => !PLATFORM_HOST.test(host));
+  /** @description A null payload passes the Netlify checks above and then throws here, as it always has. */
+  const custom = deployHosts(provider, /** @type {DeployPayload} */ (payload)).filter(
+    (host) => !PLATFORM_HOST.test(host)
+  );
   if (custom.length && !custom.some((host) => registrableDomain(host) === own))
     return { ignored: "That deploy is for a different site." };
   return { ok: true };
 }
 
+/** @param {string | null | undefined} lastAuditAt @param {number} [now] */
 export function debounced(lastAuditAt, now = Date.now()) {
-  return Boolean(lastAuditAt) && now - Date.parse(lastAuditAt) < DEPLOY_DEBOUNCE_MS;
+  if (!lastAuditAt) return false;
+  return now - Date.parse(lastAuditAt) < DEPLOY_DEBOUNCE_MS;
 }
 
+/** @typedef {{ severity?: string, title?: string }} DeltaIssue */
+/** @typedef {{ status?: string, servedError?: { report?: string, title?: string, nextStep?: string }, summary?: { scoreBefore?: number | null, scoreNow?: number | null, scoreDelta?: number, newIssuesCount?: number, fixedIssuesCount?: number }, newIssues?: DeltaIssue[], fixedIssues?: DeltaIssue[] }} ReportDelta */
+
+/** @param {ReportDelta | null | undefined} reportDelta @param {number | null} [score] */
 export function deployDelta(reportDelta, score = null) {
   if (reportDelta?.status === "skipped_served_error" && reportDelta.servedError?.report === "current")
     return {
