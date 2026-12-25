@@ -121,7 +121,7 @@ test("the Repair board says how many fixes are drawn beside Show more, and annou
   await expect(top, "the count above says the same").toHaveText("Showing 1–24 of 100 page fixes");
 });
 
-test("the Repair board's sections keep one rhythm and all its prose keeps one reading measure", async ({
+test("the Repair board's sections keep one rhythm, its cards for other ways to ship a tighter one, and all its prose keeps one reading measure", async ({
   page,
   request
 }, testInfo) => {
@@ -132,16 +132,19 @@ test("the Repair board's sections keep one rhythm and all its prose keeps one re
   const panel = page.locator("#report-panel-repair");
   await expect(panel.getByRole("region", { name: "Get the fixes as a pull request" })).toBeVisible();
   await expect(panel.locator(".remediation-brief-panel")).toBeVisible();
-  const { gaps, wide } = await panel.evaluate((element) => {
+  const { gaps, cardGaps, wide } = await panel.evaluate((element) => {
     const sections = [...element.children].filter((child) => child.getBoundingClientRect().height > 0);
+    const card = (/** @type {Element} */ section) =>
+      section.matches(".fix-kit-code-hosts, .assistant-panel, .remediation-brief-panel");
+    const gap = (/** @type {number} */ index) =>
+      Math.round(sections[index + 1].getBoundingClientRect().top - sections[index].getBoundingClientRect().bottom);
     const probe = document.createElement("span");
     probe.textContent = "0".repeat(65);
     return {
-      gaps: sections
+      gaps: sections.slice(1).flatMap((section, index) => (card(section) && card(sections[index]) ? [] : [gap(index)])),
+      cardGaps: sections
         .slice(1)
-        .map((section, index) =>
-          Math.round(section.getBoundingClientRect().top - sections[index].getBoundingClientRect().bottom)
-        ),
+        .flatMap((section, index) => (card(section) && card(sections[index]) ? [gap(index)] : [])),
       wide: [...element.querySelectorAll("p")]
         .filter((paragraph) => paragraph.checkVisibility() && paragraph.textContent.trim())
         .filter((paragraph) => {
@@ -153,8 +156,11 @@ test("the Repair board's sections keep one rhythm and all its prose keeps one re
         .map((paragraph) => paragraph.textContent.slice(0, 40))
     };
   });
-  expect(gaps.length, "the board has several sections").toBeGreaterThan(3);
+  expect(gaps.length + cardGaps.length, "the board has several sections").toBeGreaterThan(3);
   expect(new Set(gaps).size, `every gap between sections is the same: ${gaps.join(", ")}`).toBe(1);
+  expect(cardGaps.length, "the other ways to ship sit together as cards").toBeGreaterThan(0);
+  expect(new Set(cardGaps).size, `every gap between those cards is the same: ${cardGaps.join(", ")}`).toBe(1);
+  expect(cardGaps[0], "the cards sit closer together than the sections").toBeLessThan(gaps[0]);
   expect(wide, "no paragraph runs past about 65 characters").toEqual([]);
 });
 

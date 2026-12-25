@@ -1,4 +1,5 @@
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { openInsight } from "./support/report-session.mjs";
 
 /**
  * @param {import("@playwright/test").Page} page
@@ -101,6 +102,7 @@ test("Share and Insights fields share one width, and Post stack stacks its field
   await busyReport(page, request, testInfo, "sub-view-fields");
   await openView(page, "Insights");
   const insights = page.locator("#report-panel-insights");
+  await openInsight(page, "Post stack");
   const keyword = insights.getByLabel("Keyword", { exact: true });
   const subreddit = insights.getByLabel("Your subreddit (optional)");
   await expect(keyword).toBeVisible();
