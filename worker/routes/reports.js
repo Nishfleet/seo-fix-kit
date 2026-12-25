@@ -28,6 +28,7 @@ import {
   workspaceSiteHosts
 } from "../lib/team-sites.js";
 import { bareSiteHost, canManageMember, canSeeHost, cleanDueOn, sortByDueOn } from "../../shared/team-access.js";
+import { repairQueueFindings } from "../../shared/repair-queue.js";
 import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
 import {
@@ -834,8 +835,7 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
   return { ok: true, notified: [...newlyAssigned.keys()] };
 }
 
-const reportIssuesForCollaboration = (report = {}) =>
-  (report.findings || []).filter((finding) => finding?.id && finding.severity !== "good").slice(0, 50);
+const reportIssuesForCollaboration = (report = {}) => repairQueueFindings(report);
 
 const reportIdFromSuffixPath = (pathname, suffix) =>
   decodeURIComponent(pathname.slice("/api/reports/".length, -suffix.length));

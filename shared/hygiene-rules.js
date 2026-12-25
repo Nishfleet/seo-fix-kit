@@ -499,7 +499,7 @@ export function hygieneFindings({ pages = [] } = {}) {
         ? new Map(page.schemaFacts.retired)
         : retiredMarkup(page.static?.schemaJson || []);
       for (const type of page.static?.schemaTypes || [])
-        if (RETIRED_RICH_RESULT_TYPES.has(type))
+        if (typeof type === "string" && RETIRED_RICH_RESULT_TYPES.has(type))
           labels.set(type, /** @type {string} */ (RETIRED_RICH_RESULT_TYPES.get(type)));
       return { page, labels };
     })

@@ -4,10 +4,39 @@ import { performanceFindings } from "./gbp-performance.js";
 import { normalizeName, ownTopSpot, sameBusiness } from "./local-rank-grid.js";
 import { isLocalBusinessType } from "./local-business-types.js";
 
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").GoogleLocation} GoogleLocation */
+/** @typedef {import("./audit/types").LocalBusinessSchema} LocalBusinessSchema */
+/** @typedef {import("./audit/types").SchemaAddress} SchemaAddress */
+/** @typedef {import("./audit/types").SchemaNap} SchemaNap */
+/** @typedef {import("./aeo-signals.js").SchemaNode} SchemaNode */
+/** @typedef {import("./gbp-status.js").ListingStatusRow} ListingStatusRow */
+/** @typedef {import("./gbp-performance.js").PerformanceSummary} PerformanceSummary */
+/** @typedef {import("./profile-actions.js").ActionListing} ActionListing */
+/** @typedef {import("./local-rank-grid.js").GridPlace} GridPlace */
+/** @typedef {{ name?: string, listedName?: string, cid?: unknown, placeId?: unknown, phone?: string, website?: string, address?: string, category?: string, ratingCount?: unknown }} GridOwner */
+/** @typedef {{ row: number, col: number, rank: number | null, top3?: string[] }} GridCell */
+/** @typedef {{ keyword: string, cells: GridCell[], summary: ReturnType<typeof import("./local-rank-grid.js").keywordGridSummary> }} GridKeyword */
+/** @typedef {ReturnType<typeof sameAddressBusinesses>[number]} SameAddressRow */
+/** @typedef {{ status?: string, checkedAt?: string, business?: GridOwner, keywords: GridKeyword[], sameAddress?: SameAddressRow[], rivals?: ({ name?: string, ratingCount?: unknown } | null)[] }} RankGrid */
+/** @typedef {NonNullable<ReturnType<typeof gridSnapshot>>} GridSnapshot */
+/** @typedef {{ streetAddress?: unknown, postalCode?: unknown, addressLocality?: unknown }} SchemaValue */
+/** @typedef {{ source: string, name: string, phone: string, website: string, address: string, category: string, hours?: string }} ProfileSnapshot */
+/** @typedef {{ yours: number | null, rivals: { name: string, count: number | null }[] }} ReviewCounts */
+/** @typedef {{ checkedAt?: string, reviews?: Partial<ReviewCounts> | null }} DepthHistoryRow */
+/** @typedef {{ prompt: string, engine: string, named: boolean, citesSite?: boolean, rivalsNamed: string[], excerpt?: string }} AiAnswerRow */
+/** @typedef {{ checkedAt?: string, prompts?: AiAnswerRow[] }} AiAnswers */
+/** @typedef {{ count: number, latest?: string }} ListingMedia */
+/** @typedef {{ businessType?: string, places?: { placeInfos?: ({ placeName?: string } | null)[] } }} ServiceArea */
+/** @typedef {GoogleLocation & ActionListing & { serviceItems?: unknown[], attributeCount?: number | null, media?: ListingMedia | null, posts?: { latest?: string } | null, performance?: PerformanceSummary | null, serviceArea?: ServiceArea }} DepthListing */
+
 const HQ_NAME = /\b(head\s*office|headquarters|head quarters|hq|main office|registered office)\b/i;
 
 const DAY_MS = 86_400_000;
+/** @type {Record<string, number>} */
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+/** @type {Record<string, string>} */
 const STREET_WORDS = {
   street: "st",
   avenue: "ave",
@@ -26,9 +55,12 @@ const STREET_WORDS = {
   west: "w"
 };
 const UNIT_WORDS = /\b(suite|ste|unit|apt|apartment|floor|fl|room|rm|building|bldg)\b.*$/;
+/** @param {number} count @param {string} word */
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+/** @param {number} part @param {number} whole */
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
+/** @param {string | null} [address] */
 export function streetKey(address = "") {
   const line = String(address || "")
     .split(",")[0]
@@ -42,9 +74,11 @@ export function streetKey(address = "") {
   return line.length >= 2 && /\d/.test(line.join(" ")) ? line.join(" ") : "";
 }
 
+/** @param {(GridPlace | null)[]} [places] @param {GridOwner} [business] */
 export function sameAddressBusinesses(places = [], business = {}) {
   const key = streetKey(business.address);
   if (!key) return [];
+  /** @type {Map<unknown, { name: string, category: string, sameCategory: boolean }>} */
   const seen = new Map();
   for (const place of places) {
     if (!place?.title || streetKey(place.address) !== key) continue;
@@ -61,10 +95,12 @@ export function sameAddressBusinesses(places = [], business = {}) {
   return [...seen.values()].sort((a, b) => Number(b.sameCategory) - Number(a.sameCategory)).slice(0, 10);
 }
 
+/** @param {RankGrid | null | undefined} grid */
 export function shareOfLocalVoice(grid) {
   if (grid?.status !== "ready") return null;
   const keywords = grid.keywords.map((row) => {
     const known = row.cells.filter((cell) => cell.rank !== null);
+    /** @type {Map<string, number>} */
     const leaders = new Map();
     for (const cell of known) {
       const own = ownTopSpot(cell);
@@ -95,6 +131,7 @@ export function shareOfLocalVoice(grid) {
   return { share: pct(top3, points), points, keywords };
 }
 
+/** @param {RankGrid | null | undefined} grid */
 export function gridSnapshot(grid) {
   if (grid?.status !== "ready") return null;
   return {
@@ -104,16 +141,17 @@ export function gridSnapshot(grid) {
       top3: row.summary.top3,
       points: row.summary.points,
       averageRank: row.summary.averageRank,
-      ranks: row.cells.map((cell) => [cell.row, cell.col, cell.rank])
+      ranks: row.cells.map((cell) => /** @type {[number, number, number | null]} */ ([cell.row, cell.col, cell.rank]))
     }))
   };
 }
 
+/** @param {{ site?: string, checkedAt?: string, profile?: { reviews?: Partial<ReviewCounts> | null } | null, grid?: { keywords?: { keyword?: string, points?: unknown, top3?: unknown, averageRank?: unknown }[] } | null }} [snapshot] */
 export function localSnapshotRows({ site = "", checkedAt = "", profile = null, grid = null } = {}) {
   const base = {
     checked_at: String(checkedAt),
     site: String(site || "").replace(/^www\./, ""),
-    reviews: Number.isFinite(profile?.reviews?.yours) ? profile.reviews.yours : null
+    reviews: Number.isFinite(profile?.reviews?.yours) ? /** @type {number} */ (profile?.reviews?.yours) : null
   };
   const keywords = grid?.keywords || [];
   if (!keywords.length)
@@ -134,6 +172,7 @@ export function localSnapshotRows({ site = "", checkedAt = "", profile = null, g
   });
 }
 
+/** @param {GridSnapshot | null} current @param {GridSnapshot | null | undefined} previous */
 export function compareGridRuns(current, previous) {
   if (!current || !previous?.keywords?.length) return null;
   const before = new Map(previous.keywords.map((row) => [row.keyword, row]));
@@ -165,6 +204,7 @@ export function compareGridRuns(current, previous) {
   return rows.length ? { since: previous.checkedAt, keywords: rows } : null;
 }
 
+/** @type {ReadonlyArray<readonly [Exclude<keyof ProfileSnapshot, "source">, string]>} */
 const PROFILE_FIELDS = [
   ["name", "name"],
   ["phone", "phone"],
@@ -174,6 +214,7 @@ const PROFILE_FIELDS = [
   ["hours", "opening hours"]
 ];
 
+/** @param {import("./audit/types").HoursPeriod[]} [periods] */
 const hoursKey = (periods = []) =>
   periods
     .map((period) =>
@@ -189,6 +230,7 @@ const hoursKey = (periods = []) =>
     .sort()
     .join(" ");
 
+/** @param {{ listing?: GoogleLocation | null, business?: GridOwner | null }} [sources] @returns {ProfileSnapshot | null} */
 export function profileSnapshot({ listing = null, business = null } = {}) {
   if (listing) {
     return {
@@ -220,6 +262,7 @@ export function profileSnapshot({ listing = null, business = null } = {}) {
   return null;
 }
 
+/** @param {string} field @param {unknown} value */
 const comparable = (field, value) =>
   field === "phone"
     ? String(value || "").replace(/\D/g, "")
@@ -230,6 +273,7 @@ const comparable = (field, value) =>
           .replace(/\/$/, "")
       : normalizeName(value);
 
+/** @param {ProfileSnapshot | null} current @param {ProfileSnapshot | null | undefined} previous */
 export function profileChanges(current, previous) {
   if (!current || !previous || current.source !== previous.source) return [];
   return PROFILE_FIELDS.filter(
@@ -246,6 +290,7 @@ export function profileChanges(current, previous) {
   }));
 }
 
+/** @param {DepthListing | null | undefined} listing */
 export function askMapsReadiness(listing, now = Date.now()) {
   if (!listing) return null;
   const description = String(listing.profile?.description || "").trim();
@@ -256,6 +301,7 @@ export function askMapsReadiness(listing, now = Date.now()) {
   const reviews = listing.reviews?.reviews || [];
   const replied = reviews.filter((review) => review.replied).length;
   const total = listing.reviews?.totalReviewCount || reviews.length;
+  /** @param {string | undefined} stamp */
   const daysSince = (stamp) => {
     const time = Date.parse(stamp || "");
     return Number.isFinite(time) ? Math.floor((now - time) / DAY_MS) : Infinity;
@@ -348,6 +394,7 @@ const TELL = String.raw`\b(?:mention(?:s|ing)?|includ(?:e|es|ing)|nam(?:e|es|ing
 const STAFF = String.raw`\b(?:by name|(?:our |the |your )?(?:staff|team members?|employees?|technicians?|techs?|stylists?|servers?|(?:sales )?reps?|agents?|advisors?|therapists?|nurses?|dentists?|doctors?|drivers?|installers?|plumbers?|electricians?|who (?:helped|served|worked with) you))\b`;
 const TOPIC = String.raw`\b(?:key ?words?|search terms?|(?:the |our )?services?(?: you (?:got|received|had|used))?|our (?:\w+ ){0,3}(?:service|services|products?|treatments?|repairs?)|(?:the |your |our )?(?:city|town|neighbou?rhood|suburb|area|location)(?: name)?|where you live|where we are)\b`;
 const ASKED = String.raw`\b(?:your|a)(?: \w+)? review\b`;
+/** @param {string} part */
 const NEAR = (part) =>
   String.raw`${ASKED}[^.!?]{0,120}${TELL}[^.!?]{0,60}${part}|${TELL}[^.!?]{0,60}${part}[^.!?]{0,120}${ASKED}`;
 export const DIRECTION = [
@@ -356,6 +403,7 @@ export const DIRECTION = [
   /\b(?:[Mm]ention(?:s|ing)?|[Nn]ame|[Ss]hout[- ]?out to)\s+(?!(?:Google|Facebook|Yelp|Trustpilot|Tripadvisor|Us|It|Them|This|That|Your|Our|The|What|How|Why|Anything|Everything)\b)[A-Z][a-z]{1,20}\b[^.!?]{0,80}\b(?:your|a)(?: \w+)? review\b|\b(?:[Yy]our|[Aa])(?: \w+)? review\b[^.!?]{0,80}\b(?:[Mm]ention(?:s|ing)?|[Nn]ame|[Ss]hout[- ]?out to)\s+(?!(?:Google|Facebook|Yelp|Trustpilot|Tripadvisor|Us|It|Them|This|That|Your|Our|The|What|How|Why|Anything|Everything)\b)[A-Z][a-z]{1,20}\b/
 ];
 
+/** @param {string} text @param {RegExp} pattern */
 function quote(text, pattern) {
   const match = pattern.exec(text);
   if (!match) return "";
@@ -366,7 +414,9 @@ function quote(text, pattern) {
     .trim();
 }
 
+/** @param {AuditPage[]} [pages] */
 export function reviewGatingFindings(pages = []) {
+  /** @type {Record<"gating" | "incentive" | "fiveStar" | "direction", { url?: string, quote: string }[]>} */
   const hits = { gating: [], incentive: [], fiveStar: [], direction: [] };
   for (const page of pages) {
     const text = page.rendered?.bodyText || page.static?.bodyText || "";
@@ -379,6 +429,7 @@ export function reviewGatingFindings(pages = []) {
     const steer = DIRECTION.find((item) => item.test(text));
     if (steer) hits.direction.push({ url: page.url, quote: quote(text, steer) });
   }
+  /** @param {{ url?: string, quote: string }[]} rows */
   const evidence = (rows) =>
     rows
       .slice(0, 3)
@@ -444,13 +495,15 @@ export function reviewGatingFindings(pages = []) {
   return findings;
 }
 
+/** @template {{ replied?: boolean, id?: string, starRating?: string }} R @param {R[]} [reviews] */
 export function unansweredReviews(reviews = [], limit = 10) {
   return reviews
     .filter((review) => !review.replied && review.id)
-    .sort((a, b) => (STARS[a.starRating] || 5) - (STARS[b.starRating] || 5))
+    .sort((a, b) => (STARS[String(a.starRating)] || 5) - (STARS[String(b.starRating)] || 5))
     .slice(0, limit);
 }
 
+/** @param {unknown[]} [keywords] */
 export function localAiPrompts(keywords = [], city = "", cap = 2) {
   if (!city) return [];
   return [...new Set(keywords.map((keyword) => String(keyword || "").trim()).filter(Boolean))]
@@ -468,6 +521,7 @@ export function namedInAnswer(text = "", name = "") {
   return Boolean(needle && haystack.includes(` ${needle} `));
 }
 
+/** @param {Omit<NonNullable<ReturnType<typeof buildLocalDepth>>, "findings">} depth @param {string} host */
 function depthFindings(depth, host) {
   const findings = [];
   const { askMaps, sameAddress, aiAnswers, changes, googleUpdated, voice } = depth;
@@ -487,10 +541,9 @@ function depthFindings(depth, host) {
     });
   }
   if (voice && voice.points >= 5) {
-    const leader = voice.keywords
-      .map((row) => row.topCompetitor)
-      .filter(Boolean)
-      .sort((a, b) => b.share - a.share)[0];
+    const leader = /** @type {{ name: string, share: number }[]} */ (
+      voice.keywords.map((row) => row.topCompetitor).filter(Boolean)
+    ).sort((a, b) => b.share - a.share)[0];
     if (leader && leader.share > voice.share) {
       findings.push({
         type: "issue",
@@ -577,8 +630,10 @@ function depthFindings(depth, host) {
 
 const VELOCITY_MIN_DAYS = 14;
 const VELOCITY_MAX_DAYS = 120;
+/** @param {unknown} value */
 const countOf = (value) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : null);
 
+/** @param {{ grid?: RankGrid | null, listing?: GoogleLocation | null }} [sources] @returns {ReviewCounts | null} */
 export function reviewCounts({ grid = null, listing = null } = {}) {
   const fromGrid = grid?.status === "ready" ? countOf(grid.business?.ratingCount) : null;
   const fromListing = countOf(listing?.reviews?.totalReviewCount);
@@ -586,33 +641,39 @@ export function reviewCounts({ grid = null, listing = null } = {}) {
   const rivals = (grid?.status === "ready" ? grid.rivals || [] : [])
     .filter((rival) => rival?.name && countOf(rival.ratingCount) !== null)
     .slice(0, 5)
-    .map((rival) => ({ name: String(rival.name), count: countOf(rival.ratingCount) }));
+    .map((rival) => ({ name: String(rival?.name), count: countOf(rival?.ratingCount) }));
   if (yours === null && !rivals.length) return null;
   return { yours, rivals };
 }
 
+/** @param {ReviewCounts | null} current @param {(DepthHistoryRow | null)[]} [history] */
 export function reviewVelocity(current, history = [], now = Date.now()) {
   if (!current) return null;
-  const usable = history
-    .filter((row) => row?.reviews && Number.isFinite(Date.parse(row.checkedAt)))
+  const dated = /** @type {(DepthHistoryRow & { checkedAt: string, reviews: Partial<ReviewCounts> })[]} */ (
+    history.filter((row) => row?.reviews && Number.isFinite(Date.parse(String(row.checkedAt))))
+  );
+  const usable = dated
     .map((row) => ({ ...row, age: (now - Date.parse(row.checkedAt)) / DAY_MS }))
     .filter((row) => row.age >= VELOCITY_MIN_DAYS)
     .sort((a, b) => a.age - b.age);
   const base = usable.filter((row) => row.age <= VELOCITY_MAX_DAYS).at(-1) || usable[0];
   if (!base) return null;
+  /** @param {number | null} now @param {number | null | undefined} then */
   const perMonth = (now, then) =>
     now === null || then === null || then === undefined
       ? null
       : Math.max(0, Math.round(((now - then) / base.age) * 300) / 10);
   const before = new Map((base.reviews.rivals || []).map((rival) => [normalizeName(rival.name), rival.count]));
-  const rivals = current.rivals
-    .filter((rival) => before.has(normalizeName(rival.name)))
-    .map((rival) => ({
-      name: rival.name,
-      count: rival.count,
-      perMonth: perMonth(rival.count, before.get(normalizeName(rival.name)))
-    }))
-    .filter((rival) => rival.perMonth !== null);
+  const rivals = /** @type {{ name: string, count: number | null, perMonth: number }[]} */ (
+    current.rivals
+      .filter((rival) => before.has(normalizeName(rival.name)))
+      .map((rival) => ({
+        name: rival.name,
+        count: rival.count,
+        perMonth: perMonth(rival.count, before.get(normalizeName(rival.name)))
+      }))
+      .filter((rival) => rival.perMonth !== null)
+  );
   const yours = perMonth(current.yours, base.reviews.yours ?? null);
   if (yours === null && !rivals.length) return null;
   return {
@@ -623,6 +684,7 @@ export function reviewVelocity(current, history = [], now = Date.now()) {
   };
 }
 
+/** @param {ReturnType<typeof reviewVelocity>} velocity */
 function velocityFindings(velocity) {
   if (!velocity || velocity.yours.perMonth === null || !velocity.rivals.length) return [];
   const fastest = velocity.rivals[0];
@@ -648,6 +710,7 @@ function velocityFindings(velocity) {
   ];
 }
 
+/** @param {{ grid?: RankGrid | null, listing?: DepthListing | null, googleUpdated?: string[], previous?: { checkedAt?: string, profile?: ProfileSnapshot | null, grid?: GridSnapshot | null } | null, history?: (DepthHistoryRow | null)[], aiAnswers?: AiAnswers | null, statuses?: (ListingStatusRow | null)[] | null, host?: string, now?: number }} [inputs] */
 export function buildLocalDepth({
   grid = null,
   listing = null,
@@ -668,7 +731,9 @@ export function buildLocalDepth({
   const sameAddress = gridReady ? grid.sameAddress || [] : [];
   const reviewTrend = reviewVelocity(reviewCounts({ grid, listing }), history, now);
   const performance = listing?.performance || null;
-  const profileStatuses = (statuses || []).filter((row) => row?.state && row.state !== "unknown");
+  const profileStatuses = /** @type {ListingStatusRow[]} */ (
+    (statuses || []).filter((row) => row?.state && row.state !== "unknown")
+  );
   const ready =
     profileStatuses.length ||
     askMaps ||
@@ -691,7 +756,8 @@ export function buildLocalDepth({
     reviewTrend,
     performance,
     statuses: profileStatuses,
-    previousAt: previous?.checkedAt || ""
+    previousAt: previous?.checkedAt || "",
+    findings: /** @type {AuditFinding[]} */ ([])
   };
   depth.findings = [
     ...listingStatusFindings(profileStatuses),
@@ -703,6 +769,7 @@ export function buildLocalDepth({
   return depth;
 }
 
+/** @param {ReturnType<typeof buildLocalDepth> | undefined} depth */
 export function localDepthTeaser(depth) {
   if (depth?.status !== "ready") return null;
   return {
@@ -714,15 +781,17 @@ export function localDepthTeaser(depth) {
   };
 }
 
+/** @param {SchemaNode[]} [nodes] @returns {LocalBusinessSchema | null} */
 export function localBusinessSchema(nodes = []) {
   const local = nodes.filter((item) => item.types.some(isLocalBusinessType));
   if (!local.length) return null;
   const own = local.filter((item) => !item.aside);
-  const units = own.length ? [] : local.filter((item) => !item.listed && UNIT_KEYS.has(item.aside));
+  const units = own.length ? [] : local.filter((item) => !item.listed && UNIT_KEYS.has(String(item.aside)));
   const organization = nodes.filter(
     (item) =>
       !item.aside && !item.listed && item.types.some((type) => type === "organization" || type === "corporation")
   );
+  /** @param {unknown} value */
   const names = (value) =>
     (Array.isArray(value) ? value : value ? [value] : [])
       .map((item) => (typeof item === "string" ? item : item?.name || item?.address?.addressLocality || ""))
@@ -730,7 +799,7 @@ export function localBusinessSchema(nodes = []) {
       .filter(Boolean);
   return {
     streetAddress: local.some((item) => {
-      const address = item.node.address;
+      const address = /** @type {string | SchemaValue | undefined} */ (item.node.address);
       return Boolean(typeof address === "string" ? /\d/.test(address) : address?.streetAddress);
     }),
     areaServed: [...new Set(local.flatMap((item) => names(item.node.areaServed || item.node.serviceArea)))].slice(
@@ -777,16 +846,20 @@ export function localBusinessSchema(nodes = []) {
 
 const UNIT_KEYS = new Set(["subOrganization", "department"]);
 
+/** @param {unknown} value @returns {SchemaValue[]} JSON-LD values are read with optional field reads, and a string or number value reads every field as undefined */
 const listOf = (value) => (Array.isArray(value) ? value : value ? [value] : []);
 
+/** @param {SchemaNode[]} local @returns {SchemaNap} */
 function schemaNap(local) {
   const telephones = [
     ...new Set(local.flatMap((item) => listOf(item.node.telephone)).map((value) => String(value).trim().slice(0, 40)))
   ]
     .filter(Boolean)
     .slice(0, 3);
+  /** @type {SchemaAddress[]} */
   const addresses = [];
-  for (const value of local.flatMap((item) => listOf(item.node.address))) {
+  for (const entry of local.flatMap((item) => listOf(item.node.address))) {
+    const value = /** @type {string | SchemaValue} */ (entry);
     const row =
       typeof value === "string"
         ? { streetAddress: value.trim().slice(0, 200), postalCode: "" }
@@ -822,6 +895,7 @@ function schemaNap(local) {
   };
 }
 
+/** @param {{ listing?: DepthListing | null, pages?: AuditPage[] }} [inputs] */
 export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
   const places = (listing?.serviceArea?.places?.placeInfos || [])
     .map((place) => String(place?.placeName || "").trim())
@@ -830,7 +904,10 @@ export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
   const name = listing.title || "Your listing";
   const showsAddress = Boolean((listing.storefrontAddress?.addressLines || []).filter(Boolean).length);
   const visitsOnly = listing.serviceArea?.businessType === "CUSTOMER_LOCATION_ONLY";
-  const schema = pages.map((page) => page.localSchema).filter(Boolean);
+  const schema =
+    /** @type {(LocalBusinessSchema & { areaServed: string[] })[]} localBusinessSchema always sets areaServed */ (
+      pages.map((page) => page.localSchema).filter(Boolean)
+    );
   const findings = [];
   if (visitsOnly && showsAddress) {
     findings.push({
@@ -838,7 +915,7 @@ export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
       severity: "warning",
       title: "Your service-area listing shows a street address",
       why: "Google's rules say a business that serves customers at their location, and doesn't take visitors, must hide its address. Listings that break this get suspended.",
-      evidence: `${name} is set to serve customers at their location but shows ${listing.storefrontAddress.addressLines.join(", ")}.`,
+      evidence: `${name} is set to serve customers at their location but shows ${listing.storefrontAddress?.addressLines?.join(", ")}.`,
       fix: "In Google Business Profile, open Business information, Location, and clear the business address. Keep the service areas.",
       acceptance: "The profile lists service areas and no street address.",
       source: "https://support.google.com/business/answer/9157481",

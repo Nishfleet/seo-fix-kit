@@ -9,6 +9,15 @@ import type { articleMeta } from "../aeo-signals.js";
 import type { staticContentSignals } from "../content-signals.js";
 import type { verticalFacts } from "../vertical-rules.js";
 import type { baseTagFacts, htmlHygiene } from "../hygiene-rules.js";
+import type { buyingPageFacts } from "../buying-psychology.js";
+import type { agentHeadLinks } from "../agent-tool-quality.js";
+import type { PolicyHit } from "../content-policy.js";
+import type { ExtractionResult } from "../custom-extraction.js";
+import type { carouselFacts } from "../carousel-rules.js";
+import type { assetSummary } from "../speed-rules.js";
+import type { findPersonalData } from "../personal-data.js";
+import type { schemaVocabProblems } from "../schema-vocab-rules.js";
+import type { leftoverAppCode, storeLegalFacts, storeMarkupFacts } from "../store-markup.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -47,6 +56,7 @@ export interface PageImage {
   fetchpriority?: string;
   displayWidth?: number;
   top?: number;
+  responsive?: boolean;
 }
 
 /** @description A link as the page collectors record it. */
@@ -111,6 +121,7 @@ export interface PageView {
   source?: string;
   headTags?: HeadTags;
   metaRefresh?: string;
+  viewport?: string;
   framework?: FrameworkFacts | null;
   schemaJson?: string[];
 }
@@ -157,7 +168,7 @@ export interface AgentFormFacts {
 }
 
 export interface StaticPageFacts extends PageView {
-  schemaTypes?: string[];
+  schemaTypes?: unknown[];
   internalLinks?: PageLink[];
   links?: PageLink[];
   hygiene?: HygieneFacts;
@@ -165,14 +176,20 @@ export interface StaticPageFacts extends PageView {
   aiManipulation?: {
     hidden?: { where?: string; text?: string }[];
     promptLinks?: { host?: string; prompt?: string }[];
-  };
+  } | null;
   botRobots?: { googlebot?: string; bingbot?: string; "googlebot-news"?: string };
   pinterest?: { verify?: boolean; signals?: boolean };
   videoEmbeds?: string[];
   videoSources?: string[];
   externalLinks?: PageLink[];
   images?: PageImage[];
-  agent?: { htmlTokens?: number; markdownTokens?: number; tools?: AgentToolFacts; jobs?: AgentFormFacts };
+  agent?: {
+    htmlTokens?: number;
+    markdownTokens?: number;
+    tools?: AgentToolFacts;
+    jobs?: AgentFormFacts;
+    head?: ReturnType<typeof agentHeadLinks>;
+  };
   qualityFacts?: {
     sentences?: [number, number][];
     ogImageWidth?: number;
@@ -206,6 +223,7 @@ export interface PageOverlay {
 
 export interface RenderedPageFacts extends PageView {
   finalUrl?: string;
+  documentLoads?: number;
   status?: number;
   loadDurationMs?: number;
   loadSettled?: boolean;
@@ -234,6 +252,19 @@ export interface RenderedPageFacts extends PageView {
   };
   phoneHrefs?: string[];
   firstScreen?: FirstScreen;
+  assetHeaders?: AssetHeader[];
+  fontsWithoutDisplay?: string[];
+  viewportHeight?: number;
+}
+
+/** @description A script, stylesheet, image or font the rendered page loaded, with the caching and compression headers it came with. */
+export interface AssetHeader {
+  url: string;
+  type: string;
+  status: number;
+  cacheControl: string;
+  contentEncoding: string;
+  contentLength: number;
 }
 
 /** @description One PerformanceResourceTiming row as the rendered-page collector copies it. */
@@ -258,6 +289,11 @@ export interface ResourceTiming {
 export interface NavigationTiming {
   domContentLoadedMs?: number;
   loadEventMs?: number;
+  startTimeMs?: number;
+  responseStartMs?: number;
+  encodedBodySize?: number;
+  decodedBodySize?: number;
+  protocol?: string;
   [field: string]: unknown;
 }
 
@@ -299,7 +335,7 @@ export interface UrlCheckResult {
   contentType: string;
   error?: string;
   finalUrl?: string;
-  redirectChain: unknown[];
+  redirectChain: RedirectStep[];
   noindex?: boolean;
 }
 
@@ -319,10 +355,26 @@ export interface PageSpeedOpportunity {
 export interface FetchedText {
   url?: string;
   ok?: boolean;
-  status?: number;
+  status?: number | null;
   body?: string;
   contentType?: string;
   error?: string;
+}
+
+/** @description What the engine's fetchText returns for a page or file: the answer with its headers and redirects, or a failure with a null status and the reason. */
+export interface TextFetchResult extends FetchedText {
+  ok: boolean;
+  status: number | null;
+  url: string;
+  contentType: string;
+  body: string;
+  headers: Record<string, string>;
+  redirectChain: RedirectStep[];
+  responseTimeMs: number | null;
+  contentLength: number;
+  stoppedAt?: string;
+  htmlBytes?: number;
+  head?: Uint8Array;
 }
 
 export interface AuditPage {
@@ -331,21 +383,22 @@ export interface AuditPage {
   redirected?: boolean;
   unanswered?: boolean;
   robotsBlocked?: boolean;
-  canonicalCheck?: ResourceCheck & { noindex?: boolean };
+  canonicalCheck?: (ResourceCheck & { noindex?: boolean }) | null;
   schemaProblems?: SchemaProblem[];
   finalUrl?: string;
   isHtml?: boolean;
-  status?: number;
+  status?: number | null;
   wordCount?: number;
   title?: string;
   renderMode?: string;
-  rawUnavailable?: boolean;
-  transferSize?: number;
+  renderTemplate?: string;
+  rawUnavailable?: string;
+  transferSize?: number | null;
   headers?: Record<string, string>;
   indexability?: { indexable?: boolean; reasons: { code: string; label: string }[] };
   linkChecks?: ResourceCheck[];
   imageChecks?: ResourceCheck[];
-  responseTimeMs?: number;
+  responseTimeMs?: number | null;
   linkScore?: number;
   inlinks?: number;
   contentInlinks?: number;
@@ -355,14 +408,27 @@ export interface AuditPage {
   localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
   redirectChain?: RedirectStep[];
-  storeFacts?: { products?: { hasOffer?: boolean; currency?: string; image?: string }[] };
+  storeFacts?: NonNullable<ReturnType<typeof storeMarkupFacts>>;
+  storeLegal?: NonNullable<ReturnType<typeof storeLegalFacts>>;
+  leftoverCode?: ReturnType<typeof leftoverAppCode>;
   verticalFacts?: VerticalFacts | null;
   orgSameAs?: { profiles: string[]; invalid: string[] } | null;
   resourceWaterfall?: Partial<ResourceWaterfall>;
-  schemaFacts?: { brand?: BrandMarkupFacts; retired?: [string, string][] };
+  schemaFacts?: {
+    brand?: BrandMarkupFacts;
+    retired?: [string, string][];
+    vocab?: ReturnType<typeof schemaVocabProblems>;
+  };
   schemaArticle?: ReturnType<typeof articleMeta>;
   qualitySchema?: QualitySchema;
-  agentSchema?: { signals?: string[] };
+  agentSchema?: { signals?: string[]; org?: Record<string, string> };
+  buying?: ReturnType<typeof buyingPageFacts>;
+  policyHits?: PolicyHit[];
+  extraction?: Partial<ExtractionResult>[];
+  carouselFacts?: ReturnType<typeof carouselFacts>;
+  assetSummary?: ReturnType<typeof assetSummary>;
+  personalData?: ReturnType<typeof findPersonalData>;
+  merchantGaps?: string[];
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
@@ -457,21 +523,30 @@ export interface BrowserTab {
   route?(pattern: string, handler: (route: BrowserRoute) => unknown): Promise<void>;
   setRequestInterception?(enabled: boolean): Promise<void>;
   waitForNetworkIdle?(options: { idleTime: number; timeout: number }): Promise<void>;
+  setUserAgent?(userAgent: string): Promise<void>;
+  authenticate?(credentials: { username: string; password: string }): Promise<void>;
 }
 
 /** @description A browser that can open tabs. */
 export interface AuditBrowser {
-  newPage(): Promise<BrowserTab>;
+  /** @description Opens a tab. The crawl passes its request profile, for adapters that set the user agent and sign-in per tab. */
+  newPage(profile?: unknown): Promise<BrowserTab>;
 }
 
 /** @description Checks whether the audit may fetch a URL. */
-export type UrlGuard = (url: string) => { ok: boolean; [field: string]: unknown };
+export type UrlGuard = (url: string) => { ok: boolean; error?: string; [field: string]: unknown };
 
 /** @description Says whether a host name resolves to a private address. */
 export type PrivateDnsGuard = (hostname: string) => Promise<boolean> | boolean;
 
 /** @description A fetch function the audit uses in place of the global one, as fetchPublicUrl takes it. */
 export type AuditFetcher = (input: string, init?: RequestInit) => Promise<Response> | Response;
+
+/** @description The audit engine's clock: the time in milliseconds, and a pause tests can replace. */
+export interface AuditClock {
+  now(): number;
+  sleep?(ms: number): Promise<unknown>;
+}
 
 /** @description A postal address as the LocalBusiness schema reader keeps it. */
 export interface SchemaAddress {
@@ -519,16 +594,24 @@ export interface GoogleLocation {
     regionCode?: string;
   };
   metadata?: { mapsUri?: string };
-  regularHours?: { periods?: unknown[] };
+  regularHours?: { periods?: HoursPeriod[] };
   specialHours?: { specialHourPeriods?: ({ startDate?: { year?: number; month?: number; day?: number } } | null)[] };
   profile?: { description?: string };
   categories?: { primaryCategory?: { displayName?: string }; additionalCategories?: unknown[] };
   reviews?: GoogleReviews | null;
 }
 
+/** @description One opening period of a Google Business Profile location's regular hours. */
+export interface HoursPeriod {
+  openDay?: string;
+  openTime?: { hours?: number; minutes?: number };
+  closeDay?: string;
+  closeTime?: { hours?: number; minutes?: number };
+}
+
 /** @description The latest reviews of a Google Business Profile location. */
 export interface GoogleReviews {
-  reviews?: { replied?: boolean; createTime?: string; starRating?: string }[];
+  reviews?: { id?: string; replied?: boolean; createTime?: string; starRating?: string }[];
   totalReviewCount?: number;
   averageRating?: number;
 }
@@ -536,7 +619,14 @@ export interface GoogleReviews {
 /** @description A Merchant Center product, with the fields the listing rules read. */
 export interface MerchantProduct {
   name?: string;
-  productAttributes?: { link?: string };
+  offerId?: string;
+  productAttributes?: {
+    link?: string;
+    title?: string;
+    availability?: string;
+    adult?: boolean;
+    price?: { amountMicros?: string | number; value?: string | number };
+  };
   attributes?: { link?: string };
   productStatus?: { itemLevelIssues?: { severity?: string; code?: string; description?: string }[] };
 }
@@ -544,7 +634,15 @@ export interface MerchantProduct {
 /** @description What the connected Google accounts returned for the audited site. */
 export interface GoogleListings {
   business?: { checked?: boolean; locations?: GoogleLocation[] } | null;
-  merchant?: { checked?: boolean; products?: MerchantProduct[] } | null;
+  merchant?: {
+    checked?: boolean;
+    products?: MerchantProduct[];
+    freeListings?: {
+      checked?: boolean;
+      days?: number;
+      products?: { offerId?: string; title?: string; clicks?: number; impressions?: number }[];
+    };
+  } | null;
 }
 
 /** @description What the site's DNS TXT records say about its email setup and claimed accounts. */
