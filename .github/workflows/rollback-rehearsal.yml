@@ -1,0 +1,58 @@
+name: rollback-rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Find the serving version and the one before it
+        id: versions
+        run: |
+          npx cf workers deployments list --worker seo-fix-kit --per-page 10 --quiet > "$RUNNER_TEMP/deployments.json"
+          node server/rollback-target.mjs "$RUNNER_TEMP/deployments.json" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - name: Roll back to the version before
+        run: |
+          npx cf workers deployments create --worker seo-fix-kit --strategy percentage \
+            --versions "[{\"version_id\":\"$PREVIOUS\",\"percentage\":100}]"
+        env:
+          PREVIOUS: ${{ steps.versions.outputs.previous }}
+      - name: Check the older version is serving
+        id: back
+        timeout-minutes: 3
+        env:
+          SMOKE_EXPECTED_VERSION_ID: ${{ steps.versions.outputs.previous }}
+        run: node server/smoke-production.mjs rollback | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Roll forward to the version that was serving
+        if: always() && steps.versions.outcome == 'success'
+        run: |
+          npx cf workers deployments create --worker seo-fix-kit --strategy percentage \
+            --versions "[{\"version_id\":\"$SERVING\",\"percentage\":100}]"
+        env:
+          SERVING: ${{ steps.versions.outputs.serving }}
+      - name: Check the original version is serving again
+        if: always() && steps.versions.outcome == 'success'
+        timeout-minutes: 3
+        env:
+          SMOKE_EXPECTED_VERSION_ID: ${{ steps.versions.outputs.serving }}
+        run: node server/smoke-production.mjs rollback | tee -a "$GITHUB_STEP_SUMMARY"

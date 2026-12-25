@@ -8,7 +8,7 @@ import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { formatCount } from "../../lib/format.js";
 import Sentence from "../../components/Sentence.jsx";
 import { requestFixQuote } from "../../lib/requests.js";
-import { teaserStakes } from "../../lib/teaser-stakes.js";
+import { problemAreas, teaserStakes } from "../../lib/teaser-stakes.js";
 import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
 import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
@@ -22,6 +22,8 @@ const plural = (count, one, many = `${one}s`) => `${formatCount(count)} ${count 
 
 export function TeaserReport({ report }) {
   const locked = report.locked || { total: 0, critical: 0, warning: 0, notice: 0, pages: 0, areas: [], locked: [] };
+  const problems = locked.problems || locked.locked;
+  const areas = locked.problems ? problemAreas(locked.problems) : locked.areas;
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const servedError = Boolean(report.servedError);
@@ -97,15 +99,15 @@ export function TeaserReport({ report }) {
           <div className="app-card-head">
             <h2 id="teaser-title">
               {locked.total ? (
-                <>{`We found ${plural(locked.total, "problem")} on ${host}`}</>
+                <>{`We found ${plural(problems.length, "problem")} on ${host}`}</>
               ) : (
                 <>{`We found no problems on ${host}`}</>
               )}
             </h2>
           </div>
-          {locked.areas.length > 0 && (
+          {areas.length > 0 && (
             <ul className="teaser-areas">
-              {locked.areas.map((row) => (
+              {areas.map((row) => (
                 <li key={row.area}>
                   <strong>{row.area}</strong>
                   <span>
@@ -121,26 +123,31 @@ export function TeaserReport({ report }) {
               ))}
             </ul>
           )}
-          {locked.locked.length > 0 && (
+          {problems.length > 0 && (
             <ol className="teaser-locked" aria-label="Locked problems">
-              {locked.locked.slice(0, 8).map((item) => (
+              {problems.slice(0, 8).map((item) => (
                 <li key={item.id} className={item.severity}>
                   <span className="teaser-severity">{SEVERITY_LABELS[item.severity] || item.severity}</span>
-                  <span className="teaser-blur" aria-hidden="true">
-                    ████████ ██████ ██ ████ ███████
-                  </span>
-                  <span className="teaser-area">{item.area}</span>
-                  {item.scoreGain > 0 && <span className="teaser-points">{`+${item.scoreGain} pts`}</span>}
-                  {item.clicksAtStake > 0 && (
-                    <span className="teaser-points">{`${formatCount(item.clicksAtStake)} clicks/mo at stake`}</span>
+                  {item.title ? (
+                    <span className="teaser-title">{item.title}</span>
+                  ) : (
+                    <span className="teaser-blur" aria-hidden="true">
+                      ████████ ██████ ██ ████ ███████
+                    </span>
                   )}
+                  <span className="teaser-meta">
+                    <span className="teaser-area">{item.area}</span>
+                    {item.pages > 1 && <span className="teaser-area">{`${formatCount(item.pages)} pages`}</span>}
+                    {item.scoreGain > 0 && <span className="teaser-points">{`+${item.scoreGain} pts`}</span>}
+                    {item.clicksAtStake > 0 && (
+                      <span className="teaser-points">{`${formatCount(item.clicksAtStake)} clicks/mo at stake`}</span>
+                    )}
+                  </span>
                 </li>
               ))}
             </ol>
           )}
-          {locked.locked.length > 8 && (
-            <p className="quiet-note">{`and ${plural(locked.locked.length - 8, "more problem")}.`}</p>
-          )}
+          {problems.length > 8 && <p className="quiet-note">{`and ${plural(problems.length - 8, "more problem")}.`}</p>}
           {report.storeMarkup && (
             <p className="teaser-gain">
               Your store scores <strong>{report.storeMarkup.score}/100</strong> for AI shopping readiness across{" "}
@@ -463,9 +470,7 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                     <tbody>
                       {shown.map((item) => (
                         <tr className={item.severity} key={item.id}>
-                          <td>
-                            <span className="rnl-teaser-lock">Locked</span>
-                          </td>
+                          <td>{item.title || <span className="rnl-teaser-lock">Locked</span>}</td>
                           <td className="rnl-row-sev">
                             <i aria-hidden="true" />
                             {SEVERITY_LABELS[item.severity] || item.severity}

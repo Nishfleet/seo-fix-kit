@@ -325,6 +325,17 @@
   }
 }
 
+/* Reduced motion removes the shared entrances instead of shortening them. A CSS animation sits on its first keyframe
+   until its start time resolves on the next frame, so even a 1 ms sfk-enter or sfk-fade paints its opacity 0 `from`
+   frame first. Emptying the keyframes here covers every rule that uses them, whatever its selector or file order. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes sfk-enter {
+  }
+
+  @keyframes sfk-fade {
+  }
+}
+
 @keyframes sfk-pulse {
   0%,
   100% {

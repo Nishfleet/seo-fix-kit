@@ -10,6 +10,7 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
 import { approvedQuotes } from "../lib/customer-quotes.js";
 import { ownSiteSpeed } from "../lib/performance.js";
+import { ownScoreHistory } from "../lib/own-score-history.js";
 import { lazy, LLMS_LINK, originOf, textResponse } from "../lib/route-kit.js";
 import { isLocalizedPageReady, localizedPageResponse, withPageHreflang } from "../routes/localized-pages.js";
 import * as pages from "../routes/pages.js";
@@ -45,6 +46,7 @@ import { seoMythsHtml } from "../routes/seo-myths-page.js";
 import { agencyToolsHtml } from "../routes/agency-tools-page.js";
 import { AGENCY_TOOLS_PATH } from "../../shared/agency-tools.js";
 import { linkGraphReady } from "../lib/link-graph.js";
+import { AGENCY_BOOKING_PATH, agencyBookingTarget, agencyBookingUrl } from "../../shared/agency-booking.js";
 
 const platformPages = () => import("../routes/platform-pages.js");
 const freeFixRequest = lazy(() => import("../routes/free-fix-requests.js"), "freeFixRequest");
@@ -219,6 +221,18 @@ export function register(app) {
         headers: secureHeaders({ Location: "/agencies#free-fix", "cache-control": "no-store" })
       })
   );
+  app.get(AGENCY_BOOKING_PATH, (c) => {
+    const bookingUrl = agencyBookingUrl(c.env);
+    if (!bookingUrl) return c.notFound();
+    return new Response(null, {
+      status: 303,
+      headers: secureHeaders({
+        Location: agencyBookingTarget(bookingUrl, { sites: c.req.query("sites"), tool: c.req.query("tool") }),
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex"
+      })
+    });
+  });
   app.post("/agencies/free-fix", async (c) => {
     const refused = crossSiteRefusal(c.req.raw, c.env);
     if (refused) return refused;
@@ -257,15 +271,19 @@ export function register(app) {
     const acceptsMarkdown =
       new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
     if (look.newLook && !acceptsMarkdown) c.set("lookFinal", true);
-    return acceptsMarkdown
-      ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
-      : textResponse(
-          pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env), look),
-          "text/html; charset=utf-8",
-          {
-            "cache-control": "public, max-age=900"
-          }
-        );
+    if (acceptsMarkdown)
+      return textResponse(
+        pages.proofCaseMarkdown(originOf(c), await ownScoreHistory(c.env)),
+        "text/markdown; charset=utf-8"
+      );
+    const [speed, quotes, history] = await Promise.all([
+      ownSiteSpeed(c.env),
+      approvedQuotes(c.env),
+      ownScoreHistory(c.env)
+    ]);
+    return textResponse(pages.proofCaseHtml(originOf(c), speed, quotes, look, history), "text/html; charset=utf-8", {
+      "cache-control": "public, max-age=900"
+    });
   }
   app.get("/proof", proofPage);
   app.get("/proof.md", proofPage);

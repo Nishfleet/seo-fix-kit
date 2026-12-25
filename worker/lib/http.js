@@ -70,7 +70,7 @@ function secureHeaders(input = {}) {
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: https:",
         "connect-src 'self' https://cloudflareinsights.com",
-        "form-action 'self' https://live.dodopayments.com https://test.dodopayments.com",
+        "form-action 'self' https://live.dodopayments.com https://test.dodopayments.com https://cal.com https://calendly.com",
         "base-uri 'self'",
         "object-src 'none'",
         "frame-ancestors 'none'"

@@ -458,7 +458,7 @@ export function templateDownload(slug, filename) {
 
 const compareBlock = (origin, item) => {
   const href = `${origin}/vs/${item.slug}`;
-  return `<li><div class="compare-block-head"><h3><a href="${href}">${esc(item.rival)}</a></h3><p>${esc(item.bestFor)}</p></div><dl><div><dt>${esc(item.rival)} is stronger at</dt><dd>${esc(item.theyWin[0])}</dd></div><div><dt>SEO Fix Kit is stronger at</dt><dd>${esc(item.weWin[0])}</dd></div></dl><p class="compare-block-links"><a href="${href}">Full comparison</a> · <a href="${href}#switching">Why teams switch</a></p></li>`;
+  return `<li><div class="compare-block-head"><h3><a href="${href}">${esc(item.rival)}</a></h3></div><dl><div><dt>${esc(item.rival)} is stronger at</dt><dd>${esc(item.theyWin[0])}</dd></div><div><dt>SEO Fix Kit is stronger at</dt><dd>${esc(item.weWin[0])}</dd></div></dl><details class="compare-pick"><summary>Which to pick</summary><p>${esc(item.bestFor)}</p></details><p class="compare-block-links"><a href="${href}">Full comparison</a> · <a href="${href}#switching">Why teams switch</a></p></li>`;
 };
 
 const switchLinks = (origin, newLook) =>

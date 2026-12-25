@@ -98,6 +98,22 @@ test. The Workflows export above replaces it with the stock path.
 
 Historical dumps remain in `r2://seofixkit-backups/d1/`.
 
+## Restore drill
+
+`.github/workflows/restore-drill.yml` runs `server/restore-drill.mjs`. It takes
+the newest `d1/*.sql` dump in `r2://seofixkit-backups`, imports it into a new
+database named `seofixkit-restore-drill-<run>` through D1's import API, and
+checks `PRAGMA quick_check`, that the restored schema is at most 5 migrations
+behind production and that it holds orders. It always deletes the drill
+database. It reads production only to count `d1_migrations`.
+
+It fails when the newest dump is more than 36 hours old, which is what it
+reports until the daily backup has its `D1_REST_API_TOKEN`. So the monthly
+schedule (the 3rd, 06:17 UTC) stays off until the repository variable
+`RESTORE_DRILL_ENABLED` is `true`; set it once a daily backup has landed. A
+run by hand from the Actions tab works any time. The CI token needs R2 read
+and D1 edit for it.
+
 ## Rehearsal log
 
 - 2026-06-12 — bucket created, first export uploaded, scratch-DB restore

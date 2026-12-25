@@ -1,4 +1,5 @@
 import { SOCIAL_LEADS_ENABLED } from "./feature-switches.js";
+import { agencyBookingUrl } from "./agency-booking.js";
 /** @typedef {{ key: string, envName: string, kind: "data_credits" | "agency_limit" | "rank_daily", name: string, detail: string, usd?: number, limit?: "clientSites" | "teamSeats", amount?: number }} AddonDefinition */
 
 /** @type {AddonDefinition[]} */
@@ -104,7 +105,8 @@ export function pricingPackaging(env = {}) {
     nonprofit: Boolean(nonprofitDiscountCode(env)),
     vatInvoices: vatInvoicesOn(env),
     invoiceEmail: invoiceBillingEmail(env),
-    proSeats: proSeats(env)
+    proSeats: proSeats(env),
+    agencyBooking: agencyBookingUrl(env)
   };
 }
 
