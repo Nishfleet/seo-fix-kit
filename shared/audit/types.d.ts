@@ -3,8 +3,14 @@
 import type { siteSignalFacts } from "../site-signal-rules.js";
 import type { technicalFacts } from "../technical-rules.js";
 import type { ResourceWaterfall } from "../resource-waterfall.js";
+import type { detectFramework } from "../framework-detect.js";
+import type { aiActFacts } from "../ai-act-rules.js";
+import type { regionFacts } from "../region-rules.js";
+import type { brandMarkupFacts } from "../site-name-rules.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
+
+export type FrameworkFacts = ReturnType<typeof detectFramework>;
 
 export interface HreflangTag {
   href?: string;
@@ -99,6 +105,8 @@ export interface PageView {
   source?: string;
   headTags?: HeadTags;
   metaRefresh?: string;
+  framework?: FrameworkFacts | null;
+  schemaJson?: string[];
 }
 
 /** @description Page facts the snippet builders read, plus the address and site name a caller may add. */
@@ -109,16 +117,27 @@ export interface SnippetFacts extends PageView {
 
 export type TechnicalFacts = Partial<ReturnType<typeof technicalFacts>>;
 
+/** @description The HTML hygiene facts static-facts.js gathers per page, one entry per rule module that reads them. */
+export interface HygieneFacts {
+  technical?: TechnicalFacts;
+  emailProtection?: { links: number; hidden: number };
+  aiAct?: ReturnType<typeof aiActFacts>;
+  region?: ReturnType<typeof regionFacts>;
+}
+
+export type BrandMarkupFacts = ReturnType<typeof brandMarkupFacts>;
+
 export interface StaticPageFacts extends PageView {
   schemaTypes?: string[];
   internalLinks?: PageLink[];
   links?: PageLink[];
-  hygiene?: { technical?: TechnicalFacts; emailProtection?: { links: number; hidden: number } };
+  hygiene?: HygieneFacts;
   aiManipulation?: {
     hidden?: { where?: string; text?: string }[];
     promptLinks?: { host?: string; prompt?: string }[];
   };
   botRobots?: { googlebot?: string; bingbot?: string; "googlebot-news"?: string };
+  pinterest?: { verify?: boolean; signals?: boolean };
 }
 
 export interface PageOverlay {
@@ -272,6 +291,7 @@ export interface AuditPage {
   redirectChain?: RedirectStep[];
   storeFacts?: { products?: { hasOffer?: boolean }[] };
   resourceWaterfall?: Partial<ResourceWaterfall>;
+  schemaFacts?: { brand?: BrandMarkupFacts };
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
@@ -454,4 +474,15 @@ export interface MerchantProduct {
 export interface GoogleListings {
   business?: { checked?: boolean; locations?: GoogleLocation[] } | null;
   merchant?: { checked?: boolean; products?: MerchantProduct[] } | null;
+}
+
+/** @description What the site's DNS TXT records say about its email setup and claimed accounts. */
+export interface EmailDns {
+  ok?: boolean;
+  domain?: string;
+  spf?: string[];
+  dmarc?: string;
+  bimi?: string;
+  pinterest?: boolean;
+  error?: string;
 }
