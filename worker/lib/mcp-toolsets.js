@@ -172,6 +172,7 @@ const SETS = {
     "invite_portal_user",
     "remove_portal_user",
     "create_intake_link",
+    "revoke_intake_link",
     "revoke_share"
   ]
 };

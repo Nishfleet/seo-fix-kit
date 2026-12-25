@@ -81,6 +81,7 @@ import { translatorConfigured } from "./report-translation.js";
 import { meteredAiFetch } from "../lib/spend-budget.js";
 import { clientReportHostAccess, reportBrandingForOwner, reportDomainForHost } from "./shares.js";
 import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
+import { isRealView } from "../lib/real-view.js";
 
 const HOST = /^[a-z0-9.-]{1,253}$/;
 const PORTAL_ID = /^[a-f0-9]{16}$/;
@@ -379,6 +380,7 @@ export async function updateAgencyClient(request, env, params) {
   if ((timeZone || null) !== (current?.time_zone || null)) await realignSchedules(env, gate.owner, host);
   if (archive === true && !current?.archived_at) {
     const stopped = await stopHostWork(env, gate.owner, host, { now: archivedAt, reason: "client archived" });
+    await endOrphanPortalSessions(env, gate.owner, { host });
     await env.WAITLIST_DB.prepare(`UPDATE agency_clients SET stopped_json = ? WHERE owner_email = ? AND host = ?`)
       .bind(JSON.stringify(stopped), gate.owner, host)
       .run();
@@ -659,14 +661,37 @@ async function clientEmailFailed(env, tag, error) {
   await logServerError(env, `client-email:${tag}`, error);
 }
 
+/** @description Sign a client out of the portal once they have no active, unarchived client left with this agency, so an old 30-day session does not come back to life when the address is added again or the client is restored. Pass `email` for one login, or `host` for every login on that client. */
+export async function endOrphanPortalSessions(env, owner, { email = "", host = "" } = {}) {
+  const scope = email
+    ? { sql: `email = ?`, values: [email] }
+    : {
+        sql: `email IN (SELECT email FROM client_portal_users WHERE owner_email = ? AND host = ?)`,
+        values: [owner, host]
+      };
+  await env.WAITLIST_DB.prepare(
+    `DELETE FROM client_portal_tokens WHERE owner_email = ? AND kind = 'session' AND ${scope.sql} AND NOT EXISTS (SELECT
+      1 FROM client_portal_users u LEFT JOIN agency_clients c ON c.owner_email = u.owner_email AND c.host = u.host WHERE
+      u.owner_email = client_portal_tokens.owner_email AND u.email = client_portal_tokens.email AND u.revoked_at IS NULL
+      AND c.archived_at IS NULL)`
+  )
+    .bind(owner, ...scope.values)
+    .run();
+}
+
 export async function removePortalUser(request, env, params) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
+  const id = String(params.id || "");
+  const user = await env.WAITLIST_DB.prepare(`SELECT email FROM client_portal_users WHERE id = ? AND owner_email = ?`)
+    .bind(id, gate.owner)
+    .first();
   await env.WAITLIST_DB.prepare(
     `UPDATE client_portal_users SET revoked_at = ? WHERE id = ? AND owner_email = ? AND revoked_at IS NULL`
   )
-    .bind(nowIso(), String(params.id || ""), gate.owner)
+    .bind(nowIso(), id, gate.owner)
     .run();
+  if (user?.email) await endOrphanPortalSessions(env, gate.owner, { email: user.email });
   return jsonNoStore({ ok: true });
 }
 
@@ -1091,7 +1116,8 @@ export async function showProposal(request, env, params, origin, ctx) {
     reportBrandingForOwner(env, row.owner_email),
     clientLocaleFor(env, row.owner_email, row.host)
   ]);
-  if (!(await workspaceViewer(request, env, row.owner_email))) await countProposalOpen(env, row, ctx);
+  if (isRealView(request) && !(await workspaceViewer(request, env, row.owner_email)))
+    await countProposalOpen(env, row, ctx);
   const scope = sentProposalScope(parseJson(row.items_json, []), row.score, row.projected_score, row.host);
   return htmlResponse(
     proposalHtml({
@@ -1483,8 +1509,9 @@ async function portalSession(request, env, owner) {
   const token = cookieValue(request, PORTAL_COOKIE);
   if (!token) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT email FROM client_portal_tokens WHERE token_hash = ? AND kind = 'session' AND owner_email = ? AND expires_at
-      > ?`
+    `SELECT t.email FROM client_portal_tokens t WHERE t.token_hash = ? AND t.kind = 'session' AND t.owner_email = ? AND
+      t.expires_at > ? AND EXISTS (SELECT 1 FROM client_portal_users u WHERE u.owner_email = t.owner_email AND u.email =
+      t.email AND u.revoked_at IS NULL AND u.created_at <= t.created_at)`
   )
     .bind(await sha256Hex(token), owner, nowIso())
     .first();

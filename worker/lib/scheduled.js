@@ -88,6 +88,10 @@ function scheduledLanes(env, extra = {}) {
       ["sweepInterruptedFixApplications", (scheduledEnv) => sweepInterruptedFixApplications(scheduledEnv)],
       ["sweepStuckProspects", (scheduledEnv) => sweepStuckProspects(scheduledEnv)],
       ["recheckPendingSiteClaims", (scheduledEnv) => recheckPendingSiteClaims(scheduledEnv)],
+      [
+        "recheckSenderDomains",
+        async (scheduledEnv) => (await import("../routes/agency-onboarding.js")).recheckSenderDomains(scheduledEnv)
+      ],
       ["runDueAuditSchedules", runDueAuditSchedules],
       ["rerunFixPackAudits", (scheduledEnv) => rerunFixPackAudits(scheduledEnv)],
       ["runSelfAudit", (scheduledEnv) => runSelfAudit(scheduledEnv)],

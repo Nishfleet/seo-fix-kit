@@ -12,6 +12,25 @@ function safePath(url) {
   }
 }
 
+/** @param {{ answerCitations?: number, bingCitations?: number, googleAiImpressions?: number }} ai */
+function aiLabel(ai) {
+  const cited = (ai.answerCitations || 0) + (ai.bingCitations || 0);
+  return [
+    cited ? `cited in ${formatCount(cited)} AI answer${cited === 1 ? "" : "s"}` : "",
+    ai.googleAiImpressions ? `${formatCount(ai.googleAiImpressions)} Google AI impressions` : ""
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** @param {{ keep?: string, aiAdvice?: string }} group */
+function keepNote(group) {
+  if (!group.keep) return "";
+  return group.aiAdvice === "retitle"
+    ? "AI answers cite several of these pages, so retitle them apart rather than merge"
+    : `Keep ${safePath(group.keep)}: AI answers cite it, so merge the others into it`;
+}
+
 function opportunityRows(report, index) {
   const row = (type, query, url, impressions, clicks, position, ctr, detail) => [
     type,
@@ -69,12 +88,12 @@ function opportunityRows(report, index) {
       row(
         "Split search",
         group.query,
-        group.pages.map((page) => `${page.url} (${page.share})`).join("; "),
+        group.pages.map((page) => `${page.url} (${page.share}${page.ai ? `; ${aiLabel(page.ai)}` : ""})`).join("; "),
         "",
         "",
         group.position,
         "",
-        ""
+        keepNote(group)
       )
     ),
     ...(report.breakouts || []).map((item) =>
@@ -221,7 +240,17 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
                 {group.pages.length} pages at average position {formatPosition(group.position)}
               </>
             }
-            proof={group.pages.map((page) => `${safePath(page.url)} ${formatPercent(page.share)}`).join(", ")}
+            proof={[
+              group.pages
+                .map(
+                  (page) =>
+                    `${safePath(page.url)} ${formatPercent(page.share)}${page.ai ? ` (${aiLabel(page.ai)})` : ""}`
+                )
+                .join(", "),
+              keepNote(group)
+            ]
+              .filter(Boolean)
+              .join(". ")}
           />
         ))}
         {(report.breakouts || []).slice(0, 3).map((item) => (

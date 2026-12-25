@@ -42,6 +42,7 @@ import { dnsRecordCheck } from "./access.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { reportInsights } from "../lib/agency-insights.js";
 import { publishedClientSummary } from "../lib/client-summary.js";
+import { isRealView } from "../lib/real-view.js";
 
 const senderName = (branding, language) => {
   const name = branding?.agencyName;
@@ -361,6 +362,12 @@ async function getClientReportPdf(request, env) {
   });
 }
 
+/** @description The agency (or a teammate in its workspace) checking its own client link is not the client opening it. */
+async function ownerViewing(request, env, ownerEmail) {
+  const viewer = await betaAccessStatus(request, env).catch(() => null);
+  return Boolean(viewer?.ok && viewer.ownerEmail === ownerEmail);
+}
+
 async function getClientReport(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname);
@@ -392,11 +399,13 @@ async function getClientReport(request, env) {
     return clientReportLockedResponse(request, branding, shareView, 401);
   }
 
-  await env.WAITLIST_DB.prepare(
-    `UPDATE report_share_links SET last_viewed_at = ?, updated_at = updated_at WHERE id = ?`
-  )
-    .bind(new Date().toISOString(), share.id)
-    .run();
+  if (isRealView(request) && !(await ownerViewing(request, env, share.owner_email))) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE report_share_links SET last_viewed_at = ?, updated_at = updated_at WHERE id = ?`
+    )
+      .bind(new Date().toISOString(), share.id)
+      .run();
+  }
 
   const clientSummary = await publishedClientSummary(env, share.report_id, shareView.locale.language);
   return new Response(
