@@ -5,25 +5,8 @@ TS18048: 'check.scheduled' is possibly 'undefined'.
 TS2339: Property 'blockers' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFilesDe
 TS2339: Property 'blockers' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFilesDe
 TS2339: Property 'cache' does not exist on type '{ now?: Date | undefined; }'.
-TS2339: Property 'data' does not exist on type '{ data: { email: string; code?: string | number | null | undefined; maxUses?: number | undefined; expiresAt?: st
-TS2339: Property 'data' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'data' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'data' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'data' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'data' does not exist on type '{ data: { ownerEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { status?: string | undefined; assignedTo: string | undefined; adminNote: string | undefined; customerNo
 TS2339: Property 'deletionId' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFiles
 TS2339: Property 'deletionId' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFiles
-TS2339: Property 'error' does not exist on type '{ data: { email: string; code?: string | number | null | undefined; maxUses?: number | undefined; expiresAt?: s
-TS2339: Property 'error' does not exist on type '{ data: { email: string; code?: string | number | null | undefined; maxUses?: number | undefined; expiresAt?: s
-TS2339: Property 'error' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; 
-TS2339: Property 'error' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; 
-TS2339: Property 'error' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; 
-TS2339: Property 'error' does not exist on type '{ data: { email: string; confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; 
-TS2339: Property 'error' does not exist on type '{ data: { ownerEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { ownerEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { status?: string | undefined; assignedTo: string | undefined; adminNote: string | undefined; customerN
-TS2339: Property 'error' does not exist on type '{ data: { status?: string | undefined; assignedTo: string | undefined; adminNote: string | undefined; customerN
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; beforeAfterSummary?: undefined; } | { error?: undefined; ok: boolean; beforeAfter
 TS2339: Property 'fetchImpl' does not exist on type '{ now?: Date | undefined; }'.
 TS2339: Property 'includeTest' does not exist on type '{}'.

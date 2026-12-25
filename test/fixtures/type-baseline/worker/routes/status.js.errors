@@ -4,6 +4,7 @@ TS2339: Property 'key' does not exist on type 'false | { key: string; name: stri
 TS2339: Property 'name' does not exist on type 'false | { key: string; name: string; ok: boolean; detail: string; }'.
 TS2339: Property 'ok' does not exist on type 'false | { key: string; name: string; ok: boolean; detail: string; }'.
 TS2345: Argument of type '{ days: { date: string; checks: number; ok: number; }[]; since: string | null; daysCovered: number; uptime: number | null; incidents: 
+TS2740: Type 'Record<string, any>' is missing the following properties from type 'Env': WAITLIST_DB, REPORTS, BACKUP_BUCKET, BACKUP_WORKFLOW, and 14 more.
 TS7005: Variable 'timer' implicitly has an 'any' type.
 TS7006: Parameter '_request' implicitly has an 'any' type.
 TS7006: Parameter 'component' implicitly has an 'any' type.
@@ -41,8 +42,8 @@ TS7006: Parameter 'upstream' implicitly has an 'any[]' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7034: Variable 'timer' implicitly has type 'any' in some locations where its type cannot be determined.
 TS7053: Element implicitly has an 'any' type because expression of type '"page-check"' can't be used to index type 'Record<string, { ok: number; failed: number;
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ mcp: { key: string; detail: string; }; "pu
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ mcp: { key: string; detail: string; }; "pu
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ mcp: { key: string; detail: string; }; "pu
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ mcp: { key: string; detail: string; }; 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ mcp: { key: string; detail: string; }; 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ mcp: { key: string; detail: string; }; 
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Record<string, { ok: number; failed: number; other
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Record<string, { ok: number; failed: number; other

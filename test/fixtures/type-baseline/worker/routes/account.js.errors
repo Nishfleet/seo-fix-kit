@@ -1,14 +1,5 @@
 TS2339: Property 'auditRecorded' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFi
-TS2339: Property 'data' does not exist on type '{ data: { confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { language: string; replace: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'
-TS2339: Property 'data' does not exist on type '{ data: { timeZone: string; locale: string; language: string; appLanguage: string; }; } | { error: { error: stri
 TS2339: Property 'deletedAt' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFilesD
-TS2339: Property 'error' does not exist on type '{ data: { confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { confirmEmail: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { language: string; replace: boolean; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'error' does not exist on type '{ data: { language: string; replace: boolean; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'error' does not exist on type '{ data: { timeZone: string; locale: string; language: string; appLanguage: string; }; } | { error: { error: str
-TS2339: Property 'error' does not exist on type '{ data: { timeZone: string; locale: string; language: string; appLanguage: string; }; } | { error: { error: str
 TS2339: Property 'nextItems' does not exist on type '{}'.
 TS2339: Property 'paymentRecordsKept' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; sto
 TS2339: Property 'storedFilesDeleted' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; sto

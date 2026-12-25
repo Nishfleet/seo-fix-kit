@@ -1,7 +1,6 @@
 TS2339: Property 'owner_email' does not exist on type 'never'.
 TS2339: Property 'signal' does not exist on type '{}'.
 TS2339: Property 'signal' does not exist on type '{}'.
-TS2345: Argument of type '{ sentiment: any; objections: any[]; wrongFacts: any; aspects: { who: any; aspect: any; polarity: any; note: string; }[]; } | null' is
 TS2353: Object literal may only specify known properties, and 'fetcher' does not exist in type '{ resolver?: ((host: any) => any) | undefined; }'.
 TS7005: Variable 'fromOverviews' implicitly has an 'any[]' type.
 TS7005: Variable 'fromOverviews' implicitly has an 'any[]' type.
@@ -138,6 +137,5 @@ TS7006: Parameter 'tier' implicitly has an 'any' type.
 TS7006: Parameter 'tier' implicitly has an 'any' type.
 TS7006: Parameter 'webhookOptions' implicitly has an 'any' type.
 TS7034: Variable 'fromOverviews' implicitly has type 'any[]' in some locations where its type cannot be determined.
-TS7053: Element implicitly has an 'any' type because expression of type '"" | "agency_workspace" | "fix_pack" | "founder" | "proof_monitoring"' can't be used to
-TS7053: Element implicitly has an 'any' type because expression of type '"" | "agency_workspace" | "fix_pack" | "founder" | "proof_monitoring"' can't be used to
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ proof_monitoring: 3; agency_workspace: 25;
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ proof_monitoring: 12; agency_workspace:

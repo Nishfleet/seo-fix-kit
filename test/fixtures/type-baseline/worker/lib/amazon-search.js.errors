@@ -1,7 +1,6 @@
 TS2339: Property 'fetcher' does not exist on type '{ now?: number | undefined; }'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'now' does not exist on type '{}'.
-TS2345: Argument of type '{ host: any; }' is not assignable to parameter of type 'null | undefined'.
 TS7006: Parameter 'checkedAt' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

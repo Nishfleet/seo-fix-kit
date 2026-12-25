@@ -6,10 +6,14 @@
 export const CHECK_PAGE_MARKER = "Check any page the way a browser sees it.";
 const MCP_ACCEPT = "application/json, text/event-stream";
 
+/** @typedef {{ base: string, fetcher: typeof fetch, env?: Record<string, string | undefined> }} CheckOptions */
+
+/** @param {string} message @returns {never} */
 export function fail(message) {
   throw new Error(message);
 }
 
+/** @param {Response} response @param {string} label @returns {Promise<any>} */
 export async function readJson(response, label) {
   const text = await response.text();
   try {
@@ -25,6 +29,7 @@ export async function readJson(response, label) {
   }
 }
 
+/** @param {any} object @param {string[]} keys @returns {string[]} */
 export function falseFields(object, keys) {
   return keys.filter((key) => object?.[key] !== true);
 }
@@ -60,6 +65,7 @@ export async function checkServedVersion({ base, fetcher, env = {} }) {
   return `Worker version ${served} (build ${String(health.build?.sha || "unknown").slice(0, 12)}) is serving`;
 }
 
+/** @param {CheckOptions} options */
 export async function checkPage({ base, fetcher }) {
   const response = await fetcher(`${base}/check`);
   const html = await response.text();
@@ -86,6 +92,9 @@ export function skippedInMaintenance(check) {
   };
 }
 
+/** @param {string} base @param {typeof fetch} fetcher @param {string} token @param {string} method @param {number} id
+ * @returns {Promise<any>}
+ */
 async function mcpCall(base, fetcher, token, method, id) {
   const response = await fetcher(`${base}/mcp`, {
     method: "POST",
@@ -106,6 +115,7 @@ async function mcpCall(base, fetcher, token, method, id) {
   return payload.result;
 }
 
+/** @param {CheckOptions} options */
 export async function checkMcp({ base, fetcher, env = {} }) {
   const token = String(env.MCP_TOKEN || "").trim();
   if (token) {
@@ -128,6 +138,7 @@ export async function checkMcp({ base, fetcher, env = {} }) {
   return `auth challenge + ${card.tools.length} tools`;
 }
 
+/** @param {CheckOptions} options */
 export async function checkPublicCheck({ base, fetcher, env = {} }) {
   const response = await fetcher(`${base}/api/public-check`, {
     method: "POST",
@@ -141,6 +152,7 @@ export async function checkPublicCheck({ base, fetcher, env = {} }) {
   return `score ${payload.score}`;
 }
 
+/** @param {CheckOptions} options */
 export async function checkSignIn({ base, fetcher, env = {} }) {
   const response = await fetcher(`${base}/api/access/request`, {
     method: "POST",
@@ -154,6 +166,7 @@ export async function checkSignIn({ base, fetcher, env = {} }) {
   return "link sent";
 }
 
+/** @param {CheckOptions} options */
 export async function checkDodoTestCheckout({ base, fetcher, env = {} }) {
   const response = await fetcher("https://test.dodopayments.com/checkouts", {
     method: "POST",
@@ -177,6 +190,7 @@ export async function checkDodoTestCheckout({ base, fetcher, env = {} }) {
  * @returns {Array<[string, (options: any) => Promise<string>]>}
  */
 export function inProcessChecks(env = {}, now = new Date()) {
+  /** @type {Array<[string, (options: any) => Promise<string>]>} */
   const checks = [
     ["public-check", checkPublicCheck],
     ["mcp", checkMcp]

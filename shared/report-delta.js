@@ -62,6 +62,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null, { ru
   const fixedIssues = previousIssues.filter((issue) => !currentByKey.has(issue.key)).map(deltaIssue);
   const rulesBefore = reportRulesVersion(previousReport);
   /** @description A problem only a check added since the last report could find is not a regression. */
+  /** @param {IssueRow} issue */
   const fromNewCheck = (issue) => Boolean(issue.ruleId) && since(issue.ruleId) > rulesBefore;
   const appeared = currentIssues.filter((issue) => !previousByKey.has(issue.key));
   const newIssues = appeared.filter((issue) => !fromNewCheck(issue)).map(deltaIssue);
@@ -69,7 +70,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null, { ru
   const persistentIssues = currentIssues
     .filter((issue) => previousByKey.has(issue.key))
     .map((issue) => {
-      const before = previousByKey.get(issue.key);
+      const before = /** @type {IssueRow} */ (previousByKey.get(issue.key));
       return deltaIssue({ ...issue, previousSeverity: before.severity, previousEvidence: before.evidence });
     });
 
@@ -121,6 +122,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null, { ru
   };
 }
 
+/** @param {any} delta @returns {string[]} */
 function reportDeltaBriefLines(delta) {
   if (delta.status === "first_run") {
     return [
@@ -178,6 +180,7 @@ function reportDeltaBriefLines(delta) {
   return lines;
 }
 
+/** @param {string} brief @param {any} delta @returns {string} */
 export function appendReportDeltaBrief(brief, delta) {
   if (brief.includes("## Audit history delta")) return brief;
   const section = markdownLineBreaks(reportDeltaBriefLines(delta)).join("\n");
@@ -186,10 +189,14 @@ export function appendReportDeltaBrief(brief, delta) {
   return brief.replace(closing, `${section}\n${closing}`);
 }
 
+/** @typedef {{ key: string, ruleId: string, severity: string, title: string, pageUrl: string, pageLabel: string,
+ *   evidence: string, fix: string, confidence: string, source: string, type: string }} IssueRow */
+
+/** @param {any} [report] @returns {IssueRow[]} */
 const issueRows = (report = {}) =>
   (report.findings || [])
-    .filter((finding) => finding?.severity && finding.severity !== "good")
-    .map((finding) => ({
+    .filter((/** @type {any} */ finding) => finding?.severity && finding.severity !== "good")
+    .map((/** @type {any} */ finding) => ({
       key: issueKey(finding),
       ruleId: ruleIdFor(finding),
       severity: finding.severity,
@@ -208,7 +215,9 @@ export function openIssueKeys(report = {}) {
   return new Set(issueRows(report).map((issue) => issue.key));
 }
 
+/** @param {IssueRow[]} [issues] @returns {Map<string, IssueRow>} */
 function mapByIssueKey(issues = []) {
+  /** @type {Map<string, IssueRow>} */
   const map = new Map();
   for (const issue of issues) {
     if (!map.has(issue.key)) map.set(issue.key, issue);
@@ -216,6 +225,7 @@ function mapByIssueKey(issues = []) {
   return map;
 }
 
+/** @param {Partial<IssueRow> & { previousSeverity?: string, previousEvidence?: string }} [issue] */
 const deltaIssue = (issue = {}) => ({
   severity: issue.severity || "notice",
   previousSeverity: issue.previousSeverity || "",
@@ -232,7 +242,8 @@ const deltaIssue = (issue = {}) => ({
 });
 
 /** @description One problem on one page across reports: its rule (shared/rule-ids.js), not its wording, so a
- * reworded check is still the same problem and history holds. Stored as fingerprints in score_history. */
+ * reworded check is still the same problem and history holds. Stored as fingerprints in score_history.
+ * @param {any} [finding] @returns {string} */
 const issueKey = (finding = {}) =>
   [
     finding.type || "",
@@ -241,6 +252,7 @@ const issueKey = (finding = {}) =>
     normalizeText(finding.source || "")
   ].join("|");
 
+/** @param {Array<{ severity?: string }>} [issues] @param {string} [severity] @returns {number} */
 const severityCount = (issues = [], severity = "") => issues.filter((issue) => issue.severity === severity).length;
 
 const normalizeText = (value = "") =>

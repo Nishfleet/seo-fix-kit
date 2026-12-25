@@ -11,6 +11,18 @@ import { buildRenderedPerformanceSummary, parsePageSpeedResult, shouldRunPageSpe
 
 export const PAGESPEED_TOP_PAGES = 6;
 
+/** @description Gives a pending PageSpeed Insights answer at most waitMs, then resolves as a timeout so the audit falls back to its own browser's load times. With no waitMs the answer is awaited in full. */
+/** @template T @param {Promise<T>} pending @param {number | undefined} waitMs @returns {Promise<T | { error: Error }>} */
+export function pageSpeedWithin(pending, waitMs) {
+  if (!(Number(waitMs) > 0)) return pending;
+  let cancel = () => {};
+  const late = new Promise((resolve) => {
+    const id = setTimeout(() => resolve({ error: new Error(PAGESPEED_REASONS.timeout) }), Number(waitMs));
+    cancel = () => clearTimeout(id);
+  });
+  return Promise.race([pending.finally(() => cancel()), late]);
+}
+
 /** @description The home page's performance block: PageSpeed Insights when it answered, otherwise the rendered-browser measurements with the reason. */
 /** @param {AuditPage | null | undefined} homePage @param {Promise<{ raw?: PageSpeedResponse, error?: unknown } | null>} pageSpeedPending */
 export async function collectPerformanceInsights(homePage, pageSpeedPending) {

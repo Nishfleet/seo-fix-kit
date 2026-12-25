@@ -3,11 +3,12 @@ ALL /api/deep-health <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* 
 ALL /mcp <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /mcp
 ALL /portal <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /portal > /portal/*
 ALL /portal/* <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /portal/*
-DELETE /admin/agency-outreach/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/agency-outreach/:id
-DELETE /admin/report-grants/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/report-grants/:id
-DELETE /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/reviewer-access
-DELETE /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/roadmap/:id
-DELETE /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/session
+DELETE /admin/agency-outreach/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > DELETE /admin/agency-outreach/:id
+DELETE /admin/report-grants/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > DELETE /admin/report-grants/:id
+DELETE /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > DELETE /admin/reviewer-access
+DELETE /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > DELETE /admin/roadmap/:id
+DELETE /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > DELETE /admin/session
+DELETE /api/account/recovery/contact <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/account/recovery/contact
 DELETE /api/agency/intake-links/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/agency/intake-links/:id
 DELETE /api/agency/intake/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/agency/intake/:id
 DELETE /api/agency/portal-users/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > DELETE /api/agency/portal-users/:id
@@ -90,21 +91,26 @@ GET /accessibility <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /accessib
 GET /account <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account
 GET /account/email-change <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/email-change
 GET /account/email-change/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/email-change/cancel
-GET /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/agency-outreach
-GET /admin/data-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/data-requests
-GET /admin/discount-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/discount-requests
-GET /admin/email-health <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/email-health
-GET /admin/feedback <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/feedback
-GET /admin/funnel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/funnel
-GET /admin/leads.csv <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/leads.csv
-GET /admin/metrics/revenue <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/metrics/revenue
-GET /admin/report-grants <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/report-grants
-GET /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/roadmap
-GET /admin/shopify-purchases <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/shopify-purchases
-GET /admin/summary <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/summary
-GET /admin/support <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/support
+GET /account/recovery <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/recovery
+GET /account/recovery/accept <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/recovery/accept
+GET /account/recovery/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/recovery/cancel
+GET /account/recovery/continue <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/recovery/continue
+GET /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/agency-outreach
+GET /admin/data-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/data-requests
+GET /admin/discount-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/discount-requests
+GET /admin/email-health <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/email-health
+GET /admin/feedback <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/feedback
+GET /admin/funnel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/funnel
+GET /admin/leads.csv <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/leads.csv
+GET /admin/metrics/revenue <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/metrics/revenue
+GET /admin/report-grants <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/report-grants
+GET /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/roadmap
+GET /admin/shopify-purchases <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/shopify-purchases
+GET /admin/summary <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/summary
+GET /admin/support <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > GET /admin/support
 GET /agencies <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /agencies
 GET /agencies/book <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /agencies/book
+GET /agencies/free-fix <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /agencies/free-fix
 GET /agent-skills <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /agent-skills
 GET /ai-answer-readiness <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /ai-answer-readiness
 GET /ai-prompts <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /ai-prompts
@@ -114,6 +120,7 @@ GET /api/account/email-preferences <- /* > /* > /* > /* > /* > /* > /* > /* > /a
 GET /api/account/export <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/account/export
 GET /api/account/heard-about <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/account/heard-about
 GET /api/account/ip-allowlist <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/account/ip-allowlist
+GET /api/account/recovery <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/account/recovery
 GET /api/account/regional <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/account/regional
 GET /api/account/search-term-sharing <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/account/search-term-sharing
 GET /api/account/security <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/account/security
@@ -302,6 +309,7 @@ GET /ar/pricing <- /* > /* > /* > /* > /* > /* > /* > /* > GET /ar/pricing > /*
 GET /ar/tools <- /* > /* > /* > /* > /* > /* > /* > /* > GET /ar/tools > /*
 GET /ask <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /ask
 GET /badge/:file{[a-f0-9]+\.svg} <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /badge/:file{[a-f0-9]+\.svg}
+GET /best-seo-tools-for-agencies <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /best-seo-tools-for-agencies
 GET /beta <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /beta > GET /beta/*
 GET /beta/* <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /beta/*
 GET /blog <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /blog
@@ -631,10 +639,10 @@ OPTIONS /api/rum <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /*
 OPTIONS /ask <- /* > /* > /* > /* > /* > /* > /* > /* > /* > OPTIONS /ask
 OPTIONS /oauth/register <- /* > /* > /* > /* > /* > /* > /* > /* > /* > OPTIONS /oauth/register
 OPTIONS /oauth/token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > OPTIONS /oauth/token
-PATCH /admin/agency-outreach/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/agency-outreach/:id
-PATCH /admin/fix-requests/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/fix-requests/:id
-PATCH /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/roadmap/:id
-PATCH /admin/support/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/support/:id
+PATCH /admin/agency-outreach/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > PATCH /admin/agency-outreach/:id
+PATCH /admin/fix-requests/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > PATCH /admin/fix-requests/:id
+PATCH /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > PATCH /admin/roadmap/:id
+PATCH /admin/support/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > PATCH /admin/support/:id
 PATCH /api/agency/clients/:host <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PATCH /api/agency/clients/:host
 PATCH /api/ai-visibility/sites/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PATCH /api/ai-visibility/sites/:id
 PATCH /api/developer/tokens/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PATCH /api/developer/tokens/:id
@@ -661,23 +669,28 @@ POST /.well-known/agent.json <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POS
 POST /a2a <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /a2a
 POST /account/email-change <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/email-change
 POST /account/email-change/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/email-change/cancel
-POST /admin/account-deletions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/account-deletions
-POST /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/agency-outreach
-POST /admin/ai-visibility/compare-models <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ai-visibility/compare-models
-POST /admin/beta-session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/beta-session
-POST /admin/data-feature-check <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/data-feature-check
-POST /admin/data-requests/erase <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/data-requests/erase
-POST /admin/discount-requests/:id/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/discount-requests/:id/approve
-POST /admin/discount-requests/:id/decline <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/discount-requests/:id/decline
-POST /admin/email-suppressions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/email-suppressions
-POST /admin/feedback/:token/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/feedback/:token/approve
-POST /admin/invites <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/invites
-POST /admin/ops/test-alert <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ops/test-alert
-POST /admin/report-grants <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/report-grants
-POST /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/reviewer-access
-POST /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/roadmap
-POST /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/session
-POST /admin/shopify-refunds <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/shopify-refunds
+POST /account/recovery <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/recovery
+POST /account/recovery/accept <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/recovery/accept
+POST /account/recovery/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/recovery/cancel
+POST /account/recovery/finish <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/recovery/finish
+POST /account/recovery/start <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/recovery/start
+POST /admin/account-deletions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/account-deletions
+POST /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/agency-outreach
+POST /admin/ai-visibility/compare-models <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/ai-visibility/compare-models
+POST /admin/beta-session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/beta-session
+POST /admin/data-feature-check <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/data-feature-check
+POST /admin/data-requests/erase <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/data-requests/erase
+POST /admin/discount-requests/:id/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/discount-requests/:id/approve
+POST /admin/discount-requests/:id/decline <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/discount-requests/:id/decline
+POST /admin/email-suppressions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/email-suppressions
+POST /admin/feedback/:token/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/feedback/:token/approve
+POST /admin/invites <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/invites
+POST /admin/ops/test-alert <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/ops/test-alert
+POST /admin/report-grants <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/report-grants
+POST /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/reviewer-access
+POST /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/roadmap
+POST /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/session
+POST /admin/shopify-refunds <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /admin/* > POST /admin/shopify-refunds
 POST /agencies/free-fix <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /agencies/free-fix
 POST /api/access/request <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/request
 POST /api/access/track <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/track
@@ -688,6 +701,7 @@ POST /api/account/email <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api
 POST /api/account/email-language <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/account/email-language
 POST /api/account/email-preferences <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/account/email-preferences
 POST /api/account/heard-about <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/account/heard-about
+POST /api/account/recovery/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/account/recovery/cancel
 POST /api/account/regional <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/account/regional
 POST /api/account/search-term-sharing <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/account/search-term-sharing
 POST /api/account/sessions/revoke <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/account/sessions/revoke
@@ -970,6 +984,7 @@ POST /v1/webhooks <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* 
 POST /v1/webhooks/:id/deliveries/:deliveryId/redeliver <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > POST /v1/webhooks/:id/deliveries/:deliveryId/redeliver
 POST /v1/webhooks/:id/test <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > POST /v1/webhooks/:id/test
 PUT /api/account/ip-allowlist <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/account/ip-allowlist
+PUT /api/account/recovery/contact <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/account/recovery/contact
 PUT /api/account/team-sign-in <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/account/team-sign-in
 PUT /api/agency/clients/:host/access <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/agency/clients/:host/access
 PUT /api/agency/proposals/:id/answer <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/agency/proposals/:id/answer

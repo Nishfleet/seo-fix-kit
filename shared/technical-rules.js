@@ -605,7 +605,7 @@ export function technicalFindings({ pages = [], conditionalProbe = null, parity 
   return findings;
 }
 
-/** @param {Record<string, string> | null} [headers] */
+/** @param {Record<string, string> | null} [headers] @returns {{ etag: string, lastModified: string, request: Record<string, string> | null }} */
 export function conditionalRequestHeaders(headers = {}) {
   const etag = headerOf(headers, "etag");
   const lastModified = headerOf(headers, "last-modified");

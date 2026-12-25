@@ -1,3 +1,5 @@
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
 TS18048: 'base.access' is possibly 'undefined'.
 TS18048: 'base.access' is possibly 'undefined'.
 TS18048: 'base.access' is possibly 'undefined'.
@@ -40,21 +42,6 @@ TS2339: Property 'connection' does not exist on type '{ response?: Response | un
 TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; connecti
 TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; connecti
 TS2339: Property 'created_at' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; ops: { pageUrl: string; key: string; value: string | null; issueIds?: string[] |
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; ops: { pageUrl: string; key: string; value: string | null; issueIds?: string[] |
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; ops: { pageUrl: string; key: string; value: string | null; issueIds?: string[] |
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; ops: { pageUrl: string; key: string; value: string | null; issueIds?: string[] |
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; ops: { pageUrl: string; key: string; value: string | null; issueIds?: string[] |
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; ops?: { pageUrl: string; key: string; value: string | null; issueIds?: string[] 
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; ops?: { pageUrl: string; key: string; value: string | null; issueIds?: string[] 
-TS2339: Property 'data' does not exist on type '{ data: { reportId: string; siteUrl: string; shop: string; region: string; }; } | { error: { error: string; fiel
-TS2339: Property 'data' does not exist on type '{ data: { reportId: string; siteUrl: string; shop: string; region: string; }; } | { error: { error: string; fiel
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; ops: { pageUrl: string; key: string; value: string | null; issueIds?: string[] 
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; ops: { pageUrl: string; key: string; value: string | null; issueIds?: string[] 
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; ops?: { pageUrl: string; key: string; value: string | null; issueIds?: string[]
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; ops?: { pageUrl: string; key: string; value: string | null; issueIds?: string[]
-TS2339: Property 'error' does not exist on type '{ data: { reportId: string; siteUrl: string; shop: string; region: string; }; } | { error: { error: string; fie
-TS2339: Property 'error' does not exist on type '{ data: { reportId: string; siteUrl: string; shop: string; region: string; }; } | { error: { error: string; fie
 TS2339: Property 'error' does not exist on type '{ rows: { pageUrl: any; key: any; label: string; before: any; after: any; changed: boolean; issueIds: any; targ
 TS2339: Property 'error' does not exist on type '{}'.
 TS2339: Property 'id' does not exist on type '{}'.
@@ -146,6 +133,7 @@ TS2339: Property 'unknownKeys' does not exist on type '{ ok: boolean; status: nu
 TS2339: Property 'unsupported' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
 TS2339: Property 'verified_at' does not exist on type '{}'.
 TS2339: Property 'verify_json' does not exist on type '{}'.
+TS2345: Argument of type 'object | undefined' is not assignable to parameter of type 'ReportAccess'.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'adapter' implicitly has an 'any' type.
 TS7006: Parameter 'application' implicitly has an 'any' type.

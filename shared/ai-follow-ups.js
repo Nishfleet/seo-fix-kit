@@ -6,8 +6,10 @@ export const FOLLOW_UP_AUTO_TRACK = Object.freeze({ proof_monitoring: 2, agency_
 
 export const FOLLOW_UP_SOURCE = "follow_up";
 
+/** @param {unknown} value @returns {any[]} */
 const list = (value) => (Array.isArray(value) ? value : []);
 
+/** @param {unknown} text @returns {string} */
 export function followUpKey(text) {
   return String(text || "")
     .toLowerCase()
@@ -15,6 +17,7 @@ export function followUpKey(text) {
     .trim();
 }
 
+/** @param {unknown} values @returns {string[]} */
 export function cleanFollowUps(values) {
   const seen = new Set();
   const out = [];
@@ -29,14 +32,17 @@ export function cleanFollowUps(values) {
   return out;
 }
 
+/** @param {any} payload @returns {string[]} */
 export function perplexityFollowUps(payload) {
   return cleanFollowUps(payload?.related_questions);
 }
 
+/** @param {any} payload @returns {string[]} */
 export function braveFollowUps(payload) {
   return cleanFollowUps(list(payload?.faq?.results).map((row) => row?.question));
 }
 
+/** @param {any} payload @returns {string[]} */
 export function dataForSeoFollowUps(payload) {
   const items = list(payload?.tasks?.[0]?.result?.[0]?.items);
   return cleanFollowUps(
@@ -47,8 +53,11 @@ export function dataForSeoFollowUps(payload) {
   );
 }
 
-export const autoTrackLimit = (plan) => FOLLOW_UP_AUTO_TRACK[plan] || 0;
+/** @param {string} plan @returns {number} */
+export const autoTrackLimit = (plan) =>
+  FOLLOW_UP_AUTO_TRACK[/** @type {keyof typeof FOLLOW_UP_AUTO_TRACK} */ (plan)] || 0;
 
+/** @param {any} row @param {Set<string>} [trackedKeys] */
 export function followUpView(row, trackedKeys = new Set()) {
   return {
     text: row.text,
@@ -64,6 +73,10 @@ export function followUpView(row, trackedKeys = new Set()) {
   };
 }
 
+/** @param {unknown} rows
+ * @param {{ prompts?: Array<string | { text?: string } | null | undefined>, limit?: number, room?: number }} [options]
+ * @returns {any[]}
+ */
 export function autoTrackPicks(rows, { prompts = [], limit = 0, room = 0 } = {}) {
   const tracked = new Set(prompts.map((prompt) => followUpKey(typeof prompt === "string" ? prompt : prompt?.text)));
   const take = Math.max(0, Math.min(limit, room));

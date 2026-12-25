@@ -1,8 +1,0 @@
-TS2339: Property 'ALERT_NTFY_URL' does not exist on type '{}'.
-TS2339: Property 'SLACK_ALERT_WEBHOOK_URL' does not exist on type '{}'.
-TS2345: Argument of type '{ method: string; headers: { "content-type": string; title: string; priority: string; tags: string; click: string; }; body: string; si
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'line' implicitly has an 'any' type.
-TS7006: Parameter 'line' implicitly has an 'any' type.
-TS7006: Parameter 'target' implicitly has an 'any' type.
-TS7006: Parameter 'value' implicitly has an 'any' type.

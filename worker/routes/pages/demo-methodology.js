@@ -16,6 +16,7 @@ const DEMO_TITLE = "Sample SEO audit report - SEO Fix Kit";
 const DEMO_DESCRIPTION =
   "A full sample SEO Fix Kit report for a made-up 46-page React app: score, problems with raw vs rendered evidence, fixes, AI prompts, repair queue and rerun.";
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] @returns {string} */
 export const demoHtml = (origin, { newLook = false } = {}) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
@@ -46,6 +47,7 @@ ${DEMO_REPORT_STYLE}
   </body>
 </html>`;
 
+/** @param {number} index @param {number} step @returns {string} */
 const loopSquare = (index, step) => {
   const row = Math.floor(index / 18);
   let state = (index * 7) % 5 === 0 ? "warn" : (index * 11) % 6 === 0 ? "notice" : "fine";
@@ -55,6 +57,7 @@ const loopSquare = (index, step) => {
   return `<i class="sq-${state}"></i>`;
 };
 
+/** @param {number} step @param {boolean} newLook @returns {string} */
 const loopMap = (step, newLook) =>
   newLook
     ? `<div class="loop-map" aria-hidden="true">${Array.from({ length: 72 }, (_, index) => loopSquare(index, step)).join("")}</div>`
@@ -73,6 +76,7 @@ const CHECK_GROUPS = [
   ]
 ];
 
+/** @param {string} origin @param {(href: string, text: string) => string} ext @returns {string} */
 const METHODOLOGY_COMPARISONS = (origin, ext) => `      <section class="band">
         <h2>Compared with other tools</h2>
         <p>The tools below are good at what they do. Each summary uses the tool's own published claims and prices, checked in December 2026, so check its site for what is current. Our limits apply to every comparison: no ranking or citation guarantees.</p>
@@ -113,8 +117,10 @@ const METHODOLOGY_COMPARISONS = (origin, ext) => `      <section class="band">
         <p>SEO Fix Kit handles what needs a server: audits of up to 1,000 pages, a sitemap inventory of up to 50,000 URLs, staged large crawls, a repair queue that keeps approvals and rerun results, implementation notes, and the Fix Pack. For one page, the <a href="${origin}/check">page check</a> is free with no account. For a whole site, see <a href="${origin}/pricing">pricing</a>.</p>
       </section>`;
 
+/** @param {string} origin @param {Partial<Env>} [env] @param {{ newLook?: boolean }} [options] */
 export function methodologyHtml(origin, env = {}, { newLook = false } = {}) {
   const engines = trackedEnginesText(env);
+  /** @param {string} href @param {string} text */
   const ext = (href, text) => `<a href="${href}" rel="nofollow noopener" target="_blank">${text}</a>`;
   const comparisons = METHODOLOGY_COMPARISONS(origin, ext);
   const comparisonCount = (comparisons.match(/<h2>Compared with /g) || []).length;
