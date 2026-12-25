@@ -70,35 +70,61 @@
   top: 18px;
 }
 
+/* The button is the tap target (24px, 44px for touch); the dot inside it stays 18px. */
 .chart-note button {
   align-items: center;
-  background: var(--bg-raised, #fff);
-  border: 1px solid var(--line-strong, #999);
-  border-radius: 999px;
+  background: none;
+  border: 0;
   color: var(--ink);
   cursor: pointer;
   display: flex;
   font-size: 10px;
   font-weight: 600;
-  height: 18px;
+  height: 24px;
   justify-content: center;
-  left: -9px;
+  left: 0;
   line-height: 1;
-  min-width: 18px;
-  padding: 0 3px;
+  min-width: 24px;
+  padding: 0;
   pointer-events: auto;
   position: absolute;
-  top: 0;
+  top: -3px;
+  transform: translateX(-50%);
 }
 
-.chart-note button:hover,
-.chart-note.is-open button {
+.chart-note button > span {
+  align-items: center;
+  background: var(--bg-raised, #fff);
+  border: 1px solid var(--line-strong, #999);
+  border-radius: 999px;
+  box-sizing: border-box;
+  display: flex;
+  height: 18px;
+  justify-content: center;
+  min-width: 18px;
+  padding: 0 3px;
+}
+
+.chart-note button:hover > span,
+.chart-note.is-open button > span {
   border-color: var(--ink);
 }
 
 .chart-note button:focus-visible {
+  outline: none;
+}
+
+.chart-note button:focus-visible > span {
   outline: 2px solid var(--focus, var(--accent-strong));
   outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .chart-note button {
+    height: 44px;
+    min-width: 44px;
+    top: -13px;
+  }
 }
 
 .chart-note-tip {
@@ -265,9 +291,18 @@
 
 .spark-notes .chart-note button {
   font-size: 9px;
+  top: -5px;
+}
+
+.spark-notes .chart-note button > span {
   height: 14px;
-  left: -7px;
   min-width: 14px;
+}
+
+@media (pointer: coarse) {
+  .spark-notes .chart-note button {
+    top: -15px;
+  }
 }
 
 .spark-notes .chart-note::before {
