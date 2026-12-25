@@ -1,8 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EXAMPLE_SITE, changelogWeeks, heroArtFor, squareCounts } from "../worker/lib/new-look-art.js";
-import { closingHtml, withBand, withClosing, withHeroArt, withPageShape } from "../worker/lib/new-look-shape.js";
+import {
+  EXAMPLE_SITE,
+  catalogueAreas,
+  changelogWeeks,
+  heroArtFor,
+  mythSwaps,
+  squareCounts
+} from "../worker/lib/new-look-art.js";
+import {
+  closingHtml,
+  withBand,
+  withClosing,
+  withHeroArt,
+  withHeroScale,
+  withPageShape
+} from "../worker/lib/new-look-shape.js";
 import { CHANGELOG } from "../shared/acquisition-pages.js";
+import { CHECK_CATALOGUE, checkCatalogueSummary } from "../shared/check-catalogue.js";
+import { AGENT_SKILLS } from "../shared/agent-skills.js";
+import { SEO_MYTHS } from "../shared/seo-myths.js";
+import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 
 const FAMILY_PAGES = [
   "/tools",
@@ -136,4 +154,98 @@ test("hub pages take the larger headline class and reference pages keep their ow
   assert.match(withPageShape(html, "/templates"), /class="hero-light nl-reading nl-hub"/);
   for (const path of ["/docs", "/glossary", "/docs/first-audit", "/templates/seo-audit-checklist"])
     assert.doesNotMatch(withPageShape(html, path), /nl-hub/, path);
+});
+
+const REFERENCE_PAGES = ["/methodology", "/seo-myths", "/agent-skills", "/ai-prompts", "/checks"];
+
+test("reference pages each open with one labelled picture and nothing inside it to focus", () => {
+  for (const path of REFERENCE_PAGES) {
+    const art = heroArtFor(path);
+    assert.equal((art.match(/<figure class="hero-art/g) || []).length, 1, path);
+    assert.match(art, /^<figure class="hero-art [^"]+" role="img" aria-label="[^"]{40,}" data-hero-art>/, path);
+    assert.doesNotMatch(art, /<(a|button|input|select|textarea|pre)\b|tabindex=|role="status"|aria-live/, path);
+  }
+  assert.match(heroArtFor("/methodology"), /<figcaption class="art-note">Example/);
+  assert.match(heroArtFor("/ai-prompts"), /<figcaption class="art-note">Example/);
+});
+
+test("the audit loop's rerun map turns exactly the losing and warning pages green, and the score adds up", () => {
+  const art = heroArtFor("/methodology");
+  const counts = squareCounts(EXAMPLE_SITE.pages);
+  const after = EXAMPLE_SITE.score + EXAMPLE_SITE.problems.reduce((sum, problem) => sum + problem.points, 0);
+  const rerun = art.slice(art.indexOf("art-loop-rerun"));
+  assert.equal((rerun.match(/<i class="sq-fixed"><\/i>/g) || []).length, counts.bad + counts.warn + 1);
+  assert.match(rerun, new RegExp(`${counts.bad + counts.warn} fixed.*${counts.fine} fine`));
+  assert.match(art, new RegExp(`${EXAMPLE_SITE.problems.length} problems kept`));
+  assert.match(art, new RegExp(`${EXAMPLE_SITE.score} → ${after}`));
+});
+
+test("the check catalogue picture adds up by severity and by area to the real count", () => {
+  const summary = checkCatalogueSummary();
+  const rows = catalogueAreas(summary);
+  assert.equal(
+    rows.reduce((sum, row) => sum + row.count, 0),
+    summary.total
+  );
+  assert.equal(summary.critical + summary.warning + summary.notice, summary.total);
+  const art = heroArtFor("/checks");
+  assert.match(art, new RegExp(`<span>${summary.total} checks</span>`));
+  assert.match(art, new RegExp(`${summary.critical} critical.*${summary.warning} warnings.*${summary.notice} notices`));
+  assert.equal(rows.filter((row) => row.rest).length, 1);
+});
+
+test("myths in the picture each name a real check that the myth's own section lists instead", () => {
+  const swaps = mythSwaps();
+  assert.ok(swaps.length >= 3);
+  for (const swap of swaps) {
+    assert.ok(
+      CHECK_CATALOGUE.some((check) => check.title === swap.title),
+      swap.title
+    );
+    assert.ok(
+      SEO_MYTHS.some((myth) => myth.checks.includes(swap.title)),
+      swap.title
+    );
+    assert.ok(heroArtFor("/seo-myths").includes(swap.title.replace(/'/g, "&#39;")), swap.title);
+  }
+});
+
+test("the agent skills tally shows one square per skill and the real skill count", () => {
+  const art = heroArtFor("/agent-skills");
+  assert.equal((art.match(/<i><\/i>/g) || []).length, AGENT_SKILLS.length);
+  assert.match(art, new RegExp(`${AGENT_SKILLS.length} skills`));
+});
+
+test("generator tools, docs articles, legal pages, status, roadmap, demo and support stay without a picture", () => {
+  const generators = FREE_TOOLS.filter((tool) => !tool.live).map((tool) => `/tools/${tool.slug}`);
+  assert.ok(generators.length >= 10);
+  for (const path of [
+    ...generators,
+    "/docs/first-audit",
+    "/docs/crawler",
+    "/privacy",
+    "/terms",
+    "/dpa",
+    "/status",
+    "/roadmap",
+    "/demo",
+    "/support",
+    "/agencies"
+  ])
+    assert.equal(heroArtFor(path), "", path);
+});
+
+test("use-case heroes take the colour field and the wide picture, reference heroes the compact one", () => {
+  const html = '<main id="main"><section class="hero enter has-art"><div class="hero-text"></div></section></main>';
+  for (const path of ["/shopify-seo-audit", "/rendered-vs-static-seo-audit", "/ai-answer-readiness"])
+    assert.match(
+      withHeroScale(html, path),
+      /<section class="hero enter has-art" data-hero-field="green" data-art-size="wide">/,
+      path
+    );
+  for (const path of REFERENCE_PAGES)
+    assert.match(withHeroScale(html, path), /<section class="hero enter has-art" data-art-size="compact">/, path);
+  for (const path of ["/vs/screaming-frog", "/pricing", "/issues"]) assert.equal(withHeroScale(html, path), html, path);
+  const bare = '<main id="main"><section class="hero enter"><h1>T</h1></section></main>';
+  assert.equal(withHeroScale(bare, "/shopify-seo-audit"), bare);
 });

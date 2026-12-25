@@ -7118,3 +7118,221 @@
 :root[data-look="new"] .lost :is(.result-bar, .chip) {
   font-size: 13px;
 }
+
+/* Picture scale by family: use cases set a wide card (520px) on a full-bleed green-tinted field, the default stays
+   440px, and reference pages (methodology, myths, skills, prompts, checks) carry a compact 380px card so the reading
+   column keeps the room. The field is light, so the page's one navy surface stays its closing band. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="wide"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  }
+
+  :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="compact"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main:has(> .has-art[data-hero-field]) {
+  overflow-x: visible;
+}
+
+:root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] {
+  border-image: linear-gradient(180deg, #e8f3ed 0%, #f1f7f4 64%, #ffffff 100%) fill 0 / 0 / clamp(40px, 6vw, 72px) 100vw
+    0;
+  padding-bottom: clamp(32px, 4vw, 56px);
+}
+
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] {
+    align-items: center;
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] > .hero-art {
+  background: none;
+  padding: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] .art-card {
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(15, 27, 45, 0.06),
+    0 12px 32px -12px rgba(15, 27, 45, 0.16);
+  padding: 22px 24px;
+}
+
+:root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] .art-note {
+  margin-inline: 2px;
+}
+
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main > .has-art[data-art-size="wide"] .art-map {
+    gap: 6px;
+    margin-block: 18px 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] {
+    border-image-outset: 32px 100vw 0;
+  }
+}
+
+/* Reference-page pictures: the audit loop (crawl map before and after a rerun), myths swapped for real checks, the
+   skill tally, an assistant's answer and the check catalogue by severity and area. */
+:root[data-look="new"] body[data-site-header] main .art-loop-step {
+  margin-top: 12px;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-loop-step .art-map {
+  margin-block: 8px 8px;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-label {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-label b {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-label span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-kept {
+  border-left: 2px solid var(--accent-line);
+  color: var(--ink-2);
+  margin: 14px 0 0;
+  padding-left: 10px;
+}
+
+:root[data-look="new"] body[data-site-header] main :is(.art-swaps, .art-answer, .art-areas) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-swaps li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-swaps li + li {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-swaps s {
+  color: var(--ink-3);
+  text-decoration-color: var(--ink-3);
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-swaps li > span {
+  align-items: baseline;
+  color: var(--ink);
+  display: grid;
+  font-weight: var(--weight-semibold);
+  gap: 8px;
+  grid-template-columns: 10px minmax(0, 1fr);
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-ask {
+  background: var(--surface-well);
+  border-radius: 8px;
+  color: var(--ink);
+  margin: 12px 0 0 auto;
+  max-width: 88%;
+  padding: 10px 12px;
+  width: fit-content;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-reply {
+  color: var(--ink-2);
+  margin: 12px 0 2px;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-answer .art-row {
+  padding: 8px 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-bar {
+  display: block;
+  height: 8px;
+  width: 100%;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-card > .art-bar {
+  border-radius: 4px;
+  margin: 14px 0 10px;
+  overflow: hidden;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-bar .bar-bad {
+  fill: var(--bad);
+}
+
+:root[data-look="new"] body[data-site-header] main .art-bar .bar-warn {
+  fill: var(--warn);
+}
+
+:root[data-look="new"] body[data-site-header] main .art-bar .bar-notice {
+  fill: var(--square-notice);
+}
+
+:root[data-look="new"] body[data-site-header] main .art-areas {
+  border-top: 1px solid var(--line-2);
+  margin-top: 12px;
+  padding-top: 6px;
+}
+
+:root[data-look="new"] body[data-site-header] main .art-areas li {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 13em) minmax(0, 1fr) 2.2em;
+  padding: 5px 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-areas li > span {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body[data-site-header] main .art-areas .art-bar {
+  fill: var(--ink-2);
+  height: 6px;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-art .art-areas b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  text-align: right;
+}
+
+/* Phones: each reference picture keeps a crop whose numbers still add up, and an example keeps its "Example" note.
+   The catalogue shows its areas there, since the severity totals sit right under the hero. Where the page's main
+   action (the install line, the first prompt to copy) would drop out of the first screen, the picture waits for a
+   wider screen. */
+@media (max-width: 760px) {
+  :root[data-look="new"] body[data-site-header] main > .has-art > figure.hero-art:is(.art-is-skills, .art-is-chat),
+  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-catalogue :is(.art-card > .art-bar, .art-legend),
+  :root[data-look="new"] body[data-site-header] main .hero-art :is(.art-loop-kept, .art-loop-rerun),
+  :root[data-look="new"] body[data-site-header] main .hero-art .art-swaps li:nth-child(n + 3) {
+    display: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-catalogue .art-areas {
+    border-top: 0;
+    margin-top: 4px;
+    padding-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main figure.hero-art.art-is-loop > figcaption.art-note {
+    display: block;
+  }
+}
