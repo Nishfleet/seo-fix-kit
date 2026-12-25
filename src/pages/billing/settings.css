@@ -337,7 +337,7 @@
   opacity: 0.45;
 }
 
-.integrations-list li > span:first-child strong {
+.integrations-list li strong {
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
@@ -354,16 +354,6 @@
   color: var(--ink-3);
   font-size: 13px;
   white-space: nowrap;
-}
-
-.integrations-state.good {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.integrations-state.warn {
-  color: var(--warning, var(--ink-2));
-  font-weight: 600;
 }
 
 .audit-widget-preview {

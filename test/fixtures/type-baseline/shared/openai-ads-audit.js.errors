@@ -1,0 +1,21 @@
+TS2339: Property 'cpc' does not exist on type '{ impressions: number; clicks: number; spend: number; conversions: number | null; }'.
+TS2339: Property 'ctr' does not exist on type '{ impressions: number; clicks: number; spend: number; conversions: number | null; }'.
+TS2339: Property 'ctr' does not exist on type '{ impressions: number; clicks: number; spend: number; conversions: number | null; }'.
+TS2339: Property 'ctr' does not exist on type '{ impressions: number; clicks: number; spend: number; conversions: number | null; }'.
+TS2339: Property 'ctr' does not exist on type '{ impressions: number; clicks: number; spend: number; conversions: number | null; }'.
+TS2339: Property 'currency' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'name' does not exist on type '{}'.
+TS7006: Parameter 'account' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'campaigns' implicitly has an 'any[]' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ id: any; name: any; status: any; impressions: numbe

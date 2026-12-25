@@ -1,0 +1,17 @@
+TS2339: Property 'canonical' does not exist on type '{}'.
+TS2339: Property 'canonical' does not exist on type '{}'.
+TS2339: Property 'internalLinks' does not exist on type '{}'.
+TS2339: Property 'internalLinks' does not exist on type '{}'.
+TS2339: Property 'robots' does not exist on type '{}'.
+TS2339: Property 'robots' does not exist on type '{}'.
+TS2339: Property 'schemaTypes' does not exist on type '{}'.
+TS2339: Property 'schemaTypes' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'viewport' does not exist on type '{}'.
+TS2339: Property 'viewport' does not exist on type '{}'.
+TS2339: Property 'wordCount' does not exist on type '{}'.
+TS2339: Property 'wordCount' does not exist on type '{}'.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'samples' implicitly has an 'any[]' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.

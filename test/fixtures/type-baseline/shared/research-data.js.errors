@@ -1,0 +1,86 @@
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
+TS2339: Property 'count' does not exist on type '{}'.
+TS2339: Property 'estimated_paid_traffic_cost' does not exist on type '{}'.
+TS2339: Property 'etv' does not exist on type '{}'.
+TS2339: Property 'is_lost' does not exist on type '{}'.
+TS2339: Property 'is_new' does not exist on type '{}'.
+TS2339: Property 'pos_1' does not exist on type '{}'.
+TS2339: Property 'pos_2_3' does not exist on type '{}'.
+TS2339: Property 'pos_4_10' does not exist on type '{}'.
+TS2345: Argument of type 'number | null' is not assignable to parameter of type 'number'.
+TS2531: Object is possibly 'null'.
+TS2531: Object is possibly 'null'.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'data' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'field' implicitly has an 'any' type.
+TS7006: Parameter 'historyPayload' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'ownRows' implicitly has an 'any' type.
+TS7006: Parameter 'ownRows' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'rankPayload' implicitly has an 'any' type.
+TS7006: Parameter 'rival' implicitly has an 'any' type.
+TS7006: Parameter 'rivalRows' implicitly has an 'any' type.
+TS7006: Parameter 'rivals' implicitly has an 'any' type.
+TS7006: Parameter 'rivals' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'targets' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'tokens' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'linkingDomains' implicitly has an 'any[]' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.

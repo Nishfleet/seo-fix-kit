@@ -1,0 +1,20 @@
+TS2339: Property 'finalUrl' does not exist on type '{}'.
+TS2339: Property 'headers' does not exist on type '{}'.
+TS2339: Property 'headers' does not exist on type '{}'.
+TS2339: Property 'indexability' does not exist on type '{}'.
+TS2339: Property 'isHtml' does not exist on type '{}'.
+TS2339: Property 'key_pages_change_at' does not exist on type '{}'.
+TS2339: Property 'key_pages_change_json' does not exist on type '{}'.
+TS2339: Property 'key_pages_checked_at' does not exist on type '{}'.
+TS2339: Property 'key_pages_json' does not exist on type '{}'.
+TS2339: Property 'redirected' does not exist on type '{}'.
+TS2339: Property 'static' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7006: Parameter 'entitlements' implicitly has an 'any[]' type.
+TS7006: Parameter 'reportPages' implicitly has an 'any[]' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'label' implicitly has an 'any' type.

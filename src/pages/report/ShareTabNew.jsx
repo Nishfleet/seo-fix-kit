@@ -4,6 +4,7 @@ import { useLocation } from "../../lib/router-hooks.js";
 import { apiFetch } from "../../api.js";
 import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
+import { StatusLabel } from "../../components/look/Look.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { loadScoreBadge } from "../../lib/requests.js";
@@ -74,7 +75,14 @@ function useRowStates(report) {
           ? `${domains[0].domain}, not verified`
           : "None",
     badge: !badge.data ? "" : badge.data.badge ? "On" : "Off",
-    domainOff: tools.data?.domainsEnabled === false
+    domainOff: tools.data?.domainsEnabled === false,
+    tones: {
+      summary: summary.data?.summary ? (summary.data.published ? "good" : "warning") : "neutral",
+      proposal: tools.data?.agencyActive && mine.length ? "good" : "neutral",
+      branding: unlocked && branding.agencyName && branding.agencyName !== "SEO Fix Kit" ? "good" : "neutral",
+      domain: verified ? "good" : domains.length ? "warning" : "neutral",
+      badge: badge.data?.badge ? "good" : "neutral"
+    }
   };
 }
 
@@ -123,7 +131,9 @@ export default function ShareTabNew({ report, focusCreateLink = 0 }) {
                   <span className="share-nl-row-title">{item.title}</span>
                   <span className="share-nl-row-text">{item.text}</span>
                 </span>
-                <span className="share-nl-row-state">{states[item.key]}</span>
+                <StatusLabel className="share-nl-row-state" tone={states.tones[item.key]}>
+                  {states[item.key]}
+                </StatusLabel>
                 <Icon name="chevron" size={16} />
               </button>
             </li>

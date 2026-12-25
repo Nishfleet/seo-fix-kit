@@ -1,0 +1,112 @@
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS18048: 'found.listing' is possibly 'undefined'.
+TS2339: Property 'accessToken' does not exist on type '{ error: string; } | { error: string; listings: never[]; accessToken?: undefined; } | { error?: undefined
+TS2339: Property 'account' does not exist on type 'GoogleLocation'.
+TS2339: Property 'account' does not exist on type 'GoogleLocation'.
+TS2339: Property 'account' does not exist on type 'GoogleLocation'.
+TS2339: Property 'account' does not exist on type 'GoogleLocation'.
+TS2339: Property 'listing' does not exist on type '{ error: string; accessToken?: undefined; listing?: undefined; } | { error?: undefined; accessToken: string; 
+TS2339: Property 'listings' does not exist on type '{ error: string; } | { error: string; listings: never[]; accessToken?: undefined; } | { error?: undefined; a
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'account' implicitly has an 'any' type.
+TS7006: Parameter 'attributeMask' implicitly has an 'any' type.
+TS7006: Parameter 'attributes' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'comment' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'field' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'linkName' implicitly has an 'any' type.
+TS7006: Parameter 'linkName' implicitly has an 'any' type.
+TS7006: Parameter 'listing' implicitly has an 'any' type.
+TS7006: Parameter 'listing' implicitly has an 'any' type.
+TS7006: Parameter 'listing' implicitly has an 'any' type.
+TS7006: Parameter 'listing' implicitly has an 'any' type.
+TS7006: Parameter 'listing' implicitly has an 'any' type.
+TS7006: Parameter 'listing' implicitly has an 'any' type.
+TS7006: Parameter 'location' implicitly has an 'any' type.
+TS7006: Parameter 'location' implicitly has an 'any' type.
+TS7006: Parameter 'mediaName' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'readMask' implicitly has an 'any' type.
+TS7006: Parameter 'readMask' implicitly has an 'any' type.
+TS7006: Parameter 'reply' implicitly has an 'any' type.
+TS7006: Parameter 'review' implicitly has an 'any' type.
+TS7006: Parameter 'review' implicitly has an 'any' type.
+TS7006: Parameter 'review' implicitly has an 'any' type.
+TS7006: Parameter 'reviewId' implicitly has an 'any' type.
+TS7006: Parameter 'reviewId' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sourceUrl' implicitly has an 'any' type.
+TS7006: Parameter 'updateMask' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ ONE: number; TWO: number; THREE: number; FOUR: numb

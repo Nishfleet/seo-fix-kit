@@ -1,0 +1,12 @@
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'template' implicitly has an 'any' type.
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7022: 'graph' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+TS7023: 'nestedTypes' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its 
+TS7023: 'typesOf' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its retu
+TS7031: Binding element 'pageUrl' implicitly has an 'any' type.
+TS7031: Binding element 'sourceUrl' implicitly has an 'any' type.

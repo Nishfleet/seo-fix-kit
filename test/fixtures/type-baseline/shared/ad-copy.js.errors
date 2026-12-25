@@ -1,0 +1,22 @@
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'paidAds' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'facts' implicitly has an 'any' type.
+TS7006: Parameter 'gap' implicitly has an 'any' type.
+TS7006: Parameter 'gap' implicitly has an 'any' type.
+TS7006: Parameter 'group' implicitly has an 'any' type.
+TS7006: Parameter 'group' implicitly has an 'any' type.
+TS7006: Parameter 'groups' implicitly has an 'any[]' type.
+TS7006: Parameter 'heading' implicitly has an 'any' type.
+TS7006: Parameter 'heading' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'keywords' implicitly has an 'any[]' type.

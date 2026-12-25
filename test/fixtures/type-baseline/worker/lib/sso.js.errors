@@ -1,0 +1,44 @@
+TS2339: Property 'nonce' does not exist on type '{ now?: number | undefined; }'.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'claims' implicitly has an 'any' type.
+TS7006: Parameter 'claims' implicitly has an 'any' type.
+TS7006: Parameter 'decoded' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'email' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'idToken' implicitly has an 'any' type.
+TS7006: Parameter 'jwksUrl' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'provider' implicitly has an 'any' type.
+TS7006: Parameter 'providerId' implicitly has an 'any' type.
+TS7006: Parameter 'providerId' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'verifier' implicitly has an 'any' type.
+TS7031: Binding element 'challenge' implicitly has an 'any' type.
+TS7031: Binding element 'code' implicitly has an 'any' type.
+TS7031: Binding element 'nonce' implicitly has an 'any' type.
+TS7031: Binding element 'redirectUri' implicitly has an 'any' type.
+TS7031: Binding element 'redirectUri' implicitly has an 'any' type.
+TS7031: Binding element 'state' implicitly has an 'any' type.
+TS7031: Binding element 'verifier' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ google: { name: string; clientId: (env: any) => str

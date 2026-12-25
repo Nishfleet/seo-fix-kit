@@ -18,28 +18,38 @@ const VOID = new Set([
 const BRAND_HEADINGS = new Set(["h1", "h2", "h3"]);
 const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", middot: "·", rarr: "→" };
 
+/** @param {string} text */
 const decode = (text) =>
   text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name) => {
-    if (name[0] !== "#") return NAMED[name.toLowerCase()] ?? whole;
+    if (name[0] !== "#") return /** @type {Record<string, string>} */ (NAMED)[name.toLowerCase()] ?? whole;
     const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
     return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
   });
 
-const encode = (text) => text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char]);
+/** @param {string} text */
+const encode = (text) =>
+  text.replace(
+    /[&<>]/g,
+    (char) => /** @type {Record<string, string>} */ ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char]
+  );
 
+/** @param {string} text */
 const curlyApostrophes = (text) =>
   text
     .replace(/(\w)'(\w)/g, "$1\u2019$2")
     .replace(/(\s|^)'(\w)/g, "$1\u2018$2")
     .replace(/(\w[.,!?]?)'(\s|$|[.,;:!?)])/g, "$1\u2019$2");
 
+/** @param {string} attrs @param {string} name */
 const withClass = (attrs, name) =>
   /\sclass="/.test(attrs) ? attrs.replace(/\sclass="([^"]*)"/, ` class="$1 ${name}"`) : `${attrs} class="${name}"`;
 
 const LINK_THEN_DOT = /(<a\b[^>]*>(?:(?!<\/a>)[\s\S])*<\/a>)(?: (?:·|&middot;)(?= )|(\.)$)?/g;
 
+/** @param {string} inner */
 const linkItems = (inner) => inner.replace(LINK_THEN_DOT, (whole, link) => `<span class="dot-item">${link}</span>`);
 
+/** @param {string} html */
 const markDotLinks = (html) =>
   html.replace(/<p\b([^>]*)>([\s\S]*?)<\/p>/g, (whole, attrs, inner) => {
     const links = (inner.match(/<a\b/g) || []).length;
@@ -54,6 +64,7 @@ const markDotLinks = (html) =>
 
 const TOKEN = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)([^>]*)>|[^<]+|</g;
 
+/** @param {string} html */
 function typesetMain(html) {
   const out = [];
   const open = [];
@@ -106,6 +117,7 @@ function typesetMain(html) {
   return out.join("");
 }
 
+/** @param {string} html */
 export function typesetPreviewMain(html) {
   const start = html.search(/<main\b/);
   const end = html.lastIndexOf("</main>");

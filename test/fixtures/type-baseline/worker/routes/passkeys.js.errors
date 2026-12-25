@@ -1,0 +1,96 @@
+TS2339: Property 'data' does not exist on type '{ data: { id: string; clientDataJSON: string; authenticatorData: string; signature: string; }; } | { error: { er
+TS2339: Property 'data' does not exist on type '{ data: { id: string; clientDataJSON: string; authenticatorData: string; signature: string; }; } | { error: { er
+TS2339: Property 'data' does not exist on type '{ data: { id: string; clientDataJSON: string; authenticatorData: string; signature: string; }; } | { error: { er
+TS2339: Property 'data' does not exist on type '{ data: { id: string; rawId: string; clientDataJSON: string; authenticatorData: string; publicKey: string; publi
+TS2339: Property 'data' does not exist on type '{ data: { id: string; rawId: string; clientDataJSON: string; authenticatorData: string; publicKey: string; publi
+TS2339: Property 'data' does not exist on type '{ data: { id: string; rawId: string; clientDataJSON: string; authenticatorData: string; publicKey: string; publi
+TS2339: Property 'data' does not exist on type '{ data: { id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { includeThisDevice?: boolean | undefined; keepApiKeys?: boolean | undefined; }; } | { error: { error: s
+TS2339: Property 'data' does not exist on type '{ data: { includeThisDevice?: boolean | undefined; keepApiKeys?: boolean | undefined; }; } | { error: { error: s
+TS2339: Property 'data' does not exist on type '{ data: { name: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'data' does not exist on type '{ data: { name: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { id: string; clientDataJSON: string; authenticatorData: string; signature: string; }; } | { error: { e
+TS2339: Property 'error' does not exist on type '{ data: { id: string; clientDataJSON: string; authenticatorData: string; signature: string; }; } | { error: { e
+TS2339: Property 'error' does not exist on type '{ data: { id: string; rawId: string; clientDataJSON: string; authenticatorData: string; publicKey: string; publ
+TS2339: Property 'error' does not exist on type '{ data: { id: string; rawId: string; clientDataJSON: string; authenticatorData: string; publicKey: string; publ
+TS2339: Property 'error' does not exist on type '{ data: { id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { id: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { includeThisDevice?: boolean | undefined; keepApiKeys?: boolean | undefined; }; } | { error: { error: 
+TS2339: Property 'error' does not exist on type '{ data: { includeThisDevice?: boolean | undefined; keepApiKeys?: boolean | undefined; }; } | { error: { error: 
+TS2339: Property 'error' does not exist on type '{ data: { name: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { name: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'build' implicitly has an 'any' type.
+TS7006: Parameter 'challenge' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'credentialId' implicitly has an 'any' type.
+TS7006: Parameter 'email' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'held' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'prefix' implicitly has an 'any' type.
+TS7006: Parameter 'purpose' implicitly has an 'any' type.
+TS7006: Parameter 'purpose' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'teammate' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'until' implicitly has an 'any' type.
+TS7006: Parameter 'where' implicitly has an 'any' type.
+TS7031: Binding element 'added' implicitly has an 'any' type.
+TS7031: Binding element 'email' implicitly has an 'any' type.
+TS7031: Binding element 'heldHours' implicitly has an 'any' type.
+TS7031: Binding element 'heldHours' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7031: Binding element 'owner' implicitly has an 'any' type.
+TS7031: Binding element 'owner' implicitly has an 'any' type.
+TS7031: Binding element 'owners' implicitly has an 'any' type.

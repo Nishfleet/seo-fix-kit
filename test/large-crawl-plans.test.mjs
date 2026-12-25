@@ -278,3 +278,56 @@ test("a big frontier lands through the queue in chunks, batches stay unclaimable
   assert.deepEqual({ ...state() }, { frontier_stored_count: 2500, frontier_ingestion_status: "complete" });
   assert.equal(waiting(), 0, "batches open for rendering once the frontier is whole");
 });
+
+test("a null seed URL is skipped instead of failing the crawl", () => {
+  const created = createLargeRenderedCrawlJob({
+    ownerEmail: OWNER,
+    targetUrl: "https://big.example/",
+    targetPages: 100,
+    seedUrls: [null, "https://big.example/seeded"],
+    inventoryUrls: []
+  });
+  assert.ok(created.frontierRows.some((row) => row.url === "https://big.example/seeded"));
+});
+
+test("null entries in a batch proof are skipped and the real pages are still saved", async () => {
+  const db = createTestD1();
+  entitle(db, "proof_monitoring");
+  const session = signIn(db);
+  const env = { WAITLIST_DB: db, BROWSER: {}, SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN: "worker-token" };
+  const created = createLargeRenderedCrawlJob({
+    ownerEmail: OWNER,
+    targetUrl: "https://big.example/p1",
+    targetPages: 100,
+    inventoryUrls: []
+  });
+  created.job.frontierIngestionStatus = "complete";
+  created.job.frontierStoredCount = created.frontierRows.length;
+  await insertLargeRenderedCrawl(env, created);
+  const job = db.sqlite.prepare("SELECT * FROM large_crawl_jobs").get();
+  const batch = db.sqlite.prepare("SELECT * FROM large_crawl_batches ORDER BY batch_index LIMIT 1").get();
+  db.sqlite
+    .prepare("UPDATE large_crawl_batches SET status = 'running', leased_at = ? WHERE id = ?")
+    .run(now(), batch.id);
+  db.sqlite.prepare("UPDATE large_crawl_frontier SET status = 'rendering' WHERE batch_id = ?").run(batch.id);
+  const frontier = db.sqlite.prepare("SELECT * FROM large_crawl_frontier WHERE batch_id = ? LIMIT 1").get(batch.id);
+  const response = await app.fetch(
+    new Request(`https://seofixkit.com/api/large-crawls/${job.id}/batches/${batch.id}/proof`, {
+      method: "POST",
+      headers: {
+        cookie: `sfk_beta_session=${session}`,
+        "content-type": "application/json",
+        "x-seofixkit-worker-token": "worker-token"
+      },
+      body: JSON.stringify({
+        pages: [null, 5, { ...fakePage(frontier.url), frontierId: frontier.id }],
+        failures: [null]
+      })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(response.status, 200);
+  const saved = db.sqlite.prepare("SELECT status FROM large_crawl_frontier WHERE id = ?").get(frontier.id);
+  assert.equal(saved.status, "rendered");
+});

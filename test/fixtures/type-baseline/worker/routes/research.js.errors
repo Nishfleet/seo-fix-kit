@@ -1,0 +1,89 @@
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'libraries' does not exist on type '{ domain: string; links: { meta: string; google: string; }; serpCopy: any[]; transparency: null; transparen
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2741: Property 'seed' is missing in type '{ mode: any; target: string; market: any; }' but required in type '{ market: any; mode: any; seed: any; target: any;
+TS2741: Property 'seed' is missing in type '{ mode: any; target: string; market: any; }' but required in type '{ market: any; mode: any; seed: any; target: any;
+TS2741: Property 'target' is missing in type '{ mode: any; seed: string; market: any; }' but required in type '{ market: any; mode: any; seed: any; target: any;
+TS7006: Parameter 'base' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'own' implicitly has an 'any' type.
+TS7006: Parameter 'own' implicitly has an 'any' type.
+TS7006: Parameter 'own' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'research' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'run' implicitly has an 'any' type.
+TS7006: Parameter 'run' implicitly has an 'any' type.
+TS7006: Parameter 'stored' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ US: { language: string; prior: number; 

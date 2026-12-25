@@ -1,0 +1,13 @@
+TS2322: Type 'string[]' is not assignable to type 'never[]'.
+TS2339: Property 'agencyName' does not exist on type '{}'.
+TS2339: Property 'brandColor' does not exist on type '{}'.
+TS2339: Property 'brandName' does not exist on type '{}'.
+TS2339: Property 'footerText' does not exist on type '{}'.
+TS2339: Property 'logoUrl' does not exist on type '{}'.
+TS2339: Property 'logoUrl' does not exist on type '{}'.
+TS7006: Parameter 'agencyName' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.

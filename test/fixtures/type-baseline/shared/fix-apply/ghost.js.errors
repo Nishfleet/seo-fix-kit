@@ -1,0 +1,35 @@
+TS18046: 'error' is of type 'unknown'.
+TS18046: 'error' is of type 'unknown'.
+TS2339: Property 'codeinjection_head' does not exist on type '{ updated_at?: undefined; } | { updated_at: any; }'.
+TS2339: Property 'feature_image_alt' does not exist on type '{ updated_at?: undefined; } | { updated_at: any; }'.
+TS2339: Property 'status' does not exist on type 'Error'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | number | boolean'.
+TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | number | boolean'.
+TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+TS2345: Argument of type '{ [x: string]: ({ updated_at?: undefined; } | { updated_at: any; })[]; }' is not assignable to parameter of type 'undefined'.
+TS7006: Parameter 'adminKey' implicitly has an 'any' type.
+TS7006: Parameter 'bytes' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'hex' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'method' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7031: Binding element 'request' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: string; description: string; canonical: stri
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ updated_at?: undefined; } | { updated_at: any; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ title: string; description: string; canonical: s

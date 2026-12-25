@@ -1,0 +1,23 @@
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'privateAddressResolver' does not exist on type '{}'.
+TS7005: Variable 'dead' implicitly has an 'any[]' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'links' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'rival' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7034: Variable 'dead' implicitly has type 'any[]' in some locations where its type cannot be determined.

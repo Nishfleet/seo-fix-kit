@@ -1,0 +1,20 @@
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'call' implicitly has an 'any' type.
+TS7031: Binding element 'channel' implicitly has an 'any' type.
+TS7031: Binding element 'channels' implicitly has an 'any' type.
+TS7031: Binding element 'keyword' implicitly has an 'any' type.
+TS7031: Binding element 'lead_id' implicitly has an 'any' type.
+TS7031: Binding element 'mode' implicitly has an 'any' type.
+TS7031: Binding element 'mode' implicitly has an 'any' type.
+TS7031: Binding element 'mode' implicitly has an 'any' type.
+TS7031: Binding element 'mode' implicitly has an 'any' type.
+TS7031: Binding element 'stack_id' implicitly has an 'any' type.
+TS7031: Binding element 'stack_id' implicitly has an 'any' type.
+TS7031: Binding element 'status' implicitly has an 'any' type.
+TS7031: Binding element 'subreddit' implicitly has an 'any' type.
+TS7031: Binding element 'target_url' implicitly has an 'any' type.

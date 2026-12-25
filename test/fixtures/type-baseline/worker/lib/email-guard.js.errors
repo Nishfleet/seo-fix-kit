@@ -1,0 +1,37 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS7006: Parameter 'batch' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'db' implicitly has an 'any' type.
+TS7006: Parameter 'email' implicitly has an 'any' type.
+TS7006: Parameter 'email' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'event' implicitly has an 'any' type.
+TS7006: Parameter 'hash' implicitly has an 'any' type.
+TS7006: Parameter 'hashes' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'tag' implicitly has an 'any' type.
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7031: Binding element 'error' implicitly has an 'any' type.
+TS7031: Binding element 'hashes' implicitly has an 'any' type.
+TS7031: Binding element 'hashes' implicitly has an 'any' type.
+TS7031: Binding element 'reason' implicitly has an 'any' type.
+TS7031: Binding element 'source' implicitly has an 'any' type.
+TS7031: Binding element 'status' implicitly has an 'any' type.
+TS7031: Binding element 'tag' implicitly has an 'any' type.
+TS7031: Binding element 'tag' implicitly has an 'any' type.
+TS7031: Binding element 'tag' implicitly has an 'any' type.
+TS7031: Binding element 'to' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

@@ -1,0 +1,73 @@
+TS18048: 'settings' is possibly 'undefined'.
+TS18048: 'settings' is possibly 'undefined'.
+TS18048: 'settings' is possibly 'undefined'.
+TS18048: 'settings' is possibly 'undefined'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'destinations' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'kit' implicitly has an 'any' type.
+TS7006: Parameter 'kit' implicitly has an 'any' type.
+TS7006: Parameter 'kit' implicitly has an 'any' type.
+TS7006: Parameter 'kit' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'reminder' implicitly has an 'any' type.
+TS7006: Parameter 'reportKit' implicitly has an 'any' type.
+TS7006: Parameter 'reportKit' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'sid' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ email: 100; sms: 200; }>'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google"; facebook: "Facebook"; tr

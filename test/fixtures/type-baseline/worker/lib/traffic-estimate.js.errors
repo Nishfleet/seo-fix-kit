@@ -1,0 +1,30 @@
+TS2339: Property 'fetcher' does not exist on type '{ now?: number | undefined; rankFetcher?: ((input: string | Request<any, CfProperties<any>> | URL, init?: Req
+TS2339: Property 'message' does not exist on type '{}'.
+TS2741: Property 'seed' is missing in type '{ mode: string; target: any; market: any; }' but required in type '{ market: any; mode: any; seed: any; target: any;
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'load' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'on' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'run' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7031: Binding element 'compare' implicitly has an 'any[]' type.
+TS7031: Binding element 'market' implicitly has an 'any' type.
+TS7031: Binding element 'measured' implicitly has an 'any' type.
+TS7031: Binding element 'own' implicitly has an 'any' type.
+TS7031: Binding element 'target' implicitly has an 'any' type.

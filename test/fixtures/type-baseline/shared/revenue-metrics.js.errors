@@ -1,0 +1,57 @@
+TS2339: Property 'now' does not exist on type '{ months?: number | undefined; }'.
+TS2345: Argument of type 'any' is not assignable to parameter of type 'never'.
+TS7005: Variable 'owners' implicitly has an 'any[]' type.
+TS7006: Parameter 'amountMinor' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'cancellations' implicitly has an 'any[]' type.
+TS7006: Parameter 'changes' implicitly has an 'any[]' type.
+TS7006: Parameter 'channel' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'from' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'lead' implicitly has an 'any' type.
+TS7006: Parameter 'leads' implicitly has an 'any[]' type.
+TS7006: Parameter 'map' implicitly has an 'any' type.
+TS7006: Parameter 'map' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'n' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'outcome' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'step' implicitly has an 'any' type.
+TS7006: Parameter 'step' implicitly has an 'any' type.
+TS7006: Parameter 'step' implicitly has an 'any' type.
+TS7006: Parameter 'timeline' implicitly has an 'any' type.
+TS7006: Parameter 'timeline' implicitly has an 'any' type.
+TS7006: Parameter 'to' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.
+TS7031: Binding element 'audits' implicitly has an 'any[]' type.
+TS7031: Binding element 'fixPacks' implicitly has an 'any[]' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'payments' implicitly has an 'any[]' type.
+TS7031: Binding element 'signups' implicitly has an 'any[]' type.
+TS7031: Binding element 'timeline' implicitly has an 'any' type.
+TS7031: Binding element 'timeline' implicitly has an 'any' type.
+TS7031: Binding element 'uses' implicitly has an 'any[]' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ agency_workspace: number; proof_monitoring: numb
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ agency_workspace: number; proof_monitoring: numb
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ day: number; week: number; month: number; year: 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ proof_monitoring: number; agency_workspace: numb

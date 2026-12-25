@@ -1,0 +1,26 @@
+TS2339: Property 'title' does not exist on type '{}'.
+TS2532: Object is possibly 'undefined'.
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issue' implicitly has an 'any' type.
+TS7006: Parameter 'issues' implicitly has an 'any[]' type.
+TS7006: Parameter 'issues' implicitly has an 'any[]' type.
+TS7006: Parameter 'issues' implicitly has an 'any[]' type.
+TS7006: Parameter 'severity' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: string; warning: string; notice: string; 

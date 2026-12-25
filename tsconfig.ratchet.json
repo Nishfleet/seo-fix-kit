@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["worker/routes/**/*.js", "worker/env.d.ts"]
+}

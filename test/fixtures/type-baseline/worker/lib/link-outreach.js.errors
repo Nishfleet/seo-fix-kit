@@ -1,0 +1,47 @@
+TS2322: Type '{ url: string; title: string; facts: string[]; linkSentence: string; linkedRival: string; } | null' is not assignable to type 'null | undefined'.
+TS2339: Property 'privateAddressResolver' does not exist on type '{ brand?: string | undefined; fetcher?: ((input: string | Request<any, CfProperties<any>> | UR
+TS2339: Property 'privateAddressResolver' does not exist on type '{ fetcher?: ((input: string | Request<any, CfProperties<any>> | URL, init?: RequestInit<CfProp
+TS2339: Property 'privateAddressResolver' does not exist on type '{ fetcher?: ((input: string | Request<any, CfProperties<any>> | URL, init?: RequestInit<CfProp
+TS2345: Argument of type '((host: string) => boolean | Promise<boolean>) | undefined' is not assignable to parameter of type '((hostname: unknown, fetcher?: ((i
+TS2345: Argument of type '((host: string) => boolean | Promise<boolean>) | undefined' is not assignable to parameter of type '((hostname: unknown, fetcher?: ((i
+TS2345: Argument of type '{ reportId: any; }' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'block' implicitly has an 'any' type.
+TS7006: Parameter 'brands' implicitly has an 'any[]' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'domainInput' implicitly has an 'any' type.
+TS7006: Parameter 'domainInput' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'limit' implicitly has an 'any' type.
+TS7006: Parameter 'load' implicitly has an 'any' type.
+TS7006: Parameter 'maxAgeMs' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'accessMode' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'opportunity' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'privateAddressResolver' implicitly has an 'any' type.
+TS7031: Binding element 'report' implicitly has an 'any' type.

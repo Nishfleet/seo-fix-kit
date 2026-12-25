@@ -3,6 +3,12 @@ import { RUM_WINDOW_DAYS } from "../../../shared/real-visitors.js";
 import { formatSpeedValue } from "../../lib/performance.js";
 import { heroActions, ldBlock, pageSocialHead, serviceLd, siteCtaBand, siteFooter, siteHeader } from "./layout.js";
 
+/** @typedef {import("../../lib/performance.js").OwnSiteSpeed} OwnSiteSpeed */
+/** @typedef {import("../../lib/performance.js").SpeedReading} SpeedReading */
+/** @typedef {{ quote: string, name?: string, from: number | null, to: number | null }} CustomerQuote */
+/** @typedef {{ day: string, score: number, findings: number }} OwnHistoryDay */
+/** @typedef {{ host: string, windowDays: number, count: number, first: OwnHistoryDay, latest: OwnHistoryDay, lowest: OwnHistoryDay, weeks: (OwnHistoryDay & { week: string })[] }} OwnHistory */
+
 export const QUOTES_STYLE = `
       .quotes { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
       .quote { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); display: grid; gap: 12px; margin: 0; padding: 24px; }
@@ -11,6 +17,7 @@ export const QUOTES_STYLE = `
       .quote footer { color: var(--ink-muted); display: flex; flex-wrap: wrap; font-size: 14px; gap: 4px 12px; justify-content: space-between; }
       .quote-score { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }`;
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export function caseStudyBandHtml(origin, { newLook = false } = {}) {
   return `
       <section class="band${newLook ? " case-band" : ""}" aria-labelledby="case-title">${
@@ -25,6 +32,7 @@ export function caseStudyBandHtml(origin, { newLook = false } = {}) {
       </section>`;
 }
 
+/** @param {CustomerQuote[]} [quotes] @param {string} [more] */
 export function customerQuotesHtml(quotes = [], more = "") {
   if (!quotes.length) return "";
   return `
@@ -84,6 +92,7 @@ const SPEED_LABELS = {
   cls: "Cumulative Layout Shift"
 };
 
+/** @param {OwnSiteSpeed | null} speed */
 const ownSpeedSection = (speed) =>
   speed?.ready
     ? `
@@ -93,7 +102,7 @@ const ownSpeedSection = (speed) =>
 ${Object.entries(SPEED_LABELS)
   .map(
     ([metric, label]) =>
-      `          <dt>${label}</dt><dd>${formatSpeedValue(metric, speed[metric].p75)}${speed[metric].rating ? ` (${speed[metric].rating.replace("-", " ")})` : ""}</dd>`
+      `          <dt>${label}</dt><dd>${formatSpeedValue(metric, /** @type {SpeedReading} */ (speed[metric]).p75)}${/** @type {SpeedReading} */ (speed[metric]).rating ? ` (${/** @type {SpeedReading} */ (speed[metric]).rating.replace("-", " ")})` : ""}</dd>`
   )
   .join("\n")}
           <dt>Measured</dt><dd>75th percentile of real visits to seofixkit.com over the last ${RUM_WINDOW_DAYS} days, by the same speed script customers add to their sites.</dd>
@@ -101,13 +110,17 @@ ${Object.entries(SPEED_LABELS)
       </section>`
     : "";
 
+/** @param {number} count */
 const problemsText = (count) => `${count} ${count === 1 ? "problem" : "problems"}`;
+/** @param {OwnHistoryDay} row */
 const historyFact = (row) => `${row.score}/100, ${problemsText(row.findings)} (${row.day})`;
+/** @param {string} day */
 const historyDay = (day) =>
   `<time datetime="${day}">${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</time>`;
+/** @param {OwnHistoryDay} row */
 const historyFactHtml = (row) => `${row.score}/100, ${problemsText(row.findings)}, ${historyDay(row.day)}`;
 
-/** @param {object|null} history from ownScoreHistory: first, latest, lowest and weekly rows of our own daily audits
+/** @param {OwnHistory | null} history from ownScoreHistory: first, latest, lowest and weekly rows of our own daily audits
  * @param {string} origin site origin
  * @param {boolean} newLook new-look page, which folds the weekly table away
  * @returns {string} the "our own site" section, or "" with no history so the page never shows an empty block */
@@ -135,7 +148,7 @@ ${history.weeks.map((row) => `              <tr><th scope="row">${historyDay(row
       </section>`;
 };
 
-/** @param {object|null} history from ownScoreHistory
+/** @param {OwnHistory | null} history from ownScoreHistory
  * @param {string} origin site origin
  * @returns {string} the same facts as ownHistorySection, as Markdown, or "" with no history */
 const ownHistoryMarkdown = (history, origin) =>
@@ -162,6 +175,7 @@ const PROOF_STEP_CHANGES = [
   "Fix 2: a security header that tells browsers to always use the secure address."
 ];
 
+/** @param {boolean} newLook @param {number} index */
 const stepChange = (newLook, index) => (newLook ? `<p class="step-change">${PROOF_STEP_CHANGES[index]}</p>` : "");
 
 const proofReceipt = () => `      <section class="receipt" aria-label="Case details">
@@ -178,6 +192,7 @@ const proofReceipt = () => `      <section class="receipt" aria-label="Case deta
       </section>
 `;
 
+/** @param {boolean} hidden */
 const proofChanges = (hidden) => `      <section>
         <h2${hidden ? " hidden" : ""}>What changed</h2>
         <ul>
@@ -186,6 +201,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
       </section>
 `;
 
+/** @param {boolean} hidden */
 const proofBoundary = (hidden) => `      <section class="boundary">
         <h2${hidden ? " hidden" : ""}>What this case study does not claim</h2>
         <p>The case study does not claim more than one site, one audit and one set of fixes can show.</p>
@@ -198,11 +214,13 @@ const proofBoundary = (hidden) => `      <section class="boundary">
       </section>
 `;
 
+/** @param {boolean} newLook */
 const proofDetails = (newLook) =>
   newLook
     ? `<details class="fold"><summary>What each fix changed, in technical terms</summary>${proofChanges(true).trim()}</details><details class="fold"><summary>Case details</summary>${proofReceipt().trim()}</details><details class="fold"><summary>What this case study does not claim</summary>${proofBoundary(true).trim()}</details>`
     : `${proofReceipt()}${proofChanges(false)}${proofBoundary(false)}`;
 
+/** @param {string} origin @param {OwnSiteSpeed | null} [speed] @param {CustomerQuote[]} [quotes] @param {{ newLook?: boolean }} [options] @param {OwnHistory | null} [history] */
 export function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}, history = null) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
@@ -296,6 +314,7 @@ ${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${ownHistorySectio
 </html>`;
 }
 
+/** @param {string} origin @param {OwnHistory | null} [history] */
 export const proofCaseMarkdown = (
   origin,
   history = null

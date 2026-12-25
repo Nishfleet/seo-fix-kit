@@ -195,10 +195,6 @@
   flex: 0 0 auto;
 }
 
-:root[data-look="new"] .aiv-nl .aiv-nl-none {
-  margin-top: 12px;
-}
-
 @media (max-width: 720px) {
   :root[data-look="new"] .aiv-page .aiv-nl-table tbody tr > td.aiv-instead[data-empty] {
     display: none;

@@ -1,0 +1,32 @@
+TS2339: Property 'coding' does not exist on type '{ provider: string; prompt: string; error?: string | null | undefined; agent?: any; }'.
+TS2339: Property 'coding' does not exist on type '{ provider: string; prompt: string; error?: string | null | undefined; agent?: any; }'.
+TS2741: Property 'brand' is missing in type '{}' but required in type '{ brand: { name?: string | undefined; host?: string | undefined; }; facts?: string | unde
+TS7005: Variable 'installed' implicitly has an 'any[]' type.
+TS7005: Variable 'installed' implicitly has an 'any[]' type.
+TS7006: Parameter 'file' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'href' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'manager' implicitly has an 'any' type.
+TS7006: Parameter 'matcher' implicitly has an 'any' type.
+TS7006: Parameter 'matcher' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'pkg' implicitly has an 'any' type.
+TS7006: Parameter 'pkg' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'whole' implicitly has an 'any' type.
+TS7034: Variable 'installed' implicitly has type 'any[]' in some locations where its type cannot be determined.

@@ -1,5 +1,7 @@
 import { useRef } from "react";
 
+export { EmptyState, EmptyVisual } from "../AppStates.jsx";
+
 /** @param {{ title?: import("react").ReactNode, actions?: import("react").ReactNode, className?: string, children: import("react").ReactNode, label?: string }} props
  */
 export function Panel({ title, actions, className = "", children, label }) {
@@ -135,15 +137,15 @@ export function Segmented({ label, options, value, onChange }) {
   );
 }
 
-/** @param {{ title: import("react").ReactNode, text?: import("react").ReactNode, action?: import("react").ReactNode, minHeight?: number }} props
+/** @param {{ tone?: "good" | "warning" | "bad" | "neutral", children: import("react").ReactNode, className?: string }} props
+ * A status in a list: a dot in the tone's colour, then the words. good means set up or on, neutral means not yet.
  */
-export function EmptyState({ title, text, action, minHeight = 160 }) {
+export function StatusLabel({ tone = "neutral", children, className = "" }) {
   return (
-    <div className="nl-empty" style={{ minHeight }}>
-      <p className="nl-empty-title">{title}</p>
-      {text && <p className="nl-empty-text">{text}</p>}
-      {action && <div className="nl-empty-action">{action}</div>}
-    </div>
+    <span className={`nl-status ${className}`.trim()} data-tone={tone}>
+      <i aria-hidden="true" />
+      {children}
+    </span>
   );
 }
 

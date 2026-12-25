@@ -1,0 +1,7 @@
+TS2339: Property 'data' does not exist on type '{ data: { areas?: string[] | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; }
+TS2339: Property 'error' does not exist on type '{ data: { areas?: string[] | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; 
+TS2339: Property 'error' does not exist on type '{ data: { areas?: string[] | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; 
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.

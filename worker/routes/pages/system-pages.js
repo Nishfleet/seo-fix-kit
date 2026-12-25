@@ -83,6 +83,7 @@ const ERROR_PAGE_STYLE = `      .chip-warn { background: var(--warning-surface);
       .ref-copy { margin-left: 4px; vertical-align: baseline; }
 `;
 
+/** @param {string} title @param {string} description */
 const errorPageHead = (title, description) => `
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -107,6 +108,7 @@ const COPY_REFERENCE_SCRIPT = `<script nonce="__SFK_NONCE__">
       }
     </script>`;
 
+/** @param {{ origin?: string, path?: string, retryHref?: string, reference?: string }} [options] */
 export function serverErrorHtml({ origin = "", path = "/", retryHref = path, reference = "" } = {}) {
   const ref = escapeHtml(reference);
   return `<!doctype html>

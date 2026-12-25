@@ -1,0 +1,47 @@
+TS2339: Property 'aliases' does not exist on type '{}'.
+TS2339: Property 'aliases' does not exist on type '{}'.
+TS2339: Property 'host' does not exist on type '{}'.
+TS2339: Property 'host' does not exist on type '{}'.
+TS2339: Property 'name' does not exist on type '{}'.
+TS2339: Property 'name' does not exist on type '{}'.
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2345: Argument of type 'string | RegExp' is not assignable to parameter of type 'string'.
+TS2345: Argument of type 'string | RegExp' is not assignable to parameter of type 'string'.
+TS7005: Variable 'claims' implicitly has an 'any[]' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'brandKey' implicitly has an 'any' type.
+TS7006: Parameter 'citation' implicitly has an 'any' type.
+TS7006: Parameter 'claim' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'domain' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'entry' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pool' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'samples' implicitly has an 'any' type.
+TS7006: Parameter 'sentence' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'via' implicitly has an 'any' type.
+TS7031: Binding element 'backers' implicitly has an 'any' type.
+TS7031: Binding element 'entry' implicitly has an 'any' type.
+TS7031: Binding element 'linked' implicitly has an 'any' type.
+TS7031: Binding element 'own' implicitly has an 'any' type.
+TS7031: Binding element 'related' implicitly has an 'any' type.
+TS7031: Binding element 'rivals' implicitly has an 'any' type.
+TS7034: Variable 'claims' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ only_you: number; thin: number; backed: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ only_you: number; thin: number; backed: number; 

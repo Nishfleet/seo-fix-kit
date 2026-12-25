@@ -103,7 +103,7 @@ test("in the new look empty states are plain text with no dashed frame, and date
 }, testInfo) => {
   await signIn(page, request, testInfo);
   await page.goto("/beta/reports");
-  const empty = page.locator(".nl-empty").first();
+  const empty = page.locator(".app-empty-state").first();
   await expect(empty).toBeVisible();
   await expect(empty).toHaveCSS("border-top-style", "none");
 

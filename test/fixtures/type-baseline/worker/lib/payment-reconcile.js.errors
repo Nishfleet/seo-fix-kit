@@ -1,0 +1,5 @@
+TS2339: Property 'data' does not exist on type '{ data: { reportId: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { reportId: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'error' does not exist on type '{ data: { reportId: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.

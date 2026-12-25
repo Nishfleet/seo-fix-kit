@@ -1,0 +1,22 @@
+TS2339: Property 'accessMode' does not exist on type '{}'.
+TS2339: Property 'crawlsPerMonth' does not exist on type '{}'.
+TS2339: Property 'crawlsPerMonth' does not exist on type '{}'.
+TS2339: Property 'crawlsPerMonth' does not exist on type '{}'.
+TS2339: Property 'ownerEmail' does not exist on type '{}'.
+TS2339: Property 'planLabel' does not exist on type '{}'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.

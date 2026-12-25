@@ -1,0 +1,39 @@
+TS2339: Property 'fetcher' does not exist on type '{ now?: number | undefined; }'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'now' does not exist on type '{}'.
+TS2345: Argument of type '{ host: any; }' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'checkedAt' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keywords' implicitly has an 'any' type.
+TS7006: Parameter 'marketplace' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'tier' implicitly has an 'any' type.
+TS7006: Parameter 'tracking' implicitly has an 'any' type.
+TS7006: Parameter 'tracking' implicitly has an 'any' type.
+TS7006: Parameter 'who' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'report' implicitly has an 'any' type.
+TS7031: Binding element 'site' implicitly has an 'any' type.
+TS7031: Binding element 'tier' implicitly has an 'any' type.
+TS7031: Binding element 'tracking' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ fix_pack: 10; proof_monitoring: 25; agency
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ US: { location: number; language: strin

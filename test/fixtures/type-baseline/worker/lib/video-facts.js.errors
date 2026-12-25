@@ -1,0 +1,3 @@
+TS2306: File '/home/user/seo-fix-kit/.claude/worktrees/stripe3/worker/env.d.ts' is not a module.
+TS2345: Argument of type '{ reportId: any; }' is not assignable to parameter of type 'null | undefined'.
+TS7006: Parameter 'part' implicitly has an 'any' type.

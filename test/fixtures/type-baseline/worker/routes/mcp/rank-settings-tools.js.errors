@@ -1,0 +1,17 @@
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7031: Binding element 'add' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'call' implicitly has an 'any' type.
+TS7031: Binding element 'csv' implicitly has an 'any' type.
+TS7031: Binding element 'devices' implicitly has an 'any' type.
+TS7031: Binding element 'engines' implicitly has an 'any' type.
+TS7031: Binding element 'market' implicitly has an 'any' type.
+TS7031: Binding element 'month' implicitly has an 'any' type.
+TS7031: Binding element 'place' implicitly has an 'any' type.
+TS7031: Binding element 'remove' implicitly has an 'any' type.
+TS7031: Binding element 'tags' implicitly has an 'any' type.

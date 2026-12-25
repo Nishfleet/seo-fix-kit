@@ -1,0 +1,19 @@
+TS2339: Property 'auditTemplate' does not exist on type '{}'.
+TS2339: Property 'issues' does not exist on type '{}'.
+TS2339: Property 'platformSeoAudit' does not exist on type '{}'.
+TS2339: Property 'platformSeoAudit' does not exist on type '{}'.
+TS2339: Property 'score' does not exist on type '{}'.
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'bucket' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'issueRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'platform' implicitly has an 'any' type.
+TS7006: Parameter 'scoreRows' implicitly has an 'any[]' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ store: string; local: string; saas: string; publ
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ wordpress: string; woocommerce: string; shopify:

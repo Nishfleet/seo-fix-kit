@@ -93,7 +93,7 @@ function medianScore(pages) {
  *   problems: number,
  *   severityCounts: number[],
  *   steps: { label: string, gain: number }[],
- *   areas: { label: string, count: number }[],
+ *   areas: { label: string, count: number, severity?: string }[],
  *   delta: any,
  *   pages?: any[],
  *   section?: string | null,
@@ -253,7 +253,7 @@ export function ReportOverview({
                     </p>
                     <ul className="rnl-areas">
                       {areas.map((area) => (
-                        <li key={area.label}>
+                        <li data-tone={area.severity} key={area.label}>
                           <span className="rnl-area-name">{area.label}</span>
                           <span aria-hidden="true" className="rnl-area-bar">
                             <span style={{ width: `${(area.count * 100) / largest}%` }} />

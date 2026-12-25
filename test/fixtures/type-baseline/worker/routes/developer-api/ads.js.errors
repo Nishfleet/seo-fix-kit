@@ -1,0 +1,50 @@
+TS18047: 'resolved.report' is possibly 'null'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
+TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'data' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?: 
+TS2339: Property 'data' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?: 
+TS2339: Property 'data' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?: 
+TS2339: Property 'data' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?: 
+TS2339: Property 'data' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?: 
+TS2339: Property 'data' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?: 
+TS2339: Property 'data' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?: 
+TS2339: Property 'data' does not exist on type '{ data: { change_ids: string[]; platform?: "google" | "microsoft" | "openai" | undefined; confirm: true; }; } | 
+TS2339: Property 'data' does not exist on type '{ data: { change_ids: string[]; platform?: "google" | "microsoft" | "openai" | undefined; confirm: true; }; } | 
+TS2339: Property 'data' does not exist on type '{ data: { landing_url?: string | null | undefined; keywords?: string[] | undefined; }; } | { error: { error: str
+TS2339: Property 'data' does not exist on type '{ data: { landing_url?: string | null | undefined; keywords?: string[] | undefined; }; } | { error: { error: str
+TS2339: Property 'error' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?:
+TS2339: Property 'error' does not exist on type '{ data: { ad_group_id: string; headlines: string[]; descriptions: string[]; path1?: string | undefined; path2?:
+TS2339: Property 'error' does not exist on type '{ data: { change_ids: string[]; platform?: "google" | "microsoft" | "openai" | undefined; confirm: true; }; } |
+TS2339: Property 'error' does not exist on type '{ data: { change_ids: string[]; platform?: "google" | "microsoft" | "openai" | undefined; confirm: true; }; } |
+TS2339: Property 'error' does not exist on type '{ data: { landing_url?: string | null | undefined; keywords?: string[] | undefined; }; } | { error: { error: st
+TS2339: Property 'error' does not exist on type '{ data: { landing_url?: string | null | undefined; keywords?: string[] | undefined; }; } | { error: { error: st
+TS2339: Property 'findings' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
+TS2339: Property 'paidAds' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.

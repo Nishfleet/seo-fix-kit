@@ -1,0 +1,5 @@
+TS2322: Type 'Record<string, unknown> | null' is not assignable to type 'Record<string, unknown>'.
+TS2322: Type 'Record<string, unknown> | undefined' is not assignable to type 'Record<string, unknown> | null'.
+TS2322: Type 'number | null' is not assignable to type 'number'.
+TS2322: Type 'number | null' is not assignable to type 'number'.
+TS7006: Parameter 'status' implicitly has an 'any' type.

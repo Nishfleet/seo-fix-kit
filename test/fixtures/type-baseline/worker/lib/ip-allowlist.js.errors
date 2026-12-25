@@ -1,0 +1,16 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS7005: Variable 'cidrs' implicitly has an 'any[]' type.
+TS7005: Variable 'cidrs' implicitly has an 'any[]' type.
+TS7006: Parameter 'actor' implicitly has an 'any' type.
+TS7006: Parameter 'cidrs' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'ip' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7034: Variable 'cidrs' implicitly has type 'any[]' in some locations where its type cannot be determined.

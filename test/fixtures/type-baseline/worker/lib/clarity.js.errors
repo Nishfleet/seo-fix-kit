@@ -1,0 +1,46 @@
+TS2339: Property 'auth' does not exist on type '{ error: string; auth: boolean; } | { auth?: undefined; error: string; } | { payload: any; }'.
+TS2339: Property 'auth' does not exist on type '{ error: string; auth: boolean; } | { auth?: undefined; error: string; } | { payload: any; }'.
+TS2339: Property 'error' does not exist on type '{ error: string; auth: boolean; } | { auth?: undefined; error: string; } | { payload: any; }'.
+TS2339: Property 'error' does not exist on type '{ error: string; auth: boolean; } | { auth?: undefined; error: string; } | { payload: any; }'.
+TS2339: Property 'error' does not exist on type '{ error: string; auth: boolean; } | { auth?: undefined; error: string; } | { payload: any; }'.
+TS2339: Property 'payload' does not exist on type '{ error: string; auth: boolean; } | { auth?: undefined; error: string; } | { payload: any; }'.
+TS4104: The type 'readonly string[]' is 'readonly' and cannot be assigned to the mutable type 'any[]'.
+TS7006: Parameter 'calls' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fields' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'init' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'sinceDay' implicitly has an 'any' type.
+TS7006: Parameter 'sinceDay' implicitly has an 'any' type.
+TS7006: Parameter 'total' implicitly has an 'any' type.

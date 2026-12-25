@@ -1,0 +1,96 @@
+TS2769: No overload matches this call.
+TS7006: Parameter '_' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'date' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'forms' implicitly has an 'any' type.
+TS7006: Parameter 'forms' implicitly has an 'any' type.
+TS7006: Parameter 'forms' implicitly has an 'any' type.
+TS7006: Parameter 'forms' implicitly has an 'any' type.
+TS7006: Parameter 'header' implicitly has an 'any' type.
+TS7006: Parameter 'hour' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'locale' implicitly has an 'any' type.
+TS7006: Parameter 'match' implicitly has an 'any' type.
+TS7006: Parameter 'match' implicitly has an 'any' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'template' implicitly has an 'any' type.
+TS7006: Parameter 'template' implicitly has an 'any' type.
+TS7006: Parameter 'template' implicitly has an 'any' type.
+TS7006: Parameter 'timeZone' implicitly has an 'any' type.
+TS7006: Parameter 'timeZone' implicitly has an 'any' type.
+TS7006: Parameter 'timeZone' implicitly has an 'any' type.
+TS7006: Parameter 'timeZone' implicitly has an 'any' type.
+TS7006: Parameter 'timeZone' implicitly has an 'any' type.
+TS7006: Parameter 'timeZone' implicitly has an 'any' type.
+TS7006: Parameter 'timeZone' implicitly has an 'any' type.
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'vars' implicitly has an 'any' type.
+TS7006: Parameter 'vars' implicitly has an 'any' type.
+TS7006: Parameter 'vars' implicitly has an 'any' type.
+TS7006: Parameter 'vars' implicitly has an 'any' type.
+TS7006: Parameter 'vars' implicitly has an 'any' type.
+TS7006: Parameter 'word' implicitly has an 'any' type.
+TS7006: Parameter 'year' implicitly has an 'any' type.
+TS7019: Rest parameter 'codes' implicitly has an 'any[]' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'count' implicitly has an 'any' type.
+TS7031: Binding element 'critical' implicitly has an 'any' type.
+TS7031: Binding element 'delta' implicitly has an 'any' type.
+TS7031: Binding element 'delta' implicitly has an 'any' type.
+TS7031: Binding element 'events' implicitly has an 'any' type.
+TS7031: Binding element 'hello' implicitly has an 'any' type.
+TS7031: Binding element 'losing' implicitly has an 'any' type.
+TS7031: Binding element 'max' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7031: Binding element 'name' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'pages' implicitly has an 'any' type.
+TS7031: Binding element 'sessions' implicitly has an 'any' type.
+TS7031: Binding element 'warnings' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ aiTrafficEyebrow: string; aiTrafficTitle: ({ count 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ aiTrafficEyebrow: string; aiTrafficTitle: ({ count 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ scoreChange: ({ delta }: { delta: any; }) => string
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: { aiTrafficEyebrow: string; aiTrafficTitle: 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: { aiTrafficEyebrow: string; aiTrafficTitle: 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: { aiTrafficEyebrow: string; aiTrafficTitle: 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: { aiTrafficEyebrow: string; aiTrafficTitle: 
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: { countCritical: { one: string; other: strin
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ fr: string; ja: string; zh: string; }'.

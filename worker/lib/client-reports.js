@@ -312,7 +312,7 @@ export function summaryReviewMessage({
       : `We’re holding the report email until you approve it. Edit anything you want, then press Approve and send. If you don’t within ${HOLD_DAYS} days, ${ending}.`
     : "Read it, edit anything you want, and publish it. Your client only sees it once you publish.";
   const html = [
-    emailEyebrow(held ? "Waiting for your approval" : "Summary ready to review", "good", { look }),
+    emailEyebrow(held ? "Waiting for your approval" : "Summary ready to review", "accent", { look }),
     emailHeading(subject, { look }),
     emailText(lead, { look }),
     emailText(next, { look }),

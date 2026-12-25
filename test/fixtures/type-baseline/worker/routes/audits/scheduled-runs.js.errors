@@ -1,0 +1,10 @@
+TS2322: Type '{ queueDown: boolean; }' is not assignable to type 'null | undefined'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2353: Object literal may only specify known properties, and 'startAudit' does not exist in type '{ limit?: number | undefined; now?: string | undefined; }'.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'schedule' implicitly has an 'any' type.
+TS7006: Parameter 'schedule' implicitly has an 'any' type.

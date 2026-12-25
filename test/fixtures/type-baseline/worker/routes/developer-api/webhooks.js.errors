@@ -1,0 +1,30 @@
+TS2339: Property 'created_at' does not exist on type '{}'.
+TS2339: Property 'data' does not exist on type '{ data: { events?: "all" | "default" | unknown[] | undefined; sites?: string[] | undefined; }; } | { error: { er
+TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; events?: "all" | "default" | unknown[] | undefined; sites?: string[] 
+TS2339: Property 'error' does not exist on type '{ data: { events?: "all" | "default" | unknown[] | undefined; sites?: string[] | undefined; }; } | { error: { e
+TS2339: Property 'error' does not exist on type '{ data: { events?: "all" | "default" | unknown[] | undefined; sites?: string[] | undefined; }; } | { error: { e
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; events?: "all" | "default" | unknown[] | undefined; sites?: string[]
+TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; events?: "all" | "default" | unknown[] | undefined; sites?: string[]
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'last_delivery_at' does not exist on type '{}'.
+TS2339: Property 'last_delivery_status' does not exist on type '{}'.
+TS2339: Property 'last_error' does not exist on type '{}'.
+TS2339: Property 'sites_json' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'updated_at' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS7005: Variable 'sites' implicitly has an 'any[]' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'raw' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7034: Variable 'sites' implicitly has type 'any[]' in some locations where its type cannot be determined.

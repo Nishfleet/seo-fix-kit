@@ -118,6 +118,7 @@ export function ScoreChart({
         {compare && compare.length > 1 && (
           <polyline className="nl-chart-compare" fill="none" points={line(compare)} vectorEffect="non-scaling-stroke" />
         )}
+        {count > 1 && <polygon className="nl-chart-area" points={`0,100 ${line(points)} 100,100`} />}
         <polyline className="nl-chart-line" fill="none" points={line(points)} vectorEffect="non-scaling-stroke" />
       </svg>
       {marked.map((index) => (
