@@ -145,11 +145,62 @@ const typeOf = (field) => {
   return type || (resolved.enum ? "string" : "object");
 };
 
-const row = (name, type, where, required, description) =>
-  `<tr><th><code>${text(name)}</code></th><td>${text(type)}, ${where}${required ? ", required" : ""}</td><td>${prose(description)}</td></tr>`;
+const objectSchema = (field, depth = 0) => {
+  const resolved = resolve(field);
+  if (!resolved || typeof resolved !== "object" || depth > 2) return null;
+  if (resolved.properties && Object.keys(resolved.properties).length) return resolved;
+  if (resolved.items) return objectSchema(resolved.items, depth + 1);
+  for (const option of resolved.oneOf || resolved.anyOf || []) {
+    const found = objectSchema(option, depth + 1);
+    if (found) return found;
+  }
+  return null;
+};
 
-const listItem = (name, type, where, required, description) =>
-  `<li><p class="api-param-head"><code class="api-param-name">${text(name)}</code> <span class="api-param-type">${text(type)}</span> <span class="api-param-in">${where}</span>${required ? ' <span class="api-param-required">Required</span>' : ""}</p>${description ? `<p class="api-param-text">${prose(description)}</p>` : ""}</li>`;
+const childText = (field) =>
+  field.description ||
+  (field.enum
+    ? `Accepts ${field.enum
+        .map((value) => `\`${value}\``)
+        .join(", ")
+        .replace(/, ([^,]*)$/, " or $1")}.`
+    : "");
+
+const childFields = (field) => {
+  const schema = objectSchema(field);
+  if (!schema) return [];
+  const required = new Set(schema.required || []);
+  return Object.entries(schema.properties).map(([name, property]) => {
+    const child = resolve(property) || {};
+    return { name, type: typeOf(child), required: required.has(name), description: childText(child) };
+  });
+};
+
+const childRows = (children) =>
+  children.length
+    ? `<ul class="api-param-children">${children
+        .map(
+          ({ name, type, required, description }) =>
+            `<li><code>${text(name)}</code> ${text(type)}${required ? ", required" : ""}${description ? ` · ${prose(description)}` : ""}</li>`
+        )
+        .join("")}</ul>`
+    : "";
+
+const childItems = (children) =>
+  children.length
+    ? `<ul class="api-param-children">${children
+        .map(
+          ({ name, type, required, description }) =>
+            `<li><p class="api-param-head"><code class="api-param-name">${text(name)}</code> <span class="api-param-type">${text(type)}</span>${required ? ' <span class="api-param-required">Required</span>' : ""}</p>${description ? `<p class="api-param-text">${prose(description)}</p>` : ""}</li>`
+        )
+        .join("")}</ul>`
+    : "";
+
+const row = (name, type, where, required, description, children = []) =>
+  `<tr><th><code>${text(name)}</code></th><td>${text(type)}, ${where}${required ? ", required" : ""}</td><td>${prose(description)}${childRows(children)}</td></tr>`;
+
+const listItem = (name, type, where, required, description, children = []) =>
+  `<li><p class="api-param-head"><code class="api-param-name">${text(name)}</code> <span class="api-param-type">${text(type)}</span> <span class="api-param-in">${where}</span>${required ? ' <span class="api-param-required">Required</span>' : ""}</p>${description ? `<p class="api-param-text">${prose(description)}</p>` : ""}${childItems(children)}</li>`;
 
 const parameterRows = (operation, render = row) =>
   operation.parameters
@@ -159,13 +210,18 @@ const parameterRows = (operation, render = row) =>
         typeOf(parameter.schema || {}),
         text(parameter.in),
         parameter.required,
-        parameter.description
+        parameter.description,
+        childFields(parameter.schema)
       )
     )
     .join("");
 
+const bodySchema = (operation) => resolve(resolve(operation.requestBody)?.content?.["application/json"]?.schema);
+
+const bodyFieldCount = (operation) => Object.keys(bodySchema(operation)?.properties || {}).length;
+
 const bodyRows = (operation, render = row) => {
-  const schema = resolve(resolve(operation.requestBody)?.content?.["application/json"]?.schema);
+  const schema = bodySchema(operation);
   if (!schema?.properties) return "";
   const required = new Set(schema.required || []);
   return Object.entries(schema.properties)
@@ -176,7 +232,8 @@ const bodyRows = (operation, render = row) => {
         typeOf(field),
         "body",
         required.has(name),
-        field.description || (field.enum ? field.enum.join(", ") : "")
+        field.description || (field.enum ? field.enum.join(", ") : ""),
+        childFields(field)
       );
     })
     .join("");
@@ -281,7 +338,7 @@ const operationHtml = (operation, origin, common) => {
 
 const foldedOperationHtml = (operation, origin, common) => {
   const rows = parameterRows(operation, listItem) + bodyRows(operation, listItem);
-  const count = (rows.match(/<li>/g) || []).length;
+  const count = operation.parameters.length + bodyFieldCount(operation);
   const request = requestOf(operation, origin);
   const response = responseExample(operation);
   const [lead, rest] = splitDescription(operation.description);
@@ -331,6 +388,8 @@ const STYLE = `
       .api-params th { color: var(--ink); }
       .api-params tbody th { font-weight: 600; }
       .api-params td:last-child { min-width: 40%; }
+      .api-param-children { border-left: 2px solid var(--line); list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; }
+      .api-param-children li { margin: 4px 0; }
       .api-responses { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; }
       .api-responses li, .api-sdk { color: var(--ink-muted); font-size: 14px; }
       .api-sdk { margin: 8px 0 0; }
