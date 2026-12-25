@@ -107,3 +107,19 @@ test("white-label report shows PageSpeed lab timings as PageSpeed formats them, 
   assert.equal(shown("Speed Index"), "n/a");
   assert.ok(!html.includes("2345.678"), "the raw millisecond value never reaches the client");
 });
+
+test("white-label report says n/a for clicks before when the earlier window could not be read", () => {
+  const searchReport = (previousClicks) => ({
+    ...REPORT,
+    searchPerformance: {
+      status: "ready",
+      range: { startDate: "2026-11-01", endDate: "2026-11-28" },
+      sources: { searchConsole: "sc-domain:client.example", analytics: null },
+      totals: { clicks: 120, impressions: 4000, previousClicks }
+    }
+  });
+  const before = (html) => html.match(/<strong>([^<]*)<\/strong><span>Clicks before<\/span>/)?.[1];
+  assert.equal(before(buildWhiteLabelReportHtml({ report: searchReport(null) })), "n/a");
+  assert.equal(before(buildWhiteLabelReportHtml({ report: searchReport(90) })), "90");
+  assert.equal(before(buildWhiteLabelReportHtml({ report: searchReport(0) })), "0");
+});

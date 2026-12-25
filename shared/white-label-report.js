@@ -2055,7 +2055,7 @@ function searchPerformanceSection(search) {
       <div class="meta-grid">
         ${metric("Clicks", Number(totals.clicks || 0).toLocaleString("en"))}
         ${metric("Impressions", Number(totals.impressions || 0).toLocaleString("en"))}
-        ${metric("Clicks before", Number(totals.previousClicks || 0).toLocaleString("en"))}
+        ${metric("Clicks before", totals.previousClicks === null || totals.previousClicks === undefined ? "n/a" : Number(totals.previousClicks).toLocaleString("en"))}
         ${analytics ? metric("Sessions", Number(totals.sessions || 0).toLocaleString("en")) : ""}
         ${analytics ? metric("Key events", Number(totals.keyEvents || 0).toLocaleString("en")) : ""}
       </div>
