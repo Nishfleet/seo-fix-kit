@@ -103,6 +103,7 @@ test("after a bulk action on the Repair board, focus returns to the select-all c
   const selectAll = board(page).locator(".issue-board-select-all");
   await selectAll.getByRole("checkbox").check();
   const bar = page.getByRole("toolbar", { name: "12 problems selected" });
+  if (testInfo.project.name === "mobile") await bar.getByRole("button", { name: "Actions" }).click();
   await bar.getByLabel("Status").focus();
   await bar.getByLabel("Status").selectOption("in_progress");
   await expect(bar).toBeHidden();
