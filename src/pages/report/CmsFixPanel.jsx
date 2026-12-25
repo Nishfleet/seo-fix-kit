@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
+import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
 
 const AiFixesPanel = lazy(() => import("./AiFixesPanel.jsx"));
@@ -359,8 +360,12 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
   );
 }
 
-function Application({ reportId, application, onChange, onRerun }) {
+function Application({ reportId, application, onChange, onRerun, focusOnArrival = false }) {
   const [error, setError] = useState("");
+  const headline = useRef(/** @type {HTMLParagraphElement | null} */ (null));
+  useEffect(() => {
+    if (focusOnArrival) headline.current?.focus();
+  }, [focusOnArrival]);
   const rerunStatus = application.rerun?.status || "";
   const rerunFailed =
     Boolean(application.rerun) &&
@@ -375,7 +380,7 @@ function Application({ reportId, application, onChange, onRerun }) {
   const fixed = (application.rerun?.issues || []).filter((issue) => issue.fixed).length;
   return (
     <li className="cms-application">
-      <p>
+      <p ref={headline} tabIndex={focusOnArrival ? -1 : undefined}>
         <strong>{STATUS_LABELS[application.status] || application.status}</strong>: {application.changes.length} change
         {application.changes.length === 1 ? "" : "s"} in {PROVIDERS[application.provider]},{" "}
         {shortDate(application.createdAt)}
@@ -481,6 +486,12 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const [notice] = useState(returnMessage);
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
+  const [appliedId, setAppliedId] = useState("");
+  const [backToPreview, setBackToPreview] = useState(0);
+  const previewButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  useEffect(() => {
+    if (backToPreview) previewButton.current?.focus();
+  }, [backToPreview]);
   const { data } = useQuery({
     queryKey: queryKeys.cmsFixes(reportId),
     queryFn: () => loadCmsFixes(reportId),
@@ -566,6 +577,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
               className="app-button"
               disabled={loadPreview.isPending}
               onClick={() => loadPreview.mutate()}
+              ref={previewButton}
               type="button"
             >
               {loadPreview.isPending ? (
@@ -585,9 +597,26 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
           {preview && (
             <Preview
               connection={connection}
-              onApplied={() => {
+              onApplied={(result) => {
+                const application = result?.application;
+                if (application?.id) {
+                  queryClient.setQueryData(
+                    queryKeys.cmsFixes(reportId),
+                    (/** @type {{ applications?: any[] } | undefined} */ current) =>
+                      current
+                        ? {
+                            ...current,
+                            applications: [
+                              application,
+                              ...(current.applications || []).filter((item) => item.id !== application.id)
+                            ]
+                          }
+                        : current
+                  );
+                  setAppliedId(application.id);
+                } else setBackToPreview((count) => count + 1);
                 setPreview(null);
-                refresh();
+                refreshRepairWork(queryClient, reportId);
               }}
               onLeftChanged={refresh}
               preview={preview}
@@ -612,6 +641,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
           {data.applications.map((application) => (
             <Application
               application={application}
+              focusOnArrival={application.id === appliedId}
               key={application.id}
               onChange={refresh}
               onRerun={onRerun}
