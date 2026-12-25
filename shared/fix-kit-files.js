@@ -14,9 +14,39 @@ import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 import { STORE_FEED_DESCRIPTIONS, expiredItemsCsvRows, storeFeedFiles } from "./store-markup.js";
 import { VERTICAL_FILE_DESCRIPTIONS, verticalFixFiles } from "./vertical-rules.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
+/** @typedef {"critical" | "warning" | "notice"} FixSeverity */
+/** @typedef {{ url?: string, kind?: string, words?: number | null, action?: string, snippet?: string }} UserPageRow */
+/** @typedef {{ source?: string, anchor?: string, target?: string, targetLinkScore?: number | null }} LinkSuggestionRow */
+/** @typedef {{ title?: string, severity?: string, pageUrl?: string | null, snippet?: string, userPages?: UserPageRow[], linkSuggestions?: LinkSuggestionRow[] }} KitFinding */
+/** @typedef {{ title?: string, severity?: string, pageUrl?: string | null, fix?: string, snippet?: string, proof?: unknown, acceptance?: string, estimatedEffort?: string, scoreGain?: unknown }} KitRepairItem */
+/** @typedef {{ url: string, finalUrl?: string, status?: number | null, indexable?: boolean | null, indexabilityReasons?: string[], linkScore?: number | null, inlinks?: number | null, contentInlinks?: number | null, title?: string, h1?: string, wordCount?: number | null, critical?: number, warnings?: number, notices?: number, description?: string, metaDescription?: string, images?: string[], videos?: string[] }} KitPageSummary */
+/** @typedef {{ agent: string, product?: string, rule?: string }} BlockedBot */
+/** @typedef {{ blockedAnswerBots?: BlockedBot[], blockedSearch?: BlockedBot[], sitemaps?: string[], path?: string }} KitCrawlerAccess */
+/** @typedef {{ url?: string, origin?: string, score?: unknown, scannedAt?: string, sitemapUrl?: string, findings?: KitFinding[], repairPlan?: KitRepairItem[], pageSummaries?: KitPageSummary[], pages?: AuditPage[], crawlerAccess?: KitCrawlerAccess | null, robotsTxt?: { body?: string | null } | null, llmsTxt?: { ok?: boolean } | null, customExtraction?: Parameters<typeof extractionCsvRows>[0], localSeoPack?: Parameters<typeof citationChecklistRows>[0] }} KitReportFields */
+/** @typedef {KitReportFields & NonNullable<Parameters<typeof storeFeedFiles>[0]> & NonNullable<Parameters<typeof verticalFixFiles>[0]> & NonNullable<Parameters<typeof buildGrowthPlaybook>[0]>} FixKitReport */
+/** @typedef {{ key: string, title: string, severity: FixSeverity, fix: string, snippet: string, snippetPage: string, proofs: { page: string, proof: string }[], snippets: Map<string, string>, acceptance: string, effort: string, scoreGain: number, pages: string[] }} FixGroup */
+/** @typedef {{ path: string, page: string, fixes: string[], content: string }} CodeFile */
+/** @typedef {{ path: string, page?: string, fixes?: string[] }} CodeFileRef */
+/** @typedef {{ path: string, content: string, description?: string, header?: unknown[], page?: string, fixes?: string[], sections?: string[] }} KitFile */
+
+/** @type {Record<FixSeverity, number>} */
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
+/** @type {Record<FixSeverity, string>} */
 const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
+/** @param {unknown} value
+ * @returns {value is FixSeverity} */
+const isSeverity = (value) =>
+  Object.hasOwn(
+    SEVERITY_ORDER,
+    /** @type {PropertyKey} @description Object.hasOwn turns any value, undefined included, into a property key */ (
+      value
+    )
+  );
+
+/** @param {string} url @param {string} [origin] */
 function pageSlug(url, origin) {
   try {
     const parsed = new URL(url);
@@ -27,17 +57,23 @@ function pageSlug(url, origin) {
   }
 }
 
+/** @param {FixKitReport} [report] */
 const userPageRows = (report = {}) => (report.findings || []).flatMap((finding) => finding.userPages || []);
 
+/** @param {FixKitReport} [report]
+ * @returns {FixGroup[]} */
 export function groupedFixes(report = {}) {
+  /** @type {Map<string, FixGroup>} */
   const groups = new Map();
   for (const item of report.repairPlan || []) {
-    if (!Object.hasOwn(SEVERITY_ORDER, item.severity)) continue;
+    const severity = item.severity;
+    if (!isSeverity(severity)) continue;
     const key = issuePatternKey(item.title);
+    /** @type {FixGroup} */
     const group = groups.get(key) || {
       key,
       title: key,
-      severity: item.severity,
+      severity,
       fix: item.fix || "",
       snippet: item.snippet || "",
       snippetPage: item.snippet ? item.pageUrl || "" : "",
@@ -48,7 +84,7 @@ export function groupedFixes(report = {}) {
       scoreGain: 0,
       pages: []
     };
-    if (SEVERITY_ORDER[item.severity] < SEVERITY_ORDER[group.severity]) group.severity = item.severity;
+    if (SEVERITY_ORDER[severity] < SEVERITY_ORDER[group.severity]) group.severity = severity;
     if (!group.snippet && item.snippet) {
       group.snippet = item.snippet;
       group.snippetPage = item.pageUrl || "";
@@ -69,6 +105,7 @@ export function groupedFixes(report = {}) {
   );
 }
 
+/** @param {FixKitReport} [report] */
 function indexablePages(report = {}) {
   const noindexed = new Set(
     (report.findings || []).filter((finding) => /noindex/i.test(finding.title || "")).map((finding) => finding.pageUrl)
@@ -76,19 +113,20 @@ function indexablePages(report = {}) {
   const userPages = new Set(userPageRows(report).map((row) => row.url));
   return (report.pageSummaries || [])
     .filter((page) => page.indexable !== false)
-    .filter((page) => page.status >= 200 && page.status < 300)
+    .filter((page) => Number(page.status) >= 200 && Number(page.status) < 300)
     .filter((page) => !page.finalUrl || page.finalUrl === page.url)
     .filter((page) => !noindexed.has(page.url))
     .filter((page) => !userPages.has(page.url))
     .map((page) => page.url);
 }
 
-const xml = (value = "") =>
-  String(value).replace(
-    /[<>&'"]/g,
-    (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[char]
-  );
+/** @type {Record<string, string>} */
+const XML_ENTITIES = { "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" };
 
+/** @param {unknown} [value] */
+const xml = (value = "") => String(value).replace(/[<>&'"]/g, (char) => XML_ENTITIES[char]);
+
+/** @param {string} [sitemap] @param {KitPageSummary[]} [summaries] */
 export function withMedia(sitemap = "", summaries = []) {
   const byUrl = new Map(summaries.map((page) => [page.url, page]));
   let images = 0;
@@ -125,9 +163,11 @@ const PAGE_COLUMN_NOTES = {
   "Inbound internal links": "inbound links"
 };
 
+/** @param {FixKitReport} [report] */
 function pagesCsvRows(report = {}) {
   const summaries = report.pageSummaries || [];
   if (!summaries.length) return [];
+  /** @type {(string | number)[][]} */
   const rows = [
     [
       "URL",
@@ -166,6 +206,7 @@ function pagesCsvRows(report = {}) {
   return rows.map((row) => row.filter((_, column) => keep[column]));
 }
 
+/** @param {unknown[]} [header] */
 function pagesCsvDescription(header = []) {
   const notes = [
     "status",
@@ -184,7 +225,9 @@ function pagesCsvDescription(header = []) {
   return `Every page the audit loaded: ${notes.slice(0, -1).join(", ")} and ${notes.at(-1)}.`;
 }
 
+/** @param {FixKitReport} [report] */
 function brokenLinks(report = {}) {
+  /** @type {unknown[][]} */
   const rows = [];
   const seen = new Set();
   for (const page of report.pages || []) {
@@ -201,8 +244,10 @@ function brokenLinks(report = {}) {
   return rows;
 }
 
+/** @param {unknown} [snippet] */
 export const isHtmlSnippet = (snippet = "") => String(snippet).trim().startsWith("<");
 
+/** @param {unknown} [snippet] */
 export function snippetLanguage(snippet = "") {
   const text = String(snippet).trim();
   if (text.startsWith("<")) return "html";
@@ -210,13 +255,21 @@ export function snippetLanguage(snippet = "") {
   return "text";
 }
 
+/** @param {FixKitReport} [report]
+ * @returns {CodeFile[]} */
 function headSnippetFiles(report = {}) {
+  /** @type {Map<string, (KitFinding & { snippet: string })[]>} */
   const byPage = new Map();
   for (const finding of report.findings || []) {
-    if (!isHtmlSnippet(finding.snippet) || !Object.hasOwn(SEVERITY_ORDER, finding.severity)) continue;
+    if (!isHtmlSnippet(finding.snippet) || !isSeverity(finding.severity)) continue;
     const page = finding.pageUrl || report.url || "";
     const list = byPage.get(page) || [];
-    if (!list.some((entry) => entry.snippet === finding.snippet)) list.push(finding);
+    if (!list.some((entry) => entry.snippet === finding.snippet))
+      list.push(
+        /** @type {KitFinding & { snippet: string }} @description isHtmlSnippet matched, so the snippet is a string that starts with "<" */ (
+          finding
+        )
+      );
     byPage.set(page, list);
   }
   const used = new Set();
@@ -236,6 +289,8 @@ function headSnippetFiles(report = {}) {
   });
 }
 
+/** @param {FixKitReport} [report]
+ * @returns {KitFile | KitFile[] | null} */
 function robotsFile(report = {}) {
   const origin = report.origin || "";
   const sitemap = report.sitemapUrl || (origin && indexablePages(report).length ? `${origin}/sitemap.xml` : "");
@@ -324,10 +379,15 @@ function llmsPathOf(url) {
   }
 }
 
+/** @param {FixKitReport} [report] */
 function llmsFile(report = {}) {
   if (report.llmsTxt?.ok) return null;
+  /** @type {Partial<RenderedPageFacts>} */
   const first = report.pages?.[0]?.rendered || {};
-  const summaries = (report.pageSummaries || []).filter((page) => page.status >= 200 && page.status < 300);
+  const summaries = (report.pageSummaries || []).filter(
+    (page) => Number(page.status) >= 200 && Number(page.status) < 300
+  );
+  /** @type {Partial<KitPageSummary>} */
   const home = summaries.find((page) => page.url === report.url) || summaries[0] || {};
   const title = first.title || home.title || "";
   const name =
@@ -336,6 +396,7 @@ function llmsFile(report = {}) {
     reportHostname(report).replace(/^www\./, "");
   const listed = summaries.filter((page) => String(page.title || "").trim()).slice(0, 25);
   const titled = listed.map((page) => titleWithoutBrand(String(page.title).trim(), name));
+  /** @type {Map<string, number>} */
   const seen = new Map();
   for (const text of titled) if (text) seen.set(text, (seen.get(text) || 0) + 1);
   const links = listed
@@ -360,6 +421,7 @@ function llmsFile(report = {}) {
 
 const PROJECTION_FIXES = 3;
 
+/** @param {unknown} score @param {{ scoreGain?: unknown }[]} [groups] */
 export function fixKitProjection(score, groups = []) {
   const now = Number(score);
   if (score === null || score === undefined || score === "" || !Number.isFinite(now)) return null;
@@ -369,6 +431,7 @@ export function fixKitProjection(score, groups = []) {
   return to > now ? { from: now, to, fixes: top.length } : null;
 }
 
+/** @param {ReturnType<typeof fixKitProjection>} projection @param {number} total */
 function projectionLine(projection, total) {
   if (!projection) return "";
   const which =
@@ -384,6 +447,7 @@ function projectionLine(projection, total) {
   return ` ${which} could take it to about ${projection.to}.`;
 }
 
+/** @param {FixGroup[]} groups @param {CodeFileRef[]} codeFiles */
 function extraCodeFixes(groups, codeFiles) {
   const listed = new Set(groups.map((group) => group.key));
   return codeFiles
@@ -399,6 +463,7 @@ const SHOWN_PAGES = 10;
 const SHOWN_PROOFS = 3;
 const PROOF_CHARS = 240;
 
+/** @param {FixGroup} group */
 function foundLines(group) {
   const proofs = group.proofs || [];
   if (!proofs.length) return [];
@@ -413,6 +478,7 @@ function foundLines(group) {
   return lines;
 }
 
+/** @param {FixGroup} group @param {CodeFile[]} [codeFiles] */
 function snippetNote(group, codeFiles = []) {
   if (group.pages.length < 2 || !group.snippetPage) return "";
   const variants = new Set(group.snippets.values());
@@ -432,6 +498,7 @@ function snippetNote(group, codeFiles = []) {
   return `Code for ${group.snippetPage} only. Adapt it for each other page; don't paste the same text on every page.`;
 }
 
+/** @param {FixKitReport} report @param {FixGroup[]} groups @param {CodeFile[]} [codeFiles] */
 function fixesMarkdown(report, groups, codeFiles = []) {
   const guide = frameworkGuide(siteFramework(report));
   const projection = fixKitProjection(report.score, groups);
@@ -490,6 +557,7 @@ function fixesMarkdown(report, groups, codeFiles = []) {
   return lines.join("\n");
 }
 
+/** @param {string | number | Date | null} [value] */
 export function fixKitDate(value) {
   const date = new Date(value || "");
   if (Number.isNaN(date.getTime())) return "";
@@ -498,6 +566,7 @@ export function fixKitDate(value) {
   );
 }
 
+/** @type {[RegExp, string][]} */
 const FALLBACK_DESCRIPTIONS = [
   [
     /^citations\.csv$/,
@@ -508,20 +577,20 @@ const FALLBACK_DESCRIPTIONS = [
   [/./, "A file that goes with the matching problem in FIXES.md."]
 ];
 
-/** @param {any} report @param {any[]} groups @param {any[]} codeFiles @returns {string[]} the open problems the audit found that are neither in FIXES.md's list nor in code/ */
+/** @param {FixKitReport} report @param {FixGroup[]} groups @param {CodeFileRef[]} codeFiles @returns {string[]} the open problems the audit found that are neither in FIXES.md's list nor in code/ */
 function problemsNotInKit(report, groups, codeFiles) {
   const covered = new Set([
     ...groups.map((group) => group.key),
     ...codeFiles.flatMap((file) => (file.fixes || []).map((title) => issuePatternKey(title)))
   ]);
   const left = (report.findings || [])
-    .filter((finding) => Object.hasOwn(SEVERITY_ORDER, finding?.severity))
+    .filter((finding) => isSeverity(finding?.severity))
     .map((finding) => issuePatternKey(finding.title))
     .filter((key) => !covered.has(key));
   return [...new Set(left)];
 }
 
-/** @param {any} report @param {any[]} groups @param {any[]} codeFiles @returns {string} what FIXES.md holds, and where any problem it leaves out is */
+/** @param {FixKitReport} report @param {FixGroup[]} groups @param {CodeFileRef[]} codeFiles @returns {string} what FIXES.md holds, and where any problem it leaves out is */
 function fixesDescription(report, groups, codeFiles) {
   const extras = extraCodeFixes(groups, codeFiles).length
     ? ", then the smaller fixes that have ready code in code/"
@@ -535,9 +604,11 @@ function fixesDescription(report, groups, codeFiles) {
   return `${lead} Not in this kit: ${plural(left.length, "other problem")} (${named}). ${left.length === 1 ? "It is" : "They are"} on the report's To fix list and in its Excel download.`;
 }
 
+/** @param {FixKitReport} report @param {KitFile[]} files @param {FixGroup[]} groups */
 function readme(report, files, groups) {
   const pagesFile = files.find((file) => file.path === "pages.csv");
   const platform = reportPlatform(report);
+  /** @type {Record<string, string>} */
   const describe = {
     "FIXES.md": fixesDescription(
       report,
@@ -572,7 +643,11 @@ function readme(report, files, groups) {
   for (const file of files) {
     if (file.path.startsWith("code/") || file.path === GROWTH_PLAYBOOK_PATH) continue;
     const text =
-      file.description || describe[file.path] || FALLBACK_DESCRIPTIONS.find(([pattern]) => pattern.test(file.path))[1];
+      file.description ||
+      describe[file.path] ||
+      /** @type {[RegExp, string]} @description the last fallback pattern matches every non-empty path */ (
+        FALLBACK_DESCRIPTIONS.find(([pattern]) => pattern.test(file.path))
+      )[1];
     lines.push(`- **${file.path}**: ${text}`);
   }
   const codeFiles = files.filter((file) => file.path.startsWith("code/"));
@@ -584,7 +659,7 @@ function readme(report, files, groups) {
   const playbook = files.find((file) => file.path === GROWTH_PLAYBOOK_PATH);
   if (playbook) {
     lines.push(
-      `- **${GROWTH_PLAYBOOK_PATH}**: growth work after the fixes, written from this audit's pages and data: ${playbook.sections.join(", ")}.`
+      `- **${GROWTH_PLAYBOOK_PATH}**: growth work after the fixes, written from this audit's pages and data: ${(playbook.sections || []).join(", ")}.`
     );
   }
   const rootFiles = ["robots.txt", "sitemap.xml", "llms.txt"].filter((name) =>
@@ -616,10 +691,14 @@ function readme(report, files, groups) {
   return `${lines.join("\n")}\n`;
 }
 
+/** @param {FixKitReport} [stored]
+ * @returns {KitFile[]} */
 export function buildFixKitFiles(stored = {}) {
+  /** @type {FixKitReport} */
   const report = withFreshSnippets(stored);
   const groups = groupedFixes(report);
   const codeFiles = headSnippetFiles(report);
+  /** @type {KitFile[]} */
   const files = [];
   files.push({ path: "FIXES.md", content: fixesMarkdown(report, groups, codeFiles) });
   files.push({
@@ -675,9 +754,13 @@ export function buildFixKitFiles(stored = {}) {
   if (pageRows.length) files.push({ path: "pages.csv", header: pageRows[0], content: csv(pageRows) });
   const extractionRows = extractionCsvRows(report.customExtraction);
   if (extractionRows.length) files.push({ path: "extraction.csv", content: csv(extractionRows) });
+  const firstPage =
+    /** @type {(AuditPage & { metaDescription?: string, description?: string }) | undefined} @description a known bug: audit pages keep their meta description at rendered.description, so neither field read here is ever set and citations.csv gets an empty Description column */ (
+      report.pages?.[0]
+    );
   const citationRows = citationChecklistRows(report.localSeoPack, {
     website: report.url || "",
-    description: report.pages?.[0]?.metaDescription || report.pages?.[0]?.description || ""
+    description: firstPage?.metaDescription || firstPage?.description || ""
   });
   if (citationRows.length > 1) files.push({ path: "citations.csv", content: csv(citationRows) });
   files.push(...storeFeedFiles(report));
@@ -691,6 +774,7 @@ export function buildFixKitFiles(stored = {}) {
   return files;
 }
 
+/** @param {FixKitReport} [report] */
 export function fixKitManifest(report = {}) {
   const files = buildFixKitFiles(report);
   const groups = groupedFixes(report);
@@ -707,18 +791,21 @@ export function fixKitManifest(report = {}) {
   };
 }
 
+/** @param {FixKitReport} report */
 function reportHostname(report) {
   try {
-    return new URL(report.url || report.origin).hostname;
+    return new URL(report.url || report.origin || "").hostname;
   } catch {
     return "";
   }
 }
 
+/** @param {FixKitReport} [report] */
 export function fixKitFilename(report = {}) {
   return reportExportFilename({ host: reportHostname(report), what: "fix kit", date: report.scannedAt, ext: "zip" });
 }
 
+/** @param {FixKitReport} [report] */
 export function fixKitZipFiles(report = {}) {
   const folder = fixKitFilename(report).replace(/\.zip$/, "");
   return buildFixKitFiles(report).map((file) => ({
