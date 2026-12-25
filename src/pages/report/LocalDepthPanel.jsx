@@ -1,7 +1,9 @@
-import { Fragment, lazy, Suspense, useEffect, useId, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Fragment, lazy, Suspense, useId, useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
-import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
+import { draftReviewReplies, postReviewReply } from "../../lib/requests.js";
+import { reviewRepliesQuery } from "./report-view-queries.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import GbpEditor from "./GbpEditor.jsx";
@@ -272,34 +274,22 @@ function AskMapsSection({ askMaps }) {
 function ReviewReplies({ reportId, standalone = false }) {
   const checks = useFieldErrors();
   const reviewId = useId();
-  const [state, setState] = useState({ status: "loading", reviews: [], connected: false, waiting: 0, error: "" });
+  const loaded = useQuery(reviewRepliesQuery(reportId)).data;
+  const [failure, setFailure] = useState("");
   const [drafts, setDrafts] = useState({});
   const [posted, setPosted] = useState({});
   const [busy, setBusy] = useState("");
   const [pasted, setPasted] = useState({ comment: "", stars: "5" });
-
-  useEffect(() => {
-    let live = true;
-    fetchReviews(reportId).then(
-      (payload) =>
-        live &&
-        setState({
-          status: payload.locked ? "hidden" : "ready",
-          reviews: payload.reviews || [],
-          connected: Boolean(payload.connected),
-          waiting: Number(payload.waiting || 0),
-          error: ""
-        }),
-      () => live && setState({ status: "hidden", reviews: [], connected: false, waiting: 0, error: "" })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
+  const state = {
+    reviews: loaded?.reviews || [],
+    connected: Boolean(loaded?.connected),
+    waiting: Number(loaded?.waiting || 0),
+    error: failure
+  };
 
   async function draft(reviews) {
     setBusy("draft");
-    setState((current) => ({ ...current, error: "" }));
+    setFailure("");
     try {
       const payload = await draftReviewReplies(reportId, reviews);
       setDrafts((current) => ({
@@ -307,24 +297,24 @@ function ReviewReplies({ reportId, standalone = false }) {
         ...Object.fromEntries(payload.replies.map((row) => [row.id, row.reply]))
       }));
     } catch (error) {
-      setState((current) => ({ ...current, error: error.message }));
+      setFailure(error.message);
     }
     setBusy("");
   }
 
   async function post(id) {
     setBusy(id);
-    setState((current) => ({ ...current, error: "" }));
+    setFailure("");
     try {
       await postReviewReply(reportId, id, drafts[id]);
       setPosted((current) => ({ ...current, [id]: true }));
     } catch (error) {
-      setState((current) => ({ ...current, error: error.message }));
+      setFailure(error.message);
     }
     setBusy("");
   }
 
-  if (state.status !== "ready") return null;
+  if (!loaded) return null;
   const pastedId = "pasted-1";
   const Wrap = standalone ? StandaloneSection : Fragment;
   return (

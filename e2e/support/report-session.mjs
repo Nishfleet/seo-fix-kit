@@ -59,3 +59,20 @@ export async function reportMenu(page, item) {
   await header.getByLabel("More actions").click();
   await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
 }
+
+/**
+ * Opens one tool's folded section in the new-look Insights view by its summary line, the way a person would.
+ * @param {import("@playwright/test").Page} page
+ * @param {string} name the tool's name on its summary line
+ * @returns {Promise<import("@playwright/test").Locator>} the open section
+ */
+export async function openInsight(page, name) {
+  const section = page
+    .locator("#report-panel-insights .nl-insight")
+    .filter({ has: page.locator("> summary > .nl-insight-label").getByText(name, { exact: true }) });
+  const summary = section.locator("> summary");
+  await expect(summary).toBeVisible();
+  if ((await section.getAttribute("open")) === null) await summary.click();
+  await expect(section).toHaveAttribute("open", "");
+  return section;
+}

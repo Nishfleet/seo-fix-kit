@@ -2,11 +2,17 @@ import { apiErrorMessage, apiFetch, apiRequest } from "../../api.js";
 import { queryKeys } from "../../lib/queries.js";
 import {
   fetchDataAssets,
+  fetchFanOut,
+  fetchKeywordTrends,
+  fetchLinkOpportunities,
+  fetchMailbox,
+  fetchOutreachMessages,
   fetchPostStacks,
   fetchPowerLinks,
   fetchPublishAccounts,
   fetchReportsPage,
   fetchReviewRequests,
+  fetchReviews,
   fetchReviewSources,
   fetchSerpInsights,
   loadAiFixes,
@@ -194,5 +200,89 @@ export const contentInventoryQuery = (reportId, month = "") => ({
     const query = month ? `?month=${enc(month)}` : "";
     const { ok, payload } = await apiRequest(`/api/reports/${enc(reportId)}/content-inventory${query}`);
     return ok && payload.ok ? payload.inventory : null;
+  }
+});
+
+/** @param {string} reportId the follow-up searches AI engines run before answering, and whether the check can run */
+export const fanOutQuery = (reportId) => ({
+  queryKey: ["report", reportId, "fan-out"],
+  queryFn: () => fetchFanOut(reportId),
+  retry: false
+});
+
+/** @param {string} reportId @param {{ keywords?: string[], years?: number }} [pick] monthly demand for the keywords
+ *   picked, over the range picked; the first load picks neither */
+export const keywordTrendsQuery = (reportId, { keywords = [], years = 0 } = {}) => ({
+  queryKey: ["report", reportId, "keyword-trends", keywords.join(","), years],
+  queryFn: async () => (await fetchKeywordTrends(reportId, { keywords, years })).trends ?? null,
+  retry: false
+});
+
+/** @param {string} reportId the competitor playbook built from an uploaded Top Pages export, or null without one */
+export const competitorPlaybookQuery = (reportId) => ({
+  queryKey: ["report", reportId, "competitor-playbook"],
+  queryFn: async () =>
+    (
+      await apiFetch(`/api/reports/${enc(reportId)}/competitor-playbook`, {
+        fallbackError: "The competitor playbook didn’t load. Try again."
+      })
+    ).playbook ?? null,
+  retry: false
+});
+
+/** @param {string} reportId sites worth asking for a link, and the outreach so far */
+export const linkOpportunitiesQuery = (reportId) => ({
+  queryKey: ["report", reportId, "link-opportunities"],
+  queryFn: async () => (await fetchLinkOpportunities(reportId)).links ?? null,
+  retry: false
+});
+
+/** @description the mailbox outreach sends from, or null when the account can't send outreach */
+export const outreachMailboxQuery = () => ({
+  queryKey: ["outreach", "mailbox"],
+  queryFn: async () => {
+    const payload = await fetchMailbox().catch(() => null);
+    return payload?.eligible ? payload : null;
+  }
+});
+
+/** @param {string} reportId outreach emails sent and scheduled for this report */
+export const outreachMessagesQuery = (reportId) => ({
+  queryKey: ["report", reportId, "outreach-messages"],
+  queryFn: async () => (await fetchOutreachMessages(reportId)).messages || [],
+  retry: false
+});
+
+/** @param {string} reportId the Amazon keywords and products tracked for this store, or null when Amazon search
+ *   isn't available */
+export const amazonSearchQuery = (reportId) => ({
+  queryKey: ["report", reportId, "amazon-search"],
+  queryFn: async () => {
+    const { ok, payload } = await apiRequest(`/api/reports/${enc(reportId)}/amazon-search`).catch(() => ({
+      ok: false,
+      payload: {}
+    }));
+    return ok && payload.ok ? payload : null;
+  }
+});
+
+/** @param {string} reportId recent Google reviews waiting for a reply, or null when replies aren't available */
+export const reviewRepliesQuery = (reportId) => ({
+  queryKey: ["report", reportId, "reviews"],
+  queryFn: async () => {
+    const payload = await fetchReviews(reportId).catch(() => null);
+    return payload && !payload.locked ? payload : null;
+  }
+});
+
+/** @param {string} reportId the site's own content rules, as typed */
+export const contentPolicyQuery = (reportId) => ({
+  queryKey: ["report", reportId, "content-policy"],
+  queryFn: async () => {
+    const { ok, payload } = await apiRequest(`/api/reports/${enc(reportId)}/content-policy`).catch(() => ({
+      ok: false,
+      payload: {}
+    }));
+    return ok && payload.ok ? payload.rules || "" : "";
   }
 });
