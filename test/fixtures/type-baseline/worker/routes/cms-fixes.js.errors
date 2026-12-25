@@ -10,28 +10,23 @@ TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'owned.access' is possibly 'undefined'.
 TS18048: 'owned.access' is possibly 'undefined'.
-TS2322: Type '(url: any) => Promise<string>' is not assignable to type 'null | undefined'.
+TS18048: 'result.changes' is possibly 'undefined'.
+TS18048: 'result.changes' is possibly 'undefined'.
+TS2322: Type 'FixChange<FixTarget>[] | null' is not assignable to type 'null | undefined'.
+TS2322: Type 'FixChange<FixTarget>[] | undefined' is not assignable to type 'null | undefined'.
 TS2322: Type 'string' is not assignable to type 'null | undefined'.
 TS2322: Type 'string' is not assignable to type 'null | undefined'.
 TS2322: Type 'string' is not assignable to type 'null | undefined'.
-TS2322: Type '{ afterApply: any; indexNow: { sent: number; state: string; status?: undefined; } | { sent: number; state: string; status: number; } | null; }' is
+TS2322: Type '{ afterApply: unknown; indexNow: { sent: number; state: string; status?: undefined; } | { sent: number; state: string; status: number; } | null; }
 TS2322: Type '{ issueId: any; title: any; fixed: boolean; }[]' is not assignable to type 'never[]'.
-TS2322: Type '{ restoreErrors: any; }' is not assignable to type 'null | undefined'.
-TS2322: Type '{ restored: number; alreadyRestored: number; changedSince: { pageUrl: any; key: any; current: any; }[]; failed: { pageUrl: any; key: any; error: a
+TS2322: Type '{ restoreErrors: { pageUrl: string; error: string; }[]; }' is not assignable to type 'null | undefined'.
+TS2322: Type '{ restored: number; alreadyRestored: number; changedSince: { pageUrl: string; key: string; current: FieldValue; }[]; failed: { pageUrl: string; ke
 TS2322: Type '{ restored: number; changedSince: number; failed: number; publishHeld?: string | undefined; }' is not assignable to type 'null | undefined'.
-TS2339: Property 'afterApply' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; statu
 TS2339: Property 'applied_at' does not exist on type '{}'.
 TS2339: Property 'body' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; r
 TS2339: Property 'body' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; r
 TS2339: Property 'body' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; r
-TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
-TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
-TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
-TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
-TS2339: Property 'changes' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: 
 TS2339: Property 'changes_json' does not exist on type '{}'.
-TS2339: Property 'code' does not exist on type '{ rows: { pageUrl: any; key: any; label: string; before: any; after: any; changed: boolean; issueIds: any; targe
-TS2339: Property 'conflicts' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status
 TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; connecti
 TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; connecti
 TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; connecti
@@ -40,7 +35,6 @@ TS2339: Property 'connection' does not exist on type '{ response?: Response | un
 TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; connecti
 TS2339: Property 'connection' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; connecti
 TS2339: Property 'created_at' does not exist on type '{}'.
-TS2339: Property 'error' does not exist on type '{ rows: { pageUrl: any; key: any; label: string; before: any; after: any; changed: boolean; issueIds: any; targ
 TS2339: Property 'error' does not exist on type '{}'.
 TS2339: Property 'id' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
@@ -48,8 +42,6 @@ TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
-TS2339: Property 'noop' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: num
-TS2339: Property 'noop' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; status: num
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
@@ -63,10 +55,7 @@ TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'provider' does not exist on type '{}'.
-TS2339: Property 'publishHeld' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
 TS2339: Property 'published' does not exist on type '{}'.
-TS2339: Property 'rateLimited' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
-TS2339: Property 'rateLimited' does not exist on type '{ rows: { pageUrl: any; key: any; label: string; before: any; after: any; changed: boolean; issueIds: any
 TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
 TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
 TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
@@ -103,17 +92,10 @@ TS2339: Property 'response' does not exist on type '{ response?: Response | unde
 TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
-TS2339: Property 'restoreErrors' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; st
-TS2339: Property 'restoreErrors' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; st
-TS2339: Property 'restoreErrors' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; st
 TS2339: Property 'result_json' does not exist on type '{}'.
-TS2339: Property 'rolledBack' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; statu
-TS2339: Property 'rolledBack' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; statu
-TS2339: Property 'rolledBack' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; statu
 TS2339: Property 'rolled_back_at' does not exist on type '{}'.
 TS2339: Property 'row' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; ro
 TS2339: Property 'servedError' does not exist on type '{ status: any; reportId: any; issues: never[]; }'.
-TS2339: Property 'signInRefused' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; st
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
@@ -124,14 +106,11 @@ TS2339: Property 'siteHost' does not exist on type '{ response?: Response | unde
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
-TS2339: Property 'status' does not exist on type '{ rows: { pageUrl: any; key: any; label: string; before: any; after: any; changed: boolean; issueIds: any; tar
 TS2339: Property 'status' does not exist on type '{}'.
-TS2339: Property 'unknownKeys' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
-TS2339: Property 'unknownKeys' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
-TS2339: Property 'unsupported' does not exist on type '{ ok: boolean; status: number; code: string; rateLimited: boolean; error: string; } | { ok: boolean; stat
 TS2339: Property 'verified_at' does not exist on type '{}'.
 TS2339: Property 'verify_json' does not exist on type '{}'.
 TS2345: Argument of type 'object | undefined' is not assignable to parameter of type 'ReportAccess'.
+TS2698: Spread types may only be created from object types.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'adapter' implicitly has an 'any' type.
 TS7006: Parameter 'application' implicitly has an 'any' type.
@@ -143,9 +122,6 @@ TS7006: Parameter 'candidate' implicitly has an 'any' type.
 TS7006: Parameter 'change' implicitly has an 'any' type.
 TS7006: Parameter 'change' implicitly has an 'any' type.
 TS7006: Parameter 'change' implicitly has an 'any' type.
-TS7006: Parameter 'change' implicitly has an 'any' type.
-TS7006: Parameter 'change' implicitly has an 'any' type.
-TS7006: Parameter 'changes' implicitly has an 'any' type.
 TS7006: Parameter 'connection' implicitly has an 'any' type.
 TS7006: Parameter 'connection' implicitly has an 'any' type.
 TS7006: Parameter 'connection' implicitly has an 'any' type.
