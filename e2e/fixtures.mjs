@@ -1,10 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { test as base, expect } from "@playwright/test";
-import { E2E_DB_HEADER } from "./test-databases.mjs";
+import { E2E_DB_COOKIE, E2E_DB_HEADER } from "./test-databases.mjs";
 
 export const test = base.extend({
   showTour: [false, { option: true }],
   allowFailedRequests: [false, { option: true }],
+  storageState: async ({ storageState }, use, testInfo) => {
+    if (storageState !== undefined) throw new Error("e2e/fixtures.mjs sets storageState: it holds the test's database");
+    await use({ cookies: testCookies(testInfo), origins: [] });
+  },
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use, testInfo) => {
     await use({ ...extraHTTPHeaders, ...testHeaders(testInfo) });
   },
@@ -49,7 +53,31 @@ function clientId(testInfo) {
  * @param {import("@playwright/test").TestInfo} testInfo
  */
 function testHeaders(testInfo) {
-  return { "x-e2e-client": clientId(testInfo), [E2E_DB_HEADER]: `${workerNonce}/${clientId(testInfo)}` };
+  return { "x-e2e-client": clientId(testInfo), [E2E_DB_HEADER]: testDatabase(testInfo) };
+}
+
+/**
+ * @description The same name as a cookie, given to every context through storageState, for what the browser fetches
+ * without the test's headers: speculative prefetches and prerenders, beacons and the service worker.
+ * @param {import("@playwright/test").TestInfo} testInfo
+ */
+function testCookies(testInfo) {
+  const value = encodeURIComponent(testDatabase(testInfo));
+  return ["127.0.0.1", "localhost"].map((domain) => ({
+    name: E2E_DB_COOKIE,
+    value,
+    domain,
+    path: "/",
+    expires: -1,
+    httpOnly: true,
+    secure: false,
+    sameSite: /** @type {const} */ ("Lax")
+  }));
+}
+
+/** @param {import("@playwright/test").TestInfo} testInfo */
+function testDatabase(testInfo) {
+  return `${workerNonce}/${clientId(testInfo)}`;
 }
 
 /** @param {import("@playwright/test").APIRequestContext} request

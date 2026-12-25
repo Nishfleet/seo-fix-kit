@@ -9,7 +9,7 @@ import worker from "../worker/index.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { createSeedRoutes, dispatchSeedRoute } from "./seed-routes.mjs";
-import { E2E_DB_HEADER, createTestDatabases } from "./test-databases.mjs";
+import { createTestDatabases } from "./test-databases.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v1/workers/default/assets");
@@ -382,7 +382,7 @@ const server = http.createServer(async (request, response) => {
       request.url,
       request.headers.host === `localhost:${PORT}` ? `http://localhost:${PORT}` : ORIGIN
     );
-    const resolved = databases.resolve(request.headers[E2E_DB_HEADER], request.method);
+    const resolved = databases.resolve(request.headers, request.method);
     if (!resolved.ok) {
       response.writeHead(resolved.status, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: resolved.error }));
