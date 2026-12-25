@@ -47,7 +47,9 @@ export const savedRuleKey = (rule) => ({
   pageUrl: String(rule.pageUrl || "").slice(0, 2000)
 });
 
-/** @returns {Promise<boolean>} whether the owner already ignores this rule's problem on its page */
+/** @param {{ WAITLIST_DB: D1Database }} env
+ * @param {{ ownerEmail: string, targetHost: string, rule: { pattern?: string, pageUrl?: string } }} target
+ * @returns {Promise<boolean>} whether the owner already ignores this rule's problem on its page */
 export async function hasIgnoreRule(env, { ownerEmail, targetHost, rule }) {
   const key = savedRuleKey(rule);
   const found = await env.WAITLIST_DB.prepare(
