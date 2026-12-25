@@ -34,7 +34,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
-import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, EmptyVisual, Panel, SectionHead } from "../../components/look/Look.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { InlineNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useNewLook } from "../../lib/new-look.js";
@@ -463,6 +463,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
               minHeight={240}
               text={`Tracking ${count} questions against ${site.competitors.length} competitors. Who gets named shows here after the first check.`}
               title="Waiting for the first check"
+              visual={<EmptyVisual kind="bars" />}
             />
           )
         ) : summary ? (
@@ -750,9 +751,18 @@ function NewOverview({ site, summary, onOpen }) {
                 {voices ? (
                   <p className="nl-caption">Each brand&apos;s share of all brand mentions in these answers.</p>
                 ) : (
-                  <p className="aiv-nl-side-text aiv-nl-none">
-                    No brand was named in these answers yet, so there are no shares to compare.
-                  </p>
+                  <EmptyState
+                    action={
+                      next ? (
+                        <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
+                          See what to do
+                        </button>
+                      ) : null
+                    }
+                    text="When an answer names you or a competitor, each brand’s share of the mentions shows here."
+                    title="No brand named yet"
+                    visual={<EmptyVisual kind="bars" />}
+                  />
                 )}
                 {voices > 0 && (
                   <ul aria-label="Who gets named">

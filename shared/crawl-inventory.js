@@ -10,6 +10,21 @@ const DEFAULT_MAX_SITEMAPS = 500;
 const FETCH_TIMEOUT_MS = 7000;
 const MAX_SITEMAP_BYTES = 20_000_000;
 
+/** @typedef {import("./audit/types").FetchedText} FetchedText */
+/** @typedef {import("./audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {import("./audit/types").PrivateDnsGuard} PrivateDnsGuard */
+/** @typedef {import("./vertical-rules.js").NewsEntry} NewsEntry */
+/** @typedef {{ hreflang: string, href: string }} SitemapAlternate */
+/** @typedef {{ loc: string, lastmod: string, images: number, videos: number, news: NewsEntry | null, alternates: SitemapAlternate[] }} SitemapUrl */
+/** @typedef {{ type: string, urls: SitemapUrl[], sitemaps: { loc: string, lastmod: string }[], error: string }} ParsedSitemap */
+/** @typedef {{ source: string, parent?: string, ignoredVia?: string }} SitemapOrigin */
+/** @typedef {{ url: string, ok?: boolean, status?: number, source: string, parent?: string, contentType?: string, html?: boolean, challenged?: boolean, nestedIndex?: boolean, ignoredVia?: string, type: string, urlCount: number, oversized: boolean, partial?: boolean, childSitemapCount: number, newsCount?: number, error: string, ignoredUrlCount?: number }} SitemapEntry */
+/** @typedef {{ url: string, lastmod: string, news?: NewsEntry, alternates?: SitemapAlternate[] }} InventoryUrl */
+/** @typedef {{ url?: string, ok?: boolean } | null} SitemapCheck */
+/** @typedef {{ allowPrivate?: boolean, privateAddressResolver?: PrivateDnsGuard | null }} FetchAccess */
+/** @typedef {FetchAccess & { maxUrls?: number, maxSitemaps?: number, fetcher?: AuditFetcher, robots?: FetchedText | null, sitemap?: SitemapCheck, pages?: { url?: string }[] | Promise<{ url?: string }[] | null> | null, includeUrls?: boolean }} CrawlInventoryOptions */
+
+/** @param {string} [startUrl] @param {CrawlInventoryOptions} [options] */
 export async function buildCrawlInventory(startUrl = "", options = {}) {
   const start = parseUrl(startUrl);
   if (!start)
@@ -30,22 +45,30 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
   const seeds = sitemapSeeds(start, options.robots, options.sitemap);
   const robotsNamed = new Set(robotsSitemapSeeds(start, options.robots));
 
+  /** @type {Map<string, SitemapOrigin>} */
   const origins = new Map(seeds.map((url) => [url, { source: robotsNamed.has(url) ? "robots" : "default" }]));
   const queue = [...seeds];
+  /** @type {Map<string, number>} */
   const ignoredByIndex = new Map();
+  /** @type {Set<string>} */
   const seenSitemaps = new Set();
+  /** @type {Map<string, string>} */
   const seenUrls = new Map();
+  /** @type {string[]} */
   const duplicateUrls = [];
   let imageEntries = 0;
   let videoEntries = 0;
+  /** @type {InventoryUrl[]} */
   const urls = [];
+  /** @type {SitemapEntry[]} */
   const sitemaps = [];
+  /** @type {string[]} */
   const warnings = [];
   let truncated = false;
   let offHostUrlsIgnored = 0;
 
   while (queue.length && seenSitemaps.size < maxSitemaps && urls.length < maxUrls) {
-    const sitemapUrl = queue.shift();
+    const sitemapUrl = /** @type {string} */ (queue.shift());
     const normalizedSitemap = normalizeHttpUrl(sitemapUrl);
     if (!normalizedSitemap || seenSitemaps.has(normalizedSitemap)) continue;
     if (!sameHost(normalizedSitemap, start.href)) {
@@ -186,8 +209,9 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
   };
 }
 
+/** @param {{ status?: string, summary?: { urlsDiscovered?: number, inventoryLimit?: number, sitemapsFetched?: number, renderedPagesCovered?: number, uncrawledInventoryUrls?: number, truncated?: boolean }, warnings?: string[] }} [inventory] */
 export function crawlInventoryBriefLines(inventory = {}) {
-  if (!["ready", "empty"].includes(inventory.status)) return [];
+  if (!["ready", "empty"].includes(/** @type {string} */ (inventory.status))) return [];
   const summary = inventory.summary || {};
   const lines = [
     "## Crawl inventory",
@@ -210,6 +234,7 @@ export function crawlInventoryBriefLines(inventory = {}) {
   return lines;
 }
 
+/** @param {URL} start @param {FetchedText | null} [robots] */
 function robotsSitemapSeeds(start, robots = {}) {
   return sitemapLocationsFromRobots(robots?.body || "")
     .map((loc) => absoluteUrl(loc, start.origin))
@@ -218,6 +243,7 @@ function robotsSitemapSeeds(start, robots = {}) {
     .filter(Boolean);
 }
 
+/** @param {URL} start @param {FetchedText | null} [robots] @param {SitemapCheck} [sitemap] */
 function sitemapSeeds(start, robots = {}, sitemap = {}) {
   const seeds = new Set(robotsSitemapSeeds(start, robots));
   if (sitemap?.url && sitemap.ok) seeds.add(normalizeHttpUrl(sitemap.url));
@@ -225,6 +251,7 @@ function sitemapSeeds(start, robots = {}, sitemap = {}) {
   return [...seeds].filter(Boolean);
 }
 
+/** @param {string} url @param {AuditFetcher | undefined} fetcher @param {FetchAccess} [options] @returns {Promise<FetchedText & { headers?: Record<string, string> }>} */
 async function fetchSitemap(url, fetcher, options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -246,7 +273,12 @@ async function fetchSitemap(url, fetcher, options = {}) {
     const headers = Object.fromEntries(response.headers?.entries?.() || []);
     return { ok: response.ok, status: response.status, body, contentType, headers };
   } catch (error) {
-    return { ok: false, status: 0, body: "", error: error?.message || "Could not fetch sitemap." };
+    return {
+      ok: false,
+      status: 0,
+      body: "",
+      error: /** @type {Error | undefined} */ (error)?.message || "Could not fetch sitemap."
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -254,6 +286,7 @@ async function fetchSitemap(url, fetcher, options = {}) {
 
 const GZIP_TYPE = /gzip|octet-stream|x-compress/i;
 
+/** @param {Response} response @param {string} contentType @param {string} url */
 async function sitemapBody(response, contentType, url) {
   const textual = contentType.includes("xml") || contentType.includes("text") || contentType === "";
   const maybeGzip = GZIP_TYPE.test(contentType) || /\.gz(?:$|[?#])/i.test(String(url));
@@ -266,6 +299,7 @@ async function sitemapBody(response, contentType, url) {
   return new TextDecoder().decode(bytes.subarray(0, MAX_SITEMAP_BYTES));
 }
 
+/** @param {Uint8Array} bytes */
 async function gunzipText(bytes) {
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   const decoder = new TextDecoder();
@@ -284,12 +318,15 @@ async function gunzipText(bytes) {
   return text.slice(0, MAX_SITEMAP_BYTES);
 }
 
+/** @param {{ body?: string, contentType?: string }} [fetched] */
 const looksLikeHtml = ({ body = "", contentType = "" } = {}) =>
   /text\/html|application\/xhtml/i.test(contentType) ||
   /^\s*(?:<!doctype html|<html\b)/i.test(String(body).slice(0, 2000));
 
+/** @type {Omit<SitemapUrl, "loc">} */
 const plainUrl = { images: 0, videos: 0, news: null, alternates: [], lastmod: "" };
 
+/** @param {unknown} [xml] @param {string} [baseUrl] @returns {ParsedSitemap} */
 export function parseSitemap(xml = "", baseUrl = "") {
   const text = String(xml || "");
   if (!text.trim()) return { type: "empty", urls: [], sitemaps: [], error: "Sitemap body was empty." };
@@ -329,6 +366,7 @@ export function parseSitemap(xml = "", baseUrl = "") {
   };
 }
 
+/** @param {string} text @param {string} baseUrl @returns {ParsedSitemap | null} */
 function parseFeed(text, baseUrl) {
   const head = text.slice(0, 4000);
   const rss = /<rss\b|<rdf:RDF\b/i.test(head);
@@ -354,12 +392,14 @@ function parseFeed(text, baseUrl) {
   };
 }
 
+/** @param {string} block */
 function atomLink(block) {
   const links = [...block.matchAll(/<link\b[^>]*>/gi)].map((link) => link[0]);
   const pick = links.find((link) => !/rel=["']/i.test(link) || /rel=["']alternate["']/i.test(link)) || "";
   return pick.match(/href=["']([^"']+)["']/i)?.[1] || "";
 }
 
+/** @param {unknown} [body] */
 export const sitemapLocationsFromRobots = (body = "") =>
   String(body || "")
     .split(/\r?\n/)
@@ -389,13 +429,16 @@ function normalizedHost(value = "") {
   }
 }
 
+/** @param {unknown} value @param {number} max */
 function clampPositive(value, max) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return max;
   return Math.min(Math.max(Math.round(parsed), 1), max);
 }
 
+/** @param {({ lastmod?: unknown } | null | undefined)[]} [urls] */
 export function lastmodStats(urls = []) {
+  /** @type {Map<string, number>} */
   const days = new Map();
   let withLastmod = 0;
   let newest = "";

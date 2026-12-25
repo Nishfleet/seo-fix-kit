@@ -2,6 +2,37 @@ import { isAffiliateLink } from "./technical-rules.js";
 import { imageDimensions } from "./image-size.js";
 import { cleanText } from "./text.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {{ [key: string]: unknown }} JsonNode */
+/** @typedef {string | number | boolean | null | undefined | JsonNode | JsonValue[]} JsonValue */
+/** @typedef {ReturnType<typeof articleFacts>} ArticleFacts */
+/** @typedef {ReturnType<typeof jobFacts>} JobFacts */
+/** @typedef {ReturnType<typeof eventFacts>} EventFacts */
+/** @typedef {ReturnType<typeof recipeFacts>} RecipeFacts */
+/** @typedef {ReturnType<typeof videoFacts>} VideoFacts */
+/** @typedef {ReturnType<typeof lodgingFacts>} LodgingFacts */
+/** @typedef {ReturnType<typeof menuFacts>} MenuFacts */
+/** @typedef {ReturnType<typeof restaurantFacts>} RestaurantFacts */
+/** @typedef {ReturnType<typeof imageFacts>} ImageFacts */
+/** @typedef {ReturnType<typeof forumFacts>} ForumFacts */
+/** @typedef {{ articles: ArticleFacts[], jobs: JobFacts[], events: EventFacts[], recipes: RecipeFacts[], videos: VideoFacts[], lodging: LodgingFacts[], restaurants: RestaurantFacts[], menus: MenuFacts[], images: ImageFacts[], forum: ForumFacts[], recipeList: number, medical: boolean, healthContent?: boolean, finance: boolean, legal: boolean, webSiteName: string, pageReviewedBy: string[], pageLastReviewed: string, pageDateModified: string }} NodeFacts */
+/** @typedef {import("./audit/types").VerticalFacts} VerticalFacts */
+/** @typedef {NonNullable<ReturnType<typeof parseNewsSitemapBlock>>} NewsEntry */
+/** @typedef {{ url?: string, news?: NewsEntry | null }} InventoryUrl */
+/** @typedef {{ url?: string, newsCount?: number }} NewsSitemap */
+/** @typedef {ReturnType<typeof readImageMetadata>} ImageMetadata */
+/** @typedef {{ url: string, kind: string, page?: string, ok?: boolean, meta?: ImageMetadata }} ImageProbe */
+/** @typedef {ImageProbe & { meta: ImageMetadata }} ReadImageProbe */
+/** @typedef {ReturnType<typeof verticalPages>[number]} VerticalRow */
+/** @typedef {ReturnType<typeof siteVerticals>} VerticalKinds */
+/** @typedef {ReturnType<typeof verticalPageMemory>[number]} VerticalPageMemory */
+/** @typedef {{ keys?: string[], clicks?: number, impressions?: number }} SurfaceRow */
+/** @typedef {{ current?: SurfaceRow[], previous?: SurfaceRow[] }} SurfaceData */
+/** @typedef {{ discover?: SurfaceData | null, googleNews?: SurfaceData | null, range?: unknown }} DiscoverNewsFeed */
+/** @typedef {NonNullable<ReturnType<typeof summarizeDiscoverNews>>} DiscoverNewsSummary */
+/** @typedef {NonNullable<DiscoverNewsSummary["discover"]>} SurfaceSummary */
+
 const LIST = 4;
 const MAX_NODES = 12;
 const DAY = 86_400_000;
@@ -89,6 +120,7 @@ const AS_OF_DATE =
   /\b(as of|rates? (updated|effective|accurate as of|current as of)|updated( on)?|effective( from)?)\s+(\w+\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+\w+\s+\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}|today)\b/i;
 export const APPOINTMENT_PATH =
   /\/(book(ing)?(-(an-)?appointment)?|appointments?|schedule(-an)?(-appointment)?|request-appointment|patient-portal|new-patients?|intake|telehealth|consult(ation)?)(\/|$|\?)/i;
+/** @type {[string, RegExp][]} */
 export const AD_PIXELS = [
   ["Meta Pixel", /connect\.facebook\.net\/[^"']*\/fbevents\.js|fbq\(\s*['"]init/i],
   ["TikTok Pixel", /analytics\.tiktok\.com\/i18n\/pixel/i],
@@ -103,34 +135,51 @@ const VIDEO_FACADE =
 const MONTHS =
   /\b(mins? read|mins?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?|mon(day)?|tue(sday)?|wed(nesday)?|thu(rsday)?|fri(day)?|sat(urday)?|sun(day)?|today|yesterday|ago|updated|minutes?|hours?|days?)\b/g;
 
+/** @param {unknown} value @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
+/** @param {unknown} value @returns {boolean} */
 const present = (value) =>
   value !== undefined &&
   value !== null &&
   value !== "" &&
   !(Array.isArray(value) && !value.some(present)) &&
   !(typeof value === "object" && !Array.isArray(value) && !Object.keys(value).length);
-const typesOf = (node) => asList(node?.["@type"]).map((type) => String(type).replace(/^https?:\/\/schema\.org\//, ""));
+/** @param {unknown} node */
+const typesOf = (node) =>
+  asList(/** @type {JsonNode | null | undefined} */ (node)?.["@type"]).map((type) =>
+    String(type).replace(/^https?:\/\/schema\.org\//, "")
+  );
+/** @param {unknown} node @param {RegExp} pattern */
 const isType = (node, pattern) => typesOf(node).some((type) => pattern.test(type));
+/** @param {unknown} value @param {number} [max] */
 const text = (value, max = 200) => {
   if (Array.isArray(value)) value = value[0];
-  if (value && typeof value === "object") value = value.name ?? value["@id"] ?? value.url ?? value.text ?? "";
+  if (value && typeof value === "object") {
+    const node = /** @type {JsonNode} */ (value);
+    value = node.name ?? node["@id"] ?? node.url ?? node.text ?? "";
+  }
   return cleanText(String(value ?? ""), max);
 };
+/** @param {unknown} value */
 const names = (value) =>
   asList(value)
     .map((item) => text(item, 80))
     .filter(Boolean);
+/** @param {unknown} value */
 const firstUrl = (value) => {
   for (const item of asList(value)) {
-    const candidate = typeof item === "object" ? item?.contentUrl || item?.url || item?.["@id"] : item;
+    const node = /** @type {JsonNode | null} */ (item);
+    const candidate = typeof item === "object" ? node?.contentUrl || node?.url || node?.["@id"] : item;
     if (candidate && /^https?:\/\//i.test(String(candidate))) return String(candidate);
   }
   return "";
 };
+/** @param {string[]} items */
 const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
+/** @param {number} count @param {string} word @param {string} [many] */
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
+/** @param {string} [value] */
 const pathOf = (value = "") => {
   try {
     const url = new URL(value);
@@ -139,6 +188,7 @@ const pathOf = (value = "") => {
     return String(value).slice(0, 80);
   }
 };
+/** @param {string} [value] */
 const urlKey = (value = "") => {
   try {
     const url = new URL(value);
@@ -147,24 +197,29 @@ const urlKey = (value = "") => {
     return String(value);
   }
 };
+/** @param {unknown} value */
 const dayOf = (value) => {
   const time = Date.parse(String(value || ""));
   return Number.isFinite(time) ? time : NaN;
 };
+/** @param {unknown} value */
 const enumName = (value) =>
   text(value, 80)
     .replace(/^https?:\/\/schema\.org\//i, "")
     .replace(/^schema:/i, "");
 
+/** @param {unknown} value */
 export function isIsoDuration(value) {
   return ISO_DURATION.test(String(value || "").trim());
 }
 
+/** @param {unknown} value */
 export function durationSeconds(value) {
   const match = String(value || "")
     .trim()
     .match(ISO_DURATION);
   if (!match) return NaN;
+  /** @param {number} index */
   const part = (index) => parseFloat(match[index] || "0") || 0;
   return (
     part(1) * 31_536_000 +
@@ -177,6 +232,7 @@ export function durationSeconds(value) {
   );
 }
 
+/** @param {unknown} [bodyText] */
 export function contentFingerprint(bodyText = "") {
   const normal = String(bodyText || "")
     .toLowerCase()
@@ -193,6 +249,7 @@ export function contentFingerprint(bodyText = "") {
   return `${normal.length.toString(36)}-${hash.toString(36)}`;
 }
 
+/** @param {unknown} [hostname] */
 export function preferredSourceUrl(hostname = "") {
   const host = String(hostname || "")
     .toLowerCase()
@@ -200,11 +257,13 @@ export function preferredSourceUrl(hostname = "") {
   return `https://www.google.com/preferences/favorites?q=${encodeURIComponent(host)}`;
 }
 
+/** @param {unknown} [hostname] */
 export function preferredSourceSnippet(hostname = "") {
   const url = preferredSourceUrl(hostname);
   return `<a href="${url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid #dadce0;border-radius:999px;font:500 14px/1.2 system-ui,sans-serif;color:#1f1f1f;text-decoration:none;background:#fff"><img src="https://www.google.com/favicon.ico" width="16" height="16" alt="">Add us to your favorites on Google</a>`;
 }
 
+/** @param {string} html @param {string} selector */
 function selectorFound(html, selector) {
   const value = String(selector || "").trim();
   const simple = value.match(/^([a-z][\w-]*)?([.#])([\w-]+)$/i);
@@ -226,15 +285,16 @@ function selectorFound(html, selector) {
   return { checked: true, found: true, chars };
 }
 
+/** @param {JsonNode} node @param {string} html */
 function articleFacts(node, html) {
-  const parts = asList(node.hasPart).filter((part) => part && typeof part === "object");
+  const parts = /** @type {JsonNode[]} */ (asList(node.hasPart).filter((part) => part && typeof part === "object"));
   const gated = parts.filter(
     (part) => part.isAccessibleForFree === false || /^false$/i.test(String(part.isAccessibleForFree))
   );
   const selectors = gated.map((part) => text(part.cssSelector, 120)).filter(Boolean);
   const free = node.isAccessibleForFree;
-  const author = asList(node.author)[0];
-  const reviewer = asList(node.reviewedBy)[0];
+  const author = /** @type {JsonNode | undefined} */ (asList(node.author)[0]);
+  const reviewer = /** @type {JsonNode | undefined} */ (asList(node.reviewedBy)[0]);
   return {
     type: typesOf(node).find((type) => ARTICLE.test(type)) || "Article",
     headline: text(node.headline || node.name, 160),
@@ -257,6 +317,7 @@ function articleFacts(node, html) {
   };
 }
 
+/** @param {JsonNode} node */
 function jobFacts(node) {
   const types = asList(node.jobLocationType).map((value) => String(value).toUpperCase());
   return {
@@ -272,12 +333,15 @@ function jobFacts(node) {
   };
 }
 
+/** @param {JsonNode} node */
 function eventFacts(node) {
   const locations = asList(node.location).filter(Boolean);
   const locationTypes = locations.map((location) =>
     typeof location === "string" ? "Text" : isType(location, /VirtualLocation/) ? "VirtualLocation" : "Place"
   );
-  const offer = asList(node.offers).find((item) => item && typeof item === "object");
+  const offer = /** @type {JsonNode | undefined} */ (
+    asList(node.offers).find((item) => item && typeof item === "object")
+  );
   return {
     name: text(node.name, 120),
     startDate: text(node.startDate, 40),
@@ -295,6 +359,7 @@ function eventFacts(node) {
   };
 }
 
+/** @param {JsonNode} node */
 function recipeFacts(node) {
   const steps = asList(node.recipeInstructions);
   const kind = !steps.length
@@ -309,24 +374,28 @@ function recipeFacts(node) {
   const durations = ["totalTime", "cookTime", "prepTime"]
     .filter((field) => present(node[field]))
     .map((field) => ({ field, value: text(node[field], 40) }));
-  const reviews = asList(node.review).filter((review) => review && typeof review === "object");
+  const reviews = /** @type {JsonNode[]} */ (
+    asList(node.review).filter((review) => review && typeof review === "object")
+  );
   const authors = reviews.map((review) => text(review.author, 60));
   const bodies = reviews.map((review) => text(review.reviewBody, 200).toLowerCase()).filter(Boolean);
   return {
     name: text(node.name, 120),
     instructions: kind,
     badDurations: durations.filter((item) => !isIsoDuration(item.value)).map((item) => `${item.field} "${item.value}"`),
-    missing: [
-      !firstUrl(node.image) && "image",
-      !present(node.recipeIngredient) && "recipeIngredient",
-      kind === "none" && "recipeInstructions",
-      !present(node.totalTime) && !present(node.cookTime) && "totalTime",
-      !present(node.recipeYield) && "recipeYield",
-      !present(node.nutrition?.calories) && "nutrition.calories",
-      !present(node.aggregateRating) && "aggregateRating",
-      !present(node.recipeCategory) && !present(node.recipeCuisine) && !present(node.keywords) && "recipeCategory",
-      !present(node.video) && "video"
-    ].filter(Boolean),
+    missing: /** @type {string[]} */ (
+      [
+        !firstUrl(node.image) && "image",
+        !present(node.recipeIngredient) && "recipeIngredient",
+        kind === "none" && "recipeInstructions",
+        !present(node.totalTime) && !present(node.cookTime) && "totalTime",
+        !present(node.recipeYield) && "recipeYield",
+        !present(/** @type {JsonNode | null | undefined} */ (node.nutrition)?.calories) && "nutrition.calories",
+        !present(node.aggregateRating) && "aggregateRating",
+        !present(node.recipeCategory) && !present(node.recipeCuisine) && !present(node.keywords) && "recipeCategory",
+        !present(node.video) && "video"
+      ].filter(Boolean)
+    ),
     reviews: reviews.length,
     genericReviewers: authors.filter((name) => !name || GENERIC_REVIEWERS.test(name)).length,
     sameReviewer: authors.length >= 3 && new Set(authors).size === 1,
@@ -334,9 +403,14 @@ function recipeFacts(node) {
   };
 }
 
+/** @param {JsonNode} node */
 function videoFacts(node) {
-  const publication = asList(node.publication).find((item) => item && typeof item === "object");
-  const clips = asList(node.hasPart).filter((part) => part && typeof part === "object" && isType(part, /^Clip$/));
+  const publication = /** @type {JsonNode | undefined} */ (
+    asList(node.publication).find((item) => item && typeof item === "object")
+  );
+  const clips = /** @type {JsonNode[]} */ (
+    asList(node.hasPart).filter((part) => part && typeof part === "object" && isType(part, /^Clip$/))
+  );
   const live = Boolean(
     publication && (publication.isLiveBroadcast === true || /^true$/i.test(String(publication.isLiveBroadcast ?? "")))
   );
@@ -353,52 +427,59 @@ function videoFacts(node) {
       (action) => action && typeof action === "object" && isType(action, /SeekToAction/)
     ),
     live,
-    liveStart: live ? text(publication.startDate, 40) : "",
-    liveEnd: live ? text(publication.endDate, 40) : "",
+    liveStart: live ? text(publication?.startDate, 40) : "",
+    liveEnd: live ? text(publication?.endDate, 40) : "",
     playable: present(node.contentUrl) || present(node.embedUrl)
   };
 }
 
+/** @param {JsonNode} node */
 function lodgingFacts(node) {
   const vacation = isType(node, /^VacationRental$/);
-  const place = asList(node.containsPlace).find((item) => item && typeof item === "object");
-  const geo = node.geo && typeof node.geo === "object" ? node.geo : null;
+  const place = /** @type {JsonNode | undefined} */ (
+    asList(node.containsPlace).find((item) => item && typeof item === "object")
+  );
+  const geo = node.geo && typeof node.geo === "object" ? /** @type {JsonNode} */ (node.geo) : null;
   const hasGeo = Boolean(
     (geo && present(geo.latitude) && present(geo.longitude)) || (present(node.latitude) && present(node.longitude))
   );
   const images = asList(node.image).filter(Boolean).length;
-  const required = vacation
-    ? [
-        !present(node.name) && "name",
-        !present(node.identifier) && "identifier",
-        !images && "image",
-        !hasGeo && "latitude and longitude",
-        !place && "containsPlace",
-        place && !present(place.occupancy) && "containsPlace.occupancy"
-      ].filter(Boolean)
-    : [!present(node.name) && "name", !present(node.address) && "address"].filter(Boolean);
-  const recommended = vacation
-    ? [
-        images > 0 && images < VACATION_IMAGES && `${VACATION_IMAGES}+ images (has ${images})`,
-        !present(node.address) && "address",
-        !present(node.checkinTime) && "checkinTime",
-        !present(node.checkoutTime) && "checkoutTime",
-        !present(node.aggregateRating) && "aggregateRating",
-        !present(node.description) && "description",
-        place && !present(place.amenityFeature) && "amenityFeature",
-        place && !present(place.numberOfBedrooms) && !present(place.numberOfRooms) && "numberOfBedrooms",
-        place && !present(place.bed) && "bed"
-      ].filter(Boolean)
-    : [
-        !hasGeo && "geo",
-        !images && "image",
-        !present(node.checkinTime) && "checkinTime",
-        !present(node.checkoutTime) && "checkoutTime",
-        !present(node.priceRange) && "priceRange",
-        !present(node.starRating) && "starRating",
-        !present(node.amenityFeature) && "amenityFeature",
-        !present(node.telephone) && "telephone"
-      ].filter(Boolean);
+  const required = /** @type {string[]} */ (
+    vacation
+      ? [
+          !present(node.name) && "name",
+          !present(node.identifier) && "identifier",
+          !images && "image",
+          !hasGeo && "latitude and longitude",
+          !place && "containsPlace",
+          place && !present(place.occupancy) && "containsPlace.occupancy"
+        ].filter(Boolean)
+      : [!present(node.name) && "name", !present(node.address) && "address"].filter(Boolean)
+  );
+  const recommended = /** @type {string[]} */ (
+    vacation
+      ? [
+          images > 0 && images < VACATION_IMAGES && `${VACATION_IMAGES}+ images (has ${images})`,
+          !present(node.address) && "address",
+          !present(node.checkinTime) && "checkinTime",
+          !present(node.checkoutTime) && "checkoutTime",
+          !present(node.aggregateRating) && "aggregateRating",
+          !present(node.description) && "description",
+          place && !present(place.amenityFeature) && "amenityFeature",
+          place && !present(place.numberOfBedrooms) && !present(place.numberOfRooms) && "numberOfBedrooms",
+          place && !present(place.bed) && "bed"
+        ].filter(Boolean)
+      : [
+          !hasGeo && "geo",
+          !images && "image",
+          !present(node.checkinTime) && "checkinTime",
+          !present(node.checkoutTime) && "checkoutTime",
+          !present(node.priceRange) && "priceRange",
+          !present(node.starRating) && "starRating",
+          !present(node.amenityFeature) && "amenityFeature",
+          !present(node.telephone) && "telephone"
+        ].filter(Boolean)
+  );
   return {
     type: typesOf(node).find((type) => LODGING.test(type)) || "LodgingBusiness",
     name: text(node.name, 120),
@@ -408,16 +489,22 @@ function lodgingFacts(node) {
   };
 }
 
+/** @param {JsonNode} node */
 function menuFacts(node) {
+  /** @type {JsonNode[]} */
   const sections = [];
+  /** @param {unknown} item @param {number} [depth] */
   const collect = (item, depth = 0) => {
     if (!item || typeof item !== "object" || depth > 4) return;
-    for (const section of asList(item.hasMenuSection)) collect(section, depth + 1);
-    for (const entry of asList(item.hasMenuItem)) if (entry && typeof entry === "object") sections.push(entry);
+    const menu = /** @type {JsonNode} */ (item);
+    for (const section of asList(menu.hasMenuSection)) collect(section, depth + 1);
+    for (const entry of asList(menu.hasMenuItem))
+      if (entry && typeof entry === "object") sections.push(/** @type {JsonNode} */ (entry));
   };
   collect(node);
   const items = sections.slice(0, MENU_ITEMS_CHECKED);
-  const price = (item) => asList(item.offers).some((offer) => offer && present(offer.price));
+  /** @param {JsonNode} item */
+  const price = (item) => asList(item.offers).some((offer) => offer && present(/** @type {JsonNode} */ (offer).price));
   return {
     name: text(node.name, 120),
     items: sections.length,
@@ -426,28 +513,38 @@ function menuFacts(node) {
   };
 }
 
+/** @param {JsonNode} node @param {string} markup */
 function restaurantFacts(node, markup) {
   const menus = [...asList(node.hasMenu), ...asList(node.menu)].filter(present);
   const menuUrl =
-    menus.map((item) => (typeof item === "string" ? item : item.url || item["@id"] || "")).find(present) || "";
+    menus
+      .map((item) =>
+        typeof item === "string"
+          ? item
+          : /** @type {JsonNode} */ (item).url || /** @type {JsonNode} */ (item)["@id"] || ""
+      )
+      .find(present) || "";
   return {
     type: typesOf(node).find((type) => RESTAURANT.test(type)) || "Restaurant",
     name: text(node.name, 120),
     menu: menus.length > 0,
     menuUrl: text(menuUrl, 300),
-    menuPdf: /\.pdf(\?|#|$)/i.test(menuUrl),
+    menuPdf: /\.pdf(\?|#|$)/i.test(String(menuUrl)),
     menuLink: menus.length ? "" : text(markup.match(MENU_LINK)?.[1] || "", 300),
-    missing: [
-      !present(node.servesCuisine) && "servesCuisine",
-      !present(node.acceptsReservations) && "acceptsReservations",
-      !present(node.priceRange) && "priceRange",
-      !present(node.openingHoursSpecification) && !present(node.openingHours) && "openingHoursSpecification",
-      !present(node.address) && "address",
-      !present(node.telephone) && "telephone"
-    ].filter(Boolean)
+    missing: /** @type {string[]} */ (
+      [
+        !present(node.servesCuisine) && "servesCuisine",
+        !present(node.acceptsReservations) && "acceptsReservations",
+        !present(node.priceRange) && "priceRange",
+        !present(node.openingHoursSpecification) && !present(node.openingHours) && "openingHoursSpecification",
+        !present(node.address) && "address",
+        !present(node.telephone) && "telephone"
+      ].filter(Boolean)
+    )
   };
 }
 
+/** @param {JsonNode} node */
 function imageFacts(node) {
   return {
     url: firstUrl(node.contentUrl) || firstUrl(node.url),
@@ -460,6 +557,7 @@ function imageFacts(node) {
   };
 }
 
+/** @param {string} [html] */
 function htmlSignals(html = "") {
   const head = html.slice(0, Math.max(html.search(/<\/head>/i), 0) || 200_000);
   const iconSizes = [...head.matchAll(/<link\b[^>]*rel=["'][^"']*\bicon\b[^"']*["'][^>]*>/gi)]
@@ -500,17 +598,24 @@ function htmlSignals(html = "") {
 
 const FORUM = /^(DiscussionForumPosting|SocialMediaPosting|QAPage)$/;
 const FORUM_PAGES = 2;
+/** @param {unknown} value */
 const counted = (value) => asList(value).some((item) => item !== "" && item !== null && Number.isFinite(Number(item)));
+/** @param {JsonNode | null | undefined} node */
 const interactionCount = (node) =>
   counted(node?.upvoteCount) ||
   counted(node?.commentCount) ||
-  asList(node?.interactionStatistic).some((item) => counted(item?.userInteractionCount));
+  asList(node?.interactionStatistic).some((item) =>
+    counted(/** @type {JsonNode | null | undefined} */ (item)?.userInteractionCount)
+  );
 
+/** @param {JsonNode} node */
 function forumFacts(node) {
   const qa = isType(node, /^QAPage$/);
-  const post = qa ? asList(node.mainEntity).find((item) => item && typeof item === "object") || {} : node;
-  const answers = [...asList(post.acceptedAnswer), ...asList(post.suggestedAnswer)].filter(
-    (item) => item && typeof item === "object"
+  const post = qa
+    ? /** @type {JsonNode} */ (asList(node.mainEntity).find((item) => item && typeof item === "object") || {})
+    : node;
+  const answers = /** @type {JsonNode[]} */ (
+    [...asList(post.acceptedAnswer), ...asList(post.suggestedAnswer)].filter((item) => item && typeof item === "object")
   );
   return {
     type: qa ? "QAPage" : typesOf(node).find((type) => FORUM.test(type)) || "DiscussionForumPosting",
@@ -522,7 +627,9 @@ function forumFacts(node) {
   };
 }
 
+/** @param {string[]} [jsonTexts] the page's JSON-LD blocks @param {{ html?: string, bodyText?: string }} [page] */
 export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {}) {
+  /** @type {NodeFacts} */
   const facts = {
     articles: [],
     jobs: [],
@@ -543,9 +650,11 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
     pageLastReviewed: "",
     pageDateModified: ""
   };
+  /** @template T @param {T[]} list @param {T} item */
   const push = (list, item) => list.length < MAX_NODES && list.push(item);
   const counts = { jobs: 0, events: 0, recipes: 0, videos: 0 };
   const markup = String(html || "").slice(0, 1_200_000);
+  /** @param {JsonValue} node @param {number} [depth] */
   const visit = (node, depth = 0) => {
     if (depth > 12) return;
     if (Array.isArray(node)) return node.forEach((item) => visit(item, depth + 1));
@@ -579,8 +688,11 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
     if (isType(node, /^ItemList$/))
       facts.recipeList = Math.max(
         facts.recipeList,
-        asList(node.itemListElement).filter((item) => item && (typeof item === "string" || item.url || item.item))
-          .length
+        asList(node.itemListElement).filter(
+          (item) =>
+            item &&
+            (typeof item === "string" || /** @type {JsonNode} */ (item).url || /** @type {JsonNode} */ (item).item)
+        ).length
       );
     if (isType(node, MEDICAL)) facts.medical = true;
     if (isType(node, HEALTH_CONTENT)) facts.healthContent = true;
@@ -592,7 +704,8 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
       facts.pageLastReviewed ||= text(node.lastReviewed, 40);
       facts.pageDateModified ||= text(node.dateModified, 40);
     }
-    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(value, depth + 1);
+    for (const [key, value] of Object.entries(node))
+      if (key !== "@context") visit(/** @type {JsonValue} */ (value), depth + 1);
   };
   for (const json of jsonTexts) {
     try {
@@ -628,9 +741,11 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
   };
 }
 
+/** @param {unknown} [block] one <url> entry of a sitemap */
 export function parseNewsSitemapBlock(block = "") {
   const news = String(block).match(/<news:news\b[\s\S]*?<\/news:news>/i)?.[0];
   if (!news) return null;
+  /** @param {string} name */
   const tag = (name) =>
     cleanText(
       (news.match(new RegExp(`<news:${name}[^>]*>([\\s\\S]*?)<\\/news:${name}>`, "i"))?.[1] || "").replace(
@@ -642,12 +757,16 @@ export function parseNewsSitemapBlock(block = "") {
   return { name: tag("name"), language: tag("language"), date: tag("publication_date"), title: tag("title") };
 }
 
+/** @param {Uint8Array | ArrayBuffer | ArrayLike<number> | null | undefined} bytes the first bytes of an image file */
 export function readImageMetadata(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const size = imageDimensions(view);
   let raw = "";
   for (let index = 0; index < view.length; index += 8192)
-    raw += String.fromCharCode.apply(null, view.subarray(index, Math.min(index + 8192, view.length)));
+    raw += String.fromCharCode.apply(
+      null,
+      /** @type {number[]} */ (/** @type {unknown} */ (view.subarray(index, Math.min(index + 8192, view.length))))
+    );
   const rights =
     /xmpRights:(WebStatement|UsageTerms|Marked)|plus:Licensor|Iptc4xmpCore:|photoshop:(Credit|Source)|dc:rights|Photoshop 3\.0\u0000[\s\S]{0,400}8BIM\u0004\u0004/.test(
       raw
@@ -672,9 +791,12 @@ export function readImageMetadata(bytes) {
   };
 }
 
+/** @param {AuditPage[]} [pages] */
 export function imageProbeTargets(pages = []) {
+  /** @type {{ url: string, kind: string, page: string | undefined }[]} */
   const targets = [];
   const seen = new Set();
+  /** @param {string} url @param {string} kind @param {AuditPage} page */
   const add = (url, kind, page) => {
     if (!url || seen.has(url) || targets.length >= IMAGE_PROBES || !/^https?:\/\//i.test(url)) return;
     seen.add(url);
@@ -701,6 +823,7 @@ export function imageProbeTargets(pages = []) {
   return targets;
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "issue",
   severity,
@@ -715,12 +838,15 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+/** @typedef {ReturnType<typeof finding>} VerticalFinding */
+
+/** @param {AuditPage[]} [pages] */
 function verticalPages(pages = []) {
   return pages
     .filter((page) => page.isHtml !== false && page.verticalFacts)
     .map((page) => ({
       page,
-      facts: page.verticalFacts,
+      facts: /** @type {VerticalFacts} */ (page.verticalFacts),
       url: page.finalUrl || page.url,
       label: pathOf(page.finalUrl || page.url),
       body: page.rendered?.bodyText || page.static?.bodyText || "",
@@ -730,8 +856,10 @@ function verticalPages(pages = []) {
     }));
 }
 
+/** @param {AuditPage[]} [pages] @param {{ newsEntries?: number }} [options] */
 export function siteVerticals(pages = [], { newsEntries = 0 } = {}) {
   const rows = verticalPages(pages);
+  /** @param {(row: VerticalRow) => unknown} pick */
   const count = (pick) => rows.filter(pick).length;
   const newsPages = count((row) => row.facts.articles.some((article) => NEWS.test(article.type)));
   const articlePages = count((row) => row.facts.articles.length > 0);
@@ -751,9 +879,12 @@ export function siteVerticals(pages = [], { newsEntries = 0 } = {}) {
   };
 }
 
+/** @param {{ rows: VerticalRow[], inventoryUrls: InventoryUrl[], sitemaps: NewsSitemap[], home: AuditPage | undefined, now: number, kinds: VerticalKinds }} input */
 function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
+  /** @type {VerticalFinding[]} */
+  /** @type {VerticalFinding[]} */
   const findings = [];
-  const entries = inventoryUrls.filter((item) => item.news);
+  const entries = /** @type {(InventoryUrl & { news: NewsEntry })[]} */ (inventoryUrls.filter((item) => item.news));
   if (entries.length) {
     const cutoff = now - NEWS_SITEMAP_DAYS * DAY;
     const old = entries.filter((item) => dayOf(item.news.date) < cutoff);
@@ -805,15 +936,17 @@ function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
   const gaps = articles
     .map((article) => ({
       label: article.label,
-      missing: [
-        !article.headline && "headline",
-        !article.image && "image",
-        !article.datePublished && "datePublished",
-        !article.dateModified && "dateModified",
-        !article.authors.length && "author",
-        article.authors.length > 0 && !article.authorUrl && "author.url",
-        !article.publisher && "publisher"
-      ].filter(Boolean)
+      missing: /** @type {string[]} */ (
+        [
+          !article.headline && "headline",
+          !article.image && "image",
+          !article.datePublished && "datePublished",
+          !article.dateModified && "dateModified",
+          !article.authors.length && "author",
+          article.authors.length > 0 && !article.authorUrl && "author.url",
+          !article.publisher && "publisher"
+        ].filter(Boolean)
+      )
     }))
     .filter((item) => item.missing.length);
   if (kinds.news && gaps.length) {
@@ -895,7 +1028,9 @@ function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[] }} input */
 function paywallChecks({ rows }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const noParts = rows.filter((row) => row.facts.articles.some((article) => article.paywalled && !article.gatedParts));
   const missing = rows.flatMap((row) =>
@@ -957,6 +1092,7 @@ function paywallChecks({ rows }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[], kinds: VerticalKinds, hostname: string }} input */
 function preferredSourceChecks({ rows, kinds, hostname }) {
   if (!kinds.newsSite || !hostname || rows.some((row) => row.facts.signals.preferredSource)) return [];
   return [
@@ -971,9 +1107,12 @@ function preferredSourceChecks({ rows, kinds, hostname }) {
   ];
 }
 
+/** @param {{ rows: VerticalRow[], previousPages: VerticalPageMemory[] | null, now: number }} input */
 function freshnessChecks({ rows, previousPages, now }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const before = new Map((previousPages || []).map((page) => [urlKey(page.url), page]));
+  /** @type {string[]} */
   const bumped = [];
   for (const row of rows) {
     const old = before.get(urlKey(row.url));
@@ -1019,7 +1158,9 @@ function freshnessChecks({ rows, previousPages, now }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[], now: number }} input */
 function jobChecks({ rows, now }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const jobRows = rows.filter((row) => row.facts.counts.jobs > 0);
   if (!jobRows.length) return findings;
@@ -1117,10 +1258,13 @@ function jobChecks({ rows, now }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[], now: number }} input */
 function eventChecks({ rows, now }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const eventRows = rows.filter((row) => row.facts.counts.events > 0);
   if (!eventRows.length) return findings;
+  /** @param {EventFacts} event */
   const ended = (event) => {
     const end = dayOf(event.endDate || event.startDate);
     return Number.isFinite(end) && end < now - DAY;
@@ -1210,7 +1354,9 @@ function eventChecks({ rows, now }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[] }} input */
 function recipeChecks({ rows }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const recipeRows = rows.filter((row) => row.facts.counts.recipes > 0);
   if (!recipeRows.length) return findings;
@@ -1284,7 +1430,9 @@ function recipeChecks({ rows }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[], now: number }} input */
 function videoChecks({ rows, now }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const facades = rows.filter((row) => row.facts.signals.facade && !row.facts.counts.videos);
   if (facades.length)
@@ -1369,7 +1517,9 @@ function videoChecks({ rows, now }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[] }} input */
 function lodgingChecks({ rows }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const lodgingRows = rows.filter((row) => row.facts.lodging.length);
   const required = lodgingRows.filter((row) => row.facts.lodging.some((item) => item.required.length));
@@ -1407,7 +1557,9 @@ function lodgingChecks({ rows }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[] }} input */
 function restaurantChecks({ rows }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const places = rows.flatMap((row) => (row.facts.restaurants || []).map((item) => ({ row, item })));
   if (!places.length) return findings;
@@ -1489,7 +1641,9 @@ function restaurantChecks({ rows }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[], now: number }} input */
 function ymylChecks({ rows, now }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const medical = rows.filter(
     (row) =>
@@ -1591,7 +1745,8 @@ function ymylChecks({ rows, now }) {
   const tracked = medicalSite
     ? rows.filter(
         (row) =>
-          APPOINTMENT_PATH.test(new URL(row.url, "https://x.invalid").pathname) && row.facts.signals.pixels.length
+          APPOINTMENT_PATH.test(new URL(String(row.url), "https://x.invalid").pathname) &&
+          row.facts.signals.pixels.length
       )
     : [];
   if (tracked.length)
@@ -1608,7 +1763,9 @@ function ymylChecks({ rows, now }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[], imageProbes: (ImageProbe | null)[] | null }} input */
 function imageChecks({ rows, imageProbes }) {
+  /** @type {VerticalFinding[]} */
   const findings = [];
   const images = rows.flatMap((row) => row.facts.images.map((image) => ({ ...image, label: row.label })));
   const incomplete = images.filter(
@@ -1627,8 +1784,8 @@ function imageChecks({ rows, imageProbes }) {
         { source: SOURCES.imageRights, effort: "30-60 min" }
       )
     );
-  const probes = (imageProbes || []).filter(
-    (probe) => probe && probe.ok && !["product", "author"].includes(probe.kind)
+  const probes = /** @type {ReadImageProbe[]} */ (
+    (imageProbes || []).filter((probe) => probe && probe.ok && !["product", "author"].includes(probe.kind))
   );
   const stripped = probes.filter((probe) => probe.kind === "licensed" && !probe.meta.rights);
   if (stripped.length)
@@ -1658,9 +1815,11 @@ function imageChecks({ rows, imageProbes }) {
   return findings;
 }
 
+/** @param {{ rows: VerticalRow[], kinds: VerticalKinds }} input */
 function forumChecks({ rows, kinds }) {
   if (!kinds.forum) return [];
   const posts = rows.flatMap((row) => (row.facts.forum || []).map((item) => ({ row, item })));
+  /** @param {(item: ForumFacts) => boolean} pick @param {string} label */
   const gap = (pick, label) => {
     const hits = posts.filter(({ item }) => pick(item));
     return hits.length ? `${label} on ${listed([...new Set(hits.map(({ row }) => row.label))])}` : "";
@@ -1696,6 +1855,7 @@ function forumChecks({ rows, kinds }) {
   ];
 }
 
+/** @param {{ pages?: AuditPage[], inventoryUrls?: InventoryUrl[], sitemaps?: NewsSitemap[], previousPages?: VerticalPageMemory[] | null, imageProbes?: (ImageProbe | null)[] | null, hostname?: string, now?: number }} [input] */
 export function verticalFindings({
   pages = [],
   inventoryUrls = [],
@@ -1727,18 +1887,21 @@ export function verticalFindings({
   ];
 }
 
+/** @param {AuditPage[]} [pages] */
 export function verticalPageMemory(pages = []) {
   return pages
     .filter((page) => page.verticalFacts?.fingerprint && page.verticalFacts?.dateModified)
     .slice(0, 500)
     .map((page) => ({
       url: page.finalUrl || page.url,
-      dateModified: page.verticalFacts.dateModified,
-      fingerprint: page.verticalFacts.fingerprint
+      dateModified: /** @type {VerticalFacts} */ (page.verticalFacts).dateModified,
+      fingerprint: /** @type {VerticalFacts} */ (page.verticalFacts).fingerprint
     }));
 }
 
+/** @param {AuditPage[]} [pages] @param {number} [now] */
 export function indexingCandidates(pages = [], now = Date.now()) {
+  /** @type {{ url: string | undefined, kind: "job" | "livestream", expired: boolean }[]} */
   const updated = [];
   for (const page of pages) {
     const facts = page.verticalFacts;
@@ -1753,8 +1916,10 @@ export function indexingCandidates(pages = [], now = Date.now()) {
   return updated.slice(0, INDEXING_DAILY_LIMIT);
 }
 
+/** @param {SurfaceRow[] | undefined} rows @param {SurfaceRow[]} previous @param {(row: SurfaceRow) => string} label */
 function shareRows(rows = [], previous = [], label) {
   const before = new Map(previous.map((row) => [label(row), row]));
+  /** @type {Map<string, { key: string, clicks: number, impressions: number, previousClicks: number }>} */
   const groups = new Map();
   for (const row of rows) {
     const key = label(row);
@@ -1771,13 +1936,16 @@ function shareRows(rows = [], previous = [], label) {
   return [...groups.values()].sort((left, right) => right.clicks - left.clicks || right.impressions - left.impressions);
 }
 
+/** @param {DiscoverNewsFeed | null} [feed] Discover and Google News rows from Search Console @param {AuditPage[]} [pages] */
 export function summarizeDiscoverNews(feed = null, pages = []) {
   if (!feed) return null;
+  /** @type {Map<string, string>} */
   const authorOf = new Map();
   for (const page of pages) {
     const author = page.verticalFacts?.articles?.find((article) => article.authors.length)?.authors[0];
     if (author) authorOf.set(urlKey(page.finalUrl || page.url), author);
   }
+  /** @param {SurfaceRow} row */
   const section = (row) => {
     try {
       return `/${new URL(row.keys?.[0] || "").pathname.split("/").filter(Boolean)[0] || ""}`;
@@ -1785,15 +1953,18 @@ export function summarizeDiscoverNews(feed = null, pages = []) {
       return "";
     }
   };
+  /** @param {SurfaceRow} row */
   const author = (row) => authorOf.get(urlKey(row.keys?.[0] || "")) || "";
+  /** @param {SurfaceRow[]} [rows] */
   const total = (rows = []) =>
     rows.reduce(
       (sum, row) => ({
         clicks: sum.clicks + Number(row.clicks || 0),
         impressions: sum.impressions + Number(row.impressions || 0)
       }),
-      { clicks: 0, impressions: 0 }
+      /** @type {{ clicks: number, impressions: number }} */ ({ clicks: 0, impressions: 0 })
     );
+  /** @param {SurfaceData | null | undefined} data */
   const surface = (data) => {
     if (!data || !(data.current || []).length) return null;
     const now = total(data.current);
@@ -1814,13 +1985,16 @@ export function summarizeDiscoverNews(feed = null, pages = []) {
   return { discover, googleNews, range: feed.range || null };
 }
 
+/** @param {DiscoverNewsSummary | null} summary */
 export function discoverNewsFindings(summary) {
   if (!summary) return [];
-  const drops = [
-    ["Discover", summary.discover],
-    ["Google News", summary.googleNews]
-  ].filter(
-    ([, surface]) => surface && surface.previousClicks >= 100 && surface.change !== null && surface.change <= -40
+  const drops = /** @type {[string, SurfaceSummary][]} */ (
+    /** @type {[string, SurfaceSummary | null][]} */ ([
+      ["Discover", summary.discover],
+      ["Google News", summary.googleNews]
+    ]).filter(
+      ([, surface]) => surface && surface.previousClicks >= 100 && surface.change !== null && surface.change <= -40
+    )
   );
   if (!drops.length) return [];
   return [
@@ -1835,6 +2009,7 @@ export function discoverNewsFindings(summary) {
   ];
 }
 
+/** @type {Record<string, string>} */
 const VERTICAL_LABELS = {
   news: "News publisher",
   jobs: "Jobs",
@@ -1846,6 +2021,7 @@ const VERTICAL_LABELS = {
   ymyl: "Health, money and legal",
   images: "Image rights"
 };
+/** @type {Record<string, RegExp>} */
 const VERTICAL_TITLES = {
   news: /News sitemap|News article|new articles|Google News|RSS|Paywall|paywall|Gated|Add to favorites|Updated date|Article dates|Discover/,
   jobs: /[Jj]ob|directApply|Remote jobs/,
@@ -1858,6 +2034,7 @@ const VERTICAL_TITLES = {
   images: /[Ii]mage/
 };
 
+/** @param {{ pages?: AuditPage[], findings?: AuditFinding[], url?: string, origin?: string }} [report] @param {{ discoverNews?: DiscoverNewsFeed | null, newsEntries?: number, imageProbes?: (ImageProbe | null)[] | null, now?: number }} [options] */
 export function buildVerticalAudit(
   report = {},
   { discoverNews = null, newsEntries = 0, imageProbes = [], now = Date.now() } = {}
@@ -1865,13 +2042,15 @@ export function buildVerticalAudit(
   const pages = report.pages || [];
   const kinds = siteVerticals(pages, { newsEntries });
   if (kinds.publisher) kinds.news = true;
-  const sampled = (imageProbes || []).filter((probe) => probe?.ok && !["product", "author"].includes(probe.kind));
+  const sampled = /** @type {ReadImageProbe[]} */ (
+    (imageProbes || []).filter((probe) => probe?.ok && !["product", "author"].includes(probe.kind))
+  );
   if (sampled.some((probe) => probe.meta.rights || probe.meta.ai || probe.meta.c2pa)) kinds.images = true;
   const findings = (report.findings || []).filter((item) => item.category === "verticals");
   const verticals = Object.keys(VERTICAL_LABELS)
-    .filter((key) => kinds[key])
+    .filter((key) => /** @type {Record<string, boolean>} */ (kinds)[key])
     .map((key) => {
-      const open = findings.filter((item) => VERTICAL_TITLES[key].test(item.title));
+      const open = findings.filter((item) => VERTICAL_TITLES[key].test(String(item.title)));
       const count = pages.filter((page) => {
         const facts = page.verticalFacts;
         if (!facts) return false;
@@ -1901,14 +2080,14 @@ export function buildVerticalAudit(
   const candidates = indexingCandidates(pages, now);
   const hostname = (() => {
     try {
-      return new URL(report.url || report.origin).hostname;
+      return new URL(/** @type {string} */ (report.url || report.origin)).hostname;
     } catch {
       return "";
     }
   })();
-  if (!verticals.length && !summary) return { status: "not_applicable" };
+  if (!verticals.length && !summary) return { status: /** @type {const} */ ("not_applicable") };
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     verticals,
     discoverNews: summary,
     indexing: candidates.length
@@ -1934,6 +2113,9 @@ export function buildVerticalAudit(
   };
 }
 
+/** @typedef {Extract<ReturnType<typeof buildVerticalAudit>, { status: "ready" }>} VerticalAudit */
+
+/** @param {{ verticalAudit?: VerticalAudit | null }} [report] */
 export function verticalFixFiles(report = {}) {
   const audit = report.verticalAudit;
   if (audit?.status !== "ready" || !audit.preferredSource) return [];

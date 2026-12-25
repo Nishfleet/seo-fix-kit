@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AI_FIX_LIMITS, descriptionPixels, titlePixels } from "../../../shared/ai-page-fixes.js";
+import { EmptyState } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -215,20 +216,31 @@ export default function AiFixesPanel({ reportId }) {
   const drafts = data.drafts || [];
   const shown = drafts.filter((draft) => draft.kind === kind);
   const waiting = shown.filter((draft) => draft.status === "draft");
+  const nothingToWrite = !data.pagesNeedingMeta && !data.imagesNeedingAlt && !drafts.length;
   const onReview = (ids, status, value) => review.mutate({ ids, status, ...(value === undefined ? {} : { value }) });
   return (
     <div className="ai-fixes-panel">
       <div className="section-heading">
         <p className="beta-eyebrow">AI-written fixes</p>
         <h3>Titles, descriptions and alt text, written for you</h3>
-        <p>
-          {data.pagesNeedingMeta} page{data.pagesNeedingMeta === 1 ? " needs" : "s need"} a better title or description
-          and {data.imagesNeedingAlt} image{data.imagesNeedingAlt === 1 ? " has" : "s have"} no alt text. We write each
-          one in your brand’s voice, inside Google’s pixel limits, from what the page actually says. Nothing changes on
-          your site until you approve it and apply it below.
-        </p>
+        {!nothingToWrite && (
+          <p>
+            {data.pagesNeedingMeta} page{data.pagesNeedingMeta === 1 ? " needs" : "s need"} a better title or
+            description and {data.imagesNeedingAlt} image{data.imagesNeedingAlt === 1 ? " has" : "s have"} no alt text.
+            We write each one in your brand’s voice, inside Google’s pixel limits, from what the page actually says.
+            Nothing changes on your site until you approve it and apply it below.
+          </p>
+        )}
       </div>
-      {data.configured ? (
+      {nothingToWrite && (
+        <EmptyState
+          icon="check"
+          text="Every page checked has a clear title and description, and every image has alt text. Run a new audit after you change pages, and anything new to write shows up here."
+          title="Nothing to write"
+          tone="good"
+        />
+      )}
+      {nothingToWrite ? null : data.configured ? (
         <button
           className={drafts.length ? "app-button-secondary" : "app-button"}
           disabled={generate.isPending}

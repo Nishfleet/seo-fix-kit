@@ -50,10 +50,15 @@ test("in the new look Billing loads as its sections, a heading on the left and l
   const tabs = page.getByRole("tablist").first();
   await expect(tabs).toBeVisible();
   const head = sections.first().locator(".nl-skel-head");
-  expect(Math.abs((await left(head)) - (await left(tabs)))).toBeLessThanOrEqual(2);
+  const shapeLeft = await left(head);
   release();
-  await expect(page.getByRole("heading", { name: /Your plan/ })).toBeVisible();
+  const plan = page.getByRole("heading", { name: /Your plan/ });
+  await expect(plan).toBeVisible();
   await expect(sections).toHaveCount(0);
+  expect(
+    Math.abs(shapeLeft - (await left(plan))),
+    "the loading heading sits where the plan's heading draws"
+  ).toBeLessThanOrEqual(2);
 });
 
 /** @param {import("@playwright/test").Locator} locator */

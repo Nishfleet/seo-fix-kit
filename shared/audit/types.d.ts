@@ -4,19 +4,18 @@ import type { siteSignalFacts } from "../site-signal-rules.js";
 import type { technicalFacts } from "../technical-rules.js";
 import type { ResourceWaterfall } from "../resource-waterfall.js";
 import type { detectFramework } from "../framework-detect.js";
-import type { aiActFacts } from "../ai-act-rules.js";
-import type { regionFacts } from "../region-rules.js";
 import type { brandMarkupFacts } from "../site-name-rules.js";
-import type { presenceFacts } from "../presence-rules.js";
-import type { scrollFacts } from "../cache-scroll-rules.js";
-import type { historyFacts } from "../skillpack-rules.js";
-import type { spamFacts } from "../seo-spam-rules.js";
 import type { articleMeta } from "../aeo-signals.js";
 import type { staticContentSignals } from "../content-signals.js";
+import type { verticalFacts } from "../vertical-rules.js";
+import type { baseTagFacts, htmlHygiene } from "../hygiene-rules.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
 export type FrameworkFacts = ReturnType<typeof detectFramework>;
+
+/** @description The news, jobs, events, recipes, video, lodging, restaurant, image rights and health, money or legal facts verticalFacts reads from a page's structured data and HTML. */
+export type VerticalFacts = NonNullable<ReturnType<typeof verticalFacts>>;
 
 export interface HreflangTag {
   href?: string;
@@ -124,16 +123,9 @@ export interface SnippetFacts extends PageView {
 
 export type TechnicalFacts = Partial<ReturnType<typeof technicalFacts>>;
 
-/** @description The HTML hygiene facts static-facts.js gathers per page, one entry per rule module that reads them. */
-export interface HygieneFacts {
+/** @description The HTML hygiene facts static-facts.js gathers per page with htmlHygiene, one entry per rule module that reads them. Saved reports from before a field existed lack it, so every field is optional. */
+export interface HygieneFacts extends Partial<Omit<ReturnType<typeof htmlHygiene>, "technical">> {
   technical?: TechnicalFacts;
-  emailProtection?: { links: number; hidden: number };
-  aiAct?: ReturnType<typeof aiActFacts>;
-  region?: ReturnType<typeof regionFacts>;
-  presence?: ReturnType<typeof presenceFacts>;
-  scroll?: ReturnType<typeof scrollFacts>;
-  history?: ReturnType<typeof historyFacts>;
-  spam?: ReturnType<typeof spamFacts>;
 }
 
 export type BrandMarkupFacts = ReturnType<typeof brandMarkupFacts>;
@@ -169,6 +161,7 @@ export interface StaticPageFacts extends PageView {
   internalLinks?: PageLink[];
   links?: PageLink[];
   hygiene?: HygieneFacts;
+  baseTag?: ReturnType<typeof baseTagFacts>;
   aiManipulation?: {
     hidden?: { where?: string; text?: string }[];
     promptLinks?: { host?: string; prompt?: string }[];
@@ -234,6 +227,10 @@ export interface RenderedPageFacts extends PageView {
   domHygiene?: {
     overlays?: PageOverlay[];
     adDensity?: AdDensity | null;
+    domNodes?: number;
+    duplicateIds?: string[];
+    autoplaySound?: number;
+    jsErrors?: string[];
   };
   phoneHrefs?: string[];
   firstScreen?: FirstScreen;
@@ -358,9 +355,11 @@ export interface AuditPage {
   localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
   redirectChain?: RedirectStep[];
-  storeFacts?: { products?: { hasOffer?: boolean; currency?: string }[] };
+  storeFacts?: { products?: { hasOffer?: boolean; currency?: string; image?: string }[] };
+  verticalFacts?: VerticalFacts | null;
+  orgSameAs?: { profiles: string[]; invalid: string[] } | null;
   resourceWaterfall?: Partial<ResourceWaterfall>;
-  schemaFacts?: { brand?: BrandMarkupFacts };
+  schemaFacts?: { brand?: BrandMarkupFacts; retired?: [string, string][] };
   schemaArticle?: ReturnType<typeof articleMeta>;
   qualitySchema?: QualitySchema;
   agentSchema?: { signals?: string[] };

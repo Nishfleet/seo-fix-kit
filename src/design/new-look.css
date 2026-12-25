@@ -33,6 +33,10 @@
   --square-fixed: #00915e;
   --nl-focus: 0 0 0 3px rgba(0, 122, 80, 0.28);
   --ring-invalid: var(--bad);
+  --tone-empty: var(--ink-3);
+  --tone-good: var(--accent);
+  --tone-warning: var(--warn-ink);
+  --tone-bad: var(--bad);
 
   --bg: #ffffff;
   --bg-raised: #ffffff;
@@ -1711,45 +1715,6 @@
   padding-inline-start: 8px;
 }
 
-/* Empty, loading and no-match states keep the card's size. An empty state is plain text with no frame: the title,
-   one line and the action sit on one line, starting at the left edge and the top like every other empty line in the
-   app (Prospects, the site with no audit), wrapping only when the column is narrow. */
-:root[data-look="new"] .nl-empty {
-  align-content: flex-start;
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  justify-content: flex-start;
-  padding: 16px 0;
-  text-align: start;
-}
-
-/* Inside a card the card is already the box: the empty state is plain text in it, not a third dashed box inside
-   the well and the card. */
-:root[data-look="new"] .nl-card .nl-empty {
-  background: none;
-  border: 0;
-}
-
-:root[data-look="new"] .nl-empty-title {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0;
-}
-
-:root[data-look="new"] .nl-empty-text {
-  color: var(--ink-2);
-  font-size: 14px;
-  margin: 0;
-  text-wrap: balance;
-}
-
-:root[data-look="new"] .nl-empty-action {
-  align-self: center;
-}
-
 /* Radios and checkboxes take the accent, not the browser's blue. */
 :root[data-look="new"] .app-shell :is(input[type="radio"], input[type="checkbox"]) {
   accent-color: var(--accent);
@@ -2274,23 +2239,161 @@
   }
 }
 
-/* An empty list is one plain grey line with no frame or icon, in Settings and Developers and everywhere else. The
-   current session says so on its own line, and on a phone the page title gets room under the top bar. */
-:root[data-look="new"] .app-shell .app-empty-state {
+/* Empty states are one component (EmptyState in AppStates.jsx) everywhere. No frame: a small tinted picture on the
+   left (an icon, or a ghost of what fills the space), then the title, one line and one action, starting at the left
+   edge and the top. The tone colours the picture: empty (nothing yet), good (nothing left to do), warning, bad.
+   The current session in Security says so on its own line, and on a phone the page title gets room under the top
+   bar. */
+:root[data-look="new"] .app-empty-state {
+  --empty-ink: var(--tone-empty);
+  --empty-soft: var(--surface-well);
+  align-items: flex-start;
   background: none;
   border: 0;
   border-radius: 0;
-  padding: 4px 0;
+  display: flex;
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 12px 0;
+  text-align: start;
 }
 
-:root[data-look="new"] .app-shell .app-empty-state .app-empty-icon {
-  display: none;
+:root[data-look="new"] .app-empty-state[data-tone="good"] {
+  --empty-ink: var(--tone-good);
+  --empty-soft: var(--accent-soft);
 }
 
-:root[data-look="new"] .app-shell .app-empty-state .app-empty {
-  color: var(--ink-3);
+:root[data-look="new"] .app-empty-state[data-tone="warning"] {
+  --empty-ink: var(--tone-warning);
+  --empty-soft: color-mix(in srgb, var(--warn) 12%, var(--surface-card));
+}
+
+:root[data-look="new"] .app-empty-state[data-tone="bad"] {
+  --empty-ink: var(--tone-bad);
+  --empty-soft: var(--bad-soft);
+}
+
+:root[data-look="new"] .app-empty-state .app-empty-icon {
+  align-items: center;
+  background: var(--empty-soft);
+  border: 0;
+  border-radius: 8px;
+  color: var(--empty-ink);
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+:root[data-look="new"] .app-empty-state .app-empty-visual {
+  height: 44px;
+  width: 64px;
+}
+
+:root[data-look="new"] .app-empty-body {
+  align-items: baseline;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  padding-top: 6px;
+}
+
+:root[data-look="new"] .app-empty-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+:root[data-look="new"] .app-empty-state .app-empty {
+  color: var(--ink-2);
   font-size: 14px;
   margin: 0;
+  text-wrap: pretty;
+}
+
+:root[data-look="new"] .app-empty-state > .app-empty {
+  align-self: center;
+}
+
+:root[data-look="new"] .app-empty-action {
+  align-self: center;
+}
+
+/* The ghost picture: three soft bars in the tone's colour, drawn as rows, share bars, a rising score line or a pair
+   of teammates. */
+:root[data-look="new"] .app-empty-ghost {
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  padding: 8px;
+  width: 100%;
+}
+
+:root[data-look="new"] .app-empty-ghost i {
+  background: color-mix(in srgb, var(--empty-ink) 28%, transparent);
+  border-radius: 2px;
+  display: block;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="rows"] i:nth-child(1) {
+  width: 90%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="rows"] i:nth-child(2) {
+  width: 70%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="rows"] i:nth-child(3) {
+  width: 80%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="bars"] i:nth-child(1) {
+  background: var(--empty-ink);
+  width: 85%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="bars"] i:nth-child(2) {
+  width: 55%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="bars"] i:nth-child(3) {
+  width: 30%;
+}
+
+:root[data-look="new"] .app-empty-ghost:is([data-kind="chart"], [data-kind="people"]) {
+  align-items: end;
+  grid-auto-flow: column;
+  grid-template-rows: 100%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="chart"] i:nth-child(1) {
+  height: 35%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="chart"] i:nth-child(2) {
+  height: 60%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="chart"] i:nth-child(3) {
+  background: var(--empty-ink);
+  height: 90%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="people"] {
+  align-items: center;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="people"] i {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+:root[data-look="new"] .app-empty-ghost[data-kind="people"] i:nth-child(2) {
+  background: var(--empty-ink);
 }
 
 :root[data-look="new"] .security-this-device {
@@ -3285,4 +3388,155 @@
 :root[data-look="new"] .code-block:has(> pre:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Counts carry their meaning, as Stripe uses colour: a zero is quiet (muted and light), a count above zero is full
+   ink, and a good, warning or bad count above zero takes that tone's colour. A row of zero counts no longer reads as
+   four equal grey figures. */
+:root[data-look="new"] [data-metric="empty"] {
+  --metric-ink: var(--tone-empty, var(--ink-muted));
+}
+
+:root[data-look="new"] [data-metric="good"] {
+  --metric-ink: var(--tone-good, var(--accent));
+}
+
+:root[data-look="new"] [data-metric="warning"] {
+  --metric-ink: var(--tone-warning, var(--ink));
+}
+
+:root[data-look="new"] :is([data-metric="bad"], [data-metric="critical"]) {
+  --metric-ink: var(--tone-bad, var(--ink));
+}
+
+:root[data-look="new"] [data-metric]:not([data-metric="neutral"]) > strong {
+  color: var(--metric-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] [data-metric="empty"] > strong {
+  font-weight: 400;
+}
+
+/* A status in a list (Share's More ways to share, Integrations): a dot in the tone's colour before the words. Set up
+   or on is green; not yet is a hollow grey ring; half done is amber. */
+:root[data-look="new"] .nl-status {
+  color: var(--ink-2);
+  display: inline-block;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-status > i {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--tone-empty);
+  display: inline-block;
+  height: 8px;
+  margin-inline-end: 6px;
+  vertical-align: 0.05em;
+  width: 8px;
+}
+
+:root[data-look="new"] .nl-status[data-tone="good"] {
+  color: var(--tone-good);
+  font-weight: 500;
+}
+
+:root[data-look="new"] .nl-status[data-tone="good"] > i {
+  background: var(--tone-good);
+  box-shadow: none;
+}
+
+:root[data-look="new"] .nl-status[data-tone="warning"] {
+  color: var(--tone-warning);
+}
+
+:root[data-look="new"] .nl-status[data-tone="warning"] > i {
+  background: var(--warn);
+  box-shadow: none;
+}
+
+:root[data-look="new"] .nl-status[data-tone="bad"] {
+  color: var(--tone-bad);
+}
+
+:root[data-look="new"] .nl-status[data-tone="bad"] > i {
+  background: var(--bad);
+  box-shadow: none;
+}
+
+/* A one-line empty note (the repair board's Teammates card) gets the same small picture as the empty states: two
+   ghost teammates in front of the words. */
+:root[data-look="new"] .quiet-note[data-tone="empty"] {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+:root[data-look="new"] .quiet-note[data-tone="empty"]::before {
+  background:
+    radial-gradient(circle at 12px 50%, var(--tone-empty) 0 5px, transparent 5.5px),
+    radial-gradient(
+      circle at 24px 50%,
+      color-mix(in srgb, var(--tone-empty) 45%, transparent) 0 5px,
+      transparent 5.5px
+    ),
+    var(--surface-well);
+  border-radius: 8px;
+  content: "";
+  flex: none;
+  height: 32px;
+  width: 36px;
+}
+
+/* Integrations: each row leads with a small mark (a plain icon in a tile, green once connected). */
+:root[data-look="new"] .integrations-list li {
+  justify-content: flex-start;
+}
+
+:root[data-look="new"] .integrations-list .integrations-text {
+  flex: 1;
+}
+
+:root[data-look="new"] .integrations-mark {
+  align-items: center;
+  background: var(--surface-well);
+  border-radius: 8px;
+  color: var(--ink-2);
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+:root[data-look="new"] .integrations-mark[data-tone="good"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Settings: the first block on a settings tab (the plan on Billing, the profile on General) is the primary one, in a
+   tinted well with a larger title; the ruled blocks under it are secondary. */
+:root[data-look="new"] .settings-panel > .app-card:first-of-type {
+  background: var(--surface-well);
+  border-bottom: 0;
+  border-radius: var(--radius-lg);
+  margin-bottom: 8px;
+  padding-inline: 24px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .settings-panel > .app-card:first-of-type {
+    padding-inline: 16px;
+  }
+}
+
+:root[data-look="new"] .settings-panel > .app-card:first-of-type > .app-card-head h2 {
+  font-size: 18px;
+}
+
+/* Score charts (Home and the report's History) draw the line in the accent with a soft accent wash under it, on the
+   plot's hairline baseline. */
+:root[data-look="new"] .nl-chart-area {
+  fill: color-mix(in srgb, var(--accent-line) 10%, transparent);
+  stroke: none;
 }

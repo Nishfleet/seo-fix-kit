@@ -4,14 +4,23 @@ import { OFFER_KEYS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../../sha
 import { BLOG_POSTS } from "../../../shared/blog-posts.js";
 import { longDate, publicProductPageHtml } from "./layout.js";
 
+/** @typedef {(typeof COMPARISONS)[number]} Comparison */
+/** @typedef {(typeof BLOG_POSTS)[number]} BlogPost */
+/** @typedef {{ date: string, items: string[], anchored?: boolean }} ChangelogEntry */
+/** @typedef {{ start: string, entries: ChangelogEntry[] }} ChangelogWeek */
+
+/** @param {string[]} items */
 const listItems = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
 
+/** @param {string} tool @param {string[]} items @param {boolean} ours */
 const strengthBox = (tool, items, ours) =>
   `<div class="${ours ? "vs-ours" : ""}"><h3>${escapeHtml(tool)} is stronger at</h3><ul>${listItems(items)}</ul></div>`;
 
+/** @param {string} href @param {string} text */
 const externalLink = (href, text) =>
   `<a href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">${escapeHtml(text)}</a>`;
 
+/** @param {Comparison & { sources: NonNullable<Comparison["sources"]> }} page */
 const comparisonSources = (page) => {
   const links = page.sources.map((source) => externalLink(source.url, source.label));
   const checked = [...new Set(page.sources.map((source) => source.checked))]
@@ -21,6 +30,7 @@ const comparisonSources = (page) => {
   return `Facts about ${escapeHtml(page.rival)} come from its own ${named}, checked on ${checked}; check them for current prices.`;
 };
 
+/** @param {Record<string, string>} prices */
 const ourPlanCosts = (prices) => {
   const pro = prices[OFFER_KEYS.MONITORING];
   const agency = prices[OFFER_KEYS.AGENCY_WORKSPACE];
@@ -31,6 +41,7 @@ const ourPlanCosts = (prices) => {
     : `SEO Fix Kit's Agency Workspace covers ${sites}, and Pro covers ${proSites}; both prices are on the pricing page and at checkout.`;
 };
 
+/** @param {string} origin @param {Comparison} page @param {Record<string, string>} prices */
 const comparisonCosts = (origin, page, prices) =>
   page.costs
     ? `
@@ -41,6 +52,7 @@ const comparisonCosts = (origin, page, prices) =>
       </section>`
     : "";
 
+/** @param {string} origin @param {string | undefined} slug @param {{ newLook?: boolean }} [options] @param {Record<string, string>} [prices] */
 export const comparisonHtml = (origin, slug, { newLook = false } = {}, prices = {}) => {
   const page = COMPARISONS.find((item) => item.slug === slug);
   if (!page) return null;
@@ -89,9 +101,11 @@ export const comparisonHtml = (origin, slug, { newLook = false } = {}, prices = 
 
 const WEEK_TOP_ITEMS = 3;
 
+/** @param {string} item */
 export const changeKind = (item) =>
   /\b(no longer|bug)\b/i.test(item) ? "Fixed" : /\b(now|clearer|faster)\b/i.test(item) ? "Changed" : "New";
 
+/** @param {string[]} items */
 const taggedItems = (items) =>
   items
     .map((item) => {
@@ -100,6 +114,7 @@ const taggedItems = (items) =>
     })
     .join("");
 
+/** @param {{ entries: ChangelogEntry[] }} week */
 const changelogFold = (week) => {
   const [first, ...rest] = week.entries;
   const more = [{ ...first, items: first.items.slice(WEEK_TOP_ITEMS), anchored: false }, ...rest].filter(
@@ -116,6 +131,7 @@ const changelogFold = (week) => {
         }`;
 };
 
+/** @param {{ entries: ChangelogEntry[] }} week @param {(items: string[]) => string} [items] */
 const changelogDays = (week, items = listItems) =>
   week.entries
     .map(
@@ -125,6 +141,7 @@ const changelogDays = (week, items = listItems) =>
     )
     .join("");
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export const changelogHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
@@ -144,6 +161,7 @@ export const changelogHtml = (origin, { newLook = false } = {}) =>
       .join("")
   });
 
+/** @param {string} date */
 const weekStart = (date) => {
   const day = new Date(`${date}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
@@ -151,18 +169,21 @@ const weekStart = (date) => {
 };
 
 const changelogWeeks = () => {
+  /** @type {ChangelogWeek[]} */
   const weeks = [];
   for (const entry of CHANGELOG) {
     const start = weekStart(entry.date);
     if (weeks.at(-1)?.start !== start) weeks.push({ start, entries: [] });
-    weeks.at(-1).entries.push(entry);
+    /** @type {ChangelogWeek} */ (weeks.at(-1)).entries.push(entry);
   }
   return weeks;
 };
 
+/** @param {string} origin */
 const blogFeedLink = (origin) =>
   `<link rel="alternate" type="application/rss+xml" title="SEO Fix Kit blog" href="${origin}/blog/feed.xml" />`;
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export const blogIndexHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
@@ -186,6 +207,7 @@ export const blogIndexHtml = (origin, { newLook = false } = {}) =>
 
 const READING_WORDS_PER_MINUTE = 230;
 
+/** @param {BlogPost} post */
 export const readingMinutes = (post) => {
   const text = [
     post.title,
@@ -196,6 +218,7 @@ export const readingMinutes = (post) => {
   return Math.max(1, Math.round(words / READING_WORDS_PER_MINUTE));
 };
 
+/** @param {unknown} line */
 export const blogParagraphHtml = (line) =>
   String(line)
     .split(/`([^`]+)`/)
@@ -205,6 +228,7 @@ export const blogParagraphHtml = (line) =>
 const BLOG_CODE_STYLE = `
       .band p code { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-size: .875em; overflow-wrap: anywhere; padding: .1em .35em; }`;
 
+/** @param {string} origin @param {string | undefined} slug @param {{ newLook?: boolean }} [options] */
 export const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   const post = BLOG_POSTS.find((item) => item.slug === slug);
   if (!post) return null;
@@ -255,9 +279,14 @@ export const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   });
 };
 
+/** @param {unknown} [value] */
 const xmlText = (value = "") =>
-  String(value).replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char]);
+  String(value).replace(
+    /[<>&]/g,
+    (char) => /** @type {Record<string, string>} */ ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char]
+  );
 
+/** @param {string} origin */
 export const blogFeed = (origin) => `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>

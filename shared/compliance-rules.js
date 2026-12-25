@@ -2,6 +2,13 @@ import { hasNoindex } from "./robots-directives.js";
 import { AD_PIXELS, APPOINTMENT_PATH } from "./vertical-rules.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
+/** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
+/** @typedef {{ value: number, count: number | null }} RatingSummary */
+/** @typedef {{ aggregate: RatingSummary, reviewRatings: number[] }} RatingPair */
+/** @typedef {ReturnType<typeof complianceFacts>} ComplianceFacts */
+
 const LIST = 4;
 const RTL_LANGS = new Set(["ar", "he", "iw", "fa", "ur", "ps", "yi", "ckb", "sd", "ug", "dv"]);
 const RTL_CHARS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/g;
@@ -28,29 +35,35 @@ const HEALTH_DETAIL_TYPE = /^(?:MedicalCondition|Drug|DrugClass|MedicalProcedure
 const HEALTH_PATH =
   /\/(?:treatments?|conditions?|symptoms?|diseases?|medications?|medicines?|prescriptions?|drugs?|products?|shop|therapy|therapies|weight-loss|hair-loss|erectile-dysfunction|ed|mental-health|anxiety|depression|dermatology|acne|testosterone|hormones?|fertility|birth-control|contraception|glp-1|semaglutide|tirzepatide|std-testing|sti)(?:\/|$|-)/i;
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(/** @type {string} */ (value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string[]} items @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 
+/** @param {unknown} value @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
 
+/** @param {unknown} value */
 const number = (value) => {
   const parsed = Number(String(value ?? "").replace(/[^\d.]/g, ""));
   return Number.isFinite(parsed) && String(value ?? "").trim() !== "" ? parsed : null;
 };
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+/** @param {string} html */
 function schemaFacts(html) {
   const texts = [
     ...[...String(html).matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
@@ -58,9 +71,12 @@ function schemaFacts(html) {
       .map((match) => match[1]),
     ...inlineSchemaJson(html).map((entry) => entry.text)
   ];
+  /** @type {{ types: Set<string>, offerPrices: number[], aggregate: RatingSummary | null, reviewRatings: number[] }} */
   const facts = { types: new Set(), offerPrices: [], aggregate: null, reviewRatings: [] };
+  /** @param {unknown} rating */
   const scale = (rating) => {
-    const raw = String(asList(rating?.ratingValue)[0] ?? "").trim();
+    const node = /** @type {JsonNode | null | undefined} */ (rating);
+    const raw = String(asList(node?.ratingValue)[0] ?? "").trim();
     const percent = /^(\d+(?:[.,]\d+)?)\s*%$/.exec(raw);
     if (percent) return (Number(percent[1].replace(",", ".")) / 100) * 5;
     const fraction = /^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)$/.exec(raw);
@@ -70,12 +86,16 @@ function schemaFacts(html) {
     }
     if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return null;
     const value = Number(raw.replace(",", "."));
-    const best = number(String(asList(rating?.bestRating)[0] ?? "").replace(",", ".")) || 5;
+    const best = number(String(asList(node?.bestRating)[0] ?? "").replace(",", ".")) || 5;
     return best > 0 ? (value / best) * 5 : null;
   };
+  /** @type {(RatingSummary & { hostTypes: string[] })[]} */
   const aggregates = [];
+  /** @type {RatingPair[]} */
   const pairs = [];
+  /** @param {number} value */
   const roundRating = (value) => Math.round(value * 100) / 100;
+  /** @param {JsonValue} node @param {number} [depth] @param {string[]} [hostTypes] */
   const visit = (node, depth = 0, hostTypes = []) => {
     if (depth > 12 || !node || typeof node !== "object") return;
     if (Array.isArray(node)) return node.forEach((item) => visit(item, depth + 1, hostTypes));
@@ -101,15 +121,17 @@ function schemaFacts(html) {
       if (value !== null) facts.reviewRatings.push(roundRating(value));
     }
     if (pairs.length < 20 && node.aggregateRating && node.review) {
-      const aggregate = asList(node.aggregateRating)[0];
+      const aggregate = /** @type {JsonNode | null | undefined} */ (asList(node.aggregateRating)[0]);
       const value = scale(aggregate);
       const outOf = asList(aggregate?.bestRating)[0];
       if (value !== null)
         pairs.push({
-          aggregate: { value, count: number(aggregate.reviewCount) ?? number(aggregate.ratingCount) ?? null },
-          reviewRatings: asList(node.review)
-            .map((review) => review?.reviewRating)
-            .filter((rating) => rating && typeof rating === "object")
+          aggregate: { value, count: number(aggregate?.reviewCount) ?? number(aggregate?.ratingCount) ?? null },
+          reviewRatings: /** @type {JsonNode[]} */ (
+            asList(node.review)
+              .map((review) => /** @type {JsonNode | null | undefined} */ (review)?.reviewRating)
+              .filter((rating) => rating && typeof rating === "object")
+          )
             .map((rating) =>
               scale(rating.bestRating === undefined && outOf !== undefined ? { ...rating, bestRating: outOf } : rating)
             )
@@ -119,7 +141,7 @@ function schemaFacts(html) {
         });
     }
     for (const [key, value] of Object.entries(node))
-      if (key !== "@context") visit(value, depth + 1, types.length ? types : hostTypes);
+      if (key !== "@context") visit(/** @type {JsonValue} */ (value), depth + 1, types.length ? types : hostTypes);
   };
   for (const text of texts) {
     try {
@@ -128,11 +150,15 @@ function schemaFacts(html) {
       continue;
     }
   }
+  /** @param {RatingPair} pair */
   const skew = ({ aggregate, reviewRatings }) =>
     reviewRatings.length < 5
       ? -Infinity
       : reviewRatings.reduce((sum, value) => sum + value, 0) / reviewRatings.length - aggregate.value;
-  const paired = pairs.reduce((worst, pair) => (worst && skew(worst) >= skew(pair) ? worst : pair), null);
+  const paired = pairs.reduce(
+    (worst, pair) => (worst && skew(worst) >= skew(pair) ? worst : pair),
+    /** @type {RatingPair | null} */ (null)
+  );
   if (paired) {
     facts.aggregate = paired.aggregate;
     facts.reviewRatings = paired.reviewRatings;
@@ -146,6 +172,7 @@ function schemaFacts(html) {
   return facts;
 }
 
+/** @param {unknown} [html] @param {unknown} [bodyText] */
 export function complianceFacts(html = "", bodyText = "") {
   const source = String(html).slice(0, 1_500_000);
   const text = String(bodyText || "");
@@ -179,23 +206,29 @@ export function complianceFacts(html = "", bodyText = "") {
   };
 }
 
+/** @param {AuditPage} page */
 const factsOf = (page) => page.static?.hygiene?.compliance || null;
+/** @param {AuditPage} page */
 const noindexed = (page) => hasNoindex(page.static?.robots) || hasNoindex(page.rendered?.robots);
+/** @param {AuditPage} page */
 const words = (page) => page.rendered?.wordCount ?? page.static?.wordCount ?? 0;
 
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function complianceFindings({ pages = [] } = {}) {
+  /** @type {ReturnType<typeof finding>[]} */
   const findings = [];
   const rows = pages
     .filter((page) => page.isHtml !== false && factsOf(page))
     .map((page) => ({
       page,
-      facts: factsOf(page),
+      facts: /** @type {ComplianceFacts} */ (factsOf(page)),
       url: page.finalUrl || page.url,
       label: pathOf(page.finalUrl || page.url)
     }));
   if (!rows.length) return findings;
 
   const gated = rows.filter((row) => row.facts.ageGate);
+  /** @type {Map<string, number>} */
   const landings = new Map();
   for (const row of gated) {
     const requested = pathOf(row.page.url);
@@ -303,19 +336,21 @@ export function complianceFindings({ pages = [] } = {}) {
       )
     );
 
-  const skewed = rows
-    .map((row) => {
-      const ratings = row.facts.reviewRatings;
-      if (ratings.length < 5) return null;
-      const average = ratings.reduce((sum, value) => sum + value, 0) / ratings.length;
-      const aggregate = row.facts.aggregate?.value;
-      if (aggregate != null && average - aggregate > 0.8)
-        return `${row.label}: the ${ratings.length} reviews shown average ${average.toFixed(1)}, the overall rating is ${aggregate.toFixed(1)}`;
-      if (ratings.length > 20 && Math.min(...ratings) >= 4)
-        return `${row.label}: none of the ${ratings.length} reviews shown is under 4 stars`;
-      return null;
-    })
-    .filter(Boolean);
+  const skewed = /** @type {string[]} */ (
+    rows
+      .map((row) => {
+        const ratings = row.facts.reviewRatings;
+        if (ratings.length < 5) return null;
+        const average = ratings.reduce((sum, value) => sum + value, 0) / ratings.length;
+        const aggregate = row.facts.aggregate?.value;
+        if (aggregate != null && average - aggregate > 0.8)
+          return `${row.label}: the ${ratings.length} reviews shown average ${average.toFixed(1)}, the overall rating is ${aggregate.toFixed(1)}`;
+        if (ratings.length > 20 && Math.min(...ratings) >= 4)
+          return `${row.label}: none of the ${ratings.length} reviews shown is under 4 stars`;
+        return null;
+      })
+      .filter(Boolean)
+  );
   if (skewed.length)
     findings.push(
       finding(

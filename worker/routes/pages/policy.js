@@ -20,6 +20,9 @@ import {
   yearlyBillingOn
 } from "./layout.js";
 
+/** @typedef {{ eyebrow?: string, top?: string, legal?: boolean, aside?: boolean, end?: string }} PolicyPreview */
+
+/** @type {Array<[string | null, string]>} */
 const PRIVACY_DATA_ITEMS = [
   [
     "What we store",
@@ -81,15 +84,17 @@ const PRIVACY_DATA_ITEMS = [
   ]
 ];
 
+/** @param {boolean} newLook */
 const privacyDataList = (newLook) => {
   if (!newLook)
     return `<ul>
         ${PRIVACY_DATA_ITEMS.map(([, item]) => item).join("\n        ")}
       </ul>`;
+  /** @type {{ heading: string, items: string[] }[]} */
   const groups = [];
   for (const [heading, item] of PRIVACY_DATA_ITEMS) {
     if (heading || !groups.length) groups.push({ heading: heading || "", items: [] });
-    groups.at(-1).items.push(item);
+    /** @type {{ items: string[] }} */ (groups.at(-1)).items.push(item);
   }
   return groups
     .map(
@@ -101,6 +106,7 @@ const privacyDataList = (newLook) => {
     .join("\n      ");
 };
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export const privacyHtml = (origin, { newLook = false } = {}) =>
   policyPageHtml({
     preview: newLook ? {} : null,
@@ -154,6 +160,7 @@ const SUPPORT_TOP = `<section class="support-top" aria-label="Contact and common
 
 const SUPPORT_CLOSER = `<section class="site-cta support-closer" data-theme="dark" aria-labelledby="support-closer-title"><h2 id="support-closer-title">Still need a hand?</h2><p>${SUPPORT_REPLY_PROMISE.general}</p><div class="site-cta-actions"><a class="btn btn-primary btn-lg" href="mailto:support@seofixkit.com">Email support</a><a class="btn btn-secondary btn-lg" href="/docs">Browse help articles</a></div></section>`;
 
+/** @param {string} origin @param {Partial<Env>} [env] @param {{ newLook?: boolean }} [options] */
 export const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
   policyPageHtml({
     preview: newLook ? { eyebrow: "Support", top: SUPPORT_TOP, legal: false, aside: true, end: SUPPORT_CLOSER } : null,
@@ -188,6 +195,7 @@ export const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
     `
   });
 
+/** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export const dpaHtml = (origin, { newLook = false } = {}) =>
   policyPageHtml({
     preview: newLook ? {} : null,
@@ -229,6 +237,7 @@ ${[...SEARCH_DATA_SUBPROCESSORS, ...AI_SUBPROCESSORS].map((row) => `        <li>
     `
   });
 
+/** @param {string} origin @param {Date} [now] */
 export const securityTxt = (origin, now = new Date()) => {
   const expires = new Date(now.getTime() + 180 * 86_400_000);
   expires.setUTCHours(0, 0, 0, 0);
@@ -240,6 +249,7 @@ Canonical: ${origin}/.well-known/security.txt
 `;
 };
 
+/** @param {string} origin @param {Partial<Env>} [env] @param {{ newLook?: boolean }} [options] */
 export const termsHtml = (origin, env = {}, { newLook = false } = {}) =>
   policyPageHtml({
     preview: newLook ? {} : null,
@@ -316,6 +326,7 @@ export const termsHtml = (origin, env = {}, { newLook = false } = {}) =>
 
 const LAST_UPDATED = /\n\s*<p>(Last updated: [^<]*)<\/p>/;
 
+/** @param {PolicyPreview & { title: string, body: string }} page */
 const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = true, aside = false, end = "" }) => {
   const updated = LAST_UPDATED.exec(body)?.[1];
   const rest = body.replace(LAST_UPDATED, "");
@@ -340,6 +351,7 @@ const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = t
     </div>${contents.toc}</main>`;
 };
 
+/** @param {{ origin: string, title: string, description: string, body: string, path?: string, preview?: PolicyPreview | null }} page */
 export const policyPageHtml = ({ origin, title, description, body: copy, path = "/", preview = null }) => {
   const body = curlyQuotesHtml(copy);
   return `<!doctype html>

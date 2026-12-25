@@ -502,6 +502,7 @@ export const CHANGELOG = [
   }
 ];
 
+/** @param {unknown} word @param {boolean} [capital] */
 export function articleFor(word, capital = false) {
   const value = String(word || "");
   const acronym = /^[A-Z]{2,}\b/.test(value);
@@ -515,6 +516,7 @@ const PROPER_NOUNS = new Set(
   )
 );
 
+/** @param {unknown} text */
 export function lowerFirst(text) {
   const value = String(text || "");
   const word = value.match(/^[\p{L}\p{N}'’.-]+/u)?.[0] || "";
@@ -529,6 +531,7 @@ export function lowerFirst(text) {
   return value.charAt(0).toLowerCase() + value.slice(1);
 }
 
+/** @param {unknown} term */
 export function shortTerm(term) {
   return String(term || "")
     .replace(/\s*\([^)]*\)\s*/g, " ")
