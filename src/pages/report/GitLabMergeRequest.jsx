@@ -23,7 +23,7 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
   const [state, setState] = useState({ busy: false, error: "", opened: null });
   const [connecting, setConnecting] = useState(false);
   const formId = useId();
-  const { opener: openerRef, region: regionRef, field: fieldRef } = useInPlaceForm(connecting, setConnecting);
+  const { openerProps, region: regionRef, field: fieldRef } = useInPlaceForm(connecting, setConnecting);
   const [justConnected, setJustConnected] = useState(false);
   const connectedLine = useFocusResult(justConnected && Boolean(history.data?.connected), regionRef);
   if (!history.data?.connected) {
@@ -32,11 +32,10 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
     return (
       <>
         <button
+          {...openerProps}
           aria-controls={formId}
-          aria-expanded={connecting}
           className="app-button-secondary"
           onClick={() => setConnecting((open) => !open)}
-          ref={openerRef}
           type="button"
         >
           Connect GitLab

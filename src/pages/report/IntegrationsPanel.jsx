@@ -59,7 +59,7 @@ function ConnectField({ label, error, errorId, children }) {
         {children}
       </label>
       {error && (
-        <p className="connect-field-error" id={errorId} role="alert">
+        <p className="connect-field-error" id={errorId}>
           {error}
         </p>
       )}
