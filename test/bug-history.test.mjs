@@ -818,6 +818,53 @@ const ROWS = [
     }
   ],
   [
+    "repair-proposal-race",
+    "a repair approval whose proposal is deleted before it is read back answers 404, not 500",
+    async () => {
+      const world = await signedInWorld();
+      const reportId = "acme-report-0005";
+      const proposalId = "00000000-0000-4000-8000-000000000099";
+      world.db.seed("audit_reports", {
+        id: reportId,
+        url: "https://example.com/",
+        origin: "https://example.com",
+        owner_email: OWNER,
+        report_json: "{}",
+        summary_json: "{}",
+        target_host: "example.com",
+        expires_at: iso(29)
+      });
+      world.db.seed("repair_proposals", {
+        id: proposalId,
+        report_id: reportId,
+        owner_email: OWNER,
+        execution_mode: "manual_task",
+        approval_status: "pending",
+        delivery_status: "draft"
+      });
+      const readBack = "SELECT * FROM repair_proposals WHERE id = ? LIMIT 1";
+      const racingDb = {
+        prepare(sql) {
+          if (sql === readBack) world.db.sqlite.prepare("DELETE FROM repair_proposals WHERE id = ?").run(proposalId);
+          return world.db.prepare(sql);
+        },
+        batch: (statements) => world.db.batch(statements),
+        exec: (sql) => world.db.exec(sql)
+      };
+      const response = await world.call(
+        `/api/reports/${reportId}/repair-proposals/${proposalId}`,
+        {
+          method: "PATCH",
+          headers: { cookie: `sfk_beta_session=${world.token}`, "content-type": "application/json" },
+          body: JSON.stringify({ action: "approve" })
+        },
+        { WAITLIST_DB: racingDb }
+      );
+      assert.equal(response.status, 404);
+      assert.deepEqual(await response.json(), { error: "Repair proposal not found." });
+    }
+  ],
+  [
     "c635cb8, ffd733d",
     "the app's storage helpers never throw, whether storage is missing, blocked or full",
     () => {
