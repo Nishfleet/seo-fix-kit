@@ -1,6 +1,7 @@
 export const SHOPIFY_API_VERSION = "2026-10";
 import { ALT_KEYS, altSource, isAltKey } from "./ops.js";
 import { LOCALE_SEGMENT, languageName, translatedPageReason } from "./locale.js";
+/** @import { FetchLike, FieldValues, FixOpLike, HandEdit, Resolved, ShopifyAnswer, ShopifyConnection, ShopifyData, ShopifyMediaNode, ShopifyPath, ShopifyRedirect, ShopifyResourceNode, ShopifySiteTarget, ShopifyTarget, ShopifyTheme, ShopifyTranslatable, ShopifyUserError, StatusError } from "./platform-types.js" */
 
 export const SHOPIFY_SCOPES = [
   "read_products",
@@ -22,10 +23,12 @@ export const SHOPIFY_ROBOTS_FILE = "templates/robots.txt.liquid";
 const RAW_OPEN = "{% raw %}";
 const RAW_CLOSE = "{% endraw %}";
 
+/** @param {unknown} text */
 export function robotsLiquid(text) {
   return `${RAW_OPEN}\n${String(text).replace(/\{%\s*endraw\s*%\}/gi, "")}${RAW_CLOSE}\n`;
 }
 
+/** @param {unknown} source */
 export function robotsFromLiquid(source) {
   const text = String(source ?? "");
   const trimmed = text.trim();
@@ -39,6 +42,8 @@ const THEME_ROBOTS = `query { themes(first: 1, roles: [MAIN]) { nodes { id files
 export const SHOPIFY_THEME_EDIT_BLOCKED =
   "Shopify hasn't approved theme edits for SEO Fix Kit yet, so robots.txt can't be changed for you. Copy the text below into templates/robots.txt.liquid in your theme's code editor.";
 
+/** @param {StatusError | null | undefined} error
+ * @returns {never} */
 export const themeScopeHint = (error) => {
   const message = String(error?.message || "");
   if (/scope/i.test(message) && !/exemption/i.test(message))
@@ -50,6 +55,8 @@ export const themeScopeHint = (error) => {
 };
 export const SHOPIFY_INDEX_NOW_PREFIX = "https://seofixkit.com/indexnow/";
 const INDEX_NOW_REDIRECTS = `query($query: String!) { urlRedirects(first: 20, query: $query) { nodes { id path target } } }`;
+/** @param {StatusError | null | undefined} error
+ * @returns {never} */
 const navigationScopeHint = (error) => {
   if (/access|scope|denied/i.test(String(error?.message || "")))
     throw new Error(
@@ -61,8 +68,11 @@ export const SHOPIFY_EMBED_HANDLE = "json-ld";
 const PATH_REDIRECTS = `query($query: String!) { urlRedirects(first: 5, query: $query) { nodes { id path target } } }`;
 const SITE_KIND = "site";
 const TRANSLATED_KIND = "translated";
+/** @type {Record<string, string>} */
 const TRANSLATION_KEYS = { title: "meta_title", description: "meta_description" };
 const TRANSLATABLE = `query($id: ID!, $locale: String!) { translatableResource(resourceId: $id) { translatableContent { key value digest } translations(locale: $locale) { key value } } }`;
+/** @param {StatusError | null | undefined} error
+ * @returns {never} */
 const translationScopeHint = (error) => {
   if (/access|scope|denied/i.test(String(error?.message || "")))
     throw new Error(
@@ -76,11 +86,16 @@ export function shopifyRedirectPath(pageUrl = "") {
   return path.length > 1 ? path.replace(/\/+$/, "") : "/";
 }
 
+/** @param {string} value
+ * @param {string} pageUrl */
 function shopifyRedirectTarget(value, pageUrl) {
   const url = new URL(value, pageUrl);
   return url.origin === new URL(pageUrl).origin ? `${url.pathname}${url.search}` : url.href;
 }
 
+/** @param {ShopifyConnection} connection
+ * @param {string} pageUrl
+ * @returns {ShopifyTarget} */
 const siteTarget = (connection, pageUrl) => ({
   id: "site",
   kind: SITE_KIND,
@@ -89,8 +104,14 @@ const siteTarget = (connection, pageUrl) => ({
   pageUrl
 });
 
+/** @description siteTarget is the only maker of a site target, and it always sets pageUrl.
+ * @param {ShopifyTarget} target
+ * @returns {target is ShopifySiteTarget} */
+const isSiteTarget = (target) => target.kind === SITE_KIND;
+
 const SHOP_DOMAIN = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 
+/** @type {Record<string, { namespace: string, key: string, type: string }>} */
 const METAFIELDS = {
   title: { namespace: "global", key: "title_tag", type: "single_line_text_field" },
   description: { namespace: "global", key: "description_tag", type: "single_line_text_field" },
@@ -98,6 +119,7 @@ const METAFIELDS = {
   robots: { namespace: "seo", key: "hidden", type: "number_integer" }
 };
 
+/** @type {Record<string, string>} */
 const RESOURCE_QUERIES = {
   product: `query($handle: String!) { item: productByIdentifier(identifier: { handle: $handle }) { id title } }`,
   collection: `query($handle: String!) { item: collectionByIdentifier(identifier: { handle: $handle }) { id title } }`,
@@ -105,8 +127,10 @@ const RESOURCE_QUERIES = {
   article: `query($query: String!) { items: articles(first: 5, query: $query) { nodes { id title handle blog { handle } } } }`
 };
 
+/** @type {Record<string, string>} */
 const ADMIN_PATHS = { product: "products", collection: "collections", page: "pages", article: "articles" };
 
+/** @param {unknown} value */
 export function scriptSafeJson(value) {
   return String(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 }
@@ -138,6 +162,8 @@ export function normalizeShopDomain(value = "") {
   return SHOP_DOMAIN.test(shop) ? shop : "";
 }
 
+/** @param {string} [pageUrl]
+ * @returns {ShopifyPath | null} */
 export function shopifyPathTarget(pageUrl = "") {
   let path;
   try {
@@ -146,11 +172,18 @@ export function shopifyPathTarget(pageUrl = "") {
     return null;
   }
   const parts = path.split("/").filter(Boolean);
-  const locale = parts.length > 1 && LOCALE_SEGMENT.test(parts[0]) ? parts.shift().toLowerCase() : null;
+  const locale =
+    parts.length > 1 && LOCALE_SEGMENT.test(parts[0])
+      ? /** @type {string} @description parts has more than one entry here, so shift returns one. */ (
+          parts.shift()
+        ).toLowerCase()
+      : null;
   const found = shopifyResource(parts);
   return found && locale ? { ...found, locale } : found;
 }
 
+/** @param {string[]} parts
+ * @returns {ShopifyPath | null} */
 function shopifyResource(parts) {
   if (parts[0] === "collections" && parts[2] === "products" && parts[3]) return { kind: "product", handle: parts[3] };
   if (parts[0] === "products" && parts[1] && parts.length === 2) return { kind: "product", handle: parts[1] };
@@ -163,6 +196,11 @@ function shopifyResource(parts) {
   return null;
 }
 
+/** @param {FetchLike} request
+ * @param {{ meta: { shop: string }, credentials: { accessToken: string } }} connection
+ * @param {string} query
+ * @param {Record<string, unknown>} [variables]
+ * @returns {Promise<ShopifyData>} */
 export async function shopifyGraphql(request, connection, query, variables = {}) {
   const response = await request(`https://${connection.meta.shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
     method: "POST",
@@ -173,16 +211,22 @@ export async function shopifyGraphql(request, connection, query, variables = {})
     },
     body: JSON.stringify({ query, variables })
   });
-  const data = await response.json().catch(() => null);
+  const data = /** @type {ShopifyAnswer | null} @description parsed JSON, read defensively below. */ (
+    await response.json().catch(() => null)
+  );
   if (!response.ok || data?.errors?.length) {
-    const message = data?.errors?.[0]?.message || data?.errors || `HTTP ${response.status}`;
+    const errors = data?.errors;
+    const message =
+      (typeof errors === "string" ? undefined : errors?.[0]?.message) || errors || `HTTP ${response.status}`;
+    /** @type {StatusError} */
     const error = new Error(`Shopify: ${String(message).slice(0, 300)}`);
     error.status = response.status;
     throw error;
   }
-  return data.data;
+  return /** @type {ShopifyData} @description an ok answer without errors carries data. */ (data?.data);
 }
 
+/** @param {ShopifyUserError[] | null | undefined} errors */
 function throwUserErrors(errors) {
   if (errors?.length)
     throw new Error(
@@ -193,16 +237,23 @@ function throwUserErrors(errors) {
     );
 }
 
+/** @param {{ request: FetchLike, themeWrites?: boolean, translationWrites?: boolean }} options */
 export function createShopifyAdapter({ request, themeWrites = false, translationWrites = false }) {
+  /** @type {WeakMap<ShopifyTarget, Record<string, string>>} */
   const types = new WeakMap();
+  /** @param {ShopifyConnection} connection
+   * @param {ShopifyPath} parsed */
   const canTranslate = (connection, parsed) =>
     translationWrites &&
     parsed.kind !== "home" &&
-    /^[a-z]{2}$/.test(parsed.locale) &&
+    /^[a-z]{2}$/.test(String(parsed.locale)) &&
     !(connection.meta?.missingScopes || []).some((scope) => /translations$/.test(scope));
   return {
     provider: "shopify",
     label: "Shopify",
+    /** @param {FixOpLike} op
+     * @param {ShopifyTarget | null | undefined} target
+     * @returns {HandEdit | null} */
     handEdit: (op, target) =>
       target?.kind === TRANSLATED_KIND
         ? {
@@ -216,6 +267,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         : target?.kind === "theme" && op.key === "robotsTxt" && typeof op.value === "string"
           ? { reason: SHOPIFY_THEME_EDIT_BLOCKED, copyText: robotsLiquid(op.value), editUrl: target.adminUrl }
           : null,
+    /** @param {ShopifyConnection} connection
+     * @param {ShopifyTarget | null | undefined} target
+     * @returns {string[]} */
     supportedKeys: (connection, target) =>
       target?.kind === TRANSLATED_KIND
         ? target.writable
@@ -232,6 +286,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
               : target?.kind === "product"
                 ? [...Object.keys(METAFIELDS), ALT_KEYS]
                 : Object.keys(METAFIELDS),
+    /** @param {ShopifyConnection} connection
+     * @param {string} pageUrl
+     * @returns {Promise<Resolved<ShopifyTarget>>} */
     async resolve(connection, pageUrl) {
       if (new URL(pageUrl).pathname === "/robots.txt")
         return {
@@ -245,6 +302,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         };
       const parsed = shopifyPathTarget(pageUrl);
       if (!parsed) return { ok: true, target: siteTarget(connection, pageUrl) };
+      /** @returns {Resolved<ShopifyTarget>} */
       const handEditOnly = () => ({
         ok: true,
         target: {
@@ -267,6 +325,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
           }
         };
       }
+      /** @type {ShopifyResourceNode | null} */
       let node;
       if (parsed.kind === "product" || parsed.kind === "collection") {
         const data = await shopifyGraphql(request, connection, RESOURCE_QUERIES[parsed.kind], {
@@ -315,6 +374,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         }
       };
     },
+    /** @param {ShopifyConnection} connection
+     * @param {{ id: string, locale?: string }} target
+     * @returns {Promise<ShopifyTranslatable>} */
     async translations(connection, target) {
       const data = await shopifyGraphql(request, connection, TRANSLATABLE, {
         id: target.id,
@@ -322,6 +384,10 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
       }).catch(translationScopeHint);
       return data?.translatableResource || {};
     },
+    /** @param {ShopifyConnection} connection
+     * @param {ShopifyTarget} target
+     * @param {string[]} keys
+     * @returns {Promise<FieldValues>} */
     async read(connection, target, keys) {
       if (target.kind === TRANSLATED_KIND) {
         const { translations = [] } = await this.translations(connection, target);
@@ -332,12 +398,13 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
           ])
         );
       }
-      if (target.kind === SITE_KIND) {
+      if (isSiteTarget(target)) {
         if (!keys.includes("redirect")) return {};
         const found = await this.pathRedirect(connection, target);
         return { redirect: found ? new URL(found.target, target.pageUrl).href : null };
       }
       if (target.kind === "theme") {
+        /** @type {FieldValues} */
         const values = {};
         if (keys.includes("robotsTxt")) {
           const theme = await this.mainTheme(connection);
@@ -361,6 +428,8 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
       }
       return values;
     },
+    /** @param {ShopifyConnection} connection
+     * @returns {Promise<ShopifyRedirect[]>} */
     async indexNowRedirects(connection) {
       const data = await shopifyGraphql(request, connection, INDEX_NOW_REDIRECTS, {
         query: `target:${SHOPIFY_INDEX_NOW_PREFIX}*`
@@ -371,6 +440,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
           /^\/[A-Za-z0-9-]{8,128}\.txt$/.test(node.path)
       );
     },
+    /** @param {ShopifyConnection} connection
+     * @param {ShopifySiteTarget} target
+     * @returns {Promise<ShopifyRedirect | null>} */
     async pathRedirect(connection, target) {
       const path = shopifyRedirectPath(target.pageUrl);
       const data = await shopifyGraphql(request, connection, PATH_REDIRECTS, {
@@ -383,6 +455,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         null
       );
     },
+    /** @param {ShopifyConnection} connection
+     * @param {ShopifySiteTarget} target
+     * @param {string | null | undefined} value */
     async writeRedirect(connection, target, value) {
       const found = await this.pathRedirect(connection, target);
       if (!value) {
@@ -412,12 +487,18 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
           ).catch(navigationScopeHint);
       throwUserErrors(data?.result?.userErrors);
     },
+    /** @param {ShopifyConnection} connection
+     * @returns {Promise<ShopifyTheme>} */
     async mainTheme(connection) {
       const data = await shopifyGraphql(request, connection, THEME_ROBOTS).catch(themeScopeHint);
       const theme = data?.themes?.nodes?.[0];
       if (!theme?.id) throw new Error("Shopify has no published theme.");
       return theme;
     },
+    /** @param {ShopifyConnection} connection
+     * @param {ShopifyTarget} target
+     * @param {string[]} keys
+     * @returns {Promise<FieldValues>} */
     async readMetafields(connection, target, keys) {
       const wanted = keys.filter((key) => METAFIELDS[key]);
       if (!wanted.length) return {};
@@ -434,6 +515,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         { id: target.id }
       );
       const known = types.get(target) || {};
+      /** @type {FieldValues} */
       const values = {};
       wanted.forEach((key, index) => {
         const field = data?.node?.[`f${index}`];
@@ -450,9 +532,14 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
       types.set(target, known);
       return values;
     },
+    /** @param {ShopifyConnection} connection
+     * @param {ShopifyTarget} target
+     * @param {FieldValues} values */
     async writeTranslations(connection, target, values) {
       const { translatableContent = [] } = await this.translations(connection, target);
+      /** @type {{ locale: string | undefined, key: string, value: string, translatableContentDigest: string }[]} */
       const register = [];
+      /** @type {string[]} */
       const remove = [];
       for (const [key, value] of Object.entries(values)) {
         const field = TRANSLATION_KEYS[key];
@@ -470,7 +557,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
           locale: target.locale,
           key: field,
           value: String(value),
-          translatableContentDigest: source.digest
+          translatableContentDigest: /** @type {string} @description found with a truthy digest just above. */ (
+            source.digest
+          )
         });
       }
       if (register.length) {
@@ -492,9 +581,13 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         throwUserErrors(data?.result?.userErrors);
       }
     },
+    /** @param {ShopifyConnection} connection
+     * @param {ShopifyTarget} target
+     * @param {FieldValues} values
+     * @returns {Promise<void>} */
     async write(connection, target, values) {
       if (target.kind === TRANSLATED_KIND) return this.writeTranslations(connection, target, values);
-      if (target.kind === SITE_KIND) {
+      if (isSiteTarget(target)) {
         for (const key of Object.keys(values)) if (key !== "redirect") throw new Error(`Shopify cannot set ${key}.`);
         if ("redirect" in values) await this.writeRedirect(connection, target, values.redirect);
         return;
@@ -546,7 +639,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         return;
       }
       const known = types.get(target) || {};
+      /** @type {{ ownerId: string, namespace: string, key: string, type: string, value: string }[]} */
       const set = [];
+      /** @type {{ ownerId: string, namespace: string, key: string }[]} */
       const remove = [];
       const alts = Object.entries(values).filter(([key]) => isAltKey(key));
       if (alts.length) {
@@ -608,13 +703,23 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
   };
 }
 
+/** @param {FetchLike} request
+ * @param {ShopifyConnection} connection
+ * @param {ShopifyTarget} target
+ * @returns {Promise<{ id: string, alt: string | null, stem: string }[]>} */
 async function productMedia(request, connection, target) {
   const data = await shopifyGraphql(request, connection, PRODUCT_MEDIA, { id: target.id });
   return (data?.node?.media?.nodes || [])
-    .filter((item) => item?.id && item.image?.url)
+    .filter(
+      /** @param {ShopifyMediaNode | null} item
+       * @returns {item is ShopifyMediaNode & { id: string, image: { url: string } }} */
+      (item) => Boolean(item?.id && item.image?.url)
+    )
     .map((item) => ({ id: item.id, alt: item.alt ? String(item.alt) : null, stem: shopifyImageStem(item.image.url) }));
 }
 
+/** @param {FetchLike} request
+ * @param {{ meta: { shop: string }, credentials: { accessToken: string } }} connection */
 export async function shopifyShopInfo(request, connection) {
   const data = await shopifyGraphql(
     request,
@@ -629,10 +734,13 @@ export async function shopifyShopInfo(request, connection) {
   };
 }
 
+/** @param {string} shop
+ * @param {string} apiKey */
 export function shopifyEmbedActivationUrl(shop, apiKey) {
   return `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${encodeURIComponent(apiKey)}/${SHOPIFY_EMBED_HANDLE}`;
 }
 
+/** @param {string | URLSearchParams | Record<string, string>} query */
 export function shopifyOAuthHmacMessage(query) {
   return [...new URLSearchParams(query)]
     .filter(([key]) => key !== "hmac" && key !== "signature")
