@@ -190,3 +190,38 @@ test("the launch email sends only as many as today's bulk room allows", async ()
   );
   assert.equal(db.rows("SELECT * FROM lifecycle_emails WHERE kind = 'launch-announcement'").length, 3);
 });
+
+test("an agency sender address the provider refuses falls back to our own address with the agency's name", async () => {
+  const { db, env } = world({ SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>" });
+  const froms = [];
+  env.EMAIL = {
+    send: async (message) => {
+      froms.push(message.from);
+      if (typeof message.from === "object" && message.from.email === "reports@agency.example")
+        throw Object.assign(new Error("Sender not verified"), { code: "E_SENDER_NOT_VERIFIED" });
+      return { messageId: "ok-1" };
+    }
+  };
+  const sender = {
+    from: { name: "Acme Agency", email: "reports@agency.example" },
+    custom: true,
+    brandName: "Acme Agency"
+  };
+  const wait = async () => {};
+  await sendWorkerEmailWithRetry(
+    env,
+    { to: "client@client.example", subject: "x", text: "x", tag: "client-report", sender, owner: "agency@example.com" },
+    { wait }
+  );
+  assert.deepEqual(froms, [
+    { name: "Acme Agency", email: "reports@agency.example" },
+    { name: "Acme Agency", email: "hello@seofixkit.com" }
+  ]);
+  assert.deepEqual(
+    db.rows("SELECT status, error FROM email_sends ORDER BY id").map((row) => `${row.status}:${row.error}`),
+    ["failed:E_SENDER_NOT_VERIFIED", "sent:"],
+    "the refused sender stays on record"
+  );
+  const ownerHash = await recipientHash("agency@example.com");
+  assert.ok(db.rows("SELECT owner_hash FROM email_sends").every((row) => row.owner_hash === ownerHash));
+});

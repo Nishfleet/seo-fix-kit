@@ -182,7 +182,18 @@ export function SummaryCard({ reportId, nl = false }) {
       {!data.enabled && <StatusMessage tone="info">Summaries aren’t switched on yet.</StatusMessage>}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {held && !sent && (
-        <StatusMessage tone="info">{`The report email to ${recipients.join(", ")} is on hold until you approve this summary.`}</StatusMessage>
+        <StatusMessage tone="info">
+          {summary
+            ? `The report email to ${recipients.join(", ")} is on hold until you approve this summary.`
+            : `The report email to ${recipients.join(", ")} is on hold until you approve it. Write a summary, or send it as it is.`}
+        </StatusMessage>
+      )}
+      {held && !sent && !summary && !draft && (
+        <div className="agency-actions">
+          <button className={secondary} disabled={busy} onClick={() => sendNow.mutate()} type="button">
+            {sendNow.isPending ? "Sending…" : "Send without a summary"}
+          </button>
+        </div>
       )}
       {sent && (
         <StatusMessage tone={sent.count ? "success" : "error"}>

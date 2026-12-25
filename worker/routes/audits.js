@@ -1481,22 +1481,30 @@ async function processAuditJob(env, jobId, context = {}) {
   }
 }
 
+/** @description Drafts the client summary for a scheduled report and tells the agency when there is one to review. In
+ * review mode with clients to email (`hold`), the agency is told even when there is no summary, because the site was
+ * unreachable or the draft failed, since the report email waits for them either way.
+ */
 async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold = false }) {
   if (!["review", "publish"].includes(schedule.client_summary_mode)) return null;
-  if (isServedErrorReport(report)) return null;
+  const unreachable = isServedErrorReport(report);
   const { draftScheduledSummary } = await import("./agency.js");
-  const drafted = await draftScheduledSummary(env, { schedule, report }).catch(async (error) => {
-    await logServerError(env, "post-audit:clientSummary", error);
-    return null;
-  });
-  if (drafted && !drafted.published) {
+  const drafted = unreachable
+    ? null
+    : await draftScheduledSummary(env, { schedule, report }).catch(async (error) => {
+        await logServerError(env, "post-audit:clientSummary", error);
+        return null;
+      });
+  const toReview = drafted && !drafted.published;
+  if (toReview || (hold && !drafted && (await hasAgencyWorkspace(env, schedule.owner_email)))) {
     const message = summaryReviewMessage({
       clientName: schedule.client_name || "",
       host: schedule.target_host || safeHostname(report.url || ""),
-      headline: drafted.summary.headline,
+      headline: drafted?.summary.headline || "",
       reviewUrl: `${appOrigin}/beta/reports/${encodeURIComponent(report.id)}#client-summary`,
       held: hold,
-      fallback: schedule.client_summary_fallback === "skip" ? "skip" : "send"
+      fallback: schedule.client_summary_fallback === "skip" ? "skip" : "send",
+      missing: drafted ? "" : unreachable ? "unreachable" : "unfinished"
     });
     await sendWorkerEmail(env, { to: schedule.owner_email, ...message }).catch((error) =>
       logServerError(env, "post-audit:clientSummaryEmail", error)
@@ -1537,7 +1545,7 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
           const hold = schedule.client_summary_mode === "review" && recipients > 0;
           const drafted = await draftClientSummaryStep(env, { schedule, report: saved, appOrigin, hold });
           if (!recipients) return;
-          if (hold && drafted && !drafted.published) {
+          if (hold && !drafted?.published) {
             await holdClientReport(env, schedule, saved.id, completedAt);
             return;
           }
