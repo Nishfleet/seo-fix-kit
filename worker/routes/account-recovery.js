@@ -15,6 +15,8 @@ import {
 } from "../lib/account-recovery.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
+import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
+import { hourWindow } from "../lib/text.js";
 import { recoveryTime } from "../lib/recovery-emails.js";
 import { same } from "../lib/email-language.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
@@ -133,6 +135,8 @@ async function finishRecoveryInvite(request, env) {
   });
 }
 
+const ASKS_PER_NETWORK_HOUR = 10;
+
 const askForm = (url, error = "") =>
   `${error ? `<p role="alert">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" style="display:grid;gap:12px">
   <label for="recovery-account">The account’s email</label>
@@ -155,6 +159,17 @@ async function askRecovery(request, env) {
   const url = new URL(request.url);
   const form = await request.formData().catch(() => null);
   const contact = String(form?.get("contact") || "").trim();
+  const hour = hourWindow(new Date());
+  const quota = await checkQuotaSet(env, [
+    {
+      bucket: `recovery-ask:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
+      limit: ASKS_PER_NETWORK_HOUR,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "Too many recovery requests from this network. Try again in an hour."
+    }
+  ]);
+  if (!quota.ok) return page(url, { title: "Recover an account", message: "", action: askForm(url, quota.error) }, 429);
   const result = await askToRecover(env, {
     accountEmail: String(form?.get("account") || ""),
     contactEmail: contact,

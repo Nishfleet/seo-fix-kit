@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useActionResult } from "../../lib/use-action-result.js";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchClientTools } from "./client-tools.js";
@@ -53,8 +54,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
   const [password, setPassword] = useState("");
   const [passwordHint, setPasswordHint] = useState("");
   const [expiresDays, setExpiresDays] = useState("");
-  const [actionStatus, setStatus] = useState("idle");
-  const [actionMessage, setMessage] = useState("");
+  const [actionStatus, actionMessage, showResult] = useActionResult(view !== "all");
   const status =
     actionStatus !== "idle"
       ? actionStatus
@@ -101,25 +101,21 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
 
   async function onBrandingSave(event) {
     event.preventDefault();
-    setStatus("loading");
-    setMessage("Saving branding…");
+    showResult("loading", "Saving branding…");
     try {
       const payload = await saveReportBranding(branding);
       updateTools("branding", { ...branding, ...(payload.branding || {}) });
       setBrandingDraft(null);
-      setStatus("success");
-      setMessage("Branding saved.");
+      showResult("success", "Branding saved.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "Branding didn’t save. Try again.");
+      showResult("error", error.message || "Branding didn’t save. Try again.");
     }
   }
 
   async function onShareCreate(event) {
     event.preventDefault();
     if (status === "loading") return;
-    setStatus("loading");
-    setMessage("Creating client link…");
+    showResult("loading", "Creating client link…");
     try {
       const payload = await createReportShare(report.id, {
         clientName,
@@ -130,73 +126,62 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
       setShares((current) => [payload.share, ...current.filter((share) => share.id !== payload.share.id)]);
       setPassword("");
       setCreatedShareId(payload.share.id);
-      setStatus("success");
-      setMessage("Client link created.");
+      showResult("success", "Client link created.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The client link wasn’t created. Try again.");
+      showResult("error", error.message || "The client link wasn’t created. Try again.");
     }
   }
 
   async function onShareRevoke(id) {
-    setStatus("loading");
-    setMessage("Revoking client link…");
+    showResult("loading", "Revoking client link…");
     try {
       await revokeReportShare(id);
       setShares((current) => current.filter((share) => share.id !== id));
-      setStatus("success");
-      setMessage("Client link revoked.");
+      showResult("success", "Client link revoked.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The client link wasn’t revoked. Try again.");
+      showResult("error", error.message || "The client link wasn’t revoked. Try again.");
     }
   }
 
   async function onDomainCreate(event) {
     event.preventDefault();
-    setStatus("loading");
-    setMessage("Adding domain…");
+    showResult("loading", "Adding domain…");
     try {
       const payload = await createReportDomain(domainName);
       setDomains((current) => [payload.domain, ...current.filter((domain) => domain.id !== payload.domain.id)]);
       setDomainName("");
-      setStatus("success");
-      setMessage("Domain added. Add the DNS records shown, then click Verify.");
+      showResult("success", "Domain added. Add the DNS records shown, then click Verify.");
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The domain wasn’t added. Check it and try again.");
+      showResult("error", error.message || "The domain wasn’t added. Check it and try again.");
     }
   }
 
   async function onDomainVerify(id) {
-    setStatus("loading");
-    setMessage("Checking DNS records…");
+    showResult("loading", "Checking DNS records…");
     try {
       const payload = await verifyReportDomain(id);
       setDomains((current) => [payload.domain, ...current.filter((domain) => domain.id !== payload.domain.id)]);
-      setStatus("success");
-      setMessage("Domain verified.");
+      showResult("success", "Domain verified.");
       const sharesPayload = await loadReportShares(report.id);
       setShares(sharesPayload.shares || []);
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "Domain not verified yet. DNS changes can take a few minutes. Try again shortly.");
+      showResult(
+        "error",
+        error.message || "Domain not verified yet. DNS changes can take a few minutes. Try again shortly."
+      );
     }
   }
 
   async function onDomainRevoke(id) {
-    setStatus("loading");
-    setMessage("Removing domain…");
+    showResult("loading", "Removing domain…");
     try {
       await revokeReportDomain(id);
       setDomains((current) => current.filter((domain) => domain.id !== id));
-      setStatus("success");
-      setMessage("Domain removed.");
+      showResult("success", "Domain removed.");
       const sharesPayload = await loadReportShares(report.id);
       setShares(sharesPayload.shares || []);
     } catch (error) {
-      setStatus("error");
-      setMessage(error.message || "The domain wasn’t removed. Try again.");
+      showResult("error", error.message || "The domain wasn’t removed. Try again.");
     }
   }
 

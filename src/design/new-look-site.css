@@ -1,5 +1,5 @@
 /* New public look for every public page: the shared header, footer and buttons, then each worker-rendered page.
-   Loaded only while the new-look switch is on (worker pages add it from the head script in worker/routes/pages.js,
+   Loaded only while the new-look switch is on (worker pages add it from the head script in worker/routes/pages/layout.js,
    the new home page imports it), and every rule is scoped to :root[data-look="new"]. */
 
 :root[data-look="new"] body:has(.site-header) {
