@@ -1,3 +1,4 @@
+/** @type {Record<string, string>} */
 const VOWELS = {
   en: "aeiouy",
   de: "aeiouyäöü",
@@ -8,6 +9,7 @@ const VOWELS = {
   pt: "aeiouáâãàéêíóôõú"
 };
 
+/** @param {string} clean */
 function englishSyllables(clean) {
   if (clean.length <= 3) return 1;
   const groups = clean
@@ -17,6 +19,7 @@ function englishSyllables(clean) {
   return Math.max(groups?.length || 1, 1);
 }
 
+/** @param {string} [word] @param {string} [lang] */
 export function syllables(word = "", lang = "en") {
   const vowels = VOWELS[lang] || VOWELS.en;
   let clean = String(word)
@@ -29,9 +32,14 @@ export function syllables(word = "", lang = "en") {
   return Math.max(groups.length, 1);
 }
 
+/** @typedef {ReturnType<typeof textStats>} TextStats */
+/** @typedef {{ name: string, score: (stats: TextStats) => number, hardBelow: number, goal: number }} ReadabilityFormula */
+
+/** @param {number} base @param {number} sentenceWeight @param {number} syllableWeight @returns {(stats: TextStats) => number} */
 const flesch = (base, sentenceWeight, syllableWeight) => (stats) =>
   base - sentenceWeight * (stats.words / stats.sentences) - syllableWeight * (stats.syllables / stats.words);
 
+/** @type {Readonly<Record<string, ReadabilityFormula>>} */
 export const READABILITY = Object.freeze({
   en: { name: "Flesch reading ease", score: flesch(206.835, 1.015, 84.6), hardBelow: 30, goal: 50 },
   de: { name: "Flesch-Amstad", score: flesch(180, 1, 58.5), hardBelow: 30, goal: 50 },
@@ -47,6 +55,7 @@ export const READABILITY = Object.freeze({
   pt: { name: "Flesch adapted for Portuguese (Martins)", score: flesch(248.835, 1.015, 84.6), hardBelow: 30, goal: 50 }
 });
 
+/** @param {string} [text] @param {string} [lang] */
 export function textStats(text = "", lang = "en") {
   const sentences = String(text)
     .split(/[.!?¡¿…]+(?:\s|$)/)
@@ -61,6 +70,7 @@ export function textStats(text = "", lang = "en") {
   };
 }
 
+/** @param {string} [text] @param {string} [lang] */
 export function readability(text = "", lang = "en") {
   const formula = READABILITY[lang];
   if (!formula) return null;

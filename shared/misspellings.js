@@ -1,3 +1,4 @@
+/** @param {string} text @returns {Record<string, string>} */
 const pairs = (text) =>
   Object.fromEntries(
     text
@@ -6,6 +7,7 @@ const pairs = (text) =>
       .map((pair) => pair.split(":"))
   );
 
+/** @type {Readonly<Record<string, Record<string, string>>>} */
 export const MISSPELLINGS_BY_LANGUAGE = Object.freeze({
   de: pairs(`seperat:separat seperate:separate standart:standard wiederspiegeln:widerspiegeln wiederspiegelt:widerspiegelt
     addresse:adresse rythmus:rhythmus rhytmus:rhythmus maschiene:maschine reperatur:reparatur vorraus:voraus

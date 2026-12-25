@@ -2,9 +2,22 @@ import { CITATION_DIRECTORIES } from "./citation-directories.js";
 import { registrableDomain } from "./link-graph.js";
 import { normalizeName } from "./local-rank-grid.js";
 
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {ReturnType<typeof import("./local-rank-grid.js").rivalProfiles>[number]} RivalProfile */
+/** @typedef {(typeof CITATION_DIRECTORIES)[number]} CitationDirectory */
+/** @typedef {CitationDirectory & { status: string, url?: string, nap?: string }} CitationCheck */
+/** @typedef {{ domain: string, name: string, rivals: string[], count: number, example: string, submit: string }} CitationGapSource */
+/** @typedef {{ status?: string, directories?: CitationCheck[], gap?: { status?: string, sources?: CitationGapSource[] } | null }} LocalCitations */
+/** @typedef {{ name?: string, listedName?: string, phone?: string, address?: string, category?: string, website?: string, rating?: number | null, ratingCount?: number | null }} GridOwnBusiness */
+/** @typedef {{ status?: string, business?: GridOwnBusiness | null, rivals?: RivalProfile[] | null }} PackGrid */
+/** @typedef {{ businessName?: string, phone?: string, address?: string }} PackLocalSeo */
+/** @typedef {Omit<NonNullable<ReturnType<typeof buildLocalSeoPack>>, "findings">} LocalSeoPackCore */
+
+/** @param {unknown} value */
 const digits = (value) => String(value || "").replace(/\D/g, "");
 const PHONE_IN_TEXT = /(?:\+?\d[\d\s().-]{7,}\d)/g;
 
+/** @param {unknown} [address] */
 export function cityOf(address = "") {
   const parts = String(address)
     .split(",")
@@ -14,17 +27,19 @@ export function cityOf(address = "") {
     return (
       parts
         .at(-2)
-        .replace(/\b[A-Z]{2}\b/g, "")
+        ?.replace(/\b[A-Z]{2}\b/g, "")
         .trim() || parts.at(-3)
     );
   return parts.length === 2 ? parts[1].replace(/\b[A-Z]{2}\b/g, "").trim() : "";
 }
 
+/** @param {PackLocalSeo} localSeo @param {string} domain */
 export function citationQuery(localSeo, domain) {
   const city = cityOf(localSeo.address);
   return [`"${localSeo.businessName}"`, city, `site:${domain}`].filter(Boolean).join(" ");
 }
 
+/** @param {{ url?: string, title?: string, snippet?: string }[] | null | undefined} organic @param {string} domain @param {PackLocalSeo} localSeo */
 export function citationResult(organic, domain, localSeo) {
   const name = normalizeName(localSeo.businessName);
   const hit = (organic || []).find(
@@ -39,17 +54,29 @@ export function citationResult(organic, domain, localSeo) {
   return { status: "listed", url: hit.url, nap };
 }
 
+/** @param {(number | null | undefined)[]} values */
 function median(values) {
-  const sorted = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  const sorted = values
+    .filter(
+      /** @returns {value is number} */
+      (value) => Number.isFinite(value)
+    )
+    .sort((a, b) => a - b);
   if (!sorted.length) return null;
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
 }
 
+/** @param {GridOwnBusiness | null | undefined} business @param {RivalProfile[] | null | undefined} rivals */
 export function reviewGap(business, rivals) {
-  const leaders = (rivals || []).slice(0, 3).filter((rival) => Number.isFinite(rival.ratingCount));
+  const leaders = (rivals || []).slice(0, 3).filter(
+    /** @returns {rival is RivalProfile & { ratingCount: number }} */
+    (rival) => Number.isFinite(rival.ratingCount)
+  );
   if (!leaders.length || !business) return null;
-  const yours = Number.isFinite(business.ratingCount) ? business.ratingCount : 0;
+  const yours = Number.isFinite(business.ratingCount)
+    ? /** @type {number} isFinite checked */ (business.ratingCount)
+    : 0;
   const most = Math.max(...leaders.map((rival) => rival.ratingCount));
   return {
     yours,
@@ -62,7 +89,9 @@ export function reviewGap(business, rivals) {
   };
 }
 
+/** @param {RivalProfile[] | null | undefined} rivals */
 function topCategory(rivals) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const rival of rivals || []) {
     if (rival.category) counts.set(rival.category, (counts.get(rival.category) || 0) + 1);
@@ -71,8 +100,10 @@ function topCategory(rivals) {
   return best ? { category: best[0], count: best[1] } : null;
 }
 
+/** @param {number} count @param {string} word */
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
+/** @param {LocalSeoPackCore} pack @param {string} host @returns {AuditFinding[]} */
 function listingFindings(pack, host) {
   const findings = [];
   const { citations, reviews, profile } = pack;
@@ -181,12 +212,18 @@ function listingFindings(pack, host) {
   return findings;
 }
 
+/** @param {{ grid?: PackGrid | null, citations?: LocalCitations | null, localSeo?: PackLocalSeo, host?: string }} [input] */
 export function buildLocalSeoPack({ grid = null, citations = null, localSeo = {}, host = "" } = {}) {
   const gridReady = grid?.status === "ready";
   const citationsReady = citations?.status === "ready";
   if (!gridReady && !citationsReady) return null;
   const byId = new Map(CITATION_DIRECTORIES.map((row) => [row.id, row]));
-  const rows = citationsReady ? citations.directories.map((row) => ({ ...byId.get(row.id), ...row })) : [];
+  const rows = citationsReady
+    ? /** @type {CitationCheck[]} a ready check lists every directory */ (citations.directories).map((row) => ({
+        ...byId.get(row.id),
+        ...row
+      }))
+    : [];
   const business = gridReady ? grid.business : null;
   const rivals = gridReady ? grid.rivals || [] : [];
   const pack = {
@@ -212,12 +249,15 @@ export function buildLocalSeoPack({ grid = null, citations = null, localSeo = {}
       ratingCount: business?.ratingCount ?? null
     }
   };
-  pack.findings = listingFindings(pack, host);
-  return pack;
+  const packed = /** @type {typeof pack & { findings?: AuditFinding[] }} the findings are added next */ (pack);
+  packed.findings = listingFindings(pack, host);
+  return packed;
 }
 
+/** @param {ReturnType<typeof buildLocalSeoPack> | undefined} pack @param {{ website?: string, description?: string }} [details] */
 export function citationChecklistRows(pack, { website = "", description = "" } = {}) {
   if (!pack?.citations) return [];
+  /** @type {Record<string, number>} */
   const order = { missing: 0, unchecked: 1, listed: 2 };
   const all = [...pack.citations.missing, ...pack.citations.unchecked, ...pack.citations.listed].sort(
     (a, b) => order[a.status] - order[b.status] || a.tier - b.tier
@@ -271,6 +311,7 @@ export function citationChecklistRows(pack, { website = "", description = "" } =
   ];
 }
 
+/** @param {ReturnType<typeof buildLocalSeoPack> | undefined} pack */
 export function localSeoPackTeaser(pack) {
   if (pack?.status !== "ready") return null;
   return {

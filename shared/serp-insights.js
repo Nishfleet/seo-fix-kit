@@ -3,6 +3,20 @@ import { registrableDomain } from "./link-graph.js";
 import { FEATURE_LABELS, featureCodes, serpFeatureRow } from "./serp-features.js";
 import { tagRuleRows } from "./rank-tag-rules.js";
 
+/** @typedef {import("./serp-features.js").SerpFeatures} SerpFeatures */
+/** @typedef {import("./rank-tag-rules.js").TagRule} TagRule */
+/** @typedef {({ keyword?: unknown, monthly?: unknown } | null)[] | null | undefined} VolumeRows */
+/** @typedef {{ position: number, url: string, domain?: string }} SerpResult */
+/** @typedef {{ keyword: string, position: number, depth?: number | null, url?: string | null, checkedAt?: string }} RankRow */
+/** @typedef {RankRow & { checkedAt: string, results: SerpResult[], features?: SerpFeatures | null }} SerpSnapshot */
+/** @typedef {{ keyword: string, from: number, to: number, depth: number, url: string }} RankMove */
+/** @typedef {RankMove & { since: string }} RankDrop */
+/** @typedef {{ url?: unknown, finalUrl?: unknown, title?: unknown, h1?: unknown, headings?: ({ text?: unknown } | null)[] | null, text?: unknown, indexable?: boolean }} SerpPageInput */
+/** @typedef {ReturnType<typeof pageText>} PageText */
+/** @typedef {{ keyword: string, position: number, url?: string | null, features?: { questions?: { q: string }[] } | null }} QuestionRow */
+/** @typedef {{ position: number, impressions: number, clicks: number, url: string }} GscPosition */
+/** @typedef {{ weighted: number, weights: number, impressions: number, clicks: number, best: { url: string, impressions: number } | null }} GscEntry */
+
 export const CTR_BY_POSITION = Object.freeze([0.28, 0.15, 0.1, 0.07, 0.05, 0.04, 0.03, 0.025, 0.02, 0.018]);
 const TOTAL_CTR = CTR_BY_POSITION.reduce((sum, value) => sum + value, 0);
 export const DEFAULT_DROP_THRESHOLD = 3;
@@ -32,10 +46,12 @@ const STOPWORDS = new Set(
   ).split(" ")
 );
 
+/** @param {number} position */
 export function clickShare(position) {
   return position >= 1 && position <= 10 ? CTR_BY_POSITION[position - 1] : 0;
 }
 
+/** @param {unknown} value */
 export function tokens(value) {
   return [
     ...new Set(
@@ -48,12 +64,14 @@ export function tokens(value) {
   ];
 }
 
+/** @param {string[]} wanted @param {Set<string> | string[]} have */
 function coverage(wanted, have) {
   if (!wanted.length) return 0;
   const set = have instanceof Set ? have : new Set(have);
   return wanted.filter((word) => set.has(word)).length / wanted.length;
 }
 
+/** @param {unknown} value */
 export function urlKey(value) {
   try {
     const url = new URL(String(value));
@@ -65,7 +83,9 @@ export function urlKey(value) {
   }
 }
 
+/** @param {SerpSnapshot[]} rows */
 export function latestByKeyword(rows) {
+  /** @type {Map<string, SerpSnapshot>} */
   const latest = new Map();
   for (const row of [...rows].sort((a, b) => String(b.checkedAt).localeCompare(String(a.checkedAt)))) {
     if (!latest.has(row.keyword)) latest.set(row.keyword, row);
@@ -73,7 +93,9 @@ export function latestByKeyword(rows) {
   return [...latest.values()];
 }
 
+/** @param {VolumeRows} volumes @param {string[]} keywords */
 function volumeIndex(volumes, keywords) {
+  /** @type {Map<string, number>} */
   const known = new Map();
   for (const row of volumes || []) {
     const monthly = Number(row?.monthly);
@@ -84,13 +106,17 @@ function volumeIndex(volumes, keywords) {
   return new Map(keywords.map((keyword) => [keyword, known.get(keyword) ?? fallback]));
 }
 
+/** @param {SerpSnapshot[]} latest @param {Map<string, number>} weights */
 function visibilityByDomain(latest, weights) {
+  /** @type {Map<string, number>} */
   const visibility = new Map();
+  /** @type {Map<string, number>} */
   const keywordsByDomain = new Map();
   let available = 0;
   for (const row of latest) {
     const weight = weights.get(row.keyword) ?? 1;
     available += weight * TOTAL_CTR;
+    /** @type {Set<string>} */
     const seen = new Set();
     for (const hit of row.results || []) {
       const domain = hit.domain || registrableDomain(hit.url);
@@ -103,14 +129,17 @@ function visibilityByDomain(latest, weights) {
   return { visibility, keywordsByDomain, available };
 }
 
+/** @param {number} value */
 const percent = (value) => Math.round(value * 1000) / 10;
 
+/** @param {SerpSnapshot[]} latest @param {{ domain: string, competitors?: string[], volumes?: VolumeRows }} options */
 export function shareOfVoice(latest, { domain, competitors = [], volumes = [] }) {
   const weights = volumeIndex(
     volumes,
     latest.map((row) => row.keyword)
   );
   const { visibility, keywordsByDomain, available } = visibilityByDomain(latest, weights);
+  /** @param {string} name */
   const share = (name) => (available ? percent((visibility.get(name) || 0) / available) : 0);
   const named = [domain, ...competitors.filter((name) => name && name !== domain)];
   return {
@@ -124,6 +153,7 @@ export function shareOfVoice(latest, { domain, competitors = [], volumes = [] })
   };
 }
 
+/** @param {SerpSnapshot[]} latest @param {{ domain: string, competitors?: string[], volumes?: VolumeRows, limit?: number }} options */
 export function discoveredCompetitors(latest, { domain, competitors = [], volumes = [], limit = 8 }) {
   const weights = volumeIndex(
     volumes,
@@ -143,13 +173,15 @@ export function discoveredCompetitors(latest, { domain, competitors = [], volume
     }));
 }
 
+/** @param {SerpSnapshot[]} history @param {{ domain: string, volumes?: VolumeRows }} options */
 export function shareTrend(history, { domain, volumes = [] }) {
+  /** @type {Map<string, SerpSnapshot[]>} */
   const weeks = new Map();
   for (const row of history) {
     const week = weekOf(row.checkedAt);
     if (!week) continue;
     if (!weeks.has(week)) weeks.set(week, []);
-    weeks.get(week).push(row);
+    weeks.get(week)?.push(row);
   }
   return [...weeks.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
@@ -160,6 +192,7 @@ export function shareTrend(history, { domain, volumes = [] }) {
     });
 }
 
+/** @param {string} value */
 function weekOf(value) {
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return "";
@@ -172,6 +205,7 @@ function weekOf(value) {
 
 export const CLUSTER_LIMITS = Object.freeze({ minShared: 3, maxShared: 7, maxSize: 50 });
 
+/** @param {SerpSnapshot[]} latest @param {{ minShared?: number, volumes?: VolumeRows, maxSize?: number }} [options] */
 export function topicClusters(
   latest,
   { minShared = CLUSTER_LIMITS.minShared, volumes = [], maxSize = CLUSTER_LIMITS.maxSize } = {}
@@ -183,25 +217,30 @@ export function topicClusters(
     rows.map((row) => row.keyword)
   );
   const urlSets = new Map(rows.map((row) => [row, new Set(row.results.map((hit) => urlKey(hit.url)).filter(Boolean))]));
+  /** @param {SerpSnapshot} row */
   const words = (row) => row.keyword.trim().split(/\s+/).length;
+  /** @param {SerpSnapshot} a @param {SerpSnapshot} b */
   const byPull = (a, b) =>
     (weights.get(b.keyword) || 0) - (weights.get(a.keyword) || 0) ||
     words(a) - words(b) ||
     a.keyword.length - b.keyword.length ||
     a.keyword.localeCompare(b.keyword);
   const order = [...rows].sort(byPull);
+  /** @type {Set<SerpSnapshot>} */
   const taken = new Set();
+  /** @type {Map<SerpSnapshot, SerpSnapshot[]>} */
   const groups = new Map();
   for (const hub of order) {
     if (taken.has(hub)) continue;
     taken.add(hub);
-    const hubUrls = urlSets.get(hub);
+    const hubUrls = /** @type {Set<string>} urlSets has an entry for every row */ (urlSets.get(hub));
     const group = [hub];
     for (const row of order) {
       if (group.length >= maxSize) break;
       if (taken.has(row)) continue;
       let shared = 0;
-      for (const url of urlSets.get(row)) if (hubUrls.has(url)) shared += 1;
+      for (const url of /** @type {Set<string>} urlSets has an entry for every row */ (urlSets.get(row)))
+        if (hubUrls.has(url)) shared += 1;
       if (shared < needed) continue;
       taken.add(row);
       group.push(row);
@@ -224,7 +263,9 @@ export function topicClusters(
     .sort((a, b) => b.keywords.length - a.keywords.length || a.name.localeCompare(b.name));
 }
 
+/** @param {unknown} input */
 export function cleanTags(input) {
+  /** @type {unknown[]} */
   const values = Array.isArray(input) ? input : String(input || "").split(",");
   return [
     ...new Set(
@@ -240,11 +281,13 @@ export function cleanTags(input) {
   ].slice(0, MAX_TAGS_PER_KEYWORD);
 }
 
+/** @param {SerpSnapshot[]} latest @param {{ keyword: string, tag: string }[] | null | undefined} tagRows @param {{ domain: string, volumes?: VolumeRows, rules?: TagRule[] | null }} options */
 export function keywordGroups(latest, tagRows, { domain, volumes = [], rules = [] }) {
   const weights = volumeIndex(
     volumes,
     latest.map((row) => row.keyword)
   );
+  /** @type {Map<string, Set<SerpSnapshot>>} */
   const byTag = new Map();
   const byKeyword = new Map(latest.map((row) => [row.keyword, row]));
   const ruleRows = tagRuleRows(latest, rules, volumes);
@@ -252,7 +295,7 @@ export function keywordGroups(latest, tagRows, { domain, volumes = [], rules = [
   for (const { keyword, tag } of [...(tagRows || []), ...ruleRows]) {
     if (!byKeyword.has(keyword)) continue;
     if (!byTag.has(tag)) byTag.set(tag, new Set());
-    byTag.get(tag).add(byKeyword.get(keyword));
+    byTag.get(tag)?.add(/** @type {SerpSnapshot} byKeyword.has checked it */ (byKeyword.get(keyword)));
   }
   return [...byTag.entries()]
     .map(([tag, set]) => {
@@ -277,25 +320,27 @@ export function keywordGroups(latest, tagRows, { domain, volumes = [], rules = [
 
 export const TAG_HISTORY_LIMITS = Object.freeze({ weeks: 12, tags: 12 });
 
-/** @param {any[]} history stored rank snapshots, any order
- * @param {any[]} tagRows the site's keyword tags
- * @param {{ domain: string, volumes?: any[], rules?: any[] }} options the site, keyword volumes and tag rules
+/** @param {SerpSnapshot[] | null | undefined} history stored rank snapshots, any order
+ * @param {{ keyword: string, tag: string }[] | null | undefined} tagRows the site's keyword tags
+ * @param {{ domain: string, volumes?: VolumeRows, rules?: TagRule[] | null }} options the site, keyword volumes and tag rules
  * @returns {{ tag: string, points: { week: string, keywords: number, top3: number, top10: number, averagePosition: number | null, share: number }[] }[]} each group's weekly results, oldest week first */
 export function tagHistory(history, tagRows, { domain, volumes = [], rules = [] }) {
+  /** @type {Map<string, SerpSnapshot[]>} */
   const weeks = new Map();
   for (const row of history || []) {
     const week = weekOf(row.checkedAt);
     if (!week) continue;
     if (!weeks.has(week)) weeks.set(week, []);
-    weeks.get(week).push(row);
+    weeks.get(week)?.push(row);
   }
+  /** @type {Map<string, { week: string, keywords: number, top3: number, top10: number, averagePosition: number | null, share: number }[]>} */
   const byTag = new Map();
   for (const [week, rows] of [...weeks.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .slice(-TAG_HISTORY_LIMITS.weeks)) {
     for (const group of keywordGroups(latestByKeyword(rows), tagRows, { domain, volumes, rules })) {
       if (!byTag.has(group.tag)) byTag.set(group.tag, []);
-      byTag.get(group.tag).push({
+      byTag.get(group.tag)?.push({
         week,
         keywords: group.keywords,
         top3: group.top3,
@@ -311,42 +356,48 @@ export function tagHistory(history, tagRows, { domain, volumes = [], rules = [] 
     .slice(0, TAG_HISTORY_LIMITS.tags);
 }
 
+/** @param {RankRow[]} previous @param {RankRow[]} current @param {number} [threshold] */
 export function rankDrops(previous, current, threshold = DEFAULT_DROP_THRESHOLD) {
   const limit = Math.max(1, Math.min(50, Math.round(Number(threshold) || DEFAULT_DROP_THRESHOLD)));
   const before = new Map(previous.map((row) => [row.keyword, row]));
-  return current
-    .map((row) => {
-      const old = before.get(row.keyword);
-      if (!old || !(old.position > 0)) return null;
-      const lost = !(row.position > 0);
-      if (lost && old.position > (Number(row.depth) || 10)) return null;
-      if (!lost && row.position - old.position < limit) return null;
-      return {
-        keyword: row.keyword,
-        from: old.position,
-        to: row.position || 0,
-        depth: Number(row.depth) || 10,
-        url: row.url || old.url || "",
-        since: old.checkedAt || ""
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => (b.to || 11) - b.from - ((a.to || 11) - a.from) || a.keyword.localeCompare(b.keyword));
+  return /** @type {RankDrop[]} filter(Boolean) drops the nulls */ (
+    current
+      .map((row) => {
+        const old = before.get(row.keyword);
+        if (!old || !(old.position > 0)) return null;
+        const lost = !(row.position > 0);
+        if (lost && old.position > (Number(row.depth) || 10)) return null;
+        if (!lost && row.position - old.position < limit) return null;
+        return {
+          keyword: row.keyword,
+          from: old.position,
+          to: row.position || 0,
+          depth: Number(row.depth) || 10,
+          url: row.url || old.url || "",
+          since: old.checkedAt || ""
+        };
+      })
+      .filter(Boolean)
+  ).sort((a, b) => (b.to || 11) - b.from - ((a.to || 11) - a.from) || a.keyword.localeCompare(b.keyword));
 }
 
 export const DEFAULT_RANK_BANDS = Object.freeze([3, 10]);
 
+/** @param {unknown} value */
 export function rankBands(value) {
+  /** @type {unknown[]} */
   const list = Array.isArray(value) ? value : String(value ?? "").split(/[\s,;]+/);
   return [...new Set(list.map((item) => Math.round(Number(item))).filter((n) => n >= 1 && n <= 100))]
     .sort((a, b) => a - b)
     .slice(0, 4);
 }
 
+/** @param {RankRow[]} previous @param {RankRow[]} current @param {{ gainBy?: unknown, bands?: unknown, gains?: boolean, pages?: boolean }} [rules] */
 export function rankMoves(previous, current, rules = {}) {
   const limit = Math.max(1, Math.min(50, Math.round(Number(rules.gainBy) || DEFAULT_DROP_THRESHOLD)));
   const bands = rankBands(rules.bands ?? DEFAULT_RANK_BANDS);
   const before = new Map(previous.map((row) => [row.keyword, row]));
+  /** @type {{ gained: RankMove[], entered: (RankMove & { band: number })[], left: (RankMove & { band: number })[], pageChanged: (RankMove & { from_url: string })[] }} */
   const moves = { gained: [], entered: [], left: [], pageChanged: [] };
   for (const row of current) {
     const old = before.get(row.keyword);
@@ -365,6 +416,7 @@ export function rankMoves(previous, current, rules = {}) {
       moves.pageChanged.push({ ...base, from_url: old.url, url: row.url });
     }
   }
+  /** @param {RankMove} row */
   const gain = (row) => (row.from || 101) - row.to;
   moves.gained.sort((a, b) => gain(b) - gain(a) || a.keyword.localeCompare(b.keyword));
   moves.entered.sort((a, b) => a.band - b.band || a.to - b.to || a.keyword.localeCompare(b.keyword));
@@ -373,19 +425,22 @@ export function rankMoves(previous, current, rules = {}) {
   return moves;
 }
 
+/** @param {Partial<ReturnType<typeof rankMoves>> | null | undefined} moves */
 export function hasRankMoves(moves) {
   return Boolean(
     moves && (moves.gained?.length || moves.entered?.length || moves.left?.length || moves.pageChanged?.length)
   );
 }
 
+/** @param {RankRow[]} history */
 export function pageSwitches(history) {
+  /** @type {Map<string, Map<string, string>>} */
   const pages = new Map();
   for (const row of history) {
     if (!(row.position > 0) || !row.url) continue;
     if (!pages.has(row.keyword)) pages.set(row.keyword, new Map());
     const key = urlKey(row.url);
-    const seen = pages.get(row.keyword);
+    const seen = /** @type {Map<string, string>} set just above when missing */ (pages.get(row.keyword));
     if (!seen.has(key)) seen.set(key, row.url);
   }
   return [...pages.entries()]
@@ -394,8 +449,13 @@ export function pageSwitches(history) {
     .sort((a, b) => b.urls.length - a.urls.length || a.keyword.localeCompare(b.keyword));
 }
 
+/** @typedef {{ url?: unknown, position?: unknown }[] | null | undefined} SerpHits */
+
+/** @param {SerpHits} before @param {SerpHits} after */
 export function turbulence(before, after) {
+  /** @param {SerpHits} rows */
   const positions = (rows) => {
+    /** @type {Map<string, number>} */
     const map = new Map();
     for (const hit of rows || []) {
       const key = urlKey(hit.url);
@@ -412,6 +472,7 @@ export function turbulence(before, after) {
   return Math.min(10, Math.round((moved / 110) * 100) / 10);
 }
 
+/** @param {SerpHits[][]} pairs each keyword's results before and after */
 export function dailyTurbulence(pairs) {
   const scores = pairs.map(([before, after]) => turbulence(before, after)).filter((score) => score !== null);
   if (!scores.length) return null;
@@ -421,8 +482,11 @@ export function dailyTurbulence(pairs) {
   };
 }
 
+/** @param {SerpSnapshot[]} latest @param {string} domain */
 export function featureSummary(latest, domain) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
+  /** @type {{ keyword: string, kind: string, position: number, owner: string }[]} */
   const opportunities = [];
   for (const row of latest) {
     const codes = featureCodes(row.features);
@@ -437,7 +501,11 @@ export function featureSummary(latest, domain) {
     read,
     counts: Object.keys(FEATURE_LABELS)
       .filter((code) => counts.has(code))
-      .map((code) => ({ code, label: FEATURE_LABELS[code], keywords: counts.get(code) })),
+      .map((code) => ({
+        code,
+        label: FEATURE_LABELS[/** @type {keyof typeof FEATURE_LABELS} a key of FEATURE_LABELS */ (code)],
+        keywords: counts.get(code)
+      })),
     opportunities: opportunities.sort((a, b) => a.position - b.position || a.keyword.localeCompare(b.keyword)),
     rows: latest
       .filter((row) => row.features)
@@ -449,6 +517,7 @@ export function featureSummary(latest, domain) {
   };
 }
 
+/** @param {SerpPageInput | null | undefined} page */
 export function pageText(page) {
   return {
     url: String(page?.url || ""),
@@ -461,7 +530,9 @@ export function pageText(page) {
   };
 }
 
+/** @param {PageText[]} pages */
 function pageIndex(pages) {
+  /** @type {Map<string, PageText>} */
   const index = new Map();
   for (const page of pages) {
     for (const url of [page.url, page.finalUrl]) {
@@ -472,6 +543,7 @@ function pageIndex(pages) {
   return index;
 }
 
+/** @param {string} question @param {PageText} page */
 export function questionCovered(question, page) {
   const wanted = tokens(question);
   if (!wanted.length) return true;
@@ -479,6 +551,7 @@ export function questionCovered(question, page) {
   return page.text.split(/[.!?]+\s/).some((sentence) => coverage(wanted, tokens(sentence)) >= 0.85);
 }
 
+/** @param {QuestionRow[]} rows @param {SerpPageInput[]} pages @param {number} [limit] */
 export function questionGaps(rows, pages, limit = 20) {
   const index = pageIndex(pages.map(pageText));
   const gaps = [];
@@ -494,6 +567,7 @@ export function questionGaps(rows, pages, limit = 20) {
   return gaps.sort((a, b) => b.missing.length - a.missing.length || a.keyword.localeCompare(b.keyword)).slice(0, limit);
 }
 
+/** @param {string} url */
 function pathWords(url) {
   try {
     return new URL(url).pathname;
@@ -502,6 +576,7 @@ function pathWords(url) {
   }
 }
 
+/** @param {string} keyword @param {PageText} page */
 export function pageMatch(keyword, page) {
   const wanted = tokens(keyword);
   if (!wanted.length) return 0;
@@ -512,6 +587,7 @@ export function pageMatch(keyword, page) {
   );
 }
 
+/** @param {QuestionRow[]} rows @param {SerpPageInput[]} pages @param {number} [limit] */
 export function wrongPages(rows, pages, limit = 20) {
   const texts = pages.map(pageText).filter((page) => page.indexable);
   const index = pageIndex(texts);
@@ -540,6 +616,7 @@ export function wrongPages(rows, pages, limit = 20) {
   return out.sort((a, b) => a.position - b.position || a.keyword.localeCompare(b.keyword)).slice(0, limit);
 }
 
+/** @param {{ status?: string, keywords?: { keyword: string, position: number, url?: string | null, serp?: { questions?: string[] } | null }[] | null } | null | undefined} tracking @param {SerpPageInput[]} pages */
 export function buildPageSerpInsights(tracking, pages) {
   if (tracking?.status !== "ready" || !Array.isArray(pages) || !pages.length) return null;
   const rows = (tracking.keywords || []).map((row) => ({
@@ -554,6 +631,7 @@ export function buildPageSerpInsights(tracking, pages) {
   return { status: "ready", questions, wrongPages: wrong };
 }
 
+/** @param {{ site?: unknown, keywords?: number, features?: { counts?: unknown[] } | null, questions?: { missing: unknown[] }[] | null, wrongPages?: unknown[] | null, drops?: { rows?: unknown[] } | null } | null | undefined} insights */
 export function serpInsightsTeaser(insights) {
   if (!insights?.site) return null;
   return {
@@ -568,7 +646,9 @@ export function serpInsightsTeaser(insights) {
 
 export const POSITION_GAP = 3;
 
+/** @param {({ query?: unknown, keyword?: unknown, position?: unknown, impressions?: unknown, clicks?: unknown, source?: unknown, pageUrl?: unknown } | null)[] | null | undefined} rows */
 export function searchConsolePositions(rows) {
+  /** @type {Map<string, GscEntry>} */
   const byKeyword = new Map();
   for (const row of rows || []) {
     const keyword = normalizeKeyword(row?.query ?? row?.keyword);
@@ -577,7 +657,7 @@ export function searchConsolePositions(rows) {
     if (!keyword || !(position > 0) || row?.source !== "search-console-api") continue;
     if (!byKeyword.has(keyword))
       byKeyword.set(keyword, { weighted: 0, weights: 0, impressions: 0, clicks: 0, best: null });
-    const entry = byKeyword.get(keyword);
+    const entry = /** @type {GscEntry} set just above when missing */ (byKeyword.get(keyword));
     const weight = Math.max(1, impressions);
     entry.weighted += position * weight;
     entry.weights += weight;
@@ -586,6 +666,7 @@ export function searchConsolePositions(rows) {
     if (!entry.best || impressions > entry.best.impressions)
       entry.best = { url: String(row?.pageUrl || ""), impressions };
   }
+  /** @type {Map<string, GscPosition>} */
   const out = new Map();
   for (const [keyword, entry] of byKeyword) {
     out.set(keyword, {
@@ -598,6 +679,7 @@ export function searchConsolePositions(rows) {
   return out;
 }
 
+/** @param {number} tracked @param {number} searchConsole @param {number} [gap] */
 export function positionVerdict(tracked, searchConsole, gap = POSITION_GAP) {
   const seen = tracked > 0 ? tracked : 11;
   if (seen > 10 && searchConsole > 10) return "agree";
@@ -607,8 +689,14 @@ export function positionVerdict(tracked, searchConsole, gap = POSITION_GAP) {
   return "agree";
 }
 
+/** @typedef {{ keyword: string, position: number, url?: string | null, gsc?: GscPosition | null }} TrackedKeyword */
+
+/** @param {(TrackedKeyword | null)[] | null | undefined} keywords */
 export function positionChecks(keywords) {
-  const rows = (keywords || []).filter((row) => row?.gsc?.position > 0);
+  const rows = (keywords || []).filter(
+    /** @returns {row is TrackedKeyword & { gsc: GscPosition }} */
+    (row) => Number(row?.gsc?.position) > 0
+  );
   const out = [];
   for (const row of rows) {
     const verdict = positionVerdict(row.position, row.gsc.position);

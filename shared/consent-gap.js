@@ -1,3 +1,12 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./search-data.js").SearchConsoleRow} SearchConsoleRow */
+/** @typedef {import("./search-data.js").DateRange} DateRange */
+/** @typedef {SearchConsoleRow & { url?: string }} GscPageRow */
+/** @typedef {{ path?: string, sessions?: number }} Ga4PageRow */
+/** @typedef {{ date?: string, activeUsers?: number, eventCount?: number }} DailyUsers */
+/** @typedef {{ range?: DateRange | null, gscClicks?: number, organicGoogleSessions?: number, gscPages?: GscPageRow[] | null, ga4Pages?: Ga4PageRow[] | null, daily?: DailyUsers[] }} ConsentGapData */
+/** @typedef {ReturnType<typeof consentCrawlSignals>} CrawlSignals */
+
 import { adTagsOf } from "./paid-ads.js";
 import { hostKey, pageKey } from "./search-data.js";
 
@@ -17,20 +26,25 @@ const MODELLING_SOURCE = "https://support.google.com/analytics/answer/11161109";
 const CONSENT_SETTINGS_SOURCE = "https://support.google.com/analytics/answer/14275483";
 const CONSENT_GUIDE = "https://developers.google.com/tag-platform/security/guides/consent";
 
+/** @param {unknown} value */
 const num = (value) => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 };
+/** @param {number} ratio */
 const percent = (ratio) => `${Math.round(ratio * 100)}%`;
+/** @param {number} value */
 const formatCount = (value) => Math.round(value).toLocaleString("en-US");
+/** @param {string} [url] */
 const pathOf = (url) => {
   try {
-    return new URL(url).pathname || "/";
+    return new URL(String(url)).pathname || "/";
   } catch {
     return String(url || "");
   }
 };
 
+/** @param {string} url */
 const hostOfUrl = (url) => {
   try {
     return hostKey(new URL(url).hostname);
@@ -39,9 +53,10 @@ const hostOfUrl = (url) => {
   }
 };
 
+/** @param {AuditPage[]} [pages] */
 export function consentCrawlSignals(pages = []) {
   const live = (Array.isArray(pages) ? pages : []).filter(
-    (page) => page && page.isHtml !== false && !(page.status >= 400)
+    (page) => page && page.isHtml !== false && !(Number(page.status) >= 400)
   );
   const tags = live.map((page) => ({ url: page.finalUrl || page.url || "", ...adTagsOf(page) }));
   return {
@@ -54,13 +69,16 @@ export function consentCrawlSignals(pages = []) {
   };
 }
 
+/** @param {{ host?: string, gscPages?: GscPageRow[] | null, ga4Pages?: Ga4PageRow[] | null }} [sources] */
 export function untrackedPages({ host = "", gscPages = [], ga4Pages = [] } = {}) {
   const wanted = hostKey(host);
+  /** @type {Map<string, number>} */
   const sessions = new Map();
   for (const row of ga4Pages || []) {
     const key = pageKey(`https://${wanted}${String(row?.path || "")}`);
     if (key) sessions.set(key, (sessions.get(key) || 0) + num(row?.sessions));
   }
+  /** @type {Map<string, { url: string, clicks: number }>} */
   const clicks = new Map();
   for (const row of gscPages || []) {
     const url = String(row?.keys?.[0] || row?.url || "");
@@ -78,6 +96,7 @@ export function untrackedPages({ host = "", gscPages = [], ga4Pages = [] } = {})
   return { totalClicks: total, pages: missing, missingClicks: missing.reduce((sum, row) => sum + row.clicks, 0) };
 }
 
+/** @param {DailyUsers[]} [daily] */
 export function modellingReadiness(daily = []) {
   const days = (Array.isArray(daily) ? daily : []).filter((day) =>
     /^\d{8}$|^\d{4}-\d{2}-\d{2}$/.test(String(day?.date))
@@ -98,6 +117,7 @@ const NOT_MEASURABLE = [
   "Denied-consent pings and modelled users aren't reported separately by the API, so the 1,000 denied events a day that modelling needs can't be measured from the API."
 ];
 
+/** @param {{ ratio: number, gscClicks: number, ga4Sessions: number, missing: ReturnType<typeof untrackedPages>, crawl: CrawlSignals }} facts */
 function gapFinding({ ratio, gscClicks, ga4Sessions, missing, crawl }) {
   const missingShare = missing.totalClicks ? missing.missingClicks / missing.totalClicks : 0;
   const evidence = [
@@ -173,6 +193,7 @@ function gapFinding({ ratio, gscClicks, ga4Sessions, missing, crawl }) {
   };
 }
 
+/** @param {{ host?: string, data?: ConsentGapData | null, crawl?: CrawlSignals | null }} [inputs] */
 export function buildConsentGap({ host = "", data = null, crawl = null } = {}) {
   const signals = crawl || {
     checked: 0,
