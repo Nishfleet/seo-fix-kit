@@ -173,3 +173,13 @@ test("sendWorkerEmail leaves a sign-in email exactly as built", async () => {
   assert.ok(sent[0].html.includes(`href="${link}"`));
   assert.ok(sent[0].text.startsWith(`Sign in: ${link}\n`));
 });
+
+test("html entities are decoded once, so an escaped entity stays literal and other entities leave the link alone", () => {
+  const literal = '<a href="https://seofixkit.com/beta/sites?q=a&amp;#39;b">Open</a>';
+  assert.equal(
+    addEmailUtmTags(ENV, { tag: "win-back", html: literal, text: "" }).html,
+    `<a href="https://seofixkit.com/beta/sites?q=a&amp;${UTM.replace(/&/g, "&amp;")}win-back#39;b">Open</a>`
+  );
+  const quoted = '<a href="https://seofixkit.com/beta?x=&quot;y">Go</a>';
+  assert.equal(addEmailUtmTags(ENV, { tag: "win-back", html: quoted, text: "" }).html, quoted);
+});

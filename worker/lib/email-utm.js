@@ -145,20 +145,14 @@ function tagUrl(raw, origins, campaign) {
   return canTag(raw, origins) ? withUtm(raw, campaign) : raw;
 }
 
-/** @param {string} value */
-const unescapeAttr = (value) =>
-  value
-    .replace(/&amp;/g, "&")
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&quot;/g, '"');
-
 /** @param {string} html
  * @param {Set<string>} origins
  * @param {string} campaign
  */
 function tagHtml(html, origins, campaign) {
   return html.replace(/(\shref\s*=\s*)(["'])([^"']*)\2/gi, (match, lead, quote, value) => {
-    const raw = unescapeAttr(value.trim());
+    if (/&(?!amp;)/i.test(value)) return match;
+    const raw = value.trim().replace(/&amp;/gi, "&");
     if (!/^https?:\/\//i.test(raw)) return match;
     const tagged = tagUrl(raw, origins, campaign);
     if (tagged === raw) return match;
