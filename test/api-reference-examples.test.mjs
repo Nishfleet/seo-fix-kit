@@ -181,8 +181,9 @@ test("every documented parameter has a description, and none ends in a stray bar
   const html = apiReferenceHtml(ORIGIN, { newLook: true });
   const plain = (value = "") =>
     value
-      .replace(/<[^>]+>/g, "")
-      .replace(/[<>]/g, "")
+      .split("<")
+      .map((part, index) => (index === 0 ? part : part.slice(part.indexOf(">") + 1)))
+      .join("")
       .trim();
   const missing = [];
   const stray = [];
