@@ -286,7 +286,7 @@
 }
 
 :root[data-look="new"] .share-nl-send-row > .app-button {
-  min-height: 40px;
+  min-height: var(--control-h);
 }
 
 :root[data-look="new"] .share-nl-panel form.client-report-card {

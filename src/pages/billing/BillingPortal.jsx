@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import HeardAbout from "../../components/HeardAbout.jsx";
 import { heardAboutQuery } from "../../lib/heard-about-query.js";
 import { billingExtrasQuery } from "../../lib/billing-extras-query.js";
+import { planPaymentsQuery } from "../../lib/plan-payments-query.js";
 import BillingExtras from "./BillingExtras.jsx";
 import { lazy, Suspense, useRef, useState } from "react";
 import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
@@ -488,7 +489,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   });
   const heardQuery = useQuery({ ...heardAboutQuery, enabled: tab === "billing" });
   const extrasQuery = useQuery({ ...billingExtrasQuery, enabled: tab === "billing" });
-  const cardDataPending = tab === "billing" && (heardQuery.isPending || extrasQuery.isPending);
+  const planPayments = useQuery({ ...planPaymentsQuery, enabled: tab === "billing" });
+  const cardDataPending =
+    tab === "billing" && (heardQuery.isPending || extrasQuery.isPending || planPayments.isPending);
   const billing = cardDataPending ? null : billingQuery.data || null;
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");

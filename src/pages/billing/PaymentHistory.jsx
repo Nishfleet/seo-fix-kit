@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "../../api.js";
 import { Badge, EmptyState } from "../../components/AppStates.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatDay } from "../../lib/format.js";
+import { planPaymentsQuery } from "../../lib/plan-payments-query.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
 
@@ -31,12 +31,6 @@ function paymentTypeLabel(type = "") {
   if (type === "subscription") return "Plan";
   const text = String(type).replaceAll("_", " ");
   return text ? text[0].toUpperCase() + text.slice(1) : "Payment";
-}
-
-async function fetchSubscriptionPayments() {
-  const { ok, payload } = await apiRequest("/api/billing/subscription-payments", { credentials: "include" });
-  if (!ok || !payload?.ok) return { payments: [], unavailable: true };
-  return { payments: payload.payments || [], unavailable: Boolean(payload.unavailable) };
 }
 
 function fixPackRow(payment, newLook) {
@@ -71,11 +65,7 @@ function planRow(payment) {
 
 /** @param {{ payments: any[], newLook: boolean }} props */
 export function PaymentHistory({ payments, newLook }) {
-  const planQuery = useQuery({
-    queryKey: ["billing", "subscription-payments"],
-    queryFn: fetchSubscriptionPayments,
-    staleTime: 5 * 60_000
-  });
+  const planQuery = useQuery(planPaymentsQuery);
   const plan = planQuery.data;
   const rows = [
     ...payments.map((payment) => fixPackRow(payment, newLook)),

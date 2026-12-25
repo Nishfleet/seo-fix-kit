@@ -23,7 +23,7 @@
 }
 
 :root[data-look="new"] .audit-form :is(input, select) {
-  min-height: 32px;
+  min-height: var(--control-h);
   padding: 0 12px;
 }
 
@@ -59,7 +59,7 @@
   color: var(--accent-ink);
   font-size: 14px;
   font-weight: 600;
-  min-height: 32px;
+  min-height: var(--control-h);
   padding: 0 16px;
 }
 
@@ -107,10 +107,6 @@
 @media (max-width: 860px) {
   :root[data-look="new"] .audit-form :is(input, select, textarea) {
     font-size: 16px;
-  }
-
-  :root[data-look="new"] :is(.audit-form :is(input, select), .audit-row button) {
-    min-height: 40px;
   }
 }
 

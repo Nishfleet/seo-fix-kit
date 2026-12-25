@@ -54,8 +54,21 @@ const MicrosoftAdsCard = lazy(() =>
 const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => ({ default: module.OpenaiAdsCard })));
 const loadSparkNotes = () => import("./SparkNotes.jsx");
 const SparkNotes = lazy(loadSparkNotes);
-const SparkNotesList = lazy(() => loadSparkNotes().then((module) => ({ default: module.SparkNotesList })));
+const SparkNotesBody = lazy(() => loadSparkNotes().then((module) => ({ default: module.SparkNotesBody })));
 const TrendNoteMarkers = lazy(() => loadSparkNotes().then((module) => ({ default: module.TrendNoteMarkers })));
+
+/** @param {{ notes: any[] }} props @returns {import("react").ReactNode} the trend's notes as a closed disclosure whose
+ *   summary line draws with the card, so the card keeps its height while the list's module loads */
+function SparkNotesList({ notes }) {
+  return (
+    <details className="spark-notes-details">
+      <summary>{notes.length === 1 ? "1 note on this trend" : <>{notes.length} notes on this trend</>}</summary>
+      <Suspense fallback={null}>
+        <SparkNotesBody notes={notes} />
+      </Suspense>
+    </details>
+  );
+}
 
 const TABS = [
   ["overview", "Overview"],
@@ -481,13 +494,7 @@ function SiteOverview({ entry, onRunAudit }) {
               </Suspense>
             ) : null
           }
-          notes={
-            progress?.notes?.length > 0 ? (
-              <Suspense fallback={null}>
-                <SparkNotesList notes={progress.notes} />
-              </Suspense>
-            ) : null
-          }
+          notes={progress?.notes?.length > 0 ? <SparkNotesList notes={progress.notes} /> : null}
           progress={progress}
         />
       </Suspense>
@@ -536,11 +543,7 @@ function SiteOverview({ entry, onRunAudit }) {
           </Link>
         )}
       </section>
-      {progress.notes?.length > 0 && (
-        <Suspense fallback={null}>
-          <SparkNotesList notes={progress.notes} />
-        </Suspense>
-      )}
+      {progress.notes?.length > 0 && <SparkNotesList notes={progress.notes} />}
       {latest.isLoading ? (
         <SkeletonRows rows={3} label="Loading every page" />
       ) : pages.length ? (

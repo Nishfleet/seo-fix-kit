@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { REPLY_KINDS } from "../../../shared/outreach-replies.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { fetchLinkOutreach, runLinkOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -62,9 +63,30 @@ export function ProspectActions({ reportId, domain }) {
         <p className="quiet-note">
           {contacts.emails.length ? <>Email: {contacts.emails.join(", ")}. </> : "No public email. "}
           {contacts.pages.length > 0 && <>Contact pages: {contacts.pages.join(", ")}. </>}
-          {contacts.writeForUs && "They take guest posts. "}
+          {contacts.writeForUs &&
+            (contacts.guestPostPage ? (
+              <>They take guest posts ({contacts.guestPostPage}). </>
+            ) : (
+              "They take guest posts. "
+            ))}
           {contacts.socials.length > 0 && <>Also on {contacts.socials.join(", ")}.</>}
         </p>
+      )}
+      {contacts?.sellsLinks?.length > 0 && (
+        <StatusMessage>
+          <strong>This site sells posts or links:</strong>{" "}
+          {contacts.sellsLinks.map((row, index) => (
+            <span key={row.label}>
+              {index > 0 && "; "}
+              {row.label} on{" "}
+              <a href={row.href} rel="noreferrer" target="_blank">
+                {row.href}
+              </a>
+            </span>
+          ))}
+          . Google counts buying or selling links for ranking as link spam, so a link from here can hurt more than help.
+          Skip it, or pitch only a page worth citing for free.
+        </StatusMessage>
       )}
       {draft && (
         <div className="content-score-form">
@@ -74,6 +96,24 @@ export function ProspectActions({ reportId, domain }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function ReplySort({ row }) {
+  if (!row.replyKind) return null;
+  return (
+    <details className="outreach-reply-sort">
+      <summary>Their reply: {REPLY_KINDS[row.replyKind] || row.replyKind}. See a suggested answer</summary>
+      {row.replySnippet && <blockquote>{row.replySnippet}</blockquote>}
+      {row.replyDraft && (
+        <>
+          <pre className="outreach-reply-draft">{row.replyDraft}</pre>
+          <CopyButton className="text-button" label="Copy answer" value={row.replyDraft} />
+        </>
+      )}
+      {row.replyNote && <small>{row.replyNote}</small>}
+      <small>Read their full reply in your mailbox and edit the answer before you send it.</small>
+    </details>
   );
 }
 

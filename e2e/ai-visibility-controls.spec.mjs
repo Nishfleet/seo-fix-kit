@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.mjs";
 import { trackedSite, openView, unnamedSite, phoneWidths, atWidth } from "./support/ai-visibility-site.mjs";
+import { settle } from "./layout-shift.mjs";
 
 test("AI visibility: pills are neutral and the intent filter wraps", async ({ page, request }, testInfo) => {
   await trackedSite(page, request, testInfo, "aiv-r3-pills");
@@ -226,6 +227,27 @@ test("AI visibility: the single-run note's button opens settings with focus on t
   await expect(drawer).toHaveCount(0);
   await page.getByRole("button", { name: "Add questions" }).click();
   await expect(drawer.getByLabel(/Questions to ask/)).toBeFocused();
+});
+
+test("AI visibility: times to ask, focused from the single-run note, sits clear of the drawer's edges with its label in view", async ({
+  page,
+  request
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-single-run-room");
+  const note = page.getByRole("note").filter({ hasText: "Single run" });
+  await note.getByRole("button", { name: /^Ask each question/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Questions and settings" });
+  const repeats = drawer.getByLabel("Times to ask each question per check");
+  await expect(repeats).toBeFocused();
+  await settle(page);
+  const room = await repeats.evaluate((field) => {
+    const body = field.closest(".side-panel-body").getBoundingClientRect();
+    const label = document.querySelector(`label[for="${field.id}"]`).getBoundingClientRect();
+    const box = field.getBoundingClientRect();
+    return { above: Math.round(label.top - body.top), below: Math.round(body.bottom - box.bottom) };
+  });
+  expect(room.above, "the field's label is in view above it").toBeGreaterThanOrEqual(0);
+  expect(room.below, "the field stops well short of the drawer's bottom edge").toBeGreaterThanOrEqual(48);
 });
 
 test("AI visibility: settings show the question mix and pull questions out of pasted notes", async ({

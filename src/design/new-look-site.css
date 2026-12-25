@@ -6,6 +6,10 @@
   --ink: #1a2b42;
   --ink-2: #45566d;
   --ink-3: #627189;
+  /* Older templates colour secondary text with --ink-soft and labels with --ink-muted; they take the slate greys of
+     --ink-2 and --ink-3, so every template's secondary text reads in one grey and its labels in one lighter grey. */
+  --ink-soft: #45566d;
+  --ink-muted: #627189;
   --line: #dbe2eb;
   --line-strong: #dbe2eb;
   --border-card: #dbe2eb;
@@ -2689,6 +2693,7 @@
 
 :root[data-look="new"] body:has(.site-header) main .check-list .check-sev {
   display: inline-block;
+  font-size: 13px;
   min-width: 64px;
   text-align: center;
 }
@@ -2882,7 +2887,9 @@
     display: none;
   }
 
-  :root[data-look="new"]:not(.js) .site-header:has(.site-menu-nojs[open]) .site-nav {
+  /* A sibling selector, not :has(): an open attribute inside :has() makes every details toggle on the page restyle the
+     whole body, which costs a long frame on the API reference. */
+  :root[data-look="new"]:not(.js) .site-menu-nojs[open] + .site-nav {
     align-items: stretch;
     background: #fff;
     border-bottom: 1px solid var(--line);
@@ -3609,6 +3616,11 @@
   margin-bottom: 24px;
 }
 
+/* Card summaries on the help center and glossary read at 15px, the size issue cards already use. */
+:root[data-look="new"] body:has(.site-header) main :is(.help-cards, .growth-terms) > li > span {
+  font-size: 15px;
+}
+
 :root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) li > a,
 :root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) li > a strong {
   color: var(--ink);
@@ -3774,6 +3786,28 @@
   background: #f5f7fa;
   border: 1px solid #dbe2eb;
   border-radius: 8px;
+}
+
+/* A code block that is wider than its box shows a soft shadow at each edge that has more code past it, so a cut-off
+   line reads as scrollable. The shadows stay put while two covers in the block's colour scroll with the code and hide
+   them at the ends, so a block that fits shows none. No script: it works wherever the block scrolls. The tool-code
+   entry only lifts the rule over the plain well colour set for code above. */
+:root[data-look="new"]
+  body:has(.site-header)
+  main
+  :is(pre.api-code, pre.help-code, pre.code-block, .tool-code pre.code-block) {
+  background:
+    linear-gradient(to right, #f5f7fa 40%, rgb(245 247 250 / 0%)) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, #f5f7fa 40%, rgb(245 247 250 / 0%)) right center / 40px 100% no-repeat local,
+    linear-gradient(to right, rgb(26 43 66 / 22%), rgb(26 43 66 / 0%)) left center / 18px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(26 43 66 / 22%), rgb(26 43 66 / 0%)) right center / 18px 100% no-repeat scroll,
+    #f5f7fa;
+}
+
+/* Code reads at 13px or more everywhere: inline code keeps 0.9em of larger text, and code inside a 13px block stays
+   at 13px instead of shrinking to 11.7px. */
+:root[data-look="new"] body:has(.site-header) main :is(code, kbd, samp) {
+  font-size: max(13px, 0.9em);
 }
 
 @media (max-width: 760px) {
@@ -4133,11 +4167,6 @@
   }
 }
 
-/* The skip link moves focus into the page itself; the page needs no ring of its own. */
-:root[data-look="new"] main#main[tabindex="-1"]:focus {
-  outline: none;
-}
-
 :root[data-look="new"] body:has(.site-header) main .side-api details {
   border-top: 1px solid var(--line-2);
 }
@@ -4271,6 +4300,19 @@
 :root[data-look="new"] body:has(.site-header) main .api-param-head > .api-param-required {
   color: var(--warn-ink);
   font-weight: var(--weight-semibold);
+}
+
+/* An object parameter lists its fields under its description, indented on a rule, as in Stripe's child parameters. */
+:root[data-look="new"] body:has(.site-header) main .api-param-children {
+  border-left: 2px solid var(--line-2);
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 0 0 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-param-children > li {
+  margin: 0;
+  padding: 6px 0;
 }
 
 :root[data-look="new"] body:has(.site-header) main .api-param-text {
@@ -4585,13 +4627,53 @@
     margin-bottom: 16px;
   }
 
+  /* Three to a row on a six-column track, so a section never ends on a lone card: with one card over, the last four
+     sit two to a row; with two over, the last two share the row. Only cards the search leaves shown are counted. */
   :root[data-look="new"] body:has(.site-header) main .help-category .help-cards {
     gap: 10px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   :root[data-look="new"] body:has(.site-header) main .help-category .help-cards > li {
+    grid-column: span 2;
     padding: 14px 16px;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    .help-category
+    .help-cards
+    > li:is(
+      :nth-last-child(1 of :not([hidden])):nth-child(3n + 2 of :not([hidden])),
+      :nth-last-child(2 of :not([hidden])):nth-child(3n + 1 of :not([hidden])),
+      :nth-last-child(1 of :not([hidden])):nth-child(3n + 1 of :not([hidden])),
+      :nth-last-child(2 of :not([hidden])):nth-child(3n of :not([hidden])),
+      :nth-last-child(3 of :not([hidden])):nth-child(3n + 2 of :not([hidden])),
+      :nth-last-child(4 of :not([hidden])):nth-child(3n + 1 of :not([hidden]))
+    ) {
+    grid-column: span 3;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    .help-category
+    .help-cards
+    > li:nth-last-child(1 of :not([hidden])):nth-child(1 of :not([hidden])) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Two to a row: an odd card out at the end of a section takes the whole row. */
+@media (min-width: 761px) and (max-width: 1023.98px) {
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    .help-category
+    .help-cards
+    > li:nth-last-child(1 of :not([hidden])):nth-child(odd of :not([hidden])) {
+    grid-column: 1 / -1;
   }
 }
 

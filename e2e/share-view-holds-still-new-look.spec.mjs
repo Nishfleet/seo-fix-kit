@@ -35,7 +35,7 @@ test("in the new look the Share view draws its send form and sharing list once, 
     window.__formTops = [];
     const watch = () => {
       const form = document.querySelector(".share-nl-send-form");
-      if (form) window.__formTops.push(/** @type {HTMLElement} */ (form).offsetTop);
+      if (form) window.__formTops.push(Math.round(form.getBoundingClientRect().top + window.scrollY));
       window.requestAnimationFrame(watch);
     };
     window.requestAnimationFrame(watch);

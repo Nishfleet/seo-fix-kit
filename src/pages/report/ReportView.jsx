@@ -70,6 +70,21 @@ import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
 import { IssueTable } from "./IssueTable.jsx";
 import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
+import { fetchClientTools } from "./client-tools.js";
+
+/** @param {{ reportId: string }} props */
+function ShareViewActions({ reportId }) {
+  const tools = useQuery({ queryKey: queryKeys.clientTools(reportId), queryFn: () => fetchClientTools(reportId) });
+  const newest = tools.data?.shares?.[0];
+  return (
+    <div className="rr5-view-actions" data-loading={tools.isPending || undefined}>
+      <DownloadLink className="app-button-secondary" href={`/api/reports/${reportId}/client.pdf`}>
+        Download PDF
+      </DownloadLink>
+      {newest && <CopyButton className="app-button-secondary" label="Copy client link" value={newest.shareUrl} />}
+    </div>
+  );
+}
 
 /** @param {string} url */
 function reportHost(url) {
@@ -1136,12 +1151,7 @@ export function ReportView({
               <span className="app-button-secondary">Download fix files</span>
             </div>
           ) : key === "share" ? (
-            <div className="rr5-view-actions">
-              <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
-              <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
-                Download PDF
-              </DownloadLink>
-            </div>
+            <ShareViewActions reportId={report.id} />
           ) : null
         }
         viewMeta={[

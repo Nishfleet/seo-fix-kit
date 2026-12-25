@@ -1427,10 +1427,6 @@
   text-underline-offset: 3px;
 }
 
-.nh .access-sent-title:focus {
-  outline: none;
-}
-
 .nh .landing-form .field-error {
   color: var(--bad, #b42318);
   font-size: 14px;

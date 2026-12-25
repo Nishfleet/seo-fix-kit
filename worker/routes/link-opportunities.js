@@ -13,6 +13,7 @@ import {
   unlinkedMentionsFor
 } from "../lib/link-outreach.js";
 import { readOwnedReport } from "../lib/report-store.js";
+import { VideoFactsError, videoFactsFor, videoFactsOn } from "../lib/video-facts.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
@@ -79,7 +80,7 @@ export async function apiSaveOutreach(request, env) {
 const outreachError = (error) =>
   isAiBudgetError(error)
     ? aiPausedResponse()
-    : error instanceof LinkOutreachError
+    : error instanceof LinkOutreachError || error instanceof VideoFactsError
       ? jsonNoStore({ error: error.message, code: error.code }, error.status)
       : jsonNoStore({ error: "That didn't work. Try again." }, 502);
 
@@ -114,6 +115,21 @@ export async function reportLinkOutreach(request, env) {
           rivalTitle: typeof body?.rivalTitle === "string" ? body.rivalTitle : ""
         })
       });
+    }
+    if (request.method === "GET" && action === "video-facts") {
+      return jsonNoStore({ ok: true, on: videoFactsOn(env) });
+    }
+    if (request.method === "POST" && action === "video-facts") {
+      const body = await request.json().catch(() => ({}));
+      const access = await betaAccessStatus(request, env);
+      const read = await videoFactsFor(env, {
+        ownerEmail: loaded.ownerEmail,
+        accessMode: access.accessMode,
+        report: loaded.report,
+        videoUrl: typeof body?.videoUrl === "string" ? body.videoUrl : "",
+        prospect: typeof body?.domain === "string" ? body.domain : ""
+      });
+      return jsonNoStore({ ok: true, ...read });
     }
     if (request.method === "POST" && action === "draft") {
       const body = await request.json().catch(() => ({}));
