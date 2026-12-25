@@ -16,6 +16,7 @@ import {
   safeUrl,
   topicTerms
 } from "../../shared/link-outreach.js";
+import { matchingPage, pageLinkAssets, rivalPageGap } from "../../shared/page-link-assets.js";
 import { cleanText } from "../../shared/text.js";
 import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { runBounded } from "./bounded.js";
@@ -341,4 +342,30 @@ export async function draftOutreachEmail(
   if (!draft?.subject || !draft?.body)
     throw new LinkOutreachError("The email writer didn't return a usable draft. Try again.", 502, "DRAFT_FAILED");
   return { subject: cleanText(draft.subject, 120), body: String(draft.body).slice(0, 3000) };
+}
+
+/** @param {any} report the owner's report
+ * @param {{ rivalUrl?: string, rivalTitle?: string }} rival the rival page that earns links
+ * @param {{ fetcher?: typeof fetch, privateAddressResolver?: (host: string) => Promise<boolean> | boolean }} [options]
+ * @returns {Promise<{ rivalUrl: string, ourPage: string, missing: { key: string, rival: string, ours: string, proof: string }[] }>}
+ * what the rival page gives writers that the owner's page on the same subject lacks */
+export async function rivalPageGapFor(report, rival = {}, { fetcher = safeFetch, privateAddressResolver } = {}) {
+  const rivalUrl = safeUrl(rival.rivalUrl || "")?.href || "";
+  const site = registrableDomain(report?.url || "");
+  if (!rivalUrl || registrableDomain(rivalUrl) === site)
+    throw new LinkOutreachError("Pass a rival page's URL.", 400, "BAD_URL");
+  const get = politeFetcher(fetcher, privateAddressResolver);
+  const theirs = await get(rivalUrl).catch(() => null);
+  if (!theirs?.ok || !theirs.html)
+    throw new LinkOutreachError("That rival page didn't load, or its robots.txt blocks us.", 502, "RIVAL_UNREACHABLE");
+  const pages = (report?.pages || []).filter((page) => registrableDomain(page?.url || "") === site);
+  const ourUrl = matchingPage(`${rival.rivalTitle || ""} ${rivalUrl}`, pages);
+  const ours = ourUrl ? await get(ourUrl).catch(() => null) : null;
+  return {
+    rivalUrl,
+    ...rivalPageGap(
+      { url: rivalUrl, assets: pageLinkAssets(theirs.html, theirs.url || rivalUrl) },
+      ours?.ok && ours.html ? { url: ourUrl, assets: pageLinkAssets(ours.html, ours.url || ourUrl) } : null
+    )
+  };
 }

@@ -8,6 +8,7 @@ import {
   checkPromisedLinks,
   contactsFor,
   draftOutreachEmail,
+  rivalPageGapFor,
   journalistRequestsFor,
   unlinkedMentionsFor
 } from "../lib/link-outreach.js";
@@ -103,6 +104,16 @@ export async function reportLinkOutreach(request, env) {
     }
     if (request.method === "POST" && action === "check-links") {
       return jsonNoStore({ ok: true, checks: await checkPromisedLinks(env, loaded.ownerEmail, site) });
+    }
+    if (request.method === "POST" && action === "rival-gap") {
+      const body = await request.json().catch(() => ({}));
+      return jsonNoStore({
+        ok: true,
+        gap: await rivalPageGapFor(loaded.report, {
+          rivalUrl: typeof body?.rivalUrl === "string" ? body.rivalUrl : "",
+          rivalTitle: typeof body?.rivalTitle === "string" ? body.rivalTitle : ""
+        })
+      });
     }
     if (request.method === "POST" && action === "draft") {
       const body = await request.json().catch(() => ({}));
