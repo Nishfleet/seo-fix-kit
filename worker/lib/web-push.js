@@ -5,6 +5,12 @@ import { bareSiteHost, canReachMember } from "../../shared/team-access.js";
 import { memberHostsByEmail } from "./team-sites.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {import("./slack.js").SlackEventData & { title?: string, body?: string, tag?: string, host?: string, target_url?: string, audit?: { target_host?: string }, repair_action?: { page_url?: string }, traffic_drop?: { site_url?: string } }} PushEventData */
+/** @typedef {{ title: string, body: string, url: string, tag: string }} PushMessage */
+/** @typedef {{ endpoint: string, p256dh: string, auth: string }} PushSubscriptionKeys */
+/** @typedef {PushSubscriptionKeys & { id: string, user_email: string, kinds_json: string, failures: number | null, last_sent_at: string | null }} PushSubscriptionRow A push_subscriptions row */
+/** @typedef {{ fetcher?: (input: string, init?: RequestInit) => Promise<Response>, ttl?: number, urgency?: string, timeoutMs?: number }} PushOptions */
+
 export const PUSH_KINDS = Object.freeze({
   "page.critical_change": "A critical change on a page",
   "traffic.dropped": "Search clicks drop",
@@ -54,12 +60,14 @@ const MAX_FAILURES = 5;
 const RECORD_SIZE = 4096;
 const encoder = new TextEncoder();
 
+/** @param {ArrayBuffer | Uint8Array} bytes */
 export function b64urlEncode(bytes) {
   let binary = "";
   for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** @param {unknown} value */
 export function b64urlDecode(value) {
   const text = String(value || "")
     .replace(/-/g, "+")
@@ -68,6 +76,7 @@ export function b64urlDecode(value) {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+/** @param {...Uint8Array} parts */
 function concat(...parts) {
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let offset = 0;
@@ -78,6 +87,7 @@ function concat(...parts) {
   return out;
 }
 
+/** @param {unknown} value */
 export function isPushEndpoint(value) {
   try {
     const url = new URL(String(value));
@@ -87,32 +97,48 @@ export function isPushEndpoint(value) {
   }
 }
 
+/** @param {unknown} kinds */
 export function cleanPushKinds(kinds) {
   const list = Array.isArray(kinds) ? kinds.map(String).filter((kind) => Object.hasOwn(PUSH_KINDS, kind)) : [];
   return [...new Set(list)];
 }
 
+/** @param {Env} env */
 export function pushConfigured(env) {
   return Boolean(env?.VAPID_PUBLIC_KEY && env?.VAPID_PRIVATE_KEY);
 }
 
+/** @param {Uint8Array} salt @param {Uint8Array} ikm @param {Uint8Array} info @param {number} length */
 async function hkdf(salt, ikm, info, length) {
   const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8);
   return new Uint8Array(bits);
 }
 
+/** @param {{ payload: string | Uint8Array, p256dh: unknown, auth: unknown, salt?: Uint8Array, localKeys?: CryptoKeyPair }} input */
 export async function encryptPushPayload({ payload, p256dh, auth, salt, localKeys }) {
   const uaPublic = b64urlDecode(p256dh);
   const authSecret = b64urlDecode(auth);
   if (uaPublic.length !== 65 || uaPublic[0] !== 4) throw new Error("The push key is not a P-256 public key.");
   if (authSecret.length !== 16) throw new Error("The push auth secret must be 16 bytes.");
   const keys =
-    localKeys || (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]));
-  const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", keys.publicKey));
+    localKeys ||
+    /** @type {CryptoKeyPair} an ECDH key is a pair */ (
+      await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])
+    );
+  const asPublic = new Uint8Array(
+    /** @type {ArrayBuffer} raw export */ (await crypto.subtle.exportKey("raw", keys.publicKey))
+  );
   const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
   const ecdhSecret = new Uint8Array(
-    await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, keys.privateKey, 256)
+    await crypto.subtle.deriveBits(
+      /** @type {SubtleCryptoDeriveKeyAlgorithm} workers-types spells the WebCrypto "public" member $public */ ({
+        name: "ECDH",
+        public: uaKey
+      }),
+      keys.privateKey,
+      256
+    )
   );
   const keyInfo = concat(encoder.encode("WebPush: info\0"), uaPublic, asPublic);
   const ikm = await hkdf(authSecret, ecdhSecret, keyInfo, 32);
@@ -130,6 +156,7 @@ export async function encryptPushPayload({ payload, p256dh, auth, salt, localKey
   return concat(header, asPublic, ciphertext);
 }
 
+/** @param {Env} env */
 async function vapidSigningKey(env) {
   const publicKey = b64urlDecode(env.VAPID_PUBLIC_KEY);
   return crypto.subtle.importKey(
@@ -148,6 +175,7 @@ async function vapidSigningKey(env) {
   );
 }
 
+/** @param {Env} env @param {string} endpoint @param {number} [now] */
 export async function vapidAuthorization(env, endpoint, now = Date.now()) {
   const audience = new URL(endpoint).origin;
   const subject = String(env.VAPID_SUBJECT || "mailto:support@seofixkit.com");
@@ -166,6 +194,7 @@ export async function vapidAuthorization(env, endpoint, now = Date.now()) {
 
 const PUSH_TIMEOUT_MS = 8000;
 
+/** @param {Env} env @param {PushSubscriptionKeys} subscription @param {PushMessage} message @param {PushOptions} [options] */
 export async function sendPush(
   env,
   subscription,
@@ -200,6 +229,7 @@ export async function sendPush(
   return { ok: response.ok, gone: response.status === 404 || response.status === 410, status: response.status };
 }
 
+/** @param {unknown} value */
 function safeHost(value) {
   try {
     return new URL(String(value)).hostname.replace(/^www\./, "");
@@ -208,6 +238,7 @@ function safeHost(value) {
   }
 }
 
+/** @param {unknown} value */
 const stripMarkup = (value) =>
   String(value || "")
     .replace(/<([^|>]+)\|([^>]+)>/g, "$2")
@@ -216,6 +247,7 @@ const stripMarkup = (value) =>
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 
+/** @param {string} eventType @param {PushEventData} [data] @param {string} [origin] @returns {PushMessage} */
 export function pushMessage(eventType, data = {}, origin = "https://seofixkit.com") {
   if (eventType === "issue.assigned" || eventType === "comment.mentioned") {
     return {
@@ -257,8 +289,10 @@ export function pushMessage(eventType, data = {}, origin = "https://seofixkit.co
   };
 }
 
+/** @param {Env} env @param {string[]} emails */
 async function subscriptionsFor(env, emails) {
   if (!emails.length) return [];
+  /** @type {D1Result<PushSubscriptionRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM push_subscriptions WHERE user_email IN (${emails.map(() => "?").join(", ")}) LIMIT 50`
   )
@@ -267,6 +301,7 @@ async function subscriptionsFor(env, emails) {
   return rows.results || [];
 }
 
+/** @param {PushEventData} [data] */
 export function alertHost(data = {}) {
   const candidates = [
     data.host,
@@ -289,6 +324,7 @@ export function alertHost(data = {}) {
   return "";
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 async function workspaceEmails(env, ownerEmail, host) {
   const [rows, hosts, seats] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -307,6 +343,7 @@ async function workspaceEmails(env, ownerEmail, host) {
   return [ownerEmail, ...members];
 }
 
+/** @param {Env} env @param {PushSubscriptionRow[]} rows @param {string} eventType @param {PushMessage} message @param {PushOptions} options */
 async function deliverToSubscriptions(env, rows, eventType, message, options) {
   let sent = 0;
   for (const row of rows) {
@@ -327,12 +364,13 @@ async function deliverToSubscriptions(env, rows, eventType, message, options) {
           .run();
       }
     } catch (error) {
-      console.error("Push delivery failed", error?.message || error);
+      console.error("Push delivery failed", /** @type {Error | undefined} */ (error)?.message || error);
     }
   }
   return sent;
 }
 
+/** @param {Env} env @param {unknown} ownerEmail @param {string} eventType @param {PushEventData} [data] @param {PushOptions} [options] */
 export async function deliverPushAlerts(env, ownerEmail, eventType, data = {}, options = {}) {
   if (!pushConfigured(env) || !ownerEmail || !Object.hasOwn(PUSH_KINDS, eventType) || PERSONAL_KINDS.has(eventType))
     return 0;
@@ -344,11 +382,12 @@ export async function deliverPushAlerts(env, ownerEmail, eventType, data = {}, o
     );
     return await deliverToSubscriptions(env, rows, eventType, pushMessage(eventType, data, origin), options);
   } catch (error) {
-    console.error("Push alerts skipped", error?.message || error);
+    console.error("Push alerts skipped", /** @type {Error | undefined} */ (error)?.message || error);
     return 0;
   }
 }
 
+/** @param {Env} env @param {unknown} userEmail @param {string} eventType @param {PushEventData} [data] @param {PushOptions} [options] */
 export async function deliverPushToUser(env, userEmail, eventType, data = {}, options = {}) {
   if (!pushConfigured(env) || !userEmail || !Object.hasOwn(PUSH_KINDS, eventType)) return 0;
   try {
@@ -356,7 +395,7 @@ export async function deliverPushToUser(env, userEmail, eventType, data = {}, op
     const rows = await subscriptionsFor(env, [String(userEmail).toLowerCase()]);
     return await deliverToSubscriptions(env, rows, eventType, pushMessage(eventType, data, origin), options);
   } catch (error) {
-    console.error("Push alert skipped", error?.message || error);
+    console.error("Push alert skipped", /** @type {Error | undefined} */ (error)?.message || error);
     return 0;
   }
 }

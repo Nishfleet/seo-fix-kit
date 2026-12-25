@@ -24,6 +24,10 @@ import { BRIEF_OVERRIDE_FIELDS, pickOverrides } from "../../shared/brief-overrid
 import { clientText } from "../../shared/client-locale.js";
 import { reportClientLocale } from "../lib/workspace-settings.js";
 
+/** @typedef {{ ownerEmail: string, host: string, reportId: string, briefId: string, origin: string, response?: undefined }} LoadedReport */
+/** @typedef {import("../lib/content-briefs.js").BriefDraft} BriefDraft */
+
+/** @param {string} key @param {number} status @param {string} [language] */
 const shareClosed = (key, status, language = "") =>
   jsonNoStore(
     {
@@ -34,6 +38,7 @@ const shareClosed = (key, status, language = "") =>
     status
   );
 
+/** @param {Request} request */
 const pathParts = (request) => {
   const match = new URL(request.url).pathname.match(
     /^\/api\/reports\/([^/]+)\/content-briefs(?:\/([^/]+))?(?:\/(draft|drafts|share))?$/
@@ -41,12 +46,13 @@ const pathParts = (request) => {
   return match ? { reportId: decodeURIComponent(match[1]), briefId: match[2] || "", tail: match[3] || "" } : null;
 };
 
+/** @param {Request} request @param {Env} env @returns {Promise<LoadedReport | { response: Response }>} */
 async function load(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const parts = pathParts(request);
   const row = parts ? await ownerReportRow(env, parts.reportId, access) : null;
-  if (!row?.target_host) return { response: json({ error: "Report not found." }, 404) };
+  if (!parts || !row?.target_host) return { response: json({ error: "Report not found." }, 404) };
   const briefId = parts.briefId ? cleanBriefId(parts.briefId) : "";
   if (parts.briefId && !briefId) return { response: jsonNoStore({ error: "Brief not found." }, 404) };
   return {
@@ -58,6 +64,7 @@ async function load(request, env) {
   };
 }
 
+/** @param {{ error: string, draft: BriefDraft }} result */
 const conflict = (result) =>
   jsonNoStore(
     {
@@ -73,6 +80,7 @@ const conflict = (result) =>
     409
   );
 
+/** @param {Request} request @param {Env} env @param {string} ownerEmail @param {string} id */
 async function draftHistory(request, env, ownerEmail, id) {
   const at = new URL(request.url).searchParams.get("at");
   if (at) {
@@ -104,8 +112,10 @@ async function draftHistory(request, env, ownerEmail, id) {
   });
 }
 
+/** @param {{ error: string, status?: number }} result */
 const failed = (result) => jsonNoStore({ error: result.error }, result.status || 400);
 
+/** @param {Request} request @param {Env} env */
 export async function listSiteBriefs(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -116,6 +126,7 @@ export async function listSiteBriefs(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function planSiteBrief(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -131,11 +142,13 @@ export async function planSiteBrief(request, env) {
   return jsonNoStore({ ok: true, existed: planned.existed, brief: appBriefEntry(planned.entry, loaded.origin) });
 }
 
+/** @param {Env} env @param {LoadedReport} loaded */
 async function ownedEntry(env, loaded) {
   const entry = await findBriefEntry(env, loaded.ownerEmail, loaded.briefId);
   return entry && entry.site === loaded.host ? entry : null;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getSiteBrief(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -148,6 +161,7 @@ export async function getSiteBrief(request, env) {
   return jsonNoStore({ ok: true, entry: appBriefEntry(entry, loaded.origin), brief, draft });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function saveSiteBriefDraft(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -163,6 +177,7 @@ export async function saveSiteBriefDraft(request, env) {
   return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score, status: saved.status });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getSiteBriefDrafts(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -170,6 +185,7 @@ export async function getSiteBriefDrafts(request, env) {
   return draftHistory(request, env, loaded.ownerEmail, loaded.briefId);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function updateSiteBrief(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -194,6 +210,7 @@ export async function updateSiteBrief(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function deleteSiteBrief(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -202,6 +219,7 @@ export async function deleteSiteBrief(request, env) {
   return removed.error ? failed(removed) : jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function shareSiteBrief(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
@@ -219,9 +237,11 @@ export async function shareSiteBrief(request, env) {
   return jsonNoStore({ ok: true, brief: appBriefEntry(entry, loaded.origin) });
 }
 
+/** @param {Request} request */
 const tokenFrom = (request) =>
   new URL(request.url).pathname.match(/^\/api\/brief-shares\/([a-f0-9]{40})(?:\/draft|\/drafts|\/score)?$/)?.[1] || "";
 
+/** @param {Request} request @param {Env} env */
 async function openShare(request, env) {
   const share = await resolveBriefShare(env, tokenFrom(request));
   if (!share) return { response: shareClosed("briefGone", 404) };
@@ -233,6 +253,7 @@ async function openShare(request, env) {
   return { share, brief };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getSharedBrief(request, env) {
   const opened = await openShare(request, env);
   if (opened.response) return opened.response;
@@ -257,6 +278,7 @@ export async function getSharedBrief(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function saveSharedBriefDraft(request, env) {
   const opened = await openShare(request, env);
   if (opened.response) return opened.response;
@@ -276,6 +298,7 @@ export async function saveSharedBriefDraft(request, env) {
   return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score, details: score });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getSharedBriefDrafts(request, env) {
   const opened = await openShare(request, env);
   if (opened.response) return opened.response;
@@ -283,6 +306,7 @@ export async function getSharedBriefDrafts(request, env) {
   return draftHistory(request, env, opened.share.ownerEmail, opened.share.id);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function scoreSharedBrief(request, env) {
   const opened = await openShare(request, env);
   if (opened.response) return opened.response;

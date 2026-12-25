@@ -1,4 +1,3 @@
-TS2322: Type '{ gained: never[]; entered: never[]; left: never[]; pageChanged: never[]; }' is not assignable to type 'null | undefined'.
 TS2339: Property 'code' does not exist on type 'never'.
 TS2339: Property 'code' does not exist on type 'never'.
 TS7005: Variable 'inserts' implicitly has an 'any[]' type.
