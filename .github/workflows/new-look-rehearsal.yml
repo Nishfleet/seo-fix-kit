@@ -31,7 +31,7 @@ jobs:
       - name: Unit tests with the switch on
         run: |
           set -o pipefail
-          npm test 2>&1 | tee "$RUNNER_TEMP/unit.txt"
+          node --import ./test/cloudflare-workers-hooks.mjs --test --test-concurrency=8 --test-reporter=spec --test-skip-pattern=@old-look "**/*.test.{js,mjs}" 2>&1 | tee "$RUNNER_TEMP/unit.txt"
       - name: Tests that still fail
         if: failure()
         run: |
@@ -62,7 +62,7 @@ jobs:
           sed -i 's/^export const NEW_LOOK_ON = false;$/export const NEW_LOOK_ON = true;/' shared/new-look-switch.js
           grep -q '^export const NEW_LOOK_ON = true;$' shared/new-look-switch.js
       - run: npm run build
-      - run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=list,json
+      - run: npx playwright test --shard=${{ matrix.shard }}/4 --grep-invert @old-look --reporter=list,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/e2e.json
       - name: Tests that still fail

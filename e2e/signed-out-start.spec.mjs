@@ -40,7 +40,7 @@ test("a signed-out visitor following a plan from pricing sees sign-in with no 40
   expect(seen.errors).toEqual([]);
 });
 
-test("a saved dashboard from an ended session is forgotten when the visitor comes back signed out", async ({
+test("a saved dashboard from an ended session is forgotten when the visitor comes back signed out @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -64,7 +64,7 @@ test("a saved dashboard from an ended session is forgotten when the visitor come
   expect(seen.errors).toEqual([]);
 });
 
-test("a signed-in start-up loads the account from the page itself, with one session check and no summary request", async ({
+test("a signed-in start-up loads the account from the page itself, with one session check and no summary request @old-look", async ({
   page,
   request
 }, testInfo) => {

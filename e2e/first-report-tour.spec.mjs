@@ -8,7 +8,10 @@ async function signInOwner(page, request, testInfo) {
   return email;
 }
 
-test("the first report shows a short tour once, and it can be skipped", async ({ page, request }, testInfo) => {
+test("the first report shows a short tour once, and it can be skipped @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = await signInOwner(page, request, testInfo);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(`/beta/reports/${id}`);

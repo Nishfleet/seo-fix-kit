@@ -155,5 +155,7 @@ export async function goToSection(page, name, isMobile) {
 /** Signs out from the sidebar, or from More on a phone. */
 export async function signOutOfApp(page, isMobile) {
   if (isMobile) await page.getByRole("navigation", { name: "App tabs" }).getByRole("button", { name: "More" }).click();
+  else if ((await page.locator("html").getAttribute("data-look")) === "new")
+    await page.locator(".app-sidebar .nl-account-button").click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
 }

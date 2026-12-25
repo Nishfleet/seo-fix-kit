@@ -267,8 +267,14 @@ export function pageResourceFindings({
       check.redirected &&
       !isSessionPath(check.url)
   );
+  const shownInBrowser = new Set(
+    (rendered.images || []).filter((image) => Number(image.naturalWidth) > 0).map((image) => image.src)
+  );
   const brokenImages = imageChecks.filter(
-    (check) => isBrokenResource(check) && !(refusedByBotWall(check) && sameOriginUrl(check.url, finalUrlObject.origin))
+    (check) =>
+      isBrokenResource(check) &&
+      !(refusedByBotWall(check) && sameOriginUrl(check.url, finalUrlObject.origin)) &&
+      !(!check.status && shownInBrowser.has(check.url))
   );
   const oversizedImages = imageChecks.filter(
     (check) => !isBrokenResource(check) && check.contentLength > RESOURCE_LIMITS.largeImageBytes

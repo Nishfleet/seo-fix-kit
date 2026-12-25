@@ -48,6 +48,7 @@ import {
 } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
+import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
@@ -636,7 +637,7 @@ function Questions({ summary, engines, onOpen }) {
       {current.rows.length > 0 && (
         <p aria-hidden="true" className="aiv-key">
           <span className="aiv-dot" data-state="named" /> Mentioned <span className="aiv-dot" data-state="missing" />{" "}
-          Not mentioned <span className="aiv-dot" data-state="error" /> No answer
+          Not mentioned <span className="aiv-dot" data-state="error" /> Not checked
         </p>
       )}
       {current.rows.length > ROWS_SHOWN && (
@@ -766,7 +767,7 @@ const STATUS_KEY = [
   ["named", "Named in every answer"],
   ["some", "In some"],
   ["missing", "In none"],
-  ["error", "No answer"]
+  ["error", "Not checked"]
 ];
 
 function NewQuestions({ summary, engines, onOpen, open }) {
@@ -866,7 +867,7 @@ function CountDot({ cell, engine }) {
     state === "none"
       ? "Not asked"
       : state === "error"
-        ? "No answer"
+        ? "Not checked"
         : counts && counts.answers > 1
           ? `Named in ${counts.named} of ${counts.answers} answers`
           : counts?.named
@@ -884,7 +885,7 @@ function Dot({ cell, engine }) {
   const state = !cell ? "none" : cell.error ? "error" : cell.mentioned ? "named" : "missing";
   const text = {
     none: "Not asked",
-    error: "No answer",
+    error: "Not checked",
     named: cell?.cited ? "Named and cited" : `Named #${cell?.position}`,
     missing: "Not named"
   }[state];
@@ -1207,7 +1208,7 @@ function QuestionDetail({ row, site }) {
             {PROVIDER_LABELS[answer.provider] || answer.provider}
             {answer.repeat > 0 && <> {`(ask ${answer.repeat + 1})`}</>}
           </strong>
-          <p>{answer.error ? <>{`No answer: ${answer.error}`}</> : answer.excerpt}</p>
+          <p>{answer.error ? <>{`Not checked: ${answer.error}`}</> : answer.excerpt}</p>
         </div>
       ))}
     </>
@@ -1474,7 +1475,7 @@ function Cell({ cell, plain = false }) {
   if (cell.error)
     return (
       <Wrap>
-        <Badge tone="neutral">No answer</Badge>
+        <Badge tone="neutral">Not checked</Badge>
       </Wrap>
     );
   return (
@@ -1517,13 +1518,19 @@ function SiteDetail({ id }) {
             ...engines.map((key) => {
               const cell = row.providers[key];
               if (!cell) return "";
-              if (cell.error) return "No answer";
+              if (cell.error) return "Not checked";
               return cell.mentioned ? (cell.cited ? "Named and cited" : `Named #${cell.position}`) : "Not named";
             }),
             ...engines.map((key) => (row.providers[key]?.competitors || []).join("; "))
           ])
         ]}
       />
+      <p className="quiet-note">
+        <a className="action-link" download href={`/api/ai-visibility/sites/${encodeURIComponent(id)}/answers.csv`}>
+          Download every answer from the last 90 days (CSV)
+        </a>{" "}
+        One dated row per answer: engine, question, named or not, your position, rivals named and the links cited.
+      </p>
       <ul className="aiv-tag-list">
         {summary.prompts.map((row) => (
           <li key={row.prompt}>
@@ -1544,7 +1551,7 @@ function SiteDetail({ id }) {
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p>{answer.error ? <>{`No answer: ${answer.error}`}</> : answer.excerpt}</p>
+          <p>{answer.error ? <>{`Not checked: ${answer.error}`}</> : answer.excerpt}</p>
         </details>
       ))}
     </div>
@@ -1685,7 +1692,17 @@ function EditForm({
         rows={10}
         value={prompts}
       />
+      <QuestionMix
+        brand={{ name: brand, aliases: lines(aliases.replaceAll(",", "\n")), host: site.host }}
+        rivals={lines(competitors).map((value) => value.replace(/^(https?:\/\/)?(www\.)?/i, "").split(/[./]/)[0])}
+        texts={[...new Map(lines(prompts).map((text) => [text.toLowerCase(), text])).values()].slice(0, 25)}
+      />
       <PromptIdeas
+        chosen={chosen}
+        id={site.id}
+        onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
+      />
+      <NotesToQuestions
         chosen={chosen}
         id={site.id}
         onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}

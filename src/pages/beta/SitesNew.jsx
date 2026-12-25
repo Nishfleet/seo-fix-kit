@@ -12,7 +12,14 @@ import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
-import { fixNextRows, lastCheckChange, toFixOf, TREND_CHECKS, trendWait } from "../../lib/home-summary.js";
+import {
+  fixNextRows,
+  lastCheckChange,
+  lastCheckFigure,
+  toFixOf,
+  TREND_CHECKS,
+  trendWait
+} from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
 import { PAGE_MAP_PER_SQUARE, pageMapHeight } from "../../lib/crawl-band.js";
@@ -244,7 +251,7 @@ export function SitesListNew({
             />
           ) : (
             <div className="nl-table-wrap">
-              <table className="nl-table nl-sites-table">
+              <table aria-label="Sites" className="nl-table nl-sites-table">
                 <colgroup>
                   <col />
                   <col className="nl-sites-col-num" />
@@ -409,7 +416,8 @@ function SitePageMap({ pages, previous, pagesNow, loading }) {
 }
 
 /** @param {{ progress: any, latestPath: string, report?: any, mapPages: any[], mapPrevious: any[] | null,
- *   loadingPages: boolean, notes: import("react").ReactNode, onRunAudit?: () => void }} props
+ *   loadingPages: boolean, notes: import("react").ReactNode, markers?: import("react").ReactNode,
+ *   onRunAudit?: () => void }} props
  * With a trend line the score card and Fix next sit side by side (flow columns, so the card fills beside a taller
  * Fix next). Before the third check the card is only figures and a line, so it and Fix next stack full width instead
  * of leaving a hole beside the short card. The page map always runs the full width under both.
@@ -422,6 +430,7 @@ export function SiteOverviewNew({
   mapPrevious,
   loadingPages,
   notes,
+  markers = null,
   onRunAudit
 }) {
   if (!progress) return <SiteNoAuditNew onRunAudit={onRunAudit} />;
@@ -446,16 +455,15 @@ export function SiteOverviewNew({
         <div className="nl-figures">
           <Figure
             bad={change != null && change < 0}
-            change={change == null ? "" : signed(change)}
             label="Score"
-            note={change == null ? "first check" : "since the last check"}
             value={progress.scoreNow}
+            {...lastCheckFigure(change, { first: "first check" })}
           />
           <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
           {pages > 0 && <Figure label="Pages" value={count(pages)} />}
         </div>
         {trend ? (
-          <ScoreChart height={180} label="Score at each check" points={points} scale />
+          <ScoreChart height={180} label="Score at each check" overlay={markers} points={points} scale />
         ) : (
           <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
         )}

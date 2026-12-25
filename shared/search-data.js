@@ -378,3 +378,39 @@ export function searchPerformanceBriefLines(performance) {
   lines.push("");
   return lines;
 }
+
+const BUYING_PATH =
+  /(^|[/_-])(pricing|plans?|prices?|checkout|cart|basket|buy|order|subscribe|sign-?up|register|trial|get-started|demo|book|booking|quote|contact|products?|shop)([/_.-]|$)/i;
+
+/** @description True when a repair touches a page where people decide to buy: pricing, checkout, sign-up, demo,
+ * contact or product pages. @param {any} item */
+export function touchesBuyingPage(item) {
+  const urls = [
+    item?.pageUrl,
+    ...(Array.isArray(item?.affectedPages) ? item.affectedPages : []).map((/** @type {any} */ page) =>
+      typeof page === "string" ? page : page?.url || page?.pageUrl
+    )
+  ].filter(Boolean);
+  return urls.some((url) => {
+    try {
+      return BUYING_PATH.test(new URL(url).pathname);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** @description Without Search Console data to rank by, keeps severity first and then puts fixes on the pages
+ * closest to a sale ahead of the rest, in their old order otherwise. With search data the plan is already ranked by
+ * the conversions and clicks behind each fix, so it is left alone.
+ * @param {any[]} plan @param {any} performance */
+export function rankRepairPlanByBuyingPages(plan = [], performance) {
+  if (!Array.isArray(plan) || performance?.status === "ready") return plan;
+  return plan
+    .map((item, position) => ({ item, position, buying: touchesBuyingPage(item) ? 0 : 1 }))
+    .sort(
+      (a, b) =>
+        severityRank(a.item.severity) - severityRank(b.item.severity) || a.buying - b.buying || a.position - b.position
+    )
+    .map(({ item }) => item);
+}

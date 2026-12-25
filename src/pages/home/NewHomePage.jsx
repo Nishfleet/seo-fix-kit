@@ -76,9 +76,17 @@ function planNote(plan) {
 const hashAnchor = () =>
   location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
 
+const clearOfHeader = (title) => {
+  const header = document.querySelector(".site-header")?.getBoundingClientRect();
+  const top = title?.getBoundingClientRect().top;
+  if (header && Number.isFinite(top) && top >= 0 && top < header.bottom) window.scrollBy(0, top - header.bottom - 16);
+};
+
 const landOn = (anchor, scroll = true) => {
   const form = anchor.id === "get-started";
-  if (scroll) (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView();
+  const title = form && document.getElementById("final-title");
+  if (scroll) (title || anchor).scrollIntoView();
+  else if (title) clearOfHeader(title);
   const field = form && document.getElementById("email");
   const box = field && field.getBoundingClientRect();
   if (box && box.bottom > 0 && box.top < window.innerHeight) field.focus({ preventScroll: true });
@@ -300,7 +308,9 @@ export function NewHomePage() {
           <div className="home-wrap reveal">
             <h2 id="final-title">Audit the whole site, free.</h2>
             <p className="home-copy">
-              Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score.
+              {plans.data?.teaser === false
+                ? "Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score."
+                : "Create a free account to audit up to 1,000 pages of a site you verify, see your score and how many problems we found, and track it. Unlock a report to see each fix."}
             </p>
             <AccessForm Sent={AccessSent} focusOnArrival={false} />
           </div>

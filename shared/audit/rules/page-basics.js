@@ -101,9 +101,9 @@ export function pageBasicsFindings({ add, finalUrl, headingContext, issue, label
   const hierarchyIssue = headingHierarchyIssue(rendered.headings || []);
   if (hierarchyIssue)
     issue(
-      "warning",
+      "notice",
       "Heading hierarchy needs cleanup",
-      "Headings skip levels or start below H1, so screen readers and search engines get a muddled outline of the page.",
+      "Headings skip levels or start below H1, so screen-reader users, who move through a page by its headings, get a muddled outline. Google has said heading order isn't a ranking factor, so this is about readers, not rankings.",
       hierarchyIssue,
       "Use one H1, then H2 for sections and H3 inside them. Don't skip a level.",
       { confidence: "needs-review" }

@@ -374,6 +374,7 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix 
           <li><strong>Structured data</strong> that is missing or broken.</li>
         </ul>
         <p>Finding them is the quick part. Writing each fix, putting it in place on every client site and showing the client it worked is what eats the retainer.</p>
+        <p class="agency-fit">Running a couple of dozen client sites with a team? Agency Workspace covers up to ${limits.clientSites} client sites and ${limits.teamSeats} team seats on one plan, with white-label client reports. <a href="${origin}/best-seo-tools-for-agencies">Compare it with other agency tools</a>.</p>
       </section>${agencyFixSteps(wordpressLive)}${newLook ? "" : freeFixSection(origin, price, freeFix)}${newLook ? `\n      ${CLIENT_REPORT}` : ""}
       <details class="fold"><summary>White-label reports, client sites, team seats and the audit widget</summary>
       <section class="grid three" aria-label="What you get">

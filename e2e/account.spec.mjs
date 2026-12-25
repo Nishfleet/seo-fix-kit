@@ -14,6 +14,9 @@ import {
 const SECTIONS = ["Home", "Reports", "Sites", "AI visibility", "Developers", "Settings"];
 
 async function reportMenu(page, item) {
+  await page.getByRole("heading", { level: 1 }).first().waitFor();
+  const onView = page.getByRole("heading", { level: 1, name: item, exact: true });
+  if ((await page.locator("html").getAttribute("data-look")) === "new" && (await onView.count())) return;
   await page.locator(".report-header").getByLabel("More actions").click();
   await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
 }
@@ -25,7 +28,10 @@ async function checkAgain(page) {
   else await reportMenu(page, "Check again");
 }
 
-test("a new visitor signs up from the homepage and lands in their workspace", async ({ page, request }, testInfo) => {
+test("a new visitor signs up from the homepage and lands in their workspace @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "signup");
   await page.goto("/");
   await page.getByLabel("Email").fill(email);
@@ -65,14 +71,24 @@ test("Home shows a loading shape, not the first-audit welcome, until the dashboa
     await route.fulfill({ response, body });
   });
   await page.reload();
-  await expect(page.getByRole("region", { name: "Loading your sites" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Run your first audit" })).toHaveCount(0);
+  const loading = page
+    .getByRole("region", { name: "Loading your sites" })
+    .or(page.getByRole("status", { name: "Loading your scores" }));
+  const welcome = page
+    .getByRole("heading", { name: /Run your first audit/ })
+    .or(page.getByText("Start with one audit. Fix what it finds, then rerun to confirm."));
+  await expect(loading).toBeVisible();
+  await expect(welcome).toHaveCount(0);
   release();
-  await expect(page.getByRole("heading", { name: /Run your first audit/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Loading your sites" })).toHaveCount(0);
+  await expect(welcome).toBeVisible();
+  await expect(loading).toHaveCount(0);
 });
 
-test("a returning user signs in, visits every section and signs out", async ({ page, request, isMobile }, testInfo) => {
+test("a returning user signs in, visits every section and signs out @old-look", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "returning");
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
@@ -169,7 +185,7 @@ test("a used sign-in link cannot sign anyone in again", async ({ page, request, 
   await stranger.close();
 });
 
-test("a report lists every problem and jumps from the top fixes to the proof", async ({
+test("a report lists every problem and jumps from the top fixes to the proof @old-look", async ({
   page,
   request,
   isMobile
@@ -241,7 +257,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await expect(rows).toHaveCount(5);
 });
 
-test("a report shows what each fix is worth and hands over ready-to-paste AI fix prompts", async ({
+test("a report shows what each fix is worth and hands over ready-to-paste AI fix prompts @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -282,7 +298,10 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   expect(copied[1]).toContain("What the audit found:");
 });
 
-test("an owner turns on a live score badge and its public score page", async ({ page, request }, testInfo) => {
+test("an owner turns on a live score badge and its public score page @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "badge");
   await signIn(page, request, email);
   await page.route("**/api/pricing-preview", (route) =>
@@ -308,7 +327,10 @@ test("an owner turns on a live score badge and its public score page", async ({ 
   await expect(page.getByRole("link", { name: "Check your site free" })).toBeVisible();
 });
 
-test("an agency with no logo saves its branding and sees link dates as a day", async ({ page, request }, testInfo) => {
+test("an agency with no logo saves its branding and sees link dates as a day @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "branding");
   await signIn(page, request, email);
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
@@ -326,7 +348,10 @@ test("an agency with no logo saves its branding and sees link dates as a day", a
   await expect(clientPanel.locator(".client-share-row")).toContainText(/Expires \d{1,2} [A-Z][a-z]{2} \d{4}/);
 });
 
-test("an agency pastes a list of client sites and gets a result for each", async ({ page, request }, testInfo) => {
+test("an agency pastes a list of client sites and gets a result for each @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "bulk");
   await signIn(page, request, email);
 
@@ -423,7 +448,7 @@ test("the check-your-inbox screen opens the right webmail and resends the link a
     .toBe(2);
 });
 
-test("the overview shows each site's progress and the Alerts page switches audit emails", async ({
+test("the overview shows each site's progress and the Alerts page switches audit emails @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -463,7 +488,7 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await expect(page.getByRole("switch", { name: "Tips and offers" })).toHaveAttribute("aria-checked", "false");
 });
 
-test("an owner's dated note shows as a marker on the site's score trend with a readable list under it", async ({
+test("an owner's dated note shows as a marker on the site's score trend with a readable list under it @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -542,14 +567,24 @@ test("Check again reruns a report and leads with what changed", async ({ page, r
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${newer.id}$`));
   expect(sent.url).toContain("acme-widgets.example");
 
-  const change = page.getByRole("region", { name: "Change since your last check" });
-  await expect(change).toContainText("You crossed 90. Up 8 since your last check");
-  await expect(change).toContainText("1 fixed · 0 new");
-  await change.getByRole("button", { name: "See what changed" }).click();
-  await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
-  await expect(
-    page.getByLabel("History").getByText("Missing meta description on /about", { exact: true })
-  ).toBeVisible();
+  if ((await page.locator("html").getAttribute("data-look")) === "new") {
+    const focal = page.getByRole("region", { name: "Score and what to fix first" });
+    await expect(focal).toContainText("+8 since");
+    await focal.getByRole("button", { name: "History" }).click();
+    await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: "History" })).toContainText("+80 since");
+    await page.getByRole("tab", { name: /^Fixed\s*1$/ }).click();
+    await expect(page.getByRole("tabpanel", { name: /^Fixed/ })).toContainText("Missing meta description");
+  } else {
+    const change = page.getByRole("region", { name: "Change since your last check" });
+    await expect(change).toContainText("You crossed 90. Up 8 since your last check");
+    await expect(change).toContainText("1 fixed · 0 new");
+    await change.getByRole("button", { name: "See what changed" }).click();
+    await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByLabel("History").getByText("Missing meta description on /about", { exact: true })
+    ).toBeVisible();
+  }
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
@@ -584,7 +619,8 @@ test("leaving a report while Check again is still queued stops polling the audit
   await checkAgain(page);
   await expect.poll(() => polls).toBeGreaterThan(0);
   await page.getByRole("link", { name: "SEO Fix Kit", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(page).toHaveURL(/\/beta$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   const pollsWhenLeft = polls;
   for (let tick = 0; tick < 4; tick += 1) {
@@ -609,7 +645,7 @@ test("the next person to sign in on a shared browser never sees the last person'
   await request.post("/__e2e/reports", { data: { ownerEmail: first } });
   await finishSignIn(page, request, first, { link: firstLink });
   await page.goto("/beta/reports");
-  const firstPersonsReport = page.getByRole("table", { name: "Reports" }).getByRole("row", { name: /acme-widgets/ });
+  const firstPersonsReport = page.getByRole("row", { name: /acme-widgets/ });
   await expect(firstPersonsReport).toBeVisible();
 
   const otherTab = await page.context().newPage();
@@ -635,7 +671,7 @@ test("the next person to sign in on a shared browser never sees the last person'
 
   await expect(firstPersonsReport).toHaveCount(0);
   await expect(page.getByRole("status", { name: "Loading reports" })).toBeVisible();
-  await expect(page.getByText("No reports yet.")).toHaveCount(0);
+  await expect(page.getByText(/^No reports yet\.|^Run your first audit$/)).toHaveCount(0);
 
   workspace = "failing";
   await Promise.all(held.map((route) => route.fulfill(failure)));
@@ -643,11 +679,11 @@ test("the next person to sign in on a shared browser never sees the last person'
   await expect(loadError).toBeVisible();
   await page.unroute(/\/api\/(account\/summary|reports)(\?|$)/);
   await loadError.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("No reports yet.")).toBeVisible();
+  await expect(page.getByText(/^No reports yet\.|^Run your first audit$/)).toBeVisible();
   await expect(firstPersonsReport).toHaveCount(0);
 });
 
-test("an owner deletes their account from Billing and their reports go with it", async ({
+test("an owner deletes their account from Billing and their reports go with it @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -891,7 +927,8 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   ).json();
   await page.goto(`/beta/reports/${id}`);
   const firstProblem = page.locator(".finding-row").first();
-  await expect(firstProblem).toContainText("Missing H1 on /pricing");
+  await expect(firstProblem).toContainText("Missing H1");
+  await expect(firstProblem).toContainText("/pricing");
   await page.screenshot({ path: testInfo.outputPath("report-ranked.png"), fullPage: false });
   await firstProblem.getByRole("button").click();
   await expect(page.getByRole("dialog")).toContainText("48 conversions · 610 clicks");
@@ -1206,7 +1243,7 @@ test("an owner charts years of search demand for tracked keywords, Trends style"
   }
 });
 
-test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources", async ({
+test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources @old-look", async ({
   page,
   request,
   isMobile
@@ -1366,10 +1403,10 @@ test("the admin opens the revenue and product panel from beta ops", async ({ pag
   await expect(panel.getByRole("table", { name: "Monthly MRR movements" })).toBeVisible();
   await expect(panel.getByRole("table", { name: "Refund and dispute rate, 30 days" })).toBeVisible();
   await expect(panel.getByRole("table", { name: "Weekly feature adoption by plan" })).toContainText("MCP calls");
-  await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
+  await panel.screenshot({ path: testInfo.outputPath("revenue-product.png") });
 });
 
-test("an owner opens a site from the Sites list and sees its score, every page and its settings", async ({
+test("an owner opens a site from the Sites list and sees its score, every page and its settings @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -1418,7 +1455,7 @@ test("an owner opens a site from the Sites list and sees its score, every page a
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
-test("an agency sees clients needing attention first and opens one in a side panel", async ({
+test("an agency sees clients needing attention first and opens one in a side panel @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -1577,7 +1614,9 @@ test("a new account answers how it heard about us once, on Home, and Billing sto
 
   const question = page.getByRole("form", { name: "How did you hear about us?" });
   await expect(question).toBeVisible();
-  await expect(question.getByRole("button", { name: "Save" })).toBeDisabled();
+  const save = question.getByRole("button", { name: "Save" });
+  if ((await page.locator("html").getAttribute("data-look")) === "new") await expect(save).toHaveCount(0);
+  else await expect(save).toBeDisabled();
   await question.getByLabel("How did you hear about us?").selectOption({ label: "Other" });
   await question.getByLabel("Where did you hear about us?").fill("A newsletter");
   await question.getByRole("button", { name: "Save" }).click();

@@ -10,6 +10,10 @@ test("the page starts the account summary itself, before the app code asks for i
   expect(head).toMatch(/"\/assets\/BetaApp-[\w-]+\.js"/);
 });
 
+function homeSites(page) {
+  return page.getByRole("region", { name: "Your sites" }).or(page.locator("html[data-look='new'] main"));
+}
+
 test("Home shows the last visit's data at once, refreshes it, and forgets it on sign-out", async ({
   page,
   request,
@@ -19,7 +23,7 @@ test("Home shows the last visit's data at once, refreshes it, and forgets it on 
   await signIn(page, request, email);
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
   await page.reload();
-  const sites = page.getByRole("region", { name: "Your sites" });
+  const sites = homeSites(page);
   await expect(sites).toContainText("acme-widgets.example");
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key)?.includes("acme-widgets"), CACHE_KEY))
@@ -65,8 +69,19 @@ test("Home counts a site's problems the way the report's To fix list does", asyn
   await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } })).json();
   await page.reload();
-  const row = page.getByRole("region", { name: "Your sites" }).getByText(/problems? to fix/);
-  const homeCount = Number((await row.first().innerText()).match(/([\d,]+) problems? to fix/)[1].replace(/,/g, ""));
+  const newLook = (await page.locator("html").getAttribute("data-look")) === "new";
+  await expect(homeSites(page)).toContainText("acme-widgets.example");
+  const summary = newLook
+    ? await page
+        .getByRole("main")
+        .getByRole("link", { name: /problems? to fix/ })
+        .first()
+        .getAttribute("aria-label")
+    : await homeSites(page)
+        .getByText(/problems? to fix/)
+        .first()
+        .innerText();
+  const homeCount = Number(summary.match(/([\d,]+) problems? to fix/)[1].replace(/,/g, ""));
   await page.goto(`/beta/reports/${id}`);
   const tab = page.getByRole("tab", { name: /To fix/ });
   await expect(tab).toBeVisible();
@@ -88,7 +103,7 @@ test("a signed-in page carries the account summary itself, so Home needs no seco
     if (new URL(sent.url()).pathname === "/api/account/summary") asked.push(sent.url());
   });
   await page.reload();
-  await expect(page.getByRole("region", { name: "Your sites" })).toContainText("acme-widgets.example");
+  await expect(homeSites(page)).toContainText("acme-widgets.example");
   expect(asked).toEqual([]);
 });
 
@@ -98,7 +113,7 @@ test("a slow account summary doesn't hold back the saved copy of Home", async ({
   await signIn(page, request, email);
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
   await page.reload();
-  const sites = page.getByRole("region", { name: "Your sites" });
+  const sites = homeSites(page);
   await expect(sites).toContainText("acme-widgets.example");
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key)?.includes("acme-widgets"), CACHE_KEY))

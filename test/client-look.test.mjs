@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { portalLoginHtml, proposalHtml } from "../shared/agency-kit.js";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
 import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "../shared/client-look.js";
 import { clientText, clientTranslator } from "../shared/client-locale.js";
 
 const branding = { agencyName: "Northlight Digital", brandColor: "#5b3cc4", accentColor: "#d9488f" };
 
-test("client pages carry the new look only behind the browser's own preview, never a link", () => {
+test("client pages carry the new look behind the browser's own preview, or for everyone once switched on, never from a link", () => {
   assert.match(CLIENT_LOOK_SCRIPT, /localStorage\.getItem\("seofixkit-look"\)==="new"/);
   assert.doesNotMatch(CLIENT_LOOK_SCRIPT, /location|search|URLSearchParams/);
   assert.match(CLIENT_LOOK_SCRIPT, /nonce="__SFK_NONCE__"/);
@@ -21,7 +22,7 @@ test("client pages carry the new look only behind the browser's own preview, nev
     assert.ok(html.includes(CLIENT_LOOK_SCRIPT));
     assert.ok(html.includes("--brand: #5b3cc4"));
     assert.ok(html.indexOf(CLIENT_LOOK_SCRIPT) < html.indexOf("</head>"));
-    assert.doesNotMatch(html, /<html[^>]*data-look/);
+    assert.equal(/<html[^>]*data-look="new"/.test(html), NEW_LOOK_ON);
   }
 });
 
@@ -530,10 +531,10 @@ test("new-look report: home page label, PDF in the cover beside the summary, no 
     /<section class="section cl-lead cl-pdf-moved">/,
     "the lead with the summary sentence is hidden in the new look"
   );
-  assert.match(html, /<p class="cl-old">The audit reviewed/, "the summary sentence stays in the old look");
+  assert.match(html, /<p class="cl-old" data-speak>The audit reviewed/, "the summary sentence stays in the old look");
   assert.match(
     html,
-    /<section class="cover">\s*<div>[\s\S]*?<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><\/p>\s*<\/div>\s*<aside class="score-card">/,
+    /<section class="cover">\s*<div>[\s\S]*?<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><button type="button" data-listen data-stop-label="Stop" aria-pressed="false" hidden>Listen to the summary<\/button><\/p>\s*<\/div>\s*<aside class="score-card">/,
     "the PDF button sits in the cover, not mid-page above the findings"
   );
   assert.equal(html.match(/class="cl-head-actions/g).length, 1);
@@ -849,13 +850,16 @@ test("a portal report without a share link prints from the cover, not from a lon
   const portal = buildWhiteLabelReportHtml({ report, branding });
   assert.match(
     portal,
-    /<p class="cl-head-actions nl-only print-hidden"><button type="button" data-print>Print or save PDF<\/button><\/p>/
+    /<p class="cl-head-actions nl-only print-hidden"><button type="button" data-print>Print or save PDF<\/button><button type="button" data-listen data-stop-label="Stop" aria-pressed="false" hidden>Listen to the summary<\/button><\/p>/
   );
   assert.match(portal, /<section class="section cl-lead cl-pdf-moved">/);
   assert.match(portal, /querySelectorAll\("\[data-print\]"\)\.forEach/, "both print buttons work");
   assert.match(CLIENT_LOOK_CSS, /\.cl-head-actions :is\(a, button\) \{/);
   const shared = buildWhiteLabelReportHtml({ report, branding, share: { id: "s1" } });
-  assert.match(shared, /<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><\/p>/);
+  assert.match(
+    shared,
+    /<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><button type="button" data-listen data-stop-label="Stop" aria-pressed="false" hidden>Listen to the summary<\/button><\/p>/
+  );
 });
 
 test("German score counts and the section legend keep each count and each colour key on one line", async () => {
@@ -925,5 +929,27 @@ test("the pages table names the home page the way the findings do", () => {
     assert.ok(html.includes(`<span class="nl-only">${t("homePage")}</span>`), language);
     assert.ok(!html.includes('<span class="nl-only">/</span>'), language);
     assert.ok(html.includes('<span class="nl-only">/about</span>'), language);
+  }
+});
+
+test("the client report offers a spoken summary only where the browser can speak, in the report's language", () => {
+  const report = {
+    url: "https://acme.example/",
+    score: 70,
+    summary: { critical: 1, pagesScanned: 3 },
+    findings: [{ title: "Broken links", severity: "critical", fix: "Fix them.", pageUrl: "https://acme.example/" }]
+  };
+  const html = buildWhiteLabelReportHtml({ report, branding: { agencyName: "Northlight" }, share: { id: "s1" } });
+  assert.match(html, /data-listen data-stop-label="Stop" aria-pressed="false" hidden>Listen to the summary</);
+  assert.match(html, /\[data-listen\]\[hidden\] \{ display: none !important; \}/, "hidden until the script shows it");
+  assert.match(
+    html,
+    /if \(!buttons\.length \|\| !voice \|\| typeof SpeechSynthesisUtterance === "undefined"\) return;/
+  );
+  assert.match(html, /line\.lang = document\.documentElement\.lang/);
+  assert.match(html, /replace\(\/\\s\+\/g, " "\)/, "the whitespace pattern survives the template");
+  assert.match(html, /<h2 data-speak>/);
+  for (const language of ["de", "ja", "ar"]) {
+    assert.notEqual(clientText(language, "listenSummary"), clientText("en", "listenSummary"), language);
   }
 });

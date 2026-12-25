@@ -290,7 +290,7 @@ test("saved history: the error page is marked, never a baseline, and never the s
   assert.doesNotMatch(badge, /score: 0\//);
 });
 
-test("the web report leads with the error page and shows Not scored instead of a 0/100 dial", async () => {
+test("the web report leads with the error page and shows Not scored instead of a 0/100 dial @old-look", async () => {
   const vite = await createServer({
     root: process.cwd(),
     configFile: false,

@@ -17,7 +17,7 @@ test("a locked report's header button says Get the fix files, not Download, unti
   await expect(page.getByRole("button", { name: "Download fix files" })).toHaveCount(0);
 });
 
-test("without Agency Workspace the Share tab says branding and proposals come with it, with no proposal form", async ({
+test("without Agency Workspace the Share tab says branding and proposals come with it, with no proposal form @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -43,7 +43,7 @@ test("without Agency Workspace the Share tab says branding and proposals come wi
   await expect(proposal.getByRole("button", { name: "Create proposal" })).toHaveCount(0);
 });
 
-test("with Agency Workspace the Share tab offers the proposal form and drops the branding pitch", async ({
+test("with Agency Workspace the Share tab offers the proposal form and drops the branding pitch @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -58,7 +58,7 @@ test("with Agency Workspace the Share tab offers the proposal form and drops the
   await expect(page.locator(".client-report-locked")).toHaveCount(0);
 });
 
-test("Share this win lands on the client report's Create link, with the score badge below the client section", async ({
+test("Share this win lands on the client report's Create link, with the score badge below the client section @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -132,4 +132,43 @@ test("the new-look score card names the fixes that move the score even when the 
   await expect(
     page.getByRole("region", { name: "Score and what to fix first" }).getByRole("button", { name: "Share this win" })
   ).toHaveCount(0);
+});
+
+test("in the new look, without Agency Workspace, Share lists proposals and branding as coming with it", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "share-locked-new");
+  await signIn(page, request, email, { look: "new" });
+  const id = await seedReport(request, { ownerEmail: email, score: 48 });
+  await page.goto(`/beta/reports/${id}#share`);
+  const more = page.getByRole("region", { name: "More ways to share" });
+  await expect(more.getByRole("button", { name: /^Proposal/ })).toContainText("Comes with Agency Workspace");
+  await expect(more.getByRole("button", { name: /^Branding/ })).toContainText("Comes with Agency Workspace");
+  await more.getByRole("button", { name: /^Proposal/ }).click();
+  const proposal = page.getByRole("dialog", { name: "Proposal" }).getByRole("region", { name: "Make a proposal" });
+  await expect(proposal).toContainText("Comes with Agency Workspace.");
+  await expect(proposal.getByRole("link", { name: "Choose it under Billing" })).toHaveAttribute(
+    "href",
+    "/beta/billing"
+  );
+  await expect(proposal.getByLabel("Price")).toHaveCount(0);
+  await expect(proposal.getByRole("button", { name: "Create proposal" })).toHaveCount(0);
+});
+
+test("in the new look, with Agency Workspace, Share opens the proposal form and drops the branding pitch", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "share-agency-new");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const id = await seedReport(request, { ownerEmail: email, score: 48 });
+  await page.goto(`/beta/reports/${id}#share`);
+  const more = page.getByRole("region", { name: "More ways to share" });
+  await expect(more.getByRole("button", { name: /^Branding/ })).not.toContainText("Comes with Agency Workspace");
+  await more.getByRole("button", { name: /^Proposal/ }).click();
+  const proposal = page.getByRole("dialog", { name: "Proposal" }).getByRole("region", { name: "Make a proposal" });
+  await expect(proposal.getByRole("button", { name: "Create proposal" })).toBeVisible();
+  await expect(proposal).not.toContainText("Comes with Agency Workspace");
 });

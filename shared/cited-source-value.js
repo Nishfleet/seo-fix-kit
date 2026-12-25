@@ -109,6 +109,9 @@ export function salePagePrice(text) {
   return best;
 }
 
+export const PAID_SPOT_NOTE =
+  "A post labelled as sponsored may carry less weight than an editorial mention, so ask the same site about an editorial mention first";
+
 /** @param {any} row a cited domain, after any page check
  * @returns {{ tier: string, label: string, costUsd: number, costSource: string, basis: string }} */
 export function placementCost(row) {
@@ -119,9 +122,11 @@ export function placementCost(row) {
       label: COST_TIERS.paid.label,
       costUsd: priced ? Number(row.price) : PAID_POST_ESTIMATE_USD,
       costSource: priced ? "their page" : "estimate",
-      basis: priced
-        ? `${row.sellsPosts.join(", ")}; price stated on ${row.pricePage || "their page"}`
-        : `${row.sellsPosts.join(", ")}; no price on their page, so a typical $${PAID_POST_ESTIMATE_USD} sponsored post is assumed`
+      basis: `${
+        priced
+          ? `${row.sellsPosts.join(", ")}; price stated on ${row.pricePage || "their page"}`
+          : `${row.sellsPosts.join(", ")}; no price on their page, so a typical $${PAID_POST_ESTIMATE_USD} sponsored post is assumed`
+      }. ${PAID_SPOT_NOTE}`
     };
   }
   const tier = COMMUNITY.has(row.platform)

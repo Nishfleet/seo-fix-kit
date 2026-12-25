@@ -26,7 +26,7 @@ const UNPAID_STATUS_SQL = UNPAID_STATUSES.map((status) => `'${status}'`).join(",
 
 const CheckPaymentBody = body({ reportId: text(140) });
 
-const loadBilling = () => import("../routes/billing.js");
+const loadDodoWebhooks = () => import("../routes/billing/dodo-webhooks.js");
 
 /** @typedef {"unpaid" | "unlocked" | "applied" | "already_paid" | "refused" | "failed"} ReconcileOutcome
  */
@@ -185,7 +185,7 @@ export async function reconcileOrder(env, ctx, row, now = Date.now()) {
   const payloadHash = await sha256Hex(
     JSON.stringify([RECONCILE_EVENT, payment.paymentId, payment.checkoutSessionId, payment.amount, payment.currency])
   );
-  const { applyDodoEvent } = await loadBilling();
+  const { applyDodoEvent } = await loadDodoWebhooks();
   const applied = await applyDodoEvent(env, ctx, {
     webhookId,
     eventType: RECONCILE_EVENT,

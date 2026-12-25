@@ -88,6 +88,7 @@ ${HELP_ARTICLES.map((article) => `- [${origin}/docs/${article.slug}](https://seo
 
 ## Comparisons
 ${COMPARISONS.map((item) => `- [${origin}/vs/${item.slug}](https://seofixkit.com/vs/${item.slug}): SEO Fix Kit vs ${item.rival}.`).join("\n")}
+- [${origin}/best-seo-tools-for-agencies](https://seofixkit.com/best-seo-tools-for-agencies): The best SEO tools for agencies, with who each suits, its starting price and where it beats SEO Fix Kit.
 
 ## Blog
 ${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.com/blog/${post.slug}): ${post.description}`).join("\n")}
@@ -2224,11 +2225,11 @@ const SUPPORT_LINKS = [
   ["Delete my account", "And download your data first", "/docs/delete-account"]
 ];
 
-const SUPPORT_TOP = `<section class="support-top" aria-label="Contact and common questions"><div class="support-contact"><p class="check-example-label">Contact us</p><a class="support-mail" href="mailto:support@seofixkit.com">support@seofixkit.com</a><p class="support-intro">A person replies within one business day, and the same business day on paid plans. You can also reply to any SEO Fix Kit email.</p><a class="btn btn-secondary support-chat" href="mailto:support@seofixkit.com" data-chat-open>Chat with us</a></div><ul class="support-links">${SUPPORT_LINKS.map(
+const SUPPORT_TOP = `<section class="support-top" aria-label="Contact and common questions"><div class="support-contact"><p class="check-example-label">Contact us</p><a class="support-mail" href="mailto:support@seofixkit.com">support@seofixkit.com</a><p class="support-intro">${SUPPORT_REPLY_PROMISE.general} You can also reply to any SEO Fix Kit email.</p><a class="btn btn-secondary support-chat" href="mailto:support@seofixkit.com" data-chat-open>Chat with us</a></div><ul class="support-links">${SUPPORT_LINKS.map(
   ([name, line, href]) => `<li><a href="${href}"><strong>${name}</strong><span>${line}</span></a></li>`
 ).join("")}</ul></section>`;
 
-const SUPPORT_CLOSER = `<section class="site-cta support-closer" data-theme="dark" aria-labelledby="support-closer-title"><h2 id="support-closer-title">Still need a hand?</h2><p>A person replies within one business day, and the same business day on paid plans.</p><div class="site-cta-actions"><a class="btn btn-primary btn-lg" href="mailto:support@seofixkit.com">Email support</a><a class="btn btn-secondary btn-lg" href="/docs">Browse help articles</a></div></section>`;
+const SUPPORT_CLOSER = `<section class="site-cta support-closer" data-theme="dark" aria-labelledby="support-closer-title"><h2 id="support-closer-title">Still need a hand?</h2><p>${SUPPORT_REPLY_PROMISE.general}</p><div class="site-cta-actions"><a class="btn btn-primary btn-lg" href="mailto:support@seofixkit.com">Email support</a><a class="btn btn-secondary btn-lg" href="/docs">Browse help articles</a></div></section>`;
 
 const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
   policyPageHtml({

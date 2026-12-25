@@ -328,7 +328,11 @@ export function WaitlistPage() {
           <h2 className="ink-gradient" id="final-title">
             Audit the whole site, free.
           </h2>
-          <p>Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score.</p>
+          <p>
+            {plans.data?.teaser === false
+              ? "Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score."
+              : "Create a free account to audit up to 1,000 pages of a site you verify, see your score and how many problems we found, and track it. Unlock a report to see each fix."}
+          </p>
           <div className="landing-final-form">
             <AccessForm />
           </div>
@@ -526,7 +530,10 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
         formStartedAt,
         funnelKey
       });
-      const sent = payload.message || "Check your inbox for a sign-in link.";
+      const sent =
+        payload.status === "sent"
+          ? `Check your inbox. We sent a sign-in link and a code to ${address.trim()}. The link expires in 15 minutes.`
+          : payload.message || "Check your inbox for a sign-in link.";
       setStatus("success");
       setMessage(sent);
       setCodeEmail(address.trim());

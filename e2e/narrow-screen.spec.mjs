@@ -112,7 +112,7 @@ test("in the new look a report's filter menus stay on a 320px screen, closed and
   }
 });
 
-test("on a phone the Chat pill stays off the page and opens from the More menu", async ({
+test("on a phone the Chat pill stays off the page and opens from the More menu @old-look", async ({
   page,
   request
 }, testInfo) => {

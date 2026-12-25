@@ -151,7 +151,7 @@ Note that `plugins/seofixkit/` is the Claude Code plugin, not the WordPress plug
 
 ## 3. Chrome Web Store
 
-Extension source: `extension/` (manifest version 3, version `1.1.0`).
+Extension source: `extension/` (manifest version 3, version `1.2.0`).
 
 ### Before you submit
 
@@ -198,8 +198,9 @@ Extension source: `extension/` (manifest version 3, version `1.1.0`).
   - `scripting`: run the page check in the open tab when you click the button.
   - `identity`: open the SEO Fix Kit sign-in window when you press Connect account (`chrome.identity.launchWebAuthFlow`).
   - `storage`: keep the SEO Fix Kit key in `chrome.storage.local`.
+  - `sidePanel`: show the same page check in Chrome's side panel when you press Keep beside the page, so it stays open while you read the page.
   - Host permissions: none requested.
-- **Remote code**: No. The popup loads only `popup.js` from the package (`extension/popup.html`).
+- **Remote code**: No. The popup and the side panel load only `popup.js` from the package (`extension/popup.html`, `extension/sidepanel.html`).
 - **Data collected**: tick **Authentication information** (the SEO Fix Kit key, when connected). The extension also sends the URL of the page in the tab to `seofixkit.com` when connected (`extension/popup.js`, `/api/extension/page?url=`). `docs/chrome-extension.md` treats this as part of the lookup; ticking **Web history** as well is the cautious answer. Decide this yourself.
 - **Network requests to the site you are viewing**: the check sends a `HEAD` request to the page and reads that site's `/robots.txt` from the page itself (`extension/collect.js`). Nothing goes to SEO Fix Kit unless you connect.
 - **Certifications**: data is not sold, not used or transferred for purposes unrelated to the single purpose, and not used for creditworthiness or lending. You tick these yourself.

@@ -655,7 +655,41 @@ function listSpots(html, brands) {
  * @param {{ name: string, host?: string }[]} [competitors] tracked rivals
  * @returns {{ includesYou: boolean, rivals: string[], yourSpot: number | null, spotsNumbered: boolean, rivalSpots: { name: string, spot: number }[] }}
  *   spotsNumbered is false when the page doesn't number its entries, so a spot is the order among the tracked brands */
-export function listPageMentions(html, brandNames, competitors = []) {
+const PRICE_AMOUNT = /(?:[$€£₹]\s?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?))(?!\d)/g;
+const BRAND_SECTION_CHARS = 500;
+
+/** @description The price amounts written in a text, like 49 and 1299 from "$49/mo" and "€1,299".
+ * @param {string} text @returns {number[]} */
+export function priceAmounts(text = "") {
+  const amounts = [];
+  for (const match of String(text).matchAll(PRICE_AMOUNT)) {
+    const value = Number(String(match[1]).replace(/,/g, ""));
+    if (value > 0 && !amounts.includes(value)) amounts.push(value);
+  }
+  return amounts;
+}
+
+/** @description A price a list states for the brand that none of the brand's own current prices match: the text
+ * from the brand's first mention up to the next rival or 500 characters is read for amounts, and an amount counts as
+ * old only when the brand's facts state prices and none of them is that amount.
+ * @param {string} text @param {RegExp | null} brand @param {Array<{ pattern: RegExp | null }>} rivals
+ * @param {number[]} current
+ * @returns {{ stated: number[], current: number[] } | null} */
+function stalePrice(text, brand, rivals, current) {
+  if (!brand || !current.length) return null;
+  const found = brand.exec(text);
+  if (!found) return null;
+  const after = text.slice(found.index + found[0].length, found.index + found[0].length + BRAND_SECTION_CHARS);
+  const nextRival = rivals
+    .map((entity) => (entity.pattern ? after.search(entity.pattern) : -1))
+    .filter((index) => index >= 0)
+    .sort((a, b) => a - b)[0];
+  const section = nextRival === undefined ? after : after.slice(0, nextRival);
+  const stated = priceAmounts(section).filter((amount) => !current.includes(amount));
+  return stated.length ? { stated, current } : null;
+}
+
+export function listPageMentions(html, brandNames, competitors = [], { currentPrices = [] } = {}) {
   const text = pageText(html);
   const brand = namePattern(brandNames);
   const rivals = competitors.map((entity) => ({
@@ -664,8 +698,10 @@ export function listPageMentions(html, brandNames, competitors = []) {
   }));
   const { spots, numbered } = listSpots(html, [{ key: "\u0000you", pattern: brand }, ...rivals]);
   const includesYou = Boolean(brand && brand.test(text));
+  const oldPrice = includesYou ? stalePrice(text, brand, rivals, currentPrices) : null;
   return {
     includesYou,
+    ...(oldPrice ? { oldPrice } : {}),
     rivals: rivals.filter((entity) => entity.pattern?.test(text)).map((entity) => entity.key),
     yourSpot: includesYou ? (spots.get("\u0000you") ?? null) : null,
     spotsNumbered: numbered,
@@ -1414,7 +1450,26 @@ export function withWinBacks(verdicts, lostCitations = []) {
   };
 }
 
-export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [], fanOut = [], peopleAlsoAsk = [] }) {
+/** @param {string} title a forum thread's page title @returns {string} the question in it, without the forum's
+ * own suffix ("… : r/smallbusiness", "… - Reddit", "… - Quora"), or "" when the title asks nothing */
+export function forumQuestion(title) {
+  const text = cleanText(title, 200)
+    .replace(/\s*(?:[:|–—-]\s*)?r\/\w+\s*$/i, "")
+    .replace(/\s*[|–—-]\s*(?:reddit|quora|stack exchange|stack overflow|hacker news)\b.*$/i, "")
+    .trim();
+  return /\?$/.test(text) || /^(?:who|what|which|where|when|why|how|is|are|can|should|do|does|any|anyone)\b/i.test(text)
+    ? text
+    : "";
+}
+
+export function promptIdeas({
+  tracked = [],
+  brandNames = [],
+  searchQueries = [],
+  fanOut = [],
+  peopleAlsoAsk = [],
+  forumThreads = []
+}) {
   const brand = namePattern(brandNames);
   const seen = new Set(tracked.map(ideaKey));
   const out = [];
@@ -1431,6 +1486,10 @@ export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [],
       add(row.query, "search", row.impressions ? `${row.impressions} impressions` : "");
   }
   for (const row of fanOut) add(row.query || row, "fan_out", row.seed || "");
+  for (const thread of forumThreads) {
+    const question = forumQuestion(thread.title || "");
+    if (question) add(question, "forum", `${thread.forum || "Forum"} thread AI answers cite`);
+  }
   return out.slice(0, DEPTH_LIMITS.ideas);
 }
 

@@ -1,3 +1,4 @@
+import { sellsGoods } from "./agent-readiness.js";
 const attr = (tag, name) =>
   tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "i"))?.[1] ??
   tag.match(new RegExp(`\\s${name}\\s*=\\s*'([^']*)'`, "i"))?.[1] ??
@@ -36,6 +37,14 @@ const fieldText = (form = "") =>
     .replace(/<option\b[^>]*>[\s\S]*?<\/option>/gi, "")
     .replace(/\svalue\s*=\s*(?:"[^"]*"|'[^']*')/gi, "");
 
+const tagsOnly = (markup = "") => String(markup).replace(/>[^<]*</g, "><");
+const submitText = (raw = "") =>
+  [
+    ...[...String(raw).matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)].map((match) => text(match[1])),
+    ...[...String(raw).matchAll(/<input\b[^>]*type=["']?submit[^>]*>/gi)].map((match) => attr(match[0], "value") || "")
+  ].join(" ");
+
+/** @description The job a form does for a visitor. A payment or checkout counts only from the form's own markup or its submit button, so a quote form that asks whether the new site should take payments stays a contact form. */
 export function formKind(raw = "") {
   const form = fieldText(raw);
   const open = form.match(/<form\b[^>]*>/i)?.[0] || "";
@@ -54,7 +63,8 @@ export function formKind(raw = "") {
     )
   )
     return "buy";
-  if (/checkout|card[-_ ]?number|cc-number|payment/i.test(`${action} ${form}`)) return "buy";
+  if (/checkout|card[-_ ]?number|cc-number|payment/i.test(`${action} ${tagsOnly(form)} ${submitText(raw)}`))
+    return "buy";
   if (/\bbook|reserv|appointment|schedule|party size|guests|check-?in/i.test(all)) return "book";
   if (/sign ?up|register|start (?:your )?(?:free )?trial|create (?:an? )?account/i.test(all)) return "signup";
   const fields = (form.match(/<(?:input|textarea|select)\b/gi) || []).length;
@@ -177,8 +187,6 @@ const schemaText = (page) => {
   if (raw?.length) return raw.join(" ");
   return (page.agentSchema?.signals || []).map((key) => SCHEMA_SIGNALS[key]?.[1] || "").join(" ");
 };
-const schemaTypes = (page) =>
-  (page.rendered?.schemaTypes || page.static?.schemaTypes || []).map((type) => String(type).toLowerCase());
 const links = (page) => [...(page.rendered?.links || []), ...(page.static?.links || [])];
 const bodyText = (page) => String(page.static?.bodyText || page.rendered?.bodyText || "");
 
@@ -187,7 +195,7 @@ function jobPages(pages, job) {
     const facts = page.static?.agent?.jobs;
     if (facts?.forms?.some((form) => form.kind === job)) return true;
     if (job !== "contact" && facts?.widgets?.some((widget) => widget.job === job)) return true;
-    if (job === "buy") return schemaTypes(page).some((type) => type === "product" || type === "productgroup");
+    if (job === "buy") return sellsGoods(page);
     return (
       JOB_LINK[job].test(pathLabel(pageUrl(page))) && !/\/(?:blog|news|articles?)\//i.test(pathLabel(pageUrl(page)))
     );
@@ -238,6 +246,19 @@ const FACTS = {
   signup: (page) => /"price"\s*:|"offers"\s*:/i.test(schemaText(page))
 };
 
+const CALL_BOOKING = /\b(?:call|demo|consult(?:ation)?|discovery|strategy (?:call|session)|meeting|chat|audit)\b/i;
+
+/** @description True when every booking link on the homepage (or, with none, every booking page) offers a sales call, demo or consultation, not a paid appointment. Such a booking has no cancellation terms or bookable-service markup to check. */
+function bookingIsACall(home, where) {
+  const bookingLinks = (home ? links(home) : []).filter(
+    (link) => JOB_LINK.book.test(link.text || "") || JOB_LINK.book.test(link.rawHref || link.href || "")
+  );
+  const linkLabels = bookingLinks.map((link) => `${link.text || ""} ${link.rawHref || link.href || ""}`);
+  const pageLabels = where.map((page) => `${pageUrl(page)} ${page.static?.title || page.rendered?.title || ""}`);
+  const labels = (linkLabels.length ? linkLabels : pageLabels).filter((label) => label.trim());
+  return labels.length > 0 && labels.every((label) => CALL_BOOKING.test(label));
+}
+
 export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } = {}) {
   const pages = (report.pages || []).filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300);
   if (!pages.length) return { status: "unknown", jobs: [] };
@@ -255,6 +276,7 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
         .map((widget) => ({ ...widget, url: pageUrl(page) }))
     );
     const factPages = job === "contact" || job === "signup" ? pages : where;
+    const callOnly = job === "book" && bookingIsACall(pages[0], where);
     const policy = job === "buy" && kind === "saas" ? POLICY.signup : POLICY[job];
     const steps = [
       {
@@ -287,8 +309,8 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
             }
           ]
         : []),
-      { key: "facts", label: "Key facts are in markup", passed: factPages.some(FACTS[job]) },
-      ...(policy
+      ...(callOnly ? [] : [{ key: "facts", label: "Key facts are in markup", passed: factPages.some(FACTS[job]) }]),
+      ...(policy && !callOnly
         ? [
             {
               key: "policy",

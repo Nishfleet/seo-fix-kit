@@ -1,5 +1,5 @@
 import { agencyFunnel } from "../lib/agency-funnel.js";
-import { aiEngineErrorAlerts } from "../lib/ai-answer-engines.js";
+import { aiEngineErrorAlerts, aiEngineUnpaidAlerts } from "../lib/ai-answer-engines.js";
 import { cancelReasonCounts } from "./feedback.js";
 import { supportStats } from "./support.js";
 import { revenueDigest } from "./admin-metrics.js";
@@ -54,14 +54,10 @@ import { paymentReconcileAlerts, paymentReconcileSnapshot } from "../lib/payment
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import { syncAlertEpisodes } from "../lib/ops-alerts.js";
-import {
-  FIX_PACK_OFFER,
-  dodoConfigMissing,
-  isAllowedAdminStatusTransition,
-  logFixRequestEvent,
-  notifyFixRequestStatus,
-  validateFinalReportForFixRequest
-} from "./billing.js";
+import { FIX_PACK_OFFER } from "./billing/catalog.js";
+import { dodoConfigMissing } from "./billing/dodo-client.js";
+import { logFixRequestEvent, notifyFixRequestStatus } from "./billing/fix-request-notifications.js";
+import { isAllowedAdminStatusTransition, validateFinalReportForFixRequest } from "./billing/fix-requests.js";
 
 const blankToUndefined = (value) => (value === "" || value === null ? undefined : value);
 
@@ -1070,6 +1066,10 @@ async function sendUrgentOpsAlerts(env) {
   conditions.push(
     ...(await aiEngineErrorAlerts(env).catch((error) => {
       console.error("AI engine error alerts failed", error);
+      return [];
+    })),
+    ...(await aiEngineUnpaidAlerts(env).catch((error) => {
+      console.error("AI engine credit alerts failed", error);
       return [];
     }))
   );

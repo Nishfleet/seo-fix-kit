@@ -1,6 +1,6 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
-test("problem filters live in the URL, survive a reload and save as a named view", async ({
+test("problem filters live in the URL, survive a reload and save as a named view @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -34,4 +34,23 @@ test("problem filters live in the URL, survive a reload and save as a named view
   await page.getByLabel("Saved views").selectOption({ label: "Critical titles" });
   await expect(page).toHaveURL(/[?&]severity=critical/);
   await expect(page.getByPlaceholder("Search problems, pages or fixes")).toHaveValue("title");
+});
+
+test("the Lens-ready filter shows only the image problems that keep a site out of image search @old-look", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "lens");
+  await signIn(page, request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.locator(".report-filter > summary").click();
+  const area = page.getByRole("combobox", { name: "Area" });
+  const lens = area.locator("option", { hasText: "Lens-ready images" });
+  await expect(lens).toHaveCount(1);
+  await area.selectOption({ label: (await lens.textContent()).trim() });
+  await expect(page).toHaveURL(/[?&]category=lens/);
+  await expect(page.getByText("Images missing alt attributes").first()).toBeVisible();
+  await expect(page.getByText(/missing a title tag|title tag is missing/i)).toHaveCount(0);
 });

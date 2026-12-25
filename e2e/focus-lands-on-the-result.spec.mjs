@@ -43,7 +43,7 @@ test("after creating an API key, focus is on its Copy button and the banner says
   await page.goto("/beta/developers");
   await page.getByRole("button", { name: "Create API key" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Access")).toBeFocused();
+  await expect(page.getByLabel("Name (optional)")).toBeFocused();
   await page.getByRole("button", { name: "Create API key" }).focus();
   await page.keyboard.press("Enter");
   const banner = page.locator(".secret-box");
@@ -59,7 +59,7 @@ test("Escape closes the new API key form and returns focus to Create API key", a
   await page.goto("/beta/developers");
   const create = page.getByRole("button", { name: "Create API key" });
   await create.click();
-  await expect(page.getByLabel("Access")).toBeFocused();
+  await expect(page.getByLabel("Name (optional)")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Access")).toHaveCount(0);
   await expect(create).toBeFocused();

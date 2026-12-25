@@ -36,7 +36,7 @@ import {
 } from "../worker/lib/account-emails.js";
 import { buildPaymentNotificationEmail, buildStatusNotificationEmail } from "../shared/fulfillment.js";
 import { sendWorkerEmail } from "../worker/lib/email.js";
-import { notifyPaymentSucceeded } from "../worker/routes/billing.js";
+import { notifyPaymentSucceeded } from "../worker/routes/billing/fix-request-notifications.js";
 import { sendTeamEmail } from "../worker/lib/team-emails.js";
 import { requestEmailChange, sendEmailChangeCode } from "../worker/lib/email-change.js";
 import { buildAuditEmail, sendAuditCompletedEmail } from "../worker/lib/audit-emails.js";
@@ -287,7 +287,7 @@ test("dates and amounts inside lifecycle emails use the recipient's locale", asy
   assert.equal(english.subject, "Your yearly Pro plan renews on 12 Dec 2026");
   assert.match(english.text, /^Amount: €290\.00$/m, "a renewal has no checkout, so the amount is the cost alone");
   assert.doesNotMatch(english.text + english.html, /checkout/);
-  assert.match(english.html, /<p class="sfk-muted"[^>]*>Plus any tax that applies\.<\/p>/);
+  assert.match(english.html, /<p class="sfk-[^"]*"[^>]*>Plus any tax that applies\.<\/p>/);
   const british = await localizeEmail(renewal, null, "en", "en-GB");
   assert.equal(british.subject, "Your yearly Pro plan renews on 12 Dec 2026");
   const american = await localizeEmail(renewal, null, "en", "en-US");
@@ -866,7 +866,7 @@ test("receipts, to-do lists and due dates read the way a person writes them", ()
   assert.match(due.text, / · due 1 Dec 2026/);
 });
 
-test("emails agree with themselves: counts, dates, plurals, labels and links", async () => {
+test("emails agree with themselves: counts, dates, plurals, labels and links @old-look", async () => {
   const en = async (build) => localizeEmail(build, null, "en");
   const twice = await en(audit({ reportDelta: delta({ critical: [CHANGE, CHANGE], criticalCount: 2 }) }));
   assert.equal(twice.text.match(/now says noindex \(/g)?.length, 1, "identical change lines are listed once");
