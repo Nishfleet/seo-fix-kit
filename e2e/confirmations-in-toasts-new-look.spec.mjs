@@ -85,22 +85,44 @@ test("bulk ignore asks in the bar instead of a browser dialog, and Esc or Cancel
     dialog.dismiss();
   });
 
-  const ignore = bar.getByRole("button", { name: "Ignore", exact: true });
-  const confirm = bar.getByRole("button", { name: "Ignore 2 problems" });
-  await ignore.click();
-  await expect(confirm, "focus lands on the confirm control").toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(confirm).toBeHidden();
-  await expect(ignore, "Esc puts focus back on the opener").toBeFocused();
+  if (testInfo.project.name === "mobile") {
+    const ignore = bar.getByRole("button", { name: "Ignore", exact: true });
+    const confirm = bar.getByRole("button", { name: "Ignore 2 problems" });
+    await ignore.click();
+    await expect(confirm, "focus lands on the confirm control").toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    await expect(ignore, "Esc puts focus back on the opener").toBeFocused();
 
-  await ignore.click();
-  await bar.getByRole("button", { name: "Cancel" }).click();
-  await expect(ignore, "Cancel puts focus back on the opener").toBeFocused();
-  await expect(bar).toBeVisible();
-  expect(sent).toBe(0);
+    await ignore.click();
+    await bar.getByRole("button", { name: "Cancel" }).click();
+    await expect(ignore, "Cancel puts focus back on the opener").toBeFocused();
+    await expect(bar).toBeVisible();
+    expect(sent).toBe(0);
 
-  await ignore.click();
-  await confirm.click();
+    await ignore.click();
+    await confirm.click();
+  } else {
+    const more = bar.getByRole("button", { name: "More actions" });
+    const ignore = bar.getByRole("menuitem", { name: "Ignore", exact: true });
+    const confirm = bar.getByRole("menuitem", { name: "Ignore 2 problems" });
+    await more.click();
+    await ignore.click();
+    await expect(confirm, "focus lands on the confirm control").toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    await expect(more, "Esc puts focus back on the menu's button").toBeFocused();
+
+    await more.click();
+    await ignore.click();
+    await bar.getByRole("menuitem", { name: "Cancel" }).click();
+    await expect(ignore, "Cancel goes back to Ignore in the menu").toBeFocused();
+    await expect(bar).toBeVisible();
+    expect(sent).toBe(0);
+
+    await ignore.click();
+    await confirm.click();
+  }
   await expect(notices(page)).toContainText(/Ignored \d problems?\./);
   expect(sent).toBe(1);
   expect(dialogs, "no browser dialog is shown").toEqual([]);

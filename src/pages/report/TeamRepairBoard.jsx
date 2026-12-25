@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useActionResult } from "../../lib/use-action-result.js";
 import {
@@ -237,12 +237,20 @@ export function TeamRepairBoard({ report }) {
   const selectionList = useRef(/** @type {HTMLDivElement | null} */ (null));
   const selectionHome = useFocusResult(selectionCleared, selectionList);
   const [inviting, setInviting] = useState(false);
-  const { openerProps: inviteOpener, field: emailRef, region: inviteForm } = useInPlaceForm(inviting, setInviting);
   const [emailError, setEmailError] = useState("");
-  const closeInvite = () => {
+  const closeInvite = useCallback(() => {
     setInviting(false);
     setEmailError("");
-  };
+    setDraftMember(NEW_MEMBER);
+  }, []);
+  const {
+    openerProps: inviteOpener,
+    field: emailRef,
+    region: inviteForm
+  } = useInPlaceForm(
+    inviting,
+    useCallback((/** @type {boolean} */ open) => (open ? setInviting(true) : closeInvite()), [closeInvite])
+  );
   const metricValue = (count) => (newLook && board.isPending ? "–" : count);
   const status =
     actionStatus !== "idle"

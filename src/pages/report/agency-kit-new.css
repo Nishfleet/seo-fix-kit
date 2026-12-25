@@ -1,7 +1,12 @@
+/* .akit-nl scopes the kit's new-look styles. The Share drawers carry it on their dialog too, so it sets no layout of
+   its own: the drawer keeps its flex column, and the kit's inline stack takes its grid from .akit-nl-stack. */
 :root[data-look="new"] .akit-nl {
   color: var(--ink);
-  display: grid;
   min-width: 0;
+}
+
+:root[data-look="new"] .akit-nl-stack {
+  display: grid;
 }
 
 :root[data-look="new"] .akit-nl-scope {
