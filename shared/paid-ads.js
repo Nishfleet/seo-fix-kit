@@ -218,11 +218,12 @@ export function adsBotAccess(robots, urls = []) {
   /** @type {{ agent: string, url: string | undefined, path: string }[]} */
   const openai = [];
   const named = /^\s*user-agent:\s*oai-?adsbot\s*$/im.test(robots.body);
-  const full = robotsParser(robots.url || "https://example.com/robots.txt", robots.body);
+  const base = robots.url || "https://example.com/robots.txt";
+  const full = robotsParser(base, robots.body);
   for (const url of urls) {
     let probe;
     try {
-      probe = `${new URL(String(robots.url)).origin}${new URL(String(url)).pathname}${new URL(String(url)).search}`;
+      probe = `${new URL(base).origin}${new URL(String(url)).pathname}${new URL(String(url)).search}`;
     } catch {
       continue;
     }
@@ -230,14 +231,11 @@ export function adsBotAccess(robots, urls = []) {
   }
   for (const { agent, lines } of adsBotGroups(robots.body)) {
     if (!lines.length) continue;
-    const parser = robotsParser(
-      robots.url || "https://example.com/robots.txt",
-      `User-agent: ${agent}\n${lines.join("\n")}\n`
-    );
+    const parser = robotsParser(base, `User-agent: ${agent}\n${lines.join("\n")}\n`);
     for (const url of urls) {
       let probe;
       try {
-        probe = `${new URL(String(robots.url)).origin}${new URL(String(url)).pathname}${new URL(String(url)).search}`;
+        probe = `${new URL(base).origin}${new URL(String(url)).pathname}${new URL(String(url)).search}`;
       } catch {
         continue;
       }
