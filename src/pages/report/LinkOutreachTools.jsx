@@ -15,6 +15,32 @@ const LINK_STATUS = {
   unreachable: "Page didn't load"
 };
 
+const SITE_KIND = {
+  shop: {
+    title: "Looks like an online shop",
+    advice: "Shops rarely link out to guides. Pitch only something their buyers need, like a sizing chart or a fix."
+  },
+  forum: {
+    title: "Looks like a forum",
+    advice:
+      "Links in forum posts are usually marked ugc or nofollow, and posting just to drop a link is spam. Answer a real question there instead."
+  },
+  directory: {
+    title: "Looks like a directory",
+    advice: "A listing isn't an editorial link. Add one only if your buyers really use this directory."
+  }
+};
+
+/** @param {string} code a language subtag like "de"
+ * @returns {string} its English name, or the code when the browser can't name it */
+function languageName(code) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
 export function ProspectActions({ reportId, domain }) {
   const [state, setState] = useState({ busy: "", contacts: null, draft: null, error: "" });
 
@@ -71,6 +97,28 @@ export function ProspectActions({ reportId, domain }) {
             ))}
           {contacts.socials.length > 0 && <>Also on {contacts.socials.join(", ")}.</>}
         </p>
+      )}
+      {contacts?.siteKind?.length > 0 && (
+        <StatusMessage>
+          {contacts.siteKind.map((row) => (
+            <span key={row.kind}>
+              <strong>{SITE_KIND[row.kind]?.title || row.kind}</strong> ({row.proof} on{" "}
+              <a href={row.href} rel="noreferrer" target="_blank">
+                {row.href}
+              </a>
+              ). {SITE_KIND[row.kind]?.advice}{" "}
+            </span>
+          ))}
+        </StatusMessage>
+      )}
+      {contacts?.languageMismatch && (
+        <StatusMessage>
+          <strong>
+            Their site is in {languageName(contacts.language)}, yours is in {languageName(contacts.siteLanguage)}.
+          </strong>{" "}
+          A link from a site your readers can't read sends few visitors and little relevance. Pitch it only if you have
+          a page in their language.
+        </StatusMessage>
       )}
       {contacts?.sellsLinks?.length > 0 && (
         <StatusMessage>
