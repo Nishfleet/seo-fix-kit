@@ -341,3 +341,47 @@ test("BigCommerce finds products past the first 2,000, scans once per batch, and
   assert.equal(missing.ok, false);
   assert.match(missing.reason, /couldn't match this URL/);
 });
+
+test("Magento refuses a URL key that more than one category or CMS page shares instead of writing to the first", async () => {
+  const writes = [];
+  const magento = createMagentoAdapter({
+    request: async (url, init = {}) => {
+      const { pathname, searchParams } = new URL(url);
+      const searched = Object.values(Object.fromEntries(searchParams));
+      if (init.method && init.method !== "GET") writes.push(`${init.method} ${pathname}`);
+      if (pathname.endsWith("/store/storeConfigs"))
+        return Response.json([
+          { id: 1, code: "default", secure_base_url: `${SITE}/`, secure_base_link_url: `${SITE}/` }
+        ]);
+      if (pathname.endsWith("/store/storeGroups")) return Response.json([{ id: 1, default_store_id: 1 }]);
+      if (pathname.endsWith("/store/websites")) return Response.json([{ id: 1, code: "base", default_group_id: 1 }]);
+      if (pathname.endsWith("/categories/list") && searched.includes("tops"))
+        return Response.json({
+          items: [
+            { id: 11, name: "Tops (Men)" },
+            { id: 21, name: "Tops (Women)" }
+          ]
+        });
+      if (pathname.endsWith("/cmsPage/search"))
+        return Response.json({
+          items: [
+            { id: 4, title: "A propos", identifier: "about-us" },
+            { id: 2, title: "About us", identifier: "about-us" }
+          ]
+        });
+      return Response.json({ items: [] });
+    }
+  });
+  const connection = { id: "mg-dupes", meta: { baseUrl: SITE }, credentials: { token: "m" } };
+  const tops = await magento.resolve(connection, `${SITE}/women/tops.html`);
+  assert.equal(tops.ok, false);
+  assert.match(tops.reason, /More than one Magento category has the URL key "tops"/);
+  const about = await magento.resolve(connection, `${SITE}/about-us`);
+  assert.equal(about.ok, false);
+  assert.match(about.reason, /More than one Magento CMS page has the URL key "about-us"/);
+  const result = await applyFixes(magento, connection, [
+    { pageUrl: `${SITE}/women/tops.html`, key: "title", value: "Women's tops | Acme" }
+  ]);
+  assert.equal(result.changes?.length || 0, 0);
+  assert.deepEqual(writes, []);
+});
