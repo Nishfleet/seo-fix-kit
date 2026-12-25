@@ -20,6 +20,9 @@ test("typing in the API reference filter on a phone restyles the endpoint list, 
   await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
   const page = await context.newPage();
   await page.goto("/docs/api");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => document.querySelector("#sfk-chat"));
   const readsState = await page.evaluate(() => {
     const found = [];
     const insideHas = (selector) => {
@@ -68,8 +71,14 @@ test("typing in the API reference filter on a phone restyles the endpoint list, 
   await settle(page);
   const trace = JSON.parse((await browser.stopTracing()).toString());
   await expect(page.locator(".side-api [role='status']")).toHaveText(/^\d+ match(es)?$/);
+  const typingStart = Math.min(
+    ...trace.traceEvents
+      .filter((event) => event.name === "EventDispatch" && event.args?.data?.type === "keydown")
+      .map((event) => event.ts)
+  );
+  expect(Number.isFinite(typingStart)).toBe(true);
   const restyled = trace.traceEvents
-    .filter((event) => event.name === "UpdateLayoutTree")
+    .filter((event) => event.name === "UpdateLayoutTree" && event.ts >= typingStart)
     .reduce((sum, event) => sum + (event.args?.elementCount || 0), 0);
   expect(restyled).toBeGreaterThan(0);
   expect(restyled).toBeLessThan(RESTYLE_BUDGET);
