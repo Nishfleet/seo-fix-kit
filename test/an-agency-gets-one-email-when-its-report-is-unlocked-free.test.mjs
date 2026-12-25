@@ -62,9 +62,15 @@ test("an agency gets one email when its report is unlocked free, with the link a
   const [message] = sent;
   assert.equal(message.to, AGENCY);
   assert.equal(message.subject, "Your report for client.example is unlocked");
-  assert.match(message.text, /https:\/\/seofixkit\.com\/beta\/reports\/client-report/);
+  assert.match(
+    message.text,
+    /https:\/\/seofixkit\.com\/beta\/reports\/client-report\?utm_source=email&utm_medium=email&utm_campaign=report-unlocked/
+  );
   assert.match(message.text, /connect WordPress/);
-  assert.match(message.html, /href="https:\/\/seofixkit\.com\/beta\/reports\/client-report"/);
+  assert.match(
+    message.html,
+    /href="https:\/\/seofixkit\.com\/beta\/reports\/client-report\?utm_source=email&amp;utm_medium=email&amp;utm_campaign=report-unlocked"/
+  );
   assert.ok(grant.emailSentAt, "the admin sees when the email went out");
   assert.equal(grant.emailError, null);
 

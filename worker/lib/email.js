@@ -3,6 +3,7 @@ import { SUPPORT_EMAIL, emailHelpLine } from "../../shared/email-layout-text.js"
 import { languageDirection } from "../../shared/report-language.js";
 import { normalizeEmail } from "./text.js";
 import { canRetryNow, logEmailSend, recordSendFailure, screenRecipients } from "./email-guard.js";
+import { addEmailUtmTags } from "./email-utm.js";
 
 const EMAIL_PROVIDER = "cloudflare_email";
 const INTERNAL_EMAIL_TAGS = new Set([
@@ -79,19 +80,20 @@ async function sendWorkerEmail(
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
   const screened = await screenRecipients(env, { to, tag });
+  const body = addEmailUtmTags(env, { tag, html, text, brand, sender });
   const send = env.EMAIL.send({
     from,
     to: screened.to,
     subject,
     html: emailLayout({
       preheader,
-      body: html || "",
+      body: body.html,
       brand: layoutBrand,
       language,
       dir: languageDirection(String(language || "en").split("-")[0]),
       layoutText
     }),
-    text: `${text || ""}${layoutBrand ? `\n\n--\n${layoutBrand.footer || layoutBrand.name}` : layoutText?.help ? footerText(layoutText.help) : EMAIL_FOOTER_TEXT}`,
+    text: `${body.text}${layoutBrand ? `\n\n--\n${layoutBrand.footer || layoutBrand.name}` : layoutText?.help ? footerText(layoutText.help) : EMAIL_FOOTER_TEXT}`,
     ...(replyTo ? { replyTo } : {}),
     ...(Object.keys(headers).length ? { headers } : {})
   });
