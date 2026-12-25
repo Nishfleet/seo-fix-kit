@@ -95,6 +95,7 @@ export async function bulkUpdate(request, env, ctx = null) {
   const findingIds = wanted.filter((id) => findings.has(id));
   let changed = 0;
   let skipped = 0;
+  /** @type {string[]} */
   let notified = [];
   const ignored = [];
 

@@ -21,10 +21,26 @@ import { saveOutreach } from "./link-opportunities.js";
 import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {Env & { MAIL_GMAIL_READ?: string, MAIL_MICROSOFT_CLIENT_ID?: string, MAIL_MICROSOFT_CLIENT_SECRET?: string }} MailEnv The bindings this file reads; the mailbox keys are settings Env does not list yet */
+/** @typedef {any} MailJson A Gmail, Microsoft Graph, OAuth token or DNS-over-HTTPS answer (vendor JSON) */
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} MailFetcher */
+/** @typedef {"google" | "microsoft"} MailProvider */
+/** @typedef {{ owner_email: string, provider: string, mail_email: string, can_read: number, refresh_token_enc: string, status: string, last_error: string | null, last_used_at?: string | null, created_at: string, updated_at: string }} MailConnectionRow A mail_connections row */
+/** @typedef {{ to: string, subject: string, body: string, threadId?: string, replyTo?: { providerMessageId: string, rfcMessageId: string } | null }} OutgoingMail */
+/** @typedef {{ messageId: string, threadId: string, rfcMessageId: string }} SentMail */
+/** @typedef {{ from: string, subject: string, snippet: string }} ThreadMessage */
+/** @typedef {{ token: string, connection: MailConnectionRow }} Mailbox */
+/** @typedef {{ id: string, owner_email: string, site_domain: string, prospect_domain: string, to_email: string, thread_id: string }} OpenThreadRow The first sent message of a prospect that may have replied */
+/** @typedef {OpenThreadRow & { subject: string, body: string, step: number, status: string, send_at: string }} DueMessageRow A scheduled follow-up */
+/** @typedef {{ optedOut: string, replied?: undefined } | { replied: string, optedOut?: undefined }} ReplyFound */
+/** @typedef {"bounced" | ReplyFound | null} ProspectReply */
+/** @typedef {{ ownerEmail: string, site: string, prospect: string, to: string, subject: string, body: string, step: number, provider: string, messageId?: string, threadId?: string, rfcMessageId?: string, status: string, sendAt: string, sentAt?: string, error?: string, createdAt: string }} NewMessage */
+
 export const MAIL_CALLBACK_PATH = "/api/outreach/mailbox/callback";
 export const MAIL_STATE_COOKIE = "sfk_mail_state";
 const GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send";
 const GMAIL_METADATA = "https://www.googleapis.com/auth/gmail.metadata";
+/** @param {MailEnv | null | undefined} env */
 export const gmailScopes = (env) => [
   "openid",
   "email",
@@ -54,17 +70,20 @@ const DOH = "https://cloudflare-dns.com/dns-query";
 const DNS_TIMEOUT_MS = 5_000;
 
 export class MailError extends Error {
+  /** @param {string} message @param {string} [code] */
   constructor(message, code = "") {
     super(message);
     this.code = code;
   }
 }
 
+/** @param {MailEnv} env */
 const microsoftClient = (env) => ({
   id: String(env.MAIL_MICROSOFT_CLIENT_ID || env.MICROSOFT_ADS_CLIENT_ID || ""),
   secret: String(env.MAIL_MICROSOFT_CLIENT_SECRET || env.MICROSOFT_ADS_CLIENT_SECRET || "")
 });
 
+/** @param {MailEnv} env */
 export function mailProvidersOn(env) {
   const sealing = sealingConfigured(env);
   const microsoft = microsoftClient(env);
@@ -74,9 +93,11 @@ export function mailProvidersOn(env) {
   };
 }
 
+/** @param {unknown} ownerEmail */
 export const tokenContext = (ownerEmail) => `mail-refresh-token:${String(ownerEmail).toLowerCase()}`;
 export const mailStateContext = () => "mail-oauth-state";
 
+/** @param {MailEnv} env @param {string} provider @param {{ redirectUri: string, state: string, challenge: string, loginHint?: string }} request */
 export function mailAuthorizationUrl(env, provider, { redirectUri, state, challenge, loginHint = "" }) {
   const google = provider === "google";
   const url = new URL(google ? GOOGLE_AUTH : MS_AUTH);
@@ -94,6 +115,7 @@ export function mailAuthorizationUrl(env, provider, { redirectUri, state, challe
   return url.toString();
 }
 
+/** @param {MailFetcher} fetcher @param {string} url @param {RequestInit} [init] @returns {Promise<MailJson>} */
 async function call(fetcher, url, init = {}) {
   let response;
   try {
@@ -101,6 +123,7 @@ async function call(fetcher, url, init = {}) {
   } catch {
     throw new MailError("The mailbox did not answer. Try again.", "network");
   }
+  /** @type {MailJson} */
   const payload = response.status === 202 || response.status === 204 ? {} : await response.json().catch(() => ({}));
   if (!response.ok) {
     const code = String(payload?.error?.code || payload?.error?.status || payload?.error || "");
@@ -113,6 +136,7 @@ async function call(fetcher, url, init = {}) {
   return payload;
 }
 
+/** @param {MailEnv} env @param {string} provider @param {Record<string, string>} params @param {MailFetcher} fetcher */
 async function tokenRequest(env, provider, params, fetcher) {
   const google = provider === "google";
   const client = google
@@ -130,6 +154,7 @@ async function tokenRequest(env, provider, params, fetcher) {
   });
 }
 
+/** @param {unknown} idToken */
 function idTokenEmail(idToken) {
   try {
     const part = String(idToken || "").split(".")[1] || "";
@@ -140,6 +165,7 @@ function idTokenEmail(idToken) {
   }
 }
 
+/** @param {MailEnv} env @param {string} provider @param {{ code: string, verifier: string, redirectUri: string }} grant @param {MailFetcher} [fetcher] */
 export async function exchangeMailCode(env, provider, { code, verifier, redirectUri }, fetcher = safeFetch) {
   const payload = await tokenRequest(
     env,
@@ -158,12 +184,14 @@ export async function exchangeMailCode(env, provider, { code, verifier, redirect
   };
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @returns {Promise<MailConnectionRow | null>} */
 export function loadMailConnection(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM mail_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {string} provider @param {{ refreshToken: string, email: string, canRead?: boolean }} connection */
 export async function saveMailConnection(env, ownerEmail, provider, { refreshToken, email, canRead = false }) {
   const now = new Date().toISOString();
   const sealed = await sealSecret(env, refreshToken, tokenContext(ownerEmail));
@@ -183,6 +211,7 @@ export async function saveMailConnection(env, ownerEmail, provider, { refreshTok
     .run();
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail */
 export async function deleteMailConnection(env, ownerEmail) {
   await env.WAITLIST_DB.prepare(`DELETE FROM mail_connections WHERE owner_email = ?`).bind(ownerEmail).run();
   await env.WAITLIST_DB.prepare(
@@ -193,6 +222,7 @@ export async function deleteMailConnection(env, ownerEmail) {
     .run();
 }
 
+/** @param {MailEnv} env @param {MailConnectionRow} connection @param {MailFetcher} fetcher @returns {Promise<string>} */
 async function accessToken(env, connection, fetcher) {
   const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
   let reason = "The saved mailbox sign-in can no longer be read. Reconnect your mailbox.";
@@ -228,23 +258,30 @@ async function accessToken(env, connection, fetcher) {
   throw new MailError(reason, "needs_reconnect");
 }
 
+/** @param {string} token @param {boolean} [json] @returns {Record<string, string>} */
 const bearer = (token, json = true) => ({
   authorization: `Bearer ${token}`,
   ...(json ? { "content-type": "application/json" } : {})
 });
 
+/** @param {unknown} address */
 const mailHost = (address) => String(address || "").split("@")[1] || "seofixkit.com";
 
+/** @param {string} token @param {string} id @param {MailFetcher} fetcher */
 async function gmailMessageId(token, id, fetcher) {
   const payload = await call(
     fetcher,
     `${GMAIL_API}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=Message-ID`,
     { headers: bearer(token, false) }
   );
-  const row = (payload.payload?.headers || []).find((header) => String(header.name).toLowerCase() === "message-id");
+  const row = (payload.payload?.headers || []).find(
+    (/** @type {MailJson} */ header) => String(header.name).toLowerCase() === "message-id"
+  );
   return String(row?.value || "");
 }
 
+/** @param {string} token @param {MailConnectionRow} connection @param {OutgoingMail} message @param {MailFetcher} fetcher
+ * @returns {Promise<SentMail>} */
 async function sendWithGmail(token, connection, message, fetcher) {
   const replyTo = message.threadId ? String(message.replyTo?.rfcMessageId || "") : "";
   const own = replyTo ? "" : `<${crypto.randomUUID()}@${mailHost(connection.mail_email)}>`;
@@ -271,8 +308,10 @@ async function sendWithGmail(token, connection, message, fetcher) {
   return { messageId, threadId: String(payload.threadId || message.threadId || ""), rfcMessageId };
 }
 
+/** @param {string} token @param {boolean} [json] */
 const immutable = (token, json = true) => ({ ...bearer(token, json), prefer: 'IdType="ImmutableId"' });
 
+/** @param {string} token @param {OutgoingMail} message @param {MailFetcher} fetcher @returns {Promise<MailJson>} */
 async function outlookReply(token, message, fetcher) {
   const firstId = String(message.replyTo?.providerMessageId || "");
   if (!message.threadId || !firstId) return null;
@@ -293,6 +332,8 @@ async function outlookReply(token, message, fetcher) {
   }
 }
 
+/** @param {string} token @param {MailConnectionRow} connection @param {OutgoingMail} message @param {MailFetcher} fetcher
+ * @returns {Promise<SentMail>} */
 async function sendWithOutlook(token, connection, message, fetcher) {
   const draft =
     (await outlookReply(token, message, fetcher)) ||
@@ -316,6 +357,7 @@ async function sendWithOutlook(token, connection, message, fetcher) {
   };
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {OutgoingMail} message @param {MailFetcher} [fetcher] */
 export async function sendFromMailbox(env, ownerEmail, message, fetcher = safeFetch) {
   const connection = await loadMailConnection(env, ownerEmail);
   if (!connection || connection.status !== "active")
@@ -325,6 +367,8 @@ export async function sendFromMailbox(env, ownerEmail, message, fetcher = safeFe
   return send(token, connection, message, fetcher);
 }
 
+/** @param {string} token @param {MailConnectionRow} connection @param {string} threadId @param {MailFetcher} fetcher
+ * @returns {Promise<ThreadMessage[]>} */
 async function threadMessages(token, connection, threadId, fetcher) {
   if (connection.provider === "google") {
     const payload = await call(
@@ -332,9 +376,11 @@ async function threadMessages(token, connection, threadId, fetcher) {
       `${GMAIL_API}/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
       { headers: bearer(token, false) }
     );
+    /** @param {MailJson} message @param {string} name */
     const header = (message, name) =>
-      (message.payload?.headers || []).find((row) => String(row.name).toLowerCase() === name)?.value || "";
-    return (payload.messages || []).map((message) => ({
+      (message.payload?.headers || []).find((/** @type {MailJson} */ row) => String(row.name).toLowerCase() === name)
+        ?.value || "";
+    return (payload.messages || []).map((/** @type {MailJson} */ message) => ({
       from: header(message, "from"),
       subject: header(message, "subject"),
       snippet: String(message.snippet || "")
@@ -344,14 +390,16 @@ async function threadMessages(token, connection, threadId, fetcher) {
   const payload = await call(fetcher, `${GRAPH}/messages?$filter=${filter}&$select=from,subject,bodyPreview&$top=25`, {
     headers: bearer(token, false)
   });
-  return (payload.value || []).map((message) => ({
+  return (payload.value || []).map((/** @type {MailJson} */ message) => ({
     from: message.from?.emailAddress?.address || "",
     subject: String(message.subject || ""),
     snippet: String(message.bodyPreview || "")
   }));
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {number} now */
 async function sentToday(env, ownerEmail, now) {
+  /** @type {{ sent: number } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS sent FROM outreach_messages WHERE owner_email = ? AND status = 'sent' AND sent_at >= ?`
   )
@@ -360,6 +408,7 @@ async function sentToday(env, ownerEmail, now) {
   return Number(row?.sent || 0);
 }
 
+/** @param {MailEnv} env @param {NewMessage} row */
 async function insertMessage(env, row) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO outreach_messages (id, owner_email, site_domain, prospect_domain, to_email, subject, body, step,
@@ -388,6 +437,9 @@ async function insertMessage(env, row) {
     .run();
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {string} site
+ * @param {{ domain?: unknown, to?: unknown, subject?: unknown, body?: unknown, followUps?: unknown } | null | undefined} input
+ * @param {{ fetcher?: MailFetcher, now?: number }} [options] */
 export async function sendOutreach(env, ownerEmail, site, input, { fetcher = safeFetch, now = Date.now() } = {}) {
   const prospect = registrableDomain(input?.domain);
   const to = String(input?.to || "")
@@ -419,13 +471,17 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = saf
   }
   const blanks = unfilledFields(`${subject}\n${body}`);
   if (blanks.length) {
-    return { ok: false, status: 400, error: `Fill in or remove ${blanks.map((key) => `{${key}}`).join(", ")}.` };
+    return {
+      ok: false,
+      status: 400,
+      error: `Fill in or remove ${blanks.map((/** @type {string} */ key) => `{${key}}`).join(", ")}.`
+    };
   }
   const stamp = new Date(now).toISOString();
   const domainProblem = await mailDomainProblem(to, fetcher);
   if (domainProblem) return { ok: false, status: 400, error: domainProblem, code: "UNDELIVERABLE" };
   const followUps = followUpPlan(input?.followUps, stamp);
-  if (!followUps.ok) return { ok: false, status: 400, error: followUps.error };
+  if (!followUps.plan) return { ok: false, status: 400, error: followUps.error };
   const connection = await loadMailConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") {
     return { ok: false, status: 409, error: "Connect Gmail or Outlook first.", code: "MAILBOX_NOT_CONNECTED" };
@@ -453,6 +509,7 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = saf
     .run();
   if (Number(claim?.meta?.changes || 0) !== 1) return already;
   const elsewhere = await contactedElsewhere(env, ownerEmail, site, { to, domain: prospect }, now).catch(() => null);
+  /** @type {SentMail} */
   let sent;
   try {
     const token = await accessToken(env, connection, fetcher);
@@ -464,7 +521,11 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = saf
     )
       .bind(ownerEmail, site, prospect)
       .run();
-    return { ok: false, status: 502, error: cleanText(error?.message || "The email didn't send.", 240) };
+    return {
+      ok: false,
+      status: 502,
+      error: cleanText(/** @type {Error | undefined} */ (error)?.message || "The email didn't send.", 240)
+    };
   }
   const base = { ownerEmail, site, prospect, to, provider: connection.provider, createdAt: stamp };
   await insertMessage(env, {
@@ -506,7 +567,9 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = saf
   };
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {string} site */
 export async function outreachMessagesFor(env, ownerEmail, site) {
+  /** @type {D1Result<{ prospect_domain: string, to_email: string, subject: string, step: number, status: string, send_at: string, sent_at: string | null, error: string | null }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT prospect_domain, to_email, subject, step, status, send_at, sent_at, error FROM outreach_messages
       WHERE owner_email = ? AND site_domain = ? ORDER BY created_at DESC, step ASC LIMIT 300`
@@ -525,6 +588,7 @@ export async function outreachMessagesFor(env, ownerEmail, site) {
   }));
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {string} site @param {string} prospect @param {string} reason */
 async function cancelFollowUps(env, ownerEmail, site, prospect, reason) {
   await env.WAITLIST_DB.prepare(
     `UPDATE outreach_messages SET status = 'cancelled', error = ? WHERE owner_email = ? AND site_domain = ? AND
@@ -534,7 +598,9 @@ async function cancelFollowUps(env, ownerEmail, site, prospect, reason) {
     .run();
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {string} site @param {string} prospect */
 async function prospectStatus(env, ownerEmail, site, prospect) {
+  /** @type {{ status: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT status FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ? LIMIT 1`
   )
@@ -543,6 +609,7 @@ async function prospectStatus(env, ownerEmail, site, prospect) {
   return String(row?.status || "");
 }
 
+/** @param {Mailbox} mailbox @param {string} threadId @param {MailFetcher} fetcher @returns {Promise<string | ReplyFound>} */
 async function threadReply(mailbox, threadId, fetcher) {
   const messages = await threadMessages(mailbox.token, mailbox.connection, threadId, fetcher);
   const outcome = threadOutcome(messages, mailbox.connection.mail_email);
@@ -553,7 +620,9 @@ async function threadReply(mailbox, threadId, fetcher) {
   return { replied: replySnippet(reply?.snippet || "") };
 }
 
+/** @param {MailEnv} env @param {OpenThreadRow} row @returns {Promise<string[]>} */
 async function prospectThreads(env, row) {
+  /** @type {D1Result<{ thread_id: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT DISTINCT thread_id FROM outreach_messages WHERE owner_email = ? AND site_domain = ? AND
       prospect_domain = ? AND status = 'sent' AND thread_id != '' ORDER BY thread_id LIMIT 6`
@@ -563,17 +632,21 @@ async function prospectThreads(env, row) {
   return [...new Set([row.thread_id, ...(rows.results || []).map((item) => item.thread_id)].filter(Boolean))];
 }
 
+/** @param {MailEnv} env @param {Mailbox} mailbox @param {OpenThreadRow} row @param {MailFetcher} fetcher @returns {Promise<ProspectReply>} */
 async function prospectReply(env, mailbox, row, fetcher) {
+  /** @type {ProspectReply} */
   let outcome = null;
   for (const threadId of await prospectThreads(env, row)) {
     const found = await threadReply(mailbox, threadId, fetcher);
-    if (found === "bounced" || found?.optedOut) return found;
-    if (typeof found?.replied === "string") outcome = found;
+    if (found === "bounced" || (typeof found === "object" && found.optedOut)) return found;
+    if (typeof found === "object" && typeof found.replied === "string") outcome = found;
   }
   return outcome;
 }
 
+/** @param {MailEnv} env @param {OpenThreadRow} row */
 async function firstMessage(env, row) {
+  /** @type {{ provider_message_id: string | null, rfc_message_id: string | null } | null} */
   const first = await env.WAITLIST_DB.prepare(
     `SELECT provider_message_id, rfc_message_id FROM outreach_messages WHERE owner_email = ? AND site_domain = ? AND
       prospect_domain = ? AND step = 0 AND status = 'sent' LIMIT 1`
@@ -586,6 +659,7 @@ async function firstMessage(env, row) {
   };
 }
 
+/** @param {MailEnv} env @param {OpenThreadRow} row @param {string} address @param {string} stamp */
 async function markOptedOut(env, row, address, stamp) {
   await saveOutreach(
     env,
@@ -603,7 +677,9 @@ async function markOptedOut(env, row, address, stamp) {
   });
 }
 
+/** @param {MailEnv} env @param {OpenThreadRow} row @param {string} stamp */
 async function markBounced(env, row, stamp) {
+  /** @type {{ to_email: string | null } | null} */
   const first = await env.WAITLIST_DB.prepare(
     `SELECT to_email FROM outreach_messages WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ? AND
       step = 0 AND status = 'sent' LIMIT 1`
@@ -638,6 +714,7 @@ async function markBounced(env, row, stamp) {
     .catch(() => null);
 }
 
+/** @param {MailFetcher} fetcher @param {string} name @param {string} type @returns {Promise<MailJson | null>} */
 const dohAnswer = async (fetcher, name, type) => {
   try {
     const response = await fetcher(`${DOH}?name=${encodeURIComponent(name)}&type=${type}`, {
@@ -652,6 +729,7 @@ const dohAnswer = async (fetcher, name, type) => {
   }
 };
 
+/** @param {string} address @param {MailFetcher} [fetcher] */
 export async function mailDomainProblem(address, fetcher = safeFetch) {
   const domain = String(address).split("@")[1] || "";
   if (disposableAddress(address)) return `${domain} is a throwaway mail service, so nobody reads mail sent there.`;
@@ -660,16 +738,20 @@ export async function mailDomainProblem(address, fetcher = safeFetch) {
   const noDomain = `${domain} doesn't exist, so the email would bounce. Check the address.`;
   if (mx.Status === 3) return noDomain;
   if (mx.Status !== 0) return "";
-  const records = (mx.Answer || []).filter((row) => row?.type === 15).map((row) => String(row.data || ""));
+  /** @type {string[]} */
+  const records = (mx.Answer || [])
+    .filter((/** @type {MailJson} */ row) => row?.type === 15)
+    .map((/** @type {MailJson} */ row) => String(row.data || ""));
   if (records.length && records.every((data) => /^\d+\s+\.?$/.test(data.trim())))
     return `${domain} says it accepts no email, so the message would bounce.`;
   if (records.length) return "";
   const a = await dohAnswer(fetcher, domain, "A");
-  if (a && a.Status === 0 && !(a.Answer || []).some((row) => row?.type === 1))
+  if (a && a.Status === 0 && !(a.Answer || []).some((/** @type {MailJson} */ row) => row?.type === 1))
     return `${domain} has no mail server, so the email would bounce. Check the address.`;
   return "";
 }
 
+/** @param {MailEnv} env @param {OpenThreadRow} row @param {string} stamp @param {string} [snippet] */
 async function markReplied(env, row, stamp, snippet = "") {
   await saveOutreach(env, row.owner_email, row.site_domain, { domain: row.prospect_domain, status: "replied" }, stamp);
   await env.WAITLIST_DB.prepare(
@@ -681,6 +763,7 @@ async function markReplied(env, row, stamp, snippet = "") {
   await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "They replied.");
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {string} until @param {string} reason @param {string} stamp */
 async function deferOwner(env, ownerEmail, until, reason, stamp) {
   await env.WAITLIST_DB.prepare(
     `UPDATE outreach_messages SET send_at = ?, error = ? WHERE owner_email = ? AND status = 'scheduled' AND send_at <= ?`
@@ -689,13 +772,16 @@ async function deferOwner(env, ownerEmail, until, reason, stamp) {
     .run();
 }
 
+/** @param {MailEnv} env @param {string} id @param {string} until @param {string} reason */
 async function deferRow(env, id, until, reason) {
   await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET send_at = ?, error = ? WHERE id = ?`)
     .bind(until, reason, id)
     .run();
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {number} now */
 async function capFreesAt(env, ownerEmail, now) {
+  /** @type {{ oldest: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT MIN(sent_at) AS oldest FROM outreach_messages WHERE owner_email = ? AND status = 'sent' AND sent_at >= ?`
   )
@@ -705,10 +791,13 @@ async function capFreesAt(env, ownerEmail, now) {
   return new Date((Number.isFinite(oldest) ? oldest + DAY_MS : now + HOUR_MS) + 60_000).toISOString();
 }
 
+/** @param {MailEnv} env @param {{ fetcher?: MailFetcher, now?: number }} [options] */
 export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!env?.WAITLIST_DB || !sealingConfigured(env)) return { sent: 0, replies: 0 };
   const stamp = new Date(now).toISOString();
+  /** @type {Map<string, Promise<Mailbox | null>>} */
   const tokens = new Map();
+  /** @param {string} ownerEmail @returns {Promise<Mailbox | null>} */
   const tokenFor = async (ownerEmail) => {
     if (!tokens.has(ownerEmail)) {
       const connection = await loadMailConnection(env, ownerEmail);
@@ -722,7 +811,7 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
           : Promise.resolve(null)
       );
     }
-    return tokens.get(ownerEmail);
+    return /** @type {Promise<Mailbox | null>} */ (tokens.get(ownerEmail));
   };
 
   await env.WAITLIST_DB.prepare(
@@ -744,6 +833,7 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
     .run();
 
   let replies = 0;
+  /** @type {D1Result<OpenThreadRow>} */
   const open = await env.WAITLIST_DB.prepare(
     `SELECT m.id, m.owner_email, m.site_domain, m.prospect_domain, m.to_email, m.thread_id FROM outreach_messages m
       JOIN outreach_prospects p ON p.owner_email = m.owner_email AND p.site_domain = m.site_domain AND
@@ -757,7 +847,7 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
     const mailbox = await tokenFor(row.owner_email);
     if (!mailbox) continue;
     const replied = await prospectReply(env, mailbox, row, fetcher).catch((error) => {
-      console.error("Outreach reply check failed", error?.message || error);
+      console.error("Outreach reply check failed", /** @type {Error | undefined} */ (error)?.message || error);
       return null;
     });
     await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET reply_checked_at = ? WHERE id = ?`)
@@ -778,6 +868,7 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
   }
 
   let sent = 0;
+  /** @type {D1Result<DueMessageRow>} */
   const due = await env.WAITLIST_DB.prepare(
     `SELECT * FROM (SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.owner_email ORDER BY m.send_at) AS owner_rank
       FROM outreach_messages m JOIN mail_connections c ON c.owner_email = m.owner_email AND c.status = 'active'
@@ -785,6 +876,7 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
   )
     .bind(stamp, FOLLOW_UPS_PER_RUN)
     .all();
+  /** @type {Set<string>} */
   const held = new Set();
   for (const row of due.results || []) {
     if (held.has(row.owner_email)) continue;
@@ -816,7 +908,10 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
           env,
           row.id,
           new Date(now + HOUR_MS).toISOString(),
-          cleanText(`Couldn’t check for a reply first, so this waits an hour. ${error?.message || ""}`, 240)
+          cleanText(
+            `Couldn’t check for a reply first, so this waits an hour. ${/** @type {Error | undefined} */ (error)?.message || ""}`,
+            240
+          )
         );
         continue;
       }
@@ -864,14 +959,16 @@ export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now
       sent += 1;
     } catch (error) {
       await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET status = 'failed', error = ? WHERE id = ?`)
-        .bind(cleanText(error?.message || "Send failed.", 240), row.id)
+        .bind(cleanText(/** @type {Error | undefined} */ (error)?.message || "Send failed.", 240), row.id)
         .run();
     }
   }
   return { sent, replies };
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail */
 export async function listTemplates(env, ownerEmail) {
+  /** @type {D1Result<{ id: string, name: string, subject: string, body: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, name, subject, body FROM outreach_templates WHERE owner_email = ? ORDER BY updated_at DESC LIMIT 50`
   )
@@ -880,6 +977,7 @@ export async function listTemplates(env, ownerEmail) {
   return rows.results || [];
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {{ id?: unknown, name?: unknown, subject?: unknown, body?: unknown }} input */
 export async function saveTemplate(env, ownerEmail, input) {
   const name = cleanText(input?.name || "", 80);
   const subject = cleanText(input?.subject || "", 200);
@@ -887,6 +985,7 @@ export async function saveTemplate(env, ownerEmail, input) {
   if (!name || !subject || !body) return { ok: false, error: "A template needs a name, a subject and a message." };
   const now = new Date().toISOString();
   const id = /^[a-f0-9-]{36}$/.test(String(input?.id || "")) ? String(input.id) : crypto.randomUUID();
+  /** @type {{ n: number } | null} */
   const count = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS n FROM outreach_templates WHERE owner_email = ?`)
     .bind(ownerEmail)
     .first();
@@ -901,6 +1000,7 @@ export async function saveTemplate(env, ownerEmail, input) {
   return { ok: true, template: { id, name, subject, body } };
 }
 
+/** @param {MailEnv} env @param {string} ownerEmail @param {unknown} id */
 export async function deleteTemplate(env, ownerEmail, id) {
   await env.WAITLIST_DB.prepare(`DELETE FROM outreach_templates WHERE id = ? AND owner_email = ?`)
     .bind(String(id || ""), ownerEmail)
