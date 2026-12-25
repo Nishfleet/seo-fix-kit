@@ -8,9 +8,16 @@ const EXAMPLE_LIMIT = 5;
 const GOOGLEBOT = "Googlebot";
 const SCHEMA_DOCS = "https://developers.google.com/search/docs/appearance/structured-data";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {{ code: string, label: string }} IndexReason */
+/** @typedef {{ isAllowed(url: string, ua?: string): boolean | undefined }} RobotsRules */
+/** @typedef {{ doc: string, required: string[], oneOf?: string[][], onlyUnder?: string[], topLevel?: string[], onlyIf?: (node: any) => boolean }} SchemaRule */
+
+/** @param {unknown} [value] */
 export function comparableUrl(value = "") {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     url.hash = "";
     return url.href;
   } catch {
@@ -18,6 +25,8 @@ export function comparableUrl(value = "") {
   }
 }
 
+/** @param {import("./audit/types").FetchedText | null} [robots]
+ * @returns {RobotsRules | null} */
 export function robotsRules(robots = {}) {
   if (!robots?.ok || typeof robots.body !== "string" || !robots.url) return null;
   try {
@@ -29,18 +38,23 @@ export function robotsRules(robots = {}) {
 
 /** @description True when robots.txt answered 5xx or never answered, which RFC 9309 section 2.3.1.3 reads as a full disallow,
  * or answered 429: the site is asking crawlers to back off, and Google treats it like a 5xx, so the report shows what Google
- * would see. */
+ * would see.
+ * @param {import("./audit/types").FetchedText | null | undefined} robots */
 export function robotsUnreachable(robots) {
   if (!robots) return true;
   const status = Number(robots.status) || 0;
   return status >= 500 || status === 429 || (!robots.ok && !status);
 }
 
+/** @param {RobotsRules | null | undefined} rules
+ * @param {string} url */
 export function robotsAllows(rules, url) {
   if (!rules) return true;
   return rules.isAllowed(url, GOOGLEBOT) !== false;
 }
 
+/** @param {Record<string, unknown> | undefined} headers
+ * @param {string} name */
 function headerValue(headers = {}, name) {
   const key = Object.keys(headers || {}).find((item) => item.toLowerCase() === name);
   return key ? String(headers[key] || "") : "";
@@ -56,8 +70,10 @@ const BING_GROUNDING_TOOL_DATE = Date.UTC(2026, 11, 15);
 const BING_LEGACY_AI_END = Date.UTC(2027, 2, 1);
 const GROUNDING_SNIPPET = '<meta name="bingbot" content="ai-grounding:disallow">';
 
+/** @param {unknown} [text] */
 export function bingAiPreferences(text = "") {
   const lower = String(text || "").toLowerCase();
+  /** @param {string} name */
   const read = (name) => {
     const match = lower.match(new RegExp(`\\b${name}\\s*:\\s*([a-z-]+)`));
     return match ? match[1] : "";
@@ -65,6 +81,9 @@ export function bingAiPreferences(text = "") {
   return { grounding: read("ai-grounding"), training: read("ai-training") };
 }
 
+/** @param {string} bing
+ * @param {string[]} legacy
+ * @param {number} now */
 function bingAiNotes(bing, legacy, now) {
   const { grounding, training } = bingAiPreferences(bing);
   const notes = [];
@@ -119,6 +138,7 @@ function bingAiNotes(bing, legacy, now) {
   return notes;
 }
 
+/** @param {{ robots?: string, googlebot?: string, bingbot?: string, header?: string, now?: number }} [tags] */
 export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", header = "", now = Date.now() } = {}) {
   const general = [robots, header].filter(Boolean).join(", ");
   const googleText = [general, googlebot].filter(Boolean).join(", ");
@@ -167,7 +187,9 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       fix: "Add noindex alongside indexifembedded if this is an embeddable widget or media page, or remove indexifembedded.",
       source: ROBOTS_META_DOC
     });
-  const copilot = [bing.has("noarchive") && "noarchive", bing.has("nocache") && "nocache"].filter(Boolean);
+  const copilot = /** @type {string[]} */ (
+    [bing.has("noarchive") && "noarchive", bing.has("nocache") && "nocache"].filter(Boolean)
+  );
   if (copilot.length && now < BING_LEGACY_AI_END)
     notes.push({
       severity: "notice",
@@ -181,10 +203,15 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
   return notes;
 }
 
+/** @param {AuditPage} [page]
+ * @param {RobotsRules | null} [rules] */
 export function indexabilityOf(page = {}, rules = null) {
+  /** @type {import("./audit/types").RenderedPageFacts} */
   const rendered = page.rendered || {};
+  /** @type {import("./audit/types").StaticPageFacts} */
   const staticFacts = page.static || {};
   const finalUrl = rendered.finalUrl || page.finalUrl || page.url || "";
+  /** @type {IndexReason[]} */
   const reasons = [];
   const status = Number(page.status ?? rendered.status ?? 0);
   if (!(status >= 200 && status < 300)) {
@@ -209,18 +236,26 @@ export function indexabilityOf(page = {}, rules = null) {
   return { indexable: reasons.length === 0, reasons };
 }
 
+/** @param {AuditPage} page */
 const pageAliases = (page = {}) =>
   [page.url, page.finalUrl, page.rendered?.finalUrl].map(comparableUrl).filter(Boolean);
 
+/** @param {{ rel?: string }} link */
 const isNofollow = (link = {}) => /\bnofollow\b/i.test(String(link.rel || ""));
 
+/** @param {AuditPage[]} pages
+ * @param {(link: import("./audit/types").PageLink) => boolean} [include]
+ * @param {((link: import("./audit/types").PageLink) => number) | null} [weigh]
+ * @returns {{ size: number, edges: number[][], weights?: number[][] }} */
 export function linkGraph(pages = [], include = () => true, weigh = null) {
   const index = new Map();
   pages.forEach((page, position) => {
     for (const alias of pageAliases(page)) if (!index.has(alias)) index.set(alias, position);
   });
+  /** @type {number[][] | null} */
   const weights = weigh ? [] : null;
   const edges = pages.map((page, source) => {
+    /** @type {Map<number, number>} */
     const targets = new Map();
     for (const link of page.rendered?.internalLinks || []) {
       if (isNofollow(link) || !include(link)) continue;
@@ -230,12 +265,13 @@ export function linkGraph(pages = [], include = () => true, weigh = null) {
       targets.set(target, Math.max(targets.get(target) || 0, weight));
     }
     const sorted = [...targets.keys()].sort((a, b) => a - b);
-    if (weights) weights.push(sorted.map((target) => targets.get(target)));
+    if (weights) weights.push(sorted.map((target) => /** @type {number} */ (targets.get(target))));
     return sorted;
   });
   return weights ? { size: pages.length, edges, weights } : { size: pages.length, edges };
 }
 
+/** @param {{ size: number, edges: number[][], weights?: number[][] | null }} graph */
 export function pageRank({ size, edges, weights = null }) {
   const damping = 0.85;
   if (!size) return [];
@@ -269,8 +305,10 @@ export function pageRank({ size, edges, weights = null }) {
 }
 
 export const CHROME_LINK_WEIGHT = 0.2;
+/** @param {{ position?: string }} link */
 const linkWeight = (link = {}) => (isContentLink(link) ? 1 : CHROME_LINK_WEIGHT);
 
+/** @param {AuditPage[]} pages */
 export function internalLinkScores(pages = []) {
   const graph = linkGraph(pages, () => true, linkWeight);
   const rank = pageRank(graph);
@@ -289,13 +327,17 @@ export function internalLinkScores(pages = []) {
   }));
 }
 
+/** @param {{ position?: string }} link */
 const isContentLink = (link = {}) => !link.position || link.position === "content";
 
 const UTILITY_PATH =
   /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:about|contact|privacy|terms|legal|cookies?|imprint|impressum|accessibility|careers|jobs|login|log-in|sign-?in|sign-?up|register|account|cart|basket|checkout|search|sitemap|faq|help|support|press|returns|shipping|refunds?|disclaimer|team|pricing)(?:[-/]|$)/i;
 
+/** @param {AuditPage[]} pages */
 export function contentLinkFindings(pages = []) {
-  const html = pages.filter((page) => page.isHtml !== false && page.rendered);
+  const html = /** @type {(AuditPage & { rendered: import("./audit/types").RenderedPageFacts })[]} */ (
+    pages.filter((page) => page.isHtml !== false && page.rendered)
+  );
   if (html.length < 5) return [];
   const anyContent = html.some((page) => (page.rendered.internalLinks || []).some(isContentLink));
   const anyChrome = html.some((page) => (page.rendered.internalLinks || []).some((link) => !isContentLink(link)));
@@ -308,7 +350,7 @@ export function contentLinkFindings(pages = []) {
       if (page.indexability && !page.indexability.indexable) return false;
       const path = (() => {
         try {
-          return new URL(page.finalUrl || page.url).pathname;
+          return new URL(String(page.finalUrl || page.url)).pathname;
         } catch {
           return "/";
         }
@@ -333,6 +375,7 @@ export function contentLinkFindings(pages = []) {
   ];
 }
 
+/** @param {string} [value] */
 export function urlHygieneProblems(value = "") {
   let url;
   try {
@@ -353,6 +396,7 @@ export function urlHygieneProblems(value = "") {
   return problems;
 }
 
+/** @type {Record<string, string>} */
 const URL_PROBLEM_LABELS = {
   uppercase: "uppercase letters",
   underscore: "underscores instead of hyphens",
@@ -363,6 +407,8 @@ const URL_PROBLEM_LABELS = {
   "internal-search": "internal search results, which Google asks sites not to let it crawl"
 };
 
+/** @param {unknown} value
+ * @returns {boolean} */
 function present(value) {
   if (value === null || value === undefined) return false;
   if (typeof value === "string") return value.trim() !== "";
@@ -370,11 +416,14 @@ function present(value) {
   return true;
 }
 
+/** @param {any} value
+ * @returns {any[]} */
 function asList(value) {
   if (Array.isArray(value)) return value;
   return value === undefined || value === null ? [] : [value];
 }
 
+/** @param {any} node */
 export function isFlashcardQuiz(node) {
   return asList(node?.hasPart).some(
     (question) =>
@@ -384,10 +433,14 @@ export function isFlashcardQuiz(node) {
   );
 }
 
+/** @param {any} node
+ * @param {string[]} fields */
 const missingFields = (node, fields) => fields.filter((field) => !present(node[field]));
 
+/** @type {SchemaRule} */
 const SOFTWARE_RULE = { doc: "software-app", required: ["name", "offers"], oneOf: [["aggregateRating", "review"]] };
 
+/** @type {Record<string, SchemaRule>} */
 export const RICH_RESULT_RULES = {
   Product: { doc: "product-snippet", required: ["name"], oneOf: [["offers", "review", "aggregateRating"]] },
   Offer: {
@@ -437,6 +490,9 @@ export const RICH_RESULT_RULES = {
   }
 };
 
+/** @param {string} type
+ * @param {any} node
+ * @returns {string[]} */
 function extraProblems(type, node) {
   if (type === "BreadcrumbList") {
     const items = asList(node.itemListElement);
@@ -498,6 +554,7 @@ function extraProblems(type, node) {
   return [];
 }
 
+/** @param {unknown} value */
 const ratingNumber = (value) => {
   const raw = asList(value)[0];
   if (raw === undefined || raw === null || raw === "") return null;
@@ -505,7 +562,9 @@ const ratingNumber = (value) => {
   return Number.isFinite(number) ? number : NaN;
 };
 
+/** @type {SchemaRule} */
 const ARTICLE_RULE = { doc: "article", required: [] };
+/** @type {Record<string, SchemaRule>} */
 const VALUE_RULES = { Article: ARTICLE_RULE, NewsArticle: ARTICLE_RULE, BlogPosting: ARTICLE_RULE };
 const DATE_FIELDS = [
   "datePublished",
@@ -524,12 +583,16 @@ const AVAILABILITY = new Set(
     " "
   )
 );
+/** @param {unknown} value */
 const firstValue = (value) => {
   const [first] = asList(value);
   return first && typeof first === "object" ? (first["@id"] ?? first["@value"] ?? null) : first;
 };
 
+/** @param {string} type
+ * @param {any} node */
 function formatProblems(type, node) {
+  /** @type {string[]} */
   const invalid = [];
   for (const field of DATE_FIELDS) {
     const value = firstValue(node[field]);
@@ -557,8 +620,12 @@ function formatProblems(type, node) {
 
 const PERCENT_RATING = /^\s*(\d+(?:[.,]\d+)?)\s*%\s*$/;
 const FRACTION_RATING = /^\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*$/;
+/** @param {string} text */
 const decimal = (text) => Number(text.replace(",", "."));
 
+/** @param {string} raw
+ * @param {string} prefix
+ * @returns {string[] | null} */
 function writtenScaleProblems(raw, prefix) {
   const percent = PERCENT_RATING.exec(raw);
   if (percent) return decimal(percent[1]) > 100 ? [`${prefix}ratingValue ${raw.trim()} above 100%`] : [];
@@ -568,6 +635,8 @@ function writtenScaleProblems(raw, prefix) {
   return scale > 0 && value <= scale ? [] : [`${prefix}ratingValue ${raw.trim()} outside its own scale`];
 }
 
+/** @param {any} node
+ * @returns {string[]} */
 function ratingProblems(node, prefix = "") {
   if (!node || typeof node !== "object" || Array.isArray(node)) return [];
   const raw = asList(node.ratingValue)[0];
@@ -584,6 +653,8 @@ function ratingProblems(node, prefix = "") {
   return [];
 }
 
+/** @param {string} type
+ * @param {any} node */
 function invalidValues(type, node) {
   const formats = formatProblems(type, node);
   if (type === "Review") return [...ratingProblems(asList(node.reviewRating)[0], "reviewRating "), ...formats];
@@ -596,6 +667,7 @@ function invalidValues(type, node) {
   return [...invalid, ...formats];
 }
 
+/** @param {Partial<import("./audit/types").SchemaProblem>} [problem] */
 export function describeSchemaProblem(problem = {}) {
   const parts = [
     problem.missing?.length ? `is missing ${problem.missing.join(", ")}` : "",
@@ -604,9 +676,13 @@ export function describeSchemaProblem(problem = {}) {
   return `${problem.type} ${parts.join(" and ")}`;
 }
 
+/** @param {(string | { text?: string, format?: string } | null | undefined)[]} jsonTexts */
 export function structuredDataProblems(jsonTexts = []) {
+  /** @type {import("./audit/types").SchemaProblem[]} */
   const problems = [];
   const seen = new Set();
+  /** @param {any} node
+   * @param {string[]} ancestors */
   const visit = (node, ancestors) => {
     if (Array.isArray(node)) {
       node.forEach((item) => visit(item, ancestors));
@@ -671,7 +747,7 @@ export function structuredDataProblems(jsonTexts = []) {
     format = typeof entry === "string" ? "" : entry?.format || "";
     let parsed;
     try {
-      parsed = JSON.parse(text);
+      parsed = JSON.parse(/** @type {string} */ (text));
     } catch {
       continue;
     }
@@ -680,11 +756,14 @@ export function structuredDataProblems(jsonTexts = []) {
   return problems;
 }
 
+/** @param {unknown} [value] */
 const cleanTitle = (value = "") =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {import("./audit/types").StaticPageFacts} [staticFacts]
+ * @param {import("./audit/types").RenderedPageFacts} [rendered] */
 export function renderChanges(staticFacts = {}, rendered = {}) {
   if (rendered.source !== "rendered-dom" || staticFacts.source !== "static-html") return [];
   const changes = [];
@@ -701,7 +780,10 @@ export function renderChanges(staticFacts = {}, rendered = {}) {
   return changes;
 }
 
+/** @param {import("./audit/types").HeadTags} [tags]
+ * @param {string[] | null} [headerCanonicals] */
 export function headTagProblems(tags = {}, headerCanonicals = []) {
+  /** @type {string[]} */
   const duplicates = [];
   const html = tags.canonicals || [];
   const header = headerCanonicals || [];
@@ -732,6 +814,8 @@ export function headTagProblems(tags = {}, headerCanonicals = []) {
   };
 }
 
+/** @param {unknown} [content]
+ * @param {string} [base] */
 export function metaRefreshTarget(content = "", base = "") {
   const match = String(content || "").match(/url\s*=\s*['"]?([^'";]+)/i);
   if (!match) return "";
@@ -742,13 +826,21 @@ export function metaRefreshTarget(content = "", base = "") {
   }
 }
 
+/** @param {string[]} items */
 function examples(items = [], limit = EXAMPLE_LIMIT) {
   const shown = items.slice(0, limit).join(", ");
   return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
 }
 
+/** @param {AuditPage} [page]
+ * @param {string} [label] */
 export function pageRuleFindings(page = {}, label = page.url) {
+  /** @type {AuditFinding[]} */
   const findings = [];
+  /** @param {string} type
+   * @param {string} severity
+   * @param {string} title
+   * @param {Record<string, unknown>} finding */
   const add = (type, severity, title, finding) =>
     findings.push({ type, severity, title: `${title} on ${label}`, ...finding });
   const rendered = page.rendered || {};
@@ -889,6 +981,7 @@ export function pageRuleFindings(page = {}, label = page.url) {
   return findings;
 }
 
+/** @type {[string, string, string, boolean, string][]} */
 const ACCESSIBILITY_CHECKS = [
   ["unlabeledControls", "form field without a label", "1.3.1 and 4.1.2", true, "form fields without a label"],
   ["unnamedButtons", "button with no accessible name", "4.1.2", true, "buttons with no accessible name"],
@@ -934,12 +1027,14 @@ export const ACCESSIBILITY_CHECK_LIST = [
   { noun: "page with no main landmark", criterion: "1.3.1 and 2.4.1", serious: false }
 ];
 
+/** @param {import("./audit/types").AccessibilityReport | undefined} report
+ * @param {string | undefined} label */
 export function accessibilityFinding(report, label) {
   if (!report) return null;
   const parts = [];
   let serious = false;
   for (const [key, noun, criterion, isSerious, plural] of ACCESSIBILITY_CHECKS) {
-    const entry = report[key];
+    const entry = /** @type {import("./audit/types").AccessibilitySample | undefined} */ (report[key]);
     if (!entry?.count) continue;
     if (isSerious) serious = true;
     const [example] = entry.examples;
@@ -976,8 +1071,11 @@ export function accessibilityFinding(report, label) {
   };
 }
 
+/** @param {string} kind
+ * @param {string[]} urls */
 function sitemapFinding(kind, urls) {
-  const table = {
+  /** @type {Record<string, { title: string, why: string, fix: string }>} */
+  const lookup = {
     redirect: {
       title: "Sitemap lists URLs that redirect",
       why: "A sitemap should list only final URLs. Redirects in it waste crawl visits and send mixed signals about which URL you want indexed.",
@@ -1003,7 +1101,8 @@ function sitemapFinding(kind, urls) {
       why: "Google can't crawl these pages, so listing them in the sitemap does nothing and shows as an error in Search Console.",
       fix: "Remove these URLs from the sitemap, or allow them in robots.txt."
     }
-  }[kind];
+  };
+  const table = lookup[kind];
   return {
     type: "issue",
     severity: kind === "redirect" || kind === "canonicalised" ? "notice" : "warning",
@@ -1017,6 +1116,7 @@ function sitemapFinding(kind, urls) {
   };
 }
 
+/** @param {{ pages?: AuditPage[], robots?: import("./audit/types").FetchedText | null, sitemapUrls?: string[], sitemapProbes?: AuditPage[], hostVariants?: (HostVariant | null | undefined)[], hreflangProbes?: AuditPage[] }} [context] */
 export function siteRuleFindings({
   pages = [],
   robots = null,
@@ -1025,10 +1125,12 @@ export function siteRuleFindings({
   hostVariants = [],
   hreflangProbes = []
 } = {}) {
+  /** @type {AuditFinding[]} */
   const findings = [];
   const rules = robotsRules(robots);
   const sitemapSet = new Set(sitemapUrls.map(comparableUrl).filter(Boolean));
 
+  /** @type {Record<string, string[]>} */
   const byKind = { status: [], noindex: [], robots: [], redirect: [], canonicalised: [] };
   const checked = new Set();
   for (const page of [...pages, ...sitemapProbes]) {
@@ -1038,7 +1140,7 @@ export function siteRuleFindings({
     const verdict = indexabilityOf(page, rules);
     const reasonCodes = new Set(verdict.reasons.map((reason) => reason.code));
     const primary = ["status", "redirect", "noindex", "robots", "canonicalised"].find((code) => reasonCodes.has(code));
-    if (primary) byKind[primary].push(page.url);
+    if (primary) byKind[primary].push(/** @type {string} */ (page.url));
   }
   for (const kind of ["status", "noindex", "robots", "redirect", "canonicalised"]) {
     if (byKind[kind].length) findings.push(sitemapFinding(kind, byKind[kind]));
@@ -1068,6 +1170,7 @@ export function siteRuleFindings({
     }
   }
 
+  /** @type {Map<string, string[]>} */
   const hygiene = new Map();
   const urlsToCheck = new Set();
   for (const page of pages) {
@@ -1077,7 +1180,7 @@ export function siteRuleFindings({
   for (const url of [...urlsToCheck].filter(Boolean).sort()) {
     for (const problem of urlHygieneProblems(url)) {
       if (!hygiene.has(problem)) hygiene.set(problem, []);
-      hygiene.get(problem).push(url);
+      hygiene.get(problem)?.push(url);
     }
   }
   if (hygiene.size) {
@@ -1126,26 +1229,34 @@ export function siteRuleFindings({
   return findings;
 }
 
+/** @param {AuditPage[]} pages */
 export function hreflangProbeTargets(pages = [], limit = 20) {
+  /** @param {string | undefined} value */
   const hostOf = (value) => {
     try {
-      return new URL(value).hostname.toLowerCase();
+      return new URL(String(value)).hostname.toLowerCase();
     } catch {
       return "";
     }
   };
   const crawled = new Set(pages.flatMap((page) => pageAliases(page)));
+  /** @type {string[]} */
   const targets = [];
   for (const page of pages)
     for (const entry of page.rendered?.hreflangs || page.static?.hreflangs || []) {
       const target = comparableUrl(entry.href);
-      if (!target || crawled.has(target) || !hostOf(entry.href) || targets.includes(entry.href)) continue;
-      targets.push(entry.href);
+      const href = /** @type {string} */ (entry.href);
+      if (!target || crawled.has(target) || !hostOf(href) || targets.includes(href)) continue;
+      targets.push(href);
       if (targets.length >= limit) return targets;
     }
   return targets;
 }
 
+/** @param {AuditPage} page
+ * @param {string} declared
+ * @param {RobotsRules | null} rules
+ * @returns {IndexReason[]} */
 function uncrawledTargetReasons(page, declared, rules) {
   const pageUrl = page.rendered?.finalUrl || page.finalUrl || page.url || "";
   let target;
@@ -1161,7 +1272,10 @@ function uncrawledTargetReasons(page, declared, rules) {
   return [];
 }
 
+/** @param {AuditPage[]} pages
+ * @param {RobotsRules | null} [rules] */
 export function canonicalTargetFindings(pages = [], rules = null) {
+  /** @type {Map<string, AuditPage>} */
   const byUrl = new Map();
   for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
   const problems = [];
@@ -1199,7 +1313,11 @@ export function canonicalTargetFindings(pages = [], rules = null) {
   ];
 }
 
+/** @param {AuditPage[]} pages
+ * @param {RobotsRules | null} rules
+ * @param {AuditPage[]} probes */
 function hreflangFindings(pages = [], rules = null, probes = []) {
+  /** @type {Map<string, AuditPage>} */
   const byUrl = new Map();
   for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
   const probed = new Set();
@@ -1270,13 +1388,16 @@ function hreflangFindings(pages = [], rules = null, probes = []) {
 const SUGGESTION_LIMIT = 30;
 const WEAK_LINK_SCORE = 40;
 
+/** @param {unknown} [value] */
 const normalizeText = (value = "") =>
   ` ${String(value || "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()} `;
 
+/** @param {AuditPage} page */
 function targetPhrases(page = {}) {
+  /** @type {import("./audit/types").RenderedPageFacts} */
   const rendered = page.rendered || {};
   const titleCore = String(rendered.title || "")
     .split(/\s+[|–—·:-]\s+/)[0]
@@ -1289,6 +1410,7 @@ function targetPhrases(page = {}) {
   );
 }
 
+/** @param {string} [url] */
 function pathOf(url = "") {
   try {
     const parsed = new URL(url);
@@ -1298,19 +1420,24 @@ function pathOf(url = "") {
   }
 }
 
+/** @param {AuditPage[]} pages */
 export function internalLinkSuggestions(pages = []) {
   const graph = linkGraph(pages);
   const linked = graph.edges.map((targets) => new Set(targets));
   const suggestions = [];
+  /** @type {Map<number, string>} */
   const bodies = new Map();
+  /** @param {number} index
+   * @param {AuditPage} page */
   const bodyOf = (index, page) => {
     if (!bodies.has(index)) bodies.set(index, normalizeText(page.rendered?.bodyText || ""));
-    return bodies.get(index);
+    return /** @type {string} */ (bodies.get(index));
   };
-  const candidates = pages
-    .map((page, index) => ({ page, index }))
-    .filter(({ page }) => page.indexability?.indexable !== false && Number.isFinite(page.linkScore))
-    .sort((a, b) => b.page.linkScore - a.page.linkScore);
+  const candidates = /** @type {{ page: AuditPage & { linkScore: number }, index: number }[]} */ (
+    pages
+      .map((page, index) => ({ page, index }))
+      .filter(({ page }) => page.indexability?.indexable !== false && Number.isFinite(page.linkScore))
+  ).sort((a, b) => b.page.linkScore - a.page.linkScore);
   for (const { page: target, index: targetIndex } of [...candidates].reverse()) {
     if (target.linkScore >= WEAK_LINK_SCORE) continue;
     const phrases = targetPhrases(target);
@@ -1337,11 +1464,16 @@ export function internalLinkSuggestions(pages = []) {
   return suggestions;
 }
 
+/** @typedef {{ kind: string, url: string, expectedOrigin: string, result?: { status?: number | null, url?: string, canonical?: string } | null }} HostVariant */
+
+/** @param {(HostVariant | null | undefined)[]} variants */
 export function hostVariantFindings(variants = []) {
+  /** @type {AuditFinding[]} */
   const findings = [];
   for (const variant of variants) {
     if (!variant?.result || variant.result.status === null || variant.result.status === undefined) continue;
-    const { result, kind, url, expectedOrigin } = variant;
+    const { kind, url, expectedOrigin } = variant;
+    const result = /** @type {{ status: number, url?: string, canonical?: string }} */ (variant.result);
     if (!(result.status >= 200 && result.status < 300)) continue;
     let finalOrigin;
     try {
@@ -1372,6 +1504,7 @@ export function hostVariantFindings(variants = []) {
   return findings;
 }
 
+/** @param {string} [startUrl] */
 export function hostVariantProbes(startUrl = "") {
   let start;
   try {
@@ -1397,7 +1530,9 @@ export function hostVariantProbes(startUrl = "") {
   return probes;
 }
 
+/** @param {AuditPage[]} pages */
 export function indexabilitySummary(pages = []) {
+  /** @type {Record<string, number>} */
   const byReason = {};
   let indexable = 0;
   for (const page of pages) {
@@ -1413,9 +1548,10 @@ export function indexabilitySummary(pages = []) {
   };
 }
 
+/** @param {unknown} value */
 function hostnameOf(value) {
   try {
-    return new URL(value).hostname.toLowerCase();
+    return new URL(String(value)).hostname.toLowerCase();
   } catch {
     return "";
   }
