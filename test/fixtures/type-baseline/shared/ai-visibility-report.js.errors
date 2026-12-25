@@ -17,6 +17,3 @@ TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ at: any; mentionRate: any; citationRate: any; share
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ at: any; mentionRate: any; citationRate: any; share
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ openai: "ChatGPT"; anthropic: "Claude";
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ openai: "ChatGPT"; anthropic: "Claude";
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ openai: "ChatGPT"; anthropic: "Claude";

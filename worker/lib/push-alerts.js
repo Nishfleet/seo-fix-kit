@@ -3,6 +3,7 @@ import { fetchPublicOnce, safeFetch } from "../../shared/url-safety.js";
 
 const TIMEOUT_MS = 8000;
 
+/** @param {unknown} value @returns {string} */
 function httpsUrl(value) {
   try {
     const url = new URL(String(value || "").trim());
@@ -12,7 +13,9 @@ function httpsUrl(value) {
   }
 }
 
+/** @param {Partial<Env>} [env] @returns {Array<{ kind: "ntfy" | "slack", url: string }>} */
 export function pushAlertTargets(env = {}) {
+  /** @type {Array<{ kind: "ntfy" | "slack", url: string }>} */
   const targets = [];
   const ntfy = httpsUrl(env.ALERT_NTFY_URL);
   if (ntfy) targets.push({ kind: "ntfy", url: ntfy });
@@ -21,6 +24,11 @@ export function pushAlertTargets(env = {}) {
   return targets;
 }
 
+/** @param {{ kind: string }} target
+ * @param {unknown} line
+ * @param {string} [appOrigin]
+ * @returns {{ method: string, headers: Record<string, string>, body: string }}
+ */
 export function pushAlertRequest(target, line, appOrigin = "https://seofixkit.com") {
   const text = String(line || "").slice(0, 1000);
   if (target.kind === "ntfy") {
@@ -45,6 +53,11 @@ export function pushAlertRequest(target, line, appOrigin = "https://seofixkit.co
   };
 }
 
+/** @param {Partial<Env>} env
+ * @param {unknown} line
+ * @param {{ fetcher?: (input: string, init?: RequestInit) => Promise<Response> }} [options]
+ * @returns {Promise<number>}
+ */
 export async function sendPushAlert(env, line, { fetcher = safeFetch } = {}) {
   let sent = 0;
   for (const target of pushAlertTargets(env)) {

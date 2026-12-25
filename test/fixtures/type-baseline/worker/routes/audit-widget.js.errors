@@ -1,7 +1,4 @@
 TS2339: Property 'code' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { url: string; email: string; company: boolean; timeToSubmitMs: number; }; } | { error: { error: string;
-TS2339: Property 'error' does not exist on type '{ data: { url: string; email: string; company: boolean; timeToSubmitMs: number; }; } | { error: { error: string
-TS2339: Property 'error' does not exist on type '{ data: { url: string; email: string; company: boolean; timeToSubmitMs: number; }; } | { error: { error: string
 TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
 TS7006: Parameter '_params' implicitly has an 'any' type.
 TS7006: Parameter '_params' implicitly has an 'any' type.

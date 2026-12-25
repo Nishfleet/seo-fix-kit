@@ -1,12 +1,4 @@
 TS2322: Type 'any[]' is not assignable to type 'never[]'.
-TS2339: Property 'data' does not exist on type '{ data: { metric: string; target: number; by?: string | null | undefined; }; } | { error: { error: string; field
-TS2339: Property 'data' does not exist on type '{ data: { name: string; ops: { pageUrl: string; key: string; value: string; }[]; }; } | { error: { error: string
-TS2339: Property 'data' does not exist on type '{ data: { name: string; ops: { pageUrl: string; key: string; value: string; }[]; }; } | { error: { error: string
-TS2339: Property 'data' does not exist on type '{ data: { name: string; ops: { pageUrl: string; key: string; value: string; }[]; }; } | { error: { error: string
-TS2339: Property 'error' does not exist on type '{ data: { metric: string; target: number; by?: string | null | undefined; }; } | { error: { error: string; fiel
-TS2339: Property 'error' does not exist on type '{ data: { metric: string; target: number; by?: string | null | undefined; }; } | { error: { error: string; fiel
-TS2339: Property 'error' does not exist on type '{ data: { name: string; ops: { pageUrl: string; key: string; value: string; }[]; }; } | { error: { error: strin
-TS2339: Property 'error' does not exist on type '{ data: { name: string; ops: { pageUrl: string; key: string; value: string; }[]; }; } | { error: { error: strin
 TS2551: Property 'hasAnalytics' does not exist on type '{ connected: boolean; daily: never[]; analytics: never[]; history: never[]; } | { connected: boolean; se
 TS7006: Parameter 'change' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
@@ -26,9 +18,6 @@ TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
-TS7006: Parameter 'op' implicitly has an 'any' type.
-TS7006: Parameter 'op' implicitly has an 'any' type.
-TS7006: Parameter 'op' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.

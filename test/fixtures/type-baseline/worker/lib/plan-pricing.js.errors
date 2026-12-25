@@ -43,7 +43,6 @@ TS7031: Binding element 'cache' implicitly has an 'any' type.
 TS7031: Binding element 'crawlsPerMonth' implicitly has an 'any' type.
 TS7031: Binding element 'pagesPerCrawl' implicitly has an 'any' type.
 TS7053: Element implicitly has an 'any' type because expression of type '`${string}:year`' can't be used to index type '{}'.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ founder: number; agency_workspace: 100; pr
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ T1: { discountPercent: number; fixPack: { price:
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ day: string; week: string; month: string; year: 
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

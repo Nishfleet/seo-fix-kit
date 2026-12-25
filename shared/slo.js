@@ -30,6 +30,10 @@ export const BURN_WINDOWS = Object.freeze([
 
 export const MIN_BAD_EVENTS = 2;
 
+/** @typedef {{ good?: unknown, total?: unknown }} SloCounts */
+/** @typedef {{ name: string, target: number }} SloTarget */
+
+/** @param {SloCounts | undefined} counts @param {number} target @returns {number} */
 export function burnRate({ good = 0, total = 0 } = {}, target) {
   const all = Math.max(0, Number(total) || 0);
   if (!all) return 0;
@@ -37,15 +41,20 @@ export function burnRate({ good = 0, total = 0 } = {}, target) {
   return bad / all / (1 - target);
 }
 
+/** @param {SloCounts | undefined} counts @param {number} target @returns {number} */
 export function budgetRemaining({ good = 0, total = 0 } = {}, target) {
   return 1 - burnRate({ good, total }, target);
 }
 
+/** @param {SloCounts} [counts] @returns {number | null} */
 export function sliRatio({ good = 0, total = 0 } = {}) {
   const all = Number(total) || 0;
   return all ? Math.min(1, Math.max(0, (Number(good) || 0) / all)) : null;
 }
 
+/** @param {SloTarget} slo
+ * @param {Record<string, { long?: SloCounts, short?: SloCounts } | undefined> | null | undefined} counts
+ */
 export function burningWindow(slo, counts) {
   for (const window of BURN_WINDOWS) {
     const long = counts?.[window.key]?.long;
@@ -62,19 +71,23 @@ export function burningWindow(slo, counts) {
   return null;
 }
 
+/** @param {number} value @param {number} [digits] @param {(value: number) => number} [round] */
 const percent = (value, digits = 2, round = Math.floor) =>
   `${(round(value * 10 ** (digits + 2)) / 10 ** digits).toFixed(digits)}%`;
+/** @param {SloTarget} slo */
 const targetText = (slo) => percent(slo.target, 1, Math.round);
 
+/** @param {SloTarget} slo @param {SloCounts | null | undefined} period @returns {string} */
 export function sloSummaryLine(slo, period) {
   const ratio = sliRatio(period || {});
   if (ratio === null) return `${slo.name}: no data in ${SLO_PERIOD_DAYS} days (target ${targetText(slo)}).`;
-  const remaining = budgetRemaining(period, slo.target);
+  const remaining = budgetRemaining(/** @type {SloCounts} */ (period), slo.target);
   return `${slo.name}: ${percent(ratio)} over ${SLO_PERIOD_DAYS} days (target ${targetText(slo)}), ${
     remaining <= 0 ? "error budget spent" : `${percent(remaining, 0)} of error budget left`
   }.`;
 }
 
+/** @param {SloTarget} slo @param {{ window: string, bad: number, total: number, longRate: number }} burn @returns {string} */
 export function burnAlertLine(slo, burn) {
   const hours = burn.window === "fast" ? "1 hour" : "6 hours";
   return `SLO burn: ${slo.name}. ${burn.bad} of ${burn.total} missed in the last ${hours} (burn rate ${Math.round(burn.longRate)}x, target ${targetText(slo)}).`;

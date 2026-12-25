@@ -3,17 +3,19 @@ import { ISSUE_CATEGORIES, affectedUrls, issueCategory } from "./issue-list.js";
 import { ownerCanFix } from "./platform-limits.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
-const severityRank = (severity) => SEVERITY_RANK[severity] ?? 3;
+/** @param {string} severity @returns {number} */
+const severityRank = (severity) => SEVERITY_RANK[/** @type {keyof typeof SEVERITY_RANK} */ (severity)] ?? 3;
 
 /** @param {any} report
  * @returns {any[]} the open findings in the order the report's To fix list shows them.
  */
 export function openFindings(report) {
-  const open = (report?.findings || []).filter((finding) => finding && finding.severity !== "good");
+  const open = (report?.findings || []).filter((/** @type {any} */ finding) => finding && finding.severity !== "good");
   if ((report?.searchPerformance || report?.search_performance)?.status !== "ready") return open;
   const plan = report.repairPlan || [];
+  /** @param {any} finding */
   const rank = (finding) => {
-    const index = plan.findIndex((item) => item.title === finding.title);
+    const index = plan.findIndex((/** @type {any} */ item) => item.title === finding.title);
     return index === -1 ? plan.length : index;
   };
   return [...open].sort((a, b) => rank(a) - rank(b));
@@ -24,6 +26,7 @@ export function openFindings(report) {
  * problems first appear.
  */
 export function problemGroups(findings) {
+  /** @type {Map<string, { key: string, finding: any }>} */
   const groups = new Map();
   for (const finding of findings) {
     const key = issuePatternKey(finding.title);
@@ -55,6 +58,7 @@ export function planFor(plan, finding) {
   );
 }
 
+/** @param {any} finding @returns {string} */
 export function issueArea(finding) {
   const key = issueCategory(finding);
   return ISSUE_CATEGORIES.find((item) => item.key === key)?.label || "Other";
@@ -71,9 +75,11 @@ export function toFixList(report) {
   const groups = problemGroups(issues);
   const plan = report?.repairPlan || [];
   const points = problemPoints(report);
-  const first = fixFirst(report, issues)
-    .map((fix) => groups.find((group) => group.key === issuePatternKey(fix.title)))
-    .filter(Boolean);
+  const first = /** @type {{ key: string, finding: any }[]} */ (
+    fixFirst(report, issues)
+      .map((fix) => groups.find((group) => group.key === issuePatternKey(fix.title)))
+      .filter(Boolean)
+  );
   return [...first, ...groups.filter((group) => !first.includes(group))].map((group, index) => {
     const planned = planFor(plan, group.finding);
     const pages = affectedUrls(group.finding, issues).length;

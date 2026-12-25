@@ -136,7 +136,7 @@ function describeIssue(issue) {
 /** @template T
  * @param {Request} request
  * @param {import("zod").ZodType<T>} schema
- * @returns {Promise<{ data: T } | { error: { error: string, field?: string } }>}
+ * @returns {Promise<{ data: T, error?: undefined } | { error: { error: string, field?: string }, data?: undefined }>}
  */
 async function parseJsonBody(request, schema) {
   const input = await request.json().catch(() => undefined);

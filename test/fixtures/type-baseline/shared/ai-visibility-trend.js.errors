@@ -11,4 +11,3 @@ TS7006: Parameter 'run' implicitly has an 'any' type.
 TS7006: Parameter 'sum' implicitly has an 'any' type.
 TS7006: Parameter 'trend' implicitly has an 'any' type.
 TS7031: Binding element 'competitors' implicitly has an 'any[]' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ openai: "ChatGPT"; anthropic: "Claude"; pe

@@ -1,10 +1,4 @@
 TS2339: Property 'created_at' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { events?: "all" | "default" | unknown[] | undefined; sites?: string[] | undefined; }; } | { error: { er
-TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; events?: "all" | "default" | unknown[] | undefined; sites?: string[] 
-TS2339: Property 'error' does not exist on type '{ data: { events?: "all" | "default" | unknown[] | undefined; sites?: string[] | undefined; }; } | { error: { e
-TS2339: Property 'error' does not exist on type '{ data: { events?: "all" | "default" | unknown[] | undefined; sites?: string[] | undefined; }; } | { error: { e
-TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; events?: "all" | "default" | unknown[] | undefined; sites?: string[]
-TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; events?: "all" | "default" | unknown[] | undefined; sites?: string[]
 TS2339: Property 'id' does not exist on type '{}'.
 TS2339: Property 'id' does not exist on type '{}'.
 TS2339: Property 'last_delivery_at' does not exist on type '{}'.

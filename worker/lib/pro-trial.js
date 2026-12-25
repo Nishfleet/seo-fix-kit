@@ -7,6 +7,7 @@ export const TRIAL_DATA_BUDGET_USD = 1;
 export const TRIAL_AI_VISIBILITY_SITES = 1;
 const DAY_MS = 86_400_000;
 
+/** @param {Partial<Env> | null | undefined} env @returns {number} */
 export function proTrialDays(env) {
   const raw = String(env?.SEOFIXKIT_PRO_TRIAL_DAYS ?? "").trim();
   if (!raw) return PRO_TRIAL_DEFAULT_DAYS;
@@ -15,6 +16,7 @@ export function proTrialDays(env) {
   return Math.min(days, PRO_TRIAL_MAX_DAYS);
 }
 
+/** @param {unknown} ownerEmail @returns {Promise<string>} */
 const trialKey = (ownerEmail) =>
   sha256Hex(
     `pro-trial:${String(ownerEmail || "")
@@ -22,6 +24,7 @@ const trialKey = (ownerEmail) =>
       .toLowerCase()}`
   );
 
+/** @param {Partial<Env> | null | undefined} env @param {string | null | undefined} ownerEmail @returns {Promise<boolean>} */
 export async function proTrialEligible(env, ownerEmail) {
   if (!proTrialDays(env) || !ownerEmail || !env?.WAITLIST_DB) return false;
   try {
@@ -41,11 +44,16 @@ export async function proTrialEligible(env, ownerEmail) {
   }
 }
 
+/** @param {{ trialPeriodDays?: unknown, metadataTrialDays?: unknown }} [subscription] @returns {number} */
 export function trialDaysFrom(subscription = {}) {
   const days = Number(subscription.trialPeriodDays || subscription.metadataTrialDays || 0);
   return Number.isInteger(days) && days > 0 ? Math.min(days, PRO_TRIAL_MAX_DAYS) : 0;
 }
 
+/** @param {{ trialPeriodDays?: unknown, metadataTrialDays?: unknown, nextBillingDate?: string | null }} subscription
+ * @param {string} startedAt
+ * @returns {string}
+ */
 export function trialEndFor(subscription, startedAt) {
   const days = trialDaysFrom(subscription);
   if (!days) return "";
@@ -58,6 +66,10 @@ export function trialEndFor(subscription, startedAt) {
   return fallback;
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, subscription: any, entitlementId: unknown, now: string }} input
+ * @returns {Promise<string>}
+ */
 export async function startProTrial(env, { ownerEmail, subscription, entitlementId, now }) {
   const endsAt = trialEndFor(subscription, now);
   if (!endsAt || !entitlementId || !subscription?.subscriptionId) return "";
@@ -73,6 +85,9 @@ export async function startProTrial(env, { ownerEmail, subscription, entitlement
   return endsAt;
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string | null | undefined} ownerEmail @param {number} [now]
+ * @returns {Promise<string>}
+ */
 export async function proTrialEndsAt(env, ownerEmail, now = Date.now()) {
   if (!ownerEmail || !env?.WAITLIST_DB) return "";
   const at = new Date(now).toISOString();
@@ -88,6 +103,9 @@ export async function proTrialEndsAt(env, ownerEmail, now = Date.now()) {
   return String(row?.trial_ends_at || "");
 }
 
+/** @param {Env} env @param {{ subscriptionId: unknown, entitlementId: unknown, now: string }} input
+ * @returns {Promise<string>}
+ */
 export async function carryTrialToPlan(env, { subscriptionId, entitlementId, now }) {
   if (!subscriptionId || !entitlementId) return "";
   const trial = await env.WAITLIST_DB.prepare(
@@ -102,14 +120,19 @@ export async function carryTrialToPlan(env, { subscriptionId, entitlementId, now
   )
     .bind(trial.ends_at, entitlementId)
     .run();
-  return trial.ends_at;
+  return /** @type {string} */ (trial.ends_at);
 }
 
+/** @param {string | null | undefined} endsAt @param {number | Date} [now] @returns {number} */
 export function trialDaysLeft(endsAt, now = Date.now()) {
   const left = Date.parse(endsAt || "") - new Date(now).getTime();
   return Number.isFinite(left) && left > 0 ? Math.min(PRO_TRIAL_MAX_DAYS, Math.ceil(left / 86400000)) : 0;
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, subscriptionId: unknown, entitlementId: unknown, now: string }} input
+ * @returns {Promise<string>}
+ */
 export async function moveTrialToSubscription(env, { ownerEmail, subscriptionId, entitlementId, now }) {
   if (!ownerEmail || !subscriptionId || !entitlementId) return "";
   await env.WAITLIST_DB.prepare("UPDATE pro_trials SET subscription_id = ? WHERE email_hash = ? AND ends_at > ?")

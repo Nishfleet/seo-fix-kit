@@ -64,7 +64,10 @@ export function withRateRanges(summary) {
   if (!summary || typeof summary !== "object") return summary;
   const answers = Number(summary.answers) || 0;
   const voices = Array.isArray(summary.shareOfVoice) ? summary.shareOfVoice : [];
-  const named = voices.reduce((sum, row) => sum + (Number(row?.mentions) || 0), 0);
+  const named = voices.reduce(
+    (/** @type {number} */ sum, /** @type {any} */ row) => sum + (Number(row?.mentions) || 0),
+    0
+  );
   return {
     ...summary,
     mentionRange: rateRange(summary.mentionRate, answers),
@@ -86,11 +89,11 @@ export function withRateRanges(summary) {
         }
       : {}),
     ...(Array.isArray(summary.shareOfVoice)
-      ? { shareOfVoice: voices.map((row) => ({ ...row, shareRange: rateRange(row?.share, named) })) }
+      ? { shareOfVoice: voices.map((/** @type {any} */ row) => ({ ...row, shareRange: rateRange(row?.share, named) })) }
       : {}),
     ...(Array.isArray(summary.recommendation)
       ? {
-          recommendation: summary.recommendation.map((row) => ({
+          recommendation: summary.recommendation.map((/** @type {any} */ row) => ({
             ...row,
             recommendedRange: rateRange(row?.recommended, row?.answers),
             topPickRange: rateRange(row?.topPick, row?.answers)

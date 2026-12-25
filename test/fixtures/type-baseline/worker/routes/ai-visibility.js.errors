@@ -1,14 +1,9 @@
 TS18047: 'view.latest' is possibly 'null'.
 TS18047: 'view.latest' is possibly 'null'.
-TS2322: Type 'any' is not assignable to type 'never'.
-TS2322: Type 'any' is not assignable to type 'never'.
-TS2322: Type 'any' is not assignable to type 'never'.
-TS2322: Type 'any[]' is not assignable to type 'never[]'.
 TS2322: Type 'any[]' is not assignable to type 'never[]'.
 TS2322: Type 'any[]' is not assignable to type 'never[]'.
 TS2322: Type '{ full: any[]; daily: any[]; } | undefined' is not assignable to type 'null | undefined'.
 TS2322: Type '{ name: any; keywords: any[]; bestPosition: number; ownPages: number; }[]' is not assignable to type 'never[]'.
-TS2322: Type '{ name: string; host: string; }[]' is not assignable to type 'never[]'.
 TS2339: Property 'answers' does not exist on type '{ id: any; host: any; brand: { name: any; aliases: any; host: any; }; competitors: any; personas: any; places
 TS2339: Property 'answers' does not exist on type '{ id: any; host: any; brand: { name: any; aliases: any; host: any; }; competitors: any; personas: any; places
 TS2339: Property 'daily' does not exist on type '{ full: any[]; daily: any[]; } | undefined'.
@@ -118,10 +113,6 @@ TS7006: Parameter 'sample' implicitly has an 'any' type.
 TS7006: Parameter 'siteId' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type '"" | "agency_workspace" | "fix_pack" | "founder" | "proof_monitoring"' can't be used to
-TS7053: Element implicitly has an 'any' type because expression of type '"" | "agency_workspace" | "fix_pack" | "founder" | "proof_monitoring"' can't be used to
-TS7053: Element implicitly has an 'any' type because expression of type '"" | "agency_workspace" | "fix_pack" | "founder" | "proof_monitoring"' can't be used to
-TS7053: Element implicitly has an 'any' type because expression of type '"" | "agency_workspace" | "fix_pack" | "founder" | "proof_monitoring"' can't be used to
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google AI Overviews"; chat_gpt: "
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google AI Overviews"; chat_gpt: "
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ openai: "ChatGPT"; anthropic: "Claude"; pe
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ proof_monitoring: 20; agency_workspace:
