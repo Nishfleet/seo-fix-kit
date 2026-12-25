@@ -8,7 +8,7 @@ import { normalizeKeyword, volumeIndex, volumeLabel } from "./keyword-volume.js"
 /** @typedef {import("./keyword-volume.js").SkippedKeywordVolumes} SkippedKeywordVolumes */
 /** @typedef {import("./keyword-volume.js").KeywordVolumeRow} KeywordVolumeRow */
 /** @typedef {Record<string, unknown>} RawKeywordRow */
-/** @typedef {{ keywordRows?: unknown, keyword_rows?: unknown, keywordRankRows?: unknown, keyword_rank_rows?: unknown, keywordCsv?: unknown, keyword_csv?: unknown, searchConsoleRows?: unknown, search_console_rows?: unknown, gscRows?: unknown, gsc_rows?: unknown }} KeywordInput */
+/** @typedef {{ keywordRows?: unknown, keyword_rows?: unknown, keywordRankRows?: unknown, keyword_rank_rows?: unknown, keywordCsv?: unknown, keyword_csv?: unknown, searchConsoleRows?: unknown, search_console_rows?: unknown, gscRows?: unknown, gsc_rows?: unknown, [field: string]: unknown }} KeywordInput */
 /** @typedef {{ id: string, query: string, normalizedQuery: string, pageUrl: string, clicks: number, impressions: number, ctr: number, position: number, previousClicks: number, previousImpressions: number, previousCtr: number, previousPosition: number, source: string }} KeywordRow */
 /** @typedef {{ ok: false, error: string, rows?: undefined } | { ok: true, rows: KeywordRow[], error?: undefined }} ParsedKeywordRows */
 /** @typedef {ReturnType<typeof enrichKeywordRow> & { searchVolume?: number, searchVolumeLow?: number, searchVolumeHigh?: number, searchVolumeConfidence?: string }} AuditKeywordRow */

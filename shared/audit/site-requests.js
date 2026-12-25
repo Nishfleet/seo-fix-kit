@@ -15,7 +15,7 @@ import { discoverSitemap } from "./crawl.js";
 /** @typedef {import("./types").PrivateDnsGuard} PrivateDnsGuard */
 /** @typedef {import("./crawl-site.js").RenderTabs} RenderTabs */
 /** @typedef {ReturnType<typeof import("./crawl.js").createCrawlPolicy>} CrawlPolicy */
-/** @typedef {{ competitorUrls?: unknown, competitor_urls?: unknown, competitors?: unknown }} CompetitorUrlInput */
+/** @typedef {{ competitorUrls?: unknown, competitor_urls?: unknown, competitors?: unknown, [field: string]: unknown }} CompetitorUrlInput */
 /** @typedef {{ appOrigin?: string, fetchText: (url: string) => Promise<FetchedText>, options: { appOrigin?: string, skipSiteProbes?: boolean }, origin: string, startUrl: string, startedAt: number }} SiteFetchInput */
 /** @typedef {{ allowLocalAudits?: boolean, browserPending?: unknown, competitorsPending?: Promise<unknown> | null, crawlPending: Promise<{ checkpoint?: unknown, pages: AuditPage[] }>, crawlPolicy: CrawlPolicy, fetchImpl: (input: string, init?: RequestInit) => Promise<Response>, inspectPage: (url: string, tabs: RenderTabs, extraction: never[], options: { polite?: CrawlPolicy["polite"] }) => Promise<AuditPage | null>, maxPages: number, options: CompetitorUrlInput & { crawlInventoryMaxUrls?: number, crawlInventoryMaxSitemaps?: number, skipCompetitors?: boolean }, origin: string, privateDnsGuard?: PrivateDnsGuard | null, robotsPending: Promise<FetchedText | null>, sitemapPending: Promise<{ url?: string, ok?: boolean } | null>, startConsentProbe: () => Promise<unknown>, startUrl: string, stopAt?: number | null, tabs: RenderTabs & { close(): unknown }, urlGuard?: UrlGuard }} SideTaskInput */
 
