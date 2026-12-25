@@ -32,6 +32,7 @@ import { HELP_ARTICLES } from "../../shared/help-articles.js";
 import { ogCardUrl } from "./og-cards.js";
 import { NEW_LOOK_HEAD_SCRIPT } from "../lib/new-look.js";
 import { dataForSeoOn, rankTrackingOn } from "../lib/rank-tracking.js";
+import { agencyBookingForm } from "../../shared/agency-booking.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -968,6 +969,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
           ${plan.annual ? `<p class="plan-annual">${yearlyLink(origin, plan, `Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.`)}</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
+          ${plan.key === "agency_workspace" ? agencyBookingForm(origin, packaging.agencyBooking, { id: "pricing-agency-call" }) : ""}
           <a class="btn ${plan.featured || index === primaryAt ? "btn-primary" : "btn-secondary"}" href="${escapeHtml(`${origin}${plan.cta.href}`)}">${escapeHtml(ctaLabel(plan.cta.label))}</a>
           ${plan.trialDays && plan !== trialPlan ? trialTimelineHtml(plan) : ""}
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>

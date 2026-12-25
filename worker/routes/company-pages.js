@@ -5,6 +5,7 @@ import { publicProductPageHtml } from "./pages.js";
 import { invoiceBillingEmail } from "../../shared/pricing-flags.js";
 import { escapeHtml } from "../../shared/html.js";
 import { readyIntegrations } from "../lib/integration-ready.js";
+import { agencyBookingSection } from "../../shared/agency-booking.js";
 
 const priceOf = (key, prices = {}) => prices[key] || "";
 
@@ -390,7 +391,7 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix 
         </ul>
         <p>Finding them is the quick part. Writing each fix, putting it in place on every client site and showing the client it worked is what eats the retainer.</p>
         <p class="agency-fit">Running a couple of dozen client sites with a team? Agency Workspace covers up to ${limits.clientSites} client sites and ${limits.teamSeats} team seats on one plan, with white-label client reports. <a href="${origin}/best-seo-tools-for-agencies">Compare it with other agency tools</a>.</p>
-      </section>${agencyFixSteps(wordpressLive, newLook)}${newLook ? "" : freeFixSection(origin, price, freeFix)}
+      </section>${agencyFixSteps(wordpressLive, newLook)}${newLook ? "" : freeFixSection(origin, price, freeFix)}${agencyBookingSection(origin, env)}
       <details class="fold"><summary>White-label reports, client sites, team seats and the audit widget</summary>
       <section class="grid three" aria-label="What you get">
         <article class="panel proof"><strong>Your brand on every report</strong><p>Your logo, colours and domain on client reports, share links and PDFs, on up to ${limits.reportDomains} report domains.</p></article>

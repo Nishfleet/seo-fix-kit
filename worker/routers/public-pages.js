@@ -45,6 +45,7 @@ import { seoMythsHtml } from "../routes/seo-myths-page.js";
 import { agencyToolsHtml } from "../routes/agency-tools-page.js";
 import { AGENCY_TOOLS_PATH } from "../../shared/agency-tools.js";
 import { linkGraphReady } from "../lib/link-graph.js";
+import { AGENCY_BOOKING_PATH, agencyBookingTarget, agencyBookingUrl } from "../../shared/agency-booking.js";
 
 const platformPages = () => import("../routes/platform-pages.js");
 const freeFixRequest = lazy(() => import("../routes/free-fix-requests.js"), "freeFixRequest");
@@ -219,6 +220,18 @@ export function register(app) {
         headers: secureHeaders({ Location: "/agencies#free-fix", "cache-control": "no-store" })
       })
   );
+  app.get(AGENCY_BOOKING_PATH, (c) => {
+    const bookingUrl = agencyBookingUrl(c.env);
+    if (!bookingUrl) return c.notFound();
+    return new Response(null, {
+      status: 303,
+      headers: secureHeaders({
+        Location: agencyBookingTarget(bookingUrl, { sites: c.req.query("sites"), tool: c.req.query("tool") }),
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex"
+      })
+    });
+  });
   app.post("/agencies/free-fix", async (c) => {
     const refused = crossSiteRefusal(c.req.raw, c.env);
     if (refused) return refused;
