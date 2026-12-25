@@ -490,24 +490,26 @@ export function summariseAgentProbes({
   };
 }
 
-const isStore = (pages) =>
-  pages.some((page) =>
-    (page.static?.schemaTypes || page.rendered?.schemaTypes || []).some((type) =>
-      /^(product|productgroup|offer)$/i.test(type)
-    )
+const SERVICE_TYPE = /^(service|professionalservice|financialservice|legalservice|offercatalog)$/i;
+const typesOf = (page) => (page.static?.schemaTypes || page.rendered?.schemaTypes || []).map(String);
+
+/** @description True when a page's schema sells goods: a Product, or for `withOffers` an Offer too. A page that also declares a Service is a service page, where Product and Offer mark up a price or review stars, not something to buy and ship. */
+export function sellsGoods(page, withOffers = false) {
+  const types = typesOf(page);
+  if (types.some((type) => SERVICE_TYPE.test(type))) return false;
+  return types.some((type) =>
+    (withOffers ? /^(product|productgroup|offer)$/i : /^(product|productgroup)$/i).test(type)
   );
+}
+
+const isStore = (pages) => pages.some((page) => sellsGoods(page, true));
 const isSaas = (pages) =>
   pages.some((page) => {
     const href = (page.rendered?.links || page.static?.links || []).map((link) => link.href || "").join(" ");
     return /\/(docs|api|developers?|login|signin|sign-in|app)\b/i.test(href) && /\/pricing\b/i.test(href);
   });
 
-const hasProducts = (pages) =>
-  pages.some((page) =>
-    (page.static?.schemaTypes || page.rendered?.schemaTypes || []).some((type) =>
-      /^(product|productgroup)$/i.test(type)
-    )
-  );
+const hasProducts = (pages) => pages.some((page) => sellsGoods(page));
 
 export function siteKind(pages = []) {
   if (hasProducts(pages)) return "store";
