@@ -1033,7 +1033,7 @@ export function siteRuleFindings({
   const checked = new Set();
   for (const page of [...pages, ...sitemapProbes]) {
     const requested = comparableUrl(page.url);
-    if (!requested || !sitemapSet.has(requested) || checked.has(requested)) continue;
+    if (!requested || !sitemapSet.has(requested) || checked.has(requested) || page.unanswered) continue;
     checked.add(requested);
     const verdict = indexabilityOf(page, rules);
     const reasonCodes = new Set(verdict.reasons.map((reason) => reason.code));

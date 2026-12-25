@@ -11,6 +11,8 @@ import { extractStaticFacts } from "./static-facts.js";
 
 const CANONICAL_HEAD_BYTES = 65_536;
 
+export const RESOURCE_RETRY_MS = 1500;
+const THROTTLED = new Set([408, 425, 429, 503]);
 export const AUDIT_USER_AGENT = `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)`;
 
 /** @description Reads at most maxBytes from the start of a response body, then cancels the rest of the download. */
@@ -67,9 +69,18 @@ function headersToObject(headers) {
 
 /** @description Builds the fetchers for one audit engine. urlGuard decides which addresses may be fetched, privateDnsGuard (when set) refuses hosts that resolve to private addresses, and clock times each request. */
 export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, privateDnsGuard = null, clock }) {
+  /** @description Checks a link or image with HEAD. Any error answer is confirmed with GET, because many servers answer HEAD wrongly, and a server error is asked once more after a pause (rate limits excepted, so a busy server isn't pushed harder), because a busy shared host often fails one request in a crawl and serves the next. */
   async function fetchResourceResult(url) {
     const checked = await fetchResource(url, "HEAD");
-    return checked.status === 403 || checked.status === 405 ? fetchResource(url, "GET") : checked;
+    if (!checked.status || checked.status < 400 || THROTTLED.has(checked.status)) return checked;
+    const fetched = await fetchResource(url, "GET");
+    if (!fetched.status || fetched.status < 500 || THROTTLED.has(fetched.status)) return fetched;
+    await pause(RESOURCE_RETRY_MS);
+    return fetchResource(url, "GET");
+  }
+
+  function pause(ms) {
+    return clock.sleep ? clock.sleep(ms) : new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   async function fetchResource(url, method) {
