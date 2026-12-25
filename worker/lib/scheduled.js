@@ -1,6 +1,7 @@
 import { releaseHeldClientReports, retryClientReportSends } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
+import { sendRecoveryOwnerReminders, sendRecoveryReadyEmails } from "./account-recovery.js";
 import { runPaymentReconcile } from "./payment-reconcile.js";
 import { resumeDuePauses } from "./retention.js";
 import { expireShopifyTestPlans } from "./shopify-billing.js";
@@ -138,6 +139,14 @@ function scheduledLanes(env, extra = {}) {
         (scheduledEnv) => sendLifecycleEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
       ],
       ["sendFeedbackAsks", (scheduledEnv) => sendFeedbackAsks(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })],
+      [
+        "sendRecoveryReadyEmails",
+        (scheduledEnv) => sendRecoveryReadyEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ],
+      [
+        "sendRecoveryOwnerReminders",
+        (scheduledEnv) => sendRecoveryOwnerReminders(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ],
       ["sendDailyOpsDigest", sendDailyOpsDigest],
       ["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)],
       ["publishDueGbpPosts", (scheduledEnv) => publishDueGbpPosts(scheduledEnv)],

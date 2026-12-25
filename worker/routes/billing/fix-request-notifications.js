@@ -14,7 +14,15 @@ import { workspaceSettings } from "../../lib/workspace-settings.js";
 
 export async function notifyAdminBillingAlert(
   env,
-  { reason, fixRequest = null, ownerEmail = "", detail = {}, eventType, webhookId }
+  {
+    reason,
+    fixRequest = null,
+    ownerEmail = "",
+    detail = {},
+    eventType,
+    webhookId,
+    advice = "The webhook is marked error in the admin dashboard. Check Dodo and refund, cancel or reconcile by hand."
+  }
 ) {
   const recipientEmail = adminNotificationEmail(env);
   const fixRequestId = fixRequest?.id || "";
@@ -39,13 +47,13 @@ export async function notifyAdminBillingAlert(
   const lines = [
     `Billing alert: ${reason}`,
     "",
-    `Dodo event: ${eventType} (webhook ${webhookId})`,
+    eventType === "account recovery" ? `Recovery: ${webhookId}` : `Dodo event: ${eventType} (webhook ${webhookId})`,
     owner ? `Customer: ${owner}` : "",
     target ? `Site: ${target}` : "",
     fixRequestId ? `Fix request: ${fixRequestId}` : "",
     ...Object.entries(detail || {}).map(([key, value]) => `${key}: ${value ?? ""}`),
     "",
-    "The webhook is marked error in the admin dashboard. Check Dodo and refund, cancel or reconcile by hand."
+    advice
   ].filter((line, index, all) => line || all[index - 1]);
   const text = lines.join("\n");
   try {

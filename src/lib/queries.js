@@ -15,6 +15,7 @@ export const queryKeys = {
   pendingConnect: ["pending-connect"],
   account: ["account-summary"],
   accountSecurity: ["account-security"],
+  accountRecovery: ["account-recovery"],
   ipAllowlist: ["ip-allowlist"],
   auditLog: ["audit-log"],
   reports: ["reports"],
