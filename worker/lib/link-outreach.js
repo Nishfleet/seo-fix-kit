@@ -13,6 +13,7 @@ import {
   parseHnHits,
   parseMastodonStatuses,
   promisedLinkVerdict,
+  prospectPageFacts,
   safeUrl,
   topicTerms
 } from "../../shared/link-outreach.js";
@@ -271,6 +272,25 @@ export async function checkPromisedLinks(
   });
 }
 
+/** @param {any} opportunity the prospect being pitched
+ * @param {typeof fetch} fetcher the fetcher to read the page with
+ * @param {(host: string) => Promise<boolean> | boolean} [privateAddressResolver] refuses hosts that resolve to private addresses
+ * @returns {Promise<null | { url: string, title: string, facts: string[], linkSentence: string, linkedRival: string }>} the facts on the prospect's most relevant page, or null when it can't be read */
+export async function prospectPage(opportunity = {}, fetcher = safeFetch, privateAddressResolver = undefined) {
+  const domain = registrableDomain(opportunity.domain || "");
+  if (!domain) return null;
+  const url = [
+    opportunity.brokenLink?.from,
+    opportunity.listUrl,
+    ...(opportunity.keywords || []).map((row) => row?.url),
+    `https://${domain}/`
+  ].find((value) => value && registrableDomain(value) === domain);
+  const result = await politeFetcher(fetcher, privateAddressResolver)(url).catch(() => null);
+  if (!result?.ok || !result.html) return null;
+  const facts = prospectPageFacts(result.html, opportunity.linksTo || []);
+  return facts.facts.length ? { url: result.url || url, ...facts } : null;
+}
+
 export async function draftOutreachEmail(
   env,
   { ownerEmail, accessMode, report, opportunity, contactName = "" },
@@ -294,6 +314,7 @@ export async function draftOutreachEmail(
     );
   const site = registrableDomain(report?.url || "");
   const home = (report?.pages || [])[0] || {};
+  const page = await prospectPage(opportunity, fetcher);
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   let payload;
   try {
@@ -320,7 +341,8 @@ export async function draftOutreachEmail(
                 pitchUrl: opportunity.pitchUrl || "",
                 brokenLink: opportunity.brokenLink || null,
                 contactName: cleanText(contactName, 60),
-                siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300)
+                siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300),
+                page
               })
             }
           ]

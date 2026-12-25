@@ -206,6 +206,53 @@ export const PROMISED_LINK_LABELS = Object.freeze({
   unreachable: "Page didn't load"
 });
 
+const FACT_MIN = 40;
+const FACT_MAX = 240;
+const BLOCK = /<(p|li|td|h[1-3]|blockquote|figcaption)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
+
+function sentencesOf(text) {
+  return String(text || "")
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= FACT_MIN && sentence.length <= FACT_MAX);
+}
+
+/** @param {string} html the prospect's page
+ * @param {string[]} rivals rival domains the page may link to
+ * @returns {{ title: string, facts: string[], linkSentence: string, linkedRival: string }} the page's title, up to four sentences worth quoting (figures first), and the sentence that holds a link to a rival */
+export function prospectPageFacts(html = "", rivals = []) {
+  const body = String(html || "")
+    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    .slice(0, 400_000);
+  const title =
+    htmlText(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || "") ||
+    htmlText(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(body)?.[1] || "");
+  const wanted = new Set(rivals.map(registrableDomain).filter(Boolean));
+  const sentences = [];
+  let linkSentence = "";
+  let linkedRival = "";
+  for (const [, , inner] of body.matchAll(BLOCK)) {
+    const text = htmlText(inner);
+    if (!linkSentence && wanted.size) {
+      const anchor = anchorsIn(inner).find((link) => wanted.has(registrableDomain(link.href)));
+      if (anchor) {
+        linkedRival = registrableDomain(anchor.href);
+        const parts = String(text)
+          .split(/(?<=[.!?])\s+/)
+          .map((part) => part.trim());
+        linkSentence = (parts.find((part) => anchor.text && part.includes(anchor.text)) || text).slice(0, FACT_MAX);
+      }
+    }
+    for (const sentence of sentencesOf(text)) if (!sentences.includes(sentence)) sentences.push(sentence);
+    if (sentences.length >= 40) break;
+  }
+  const facts = [
+    ...sentences.filter((sentence) => /\d/.test(sentence)),
+    ...sentences.filter((sentence) => !/\d/.test(sentence))
+  ].slice(0, 4);
+  return { title: title.slice(0, 160), facts, linkSentence, linkedRival };
+}
+
 export const OUTREACH_EMAIL_SCHEMA = {
   type: "object",
   properties: { subject: { type: "string" }, body: { type: "string" } },
@@ -220,18 +267,31 @@ export function outreachEmailPrompt({
   pitchUrl = "",
   contactName = "",
   siteSummary = "",
-  brokenLink = null
+  brokenLink = null,
+  page = null
 }) {
   const broken = brokenLink?.deadUrl ? brokenLink : null;
+  const facts = page?.facts?.length ? page.facts : [];
   return [
     `Write a short outreach email from the team at ${site} to the editor of ${prospect}, asking them to consider linking to ${pitchUrl || `a page on ${site}`}.`,
+    facts.length
+      ? [
+          `Their page "${page.title || page.url}" (${page.url}) says, word for word:`,
+          ...facts.map((fact, index) => `${index + 1}. "${fact}"`),
+          page.linkSentence ? `It links to ${page.linkedRival} in this sentence: "${page.linkSentence}"` : "",
+          "Open the email with one of these sentences, quoted exactly and naming the page title, so they see you read it. Quote nothing else from their site."
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "",
+    "Lead with what their readers get from our page (one concrete figure, tool or step), then the ask. If something on their page is out of date or wrong, offering the correction is the best opener.",
     broken
       ? `This is a broken-link pitch: their page ${broken.from || `on ${prospect}`} links to ${broken.deadUrl}${broken.deadTitle ? ` ("${broken.deadTitle}")` : ""}, which now returns 404. Name their page and the dead link, then offer ${pitchUrl || "our page"} as a working replacement.`
       : "",
     `Why this site: ${reasons.join("; ") || "it covers the same topic"}.`,
     siteSummary ? `What ${site} does: ${siteSummary}` : "",
     contactName ? `Address it to ${contactName}.` : "Use a plain greeting without a made-up name.",
-    "Rules: under 120 words; one specific reason their readers benefit; no flattery, no 'I hope this finds you well', no offer of payment or link swaps, no invented facts or statistics; end with a one-line ask they can answer yes or no. Subject under 60 characters, lower-key, not clickbait.",
+    "Rules: under 120 words; one specific reason their readers benefit; no flattery, no 'I hope this finds you well', no offer of payment or link swaps and no link back in return, no invented facts or statistics; end with a one-line ask they can answer yes or no. Subject under 60 characters, lower-key, not clickbait.",
     'Return JSON {"subject","body"}.'
   ]
     .filter(Boolean)
