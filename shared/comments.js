@@ -1,5 +1,9 @@
 export const MAX_COMMENT_LENGTH = 2000;
 
+/** @typedef {{ issueId: string, authorKind?: string, createdAt?: string, body?: string }} PortalComment */
+/** @typedef {(key: string, vars?: Record<string, unknown>) => string} CommentText */
+
+/** @type {Record<string, string>} */
 export const COMMENT_EN = {
   discussionEyebrow: "Discussion",
   discussionTitle: "Questions and notes",
@@ -10,11 +14,13 @@ export const COMMENT_EN = {
   discussionYou: "You"
 };
 
+/** @type {CommentText} */
 const englishComment = (key, vars = {}) =>
   String(COMMENT_EN[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ""));
 
 const MENTION = /(^|[\s(])@([^\s@<>()]+@[^\s@<>(),;:!?]+\.[A-Za-z]{2,})/gu;
 
+/** @param {unknown} value */
 export function cleanCommentBody(value) {
   return String(value ?? "")
     .replace(/\r\n?/g, "\n")
@@ -24,8 +30,10 @@ export function cleanCommentBody(value) {
     .slice(0, MAX_COMMENT_LENGTH);
 }
 
+/** @param {unknown} body @param {unknown[]} [people] */
 export function mentionedEmails(body, people = []) {
   const allowed = new Map(people.map((person) => [String(person).toLowerCase(), String(person).toLowerCase()]));
+  /** @type {string[]} */
   const found = [];
   for (const match of String(body ?? "").matchAll(MENTION)) {
     const email = match[2].replace(/[.,;:!?]+$/, "").toLowerCase();
@@ -34,6 +42,7 @@ export function mentionedEmails(body, people = []) {
   return found;
 }
 
+/** @param {unknown} body @param {Record<string, string>} [people] lower-cased email to display name */
 export function commentParts(body, people = {}) {
   const parts = [];
   let last = 0;
@@ -51,6 +60,7 @@ export function commentParts(body, people = {}) {
   return parts;
 }
 
+/** @param {string} html @param {string} section */
 export function withPortalDiscussion(html, section) {
   const at = String(html).lastIndexOf("<footer");
   return at === -1
@@ -58,6 +68,7 @@ export function withPortalDiscussion(html, section) {
     : `${html.slice(0, at)}${section}${html.slice(at)}`;
 }
 
+/** @param {{ comments?: PortalComment[], issues?: { id: string, title: string }[], action?: string, csrf?: string, agencyName?: string, escape: (value: unknown) => string, t?: CommentText, formatDate?: (value: unknown) => string }} input */
 export function portalDiscussionHtml({
   comments = [],
   issues = [],
@@ -70,6 +81,7 @@ export function portalDiscussionHtml({
 }) {
   const agency = { agency: agencyName };
   const titles = new Map(issues.map((issue) => [issue.id, issue.title]));
+  /** @type {Map<string, PortalComment[]>} */
   const byIssue = new Map();
   for (const comment of comments) {
     if (!titles.has(comment.issueId)) continue;
