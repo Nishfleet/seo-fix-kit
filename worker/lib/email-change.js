@@ -530,16 +530,25 @@ async function moveBriefs(env, oldEmail, newEmail) {
  * @param {string} oldEmail
  * @param {string} newEmail
  * @param {Date} [now]
- * @param {{ recordMove?: boolean }} [options] recordMove false for an account recovery: the old address is free to
- * start a new, empty account, so nothing addressed to it may follow the account. Its plans follow by subscription.
+ * @param {{ recordMove?: boolean, guard?: any[], alsoRun?: any[] }} [options] recordMove false for an account
+ * recovery: the old address is free to start a new, empty account, so nothing addressed to it may follow the account.
+ * Its plans follow by subscription. guard runs first and alsoRun last, in the same transaction, so a guard that
+ * fails stops the whole move and what alsoRun does happens only with it.
  * @returns {Promise<{ tables: number, resealed: number, resealFailed: number }>} */
-export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date(), { recordMove = true } = {}) {
+export async function moveAccountEmail(
+  env,
+  oldEmail,
+  newEmail,
+  now = new Date(),
+  { recordMove = true, guard = [], alsoRun = [] } = {}
+) {
   const [identity, reseal] = await Promise.all([
     identityStatements(env, oldEmail, newEmail),
     resealStatements(env, oldEmail, newEmail)
   ]);
   const [oldHash, newHash] = await Promise.all([sha256Hex(oldEmail), sha256Hex(newEmail)]);
   await env.WAITLIST_DB.batch([
+    ...guard,
     ...reseal.statements,
     env.WAITLIST_DB.prepare(
       `DELETE FROM team_members WHERE member_email = ?1 AND status <> 'active' AND owner_email IN (SELECT owner_email
@@ -554,7 +563,11 @@ export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date()
           ).bind(oldEmail, newEmail, now.toISOString())
         ]
       : []),
-    env.WAITLIST_DB.prepare("UPDATE account_email_moves SET new_email = ? WHERE new_email = ?").bind(newEmail, oldEmail)
+    env.WAITLIST_DB.prepare("UPDATE account_email_moves SET new_email = ? WHERE new_email = ?").bind(
+      newEmail,
+      oldEmail
+    ),
+    ...alsoRun
   ]);
   await moveBriefs(env, oldEmail, newEmail).catch((error) =>
     console.error("Moving content briefs after an email change failed", error?.message || "")

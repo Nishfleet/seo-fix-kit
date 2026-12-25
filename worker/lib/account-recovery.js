@@ -1,7 +1,13 @@
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { recordWorkspaceEvent } from "./audit-log.js";
 import { notifyAdminBillingAlert } from "../routes/billing/fix-request-notifications.js";
-import { cancelDodoNow, dodoRetentionReady, fetchDodoSubscription, scheduleDodoCancel } from "./retention.js";
+import {
+  cancelDodoNow,
+  dodoRetentionReady,
+  fetchDodoSubscription,
+  scheduleDodoCancel,
+  undoDodoCancel
+} from "./retention.js";
 import { cleanNewEmail, emailInUse, moveAccountEmail } from "./email-change.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "./email-language.js";
 import { sendWorkerEmail } from "./email.js";
@@ -93,8 +99,8 @@ export async function recoveryState(env, ownerEmail, now = new Date()) {
 
 function waitingRequestFor(env, accountEmail) {
   return env.WAITLIST_DB.prepare(
-    `SELECT * FROM account_recovery_requests WHERE account_email = ? AND status = 'waiting' AND cancelled_at IS NULL
-      ORDER BY started_at DESC LIMIT 1`
+    `SELECT * FROM account_recovery_requests WHERE account_email = ? AND status IN ('waiting', 'finishing') AND
+      cancelled_at IS NULL ORDER BY started_at DESC LIMIT 1`
   )
     .bind(accountEmail)
     .first();
@@ -309,9 +315,26 @@ export async function removeRecoveryContact(env, { ownerEmail, request, now = ne
 }
 
 async function cancelWaitingRecovery(env, accountEmail, now) {
+  const finishing = await env.WAITLIST_DB.prepare(
+    "SELECT id, contact_email FROM account_recovery_requests WHERE account_email = ? AND status = 'finishing' LIMIT 1"
+  )
+    .bind(accountEmail)
+    .first()
+    .catch(() => null);
+  if (finishing) {
+    await notifyAdminBillingAlert(env, {
+      reason: "recovery_cancelled_while_finishing",
+      ownerEmail: accountEmail,
+      detail: { contact: finishing.contact_email },
+      eventType: "account recovery",
+      webhookId: finishing.id,
+      advice:
+        "The owner cancelled a recovery while its finish was running or had stopped part way. The owner keeps the account. Check their plans in Dodo and turn renewal back on for any the finish set to end."
+    }).catch(() => null);
+  }
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `UPDATE account_recovery_requests SET status = 'cancelled', cancelled_at = ? WHERE account_email = ? AND
-      status IN ('asked', 'waiting') RETURNING contact_email, status`
+      status IN ('asked', 'waiting', 'finishing') RETURNING contact_email, status`
   )
     .bind(now.toISOString(), accountEmail)
     .all();
@@ -417,7 +440,8 @@ export async function recoveryForToken(env, token, now = new Date()) {
   if (row.status === "asked")
     return row.token_hash === hash && row.start_expires_at > at ? { row, step: "start" } : null;
   const staleFinish =
-    row.status === "finishing" && String(row.finishing_at || "") <= new Date(now.getTime() - STALE_FINISH_MS).toISOString();
+    row.status === "finishing" &&
+    String(row.finishing_at || "") <= new Date(now.getTime() - STALE_FINISH_MS).toISOString();
   if ((row.status !== "waiting" && !staleFinish) || row.finish_hash !== hash) return null;
   if (row.ready_at > at) return { row, step: "waiting" };
   return row.finish_expires_at > at ? { row, step: "finish" } : null;
@@ -500,7 +524,8 @@ export async function startRecovery(env, { token, origin, request, now = new Dat
     await send(
       env,
       teammate,
-      (t) => recoveryTeamNoticeMessage({ accountEmail: row.account_email, contactEmail: row.contact_email, readyAt, t }),
+      (t) =>
+        recoveryTeamNoticeMessage({ accountEmail: row.account_email, contactEmail: row.contact_email, readyAt, t }),
       "account-recovery:teammate"
     );
   }
@@ -520,7 +545,7 @@ export async function recoveryForCancel(env, token) {
   if (!isToken(token)) return null;
   return env.WAITLIST_DB.prepare(
     `SELECT * FROM account_recovery_requests WHERE (cancel_hash = ?1 OR reminder_cancel_hash = ?1) AND
-      status = 'waiting' LIMIT 1`
+      status IN ('waiting', 'finishing') LIMIT 1`
   )
     .bind(await sha256Hex(token))
     .first();
@@ -577,52 +602,106 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
     .run();
   if (Number(claimed?.meta?.changes || 0) !== 1) return { ok: false, error: "This recovery was already finished." };
   const release = () =>
-    env.WAITLIST_DB.prepare("UPDATE account_recovery_requests SET status = 'waiting' WHERE id = ? AND status = 'finishing'")
+    env.WAITLIST_DB.prepare(
+      "UPDATE account_recovery_requests SET status = 'waiting' WHERE id = ? AND status = 'finishing'"
+    )
       .bind(row.id)
       .run();
   const oldEmail = row.account_email;
   const newEmail = row.contact_email;
+  const alert = (reason, detail, advice) =>
+    notifyAdminBillingAlert(env, {
+      reason,
+      ownerEmail: oldEmail,
+      detail: { contact: newEmail, ...detail },
+      eventType: "account recovery",
+      webhookId: row.id,
+      advice
+    }).catch(() => null);
   const billing = await stopRenewals(env, oldEmail);
   if (!billing.ok) {
     await release();
-    await notifyAdminBillingAlert(env, {
-      reason: "recovery_billing_not_stopped",
-      ownerEmail: oldEmail,
-      detail: { contact: newEmail, "not stopped": billing.failed.join("; ") },
-      eventType: "account recovery",
-      webhookId: row.id,
-      advice:
-        "The recovery contact's finish link didn't move the account because these plans would keep renewing on the old owner's card. Set each to end at the close of its paid period (or cancel a Shopify plan once the period ends), then ask the contact to open their link again."
-    }).catch(() => null);
+    await alert(
+      "recovery_billing_not_stopped",
+      { "not stopped": billing.failed.join("; "), "still set to end (undo failed)": billing.notUndone.join("; ") },
+      "The recovery contact's finish link didn't move the account because these plans would keep renewing on the old owner's card. Set each to end at the close of its paid period (or cancel a Shopify plan once the period ends), then ask the contact to open their link again. Any plan listed as still set to end belongs to the owner, who keeps the account: turn its renewal back on in Dodo."
+    );
     return {
       ok: false,
       error:
         "We couldn't stop the account's plan renewing on the old owner's card, so the account didn't move. We've told our team, and they'll email you. You can also try this link again later."
     };
   }
+  /** @description Puts back the renewals this finish stopped and the recovery's state, after a step that failed.
+   * @param {string} why
+   * @returns {Promise<void>} */
+  const abandon = async (why) => {
+    const notUndone = await undoRenewalStops(env, billing.scheduled);
+    await release();
+    await alert(
+      "recovery_finish_failed",
+      {
+        why,
+        "renewals turned back on": billing.scheduled.length - notUndone.length,
+        "still set to end": notUndone.join("; ")
+      },
+      notUndone.length
+        ? "The account didn't move and the owner keeps it, but these plans are still set to end. Turn their renewal back on in Dodo (cancel_at_next_billing_date false)."
+        : "The account didn't move and nothing was left changed. The contact can retry their link."
+    );
+  };
+  const at = now.toISOString();
   try {
-    await moveAccountEmail(env, oldEmail, newEmail, now, { recordMove: false });
+    await moveAccountEmail(env, oldEmail, newEmail, now, {
+      recordMove: false,
+      guard: [
+        env.WAITLIST_DB.prepare(
+          `INSERT INTO account_recovery_requests (id, account_email) SELECT ?1, NULL WHERE NOT EXISTS (SELECT 1 FROM
+            account_recovery_requests WHERE id = ?1 AND status = 'finishing' AND cancelled_at IS NULL)`
+        ).bind(row.id)
+      ],
+      alsoRun: [
+        env.WAITLIST_DB.prepare(
+          "UPDATE account_recovery_requests SET status = 'completed', completed_at = ? WHERE id = ?"
+        ).bind(at, row.id),
+        env.WAITLIST_DB.prepare(
+          "UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL"
+        ).bind(at, newEmail),
+        env.WAITLIST_DB.prepare("DELETE FROM passkeys WHERE owner_email = ?").bind(newEmail),
+        env.WAITLIST_DB.prepare(
+          `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ?, refresh_hash = NULL WHERE
+            owner_email = ? AND status = 'active'`
+        ).bind(at, at, newEmail),
+        env.WAITLIST_DB.prepare("DELETE FROM workspace_ip_allowlist WHERE owner_email = ?").bind(newEmail),
+        env.WAITLIST_DB.prepare("DELETE FROM account_recovery_contacts WHERE owner_email = ?").bind(newEmail)
+      ]
+    });
   } catch (error) {
     console.error("Account recovery move failed", error?.message || "");
-    await release();
-    return { ok: false, error: "Something went wrong moving the account. Nothing changed. Try this link again." };
+    const cancelled = await env.WAITLIST_DB.prepare(
+      "SELECT 1 AS yes FROM account_recovery_requests WHERE id = ? AND status = 'cancelled'"
+    )
+      .bind(row.id)
+      .first()
+      .catch(() => null);
+    await abandon(cancelled ? "the owner cancelled while it was finishing" : String(error?.message || "move failed"));
+    return cancelled
+      ? { ok: false, error: "The owner cancelled this recovery." }
+      : { ok: false, error: "Something went wrong moving the account. Nothing changed. Try this link again." };
   }
-  const at = now.toISOString();
-  await env.WAITLIST_DB.batch([
-    env.WAITLIST_DB.prepare(
-      "UPDATE account_recovery_requests SET status = 'completed', completed_at = ? WHERE id = ?"
-    ).bind(at, row.id),
-    env.WAITLIST_DB.prepare(
-      "UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL"
-    ).bind(at, newEmail),
-    env.WAITLIST_DB.prepare("DELETE FROM passkeys WHERE owner_email = ?").bind(newEmail),
-    env.WAITLIST_DB.prepare(
-      `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ?, refresh_hash = NULL WHERE
-        owner_email = ? AND status = 'active'`
-    ).bind(at, at, newEmail),
-    env.WAITLIST_DB.prepare("DELETE FROM workspace_ip_allowlist WHERE owner_email = ?").bind(newEmail),
-    env.WAITLIST_DB.prepare("DELETE FROM account_recovery_contacts WHERE owner_email = ?").bind(newEmail)
-  ]);
+  const pausedLeft = [];
+  for (const plan of billing.paused) {
+    await cancelDodoNow(env, plan.subscriptionId, { comment: "Account recovered by its recovery contact" }).catch(() =>
+      pausedLeft.push(`${plan.offerKey} (${plan.subscriptionId})`)
+    );
+  }
+  if (pausedLeft.length) {
+    await alert(
+      "recovery_paused_plan_not_cancelled",
+      { "still paused": pausedLeft.join("; ") },
+      "The account moved, but these paused plans are still on the old owner's card. Cancel them in Dodo so a resume can't charge it."
+    );
+  }
   const plans = billing.plans;
   await send(
     env,
@@ -641,7 +720,9 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
     ownerEmail: newEmail,
     action: "recovery.completed",
     target: `from ${oldEmail}; every device signed out, passkeys and API keys removed, allowed networks cleared${
-      plans.length ? `; ${plans.length === 1 ? "the plan ends" : "plans end"} ${plans[0].endsAt.slice(0, 10)} with no more renewals` : ""
+      plans.length
+        ? `; ${plans.length === 1 ? "the plan ends" : "plans end"} ${plans[0].endsAt.slice(0, 10)} with no more renewals`
+        : ""
     }`,
     actor: newEmail
   });
@@ -649,11 +730,16 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
 }
 
 /** @description Sets every paid plan and add-on on the account to end when the period already paid for ends, so
- * nothing renews on the old owner's card. The account keeps the plan until then. Shopify can only cancel straight
- * away, so a Shopify-billed plan counts as a failure and our team handles it.
+ * nothing renews on the old owner's card. The account keeps the plan until then. Nothing is touched unless every
+ * plan can be stopped: Shopify can only cancel straight away, so a Shopify-billed plan stops the finish and our team
+ * handles it. A plan that fails part way puts back the ones already stopped. Paused plans are listed for cancelling
+ * once the account has moved, because a cancel can't be undone. A plan the owner had already set to end is left as
+ * it is, and never turned back on.
  * @param {any} env
  * @param {string} ownerEmail
- * @returns {Promise<{ ok: boolean, plans: Array<{ offerKey: string, endsAt: string }>, failed: string[] }>} */
+ * @returns {Promise<{ ok: boolean, plans: Array<{ offerKey: string, endsAt: string }>,
+ *   scheduled: Array<{ offerKey: string, subscriptionId: string }>, paused: Array<{ offerKey: string,
+ *   subscriptionId: string }>, failed: string[], notUndone: string[] }>} */
 export async function stopRenewals(env, ownerEmail) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT offer_key, status, provider, subscription_id, current_period_end FROM offer_entitlements WHERE
@@ -663,25 +749,43 @@ export async function stopRenewals(env, ownerEmail) {
     .bind(ownerEmail)
     .all();
   const plans = [];
-  const failed = [];
+  const scheduled = [];
+  const paused = [];
+  const failed = results
+    .filter((row) => row.provider !== "dodo" || !dodoRetentionReady(env))
+    .map((row) => `${row.offer_key} (${row.provider}${row.provider === "dodo" ? ", Dodo isn't set up" : ""})`);
+  if (failed.length) return { ok: false, plans, scheduled, paused, failed, notUndone: [] };
   for (const row of results) {
-    if (row.provider !== "dodo" || !dodoRetentionReady(env)) {
-      failed.push(`${row.offer_key} (${row.provider}${row.provider === "dodo" ? ", Dodo isn't set up" : ""})`);
+    const plan = { offerKey: row.offer_key, subscriptionId: row.subscription_id };
+    if (row.status === "paused") {
+      paused.push(plan);
       continue;
     }
     try {
-      if (row.status === "paused") {
-        await cancelDodoNow(env, row.subscription_id, { comment: "Account recovered by its recovery contact" });
-        continue;
+      const live = await fetchDodoSubscription(env, row.subscription_id);
+      if (!live.cancelAtPeriodEnd && live.status !== "cancelled") {
+        await scheduleDodoCancel(env, row.subscription_id, { comment: "Account recovered by its recovery contact" });
+        scheduled.push(plan);
       }
-      await scheduleDodoCancel(env, row.subscription_id, { comment: "Account recovered by its recovery contact" });
-      const live = await fetchDodoSubscription(env, row.subscription_id).catch(() => null);
-      plans.push({ offerKey: row.offer_key, endsAt: live?.nextBillingDate || row.current_period_end || "" });
+      plans.push({ offerKey: row.offer_key, endsAt: live.nextBillingDate || row.current_period_end || "" });
     } catch (error) {
       failed.push(`${row.offer_key} (${error?.message || "Dodo error"})`);
+      break;
     }
   }
-  return { ok: failed.length === 0, plans, failed };
+  if (!failed.length) return { ok: true, plans, scheduled, paused, failed, notUndone: [] };
+  return { ok: false, plans, scheduled: [], paused, failed, notUndone: await undoRenewalStops(env, scheduled) };
+}
+
+/** @param {any} env
+ * @param {Array<{ offerKey: string, subscriptionId: string }>} scheduled
+ * @returns {Promise<string[]>} the plans whose renewal couldn't be turned back on */
+async function undoRenewalStops(env, scheduled) {
+  const left = [];
+  for (const plan of scheduled) {
+    await undoDodoCancel(env, plan.subscriptionId).catch(() => left.push(`${plan.offerKey} (${plan.subscriptionId})`));
+  }
+  return left;
 }
 
 /** @description Scheduled: tells each contact once that their recovery can be finished.
