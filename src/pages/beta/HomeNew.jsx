@@ -4,6 +4,7 @@ import { LoadError } from "../../components/AppStates.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useRefreshing } from "../../lib/use-refreshing.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { Card, Columns, Figure, LoadingState, Panel, SectionHead, Segmented } from "../../components/look/Look.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
@@ -303,6 +304,7 @@ export function HomeNew({
   auditRun
 }) {
   const [range, setRange] = useState("12");
+  const heading = useArrivalHeading();
   const loaded = Boolean(accountData);
   const hasReports = (accountData?.recentReports || []).length > 0;
   const progress = useMemo(() => accountData?.progress || [], [accountData]);
@@ -370,7 +372,7 @@ export function HomeNew({
     <div className="app-page app-home nl-page nl-home">
       <header className="nl-home-head">
         <div>
-          <h1 className="nl-title nl-home-title">
+          <h1 className="nl-title nl-home-title" ref={heading} tabIndex={-1}>
             {title.lead}
             {title.rest && <span className="nl-title-rest"> {title.rest}</span>}
           </h1>

@@ -41,3 +41,22 @@ test("an empty teaser yields no stakes", () => {
   assert.equal(stakes.score, null);
   assert.equal(stakes.topArea, null);
 });
+
+test("a problem on many pages counts once, so the pitch matches the problem list and Home", () => {
+  const stakes = teaserStakes({
+    report: {},
+    locked: {
+      total: 14,
+      critical: 2,
+      areas: [{ area: "Speed", critical: 2, warning: 8 }],
+      problems: [
+        { title: "Slow largest contentful paint", severity: "warning", area: "Speed", pages: 8 },
+        { title: "Render-blocking script", severity: "critical", area: "Speed", pages: 2 },
+        { title: "Missing meta description", severity: "warning", area: "Content", pages: 4 }
+      ]
+    }
+  });
+  assert.equal(stakes.total, 3);
+  assert.deepEqual(stakes.lead, { count: 1, kind: "critical" });
+  assert.deepEqual(stakes.topArea, { area: "Speed", count: 2, critical: 1 });
+});

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useFocusResult } from "../../lib/use-focus-result.js";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
@@ -267,6 +269,8 @@ function GoogleSiteRow({ host, link, onSaved }) {
     enabled: editing,
     staleTime: 5 * 60_000
   });
+  const { opener, region } = useInPlaceForm(editing, setEditing);
+  const firstChoice = useFocusResult(editing && properties.isSuccess, opener);
   const [choice, setChoice] = useState(null);
   const save = useMutation({
     mutationFn: saveGoogleSiteLink,
@@ -289,7 +293,7 @@ function GoogleSiteRow({ host, link, onSaved }) {
       {!editing && (
         <p>
           {summary}{" "}
-          <button className="text-button" onClick={() => setEditing(true)} type="button">
+          <button className="text-button" onClick={() => setEditing(true)} ref={opener} type="button">
             Change
           </button>
         </p>
@@ -302,11 +306,13 @@ function GoogleSiteRow({ host, link, onSaved }) {
             event.preventDefault();
             save.mutate({ host, ...current });
           }}
+          ref={region}
         >
           <label htmlFor={`gsc-${host}`}>Search Console property</label>
           <select
             id={`gsc-${host}`}
             onChange={(event) => setChoice({ ...current, gscSiteUrl: event.target.value })}
+            ref={firstChoice}
             value={current.gscSiteUrl}
           >
             <option value="">None</option>
