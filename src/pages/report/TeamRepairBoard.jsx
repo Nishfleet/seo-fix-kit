@@ -33,6 +33,7 @@ import {
 import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { SavedViews } from "./SavedViews.jsx";
 import {
   loadReportCollaboration,
@@ -109,6 +110,18 @@ function QueueRowsLoading({ rows }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+function ExportLoading() {
+  return (
+    <div aria-hidden="true" className="table-export-menu rb-loading-text">
+      <details className="report-menu">
+        <summary className="app-button-secondary table-export-summary" tabIndex={-1}>
+          Export
+        </summary>
+      </details>
     </div>
   );
 }
@@ -205,27 +218,8 @@ export function TeamRepairBoard({ report }) {
   const [actionMessage, setMessage] = useState("");
   const [selected, setSelected] = useState(() => new Set());
   const [inviting, setInviting] = useState(false);
-  const inviteRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  const emailRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const invitedOnce = useRef(false);
-  useEffect(() => {
-    if (inviting) {
-      invitedOnce.current = true;
-      emailRef.current?.focus();
-    } else if (invitedOnce.current) inviteRef.current?.focus();
-  }, [inviting]);
+  const { opener: inviteRef, field: emailRef, region: inviteForm } = useInPlaceForm(inviting, setInviting);
   const closeInvite = () => setInviting(false);
-  const inviteForm = useRef(/** @type {HTMLFormElement | null} */ (null));
-  useEffect(() => {
-    if (!inviting) return undefined;
-    function closeOnEscape(event) {
-      if (event.key !== "Escape" || !inviteForm.current?.contains(/** @type {Node} */ (event.target))) return;
-      event.preventDefault();
-      setInviting(false);
-    }
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [inviting]);
   const loadingRows = Math.min(BOARD_PAGE, reportCounts.pageFixes);
   const metricValue = (count) => (newLook && board.isPending ? "–" : count);
   const status =
@@ -265,10 +259,21 @@ export function TeamRepairBoard({ report }) {
     [issues, statusFilter, assigneeFilter, myEmail]
   );
 
-  const rowsShown = useShownRows(`${statusFilter}|${assigneeFilter}`);
+  const listKey = `${statusFilter}|${assigneeFilter}`;
+  const rowsShown = useShownRows(listKey);
   const shownIssues = visibleIssues.slice(0, newLook ? rowsShown.limit : BOARD_PAGE);
   const moreCount = Math.min(BOARD_PAGE, visibleIssues.length - shownIssues.length);
+  const [selectedFor, setSelectedFor] = useState(listKey);
+  if (selectedFor !== listKey) {
+    setSelectedFor(listKey);
+    setSelected(new Set());
+  }
   const shownSelected = shownIssues.filter((issue) => selected.has(issue.issueId)).length;
+  const listedSelected = visibleIssues.filter((issue) => selected.has(issue.issueId)).length;
+  const allShownSelected = shownSelected > 0 && shownSelected === shownIssues.length;
+  const moreToSelect = allShownSelected && visibleIssues.length > shownIssues.length;
+  const allListedSelected = listedSelected > 0 && listedSelected === visibleIssues.length;
+  const countLine = boardCountLine(shownIssues.length, visibleIssues.length);
 
   function toggleSelected(issueId) {
     setSelected((current) => {
@@ -280,7 +285,11 @@ export function TeamRepairBoard({ report }) {
   }
 
   function toggleAll() {
-    setSelected(shownSelected === shownIssues.length ? new Set() : new Set(shownIssues.map((issue) => issue.issueId)));
+    setSelected(allShownSelected ? new Set() : new Set(shownIssues.map((issue) => issue.issueId)));
+  }
+
+  function selectEveryListed() {
+    setSelected(new Set(visibleIssues.map((issue) => issue.issueId)));
   }
 
   async function onBulkDone(nextMessage, tone) {
@@ -684,7 +693,7 @@ export function TeamRepairBoard({ report }) {
             </select>
           </label>
           <SavedViews filters={boardFilters} onApply={setBoardFilters} scope="repair" />
-          {newLook && exportControl}
+          {newLook && (board.isPending ? <ExportLoading /> : exportControl)}
         </div>
       </div>
 
@@ -714,35 +723,45 @@ export function TeamRepairBoard({ report }) {
         <div className="issue-board-column">
           {!newLook && exportControl}
           {newLook && (board.isPending ? loadingRows > 0 : visibleIssues.length > 0) && (
-            <p className="team-board-count">
+            <p aria-live="polite" className="team-board-count">
               {board.isPending ? (
                 <span aria-hidden="true" className="rb-loading-text">
                   {boardCountLine(loadingRows, loadingRows)}
                 </span>
               ) : (
-                boardCountLine(shownIssues.length, visibleIssues.length)
+                countLine
               )}
             </p>
           )}
           <div className="issue-board-list">
             {shownIssues.length > 1 && (
-              <label className="issue-board-select-all">
-                <input
-                  checked={shownSelected > 0 && shownSelected === shownIssues.length}
-                  onChange={toggleAll}
-                  ref={(node) => {
-                    if (node) node.indeterminate = shownSelected > 0 && shownSelected < shownIssues.length;
-                  }}
-                  type="checkbox"
-                />
-                {shownSelected ? (
-                  <>
-                    {shownSelected} of {shownIssues.length} selected
-                  </>
-                ) : (
-                  "Select all"
+              <div className="issue-board-select-all">
+                <label>
+                  <input
+                    checked={allShownSelected}
+                    onChange={toggleAll}
+                    ref={(node) => {
+                      if (node) node.indeterminate = shownSelected > 0 && !allShownSelected;
+                    }}
+                    type="checkbox"
+                  />
+                  {!listedSelected
+                    ? "Select all"
+                    : allListedSelected && visibleIssues.length > 1
+                      ? `All ${formatCount(listedSelected)} selected`
+                      : `${formatCount(listedSelected)} selected`}
+                </label>
+                {moreToSelect && !allListedSelected && (
+                  <button className="text-button" onClick={selectEveryListed} type="button">
+                    {`Select all ${formatCount(visibleIssues.length)}`}
+                  </button>
                 )}
-              </label>
+                {moreToSelect && allListedSelected && (
+                  <button className="text-button" onClick={() => setSelected(new Set())} type="button">
+                    Clear selection
+                  </button>
+                )}
+              </div>
             )}
             {shownIssues.map((issue, index) => (
               <div
@@ -1040,9 +1059,12 @@ export function TeamRepairBoard({ report }) {
               </div>
             ))}
             {newLook && moreCount > 0 && (
-              <button className="app-button-secondary issue-board-show-more" onClick={rowsShown.showMore} type="button">
-                {`Show ${formatCount(moreCount)} more`}
-              </button>
+              <div className="issue-board-show-more">
+                <p>{countLine}</p>
+                <button className="app-button-secondary" onClick={rowsShown.showMore} type="button">
+                  {`Show ${formatCount(moreCount)} more`}
+                </button>
+              </div>
             )}
             {!newLook && visibleIssues.length > shownIssues.length && (
               <p className="quiet-note issue-board-more">

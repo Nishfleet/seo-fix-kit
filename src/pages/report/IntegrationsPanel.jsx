@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -50,12 +50,41 @@ async function call(path, init) {
   return payload;
 }
 
-export function GitLabSignIn({ reportId }) {
+/** @param {{ label: string, error: string, errorId: string, children: import("react").ReactNode }} props */
+function ConnectField({ label, error, errorId, children }) {
+  return (
+    <div className="connect-field">
+      <label>
+        {label}
+        {children}
+      </label>
+      {error && (
+        <p className="connect-field-error" id={errorId} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** @param {string} label */
+const missingMessage = (label) => `${label.replace(/ \(.*\)$/, "")} is required.`;
+
+/** @param {{ reportId: string, fieldRef?: import("react").MutableRefObject<any> }} props */
+export function GitLabSignIn({ reportId, fieldRef }) {
   const [project, setProject] = useState("");
+  const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
+  const errorId = useId();
+  const input = useRef(/** @type {HTMLInputElement | null} */ (null));
   async function start(event) {
     event.preventDefault();
     setError("");
+    if (!project.trim()) {
+      setMissing(true);
+      input.current?.focus();
+      return;
+    }
     try {
       const result = await call("/api/channels/gitlab/connect", { method: "POST", body: { project, reportId } });
       window.location.assign(result.url);
@@ -64,12 +93,28 @@ export function GitLabSignIn({ reportId }) {
     }
   }
   return (
-    <form className="content-score-form" onSubmit={start}>
-      <label>
-        {FIELD_LABELS.project}
-        <input onChange={(event) => setProject(event.target.value)} required value={project} />
-      </label>
-      <button className="app-button-secondary" type="submit">
+    <form className="content-score-form" noValidate onSubmit={start}>
+      <ConnectField
+        errorId={errorId}
+        error={missing ? missingMessage(FIELD_LABELS.project) : ""}
+        label={FIELD_LABELS.project}
+      >
+        <input
+          aria-describedby={missing ? errorId : undefined}
+          aria-invalid={missing || undefined}
+          onChange={(event) => {
+            setProject(event.target.value);
+            if (event.target.value.trim()) setMissing(false);
+          }}
+          ref={(node) => {
+            input.current = node;
+            if (fieldRef) fieldRef.current = node;
+          }}
+          required
+          value={project}
+        />
+      </ConnectField>
+      <button className="app-button" type="submit">
         Sign in with GitLab.com
       </button>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
@@ -77,14 +122,26 @@ export function GitLabSignIn({ reportId }) {
   );
 }
 
-/** @param {{ providers: Record<string, { label: string, fields: string[], optional?: string[] }>, onSaved: () => void, only?: string }} props */
-export function ConnectTracker({ providers, onSaved, only = "" }) {
+/** @param {{ providers: Record<string, { label: string, fields: string[], optional?: string[] }>, onSaved: () => void, only?: string, fieldRef?: import("react").MutableRefObject<any> }} props */
+export function ConnectTracker({ providers, onSaved, only = "", fieldRef }) {
   const [provider, setProvider] = useState(only || "github");
   const [config, setConfig] = useState({});
+  const [missing, setMissing] = useState(() => new Set());
   const [error, setError] = useState("");
+  const baseId = useId();
+  const inputs = useRef(/** @type {Record<string, HTMLInputElement | null>} */ ({}));
+  const spec = providers[provider];
+  const required = (field) => !spec.optional?.includes(field);
+  const labelFor = (field) => (provider === "gitlab" && GITLAB_LABELS[field]) || FIELD_LABELS[field];
   async function submit(event) {
     event.preventDefault();
     setError("");
+    const empty = spec.fields.filter((field) => required(field) && !String(config[field] || "").trim());
+    if (empty.length) {
+      setMissing(new Set(empty));
+      inputs.current[empty[0]]?.focus();
+      return;
+    }
     try {
       await call("/api/trackers", { method: "POST", body: { provider, config } });
       setConfig({});
@@ -94,34 +151,59 @@ export function ConnectTracker({ providers, onSaved, only = "" }) {
     }
   }
   return (
-    <form className="content-score-form" onSubmit={submit}>
+    <form className="content-score-form" noValidate onSubmit={submit}>
       {!only && (
         <label>
           Issue tracker
-          <select onChange={(event) => setProvider(event.target.value)} value={provider}>
-            {Object.entries(providers).map(([id, spec]) => (
+          <select
+            onChange={(event) => {
+              setProvider(event.target.value);
+              setMissing(new Set());
+            }}
+            ref={fieldRef}
+            value={provider}
+          >
+            {Object.entries(providers).map(([id, item]) => (
               <option key={id} value={id}>
-                {spec.label}
+                {item.label}
               </option>
             ))}
           </select>
         </label>
       )}
-      <small>{HELP[provider]}</small>
-      {providers[provider].fields.map((field) => (
-        <label key={field}>
-          {(provider === "gitlab" && GITLAB_LABELS[field]) || FIELD_LABELS[field]}
-          <input
-            autoComplete="off"
-            onChange={(event) => setConfig({ ...config, [field]: event.target.value })}
-            placeholder={provider === "gitlab" && field === "site" ? "gitlab.com" : undefined}
-            required={!providers[provider].optional?.includes(field)}
-            type={/^(token|apiKey|key)$/.test(field) ? "password" : "text"}
-            value={config[field] || ""}
-          />
-        </label>
-      ))}
-      <button className="app-button-secondary" type="submit">
+      <p className="connect-tracker-help">{HELP[provider]}</p>
+      {spec.fields.map((field, index) => {
+        const errorId = `${baseId}-${field}-error`;
+        const invalid = missing.has(field);
+        return (
+          <ConnectField
+            error={invalid ? missingMessage(labelFor(field)) : ""}
+            errorId={errorId}
+            key={field}
+            label={labelFor(field)}
+          >
+            <input
+              aria-describedby={invalid ? errorId : undefined}
+              aria-invalid={invalid || undefined}
+              autoComplete="off"
+              onChange={(event) => {
+                setConfig({ ...config, [field]: event.target.value });
+                if (invalid && event.target.value.trim())
+                  setMissing((current) => new Set([...current].filter((name) => name !== field)));
+              }}
+              placeholder={provider === "gitlab" && field === "site" ? "gitlab.com" : undefined}
+              ref={(node) => {
+                inputs.current[field] = node;
+                if (only && index === 0 && fieldRef) fieldRef.current = node;
+              }}
+              required={required(field)}
+              type={/^(token|apiKey|key)$/.test(field) ? "password" : "text"}
+              value={config[field] || ""}
+            />
+          </ConnectField>
+        );
+      })}
+      <button className="app-button" type="submit">
         Connect
       </button>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}

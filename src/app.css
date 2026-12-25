@@ -912,6 +912,14 @@
   margin: 0 0 0 2px;
 }
 
+/* The select-all checkbox and its count; "Select all N" sits beside it once every drawn row is ticked. */
+.issue-board-select-all label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 14px;
+}
+
 .issue-board-row.selected .issue-board-card {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
@@ -6506,6 +6514,27 @@
 .content-score-form label {
   display: grid;
   gap: 0.25rem;
+}
+
+/* A field in a connect form with its own inline error under it, in place of the browser's validation bubble. */
+.connect-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.connect-field-error {
+  color: var(--error);
+  font-size: var(--text-13);
+  margin: 0;
+}
+
+.connect-field [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.connect-tracker-help {
+  color: var(--ink-soft);
+  margin: 0;
 }
 
 .content-score-form .inline-fields {
