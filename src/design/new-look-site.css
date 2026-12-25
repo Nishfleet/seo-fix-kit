@@ -20,7 +20,8 @@
   --accent-line: #00915e;
   --bad: #c23a2f;
   --warn: #c27a12;
-  --warn-ink: #8a5a12;
+  /* Deep enough for 12px amber labels on --warn-soft to keep 4.5:1 while a card fades in, not only at rest. */
+  --warn-ink: #7a4f0f;
   --square-fine: #dfe5ec;
   --square-notice: #b5c0cf;
   --warn-soft: #fdf3e3;
@@ -4718,6 +4719,17 @@
   box-shadow: none;
 }
 
+/* A field with an error keeps the error colour when focused, so it never reads as valid. */
+:root[data-look="new"]
+  body:has(.site-header)
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="submit"], [type="button"]),
+    textarea,
+    select
+  )[aria-invalid="true"]:focus-visible {
+  outline-color: var(--bad);
+}
+
 /* Reading measure: prose on help articles and the security page stops at about 70 characters a line. */
 :root[data-look="new"] body:has(.site-header) main.nl-prose :is(.band, .hero) :is(p, li),
 :root[data-look="new"] body:has(.site-header) main:has(.help-article) .hero .lead,
@@ -4804,19 +4816,76 @@
   font-size: 24px;
 }
 
+/* The white-label sample follows the request form in the HTML, so phones reach the form first. From 1024px it moves
+   under the lead, and the form spans both rows on the right: copy and proof on the left, the action on the right. */
+:root[data-look="new"] body:has(.site-header) main > .hero-split > .client-report {
+  margin: 32px 0 0;
+}
+
 @media (min-width: 1024px) {
   :root[data-look="new"] body:has(.site-header) main > .hero-split {
     align-items: start;
     display: grid;
-    gap: 48px;
+    gap: 40px 48px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+    grid-template-rows: auto 1fr;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split > .hero-copy {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   :root[data-look="new"] body:has(.site-header) main > .hero-split > .free-fix {
+    grid-column: 2;
+    grid-row: 1 / span 2;
     margin: 0;
     padding: 24px;
   }
 
+  :root[data-look="new"] body:has(.site-header) main > .hero-split > .client-report {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split > .client-report {
+    gap: 12px;
+    padding: 24px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .client-fixes li {
+    font-size: 15px;
+    padding: 10px 0;
+  }
+
+  /* Below the hero, each section puts its heading in a left column and its list on the right, so the sections use
+     the page width the hero sets instead of a narrow column with an empty right half. */
+  :root[data-look="new"] body:has(.site-header) main > .agency-band {
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band > :not(h2) {
+    grid-column: 2;
+    max-width: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band > :first-child + * > li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .agency-band .check-list > li {
+    max-width: none;
+  }
   :root[data-look="new"] body:has(.site-header) main > .hero-split :is(.free-fix-offer, .free-fix-steps li) {
     font-size: 15px;
     line-height: 1.5;
@@ -4836,6 +4905,18 @@
 
   :root[data-look="new"] body:has(.site-header) main > .hero-split .hero-actions {
     display: none;
+  }
+}
+
+/* Between 1024 and 1280 the left column is narrow, so the form column gives up 40px and the sample's figure shrinks,
+   to keep the two columns ending near the same line. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root[data-look="new"] body:has(.site-header) main > .hero-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .client-figure {
+    font-size: 40px;
   }
 }
 
@@ -4890,9 +4971,26 @@
   margin: 20px 0 0;
 }
 
+/* An error sits right under its own field (4px), well clear of the next label. */
+:root[data-look="new"] body:has(.site-header) main .free-fix-field .field-error {
+  margin: -2px 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-next {
+  margin: 16px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-sent p.free-fix-next:last-child {
+  margin-top: 16px;
+}
+
 @media (max-width: 760px) {
   :root[data-look="new"] body:has(.site-header) main .free-fix {
     padding: 20px 16px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .free-fix-next .btn {
+    width: 100%;
   }
 
   :root[data-look="new"] body:has(.site-header) main .free-fix-form .btn {

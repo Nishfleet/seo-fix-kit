@@ -69,6 +69,47 @@ test("without JavaScript the page check and the live tools say the check needs i
   await context.close();
 });
 
+test("without JavaScript the page check and the six server-side tools show no Check button that would only reload the page", async ({
+  browser,
+  baseURL
+}) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await context.newPage();
+  const live = [
+    "redirect-checker",
+    "http-header-checker",
+    "indexability-checker",
+    "ai-crawler-checker",
+    "structured-data-validator",
+    "core-web-vitals"
+  ];
+  for (const look of ["new", "old"]) {
+    await page.goto(`/?look=${look}`);
+    await page.goto("/check");
+    await expect(page.locator("#check-button")).toBeHidden();
+    await expect(page.locator("#check-form .no-script-note")).toBeVisible();
+    for (const slug of live) {
+      await page.goto(`/tools/${slug}`);
+      await expect(page.locator("[data-tool-run]"), `${look} ${slug}`).toBeHidden();
+      await expect(page.locator("[data-tool-form] .no-script-note"), `${look} ${slug}`).toHaveText(
+        /^The check runs on our servers, but this form needs JavaScript/
+      );
+      await expect(page.locator("[data-tool-form] .no-script-note"), `${look} ${slug}`).toBeVisible();
+    }
+  }
+  await context.close();
+});
+
+test("with JavaScript on, the page check and the server-side tools keep their Check button", async ({ page }) => {
+  for (const look of ["new", "old"]) {
+    await page.goto(`/?look=${look}`);
+    await page.goto("/check");
+    await expect(page.locator("#check-button")).toBeVisible();
+    await page.goto("/tools/redirect-checker");
+    await expect(page.locator("[data-tool-run]")).toBeVisible();
+  }
+});
+
 test("without JavaScript the tools that work in the browser say they need it", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   const page = await context.newPage();

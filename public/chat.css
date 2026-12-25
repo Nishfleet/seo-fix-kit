@@ -27,7 +27,9 @@
   box-sizing: border-box;
   width: min(360px, calc(100vw - 32px));
   max-height: min(560px, calc(100vh - 96px));
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--bg-raised, #fff);
   border: 1px solid var(--line, #d9dce1);
   border-radius: var(--radius-lg, 14px);
@@ -60,9 +62,43 @@
   margin: -8px -8px -8px 0;
   border-radius: var(--radius, 10px);
 }
+#sfk-chat header {
+  flex: none;
+}
 #sfk-chat form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+/* The question and its suggested answers scroll; the email field and Send stay pinned at the foot of the panel.
+   The two local gradients are scroll shadows: they show only while there is more to scroll in that direction. */
+#sfk-chat .sfk-chat-thread,
+#sfk-chat .sfk-chat-composer {
   display: grid;
   gap: 6px;
+}
+#sfk-chat .sfk-chat-thread {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -6px;
+  padding: 4px 6px 8px;
+  background:
+    linear-gradient(var(--bg-raised, #fff) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--bg-raised, #fff) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(15 27 45 / 14%), transparent) top / 100% 8px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(15 27 45 / 14%), transparent) bottom / 100% 8px no-repeat scroll;
+}
+#sfk-chat .sfk-chat-thread > * {
+  flex: none;
+}
+#sfk-chat .sfk-chat-composer {
+  flex: none;
+  padding-top: 4px;
 }
 #sfk-chat label {
   font-weight: 600;
@@ -89,6 +125,10 @@
   border-radius: var(--radius, 10px);
   padding: 8px 10px;
   margin: 2px 0;
+}
+#sfk-chat .sfk-chat-answer :is(strong, p) {
+  font-size: 14px;
+  line-height: 1.45;
 }
 #sfk-chat .sfk-chat-answer p {
   margin: 4px 0 0;
@@ -145,6 +185,32 @@
     padding: 7px 12px;
     font-size: 13px;
   }
+}
+
+/* Phones: the open chat is modal, so it is a bottom sheet on a dimmed backdrop. The launcher's box becomes the
+   backdrop (a tap on it closes the chat), the sheet sits flush with the foot of the screen, and the page behind
+   cannot scroll while it is open. */
+:root[data-chat-modal] {
+  overflow: hidden;
+}
+#sfk-chat[data-modal] {
+  background: var(--nl-scrim, rgb(15 27 45 / 40%));
+  inset: 0;
+  z-index: 70;
+}
+#sfk-chat[data-modal] .sfk-chat-toggle {
+  visibility: hidden;
+}
+#sfk-chat[data-modal] .sfk-chat-panel {
+  border-width: 1px 0 0;
+  border-radius: 12px 12px 0 0;
+  bottom: 0;
+  inset-inline: 0;
+  max-height: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  position: fixed;
+  width: auto;
 }
 
 /* New look: a white launcher with the site's hairline and type. On wide screens it shrinks to a round icon so it stays out of the content column. */

@@ -131,6 +131,10 @@
   font-weight: var(--weight-semibold);
 }
 
+.nh .hero-ticker-note {
+  color: var(--ink-2);
+}
+
 .nh .hero-ticker .arrow {
   color: var(--accent);
   transition: transform var(--duration) var(--ease-out);
@@ -430,7 +434,7 @@
 
 .nh .crawl-demo:not([data-stage="open"]) .crawl-demo-badge {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-hover);
 }
 
 .nh .crawl-demo-fix pre {
@@ -444,12 +448,14 @@
   padding: 12px 16px;
 }
 
+/* The card's small text (12 to 14px) fades in with the card, so it takes the secondary ink and the deep green: the
+   muted ink and the brand green only just clear 4.5:1 at rest and drop under it for most of the fade. */
 .nh .crawl-demo-file {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .nh .crawl-demo-fix ins {
-  color: var(--accent);
+  color: var(--accent-hover);
   text-decoration: none;
 }
 
@@ -483,7 +489,7 @@
 .nh .crawl-demo-toggle {
   background: none;
   border: 0;
-  color: var(--accent);
+  color: var(--accent-hover);
   cursor: pointer;
   font: inherit;
   font-weight: var(--weight-medium);
@@ -1513,14 +1519,15 @@
     color var(--duration-slow) var(--ease-out);
 }
 
-/* Until the rerun lands its words wait in the muted ink, which still reads at 4.5:1; only the tick fades. */
+/* Until the rerun lands its words wait in the secondary ink, which keeps 4.5:1 while the card fades in; only the tick
+   fades. */
 .nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > svg {
   opacity: 0.3;
 }
 
 .nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > span,
 .nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > span strong {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .nh .crawl-demo:has(> figcaption) .crawl-demo-card {

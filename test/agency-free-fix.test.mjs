@@ -371,3 +371,38 @@ test("the agencies page says what the free unlock includes and labels the exampl
   assert.match(visibleText(report), /^Your logo reports\.youragency\.com Example with made-up numbers/);
   assert.match(visibleText(report), /Example report with made-up numbers, not a real client\./);
 });
+
+test("after a free fix request is sent, the confirmation's next step is a button to the sign-up form and the email fallback is gone, in both looks", async () => {
+  const { env } = world();
+  for (const cookie of ["", "sfk_look=new"]) {
+    const headers = cookie ? { cookie } : {};
+    const sent = mainOf(
+      await (await app.fetch(new Request(`${ORIGIN}/agencies?request=sent`, { headers }), env, ctx)).text()
+    );
+    const box = sent.match(/<div class="free-fix-sent"[\s\S]*?<\/div>/)?.[0] ?? "";
+    assert.match(
+      box,
+      /<a class="btn btn-primary" href="https:\/\/seofixkit\.com\/#get-started">Create a free account<\/a>/
+    );
+    assert.doesNotMatch(sent, /Prefer email\?/, cookie);
+    const fresh = mainOf(await (await app.fetch(new Request(`${ORIGIN}/agencies`, { headers }), env, ctx)).text());
+    assert.match(fresh, /Prefer email\? Write to/, cookie);
+    assert.doesNotMatch(fresh, /Create a free account<\/a>/, cookie);
+  }
+});
+
+test("a free fix page shown with errors puts the address back to /agencies, so a reload does not post the form again", async () => {
+  const { post, env } = world();
+  for (const cookie of ["", "sfk_look=new"]) {
+    const refused = await (await post({ ...request(), agencySite: "" }, { cookie })).text();
+    assert.match(
+      refused,
+      /<script nonce="[^"]+">if\(location\.pathname!=="\/agencies"\)history\.replaceState\(history\.state,"","\/agencies"\+location\.hash\)<\/script>/,
+      cookie
+    );
+    const plain = await (
+      await app.fetch(new Request(`${ORIGIN}/agencies`, { headers: cookie ? { cookie } : {} }), env, ctx)
+    ).text();
+    assert.doesNotMatch(plain, /history\.replaceState/, cookie);
+  }
+});
