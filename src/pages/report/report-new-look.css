@@ -1707,14 +1707,14 @@
 }
 
 /* The Repair board's counts take their tone: drafted and approved are amber, applied and fixed green. A count above
-   zero stands up in weight; a zero recedes, smaller and muted, so four zeros read as an empty board, not four
-   figures. */
+   zero stands up in weight; a zero recedes, light and muted, so four zeros read as an empty board, not four figures.
+   The size stays the same, so the counts arriving never move the board. */
 :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > :not([data-metric="empty"]) > strong {
   font-weight: 600;
 }
 
 :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > [data-metric="empty"] > strong {
-  font-size: 16px;
+  font-weight: 400;
 }
 
 /* Each row's status is a toned dot and words, like other status lists: open stays neutral. */
@@ -3073,9 +3073,13 @@
   font-size: 16px;
 }
 
+/* On a phone every tool is a full-width hairline row, so its fields keep the column's one width; the open state and
+   the larger title still mark the tools that read this audit. */
 @media (max-width: 720px) {
   :root[data-look="new"] .nl-insight[data-tier="primary"] {
-    padding: 4px 16px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    padding: 0;
   }
 
   :root[data-look="new"] .nl-insights-overview {

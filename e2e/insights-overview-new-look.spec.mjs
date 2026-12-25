@@ -27,6 +27,10 @@ async function openInsights(page, request, testInfo, label) {
   });
   await page.goto(`/beta/reports/${id}?look=new#insights`);
   await expect(page.getByRole("heading", { level: 1, name: "Insights", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Insights overview" }),
+    "Insights waits for every tool's data on a cold load"
+  ).toBeVisible({ timeout: 15_000 });
   return { id, email };
 }
 
@@ -67,7 +71,7 @@ test("Insights tools fold under their summary lines, open from the keyboard, and
   await expect(search.section).not.toHaveAttribute("open", "");
 
   await page.reload();
-  await expect(insight(page, "Content rules").section).toHaveAttribute("open", "");
+  await expect(insight(page, "Content rules").section).toHaveAttribute("open", "", { timeout: 15_000 });
   await expect(insight(page, "Search performance").section).not.toHaveAttribute("open", "");
 
   const other = await seed(request, {
@@ -78,6 +82,7 @@ test("Insights tools fold under their summary lines, open from the keyboard, and
   });
   expect(other).not.toBe(id);
   await page.goto(`/beta/reports/${other}?look=new#insights`);
+  await expect(page.getByRole("navigation", { name: "Insights overview" })).toBeVisible({ timeout: 15_000 });
   await expect(insight(page, "Search performance").section, "another report keeps its own choices").toHaveAttribute(
     "open",
     ""
@@ -143,7 +148,17 @@ test("Repair board counts take their tone and an empty count recedes, and each r
   await expect(metric("Fixed")).toHaveAttribute("data-tone", "good");
   await expect(metric("Drafted").locator("strong")).toHaveText("0");
   await expect(metric("Drafted")).toHaveAttribute("data-metric", "empty");
-  await expect(metric("Drafted").locator("strong")).toHaveCSS("font-size", "16px");
+  await expect(metric("Drafted").locator("strong")).toHaveCSS("font-weight", "400");
+  expect(
+    await metric("Drafted")
+      .locator("strong")
+      .evaluate((element) => getComputedStyle(element).color),
+    "an empty count is muted, not the ink of a count"
+  ).not.toBe(
+    await metric("Drafted")
+      .locator("span")
+      .evaluate(() => getComputedStyle(document.body).color)
+  );
 
   const status = page.locator("#report-panel-repair .issue-board-meta .status-pill").first();
   await expect(status).toHaveText("Open");

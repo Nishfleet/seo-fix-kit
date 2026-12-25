@@ -142,8 +142,9 @@ function storedChoices(reportId) {
 
 /** @param {{ id: string, tool: Tool, state: string, open: boolean, summaryRef: (node: HTMLElement | null) => void,
  *   hidden: boolean, onToggle: (open: boolean) => void, onFilled: (filled: boolean) => void, children: import("react").ReactNode }} props
- * @description One tool, folded under a line with its name and where it stands. A tool that has nothing to show
- *   this time leaves no section behind. */
+ * @description One tool, folded under a line with its name and where it stands. A click or Enter on the line opens
+ *   or folds it at once, so the choice is kept before anything else happens; the browser opening it on its own (find
+ *   in page) is kept too. A tool that has nothing to show this time leaves no section behind. */
 function InsightSection({ id, tool, state, open, hidden, summaryRef, onToggle, onFilled, children }) {
   const body = useRef(/** @type {HTMLDivElement | null} */ (null));
   useLayoutEffect(() => {
@@ -166,7 +167,13 @@ function InsightSection({ id, tool, state, open, hidden, summaryRef, onToggle, o
       }}
       open={open}
     >
-      <summary ref={summaryRef}>
+      <summary
+        onClick={(event) => {
+          event.preventDefault();
+          onToggle(!open);
+        }}
+        ref={summaryRef}
+      >
         <span className="nl-insight-label">{tool.label}</span>
         {state && <span className="nl-insight-state">{state}</span>}
       </summary>
