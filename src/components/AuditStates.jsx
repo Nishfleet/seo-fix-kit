@@ -69,8 +69,35 @@ export function ShareViewShape({ label = "" }) {
   );
 }
 
+/** @description The Insights view's body while its panels load: stacked panels, each an eyebrow, a heading, a short
+ * paragraph and a block of content, the way the panels draw. Given a label it announces itself as loading; inside the
+ * page skeleton it stays silent.
+ * @param {{ label?: string }} props
+ */
+export function InsightsViewShape({ label = "" }) {
+  return (
+    <div
+      aria-busy={label ? true : undefined}
+      aria-hidden={label ? undefined : true}
+      aria-label={label || undefined}
+      className="nl-skel-insights"
+      role={label ? "status" : undefined}
+    >
+      {Array.from({ length: 3 }, (_, index) => (
+        <div className="nl-skel-insight" key={index}>
+          {bar("nl-skel-insight-eyebrow")}
+          {bar("nl-skel-insight-title")}
+          {bars(2, "nl-skel-insight-line")}
+          {bar("nl-skel-insight-body")}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const VIEW_SHAPES = {
-  share: { actions: 2, Body: ShareViewShape }
+  share: { actions: 2, Body: ShareViewShape },
+  insights: { Body: InsightsViewShape }
 };
 
 /** @param {{ label: string, title: string, view?: string }} props */

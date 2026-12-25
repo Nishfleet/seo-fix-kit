@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatCount, hostKey } from "../../lib/format.js";
 import { fetchAnalyticsSources } from "../../lib/requests.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 
 const QUERY_KEY = ["analytics-sources"];
 const FIELD_LABELS = {
@@ -43,7 +45,8 @@ async function call(path, init) {
   return payload;
 }
 
-function SourceForm({ host, providers, onSaved, onCancel }) {
+function SourceForm({ host, providers, onSaved, onCancel, formRef, fieldRef }) {
+  const checks = useFieldErrors();
   const [provider, setProvider] = useState("plausible");
   const [config, setConfig] = useState({});
   const save = useMutation({
@@ -53,14 +56,17 @@ function SourceForm({ host, providers, onSaved, onCancel }) {
   const optional = (field) => Boolean(providers[provider]?.optional?.includes(field));
   return (
     <form
-      onSubmit={(event) => {
+      {...checks.formProps}
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         save.mutate();
-      }}
+      })}
+      ref={formRef}
     >
       <label htmlFor={`source-${host}`}>Analytics</label>
       <select
         id={`source-${host}`}
+        ref={fieldRef}
         onChange={(event) => {
           setProvider(event.target.value);
           setConfig({});
@@ -75,17 +81,21 @@ function SourceForm({ host, providers, onSaved, onCancel }) {
       </select>
       <small>{HELP[provider]}</small>
       {providers[provider].fields.map((field) => (
-        <label key={field}>
-          {FIELD_LABELS[provider][field]}
-          <input
-            autoComplete="off"
-            onChange={(event) => setConfig({ ...config, [field]: event.target.value })}
-            required={!optional(field)}
-            spellCheck={false}
-            type={SECRET.test(field) ? "password" : "text"}
-            value={config[field] || ""}
-          />
-        </label>
+        <Fragment key={field}>
+          <label>
+            {FIELD_LABELS[provider][field]}
+            <input
+              {...checks.fieldProps(`source-${host}-${field}`, FIELD_LABELS[provider][field])}
+              autoComplete="off"
+              onChange={(event) => setConfig({ ...config, [field]: event.target.value })}
+              required={!optional(field)}
+              spellCheck={false}
+              type={SECRET.test(field) ? "password" : "text"}
+              value={config[field] || ""}
+            />
+          </label>
+          {checks.errorFor(`source-${host}-${field}`)}
+        </Fragment>
       ))}
       <StatusMessage tone="error">{save.error?.message}</StatusMessage>
       <div className="google-data-actions">
@@ -102,6 +112,7 @@ function SourceForm({ host, providers, onSaved, onCancel }) {
 
 function SourceRow({ host, source, providers, onChanged }) {
   const [editing, setEditing] = useState(false);
+  const { openerProps, region, field } = useInPlaceForm(editing, setEditing);
   const [saved, setSaved] = useState(null);
   const remove = useMutation({
     mutationFn: () => call(`/api/analytics-sources/${encodeURIComponent(host)}`, { method: "DELETE" }),
@@ -125,7 +136,7 @@ function SourceRow({ host, source, providers, onChanged }) {
           ) : (
             "Traffic from GA4, if it is linked"
           )}{" "}
-          <button className="text-button" onClick={() => setEditing(true)} type="button">
+          <button {...openerProps} className="text-button" onClick={() => setEditing(true)} type="button">
             {source ? "Change" : "Use Plausible, Fathom, Matomo, PostHog or Umami"}
           </button>
           {source && (
@@ -144,6 +155,8 @@ function SourceRow({ host, source, providers, onChanged }) {
       <StatusMessage tone="error">{remove.error?.message}</StatusMessage>
       {editing && (
         <SourceForm
+          fieldRef={field}
+          formRef={region}
           host={host}
           onCancel={() => setEditing(false)}
           onSaved={(payload) => {

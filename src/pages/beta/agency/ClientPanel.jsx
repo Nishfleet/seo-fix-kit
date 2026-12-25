@@ -10,6 +10,7 @@ import { scoreClass } from "../../../lib/score-tone.js";
 import { shortDate } from "../../../lib/look-date.js";
 import { ScoreChart } from "../../../components/look/ScoreChart.jsx";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
+import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
 import { TREND_CHECKS, enc, get, send, KEYS, plural, signed } from "./helpers.js";
 import { Dialog } from "./Dialog.jsx";
 import { AccessChecklist, IntakeLink, IntakeAnswers } from "./Intake.jsx";
@@ -18,6 +19,7 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
   const queryClient = useQueryClient();
   const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
+  const portalChecks = useFieldErrors();
   const [regional, setRegional] = useState({ language: client.language || "", timeZone: client.timeZone || "" });
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.clients });
   const update = useMutation({
@@ -132,17 +134,18 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
               </ul>
             )}
             <form
+              {...portalChecks.formProps}
               className="agency-inline-form"
-              onSubmit={(event) => {
+              onSubmit={portalChecks.guard((event) => {
                 event.preventDefault();
                 addUser.mutate();
-              }}
+              })}
             >
               <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
               <div className="agency-row">
                 <input
+                  {...portalChecks.fieldProps(`portal-${client.host}`, "Email")}
                   autoComplete="off"
-                  id={`portal-${client.host}`}
                   onChange={(event) => setPortalEmail(event.target.value)}
                   placeholder="name@client.com"
                   required
@@ -153,6 +156,7 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
                   {addUser.isPending ? "Adding…" : "Add login"}
                 </button>
               </div>
+              {portalChecks.errorFor(`portal-${client.host}`)}
             </form>
           </Section>
         )}
@@ -286,6 +290,7 @@ function WorkLog({ host }) {
   const queryClient = useQueryClient();
   const log = useQuery({ queryKey: key, queryFn: () => get(`/api/agency/clients/${enc(host)}/log`) });
   const [note, setNote] = useState("");
+  const checks = useFieldErrors();
   const add = useMutation({
     mutationFn: () => send("POST", `/api/agency/clients/${enc(host)}/log`, { note }),
     onSuccess: (data) => {
@@ -296,13 +301,15 @@ function WorkLog({ host }) {
   return (
     <div className="agency-log">
       <form
+        {...checks.formProps}
         className="agency-row"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           add.mutate();
-        }}
+        })}
       >
         <input
+          {...checks.fieldProps(`log-note-${host}`, "Note")}
           aria-label="Add a note"
           maxLength={500}
           onChange={(event) => setNote(event.target.value)}
@@ -314,6 +321,7 @@ function WorkLog({ host }) {
           Add note
         </button>
       </form>
+      {checks.errorFor(`log-note-${host}`)}
       {log.isPending && <SkeletonRows rows={2} label="Loading the work log" />}
       {log.isError && <LoadError error={log.error} onRetry={() => log.refetch()} what="the work log" />}
       {log.data && (

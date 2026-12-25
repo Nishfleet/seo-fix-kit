@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId } from "react";
-import { queryKeys } from "../../lib/queries.js";
-import { fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
+import { fixKitDownloadUrl } from "../../lib/requests.js";
+import { fixKitQuery } from "./report-view-queries.js";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const GitLabMergeRequest = lazy(() => import("./GitLabMergeRequest.jsx"));
@@ -27,8 +27,7 @@ function fixKitItems(manifest = {}) {
   return items;
 }
 
-const useFixKit = (reportId) =>
-  useQuery({ queryKey: queryKeys.fixKit(reportId), queryFn: () => loadFixKit(reportId), enabled: Boolean(reportId) });
+const useFixKit = (reportId) => useQuery({ ...fixKitQuery(reportId), enabled: Boolean(reportId) });
 
 export function FixKitIncludes({ reportId }) {
   const { data } = useFixKit(reportId);

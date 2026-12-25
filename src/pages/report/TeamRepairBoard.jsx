@@ -34,7 +34,7 @@ import {
 import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
-import { useFocusResult } from "../../lib/use-focus-result.js";
+import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { SavedViews } from "./SavedViews.jsx";
 import {
@@ -74,9 +74,7 @@ function useShownRows(listKey) {
   if (more.key !== listKey) setMore(fresh);
   const current = more.key === listKey ? more : fresh;
   const firstNew = useRef(/** @type {HTMLElement | null} */ (null));
-  useEffect(() => {
-    if (current.focus >= 0) firstNew.current?.focus();
-  }, [current.focus]);
+  useFocusRequest(current.focus >= 0 && current, () => firstNew.current?.focus());
   const showMore = () => setMore({ key: listKey, count: current.count + BOARD_PAGE, focus: current.count });
   return { limit: current.count, focusRow: current.focus, firstNew, showMore };
 }

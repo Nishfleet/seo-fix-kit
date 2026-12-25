@@ -22,6 +22,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { sentenceCase } from "../../lib/sentence-case.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
 import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
@@ -658,6 +659,7 @@ export function DeveloperApiPanel({
     field: keyNameField,
     region: keyForm
   } = useInPlaceForm(creating, setCreating);
+  const webhookChecks = useFieldErrors();
   const tokens = developerData?.tokens || [];
   const keyRemoval = useRemovalFocus(
     tokens.map((token) => token.id),
@@ -793,7 +795,7 @@ export function DeveloperApiPanel({
                   <option value="read_only">Read only (can never apply fixes or change anything)</option>
                 </select>
                 {keyAccess === "read_write" && (
-                  <label htmlFor="api-key-cms-write">
+                  <label className="checkbox-row" htmlFor="api-key-cms-write">
                     <input
                       checked={keyCmsWrite}
                       disabled={busy || loading}
@@ -946,13 +948,17 @@ export function DeveloperApiPanel({
                 )}
               </div>
             </div>
-            <form className="developer-webhook-form" onSubmit={onWebhookCreate}>
+            <form
+              {...webhookChecks.formProps}
+              className="developer-webhook-form"
+              onSubmit={webhookChecks.guard(onWebhookCreate)}
+            >
               <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
               <div className="audit-row">
                 <input
+                  {...webhookChecks.fieldProps("webhook-url", "Webhook URL")}
                   autoCapitalize="none"
                   autoComplete="off"
-                  id="webhook-url"
                   inputMode="url"
                   onChange={(event) => onWebhookUrlChange(event.target.value)}
                   placeholder="https://hooks.slack.com/services/…"
@@ -965,6 +971,7 @@ export function DeveloperApiPanel({
                   Add
                 </button>
               </div>
+              {webhookChecks.errorFor("webhook-url")}
               {webhookSiteOptions.length > 1 && (
                 <fieldset className="webhook-sites">
                   <legend>Only for these sites</legend>

@@ -1,11 +1,27 @@
 import { reportServedError } from "../../../shared/served-error.js";
-import { Activity, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  createContext,
+  Fragment,
+  lazy,
+  memo,
+  startTransition,
+  Suspense,
+  use,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react";
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
-import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import { useLocation, useLocationSelector, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
@@ -28,7 +44,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { findingAnchor, formatCount, hostKey, safeHostnameLabel } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
-import { fetchBrief, fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
+import { fetchBrief, fixKitDownloadUrl } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
 import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } from "./CrawlPanels.jsx";
 import { FindingItem, PageProof, ProblemBody, ProblemRow } from "./FindingItems.jsx";
@@ -46,8 +62,9 @@ import {
 } from "./ImportedDataPanels.jsx";
 import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.jsx";
 import { FixKitCodeHosts, FixKitDownload } from "./FixKitPanel.jsx";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "../../lib/queries.js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { clientToolsQuery, fixKitQuery } from "./report-view-queries.js";
+import { prefetchReportViewsWhenIdle, warmInsights } from "./report-view-prefetch.js";
 import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./RepairOfferPanels.jsx";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
@@ -70,12 +87,12 @@ import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
 import { IssueTable } from "./IssueTable.jsx";
 import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
-import { fetchClientTools } from "./client-tools.js";
 import ShareTabNew from "./ShareTabNew.jsx";
+import { InsightsViewShape } from "../../components/AuditStates.jsx";
 
 /** @param {{ reportId: string }} props */
 function ShareViewActions({ reportId }) {
-  const tools = useQuery({ queryKey: queryKeys.clientTools(reportId), queryFn: () => fetchClientTools(reportId) });
+  const tools = useQuery(clientToolsQuery(reportId));
   const newest = tools.data?.shares?.[0];
   return (
     <div className="rr5-view-actions" data-loading={tools.isPending || undefined}>
@@ -199,7 +216,38 @@ const IgnoredIssuesList = lazy(() =>
 
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
-export function ReportView({
+/** @param {any} before @param {any} after @returns {boolean} whether two loading shapes draw the same thing */
+const sameLoading = (before, after) =>
+  before === after || (before?.type === after?.type && before?.props?.message === after?.props?.message);
+
+const ReportPageOnce = memo(ReportPage, (before, after) =>
+  Object.keys({ ...before, ...after }).every((key) =>
+    key === "loading" ? sameLoading(before.loading, after.loading) : Object.is(before[key], after[key])
+  )
+);
+
+/** @param {Parameters<typeof ReportPage>[0]} props
+ * @description The report page. Its callbacks are passed on as functions that never change and call the latest ones,
+ *   so the page draws again only when its report or its own state changes, not each time the app around it does. */
+export function ReportView({ onRerun, onSchedule, ...props }) {
+  const latest = useRef({ onRerun, onSchedule });
+  useLayoutEffect(() => {
+    latest.current = { onRerun, onSchedule };
+  });
+  const [steady] = useState(() => ({
+    onRerun: (/** @type {any[]} */ ...args) => latest.current.onRerun?.(...args),
+    onSchedule: (/** @type {any[]} */ ...args) => latest.current.onSchedule?.(...args)
+  }));
+  return (
+    <ReportPageOnce
+      {...props}
+      onRerun={onRerun ? steady.onRerun : undefined}
+      onSchedule={onSchedule ? steady.onSchedule : undefined}
+    />
+  );
+}
+
+function ReportPage({
   report: original,
   onRerun,
   rerunStatus,
@@ -323,240 +371,240 @@ export function ReportView({
   const expiresAt = report.retention?.expiresAt ? formatStamp(report.retention.expiresAt) : "";
   const tabsRef = useRef(null);
   const headingRef = useRef(null);
-  const location = useLocation();
+  const search = useLocationSelector((location) => location.search);
   const insightPanels = [
     searchPerformance?.status === "ready" && (
       <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} bing={bingOrganic} />
     ),
     updateImpact.length > 0 && (
-      <Suspense key="update-impact" fallback={null}>
+      <Fragment key="update-impact">
         <UpdateImpactPanel cards={updateImpact} />
-      </Suspense>
+      </Fragment>
     ),
     searchPerformance?.status !== "ready" && bingOrganic && (
-      <Suspense key="bing-organic" fallback={null}>
+      <Fragment key="bing-organic">
         <BingOrganicPanel bing={bingOrganic} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && !report.teaser && (
-      <Suspense key="callrail" fallback={null}>
+      <Fragment key="callrail">
         <CallRailProofPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     ["ready", "needs-google"].includes(consentGap?.status) && (
-      <Suspense key="consent-gap" fallback={null}>
+      <Fragment key="consent-gap">
         <ConsentGapPanel gap={consentGap} />
-      </Suspense>
+      </Fragment>
     ),
     searchOpportunities?.status === "ready" && (
-      <Suspense key="search-opportunities" fallback={null}>
+      <Fragment key="search-opportunities">
         <SearchOpportunitiesPanel opportunities={searchOpportunities} reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     report.contentRefresh?.status === "ready" &&
       (report.contentRefresh.hasSearchData || report.contentRefresh.pageTypes.length > 1) && (
-        <Suspense key="content-refresh" fallback={null}>
+        <Fragment key="content-refresh">
           <ContentRefreshPanel refresh={report.contentRefresh} brandSplit={searchPerformance?.brandSplit || null} />
-        </Suspense>
+        </Fragment>
       ),
     report.qualityAudit?.status === "ready" && (
-      <Suspense key="quality-audit" fallback={null}>
+      <Fragment key="quality-audit">
         <QualityAuditPanel audit={report.qualityAudit} />
-      </Suspense>
+      </Fragment>
     ),
     report.buyingPsychology?.pages?.length > 0 && (
-      <Suspense key="buying-psychology" fallback={null}>
+      <Fragment key="buying-psychology">
         <BuyingPsychologyPanel review={report.buyingPsychology} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && !report.teaser && (
-      <Suspense key="content-policy" fallback={null}>
+      <Fragment key="content-policy">
         <ContentPolicyPanel reportId={report.id} lastRun={report.contentPolicy || null} />
-      </Suspense>
+      </Fragment>
     ),
     competitorBenchmark?.status === "ready" && (
       <CompetitorBenchmarkPanel key="benchmark" benchmark={competitorBenchmark} />
     ),
     report.id && (
-      <Suspense key="playbook" fallback={null}>
+      <Fragment key="playbook">
         <CompetitorPlaybookPanel reportId={report.id} fromAudit={competitorPlaybook} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && !report.teaser && (
-      <Suspense key="content-inventory" fallback={null}>
+      <Fragment key="content-inventory">
         <ContentInventoryPanel host={hostKey(report.url)} reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && !report.teaser && (
-      <Suspense key="content-score" fallback={null}>
+      <Fragment key="content-score">
         <ContentScorePanel reportId={report.id} siteUrl={report.url} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && !report.teaser && (
-      <Suspense key="migration" fallback={null}>
+      <Fragment key="migration">
         <MigrationPanel reportId={report.id} siteUrl={report.url} />
-      </Suspense>
+      </Fragment>
     ),
     aiAnswerReadiness?.status === "ready" && <AiAnswerReadinessPanel key="ai" audit={aiAnswerReadiness} />,
     !report.teaser && report.brandAuthority?.signals && (
-      <Suspense key="brand-authority" fallback={null}>
+      <Fragment key="brand-authority">
         <BrandAuthorityPanel authority={report.brandAuthority} />
-      </Suspense>
+      </Fragment>
     ),
     aiAnswerReadiness?.status === "ready" && report.id && (
-      <Suspense key="fan-out" fallback={null}>
+      <Fragment key="fan-out">
         <FanOutPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     growthOpportunities?.status === "ready" && <GrowthOpportunitiesPanel key="growth" growth={growthOpportunities} />,
     geoReadiness?.status === "ready" && <GeoReadinessPanel key="geo" audit={geoReadiness} />,
     rankTracking?.status === "ready" && (
-      <Suspense key="ranks" fallback={null}>
+      <Fragment key="ranks">
         <RankTrackingPanel reportId={report.teaser ? "" : report.id} tracking={rankTracking} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && rankTracking?.status === "ready" && !report.teaser && (
-      <Suspense key="rank-depth" fallback={null}>
+      <Fragment key="rank-depth">
         <RankDepthPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     !report.teaser && report.id && rankTracking?.status === "ready" && (
-      <Suspense key="keyword-trends" fallback={null}>
+      <Fragment key="keyword-trends">
         <KeywordTrendsPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && rankTracking?.status === "ready" && (
-      <Suspense key="serp-insights" fallback={null}>
+      <Fragment key="serp-insights">
         <SerpInsightsPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     rankTracking?.status === "ready" &&
       (rankTracking.aiOverviews?.checked > 0 || rankTracking.aiModes?.checked > 0) && (
-        <Suspense key="ai-overviews" fallback={null}>
+        <Fragment key="ai-overviews">
           <AiOverviewsPanel tracking={rankTracking} />
-        </Suspense>
+        </Fragment>
       ),
     linkProfile?.status === "ready" && (
-      <Suspense key="links" fallback={null}>
+      <Fragment key="links">
         <LinkProfilePanel profile={linkProfile} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && !report.teaser && (
-      <Suspense key="research" fallback={null}>
+      <Fragment key="research">
         <ResearchPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
-      <Suspense key="link-engine" fallback={null}>
+      <Fragment key="link-engine">
         <LinkOpportunitiesPanel
           authority={report.authorityTarget || report.authority_target || null}
           reportId={report.id}
         />
-      </Suspense>
+      </Fragment>
     ),
     report.id && !report.teaser && (
-      <Suspense key="data-assets" fallback={null}>
+      <Fragment key="data-assets">
         <DataAssetsPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     report.id &&
       !report.teaser &&
       (keywordRankAudit?.status === "ready" || searchOpportunities?.status === "ready") && (
-        <Suspense key="power-links" fallback={null}>
+        <Fragment key="power-links">
           <PowerLinksPanel reportId={report.id} />
-        </Suspense>
+        </Fragment>
       ),
     report.id && (
-      <Suspense key="post-stack" fallback={null}>
+      <Fragment key="post-stack">
         <PostStackPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     backlinkAudit?.status === "ready" && (
       <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} history={report.importHistory?.backlinks} />
     ),
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     cruxHistory?.status === "ready" && (
-      <Suspense key="crux-history" fallback={null}>
+      <Fragment key="crux-history">
         <CruxHistoryPanel history={cruxHistory} />
-      </Suspense>
+      </Fragment>
     ),
     localRankGrid?.status === "ready" && (
-      <Suspense key="rank-grid" fallback={null}>
+      <Fragment key="rank-grid">
         <LocalRankGridPanel grid={localRankGrid} />
-      </Suspense>
+      </Fragment>
     ),
     (reviewRequest?.link || (report.id && !report.teaser)) && (
-      <Suspense key="review-request" fallback={null}>
+      <Fragment key="review-request">
         <ReviewRequestPanel kit={reviewRequest} reportId={report.teaser ? "" : report.id} />
-      </Suspense>
+      </Fragment>
     ),
     localSeoPack?.status === "ready" && (
-      <Suspense key="local-pack" fallback={null}>
+      <Fragment key="local-pack">
         <LocalSeoPackPanel pack={localSeoPack} reviewTrend={localDepth?.reviewTrend || null} />
-      </Suspense>
+      </Fragment>
     ),
     showLocalDepth && (
-      <Suspense key="local-depth" fallback={null}>
+      <Fragment key="local-depth">
         <LocalDepthPanel depth={localDepth} reportId={report.teaser ? "" : report.id} />
-      </Suspense>
+      </Fragment>
     ),
     !showLocalDepth && report.id && !report.teaser && (
-      <Suspense key="review-sources" fallback={null}>
+      <Fragment key="review-sources">
         <ReviewSources reportId={report.id} standalone />
-      </Suspense>
+      </Fragment>
     ),
     multiLocation?.status === "ready" && (
-      <Suspense key="locations" fallback={null}>
+      <Fragment key="locations">
         <LocationsPanel audit={multiLocation} />
-      </Suspense>
+      </Fragment>
     ),
     keywordRankAudit?.status === "ready" && (
       <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} history={report.importHistory?.keywords} />
     ),
     keywordVolumes?.status === "ready" && (
-      <Suspense key="volumes" fallback={null}>
+      <Fragment key="volumes">
         <KeywordVolumePanel volumes={keywordVolumes} />
-      </Suspense>
+      </Fragment>
     ),
     keywordIdeas?.status === "ready" && (
-      <Suspense key="ideas" fallback={null}>
+      <Fragment key="ideas">
         <KeywordIdeasPanel ideas={keywordIdeas} />
-      </Suspense>
+      </Fragment>
     ),
     paidAds?.status === "ready" && (
-      <Suspense key="paid-ads" fallback={null}>
+      <Fragment key="paid-ads">
         <PaidAdsPanel ads={paidAds} reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />,
     report.id && (
-      <Suspense key="proof" fallback={null}>
+      <Fragment key="proof">
         <ProofPanel
           forecast={report.searchForecast || report.search_forecast || null}
           host={hostKey(report.url)}
           reportId={report.id}
         />
-      </Suspense>
+      </Fragment>
     ),
     (storeMarkup?.status === "ready" || storeMarkup?.freeListings) && (
-      <Suspense key="store" fallback={null}>
+      <Fragment key="store">
         <StoreMarkupPanel audit={storeMarkup} />
-      </Suspense>
+      </Fragment>
     ),
     storeMarkup?.status === "ready" && report.id && !report.teaser && (
-      <Suspense key="amazon-search" fallback={null}>
+      <Fragment key="amazon-search">
         <AmazonSearchPanel reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     verticalAudit?.status === "ready" && (
-      <Suspense key="verticals" fallback={null}>
+      <Fragment key="verticals">
         <VerticalPanel audit={verticalAudit} reportId={report.id} />
-      </Suspense>
+      </Fragment>
     ),
     visualSearch?.status === "ready" && (
-      <Suspense key="visual-search" fallback={null}>
+      <Fragment key="visual-search">
         <VisualSearchPanel audit={visualSearch} />
-      </Suspense>
+      </Fragment>
     )
   ].filter(Boolean);
   const ignoredCount = report.ignoredFindings?.length || 0;
@@ -573,7 +621,7 @@ export function ReportView({
     ...(insightPanels.length ? [{ key: "insights", label: "Insights", extra: true }] : []),
     { key: "share", label: "Share", title: "Share and white-label", extra: true }
   ];
-  const subView = newLook && tabs.some((tab) => tab.extra && `#${tab.key}` === location.hash);
+  const viewKeys = newLook ? tabs.filter((tab) => tab.extra).map((tab) => tab.key) : NO_VIEWS;
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
   const checkoutReturned = checkoutParam === "return" || checkoutParam === "repair-sprint-return";
   const fixPackBought = checkoutReturned || ["paid", "in_progress", "delivered"].includes(report.fixRequest?.status);
@@ -583,13 +631,15 @@ export function ReportView({
   const morePages = CRAWL_DEPTH_TIERS.find((tier) => tier.pages > maxPages)?.pages || 0;
   const score = Number(report.score);
   const fixKitEnabled = Boolean(report.id && !report.teaser);
-  const fixKitQuery = useQuery({
-    queryKey: queryKeys.fixKit(report.id),
-    queryFn: () => loadFixKit(report.id),
-    enabled: fixKitEnabled
-  });
-  const fixKit = fixKitQuery.data;
-  const unlockUnknown = fixKitEnabled && fixKitQuery.isPending;
+  const fixKitLoad = useQuery({ ...fixKitQuery(report.id), enabled: fixKitEnabled });
+  const fixKit = fixKitLoad.data;
+  const unlockUnknown = fixKitEnabled && fixKitLoad.isPending;
+  const queryClient = useQueryClient();
+  const [, setViewsWarmed] = useState("");
+  useEffect(() => {
+    if (unlockUnknown) return undefined;
+    return prefetchReportViewsWhenIdle(queryClient, original, () => startTransition(() => setViewsWarmed(original.id)));
+  }, [queryClient, original, unlockUnknown]);
   const fixesUnlocked = Boolean(fixKit?.unlocked);
   const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
   useEffect(() => {
@@ -853,7 +903,7 @@ export function ReportView({
       dir={translation.dictionary ? languageDirection(translation.language) : undefined}
       lang={translation.dictionary ? translation.language : undefined}
     >
-      {!subView && (
+      <ReportOnly views={viewKeys}>
         <header className="report-header">
           <div className="report-header-main">
             <h1 ref={headingRef} tabIndex={-1}>
@@ -1014,71 +1064,73 @@ export function ReportView({
             </p>
           )}
         </header>
-      )}
-      {newLook && (reportServedError(report) || subView) ? null : newLook ? (
-        <ReportOverview
-          areas={problemAreas}
-          onSection={(label) => {
-            setSection(label);
-            tabsRef.current?.("problems");
-          }}
-          offer={
-            !fixPackBought &&
-            !fixesUnlocked &&
-            topFixes.length > 0 && (
-              <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
-                <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
-              </section>
-            )
-          }
-          keep={
-            <Card fill title="Keep it this way">
-              <div className="rnl-keep">
-                {scheduled ? (
-                  <p>Weekly checks are on, so you&rsquo;ll hear when something breaks.</p>
-                ) : (
-                  onSchedule && (
+      </ReportOnly>
+      {newLook && reportServedError(report) ? null : newLook ? (
+        <ReportOnly views={viewKeys}>
+          <ReportOverview
+            areas={problemAreas}
+            onSection={(label) => {
+              setSection(label);
+              tabsRef.current?.("problems");
+            }}
+            offer={
+              !fixPackBought &&
+              !fixesUnlocked &&
+              topFixes.length > 0 && (
+                <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
+                  <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
+                </section>
+              )
+            }
+            keep={
+              <Card fill title="Keep it this way">
+                <div className="rnl-keep">
+                  {scheduled ? (
+                    <p>Weekly checks are on, so you&rsquo;ll hear when something breaks.</p>
+                  ) : (
+                    onSchedule && (
+                      <p>
+                        Hear when something breaks.{" "}
+                        <button
+                          className="rnl-link"
+                          disabled={scheduleStatus === "loading"}
+                          onClick={onSchedule}
+                          type="button"
+                        >
+                          Turn on weekly checks
+                        </button>
+                      </p>
+                    )
+                  )}
+                  {scheduleMessage && scheduleStatus !== "idle" && <p className="nl-caption">{scheduleMessage}</p>}
+                  {report.summary?.crawlLimitHit && morePages && onRerun && (
                     <p>
-                      Hear when something breaks.{" "}
+                      {`This check stopped at the ${formatCount(maxPages)}-page limit.`}{" "}
                       <button
                         className="rnl-link"
-                        disabled={scheduleStatus === "loading"}
-                        onClick={onSchedule}
+                        disabled={rerunStatus === "loading"}
+                        onClick={() => onRerun(morePages)}
                         type="button"
-                      >
-                        Turn on weekly checks
-                      </button>
+                      >{`Check up to ${formatCount(morePages)} pages`}</button>
                     </p>
-                  )
-                )}
-                {scheduleMessage && scheduleStatus !== "idle" && <p className="nl-caption">{scheduleMessage}</p>}
-                {report.summary?.crawlLimitHit && morePages && onRerun && (
-                  <p>
-                    {`This check stopped at the ${formatCount(maxPages)}-page limit.`}{" "}
-                    <button
-                      className="rnl-link"
-                      disabled={rerunStatus === "loading"}
-                      onClick={() => onRerun(morePages)}
-                      type="button"
-                    >{`Check up to ${formatCount(morePages)} pages`}</button>
-                  </p>
-                )}
-              </div>
-            </Card>
-          }
-          pages={mapPages}
-          section={section}
-          delta={reportDelta}
-          onTab={(key) => tabsRef.current?.(key)}
-          problems={allGroups.length}
-          score={score}
-          severityCounts={severityCounts}
-          onShare={() => {
-            tabsRef.current?.("share");
-            setClientLinkFocus((count) => count + 1);
-          }}
-          steps={topSteps}
-        />
+                  )}
+                </div>
+              </Card>
+            }
+            pages={mapPages}
+            section={section}
+            delta={reportDelta}
+            onTab={(key) => tabsRef.current?.(key)}
+            problems={allGroups.length}
+            score={score}
+            severityCounts={severityCounts}
+            onShare={() => {
+              tabsRef.current?.("share");
+              setClientLinkFocus((count) => count + 1);
+            }}
+            steps={topSteps}
+          />
+        </ReportOnly>
       ) : (
         <section className="report-summary" aria-label="Audit summary">
           <ScoreRing report={report} />
@@ -1136,33 +1188,37 @@ export function ReportView({
       {checkoutParam === "cancelled" && (
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
       )}
-      {(checkoutReturned || (report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt))) && !subView && (
-        <FixRequestStatusPanel
-          action={
-            newLook && fixesUnlocked ? (
-              <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
-                Open the Repair board <span aria-hidden="true">→</span>
-              </button>
-            ) : null
-          }
-          checkoutReturned={checkoutReturned}
-          fixRequest={report.fixRequest}
-        />
+      {(checkoutReturned || (report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt))) && (
+        <ReportOnly views={viewKeys}>
+          <FixRequestStatusPanel
+            action={
+              newLook && fixesUnlocked ? (
+                <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
+                  Open the Repair board <span aria-hidden="true">→</span>
+                </button>
+              ) : null
+            }
+            checkoutReturned={checkoutReturned}
+            fixRequest={report.fixRequest}
+          />
+        </ReportOnly>
       )}
 
-      {fixKit?.unlockedBy === "grant" && !subView && (
-        <StatusMessage tone="success">
-          {newLook ? (
-            <>
-              {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes on the Repair board, then check again to see the change.`}{" "}
-              <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
-                Open the Repair board <span aria-hidden="true">→</span>
-              </button>
-            </>
-          ) : (
-            `This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`
-          )}
-        </StatusMessage>
+      {fixKit?.unlockedBy === "grant" && (
+        <ReportOnly views={viewKeys}>
+          <StatusMessage tone="success">
+            {newLook ? (
+              <>
+                {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes on the Repair board, then check again to see the change.`}{" "}
+                <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
+                  Open the Repair board <span aria-hidden="true">→</span>
+                </button>
+              </>
+            ) : (
+              `This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`
+            )}
+          </StatusMessage>
+        </ReportOnly>
       )}
 
       {fixesUnlocked && !newLook && applyFixes}
@@ -1170,7 +1226,7 @@ export function ReportView({
       <ReportTabs
         aside={(active) => !newLook && active === "problems" && problemFilter}
         newLook={newLook}
-        openFirst={newLook && /[?&](cms(_error)?|github)=/.test(location.search) ? "repair" : ""}
+        openFirst={newLook && /[?&](cms(_error)?|github)=/.test(search) ? "repair" : ""}
         reportLabel={report.url ? safeHostnameLabel(report.url) : "Report"}
         selectRef={tabsRef}
         tabs={tabs}
@@ -1192,328 +1248,324 @@ export function ReportView({
           .filter(Boolean)
           .join(" · ")}
       >
-        {(active) => (
-          <>
-            <TabPanel active={active} name="problems">
-              <section className="findings-section" aria-label="Problems to fix">
-                {newFilters}
-                {issueFiltersOn && newLook && issueGroups.length === 0 && (
-                  <NoMatches
-                    actions={
-                      <button className="app-button-secondary" onClick={clearProblemFilters} type="button">
-                        Clear filters
-                      </button>
-                    }
-                    title="No problems match these filters."
-                  />
-                )}
-                {issueFiltersOn && newLook && issueGroups.length > 0 && (
-                  <p className="quiet-note" aria-live="polite">
-                    {`Showing ${formatCount(issueGroups.length)} of ${formatCount(allGroups.length)}.`}{" "}
-                    <button className="text-button" onClick={clearProblemFilters} type="button">
+        <>
+          <TabPanel name="problems">
+            <section className="findings-section" aria-label="Problems to fix">
+              {newFilters}
+              {issueFiltersOn && newLook && issueGroups.length === 0 && (
+                <NoMatches
+                  actions={
+                    <button className="app-button-secondary" onClick={clearProblemFilters} type="button">
                       Clear filters
                     </button>
-                  </p>
-                )}
-                {newLook && listedGroups.length > 0 && (
-                  <div aria-hidden="true" className="rnl-list-head">
-                    <span>Problem</span>
-                    <span>Severity</span>
-                    <span>Area</span>
-                    <span>Pages</span>
-                    <span>Gain</span>
-                  </div>
-                )}
-                {issueFiltersOn && !newLook && (
-                  <p className="quiet-note" aria-live="polite">
-                    {`Showing ${visibleIssues.length} of ${issues.length}.`}{" "}
-                    <button
-                      className="text-button"
-                      onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
-                      type="button"
-                    >
-                      Clear filters
-                    </button>
-                  </p>
-                )}
-                {firstGroups.length > 0 && (
-                  <>
-                    <h2 className="finding-group-label">
-                      Fix these first
-                      {newLook && firstGain > 0 && <span className="rnl-group-gain"> {`· +${firstGain} points`}</span>}
-                    </h2>
-                    <ul className="finding-list">{firstGroups.map((group, index) => findingRow(group, index + 1))}</ul>
-                  </>
-                )}
-                {firstGroups.length > 0 && restGroups.length > 0 && <h2 className="finding-group-label">Then</h2>}
-                {restGroups.length > 0 && (
-                  <ul className="finding-list">{restGroups.map((group) => findingRow(group))}</ul>
-                )}
-                {!issues.length &&
-                  (newLook ? (
-                    reportServedError(report) ? (
-                      <EmptyState
-                        minHeight={160}
-                        text="The site sent an error page, so there are no problems to list yet. Check again once the site loads."
-                        title="Nothing was checked"
-                      />
-                    ) : (
-                      <EmptyState minHeight={160} text="Every page checked passed." title="Nothing to fix" />
-                    )
-                  ) : (
-                    <p className="quiet-note">No critical problems or warnings on the pages checked.</p>
-                  ))}
-                {issues.length > 0 && !shownIssues.length && !newLook && (
-                  <p className="quiet-note">Nothing matches this filter.</p>
-                )}
-                {openProps && (
-                  <SidePanel
-                    className="problem-panel"
-                    step={
-                      newLook && listedGroups.length > 1
-                        ? {
-                            noun: "problem",
-                            position: `${openIndex + 1} of ${listedGroups.length}`,
-                            onPrevious: openIndex > 0 ? () => stepProblem(-1) : null,
-                            onNext: openIndex < listedGroups.length - 1 ? () => stepProblem(1) : null
-                          }
-                        : null
-                    }
-                    footer={
-                      !newLook &&
-                      listedGroups.length > 1 && (
-                        <>
-                          <button
-                            className="app-button-secondary"
-                            disabled={openIndex <= 0}
-                            onClick={() => stepProblem(-1)}
-                            type="button"
-                          >
-                            Previous
-                          </button>
-                          <span className="problem-panel-position">{`${openIndex + 1} of ${listedGroups.length}`}</span>
-                          <button
-                            className="app-button-secondary"
-                            disabled={openIndex >= listedGroups.length - 1}
-                            onClick={() => stepProblem(1)}
-                            type="button"
-                          >
-                            Next
-                          </button>
-                        </>
-                      )
-                    }
-                    onClose={() => {
-                      const current = openGroup.finding;
-                      setOpenProblem((key) => (key === openGroup.key ? "" : key));
-                      window.requestAnimationFrame(() =>
-                        /** @type {HTMLElement | null} */ (
-                          document.querySelector(`#${CSS.escape(findingAnchor(current))} .finding-row-button`)
-                        )?.focus()
-                      );
-                    }}
-                    title={openProps.title}
-                  >
-                    <ProblemBody {...openProps} report={report} />
-                  </SidePanel>
-                )}
-              </section>
-
-              {!fixPackBought && !fixesUnlocked && !newLook && (
-                <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
-                  <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
-                </section>
-              )}
-            </TabPanel>
-
-            <TabPanel active={active} name="fixed">
-              <section className="fixed-section" aria-labelledby="fixed-title">
-                <div className="section-heading">
-                  <h2 id="fixed-title">
-                    {newLook && reportDelta?.previous?.scannedAt
-                      ? `Fixed since ${shortDate(reportDelta.previous.scannedAt)}`
-                      : "Fixed since the last check"}
-                  </h2>
-                </div>
-                {fixedSinceLast.length && newLook ? (
-                  <>
-                    <FixedProblems problems={fixedProblems} />
-                    {fixedTotal > 0 && (
-                      <p className="nl-caption">
-                        {fixedTotal === 1
-                          ? "1 page fix in all. A page with two problems fixed counts twice."
-                          : `${formatCount(fixedTotal)} page fixes in all. A page with two problems fixed counts twice.`}
-                      </p>
-                    )}
-                  </>
-                ) : fixedSinceLast.length ? (
-                  <DeltaIssueColumn empty="" issues={fixedSinceLast} title="" tone="fixed" />
-                ) : newLook ? (
-                  <EmptyState
-                    action={onRerun ? rerunButton("app-button-secondary", false) : null}
-                    minHeight={120}
-                    text={
-                      reportDelta?.status === "ready"
-                        ? "Nothing fixed since the last check yet."
-                        : onRerun
-                          ? "Fix something, then check this site again. What you fixed shows up here."
-                          : "Fix something, then run a new audit of this site. What you fixed shows up here."
-                    }
-                    title="Nothing fixed yet"
-                  />
-                ) : (
-                  <p className="quiet-note">
-                    {reportDelta?.status === "ready"
-                      ? "Nothing fixed since the last check yet."
-                      : "Fix something, then press Check again. What you fixed shows up here."}
-                  </p>
-                )}
-              </section>
-              {ignoredCount > 0 && (
-                <Suspense fallback={null}>
-                  <IgnoredIssuesList findings={report.ignoredFindings} reportId={report.id} />
-                </Suspense>
-              )}
-              {!(newLook && !guarded.length) && (
-                <section className="guard-section" aria-labelledby="guards-title">
-                  <div className="section-heading">
-                    <h2 id="guards-title">False alarms filtered out</h2>
-                    <p>These show up in the raw HTML but are fine once the page loads in a browser.</p>
-                  </div>
-                  {guarded.length && newLook ? (
-                    <IssueTable caption="False alarms filtered out" issues={guarded.slice(0, 6)} />
-                  ) : guarded.length ? (
-                    <div className="guard-list">
-                      {guarded.slice(0, 6).map((finding) => (
-                        <FindingItem key={finding.id} finding={finding} compact />
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="quiet-note">None on the pages checked.</p>
-                  )}
-                </section>
-              )}
-            </TabPanel>
-
-            <TabPanel active={active} name="history">
-              {newLook && report.id && !report.teaser && (
-                <ScoreHistory reportId={report.id} scannedAt={report.scannedAt} score={score} />
-              )}
-              {newLook ? null : ["ready", "first_run", "skipped_served_error"].includes(reportDelta?.status) ? (
-                <ReportDeltaPanel delta={reportDelta} reportId={report.teaser ? "" : report.id || ""} />
-              ) : (
-                <p className="quiet-note">
-                  This is the first check of this site. Check again later to see what changed.
-                </p>
-              )}
-            </TabPanel>
-
-            <TabPanel active={active} name="repair" view={newLook}>
-              {!newLook && proposals}
-              <TeamRepairBoard report={report} />
-              {newLook && proposals}
-              {newLook && fixesUnlocked && applyFixes}
-              {remediationBrief && (
-                <RemediationBriefPanel
-                  proofHistory={!newLook}
-                  brief={remediationBrief}
-                  developerBrief={report.repairBrief}
-                  reportId={report.id}
+                  }
+                  title="No problems match these filters."
                 />
               )}
-            </TabPanel>
-
-            <TabPanel active={active} name="pages">
-              {newLook && mapPages.length > 1 && (
-                <div className="rnl-map">
-                  <CrawlMap pages={mapPages} />
+              {issueFiltersOn && newLook && issueGroups.length > 0 && (
+                <p className="quiet-note" aria-live="polite">
+                  {`Showing ${formatCount(issueGroups.length)} of ${formatCount(allGroups.length)}.`}{" "}
+                  <button className="text-button" onClick={clearProblemFilters} type="button">
+                    Clear filters
+                  </button>
+                </p>
+              )}
+              {newLook && listedGroups.length > 0 && (
+                <div aria-hidden="true" className="rnl-list-head">
+                  <span>Problem</span>
+                  <span>Severity</span>
+                  <span>Area</span>
+                  <span>Pages</span>
+                  <span>Gain</span>
                 </div>
               )}
-              <section className="page-table-section" aria-labelledby="pages-title">
+              {issueFiltersOn && !newLook && (
+                <p className="quiet-note" aria-live="polite">
+                  {`Showing ${visibleIssues.length} of ${issues.length}.`}{" "}
+                  <button
+                    className="text-button"
+                    onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
+                    type="button"
+                  >
+                    Clear filters
+                  </button>
+                </p>
+              )}
+              {firstGroups.length > 0 && (
+                <>
+                  <h2 className="finding-group-label">
+                    Fix these first
+                    {newLook && firstGain > 0 && <span className="rnl-group-gain"> {`· +${firstGain} points`}</span>}
+                  </h2>
+                  <ul className="finding-list">{firstGroups.map((group, index) => findingRow(group, index + 1))}</ul>
+                </>
+              )}
+              {firstGroups.length > 0 && restGroups.length > 0 && <h2 className="finding-group-label">Then</h2>}
+              {restGroups.length > 0 && (
+                <ul className="finding-list">{restGroups.map((group) => findingRow(group))}</ul>
+              )}
+              {!issues.length &&
+                (newLook ? (
+                  reportServedError(report) ? (
+                    <EmptyState
+                      minHeight={160}
+                      text="The site sent an error page, so there are no problems to list yet. Check again once the site loads."
+                      title="Nothing was checked"
+                    />
+                  ) : (
+                    <EmptyState minHeight={160} text="Every page checked passed." title="Nothing to fix" />
+                  )
+                ) : (
+                  <p className="quiet-note">No critical problems or warnings on the pages checked.</p>
+                ))}
+              {issues.length > 0 && !shownIssues.length && !newLook && (
+                <p className="quiet-note">Nothing matches this filter.</p>
+              )}
+              {openProps && (
+                <SidePanel
+                  className="problem-panel"
+                  step={
+                    newLook && listedGroups.length > 1
+                      ? {
+                          noun: "problem",
+                          position: `${openIndex + 1} of ${listedGroups.length}`,
+                          onPrevious: openIndex > 0 ? () => stepProblem(-1) : null,
+                          onNext: openIndex < listedGroups.length - 1 ? () => stepProblem(1) : null
+                        }
+                      : null
+                  }
+                  footer={
+                    !newLook &&
+                    listedGroups.length > 1 && (
+                      <>
+                        <button
+                          className="app-button-secondary"
+                          disabled={openIndex <= 0}
+                          onClick={() => stepProblem(-1)}
+                          type="button"
+                        >
+                          Previous
+                        </button>
+                        <span className="problem-panel-position">{`${openIndex + 1} of ${listedGroups.length}`}</span>
+                        <button
+                          className="app-button-secondary"
+                          disabled={openIndex >= listedGroups.length - 1}
+                          onClick={() => stepProblem(1)}
+                          type="button"
+                        >
+                          Next
+                        </button>
+                      </>
+                    )
+                  }
+                  onClose={() => {
+                    const current = openGroup.finding;
+                    setOpenProblem((key) => (key === openGroup.key ? "" : key));
+                    window.requestAnimationFrame(() =>
+                      /** @type {HTMLElement | null} */ (
+                        document.querySelector(`#${CSS.escape(findingAnchor(current))} .finding-row-button`)
+                      )?.focus()
+                    );
+                  }}
+                  title={openProps.title}
+                >
+                  <ProblemBody {...openProps} report={report} />
+                </SidePanel>
+              )}
+            </section>
+
+            {!fixPackBought && !fixesUnlocked && !newLook && (
+              <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
+                <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
+              </section>
+            )}
+          </TabPanel>
+
+          <TabPanel name="fixed">
+            <section className="fixed-section" aria-labelledby="fixed-title">
+              <div className="section-heading">
+                <h2 id="fixed-title">
+                  {newLook && reportDelta?.previous?.scannedAt
+                    ? `Fixed since ${shortDate(reportDelta.previous.scannedAt)}`
+                    : "Fixed since the last check"}
+                </h2>
+              </div>
+              {fixedSinceLast.length && newLook ? (
+                <>
+                  <FixedProblems problems={fixedProblems} />
+                  {fixedTotal > 0 && (
+                    <p className="nl-caption">
+                      {fixedTotal === 1
+                        ? "1 page fix in all. A page with two problems fixed counts twice."
+                        : `${formatCount(fixedTotal)} page fixes in all. A page with two problems fixed counts twice.`}
+                    </p>
+                  )}
+                </>
+              ) : fixedSinceLast.length ? (
+                <DeltaIssueColumn empty="" issues={fixedSinceLast} title="" tone="fixed" />
+              ) : newLook ? (
+                <EmptyState
+                  action={onRerun ? rerunButton("app-button-secondary", false) : null}
+                  minHeight={120}
+                  text={
+                    reportDelta?.status === "ready"
+                      ? "Nothing fixed since the last check yet."
+                      : onRerun
+                        ? "Fix something, then check this site again. What you fixed shows up here."
+                        : "Fix something, then run a new audit of this site. What you fixed shows up here."
+                  }
+                  title="Nothing fixed yet"
+                />
+              ) : (
+                <p className="quiet-note">
+                  {reportDelta?.status === "ready"
+                    ? "Nothing fixed since the last check yet."
+                    : "Fix something, then press Check again. What you fixed shows up here."}
+                </p>
+              )}
+            </section>
+            {ignoredCount > 0 && (
+              <Suspense fallback={null}>
+                <IgnoredIssuesList findings={report.ignoredFindings} reportId={report.id} />
+              </Suspense>
+            )}
+            {!(newLook && !guarded.length) && (
+              <section className="guard-section" aria-labelledby="guards-title">
                 <div className="section-heading">
-                  <h2 id="pages-title">Every page we checked</h2>
+                  <h2 id="guards-title">False alarms filtered out</h2>
+                  <p>These show up in the raw HTML but are fine once the page loads in a browser.</p>
                 </div>
-                <PageSummaryTable pages={pageSummaries} problemsByPage={problemsByPage} />
-                {issues.length > allGroups.length && pageSummaries.length > 1 && (
-                  <p className="quiet-note">{`A problem found on more than one page counts once in the ${formatCount(allGroups.length)} at the top.`}</p>
+                {guarded.length && newLook ? (
+                  <IssueTable caption="False alarms filtered out" issues={guarded.slice(0, 6)} />
+                ) : guarded.length ? (
+                  <div className="guard-list">
+                    {guarded.slice(0, 6).map((finding) => (
+                      <FindingItem key={finding.id} finding={finding} compact />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="quiet-note">None on the pages checked.</p>
                 )}
               </section>
-              {report.customExtraction?.rules?.length > 0 && (
-                <Suspense fallback={null}>
-                  <ExtractionPanel extraction={report.customExtraction} />
-                </Suspense>
-              )}
-              {["ready", "empty"].includes(crawlInventory?.status) && (
-                <CrawlInventoryPanel inventory={crawlInventory} />
-              )}
-              {renderedCrawlScale?.status === "ready" && <RenderedCrawlScalePanel plan={renderedCrawlScale} />}
-              {crawlIntelligence?.status === "ready" && <CrawlIntelligencePanel audit={crawlIntelligence} />}
-              {report.url && pageSummaries.length > 1 && (
-                <Suspense fallback={null}>
-                  <SegmentsPanel pages={pageSummaries} report={report} />
-                </Suspense>
-              )}
-              {report.performance && <PerformancePanel performance={report.performance} />}
-              {["ready", "empty"].includes(resourceWaterfall?.status) && (
-                <ResourceWaterfallPanel waterfall={resourceWaterfall} />
-              )}
-              {report.id && !report.teaser && (
-                <Suspense fallback={null}>
-                  <ReportConnections host={hostKey(report.url)} reportId={report.id} />
-                </Suspense>
-              )}
-              {report.pages?.length > 0 && newLook && (
-                <div className="section-heading rnl-proof-head">
-                  <h2>Raw HTML and the loaded page</h2>
-                  <p>What each page sends before scripts run, next to what a browser ends up showing.</p>
-                </div>
-              )}
-              {report.pages?.length > 0 && (
-                <section className="proof-grid" aria-label="Page evidence">
-                  {report.pages.map((page) => (
-                    <PageProof key={page.url} page={page} />
-                  ))}
-                </section>
-              )}
-            </TabPanel>
+            )}
+          </TabPanel>
 
-            {insightPanels.length > 0 && (
-              <TabPanel active={active} name="insights" view={newLook}>
-                {newLook && (
-                  <header className="nl-insights-head">
-                    <SectionHead title="Insights" />
-                    <p className="nl-caption">
-                      What this audit found beyond the fixes, the most useful first. Settings for your own rules come
-                      last.
-                    </p>
-                  </header>
-                )}
-                <Suspense fallback={null}>
+          <TabPanel name="history">
+            {newLook && report.id && !report.teaser && (
+              <ScoreHistory reportId={report.id} scannedAt={report.scannedAt} score={score} />
+            )}
+            {newLook ? null : ["ready", "first_run", "skipped_served_error"].includes(reportDelta?.status) ? (
+              <ReportDeltaPanel delta={reportDelta} reportId={report.teaser ? "" : report.id || ""} />
+            ) : (
+              <p className="quiet-note">This is the first check of this site. Check again later to see what changed.</p>
+            )}
+          </TabPanel>
+
+          <TabPanel name="repair" view={newLook}>
+            {!newLook && proposals}
+            <TeamRepairBoard report={report} />
+            {newLook && proposals}
+            {newLook && fixesUnlocked && applyFixes}
+            {remediationBrief && (
+              <RemediationBriefPanel
+                proofHistory={!newLook}
+                brief={remediationBrief}
+                developerBrief={report.repairBrief}
+                reportId={report.id}
+              />
+            )}
+          </TabPanel>
+
+          <TabPanel name="pages">
+            {newLook && mapPages.length > 1 && (
+              <div className="rnl-map">
+                <CrawlMap pages={mapPages} />
+              </div>
+            )}
+            <section className="page-table-section" aria-labelledby="pages-title">
+              <div className="section-heading">
+                <h2 id="pages-title">Every page we checked</h2>
+              </div>
+              <PageSummaryTable pages={pageSummaries} problemsByPage={problemsByPage} />
+              {issues.length > allGroups.length && pageSummaries.length > 1 && (
+                <p className="quiet-note">{`A problem found on more than one page counts once in the ${formatCount(allGroups.length)} at the top.`}</p>
+              )}
+            </section>
+            {report.customExtraction?.rules?.length > 0 && (
+              <Suspense fallback={null}>
+                <ExtractionPanel extraction={report.customExtraction} />
+              </Suspense>
+            )}
+            {["ready", "empty"].includes(crawlInventory?.status) && <CrawlInventoryPanel inventory={crawlInventory} />}
+            {renderedCrawlScale?.status === "ready" && <RenderedCrawlScalePanel plan={renderedCrawlScale} />}
+            {crawlIntelligence?.status === "ready" && <CrawlIntelligencePanel audit={crawlIntelligence} />}
+            {report.url && pageSummaries.length > 1 && (
+              <Suspense fallback={null}>
+                <SegmentsPanel pages={pageSummaries} report={report} />
+              </Suspense>
+            )}
+            {report.performance && <PerformancePanel performance={report.performance} />}
+            {["ready", "empty"].includes(resourceWaterfall?.status) && (
+              <ResourceWaterfallPanel waterfall={resourceWaterfall} />
+            )}
+            {report.id && !report.teaser && (
+              <Suspense fallback={null}>
+                <ReportConnections host={hostKey(report.url)} reportId={report.id} />
+              </Suspense>
+            )}
+            {report.pages?.length > 0 && newLook && (
+              <div className="section-heading rnl-proof-head">
+                <h2>Raw HTML and the loaded page</h2>
+                <p>What each page sends before scripts run, next to what a browser ends up showing.</p>
+              </div>
+            )}
+            {report.pages?.length > 0 && (
+              <section className="proof-grid" aria-label="Page evidence">
+                {report.pages.map((page) => (
+                  <PageProof key={page.url} page={page} />
+                ))}
+              </section>
+            )}
+          </TabPanel>
+
+          {insightPanels.length > 0 && (
+            <TabPanel name="insights" view={newLook}>
+              {newLook && (
+                <header className="nl-insights-head">
+                  <SectionHead title="Insights" />
+                  <p className="nl-caption">
+                    What this audit found beyond the fixes, the most useful first. Settings for your own rules come
+                    last.
+                  </p>
+                </header>
+              )}
+              <Suspense fallback={newLook ? <InsightsViewShape /> : null}>
+                <InsightsReady report={original}>
                   {newLook
                     ? [
                         ...insightPanels.filter((panel) => panel.key !== "content-policy"),
                         ...insightPanels.filter((panel) => panel.key === "content-policy")
                       ]
                     : insightPanels}
-                </Suspense>
-              </TabPanel>
-            )}
-
-            <TabPanel active={active} name="share" view={newLook}>
-              {newLook ? (
-                <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
-              ) : (
-                <>
-                  <ClientReportPanel focusCreateLink={clientLinkFocus} report={report} />
-                  <Suspense fallback={null}>
-                    <AgencyKitPanel report={report} />
-                  </Suspense>
-                  <ScoreBadgePanel report={report} />
-                </>
-              )}
+                </InsightsReady>
+              </Suspense>
             </TabPanel>
-          </>
-        )}
+          )}
+
+          <TabPanel name="share" view={newLook}>
+            {newLook ? (
+              <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
+            ) : (
+              <>
+                <ClientReportPanel focusCreateLink={clientLinkFocus} report={report} />
+                <Suspense fallback={null}>
+                  <AgencyKitPanel report={report} />
+                </Suspense>
+                <ScoreBadgePanel report={report} />
+              </>
+            )}
+          </TabPanel>
+        </>
       </ReportTabs>
     </div>
   );
@@ -1555,9 +1607,36 @@ const tabPanelProps = (key, view = false) => ({
   "aria-labelledby": view ? `report-view-${key}` : `report-tab-${key}`
 });
 
-/** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open view draws first and a view you open next is ready and keeps its state. */
-function TabPanel({ name, active, view = false, children }) {
-  const open = active === name;
+const NO_VIEWS = [];
+
+/** @type {import("react").Context<string>} */
+const OpenView = createContext("");
+
+/** @param {{ views: string[], children: import("react").ReactNode }} props
+ * @description Parts of the report page that stay behind while one of its own views (Repair board, Insights, Share) is
+ *   open. It follows the address on its own, so opening a view doesn't draw the whole report again. */
+function ReportOnly({ views, children }) {
+  const inView = useLocationSelector((location) => views.includes(location.hash.slice(1)));
+  return inView ? null : children;
+}
+
+/** @param {{ report: Record<string, any>, children: import("react").ReactNode }} props
+ * @description The Insights panels, held back while open until every panel's own data is in, so with their code (one
+ *   Suspense boundary above) they reveal together instead of one by one. Hidden, they draw at once; the idle warm-up
+ *   fills their data before the view opens. */
+function InsightsReady({ report, children }) {
+  const queryClient = useQueryClient();
+  if (useContext(OpenView) === "insights") use(warmInsights(queryClient, report));
+  return children;
+}
+
+/** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open
+ *   view draws first and a view you open next is ready and keeps its state. The open view comes from the tabs above
+ *   by context, so a switch changes only which view shows, and leaves each view's own tree as it was. The tab row
+ *   answers the click at once and the views follow in a deferred render, so revealing a large view never holds up the
+ *   click's next paint. */
+function TabPanel({ name, view = false, children }) {
+  const open = useContext(OpenView) === name;
   return (
     <div className="report-tab-panel" hidden={!open} {...tabPanelProps(name, view)}>
       <Activity mode={open ? "visible" : "hidden"}>{children}</Activity>
@@ -1645,6 +1724,7 @@ function ReportTabs({
   const viewRef = useRef(null);
   const focusNext = useRef("");
   const view = isView(active) ? tabs.find((tab) => tab.key === active) : null;
+  const shownView = useDeferredValue(active);
   const ViewHeading = crumbSlot ? "h1" : "h2";
 
   useEffect(() => {
@@ -1790,7 +1870,7 @@ function ReportTabs({
           {viewActions?.(view.key)}
         </div>
       )}
-      {children(active)}
+      <OpenView.Provider value={shownView}>{children}</OpenView.Provider>
     </>
   );
 }

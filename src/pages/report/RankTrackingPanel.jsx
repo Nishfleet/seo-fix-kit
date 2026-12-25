@@ -1,7 +1,6 @@
 import "./rank-tracking.css";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { fetchSerpInsights } from "../../lib/requests.js";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -16,6 +15,7 @@ import RankTrendChart from "./RankTrendChart.jsx";
 import { formatDay } from "../../lib/format.js";
 import { newLookOn } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
+import { serpInsightsQuery } from "./report-view-queries.js";
 
 export function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -78,12 +78,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
   const { summary } = tracking;
   const [days, setDays] = useState(30);
   const [group, setGroup] = useState("");
-  const serp = useQuery({
-    queryKey: ["serp-insights", reportId],
-    queryFn: async () => (await fetchSerpInsights(reportId)).serp,
-    enabled: Boolean(reportId),
-    retry: false
-  });
+  const serp = useQuery({ ...serpInsightsQuery(reportId), enabled: Boolean(reportId) });
   const rows = [...tracking.keywords].sort(
     (a, b) => (a.position || 99) - (b.position || 99) || (a.difficulty ?? 101) - (b.difficulty ?? 101)
   );
