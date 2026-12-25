@@ -651,7 +651,12 @@ export function DeveloperApiPanel({
   const tab = developerTabFromPath(useLocation().pathname);
   const newLook = useNewLook();
   const [creating, setCreating] = useState(false);
-  const { opener: createButton, field: keyNameField, region: keyForm } = useInPlaceForm(creating, setCreating);
+  const {
+    opener: createButton,
+    openerProps: createButtonProps,
+    field: keyNameField,
+    region: keyForm
+  } = useInPlaceForm(creating, setCreating);
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
@@ -733,11 +738,11 @@ export function DeveloperApiPanel({
               <span className="app-progress-label">{loading ? "" : `${liveKeys} of ${API_KEY_LIMIT} keys`}</span>
               {!creating && (
                 <BusyButton
+                  {...createButtonProps}
                   busy={busy}
                   className="app-button"
                   disabled={loading || liveKeys >= API_KEY_LIMIT}
                   onClick={() => setCreating(true)}
-                  ref={createButton}
                 >
                   Create API key
                 </BusyButton>

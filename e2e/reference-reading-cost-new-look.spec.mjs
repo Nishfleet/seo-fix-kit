@@ -35,6 +35,9 @@ test("opening All endpoints on a phone restyles the endpoint list, not the whole
     return found;
   });
   expect(openInsideHas, "an open attribute inside :has() restyles the whole page on every fold").toEqual([]);
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => document.querySelector("#sfk-chat"));
   await page.evaluate(
     () => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)))
   );
@@ -45,8 +48,16 @@ test("opening All endpoints on a phone restyles the endpoint list, not the whole
     () => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)))
   );
   const trace = JSON.parse((await browser.stopTracing()).toString());
+  const tapStart = Math.min(
+    ...trace.traceEvents
+      .filter(
+        (event) => event.name === "EventDispatch" && ["pointerdown", "touchstart"].includes(event.args?.data?.type)
+      )
+      .map((event) => event.ts)
+  );
+  expect(Number.isFinite(tapStart)).toBe(true);
   const restyled = trace.traceEvents
-    .filter((event) => event.name === "UpdateLayoutTree")
+    .filter((event) => event.name === "UpdateLayoutTree" && event.ts >= tapStart)
     .reduce((sum, event) => sum + (event.args?.elementCount || 0), 0);
   expect(restyled).toBeGreaterThan(0);
   expect(restyled).toBeLessThan(RESTYLE_BUDGET);

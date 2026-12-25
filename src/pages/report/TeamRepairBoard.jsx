@@ -47,7 +47,7 @@ import {
   updateTeamMember,
   revokeTeamMember
 } from "../../lib/requests.js";
-import { useRepairBoard } from "./repair-board-data.js";
+import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repair-board-data.js";
 import { TableExport } from "../../components/TableExport.jsx";
 
 const NO_ITEMS = [];
@@ -55,6 +55,14 @@ const BulkBar = lazy(() => import("./BulkBar.jsx"));
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
 const BOARD_PAGE = 12;
+
+/** @param {string} email @returns {string} what is wrong with an invite's email, or "" when it will do */
+const inviteEmailError = (email) =>
+  !email.trim()
+    ? "Email is required."
+    : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      ? ""
+      : "Enter a full email address, like name@example.com.";
 
 const fixes = (count) => `${formatCount(count)} ${count === 1 ? "page fix" : "page fixes"}`;
 
@@ -82,8 +90,8 @@ function titleWithoutPath(issue) {
   return path && title.endsWith(` on ${path}`) ? title.slice(0, -` on ${path}`.length) : title;
 }
 
-/** @param {{ rows: number }} props */
-function QueueRowsLoading({ rows }) {
+/** @param {{ rows: number, more: boolean }} props */
+function QueueRowsLoading({ rows, more }) {
   return (
     <div aria-busy="true" className="issue-board-loading">
       <span className="visually-hidden" role="status">
@@ -112,6 +120,14 @@ function QueueRowsLoading({ rows }) {
           </div>
         </div>
       ))}
+      {more && (
+        <div aria-hidden="true" className="issue-board-show-more rb-loading-text">
+          <p>{boardCountLine(rows, rows + 1)}</p>
+          <button className="app-button-secondary" disabled tabIndex={-1} type="button">
+            Show more
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -222,9 +238,12 @@ export function TeamRepairBoard({ report }) {
   const selectionList = useRef(/** @type {HTMLDivElement | null} */ (null));
   const selectionHome = useFocusResult(selectionCleared, selectionList);
   const [inviting, setInviting] = useState(false);
-  const { opener: inviteRef, field: emailRef, region: inviteForm } = useInPlaceForm(inviting, setInviting);
-  const closeInvite = () => setInviting(false);
-  const loadingRows = Math.min(BOARD_PAGE, reportCounts.pageFixes);
+  const { openerProps: inviteOpener, field: emailRef, region: inviteForm } = useInPlaceForm(inviting, setInviting);
+  const [emailError, setEmailError] = useState("");
+  const closeInvite = () => {
+    setInviting(false);
+    setEmailError("");
+  };
   const metricValue = (count) => (newLook && board.isPending ? "–" : count);
   const status =
     actionStatus !== "idle"
@@ -265,6 +284,17 @@ export function TeamRepairBoard({ report }) {
 
   const listKey = `${statusFilter}|${assigneeFilter}`;
   const rowsShown = useShownRows(listKey);
+  const lastShape = useMemo(() => rememberedBoardShape(report.id, listKey), [report.id, listKey]);
+  const loadingRows = lastShape ? lastShape.rows : Math.min(BOARD_PAGE, reportCounts.pageFixes);
+  const loadingMore = lastShape ? lastShape.more : reportCounts.pageFixes > BOARD_PAGE;
+  const listedCount = board.isSuccess ? visibleIssues.length : -1;
+  useEffect(() => {
+    if (listedCount >= 0)
+      rememberBoardShape(report.id, listKey, {
+        rows: Math.min(BOARD_PAGE, listedCount),
+        more: listedCount > BOARD_PAGE
+      });
+  }, [report.id, listKey, listedCount]);
   const shownIssues = visibleIssues.slice(0, newLook ? rowsShown.limit : BOARD_PAGE);
   const moreCount = Math.min(BOARD_PAGE, visibleIssues.length - shownIssues.length);
   const [selectedFor, setSelectedFor] = useState(listKey);
@@ -326,6 +356,12 @@ export function TeamRepairBoard({ report }) {
 
   async function onMemberCreate(event) {
     event.preventDefault();
+    const invalidEmail = newLook && inviteEmailError(draftMember.email);
+    if (invalidEmail) {
+      setEmailError(invalidEmail);
+      emailRef.current?.focus();
+      return;
+    }
     showResult("loading", "Adding teammate…");
     try {
       const { all, hosts, ...member } = draftMember;
@@ -485,20 +521,14 @@ export function TeamRepairBoard({ report }) {
         <div className="client-report-card-head">
           <strong>Teammates</strong>
           {!inviting && (
-            <button
-              aria-expanded="false"
-              className="app-button-secondary"
-              onClick={() => setInviting(true)}
-              ref={inviteRef}
-              type="button"
-            >
+            <button {...inviteOpener} className="app-button-secondary" onClick={() => setInviting(true)} type="button">
               Invite
             </button>
           )}
         </div>
       )}
       {(!newLook || inviting) && (
-        <form className="team-member-form" onSubmit={onMemberCreate} ref={inviteForm}>
+        <form className="team-member-form" noValidate={newLook} onSubmit={onMemberCreate} ref={inviteForm}>
           {!newLook && (
             <div className="client-report-card-head">
               <strong>Teammates</strong>
@@ -509,15 +539,25 @@ export function TeamRepairBoard({ report }) {
           )}
           <label htmlFor="team-email">Email</label>
           <input
+            aria-describedby={emailError ? "team-email-error" : undefined}
+            aria-invalid={emailError ? true : undefined}
             id="team-email"
             inputMode="email"
-            onChange={(event) => setDraftMember((current) => ({ ...current, email: event.target.value }))}
+            onChange={(event) => {
+              setDraftMember((current) => ({ ...current, email: event.target.value }));
+              if (emailError && !inviteEmailError(event.target.value)) setEmailError("");
+            }}
             placeholder="teammate@example.com"
             ref={emailRef}
             required
             type="email"
             value={draftMember.email}
           />
+          {emailError && (
+            <p className="connect-field-error" id="team-email-error">
+              {emailError}
+            </p>
+          )}
           <label htmlFor="team-name">Name</label>
           <input
             id="team-name"
@@ -1091,7 +1131,7 @@ export function TeamRepairBoard({ report }) {
                 />
               </Suspense>
             )}
-            {board.isPending && newLook && <QueueRowsLoading rows={loadingRows} />}
+            {board.isPending && newLook && <QueueRowsLoading more={loadingMore} rows={loadingRows} />}
             {board.isSuccess && !visibleIssues.length && (
               <p className="quiet-note" ref={selectionHome} tabIndex={-1}>
                 {statusFilter === "mine" ? "Nothing is assigned to you on this site." : "No fixes with this status."}
