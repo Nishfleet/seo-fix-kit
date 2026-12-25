@@ -99,6 +99,13 @@
       ]
     },
     {
+      "name": "seofixkit-reddit-threads",
+      "description": "Find open Reddit threads that already rank on Google's first page or get cited by AI answers for buyer searches, and draft replies moderators leave up, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp). Writes a ranked queue with each thread's rules and a ready-to-post reply; never posts. Use for Reddit SEO, \"best X reddit\" results, getting mentioned on Reddit or which threads ChatGPT cites.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-search-console",
       "description": "Query your own Google Search Console from your coding agent through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): sign in once in the browser, no Google Cloud project or API key. Use for clicks, impressions, CTR, rankings, striking- distance pages, CTR leaks, comparison and question searches, cannibalization, indexing, canonicals and sitemaps, then fix them in the codebase.",
       "files": [
@@ -118,6 +125,13 @@
     {
       "name": "seofixkit-seo-vs-ads",
       "description": "Compare paid search with organic results to stop paying for clicks you already win, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): ad tracking and landing page checks, keywords you rank top 3 for, buyer-intent keywords worth bidding on, negative keywords. Use for Google Ads and SEO overlap, or PPC vs SEO budget questions.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-serp-research",
+      "description": "Read Google's live results before deciding what to build, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): group keywords by the pages that rank for them so two pages never chase one search, pick free tools worth building by CPC, list the sites AI Overviews and ChatGPT cite, and lock each page's format before anyone writes it. Use for keyword clustering, cannibalization, \"what tool should we build?\", AI citation sources or \"what format should this page be?\".",
       "files": [
         "SKILL.md"
       ]
