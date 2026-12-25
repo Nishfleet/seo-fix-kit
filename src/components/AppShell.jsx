@@ -17,6 +17,9 @@ import { useTabStrips } from "../lib/use-tab-strips.js";
 const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
 const HelpSheet = lazy(() => import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu })));
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
+const RecoveryNotice = lazy(() =>
+  import("./RecoveryNotice.jsx").then((module) => ({ default: module.RecoveryNotice }))
+);
 
 export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showOps = false, children }) {
   const who = userEmail || ownerEmail;
@@ -151,6 +154,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
         )}
         {ownerEmail && (
           <Suspense fallback={null}>
+            <RecoveryNotice />
             <BillingNotice />
           </Suspense>
         )}

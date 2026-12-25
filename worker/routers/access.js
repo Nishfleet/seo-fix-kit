@@ -2,6 +2,7 @@ import { lazy, paramRoute, route } from "../lib/route-kit.js";
 import * as access from "../routes/access.js";
 
 const load_account = () => import("../routes/account.js");
+const load_account_recovery = () => import("../routes/account-recovery.js");
 const load_email_change = () => import("../routes/email-change.js");
 const load_email_preferences = () => import("../routes/email-preferences.js");
 const load_heard_about = () => import("../routes/heard-about.js");
@@ -44,6 +45,19 @@ const ROUTES = [
   ["post", "/account/email-change", route, lazy(load_email_change, "finishEmailChange")],
   ["get", "/account/email-change/cancel", route, lazy(load_email_change, "showEmailChangeCancel")],
   ["post", "/account/email-change/cancel", route, lazy(load_email_change, "finishEmailChangeCancel")],
+  ["get", "/api/account/recovery", route, lazy(load_account_recovery, "getAccountRecovery")],
+  ["put", "/api/account/recovery/contact", route, lazy(load_account_recovery, "saveRecoveryContact")],
+  ["delete", "/api/account/recovery/contact", route, lazy(load_account_recovery, "deleteRecoveryContact")],
+  ["post", "/api/account/recovery/cancel", route, lazy(load_account_recovery, "cancelAccountRecovery")],
+  ["get", "/account/recovery", route, lazy(load_account_recovery, "showRecoveryStart")],
+  ["post", "/account/recovery", route, lazy(load_account_recovery, "askRecovery")],
+  ["get", "/account/recovery/accept", route, lazy(load_account_recovery, "showRecoveryInvite")],
+  ["post", "/account/recovery/accept", route, lazy(load_account_recovery, "finishRecoveryInvite")],
+  ["get", "/account/recovery/continue", route, lazy(load_account_recovery, "showRecoveryContinue")],
+  ["post", "/account/recovery/start", route, lazy(load_account_recovery, "beginRecovery")],
+  ["post", "/account/recovery/finish", route, lazy(load_account_recovery, "completeRecovery")],
+  ["get", "/account/recovery/cancel", route, lazy(load_account_recovery, "showRecoveryCancel")],
+  ["post", "/account/recovery/cancel", route, lazy(load_account_recovery, "finishRecoveryCancel")],
   ["get", "/api/account/export", route, lazy(load_account, "exportOwnAccount")],
   ["get", "/api/account/heard-about", route, lazy(load_heard_about, "getHeardAbout")],
   ["post", "/api/account/heard-about", route, lazy(load_heard_about, "saveHeardAbout")],

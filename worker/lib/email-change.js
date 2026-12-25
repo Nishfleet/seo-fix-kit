@@ -226,7 +226,8 @@ export async function sendEmailChangeCode(env, { userEmail, newEmail, sessionHas
   if (!checked.ok) return checked;
   const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
   const recent = await env.WAITLIST_DB.prepare(
-    "SELECT COUNT(*) AS n FROM email_change_codes WHERE user_email = ? AND created_at > ?"
+    `SELECT COUNT(*) AS n FROM email_change_codes WHERE user_email = ? AND created_at > ? AND
+      new_email NOT LIKE 'recovery-contact:%'`
   )
     .bind(from, dayAgo)
     .first();
@@ -525,13 +526,29 @@ async function moveBriefs(env, oldEmail, newEmail) {
   for (const token of tokens) await moveBriefShare(env, token, newEmail);
 }
 
-export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date()) {
+/** @param {any} env
+ * @param {string} oldEmail
+ * @param {string} newEmail
+ * @param {Date} [now]
+ * @param {{ recordMove?: boolean, guard?: any[], alsoRun?: any[] }} [options] recordMove false for an account
+ * recovery: the old address is free to start a new, empty account, so nothing addressed to it may follow the account.
+ * Its plans follow by subscription. guard runs first and alsoRun last, in the same transaction, so a guard that
+ * fails stops the whole move and what alsoRun does happens only with it.
+ * @returns {Promise<{ tables: number, resealed: number, resealFailed: number }>} */
+export async function moveAccountEmail(
+  env,
+  oldEmail,
+  newEmail,
+  now = new Date(),
+  { recordMove = true, guard = [], alsoRun = [] } = {}
+) {
   const [identity, reseal] = await Promise.all([
     identityStatements(env, oldEmail, newEmail),
     resealStatements(env, oldEmail, newEmail)
   ]);
   const [oldHash, newHash] = await Promise.all([sha256Hex(oldEmail), sha256Hex(newEmail)]);
   await env.WAITLIST_DB.batch([
+    ...guard,
     ...reseal.statements,
     env.WAITLIST_DB.prepare(
       `DELETE FROM team_members WHERE member_email = ?1 AND status <> 'active' AND owner_email IN (SELECT owner_email
@@ -539,10 +556,18 @@ export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date()
     ).bind(newEmail, oldEmail),
     ...identity,
     env.WAITLIST_DB.prepare("UPDATE search_term_pool SET owner_hash = ? WHERE owner_hash = ?").bind(newHash, oldHash),
-    env.WAITLIST_DB.prepare(
-      "INSERT INTO account_email_moves (old_email, new_email, moved_at) VALUES (?, ?, ?) ON CONFLICT(old_email) DO UPDATE SET new_email = excluded.new_email, moved_at = excluded.moved_at"
-    ).bind(oldEmail, newEmail, now.toISOString()),
-    env.WAITLIST_DB.prepare("UPDATE account_email_moves SET new_email = ? WHERE new_email = ?").bind(newEmail, oldEmail)
+    ...(recordMove
+      ? [
+          env.WAITLIST_DB.prepare(
+            "INSERT INTO account_email_moves (old_email, new_email, moved_at) VALUES (?, ?, ?) ON CONFLICT(old_email) DO UPDATE SET new_email = excluded.new_email, moved_at = excluded.moved_at"
+          ).bind(oldEmail, newEmail, now.toISOString())
+        ]
+      : []),
+    env.WAITLIST_DB.prepare("UPDATE account_email_moves SET new_email = ? WHERE new_email = ?").bind(
+      newEmail,
+      oldEmail
+    ),
+    ...alsoRun
   ]);
   await moveBriefs(env, oldEmail, newEmail).catch((error) =>
     console.error("Moving content briefs after an email change failed", error?.message || "")
@@ -568,6 +593,13 @@ export async function confirmEmailChange(env, token, now = new Date()) {
   }
   const language = await recipientLanguage(env, pending.user_email).catch(() => "en");
   const moved = await moveAccountEmail(env, pending.user_email, pending.new_email, now);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE account_recovery_requests SET status = 'cancelled', cancelled_at = ? WHERE account_email = ? AND
+      status IN ('asked', 'waiting')`
+  )
+    .bind(now.toISOString(), pending.user_email)
+    .run()
+    .catch(() => null);
   await send(
     env,
     pending.user_email,

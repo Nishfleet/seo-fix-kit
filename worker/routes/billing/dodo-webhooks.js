@@ -183,10 +183,27 @@ export async function applyDodoEvent(
   }
 }
 
+/** @description Points an event at the account it belongs to now. A subscription we already know follows its plan's
+ * account, which covers an account recovery (it leaves no email move behind, so the old address can start afresh);
+ * anything else follows sign-in email changes.
+ * @param {any} env
+ * @param {any} record a parsed Dodo payment or subscription */
 async function followEmailMoves(env, record) {
   if (!record) return;
+  const known = record.subscriptionId
+    ? await env.WAITLIST_DB.prepare(
+        `SELECT owner_email FROM offer_entitlements WHERE provider = 'dodo' AND subscription_id = ?
+          ORDER BY updated_at DESC LIMIT 1`
+      )
+        .bind(String(record.subscriptionId))
+        .first()
+        .catch(() => null)
+    : null;
+  const ownerField = record.metadataOwnerEmail ? "metadataOwnerEmail" : "customerEmail";
   for (const field of ["metadataOwnerEmail", "customerEmail"]) {
-    if (record[field]) record[field] = await currentAccountEmail(env, record[field]);
+    if (!record[field]) continue;
+    const moved = await currentAccountEmail(env, record[field]);
+    record[field] = field === ownerField && known?.owner_email && moved === record[field] ? known.owner_email : moved;
   }
 }
 
