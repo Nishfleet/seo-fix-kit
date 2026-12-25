@@ -319,10 +319,26 @@ export interface PageSpeedOpportunity {
 export interface FetchedText {
   url?: string;
   ok?: boolean;
-  status?: number;
+  status?: number | null;
   body?: string;
   contentType?: string;
   error?: string;
+}
+
+/** @description What the engine's fetchText returns for a page or file: the answer with its headers and redirects, or a failure with a null status and the reason. */
+export interface TextFetchResult extends FetchedText {
+  ok: boolean;
+  status: number | null;
+  url: string;
+  contentType: string;
+  body: string;
+  headers: Record<string, string>;
+  redirectChain: RedirectStep[];
+  responseTimeMs: number | null;
+  contentLength: number;
+  stoppedAt?: string;
+  htmlBytes?: number;
+  head?: Uint8Array;
 }
 
 export interface AuditPage {
@@ -465,13 +481,19 @@ export interface AuditBrowser {
 }
 
 /** @description Checks whether the audit may fetch a URL. */
-export type UrlGuard = (url: string) => { ok: boolean; [field: string]: unknown };
+export type UrlGuard = (url: string) => { ok: boolean; error?: string; [field: string]: unknown };
 
 /** @description Says whether a host name resolves to a private address. */
 export type PrivateDnsGuard = (hostname: string) => Promise<boolean> | boolean;
 
 /** @description A fetch function the audit uses in place of the global one, as fetchPublicUrl takes it. */
 export type AuditFetcher = (input: string, init?: RequestInit) => Promise<Response> | Response;
+
+/** @description The audit engine's clock: the time in milliseconds, and a pause tests can replace. */
+export interface AuditClock {
+  now(): number;
+  sleep?(ms: number): Promise<unknown>;
+}
 
 /** @description A postal address as the LocalBusiness schema reader keeps it. */
 export interface SchemaAddress {

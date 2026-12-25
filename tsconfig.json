@@ -48,6 +48,7 @@
     "shared/audit/static-facts.js",
     "shared/audit/performance.js",
     "shared/audit/site-sections.js",
+    "shared/audit/fetchers.js",
     "shared/bot-walls.js",
     "shared/error-pages.js",
     "shared/html-scan.js",
