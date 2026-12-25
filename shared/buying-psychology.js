@@ -61,8 +61,7 @@ const AFTER_TRIAL =
 const RENEWAL =
   /\b(auto(matically)?[- ]?renew(s|al|ing)?|renews? (automatically|each|every|annually|monthly|yearly)|recurring (charge|billing|payment)s?|billed (monthly|annually|yearly|every)|until (you )?cancel)\b/i;
 const FINE_PRINT =
-  /** @ts-expect-error The class alternative closes with a backreference to group 3, but the pattern has only two groups, so that alternative never matches. The pattern is left unchanged here. */
-  /<(small|sup)\b[^>]*>[\s\S]*?<\/\1>|<([a-z]+)\b[^>]*\bclass=["'][^"']*(?:fine-?print|disclaimer|legal|footnote|small-print|terms)[^"']*["'][^>]*>[\s\S]*?<\/\3>/gi;
+  /<(small|sup)\b[^>]*>[\s\S]*?<\/\1>|<([a-z]+)\b[^>]*\bclass=["'][^"']*(?:fine-?print|disclaimer|legal|footnote|small-print|terms)[^"']*["'][^>]*>[\s\S]*?<\/\2>/gi;
 const COUNTDOWN_MARKUP =
   /<[a-z][^>]*\b(?:class|id|data-[a-z-]+)=["'][^"']*(?:count-?down|countdown-timer|offer-timer|sale-timer|deal-timer|time-left|timeleft|offer-ends)[^"']*["'][^>]*>/gi;
 const COUNTDOWN_TEXT =

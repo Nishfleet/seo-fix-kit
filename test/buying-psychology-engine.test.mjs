@@ -212,3 +212,25 @@ test("our own pricing page passes the review, and its real early-bird end date i
     ["expired"]
   );
 });
+
+test("renewal terms hidden in a fine-print or terms class are flagged like those in <small>", () => {
+  const page = (fine) =>
+    buyingPageFacts(
+      `<html><body><main><h1>Pricing</h1><p>Pro plan $29/month.</p><a href="/signup">Start</a>${fine}</main></body></html>`,
+      "https://shop.example/pricing",
+      { now: NOW }
+    );
+  const kinds = (facts) => facts.darkPatterns.map((item) => item.kind);
+  assert.ok(kinds(page("<small>Renews automatically until cancelled.</small>")).includes("renewal"));
+  for (const tag of ['div class="fine-print"', 'p class="legal-note"', 'span class="terms"'])
+    assert.ok(
+      kinds(page(`<${tag}>Renews automatically until cancelled.</${tag.split(" ")[0]}>`)).includes("renewal"),
+      tag
+    );
+  assert.ok(
+    !kinds(page('<p>Renews automatically until cancelled.</p><div class="legal">Renews automatically.</div>')).includes(
+      "renewal"
+    ),
+    "renewal stated in the body text is visible"
+  );
+});
