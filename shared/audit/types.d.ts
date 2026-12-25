@@ -13,6 +13,10 @@ import type { buyingPageFacts } from "../buying-psychology.js";
 import type { agentHeadLinks } from "../agent-tool-quality.js";
 import type { PolicyHit } from "../content-policy.js";
 import type { ExtractionResult } from "../custom-extraction.js";
+import type { carouselFacts } from "../carousel-rules.js";
+import type { assetSummary } from "../speed-rules.js";
+import type { findPersonalData } from "../personal-data.js";
+import type { schemaVocabProblems } from "../schema-vocab-rules.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -51,6 +55,7 @@ export interface PageImage {
   fetchpriority?: string;
   displayWidth?: number;
   top?: number;
+  responsive?: boolean;
 }
 
 /** @description A link as the page collectors record it. */
@@ -245,6 +250,19 @@ export interface RenderedPageFacts extends PageView {
   };
   phoneHrefs?: string[];
   firstScreen?: FirstScreen;
+  assetHeaders?: AssetHeader[];
+  fontsWithoutDisplay?: string[];
+  viewportHeight?: number;
+}
+
+/** @description A script, stylesheet, image or font the rendered page loaded, with the caching and compression headers it came with. */
+export interface AssetHeader {
+  url: string;
+  type: string;
+  status: number;
+  cacheControl: string;
+  contentEncoding: string;
+  contentLength: number;
 }
 
 /** @description One PerformanceResourceTiming row as the rendered-page collector copies it. */
@@ -269,6 +287,11 @@ export interface ResourceTiming {
 export interface NavigationTiming {
   domContentLoadedMs?: number;
   loadEventMs?: number;
+  startTimeMs?: number;
+  responseStartMs?: number;
+  encodedBodySize?: number;
+  decodedBodySize?: number;
+  protocol?: string;
   [field: string]: unknown;
 }
 
@@ -387,13 +410,21 @@ export interface AuditPage {
   verticalFacts?: VerticalFacts | null;
   orgSameAs?: { profiles: string[]; invalid: string[] } | null;
   resourceWaterfall?: Partial<ResourceWaterfall>;
-  schemaFacts?: { brand?: BrandMarkupFacts; retired?: [string, string][] };
+  schemaFacts?: {
+    brand?: BrandMarkupFacts;
+    retired?: [string, string][];
+    vocab?: ReturnType<typeof schemaVocabProblems>;
+  };
   schemaArticle?: ReturnType<typeof articleMeta>;
   qualitySchema?: QualitySchema;
-  agentSchema?: { signals?: string[] };
+  agentSchema?: { signals?: string[]; org?: Record<string, string> };
   buying?: ReturnType<typeof buyingPageFacts>;
   policyHits?: PolicyHit[];
   extraction?: Partial<ExtractionResult>[];
+  carouselFacts?: ReturnType<typeof carouselFacts>;
+  assetSummary?: ReturnType<typeof assetSummary>;
+  personalData?: ReturnType<typeof findPersonalData>;
+  merchantGaps?: string[];
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */

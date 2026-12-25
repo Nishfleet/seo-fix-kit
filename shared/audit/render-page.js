@@ -156,7 +156,7 @@ function trackRequests(page) {
     if (isMainDocumentLoad(request)) tracker.documents += 1;
     changed();
   });
-  /** @type {{ url: string; type: string; status: number; cacheControl: string; contentEncoding: string; contentLength: number }[]} */
+  /** @type {import("./types").AssetHeader[]} */
   const assets = [];
   page.on("response", (response) => {
     try {

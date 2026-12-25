@@ -1,4 +1,11 @@
-import VOCAB from "./schema-vocab.json" with { type: "json" };
+import VOCAB_JSON from "./schema-vocab.json" with { type: "json" };
+
+/** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
+/** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
+/** @typedef {{ kind: string, type: string, name: string, suggestion: string, value?: string }} VocabProblem */
+
+/** @type {{ types: Record<string, string>, properties: Record<string, string[]>, members: Record<string, string> }} */
+const VOCAB = VOCAB_JSON;
 
 const LIST = 4;
 const MAX_PROBLEMS = 40;
@@ -6,16 +13,20 @@ const SCHEMA_PREFIX = /^(?:schema:|https?:\/\/schema\.org\/)/i;
 const SCHEMA_CONTEXT = /^https?:\/\/schema\.org\/?$/i;
 const TYPE_NAMES = Object.keys(VOCAB.types);
 const PROPERTY_NAMES = Object.keys(VOCAB.properties);
+/** @type {Map<string, Set<string>>} */
 const ancestorCache = new Map();
 
+/** @param {unknown} value @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
 
+/** @param {string} type @returns {Set<string>} */
 export function typeAncestors(type) {
-  if (ancestorCache.has(type)) return ancestorCache.get(type);
+  if (ancestorCache.has(type)) return /** @type {Set<string>} */ (ancestorCache.get(type));
+  /** @type {Set<string>} */
   const seen = new Set();
   const stack = [type];
   while (stack.length) {
-    const name = stack.pop();
+    const name = /** @type {string} */ (stack.pop());
     if (seen.has(name) || VOCAB.types[name] === undefined) continue;
     seen.add(name);
     stack.push(...VOCAB.types[name].split(",").filter(Boolean));
@@ -24,6 +35,7 @@ export function typeAncestors(type) {
   return seen;
 }
 
+/** @param {string} a @param {string} b @param {number} limit */
 function distance(a, b, limit) {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
   let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
@@ -40,6 +52,7 @@ function distance(a, b, limit) {
   return previous[b.length];
 }
 
+/** @param {string} name @param {string[]} names */
 export function closestName(name, names) {
   const lower = name.toLowerCase();
   const exact = names.find((candidate) => candidate.toLowerCase() === lower);
@@ -57,17 +70,23 @@ export function closestName(name, names) {
   return found;
 }
 
+/** @param {unknown} value */
 const schemaName = (value) => String(value || "").replace(SCHEMA_PREFIX, "");
+/** @param {string} name */
 const foreign = (name) => /[:/#]/.test(name);
 
+/** @param {unknown} context */
 function contextIsSchema(context) {
   return asList(context).some((entry) =>
     typeof entry === "string"
       ? SCHEMA_CONTEXT.test(entry.trim())
-      : entry && typeof entry === "object" && SCHEMA_CONTEXT.test(String(entry["@vocab"] || "").trim())
+      : entry &&
+        typeof entry === "object" &&
+        SCHEMA_CONTEXT.test(String(/** @type {JsonNode} */ (entry)["@vocab"] || "").trim())
   );
 }
 
+/** @param {string[]} valueTypes @param {string[]} range */
 function valueTypeFits(valueTypes, range) {
   if (!range.length || valueTypes.some((type) => typeAncestors(type).has("Role"))) return true;
   return valueTypes.some((type) => {
@@ -84,15 +103,20 @@ function actionAnnotation(key) {
   return Boolean(base && VOCAB.properties[base]);
 }
 
+/** @param {string[]} [jsonTexts] */
 export function schemaVocabProblems(jsonTexts = []) {
+  /** @type {VocabProblem[]} */
   const problems = [];
+  /** @type {Set<string>} */
   const seen = new Set();
+  /** @param {VocabProblem} problem */
   const add = (problem) => {
     const key = `${problem.kind}|${problem.type}|${problem.name}`;
     if (seen.has(key) || problems.length >= MAX_PROBLEMS) return;
     seen.add(key);
     problems.push(problem);
   };
+  /** @param {JsonValue} node @param {boolean} inSchema @returns {void} */
   const visit = (node, inSchema) => {
     if (Array.isArray(node)) return node.forEach((item) => visit(item, inSchema));
     if (!node || typeof node !== "object") return;
@@ -120,7 +144,7 @@ export function schemaVocabProblems(jsonTexts = []) {
     const checkDomain = known.length > 0 && known.length === types.length && !ancestors.has("Role");
     for (const [rawKey, value] of Object.entries(node)) {
       if (rawKey.startsWith("@")) {
-        if (rawKey === "@graph") visit(value, schema);
+        if (rawKey === "@graph") visit(/** @type {JsonValue} */ (value), schema);
         continue;
       }
       const key = schemaName(rawKey);
@@ -137,7 +161,7 @@ export function schemaVocabProblems(jsonTexts = []) {
         const ranges = range.split(",").filter(Boolean);
         for (const item of asList(value)) {
           if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-          const valueTypes = asList(item["@type"])
+          const valueTypes = asList(/** @type {JsonNode} */ (item)["@type"])
             .map(schemaName)
             .filter((type) => VOCAB.types[type] !== undefined);
           if (valueTypes.length && !valueTypeFits(valueTypes, ranges))
@@ -150,7 +174,7 @@ export function schemaVocabProblems(jsonTexts = []) {
             });
         }
       }
-      visit(value, schema);
+      visit(/** @type {JsonValue} */ (value), schema);
     }
   };
   for (const text of jsonTexts) {
@@ -165,6 +189,7 @@ export function schemaVocabProblems(jsonTexts = []) {
   return problems;
 }
 
+/** @param {VocabProblem} problem */
 export function describeVocabProblem(problem) {
   const on = problem.type ? ` on ${problem.type}` : "";
   if (problem.kind === "context")
@@ -178,6 +203,7 @@ export function describeVocabProblem(problem) {
   return `"${problem.name}"${on} expects ${problem.suggestion}, not ${problem.value}`;
 }
 
+/** @param {{ pages?: import("./audit/types").AuditPage[] }} [input] */
 export function schemaVocabFindings({ pages = [] } = {}) {
   const rows = pages
     .filter((page) => page.isHtml !== false)
@@ -188,20 +214,22 @@ export function schemaVocabFindings({ pages = [] } = {}) {
     }))
     .filter((row) => row.problems.length);
   if (!rows.length) return [];
+  /** @param {import("./audit/types").AuditPage} page */
   const pathOf = (page) => {
     try {
-      const url = new URL(page.finalUrl || page.url);
+      const url = new URL(String(page.finalUrl || page.url));
       return `${url.pathname}${url.search}` || "/";
     } catch {
       return String(page.finalUrl || page.url || "");
     }
   };
+  /** @type {Map<string, string[]>} */
   const byIssue = new Map();
   for (const row of rows)
     for (const problem of row.problems) {
       const text = describeVocabProblem(problem);
       if (!byIssue.has(text)) byIssue.set(text, []);
-      byIssue.get(text).push(pathOf(row.page));
+      byIssue.get(text)?.push(pathOf(row.page));
     }
   const issues = [...byIssue.entries()];
   const shown = issues

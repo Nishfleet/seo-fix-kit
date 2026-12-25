@@ -1,3 +1,13 @@
+/** @typedef {{ name?: string, uriValues?: ({ uri?: string } | null)[] } | null} LinkAttribute */
+/** @typedef {{ name?: string, placeActionType?: string, uri?: string, isPreferred?: boolean, providerType?: string, isEditable?: boolean } | null} PlaceActionLink */
+/** @typedef {{ displayName?: string, name?: string } | null} ProfileCategory */
+/** @typedef {{ primaryCategory?: ProfileCategory, additionalCategories?: ProfileCategory[] }} ProfileCategories */
+/** @typedef {ReturnType<typeof cleanPlaceActions>[number]} PlaceAction */
+/** @typedef {{ uri: string, fromGoogle: boolean, preferred?: boolean, type?: string, name?: string, editable?: boolean }} ActionLink */
+/** @typedef {{ links?: Record<string, string> | null, placeActions?: PlaceAction[] | null, categories?: ProfileCategories | null }} ActionListing */
+/** @typedef {{ message: { whatsapp: string, sms: string, messenger: string }, menu: string, book: ActionLink | null, order: ActionLink | null, placeActions: PlaceAction[] | null, needs: ReturnType<typeof actionNeeds> }} ProfileActions */
+
+/** @type {Readonly<Record<string, string>>} */
 export const LINK_ATTRIBUTES = Object.freeze({
   whatsapp: "attributes/url_whatsapp",
   sms: "attributes/url_text_messaging",
@@ -6,7 +16,9 @@ export const LINK_ATTRIBUTES = Object.freeze({
   reservations: "attributes/url_reservations",
   order: "attributes/url_order_ahead"
 });
+/** @type {Readonly<Record<string, string>>} */
 export const EDITABLE_LINKS = Object.freeze({ whatsapp: "WhatsApp", sms: "Text message", menu: "Menu" });
+/** @type {Readonly<Record<string, string>>} */
 export const PLACE_ACTION_TYPES = Object.freeze({
   APPOINTMENT: "Book an appointment",
   ONLINE_APPOINTMENT: "Book an online appointment",
@@ -25,7 +37,9 @@ const BOOKED =
 
 const MESSENGER = /^https:\/\/(?:m\.me|(?:www\.)?messenger\.com)\//i;
 
+/** @param {LinkAttribute[] | null} [attributes] */
 export function linkAttributeValues(attributes = []) {
+  /** @type {Record<string, string>} */
   const out = {};
   for (const [key, name] of Object.entries(LINK_ATTRIBUTES)) {
     const row = (attributes || []).find((item) => item?.name === name);
@@ -39,9 +53,14 @@ export function linkAttributeValues(attributes = []) {
   return out;
 }
 
+/** @param {unknown} [rows] the place action links Google returned */
 export function cleanPlaceActions(rows = []) {
-  return (Array.isArray(rows) ? rows : [])
-    .filter((row) => Object.hasOwn(PLACE_ACTION_TYPES, row?.placeActionType) && row?.uri)
+  const valid = /** @type {NonNullable<PlaceActionLink>[]} */ (
+    /** @type {PlaceActionLink[]} */ (Array.isArray(rows) ? rows : []).filter(
+      (row) => Object.hasOwn(PLACE_ACTION_TYPES, String(row?.placeActionType)) && row?.uri
+    )
+  );
+  return valid
     .map((row) => ({
       name: String(row.name || ""),
       type: String(row.placeActionType),
@@ -53,6 +72,7 @@ export function cleanPlaceActions(rows = []) {
     .slice(0, 50);
 }
 
+/** @param {ProfileCategories | null} [categories] */
 export function actionNeeds(categories = {}) {
   const names = [categories?.primaryCategory, ...(categories?.additionalCategories || [])]
     .map((row) => `${row?.displayName || ""} ${String(row?.name || "").replace(/^categories\/gcid:/, "")}`)
@@ -66,11 +86,14 @@ export function actionNeeds(categories = {}) {
   };
 }
 
+/** @param {ActionListing | null | undefined} listing @returns {ProfileActions | null} */
 export function profileActions(listing) {
   if (!listing || !listing.links) return null;
   const links = listing.links;
   const placeActions = Array.isArray(listing.placeActions) ? listing.placeActions : null;
+  /** @param {string[]} types */
   const ofTypes = (types) => (placeActions || []).filter((row) => types.includes(row.type));
+  /** @param {string[]} types */
   const chosen = (types) => {
     const rows = ofTypes(types);
     return rows.find((row) => row.preferred) || rows.find((row) => !row.fromGoogle) || rows[0] || null;
@@ -89,6 +112,7 @@ export function profileActions(listing) {
   };
 }
 
+/** @param {string} uri */
 const hostOf = (uri) => {
   try {
     return new URL(uri).hostname.toLowerCase();
@@ -96,21 +120,25 @@ const hostOf = (uri) => {
     return "";
   }
 };
+/** @param {string} host */
 const bareHost = (host) =>
   String(host || "")
     .toLowerCase()
     .replace(/^www\./, "");
 
+/** @param {{ whatsapp?: string, sms?: string }} message */
 const badMessageLink = ({ whatsapp, sms }) => {
   if (whatsapp && !/^https:\/\/(?:wa\.me|api\.whatsapp\.com|whatsapp\.com)\//i.test(whatsapp)) return whatsapp;
   if (sms && !/^sms:\+?[\d\s()-]{6,20}$/i.test(sms)) return sms;
   return "";
 };
 
+/** @param {ProfileActions | null} actions */
 export function profileActionChecks(actions) {
   if (!actions) return [];
   const { message, needs } = actions;
   const chat = message.whatsapp || message.sms || message.messenger;
+  /** @type {{ key: string, label: string, ok: boolean | null, detail: string }[]} */
   const checks = [
     {
       key: "message",
@@ -138,8 +166,10 @@ export function profileActionChecks(actions) {
   return checks;
 }
 
+/** @param {ProfileActions | null} actions @param {{ siteHost?: string, title?: string }} [context] */
 export function profileActionFindings(actions, { siteHost = "", title = "Your listing" } = {}) {
   if (!actions) return [];
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
   const source = "https://support.google.com/business/answer/15013580";
   const { message, needs } = actions;
@@ -170,10 +200,12 @@ export function profileActionFindings(actions, { siteHost = "", title = "Your li
       effort: "5 min"
     });
   }
-  const missing = [
-    needs.book && !actions.book && ["Book", "an appointment or reservation page"],
-    needs.order && !actions.order && ["Order", "your online ordering page"]
-  ].filter(Boolean);
+  const missing = /** @type {[string, string][]} */ (
+    [
+      needs.book && !actions.book && ["Book", "an appointment or reservation page"],
+      needs.order && !actions.order && ["Order", "your online ordering page"]
+    ].filter(Boolean)
+  );
   if (missing.length) {
     findings.push({
       type: "issue",
@@ -188,14 +220,16 @@ export function profileActionFindings(actions, { siteHost = "", title = "Your li
       effort: "10 min"
     });
   }
-  const google = [actions.book, actions.order].filter((row) => row?.fromGoogle && row?.preferred);
+  const google = /** @type {ActionLink[]} */ (
+    [actions.book, actions.order].filter((row) => row?.fromGoogle && row?.preferred)
+  );
   if (google.length) {
     findings.push({
       type: "issue",
       severity: "warning",
       title: "Google points your Book or Order button at a third-party site",
       why: "Google adds booking and ordering links from partner sites on its own, and the one it prefers is what customers tap first. Those sites can charge per booking or order, and the customer may never reach your own site.",
-      evidence: google.map((row) => `${PLACE_ACTION_TYPES[row.type] || "Button"}: ${row.uri}`).join("; "),
+      evidence: google.map((row) => `${PLACE_ACTION_TYPES[String(row.type)] || "Button"}: ${row.uri}`).join("; "),
       fix: "Add your own booking or ordering link in the Business Profile editor and mark it preferred, so Maps uses it first. To stop a partner showing at all, open Bookings, then Manage preferences, in your profile dashboard and switch that provider off.",
       acceptance: "The preferred Book and Order links are your own.",
       source: "https://support.google.com/business/answer/7475773",
