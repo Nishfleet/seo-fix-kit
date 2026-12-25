@@ -38,11 +38,11 @@ export function buildGrowthOpportunities(report = {}) {
     });
   };
 
-  addSearchValueBriefs(report.searchPerformance || report.search_performance, report.repairPlan || [], add);
-  addKeywordRefresh(report.keywordRankAudit || report.keyword_rank_audit, add);
-  addCompetitorGapBrief(report.competitorBenchmark || report.competitor_benchmark, add);
-  addAiReadinessBrief(report.aiAnswerReadiness || report.ai_answer_readiness, add);
-  addCrawlProofBrief(report.crawlIntelligence || report.crawl_intelligence, add);
+  addSearchValueBriefs(report.searchPerformance || report.search_performance || {}, report.repairPlan || [], add);
+  addKeywordRefresh(report.keywordRankAudit || report.keyword_rank_audit || {}, add);
+  addCompetitorGapBrief(report.competitorBenchmark || report.competitor_benchmark || {}, add);
+  addAiReadinessBrief(report.aiAnswerReadiness || report.ai_answer_readiness || {}, add);
+  addCrawlProofBrief(report.crawlIntelligence || report.crawl_intelligence || {}, add);
 
   const trimmed = opportunities
     .slice(0, MAX_GROWTH_OPPORTUNITIES)
