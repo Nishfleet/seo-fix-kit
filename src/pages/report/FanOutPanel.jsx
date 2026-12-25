@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
-import { fetchFanOut, runFanOut } from "../../lib/requests.js";
+import { runFanOut } from "../../lib/requests.js";
+import { fanOutQuery } from "./report-view-queries.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
@@ -18,33 +20,26 @@ const ON_PAGE = {
 };
 
 export function FanOutPanel({ reportId }) {
-  const [state, setState] = useState({ status: "loading", view: null, error: "" });
-
-  useEffect(() => {
-    let live = true;
-    fetchFanOut(reportId).then(
-      (view) => live && setState({ status: "idle", view, error: "" }),
-      (error) => live && setState({ status: "error", view: null, error: error.message })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
+  const queryClient = useQueryClient();
+  const query = fanOutQuery(reportId);
+  const loaded = useQuery(query);
+  const [state, setState] = useState({ status: "idle", error: "" });
 
   async function run() {
-    setState((current) => ({ ...current, status: "running", error: "" }));
+    setState({ status: "running", error: "" });
     try {
-      const view = await runFanOut(reportId);
-      setState({ status: "idle", view, error: "" });
+      queryClient.setQueryData(query.queryKey, await runFanOut(reportId));
+      setState({ status: "idle", error: "" });
     } catch (error) {
-      const view = error.payload?.ok ? error.payload : state.view;
-      setState({ status: "idle", view, error: error.payload?.ok ? "" : error.message });
+      if (error.payload?.ok) queryClient.setQueryData(query.queryKey, error.payload);
+      setState({ status: "idle", error: error.payload?.ok ? "" : error.message });
     }
   }
 
-  const view = state.view;
+  if (loaded.isPending) return null;
+  const view = loaded.data;
   const result = view?.result;
-  if (state.status === "loading") return null;
+  const failure = state.error || loaded.error?.message || "";
 
   return (
     <section className="fan-out-panel" aria-labelledby="fan-out-heading">
@@ -58,7 +53,7 @@ export function FanOutPanel({ reportId }) {
         </p>
         <p className="quiet-note">Uses each page&apos;s top Search Console search.</p>
       </div>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {failure && <StatusMessage tone="error">{failure}</StatusMessage>}
       {view?.locked ? (
         <StatusMessage>{view.message}</StatusMessage>
       ) : !view?.enabled ? (
