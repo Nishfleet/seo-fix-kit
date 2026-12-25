@@ -203,7 +203,8 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
     run(
       "ai",
       () => generateAiFixDrafts(reportId, pageUrls),
-      (payload) => `AI wrote ${plural(Number(payload.written || 0), "draft")}. Review them in the AI fixes tab.`
+      (payload) =>
+        `AI wrote ${plural(Number(payload.written || 0), "draft")}. Review them under AI-written fixes, further down this board.`
     );
   /** @param {string} provider */
   const sendTo = (provider) => {

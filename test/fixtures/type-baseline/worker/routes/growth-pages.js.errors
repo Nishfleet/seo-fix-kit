@@ -1,17 +1,13 @@
 TS18048: 'category' is possibly 'undefined'.
 TS18048: 'category' is possibly 'undefined'.
 TS18048: 'category' is possibly 'undefined'.
+TS18048: 'other' is possibly 'undefined'.
+TS18048: 'other' is possibly 'undefined'.
+TS18048: 'other' is possibly 'undefined'.
 TS2322: Type 'string | undefined' is not assignable to type 'string'.
 TS2322: Type 'string | undefined' is not assignable to type 'string'.
-TS2339: Property 'blog' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'blog' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'category' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'integration' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'integration' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'lead' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'related' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'tool' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS2339: Property 'tool' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
+TS2322: Type 'string | undefined' is not assignable to type 'string'.
+TS2488: Type '"" | string[] | undefined' must have a '[Symbol.iterator]()' method that returns an iterator.
 TS7006: Parameter 'cell' implicitly has an 'any' type.
 TS7006: Parameter 'cell' implicitly has an 'any' type.
 TS7006: Parameter 'cell' implicitly has an 'any' type.
@@ -35,7 +31,6 @@ TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'items' implicitly has an 'any' type.
 TS7006: Parameter 'items' implicitly has an 'any' type.
 TS7006: Parameter 'items' implicitly has an 'any' type.
-TS7006: Parameter 'key' implicitly has an 'any' type.
 TS7006: Parameter 'line' implicitly has an 'any' type.
 TS7006: Parameter 'name' implicitly has an 'any' type.
 TS7006: Parameter 'newLook' implicitly has an 'any' type.
@@ -54,7 +49,6 @@ TS7006: Parameter 'origin' implicitly has an 'any' type.
 TS7006: Parameter 'origin' implicitly has an 'any' type.
 TS7006: Parameter 'origin' implicitly has an 'any' type.
 TS7006: Parameter 'origin' implicitly has an 'any' type.
-TS7006: Parameter 'other' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
