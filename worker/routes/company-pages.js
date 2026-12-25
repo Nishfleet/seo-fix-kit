@@ -189,7 +189,7 @@ function securityHtml(origin, { newLook = false } = {}) {
 function accessibilityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
-    mainClass: newLook ? "nl-prose nl-reading" : "",
+    mainClass: newLook ? "nl-prose nl-reading band-split" : "",
     closing: newLook ? "light" : "band",
     path: "/accessibility",
     title: "Accessibility statement",
@@ -464,6 +464,7 @@ const brandPreviews = (origin) =>
 function pressHtml(origin, prices = {}, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
+    ...(newLook ? { mainClass: "band-split" } : {}),
     path: "/press",
     title: "Press Kit",
     description: "SEO Fix Kit press kit: a short description, the facts, logos and a contact for press and partners.",

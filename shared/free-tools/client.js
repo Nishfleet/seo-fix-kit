@@ -221,7 +221,18 @@ function wireTool(root, tool) {
     edited = true;
     lastHtml = "";
     update();
+    revealResult();
     return agentResult();
+  }
+
+  function revealResult() {
+    const status = output.querySelector(".tool-status");
+    if (!status) return;
+    const { top } = status.getBoundingClientRect();
+    const floor = Math.max(0, document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0);
+    if (top >= floor && top <= window.innerHeight / 3) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    status.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
   }
 
   function agentResult() {
