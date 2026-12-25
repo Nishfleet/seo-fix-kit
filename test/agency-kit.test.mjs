@@ -1628,3 +1628,16 @@ test("a shared report counts as opened only on a real visit by someone other tha
   assert.ok(viewed());
   assert.equal(await opened(), true);
 });
+
+test("the client summary review email only uses email colours the layout defines", () => {
+  for (const held of [false, true]) {
+    const message = summaryReviewMessage({
+      clientName: "Acme",
+      host: "acme.example",
+      headline: "Two fixes this week",
+      reviewUrl: "https://seofixkit.com/r/1",
+      held
+    });
+    assert.doesNotMatch(message.html, /color:(?!#|rgb)[a-z]/i);
+  }
+});
