@@ -48,7 +48,7 @@ export const HELP_ARTICLES = [
       `${TIER.site.label}s (${TIER.site.pages} pages) and ${TIER.deep.label.toLowerCase()}s (${pages(TIER.deep.pages)} pages), competitor comparisons, keywords, custom extraction and password-protected staging sites need a site you have verified. See [Verify that you own a site](/docs/verify-site).`,
       "Audits are rate limited per account and per site. If you hit a limit, the app tells you when you can start the next one.",
       { heading: "What you see without a plan" },
-      "The free audit shows the site's score and how many problems it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks every problem with its evidence and fix. See [Plans and what they unlock](/docs/plans)."
+      "The free audit shows the site's score and names every problem it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks the pages, evidence and fix for each one. See [Plans and what they unlock](/docs/plans)."
     ],
     related: ["verify-site", "read-report", "plans"]
   },
@@ -1176,10 +1176,11 @@ export const HELP_ARTICLES = [
     body: [
       "Leads come from OpenStreetMap, with website, phone, email and address where the business listed them. You get 25 new searches a day, and repeating a search within 7 days is free.",
       "You can check 50 prospect sites a day. Download the list as CSV to load it into your CRM.",
-      "A proposal page shows the scope, the price, the score the site would reach after the work and your booking link, in your branding. You get an email and a `proposal.viewed` webhook the first time the client opens it. Withdraw a proposal any time from the Agency page.",
+      "A proposal page shows the scope, the price, the score the site would reach after the work and your booking link, in your branding. You get an email and a `proposal.viewed` webhook the first time the client opens it in a browser; link previews in Slack or chat apps and mail link scanners don't count. Withdraw a proposal any time from the Agency page.",
       "Each proposal has a next step and a date, two weeks out unless you pick another. The client sees both on the proposal. If the date passes and you haven't marked the client's answer, Home and the Proposals tab remind you to follow up. We never email your client about it. Mark **Client said yes** or **Client said no** from the proposal's menu.",
       "The intake form asks for goals, competitors, keywords and location. The answers land on the Agency page, ready to start the first audit.",
-      "Agents can run the same flow with `find_leads`, `start_prospects`, `create_proposal` and `create_intake_link`. These tools come with Agency Workspace."
+      "If an intake link was shared too widely or brings in junk answers, use **New link** in Clients > Settings or on the client's panel. The old link stops taking answers. **Turn off link** stops it with no replacement.",
+      "Agents can run the same flow with `find_leads`, `start_prospects`, `create_proposal`, `create_intake_link` and `revoke_intake_link`. These tools come with Agency Workspace."
     ],
     related: ["client-reporting", "audit-widget", "agency-white-label"]
   },
@@ -1249,7 +1250,7 @@ export const HELP_ARTICLES = [
     body: [
       {
         list: [
-          "**Free audit**: the score and how many problems were found, by area and severity.",
+          "**Free audit**: the score and the name of every problem found, by area and severity.",
           "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun. Paid search data covers that site for 30 days.",
           `**Pro** (billed monthly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites and backlinks, plus AI visibility on 3 sites, rankings and keywords while the pricing page lists them.`,
           `**Agency Workspace** (billed monthly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`

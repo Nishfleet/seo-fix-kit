@@ -144,6 +144,14 @@
   transform: translateX(3px);
 }
 
+/* On touch the case-study chip is a 44px target at any width; its wrapped lines stay centred in the taller pill. */
+@media (pointer: coarse) {
+  .nh .hero-ticker {
+    align-content: center;
+    min-height: 44px;
+  }
+}
+
 .nh .home-title {
   font-size: clamp(38px, 5.4vw, 72px);
   font-weight: var(--weight-semibold);

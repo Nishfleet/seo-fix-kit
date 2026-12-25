@@ -146,13 +146,14 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, linkProfile } })).json();
 
   await page.goto(`/beta/reports/${id}`);
-  await expect(page.getByRole("heading", { name: "We found 6 problems on acme-widgets.example" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "We found 5 problems on acme-widgets.example" })).toBeVisible();
   await expect(page.getByText("sites are worth asking for a link")).toBeVisible();
   await expect(page.getByText("widget-reviews.net")).toHaveCount(0);
   await page
     .getByText("sites are worth asking for a link")
     .screenshot({ path: testInfo.outputPath("teaser-link-opportunities.png") });
-  await expect(page.getByText("Missing meta description")).toHaveCount(0);
+  await expect(page.locator(".teaser-title", { hasText: "Missing meta description" }).first()).toBeVisible();
+  await expect(page.locator(".finding-row-title", { hasText: "Missing meta description" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toHaveCount(0);
 
   await expect(

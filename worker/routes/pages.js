@@ -32,6 +32,7 @@ import { HELP_ARTICLES } from "../../shared/help-articles.js";
 import { ogCardUrl } from "./og-cards.js";
 import { NEW_LOOK_HEAD_SCRIPT } from "../lib/new-look.js";
 import { dataForSeoOn, rankTrackingOn } from "../lib/rank-tracking.js";
+import { agencyBookingForm } from "../../shared/agency-booking.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -49,7 +50,7 @@ const llmsText = (origin, env = {}) => `# SEO Fix Kit
 
 SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a real browser, shows the evidence for each problem, and ships the fixes as ready-to-ship files or, where the owner connects them, as a GitHub pull request or a previewed WordPress, Shopify or Webflow change that can be undone. A rerun confirms what got fixed.
 
-How buying works: the audit is free and shows a site's score and how many problems it found by area and severity. A one-time Fix Pack unlocks one report with every problem, its evidence and fix files. Pro (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly; yearly billing is coming soon"}) unlocks every report you run, weekly re-audits and one-click CMS fixes. Data features such as Search Console, AI visibility tracking, keyword volumes and rank tracking are listed on /pricing only while they are switched on, so check there for what is live. Agency Workspace (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
+How buying works: the audit is free and shows a site's score and names every problem it found, by area and severity. A one-time Fix Pack unlocks one report with the pages, evidence and fix files for every problem. Pro (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly; yearly billing is coming soon"}) unlocks every report you run, weekly re-audits and one-click CMS fixes. Data features such as Search Console, AI visibility tracking, keyword volumes and rank tracking are listed on /pricing only while they are switched on, so check there for what is live. Agency Workspace (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
 
 ## Pages
 - [${origin}/](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
@@ -968,6 +969,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
           ${plan.annual ? `<p class="plan-annual">${yearlyLink(origin, plan, `Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.`)}</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
+          ${plan.key === "agency_workspace" ? agencyBookingForm(origin, packaging.agencyBooking, { id: "pricing-agency-call" }) : ""}
           <a class="btn ${plan.featured || index === primaryAt ? "btn-primary" : "btn-secondary"}" href="${escapeHtml(`${origin}${plan.cta.href}`)}">${escapeHtml(ctaLabel(plan.cta.label))}</a>
           ${plan.trialDays && plan !== trialPlan ? trialTimelineHtml(plan) : ""}
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
@@ -1049,12 +1051,12 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
     ],
     title: "Pricing: free audit, Fix Pack and plans",
     description: teaser
-      ? "A free SEO audit shows your score and how many problems it found. Unlock one report with a Fix Pack, or every report with a plan."
+      ? "A free SEO audit shows your score and names every problem it found. Unlock one report with a Fix Pack, or every report with a plan."
       : "Free page checks and free site audits. The Fix Pack is offered only when a report finds real problems.",
     eyebrow: "Pricing",
     heading: teaser ? "See what’s wrong for free. Pay to see how to fix it." : `Audits are free. ${fixPackLine}`.trim(),
     lead: teaser
-      ? "The free audit loads up to 1,000 pages in a real browser and shows your score and how many problems it found, by severity and area. Unlock a report to see every problem, the evidence and the fix."
+      ? "The free audit loads up to 1,000 pages in a real browser and shows your score and names every problem it found, by severity and area. Unlock a report to see the pages, the evidence and the fix for each one."
       : "Check a page or audit up to 1,000 pages free. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
@@ -1096,7 +1098,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
       {
         q: "When do I pay?",
         a: teaser
-          ? "Only when you want the details. The audit is free and shows your score and how many problems it found. To see each problem and its fix, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
+          ? "Only when you want the details. The audit is free and shows your score and names every problem it found. To see the pages, evidence and fix for each one, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
           : "Only if you buy a Fix Pack or a plan. Page checks and site audits are free. For a Fix Pack or a plan, the final price including any local tax is shown at checkout before you pay."
       },
       {
@@ -1921,6 +1923,61 @@ ${Object.entries(SPEED_LABELS)
       </section>`
     : "";
 
+const problemsText = (count) => `${count} ${count === 1 ? "problem" : "problems"}`;
+const historyFact = (row) => `${row.score}/100, ${problemsText(row.findings)} (${row.day})`;
+const historyDay = (day) =>
+  `<time datetime="${day}">${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</time>`;
+const historyFactHtml = (row) => `${row.score}/100, ${problemsText(row.findings)}, ${historyDay(row.day)}`;
+
+/** @param {object|null} history from ownScoreHistory: first, latest, lowest and weekly rows of our own daily audits
+ * @param {string} origin site origin
+ * @param {boolean} newLook new-look page, which folds the weekly table away
+ * @returns {string} the "our own site" section, or "" with no history so the page never shows an empty block */
+const ownHistorySection = (history, origin, newLook) => {
+  if (!history?.count) return "";
+  const host = escapeHtml(history.host);
+  const table = `<table class="history-table">
+            <caption>The last audit recorded in each week. Weeks start on Monday.</caption>
+            <thead><tr><th scope="col">Week of</th><th scope="col">Score</th><th scope="col">Problems</th></tr></thead>
+            <tbody>
+${history.weeks.map((row) => `              <tr><th scope="row">${historyDay(row.week)}</th><td>${row.score}/100</td><td>${row.findings}</td></tr>`).join("\n")}
+            </tbody>
+          </table>`;
+  return `
+      <section class="receipt own-history" aria-label="Our own site, audited every day">
+        <h2>Our own site, audited every day</h2>
+        <p>Every day SEO Fix Kit runs its own automated audit of <code>https://${host}/</code>, the same audit customers run, from our own account. These are the scores it recorded over the last ${history.windowDays} days, one per day (the last audit of each day). They are audit scores only: no traffic or ranking claim is made. Read <a href="${origin}/methodology">how the audit works</a>.</p>
+        <dl>
+          <dt>First recorded</dt><dd>${historyFactHtml(history.first)}</dd>
+          <dt>Latest</dt><dd>${historyFactHtml(history.latest)}</dd>
+          <dt>Lowest</dt><dd>${historyFactHtml(history.lowest)}</dd>
+          <dt>Days recorded</dt><dd>${history.count}</dd>
+        </dl>
+        ${newLook ? `<details class="fold"><summary>Score by week</summary>${table}</details>` : table}
+      </section>`;
+};
+
+/** @param {object|null} history from ownScoreHistory
+ * @param {string} origin site origin
+ * @returns {string} the same facts as ownHistorySection, as Markdown, or "" with no history */
+const ownHistoryMarkdown = (history, origin) =>
+  history?.count
+    ? `## Our own site, audited every day
+
+Every day SEO Fix Kit runs its own automated audit of https://${history.host}/, the same audit customers run, from our own account. These are the scores it recorded over the last ${history.windowDays} days, one per day (the last audit of each day). They are audit scores only: no traffic or ranking claim is made. How the audit works: ${origin}/methodology
+
+- First recorded: ${historyFact(history.first)}
+- Latest: ${historyFact(history.latest)}
+- Lowest: ${historyFact(history.lowest)}
+- Days recorded: ${history.count}
+
+| Week of | Score | Problems |
+| --- | --- | --- |
+${history.weeks.map((row) => `| ${row.week} | ${row.score} | ${row.findings} |`).join("\n")}
+
+`
+    : "";
+
 const PROOF_STEP_CHANGES = [
   `The first audit found ${PROOF_CASE.before.findings} problems.`,
   "Fix 1: faster fonts and styles, clearer headings, and contact details search engines can read.",
@@ -1968,7 +2025,7 @@ const proofDetails = (newLook) =>
     ? `<details class="fold"><summary>What each fix changed, in technical terms</summary>${proofChanges(true).trim()}</details><details class="fold"><summary>Case details</summary>${proofReceipt().trim()}</details><details class="fold"><summary>What this case study does not claim</summary>${proofBoundary(true).trim()}</details>`
     : `${proofReceipt()}${proofChanges(false)}${proofBoundary(false)}`;
 
-function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}) {
+function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}, history = null) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
   return `<!doctype html>
@@ -2015,6 +2072,12 @@ ${ldBlock(
       .receipt dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
       .receipt dt { color: var(--ink-muted); font-weight: 500; }
       .receipt dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+      .history-table { border-collapse: collapse; margin: 16px 0 0; max-width: 560px; width: 100%; }
+      .history-table caption { color: var(--ink-muted); font-size: 14px; margin-bottom: 8px; text-align: left; }
+      .history-table th, .history-table td { border-bottom: 1px solid var(--line); font-size: 15px; padding: 8px 12px; text-align: left; }
+      .history-table thead th { color: var(--ink); font-weight: 600; }
+      .history-table tbody th, .history-table td { color: var(--ink-soft); font-weight: 500; }
+      .history-table :is(td, thead th:not(:first-child)) { font-variant-numeric: tabular-nums; text-align: right; }
       .boundary { background: var(--gold-surface); border: 1px solid var(--gold-line); border-radius: var(--radius-lg); padding: 20px 22px; margin: 24px 0; }
       @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .receipt dl { grid-template-columns: 1fr; gap: 2px 0; } .receipt dd { margin-bottom: 8px; } main { padding-top: 32px; } }
     </style>
@@ -2042,7 +2105,7 @@ ${ldBlock(
           <p>Score <strong>${PROOF_CASE.after.score}</strong>/100 &middot; ${PROOF_CASE.after.findings} problems</p>
         ${stepChange(newLook, 2)}</article>
       </section>
-${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${customerQuotesHtml(quotes)}
+${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${ownHistorySection(history, origin, newLook)}${customerQuotesHtml(quotes)}
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
@@ -2055,7 +2118,10 @@ ${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${customerQuotesHt
 </html>`;
 }
 
-const proofCaseMarkdown = (origin) => `# SEO Fix Kit case study: 85 to 100 in two fixes (${PROOF_CASE.caseDate})
+const proofCaseMarkdown = (
+  origin,
+  history = null
+) => `# SEO Fix Kit case study: 85 to 100 in two fixes (${PROOF_CASE.caseDate})
 
 Our founder’s ${PROOF_CASE.siteLabel} (${PROOF_CASE.site}) went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} problems after two owner-approved changes. Published with consent, with internal details removed.
 
@@ -2088,7 +2154,7 @@ ${PROOF_CASE.changes.map((change) => `- ${change.label}: ${change.summary}`).joi
 - Published with the founder’s consent, with internal details removed. It is not a paid Fix Pack delivery.
 - Another site will start from different numbers and end at different ones. This result applies to this site only.
 
-## How to read this page
+${ownHistoryMarkdown(history, origin)}## How to read this page
 
 The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit https://${PROOF_CASE.site}/ again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.
 

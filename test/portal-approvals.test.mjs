@@ -316,3 +316,50 @@ test("decisions are rate limited per portal user", async () => {
   assert.match(limited.headers.get("location"), /done=limit/);
   assert.equal(action(db, "act-title").approval_state, "drafted");
 });
+
+const sessions = (db) => db.rows("SELECT email FROM client_portal_tokens WHERE kind = 'session'").length;
+const seesReport = async (portal, reportPath, cookie) =>
+  /Fixes waiting for you/.test(await (await portal("GET", reportPath, { cookie })).text());
+const userId = (db, host = "client.example") =>
+  db.rows("SELECT id FROM client_portal_users WHERE host = ? AND revoked_at IS NULL", host)[0]?.id;
+
+test("removing a portal user ends their session, and adding the address again does not bring it back", async () => {
+  const { db, call, portal, reportPath, cookie } = await world();
+  assert.equal(await seesReport(portal, reportPath, cookie), true);
+  assert.equal((await call("DELETE", `/api/agency/portal-users/${userId(db)}`)).status, 200);
+  assert.equal(sessions(db), 0);
+  assert.equal(await seesReport(portal, reportPath, cookie), false);
+  await call("POST", "/api/agency/clients/client.example/portal-users", { email: "boss@client.example" });
+  assert.equal(await seesReport(portal, reportPath, cookie), false, "the old cookie needs a fresh sign-in");
+});
+
+test("a session issued before the current portal login was added never opens the portal", async () => {
+  const { db, call, portal, reportPath, cookie } = await world();
+  db.prepare("UPDATE client_portal_users SET revoked_at = ?").bind(now()).run();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await call("POST", "/api/agency/clients/client.example/portal-users", { email: "boss@client.example" });
+  assert.equal(sessions(db), 1);
+  assert.equal(await seesReport(portal, reportPath, cookie), false);
+});
+
+test("archiving a client ends sessions of logins with no other client, and restoring does not revive them", async () => {
+  const { db, call, portal, reportPath, cookie } = await world();
+  await call("PATCH", "/api/agency/clients/client.example", { archived: true });
+  assert.equal(sessions(db), 0);
+  await call("PATCH", "/api/agency/clients/client.example", { archived: false });
+  assert.equal(await seesReport(portal, reportPath, cookie), false);
+});
+
+test("removing a login from one client keeps the session for the clients it still has", async () => {
+  const { db, call, portal, base, cookie } = await world();
+  db.insert("client_portal_users", {
+    id: "other-login",
+    owner_email: OWNER,
+    host: "other.example",
+    email: "boss@client.example",
+    created_at: "2026-01-01T00:00:00.000Z"
+  });
+  await call("DELETE", `/api/agency/portal-users/${userId(db)}`);
+  assert.equal(sessions(db), 1);
+  assert.equal(await seesReport(portal, `${base}/reports/other-report-0001`, cookie), true);
+});

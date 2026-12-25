@@ -74,6 +74,7 @@ function teaserSummary(report = {}) {
     if (finding.pageUrl) pages.add(String(finding.pageUrl));
     return {
       id: String(finding.id || `issue-${index + 1}`),
+      title: issuePatternKey(finding.title),
       severity,
       area,
       scoreGain: points(finding),
@@ -94,6 +95,7 @@ function teaserSummary(report = {}) {
     }
     grouped.set(key, {
       id: `problem-${grouped.size + 1}`,
+      title: key,
       severity,
       area: teaserArea(finding.title),
       pages: 1,

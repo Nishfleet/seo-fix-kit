@@ -2,6 +2,7 @@ import { reportServedError } from "../../../shared/served-error.js";
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
+import { focusInPlace } from "../../lib/focus-in-place.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
@@ -1616,6 +1617,11 @@ function ReportTabs({
 
   const shown = tabs.filter((tab) => !tab.extra || (!newLook && tab.key === active));
   const shownKeys = shown.map((tab) => tab.key);
+
+  const landedOnView = useRef(Boolean(view));
+  useEffect(() => {
+    if (landedOnView.current) focusInPlace(viewRef.current, { reveal: false });
+  }, []);
 
   const openedFirst = useRef(false);
   useEffect(() => {
