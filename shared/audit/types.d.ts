@@ -14,6 +14,32 @@ export interface HreflangTag {
 /** @description A script or stylesheet as a page lists it: an element record, or a bare address. */
 export type PageAsset = string | { src?: string; href?: string };
 
+export interface PageHeading {
+  level?: string;
+  text?: string;
+}
+
+/** @description One <img> as the rendered-page collector records it. */
+export interface PageImage {
+  src?: string;
+  alt?: string;
+  hasAlt?: boolean;
+  role?: string;
+  ariaHidden?: boolean;
+  width?: string | null;
+  height?: string | null;
+  loading?: string;
+  fetchpriority?: string;
+  displayWidth?: number;
+  top?: number;
+}
+
+/** @description A link as the page collectors record it. */
+export interface PageLink {
+  href: string;
+  text?: string;
+}
+
 export interface PageView {
   canonical?: string;
   generator?: string;
@@ -29,6 +55,7 @@ export interface PageView {
   bodyText?: string;
   lang?: string;
   hreflangs?: HreflangTag[];
+  headings?: PageHeading[];
 }
 
 /** @description Page facts the snippet builders read, plus the address and site name a caller may add. */
@@ -41,7 +68,7 @@ export type TechnicalFacts = Partial<ReturnType<typeof technicalFacts>>;
 
 export interface StaticPageFacts extends PageView {
   schemaTypes?: string[];
-  internalLinks?: { href: string }[];
+  internalLinks?: PageLink[];
   hygiene?: { technical?: TechnicalFacts };
 }
 
@@ -57,8 +84,13 @@ export interface RenderedPageFacts extends PageView {
   loadDurationMs?: number;
   loadSettled?: boolean;
   schemaTypes?: string[];
-  internalLinks?: { href: string }[];
-  images?: { src?: string; alt?: string }[];
+  internalLinks?: PageLink[];
+  externalLinks?: PageLink[];
+  images?: PageImage[];
+  imagesMissingAlt?: PageImage[];
+  tableCount?: number;
+  source?: string;
+  robots?: string;
   links?: { href?: string; text?: string; rawHref?: string }[];
   twitter?: { image?: string };
   appleTouchIcon?: string;
@@ -75,6 +107,8 @@ export interface WaterfallSummary {
 /** @description One checked link, image, script or other resource. */
 export interface ResourceCheck {
   url: string;
+  pageUrl?: string;
+  contentType?: string;
   key?: string;
   kind?: string;
   ok?: boolean;
@@ -110,10 +144,12 @@ export interface PageSpeedOpportunity {
 
 /** @description A fetched file such as a sitemap, as the engine's fetcher returns it. */
 export interface FetchedText {
+  url?: string;
   ok?: boolean;
   status?: number;
   body?: string;
   contentType?: string;
+  error?: string;
 }
 
 export interface AuditPage {
@@ -136,6 +172,7 @@ export interface AuditPage {
   static?: StaticPageFacts;
   rendered?: RenderedPageFacts;
   plainWall?: string;
+  storeFacts?: { products?: { hasOffer?: boolean }[] };
   resourceWaterfall?: {
     summary?: WaterfallSummary;
     resources?: { url?: string }[];

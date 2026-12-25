@@ -4,12 +4,15 @@ import { buildSchemaSnippet } from "../../snippet-builders.js";
 import { DOCS } from "../limits.js";
 import { buildSocialSnippet, headerValue, isLocalhost } from "../page-helpers.js";
 
+/** @param {import("../types").ResourceCheck} check */
 function loadFailure(check) {
   if (check.error) return check.error;
   const status = `returned ${check.status || "no status"}`;
   return check.contentType ? `${status} with content-type ${check.contentType}` : status;
 }
 
+/** @param {string} url
+ * @param {import("../types").ResourceCheck[]} declaredImages */
 function buildAppleTouchIconSnippet(url, declaredImages = []) {
   const origin = new URL(url).origin;
   const verified = declaredImages.find(
@@ -26,7 +29,7 @@ function buildAppleTouchIconSnippet(url, declaredImages = []) {
 }
 
 /** @description One page's indexing and sharing findings: noindex, social preview image, Apple touch icon, image alt text, the page content rules, missing structured data and plain HTTP. They come right after the page's on-page basics, in this order.
- * @param {any} context */
+ * @param {{ add: (finding: import("../types").AuditFinding) => void, currentYear?: number, declaredImages: import("../types").ResourceCheck[], finalUrlObject: URL, issue: (severity: string, title: string, why: string, evidence: string, fix: string, extra?: Record<string, unknown>) => void, label: string, page: import("../types").CrawledPage, rendered: import("../types").RenderedPageFacts & Required<Pick<import("../types").RenderedPageFacts, "openGraph" | "twitter" | "images" | "imagesMissingAlt" | "schemaTypes">> }} context */
 export function pageIndexingFindings({
   add,
   currentYear,
