@@ -1,12 +1,4 @@
-TS2339: Property 'data' does not exist on type '{ data: { action: "close" | "reopen" | "replied"; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { email: string; message: string; pagePath: string; company: string; timeToSubmitMs?: number | undefined
-TS2339: Property 'data' does not exist on type '{ data: { session: string; ids: string[]; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { action: "close" | "reopen" | "replied"; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { action: "close" | "reopen" | "replied"; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { email: string; message: string; pagePath: string; company: string; timeToSubmitMs?: number | undefine
-TS2339: Property 'error' does not exist on type '{ data: { email: string; message: string; pagePath: string; company: string; timeToSubmitMs?: number | undefine
-TS2339: Property 'error' does not exist on type '{ data: { session: string; ids: string[]; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { session: string; ids: string[]; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS18048: 'input.timeToSubmitMs' is possibly 'undefined'.
 TS7006: Parameter 'action' implicitly has an 'any' type.
 TS7006: Parameter 'answer' implicitly has an 'any' type.
 TS7006: Parameter 'appOrigin' implicitly has an 'any' type.
@@ -50,5 +42,4 @@ TS7031: Binding element 'heading' implicitly has an 'any' type.
 TS7031: Binding element 'lead' implicitly has an 'any' type.
 TS7031: Binding element 'message' implicitly has an 'any' type.
 TS7031: Binding element 'message' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ replied: string; close: string; reopen: string; }'.
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ referrals: boolean; }'.

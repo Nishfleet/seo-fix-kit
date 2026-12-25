@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { apiRequest } from "../../api.js";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { contentInventoryQuery } from "./report-view-queries.js";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
@@ -21,18 +22,9 @@ const monthLabel = (month) =>
 
 export default function ContentInventoryPanel({ reportId, host = "" }) {
   const [month, setMonth] = useState("");
-  const [inventory, setInventory] = useState(null);
-
-  useEffect(() => {
-    let live = true;
-    const query = month ? `?month=${encodeURIComponent(month)}` : "";
-    apiRequest(`/api/reports/${encodeURIComponent(reportId)}/content-inventory${query}`).then(({ ok, payload }) => {
-      if (live) setInventory(ok && payload.ok ? payload.inventory : null);
-    });
-    return () => {
-      live = false;
-    };
-  }, [reportId, month]);
+  const inventory = /** @type {any} */ (
+    useQuery({ ...contentInventoryQuery(reportId, month), placeholderData: (previous) => previous }).data
+  );
 
   if (!inventory?.available || !inventory.pagesPerMonth) return null;
   const { summary, rows } = inventory;

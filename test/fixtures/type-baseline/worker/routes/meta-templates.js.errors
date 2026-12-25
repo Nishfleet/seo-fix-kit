@@ -1,9 +1,6 @@
 TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'context.access' is possibly 'undefined'.
-TS2339: Property 'data' does not exist on type '{ data: { templates: { pageType: string; field: string; template: string; replaceExisting?: boolean | undefined;
-TS2339: Property 'error' does not exist on type '{ data: { templates: { pageType: string; field: string; template: string; replaceExisting?: boolean | undefined
-TS2339: Property 'error' does not exist on type '{ data: { templates: { pageType: string; field: string; template: string; replaceExisting?: boolean | undefined
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.

@@ -6,6 +6,7 @@ import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
+import { scoreStepsQuery } from "./report-view-queries.js";
 
 const signed = (value) => (value == null ? "–" : value === 0 ? "0" : `${value > 0 ? "+" : "−"}${Math.abs(value)}`);
 const count = (value) => (value == null ? "–" : formatCount(value));
@@ -96,12 +97,7 @@ function TitleList({ heading, items, total }) {
  */
 export function ScoreHistory({ reportId, score, scannedAt }) {
   const [open, setOpen] = useState("");
-  const history = useQuery({
-    queryKey: ["report", reportId, "compare", "steps"],
-    queryFn: () => apiFetch(`/api/reports/${encodeURIComponent(reportId)}/compare?steps=1`),
-    enabled: Boolean(reportId),
-    retry: false
-  });
+  const history = useQuery({ ...scoreStepsQuery(reportId), enabled: Boolean(reportId) });
   const options = useQuery({
     queryKey: ["report", reportId, "compare"],
     queryFn: () => apiFetch(`/api/reports/${encodeURIComponent(reportId)}/compare`),

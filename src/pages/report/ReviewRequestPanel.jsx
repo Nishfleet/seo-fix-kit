@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { reviewPolicyProblems, reviewRequestTemplates } from "../../../shared/review-requests.js";
 import { copyText } from "../../lib/browser.js";
-import { fetchReviewRequests } from "../../lib/requests.js";
+import { reviewRequestsQuery } from "./report-view-queries.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 
 const ReviewRequestSender = lazy(() => import("./ReviewRequestSender.jsx"));
@@ -80,21 +81,11 @@ function DestinationPicker({ destinations, value, onChange }) {
 }
 
 export default function ReviewRequestPanel({ kit, reportId = "" }) {
-  const [state, setState] = useState({ status: reportId ? "loading" : "ready", data: null });
+  const queryClient = useQueryClient();
+  const requests = useQuery({ ...reviewRequestsQuery(reportId), enabled: Boolean(reportId) });
+  const loaded = /** @type {any} */ (requests.data);
+  const state = { loading: Boolean(reportId) && requests.isPending, data: loaded && !loaded.locked ? loaded : null };
   const [destination, setDestination] = useState(kit?.link ? "google" : "");
-
-  useEffect(() => {
-    if (!reportId) return undefined;
-    let live = true;
-    fetchReviewRequests(reportId).then(
-      (payload) =>
-        live && setState({ status: payload.locked ? "locked" : "ready", data: payload.locked ? null : payload }),
-      () => live && setState({ status: "locked", data: null })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
 
   const kitLink = kit?.link || "";
   const destinations = useMemo(
@@ -121,7 +112,7 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
   const sms = edits[link]?.sms ?? templates?.sms ?? "";
   const edit = (key) => (value) => setEdits((current) => ({ ...current, [link]: { ...current[link], [key]: value } }));
 
-  if (state.status === "loading" && !kit?.link) return null;
+  if (state.loading && !kit?.link) return null;
   if (!chosen || !qr || !templates) return null;
   return (
     <section className="keyword-rank-panel review-request-panel" aria-labelledby="review-request-title">
@@ -179,7 +170,7 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
             data={state.data}
             destination={chosen.id}
             email={email}
-            onData={(data) => setState({ status: "ready", data })}
+            onData={(data) => queryClient.setQueryData(reviewRequestsQuery(reportId).queryKey, data)}
             reportId={reportId}
             sms={sms}
             subject={templates.emailSubject}

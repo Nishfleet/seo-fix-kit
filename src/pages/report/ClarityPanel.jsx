@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount, formatDay, formatPercent } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}/clarity`;
 
@@ -19,6 +20,8 @@ const stamp = (value) =>
   value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "";
 
 function ConnectClarity({ reportId, onSaved, reconnect }) {
+  const checks = useFieldErrors();
+  const id = useId();
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,10 +39,11 @@ function ConnectClarity({ reportId, onSaved, reconnect }) {
     setBusy(false);
   }
   return (
-    <form className="content-score-form" onSubmit={submit}>
+    <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(submit)(event)}>
       <label>
         Clarity API token
         <input
+          {...checks.fieldProps(`${id}-token`, "Clarity API token")}
           autoComplete="off"
           onChange={(event) => setToken(event.target.value)}
           required
@@ -48,6 +52,7 @@ function ConnectClarity({ reportId, onSaved, reconnect }) {
           value={token}
         />
       </label>
+      {checks.errorFor(`${id}-token`)}
       <small>
         In Clarity, open your project’s Settings, then Data Export, and choose Generate new API token. We read once a
         day and use at most 6 of the project’s 10 daily exports.

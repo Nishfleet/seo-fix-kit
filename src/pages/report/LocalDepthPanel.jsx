@@ -1,8 +1,9 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import GbpEditor from "./GbpEditor.jsx";
 import LocalBaselinePanel from "./LocalBaselinePanel.jsx";
 import GooglePosts from "./GooglePosts.jsx";
@@ -269,6 +270,8 @@ function AskMapsSection({ askMaps }) {
 }
 
 function ReviewReplies({ reportId, standalone = false }) {
+  const checks = useFieldErrors();
+  const reviewId = useId();
   const [state, setState] = useState({ status: "loading", reviews: [], connected: false, waiting: 0, error: "" });
   const [drafts, setDrafts] = useState({});
   const [posted, setPosted] = useState({});
@@ -407,15 +410,17 @@ function ReviewReplies({ reportId, standalone = false }) {
       )}
       {!state.connected && (
         <form
+          {...checks.formProps}
           className="content-score-form"
-          onSubmit={(event) => {
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             draft([{ id: pastedId, comment: pasted.comment, stars: Number(pasted.stars) }]);
-          }}
+          })}
         >
           <label>
             Paste a review
             <textarea
+              {...checks.fieldProps(reviewId, "Review")}
               maxLength={2000}
               rows={3}
               required
@@ -423,6 +428,7 @@ function ReviewReplies({ reportId, standalone = false }) {
               onChange={(event) => setPasted((current) => ({ ...current, comment: event.target.value }))}
             />
           </label>
+          {checks.errorFor(reviewId)}
           <label>
             Stars
             <select

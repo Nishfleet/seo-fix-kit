@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { sentences } from "../../lib/sentences.js";
 
@@ -18,6 +19,8 @@ function when(value) {
 }
 
 function ConnectForm({ host, onSaved }) {
+  const checks = useFieldErrors();
+  const id = useId();
   const [form, setForm] = useState({ key: "", projectId: "", datasetId: "seo_fix_kit", location: "US", scope: "site" });
   const [state, setState] = useState({ busy: false, error: "" });
   const set = (name) => (event) => setForm({ ...form, [name]: event.target.value });
@@ -44,7 +47,7 @@ function ConnectForm({ host, onSaved }) {
     }
   }
   return (
-    <form className="content-score-form" onSubmit={submit}>
+    <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(submit)(event)}>
       <ol>
         <li>
           In Google Cloud, open IAM and admin, Service accounts, and create a service account. Give it the BigQuery Data
@@ -55,8 +58,17 @@ function ConnectForm({ host, onSaved }) {
       </ol>
       <label>
         Service account key (JSON)
-        <textarea autoComplete="off" onChange={set("key")} required rows={4} spellCheck={false} value={form.key} />
+        <textarea
+          {...checks.fieldProps(`${id}-key`, "Service account key")}
+          autoComplete="off"
+          onChange={set("key")}
+          required
+          rows={4}
+          spellCheck={false}
+          value={form.key}
+        />
       </label>
+      {checks.errorFor(`${id}-key`)}
       <label>
         Project ID
         <input
@@ -68,12 +80,26 @@ function ConnectForm({ host, onSaved }) {
       </label>
       <label>
         Dataset ID
-        <input autoComplete="off" onChange={set("datasetId")} required value={form.datasetId} />
+        <input
+          {...checks.fieldProps(`${id}-dataset`, "Dataset ID")}
+          autoComplete="off"
+          onChange={set("datasetId")}
+          required
+          value={form.datasetId}
+        />
       </label>
+      {checks.errorFor(`${id}-dataset`)}
       <label>
         Location
-        <input autoComplete="off" onChange={set("location")} required value={form.location} />
+        <input
+          {...checks.fieldProps(`${id}-location`, "Location")}
+          autoComplete="off"
+          onChange={set("location")}
+          required
+          value={form.location}
+        />
       </label>
+      {checks.errorFor(`${id}-location`)}
       <label>
         What to send
         <select onChange={set("scope")} value={form.scope}>

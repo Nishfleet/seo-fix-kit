@@ -1,6 +1,7 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { holdRequests } from "./layout-shift.mjs";
 
-test("the report asks for a view's data only once the view opens, and keeps the view after you leave", async ({
+test("the report asks for the other views' data only once the open view has drawn, and keeps a view after you leave", async ({
   page,
   request
 }, testInfo) => {
@@ -16,18 +17,26 @@ test("the report asks for a view's data only once the view opens, and keeps the 
     const { pathname } = new URL(sent.url());
     if (pathname.startsWith(`/api/reports/${id}/`)) asked.push(pathname.slice(`/api/reports/${id}/`.length));
   });
+  const release = await holdRequests(page, `**/api/reports/${id}/fix-kit`);
   await page.goto(`/beta/reports/${id}`);
-  await expect(page.locator("#report-panel-problems")).toBeVisible();
-  await expect(page.locator("#report-panel-problems > *").first()).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  expect(asked, "nothing for the History or Share views yet").not.toContain("compare");
+  await expect.poll(() => asked).toContain("fix-kit");
+  for (let turn = 0; turn < 3; turn += 1)
+    await page.evaluate(() => new Promise((resolve) => window.requestIdleCallback(resolve)));
+  expect(asked, "nothing for the History or Share views while the open view waits to draw").not.toContain("compare");
   expect(asked).not.toContain("client-summary");
-
-  await page.goto(`/beta/reports/${id}#history`);
-  await expect.poll(() => asked).toContain("compare");
-  await page.goto(`/beta/reports/${id}#share`);
+  release();
+  await expect(page.locator("#report-panel-problems > *").first()).toBeVisible();
+  await expect.poll(() => asked, "once the page is idle, the other views' data is fetched ahead").toContain("compare");
   await expect.poll(() => asked).toContain("client-summary");
+  await page.waitForLoadState("networkidle");
+
+  const warmed = asked.length;
+  await page.getByRole("tab", { name: "History" }).click();
+  await expect(page.locator("#report-panel-history > *").first()).toBeVisible();
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Share and white-label", exact: true }).click();
   await expect(page.getByRole("button", { name: "Create link" })).toBeVisible();
+  expect(asked.slice(warmed), "opening them asks for nothing they already have").not.toContain("compare");
 
   const history = page.locator("#report-panel-history");
   await expect(history).toBeHidden();

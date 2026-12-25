@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
-import { loadTrackers } from "../../lib/requests.js";
+import { gitLabMergeRequestsQuery, trackersQuery } from "./report-view-queries.js";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { ConnectTracker, GitLabSignIn } from "./IntegrationsPanel.jsx";
@@ -11,15 +11,8 @@ import { ConnectTracker, GitLabSignIn } from "./IntegrationsPanel.jsx";
 export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
   const queryClient = useQueryClient();
   const path = `/api/reports/${encodeURIComponent(reportId)}/gitlab-mr`;
-  const history = useQuery({
-    queryKey: ["gitlab-mr", reportId],
-    queryFn: async () => {
-      const { ok, payload } = await apiRequest(path);
-      if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "GitLab didn’t load."));
-      return payload;
-    }
-  });
-  const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers, enabled: offerConnect });
+  const history = useQuery(gitLabMergeRequestsQuery(reportId));
+  const trackers = useQuery({ ...trackersQuery(), enabled: offerConnect });
   const [state, setState] = useState({ busy: false, error: "", opened: null });
   const [connecting, setConnecting] = useState(false);
   const formId = useId();

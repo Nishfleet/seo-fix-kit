@@ -20,6 +20,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { colorContrast } from "../../../shared/email-layout.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const NO_ITEMS = [];
 const DEFAULT_LOGO = "/brand/mark.svg";
@@ -36,6 +37,9 @@ const DEFAULT_BRANDING = {
 
 export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 }) {
   const queryClient = useQueryClient();
+  const brandChecks = useFieldErrors();
+  const domainChecks = useFieldErrors();
+  const shareChecks = useFieldErrors();
   const toolsKey = queryKeys.clientTools(report.id);
   const tools = useQuery({
     queryKey: toolsKey,
@@ -200,7 +204,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     </div>
   );
   const brandingCard = brandingUnlocked ? (
-    <form className="client-report-card" onSubmit={onBrandingSave}>
+    <form {...brandChecks.formProps} className="client-report-card" onSubmit={brandChecks.guard(onBrandingSave)}>
       <div className="client-report-card-head">
         <strong>Branding</strong>
         <button className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
@@ -209,11 +213,12 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
       </div>
       <label htmlFor="agency-name">Agency name</label>
       <input
-        id="agency-name"
+        {...brandChecks.fieldProps("agency-name", "Agency name")}
         onChange={(event) => updateBranding("agencyName", event.target.value)}
         required
         value={branding.agencyName || ""}
       />
+      {brandChecks.errorFor("agency-name")}
       <label htmlFor="logo-url">Logo URL</label>
       <input
         id="logo-url"
@@ -267,7 +272,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     lockedBrandingCard
   );
   const domainCard = brandingUnlocked ? (
-    <form className="client-report-card" onSubmit={onDomainCreate}>
+    <form {...domainChecks.formProps} className="client-report-card" onSubmit={domainChecks.guard(onDomainCreate)}>
       <div className="client-report-card-head">
         <strong>Custom domain</strong>
         <button className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
@@ -276,12 +281,13 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
       </div>
       <label htmlFor="report-domain">Report subdomain</label>
       <input
-        id="report-domain"
+        {...domainChecks.fieldProps("report-domain", "Report subdomain")}
         onChange={(event) => setDomainName(event.target.value)}
         placeholder="reports.example.com"
         required
         value={domainName}
       />
+      {domainChecks.errorFor("report-domain")}
       <div className="domain-list">
         {domains.map((domain) => (
           <article className={`domain-row ${domain.status}`} key={domain.id}>
@@ -377,11 +383,17 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     </div>
   );
   const sendForm = (
-    <form className="share-nl-send-form" onSubmit={onShareCreate}>
+    <form {...shareChecks.formProps} className="share-nl-send-form" onSubmit={shareChecks.guard(onShareCreate)}>
       <div className="share-nl-send-row">
         <div>
           <label htmlFor="client-name">Client name</label>
-          <input id="client-name" onChange={(event) => setClientName(event.target.value)} required value={clientName} />
+          <input
+            {...shareChecks.fieldProps("client-name", "Client name")}
+            onChange={(event) => setClientName(event.target.value)}
+            required
+            value={clientName}
+          />
+          {shareChecks.errorFor("client-name")}
         </div>
         <BusyButton busy={status === "loading"} className="app-button" ref={createLinkRef} type="submit">
           Create link
@@ -459,7 +471,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           brandingCard
         )}
 
-        <form className="client-report-card" onSubmit={onShareCreate}>
+        <form {...shareChecks.formProps} className="client-report-card" onSubmit={shareChecks.guard(onShareCreate)}>
           <div className="client-report-card-head">
             <strong>Client link</strong>
             <BusyButton busy={status === "loading"} ref={createLinkRef} type="submit">
@@ -467,7 +479,13 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
             </BusyButton>
           </div>
           <label htmlFor="client-name">Client name</label>
-          <input id="client-name" onChange={(event) => setClientName(event.target.value)} required value={clientName} />
+          <input
+            {...shareChecks.fieldProps("client-name", "Client name")}
+            onChange={(event) => setClientName(event.target.value)}
+            required
+            value={clientName}
+          />
+          {shareChecks.errorFor("client-name")}
           <label htmlFor="client-password">Password</label>
           <input
             id="client-password"

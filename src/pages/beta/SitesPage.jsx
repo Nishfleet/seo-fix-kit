@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
@@ -18,6 +18,8 @@ import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
 import { hostParts, useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 
 import { Sparkline } from "../../components/Sparkline.jsx";
 import Sentence from "../../components/Sentence.jsx";
@@ -138,22 +140,10 @@ function statusLine(entry, monitoringLocked, formatDay = formatShortDate, paused
   return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
 }
 
-/** @param {{ isFounder: boolean, onClose?: () => void, focusField?: boolean, onSiteClaim: any, onSiteHostChange: (value: string) => void, siteHost: string, siteMessage: any, siteStatus: string }} props */
-function AddSite({
-  isFounder,
-  onClose,
-  focusField = false,
-  onSiteClaim,
-  onSiteHostChange,
-  siteHost,
-  siteMessage,
-  siteStatus
-}) {
+/** @param {{ isFounder: boolean, onClose?: () => void, fieldRef: import("react").MutableRefObject<any>, onSiteClaim: any, onSiteHostChange: (value: string) => void, siteHost: string, siteMessage: any, siteStatus: string }} props */
+function AddSite({ isFounder, onClose, fieldRef, onSiteClaim, onSiteHostChange, siteHost, siteMessage, siteStatus }) {
   const [mode, setMode] = useState("one");
-  const fieldRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  useEffect(() => {
-    if (focusField) fieldRef.current?.focus();
-  }, [focusField]);
+  const checks = useFieldErrors();
   return (
     <section className="app-card sites-add" aria-labelledby="add-site-title">
       <div className="app-card-head">
@@ -184,7 +174,7 @@ function AddSite({
         ))}
       </div>
       {mode === "one" ? (
-        <form className="site-claim-form" onSubmit={onSiteClaim}>
+        <form {...checks.formProps} className="site-claim-form" onSubmit={checks.guard(onSiteClaim)}>
           <p className="app-card-text">
             Enter your domain. We’ll give you a tag to paste into your homepage (or a DNS record) that shows you own it.
             {isFounder ? " Founder accounts can audit any site without verifying." : ""}
@@ -192,9 +182,9 @@ function AddSite({
           <label htmlFor="site-host">Domain</label>
           <div className="audit-row">
             <input
+              {...checks.fieldProps("site-host", "Domain")}
               autoCapitalize="none"
               autoComplete="off"
-              id="site-host"
               inputMode="url"
               onChange={(event) => onSiteHostChange(event.target.value)}
               placeholder="example.com"
@@ -208,6 +198,7 @@ function AddSite({
               {siteStatus === "loading" ? "Adding…" : "Add site"}
             </button>
           </div>
+          {checks.errorFor("site-host")}
           <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
         </form>
       ) : (
@@ -229,31 +220,22 @@ function SitesList(props) {
   const monitoringLocked = monitoring.status === "plan_required" || monitoring.limit === 0;
   const entries = siteEntries(accountData);
   const [addOpen, setAddOpen] = useState(false);
-  const addButtonFocus = useRef(false);
   const showAdd = addOpen || (loaded && !entries.length);
   const closable = loaded && entries.length > 0;
-  const closeAdd = () => {
-    addButtonFocus.current = true;
-    setAddOpen(false);
-  };
-  const focusAddButton = (/** @type {HTMLButtonElement | null} */ node) => {
-    if (!node || !addButtonFocus.current) return;
-    addButtonFocus.current = false;
-    node.focus();
-  };
+  const { openerProps, region, field } = useInPlaceForm(addOpen && closable, setAddOpen);
   const addButton =
     closable && !showAdd ? (
-      <button className="app-button" onClick={() => setAddOpen(true)} ref={focusAddButton} type="button">
+      <button {...openerProps} className="app-button" onClick={() => setAddOpen(true)} type="button">
         Add a site
       </button>
     ) : null;
   const addPanel = showAdd ? (
-    <div onFocusCapture={() => setAddOpen(true)}>
+    <div onFocusCapture={() => setAddOpen(true)} ref={region}>
       <AddSite
         {...props}
-        focusField={addOpen && closable}
+        fieldRef={field}
         isFounder={accountData?.owner?.accessMode === "founder-override"}
-        onClose={closable ? closeAdd : undefined}
+        onClose={closable ? () => setAddOpen(false) : undefined}
       />
     </div>
   ) : null;

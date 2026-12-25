@@ -39,6 +39,7 @@ export const AI_VISIBILITY_LIMITS = Object.freeze({
 
 export const AI_VISIBILITY_CADENCE_DAYS = 7;
 
+/** @type {Readonly<Record<string, number>>} */
 export const PROVIDER_UNIT_COST_USD = Object.freeze({
   openai: 0.02,
   anthropic: 0.05,
@@ -52,6 +53,7 @@ export const PROVIDER_UNIT_COST_USD = Object.freeze({
 
 export const JUDGE_UNIT_COST_USD = 0.002;
 
+/** @type {Readonly<Record<string, string>>} */
 export const PROVIDER_LABELS = Object.freeze({
   openai: "ChatGPT",
   anthropic: "Claude",
@@ -81,6 +83,7 @@ const TWO_PART_SUFFIXES = new Set([
   "co.kr"
 ]);
 
+/** @param {unknown} value @returns {string} */
 export function normalizeHost(value) {
   const raw = String(value || "")
     .trim()
@@ -91,12 +94,14 @@ export function normalizeHost(value) {
   return host.replace(/\.$/, "").replace(/^www\./, "");
 }
 
+/** @param {unknown} host @param {unknown} domain @returns {boolean} */
 export function hostMatches(host, domain) {
   const a = normalizeHost(host);
   const b = normalizeHost(domain);
   return Boolean(a && b) && (a === b || a.endsWith(`.${b}`));
 }
 
+/** @param {unknown} value @returns {string} */
 export function brandFromHost(value) {
   const labels = normalizeHost(value).split(".").filter(Boolean);
   if (!labels.length) return "";
@@ -110,6 +115,7 @@ export function brandFromHost(value) {
     .join(" ");
 }
 
+/** @param {string} text @param {unknown[]} names @returns {number} */
 export function firstMention(text, names) {
   let best = -1;
   for (const name of names) {
@@ -137,19 +143,24 @@ export function citationHost(citation) {
   return host;
 }
 
+/** @param {any} entity @returns {string[]} */
 function entityNames(entity) {
   const names = [entity.name, ...(entity.aliases || [])].filter(Boolean);
   if (entity.host) names.push(entity.host);
   return names;
 }
 
+/** @param {any} answer @param {any} site */
 export function analyzeAnswer(answer, site) {
   const text = String(answer?.text || "");
   const citations = (Array.isArray(answer?.citations) ? answer.citations : []).slice(0, AI_VISIBILITY_LIMITS.citations);
   const citedHosts = [...new Set(citations.map(citationHost).filter(Boolean))];
   const entities = [
     { key: "brand", ...site.brand },
-    ...(site.competitors || []).map((entity, index) => ({ key: `c${index}`, ...entity }))
+    ...(site.competitors || []).map((/** @type {any} */ entity, /** @type {number} */ index) => ({
+      key: `c${index}`,
+      ...entity
+    }))
   ];
   const seen = entities.map((entity) => ({
     entity,
@@ -161,8 +172,8 @@ export function analyzeAnswer(answer, site) {
     .sort((a, b) => a.at - b.at)
     .map((row) => row.entity.key);
   const brand = seen[0];
-  const strength = (row) => recommendationStrength(text, row.at, order.indexOf(row.entity.key) + 1);
-  const sourceRank = (entity) => {
+  const strength = (/** @type {any} */ row) => recommendationStrength(text, row.at, order.indexOf(row.entity.key) + 1);
+  const sourceRank = (/** @type {any} */ entity) => {
     if (!entity.host) return null;
     const index = citedHosts.findIndex((host) => hostMatches(host, entity.host));
     return index >= 0 ? index + 1 : null;
@@ -186,17 +197,19 @@ export function analyzeAnswer(answer, site) {
   };
 }
 
+/** @param {any[]} [answered] @param {any} [site] */
 export function sourcePositionSummary(answered = [], site = {}) {
   const ranked = answered.filter((sample) => sample.sources !== undefined && sample.sources !== null);
   if (!ranked.length) return [];
   const entities = [
-    { name: site.brand?.name || "", isBrand: true, rank: (sample) => sample.sourceRank },
+    { name: site.brand?.name || "", isBrand: true, rank: (/** @type {any} */ sample) => sample.sourceRank },
     ...(site.competitors || [])
-      .filter((entity) => entity.host)
-      .map((entity) => ({
+      .filter((/** @type {any} */ entity) => entity.host)
+      .map((/** @type {any} */ entity) => ({
         name: entity.name,
         isBrand: false,
-        rank: (sample) => (sample.competitors || []).find((row) => row.name === entity.name)?.sourceRank
+        rank: (/** @type {any} */ sample) =>
+          (sample.competitors || []).find((/** @type {any} */ row) => row.name === entity.name)?.sourceRank
       }))
   ];
   return entities.map((entity) => {
@@ -214,6 +227,7 @@ export function sourcePositionSummary(answered = [], site = {}) {
   });
 }
 
+/** @param {number[]} counts @returns {number[]} */
 export function percentShares(counts) {
   const clean = counts.map((count) => (Number.isFinite(count) && count > 0 ? Math.floor(count) : 0));
   const total = clean.reduce((sum, count) => sum + count, 0);
@@ -232,22 +246,26 @@ export function percentShares(counts) {
   return shares;
 }
 
+/** @param {number} part @param {number} whole @returns {number} */
 const rate = (part, whole) => (whole ? Math.round((part * 100) / whole) : 0);
 
+/** @param {any[]} samples @param {any} site @returns {any} */
 export function summarizeRun(samples, site) {
   const answered = samples.filter((sample) => !sample.error);
   const competitors = site.competitors || [];
   const brandMentions = answered.filter((sample) => sample.mentioned).length;
   const brandCitations = answered.filter((sample) => sample.cited).length;
   const positions = answered.map((sample) => Number(sample.position)).filter((value) => value > 0);
-  const competitorCounts = competitors.map((entity) => {
-    const rows = answered.map((sample) => (sample.competitors || []).find((row) => row.name === entity.name));
+  const competitorCounts = competitors.map((/** @type {any} */ entity) => {
+    const rows = answered.map((sample) =>
+      (sample.competitors || []).find((/** @type {any} */ row) => row.name === entity.name)
+    );
     return {
       mentions: rows.filter((row) => row?.mentioned).length,
       citations: rows.filter((row) => row?.cited).length
     };
   });
-  const shares = percentShares([brandMentions, ...competitorCounts.map((row) => row.mentions)]);
+  const shares = percentShares([brandMentions, ...competitorCounts.map((/** @type {any} */ row) => row.mentions)]);
   const shareOfVoice = [
     {
       name: site.brand.name,
@@ -257,7 +275,7 @@ export function summarizeRun(samples, site) {
       citations: brandCitations,
       share: shares[0]
     },
-    ...competitors.map((entity, index) => ({
+    ...competitors.map((/** @type {any} */ entity, /** @type {number} */ index) => ({
       name: entity.name,
       host: entity.host || "",
       isBrand: false,
@@ -269,6 +287,7 @@ export function summarizeRun(samples, site) {
   const recommendation = recommendationSummary(answered, site);
   const sourcePosition = sourcePositionSummary(answered, site);
 
+  /** @type {Record<string, any>} */
   const byProvider = {};
   for (const sample of samples) {
     const row = (byProvider[sample.provider] ||= { answers: 0, errors: 0, mentioned: 0, cited: 0 });
@@ -291,7 +310,9 @@ export function summarizeRun(samples, site) {
     if (sample.error) {
       if (!cell) row.providers[sample.provider] = { error: true };
     } else {
-      const rivals = (sample.competitors || []).filter((entity) => entity.mentioned).map((entity) => entity.name);
+      const rivals = (sample.competitors || [])
+        .filter((/** @type {any} */ entity) => entity.mentioned)
+        .map((/** @type {any} */ entity) => entity.name);
       const base =
         cell && !cell.error
           ? cell
@@ -339,7 +360,7 @@ export function summarizeRun(samples, site) {
     ...depthSummary(answered),
     aspects: aspectSummary(answered, {
       brand: site.brand?.name || "You",
-      rivals: competitors.map((entity) => entity.name).filter(Boolean)
+      rivals: competitors.map((/** @type {any} */ entity) => entity.name).filter(Boolean)
     }),
     consistency: inclusionConsistency(samples),
     variants: variantBreakdown(samples),
@@ -349,7 +370,7 @@ export function summarizeRun(samples, site) {
     formats: contentFormats(answered, citationHost, { ownHost: site.brand.host, matches: hostMatches }),
     listPages: listPageCandidates(answered, citationHost, {
       ownHost: site.brand.host,
-      competitorHosts: competitors.map((entity) => entity.host),
+      competitorHosts: competitors.map((/** @type {any} */ entity) => entity.host),
       matches: hostMatches
     }),
     appSearches: appSearches(answered),
@@ -363,19 +384,20 @@ export function summarizeRun(samples, site) {
     appBrands: appBrands(answered, [
       site.brand?.name,
       ...(site.brand?.aliases || []),
-      ...competitors.map((entity) => entity.name)
+      ...competitors.map((/** @type {any} */ entity) => entity.name)
     ])
   });
 }
 
+/** @param {any} summary @param {any} site @returns {any[]} */
 export function aiVisibilityRecommendations(summary, site) {
   if (!summary?.answers) return [];
   const items = [];
   const brand = site.brand.name;
 
-  const ownStrength = (summary.recommendation || []).find((row) => row.isBrand);
+  const ownStrength = (summary.recommendation || []).find((/** @type {any} */ row) => row.isBrand);
   const strongerRival = (summary.recommendation || []).find(
-    (row) => !row.isBrand && ownStrength && row.topPick - ownStrength.topPick >= 15
+    (/** @type {any} */ row) => !row.isBrand && ownStrength && row.topPick - ownStrength.topPick >= 15
   );
   if (strongerRival) {
     items.push({
@@ -385,7 +407,7 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
-  const mispriced = (summary.products?.rows || []).find((row) => row.wrongPrice > 0);
+  const mispriced = (summary.products?.rows || []).find((/** @type {any} */ row) => row.wrongPrice > 0);
   if (mispriced) {
     items.push({
       kind: "product_price",
@@ -398,11 +420,11 @@ export function aiVisibilityRecommendations(summary, site) {
     items.push({
       kind: "wrong_fact",
       title: `Correct what AI says: “${fact.claim}”`,
-      detail: `${fact.count} answer${fact.count === 1 ? "" : "s"} (${fact.engines.map((key) => PROVIDER_LABELS[key] || key).join(", ")}) said this, but your site says: ${fact.fact}. State the right fact plainly on the page that covers it, in your Organization or Product structured data, and on the directories the answers cite.`
+      detail: `${fact.count} answer${fact.count === 1 ? "" : "s"} (${fact.engines.map((/** @type {any} */ key) => PROVIDER_LABELS[key] || key).join(", ")}) said this, but your site says: ${fact.fact}. State the right fact plainly on the page that covers it, in your Organization or Product structured data, and on the directories the answers cite.`
     });
   }
 
-  const realLosses = (summary.lostCitations || []).filter((row) => !row.withinNoise);
+  const realLosses = (summary.lostCitations || []).filter((/** @type {any} */ row) => !row.withinNoise);
   const lostCount = realLosses.length;
   if (lostCount) {
     const first = realLosses[0];
@@ -414,12 +436,12 @@ export function aiVisibilityRecommendations(summary, site) {
   }
 
   const lost = summary.prompts
-    .map((row) => {
+    .map((/** @type {any} */ row) => {
       const answers = Object.values(row.providers).filter((cell) => !cell.error);
       const rivals = [...new Set(answers.flatMap((cell) => cell.competitors || []))];
       return { prompt: row.prompt, rivals, named: answers.some((cell) => cell.mentioned) };
     })
-    .filter((row) => !row.named && row.rivals.length);
+    .filter((/** @type {any} */ row) => !row.named && row.rivals.length);
   for (const row of lost.slice(0, 3)) {
     items.push({
       kind: "content_gap",
@@ -428,10 +450,13 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
-  const competitorHosts = (site.competitors || []).map((entity) => entity.host).filter(Boolean);
+  const competitorHosts = (site.competitors || []).map((/** @type {any} */ entity) => entity.host).filter(Boolean);
   const listings = summary.topSources
-    .filter((source) => !source.own && !competitorHosts.some((host) => hostMatches(source.host, host)))
-    .filter((source) => source.count >= 2)
+    .filter(
+      (/** @type {any} */ source) =>
+        !source.own && !competitorHosts.some((/** @type {any} */ host) => hostMatches(source.host, host))
+    )
+    .filter((/** @type {any} */ source) => source.count >= 2)
     .slice(0, 3);
   for (const source of listings) {
     items.push({
@@ -442,7 +467,7 @@ export function aiVisibilityRecommendations(summary, site) {
   }
 
   for (const page of (summary.listPages || [])
-    .filter((row) => row.includesYou && row.yourSpot > 1 && row.rivalSpots?.[0]?.spot < row.yourSpot)
+    .filter((/** @type {any} */ row) => row.includesYou && row.yourSpot > 1 && row.rivalSpots?.[0]?.spot < row.yourSpot)
     .slice(0, 2)) {
     const top = page.rivalSpots[0];
     items.push({
@@ -454,8 +479,9 @@ export function aiVisibilityRecommendations(summary, site) {
       url: page.url
     });
   }
-  for (const page of (summary.listPages || []).filter((row) => row.oldPrice).slice(0, 2)) {
-    const money = (amounts) => amounts.map((amount) => amount.toLocaleString("en-US")).join(", ");
+  for (const page of (summary.listPages || []).filter((/** @type {any} */ row) => row.oldPrice).slice(0, 2)) {
+    const money = (/** @type {any} */ amounts) =>
+      amounts.map((/** @type {any} */ amount) => amount.toLocaleString("en-US")).join(", ");
     items.push({
       kind: "list_price",
       title: `“${page.title || page.host}” shows an old price for ${brand}`,
@@ -463,7 +489,9 @@ export function aiVisibilityRecommendations(summary, site) {
       url: page.url
     });
   }
-  for (const page of (summary.listPages || []).filter((row) => row.includesYou === false).slice(0, 3)) {
+  for (const page of (summary.listPages || [])
+    .filter((/** @type {any} */ row) => row.includesYou === false)
+    .slice(0, 3)) {
     items.push({
       kind: "list_gap",
       title: `Get added to “${page.title || page.host}”`,
@@ -473,7 +501,7 @@ export function aiVisibilityRecommendations(summary, site) {
   }
 
   const format = (summary.formats || []).find(
-    (row) =>
+    (/** @type {any} */ row) =>
       row.format !== "other" &&
       row.own === 0 &&
       row.share >= 20 &&
@@ -491,7 +519,8 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
-  const objection = (summary.objections || []).find((row) => row.count >= 2) || (summary.objections || [])[0];
+  const objection =
+    (summary.objections || []).find((/** @type {any} */ row) => row.count >= 2) || (summary.objections || [])[0];
   if (objection) {
     items.push({
       kind: "objection",
@@ -500,7 +529,9 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
-  const driver = (summary.aspects?.drivers || []).find((row) => row.negative >= 2 && row.rival && row.gap >= 20);
+  const driver = (summary.aspects?.drivers || []).find(
+    (/** @type {any} */ row) => row.negative >= 2 && row.rival && row.gap >= 20
+  );
   if (driver) {
     items.push({
       kind: "negative_aspect",
@@ -510,7 +541,7 @@ export function aiVisibilityRecommendations(summary, site) {
   }
 
   const community = (summary.platforms || []).filter(
-    (row) => ["reddit", "youtube", "linkedin", "quora"].includes(row.platform) && row.count >= 2
+    (/** @type {any} */ row) => ["reddit", "youtube", "linkedin", "quora"].includes(row.platform) && row.count >= 2
   );
   for (const row of community.slice(0, 2)) {
     items.push({
@@ -567,7 +598,7 @@ export function aiVisibilityRecommendations(summary, site) {
   }
   const excluded = summary.googleAiExclusion;
   if (excluded?.likely) {
-    const where = excluded.examples.map((row) => `“${row.keyword}” (#${row.position})`).join(", ");
+    const where = excluded.examples.map((/** @type {any} */ row) => `“${row.keyword}” (#${row.position})`).join(", ");
     items.unshift({
       kind: "google_ai_excluded",
       title: `${site.brand.host} may be excluded from Google AI features`,
@@ -587,16 +618,19 @@ export function aiVisibilityRecommendations(summary, site) {
   return items.slice(0, 12);
 }
 
+/** @type {Readonly<Record<string, string>>} */
 export const CITATION_SOURCE_LABELS = Object.freeze({
   google_aio: "Google AI Overviews",
   google_ai_mode: "Google AI Mode"
 });
 
+/** @param {unknown} value @returns {string} */
 function sentenceCase(value) {
   const text = cleanText(value, AI_VISIBILITY_LIMITS.promptLength);
   return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
 
+/** @param {unknown} query @returns {string} */
 function asQuestion(query) {
   const text = cleanText(query, AI_VISIBILITY_LIMITS.promptLength - 40).replace(/[?.!]+$/, "");
   if (!text) return "";
@@ -606,6 +640,7 @@ function asQuestion(query) {
   return `What are the best options for ${text}?`;
 }
 
+/** @param {string} topic @returns {string} */
 export function topicInSentence(topic) {
   const words = String(topic || "").split(" ");
   const [first = "", ...rest] = words;
@@ -614,6 +649,7 @@ export function topicInSentence(topic) {
   return first.toLowerCase() + (rest.length ? ` ${rest.join(" ")}` : "");
 }
 
+/** @param {unknown} title @param {string} brand @param {string} host @returns {string[]} */
 const titleTopics = (title, brand, host) =>
   String(title || "")
     .split(/\s[|\-–—:·•]\s|\s[|·•]\s?/)
@@ -627,12 +663,16 @@ const titleTopics = (title, brand, host) =>
       );
     });
 
+/** @param {string} text @returns {string} */
 const promptKey = (text) =>
   text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** @param {{ brand: { name: string, aliases?: string[], host: string }, competitors?: Array<{ name: string }>, report?: any, max?: number }} input
+ * @returns {Array<{ text: string, source: string }>}
+ */
 export function buildBuyerPrompts({
   brand,
   competitors = [],
@@ -641,8 +681,10 @@ export function buildBuyerPrompts({
 }) {
   const limit = Math.max(1, Math.min(AI_VISIBILITY_LIMITS.prompts, Math.floor(max) || 1));
   const names = [brand.name, ...(brand.aliases || []), brand.host].filter(Boolean);
+  /** @type {Array<{ text: string, source: string }>} */
   const out = [];
   const keys = new Set();
+  /** @param {unknown} text @param {string} source */
   const add = (text, source) => {
     const clean = cleanText(text, AI_VISIBILITY_LIMITS.promptLength);
     const key = promptKey(clean);
@@ -654,7 +696,8 @@ export function buildBuyerPrompts({
   const queries = (report?.keywordRankAudit?.rows || [])
     .slice()
     .sort(
-      (a, b) => Number(b.impressions || 0) - Number(a.impressions || 0) || Number(b.clicks || 0) - Number(a.clicks || 0)
+      (/** @type {any} */ a, /** @type {any} */ b) =>
+        Number(b.impressions || 0) - Number(a.impressions || 0) || Number(b.clicks || 0) - Number(a.clicks || 0)
     );
   for (const row of queries) {
     const query = row.query || row.normalizedQuery || "";
@@ -690,6 +733,7 @@ export function buildBuyerPrompts({
   return out.slice(0, limit);
 }
 
+/** @param {{ prompts: number, providers: string[], cadenceDays?: number, unitCosts?: Record<string, number> }} input */
 export function estimateMonthlyCost({
   prompts,
   providers,
@@ -710,17 +754,19 @@ export function estimateMonthlyCost({
   };
 }
 
+/** @param {any} input */
 export function cleanSiteSettings(input) {
   const host = normalizeHost(input.host);
   const name = cleanText(input.brand, AI_VISIBILITY_LIMITS.nameLength) || brandFromHost(host);
   const aliases = [
     ...new Set(
       (Array.isArray(input.aliases) ? input.aliases : [])
-        .map((alias) => cleanText(alias, AI_VISIBILITY_LIMITS.nameLength))
-        .filter((alias) => alias.length >= 2 && alias.toLowerCase() !== name.toLowerCase())
+        .map((/** @type {any} */ alias) => cleanText(alias, AI_VISIBILITY_LIMITS.nameLength))
+        .filter((/** @type {any} */ alias) => alias.length >= 2 && alias.toLowerCase() !== name.toLowerCase())
     )
   ].slice(0, AI_VISIBILITY_LIMITS.aliases);
   const seen = new Set([host]);
+  /** @type {Array<{ name: string, host: string }>} */
   const competitors = [];
   for (const entry of Array.isArray(input.competitors) ? input.competitors : []) {
     const raw = typeof entry === "string" ? { url: entry } : entry || {};
@@ -747,6 +793,7 @@ export function cleanSiteSettings(input) {
   };
 }
 
+/** @type {Readonly<Record<string, string>>} */
 const ENGINE_ALIASES = Object.freeze({
   chatgpt: "openai",
   gpt: "openai",
@@ -762,6 +809,7 @@ const ENGINE_ALIASES = Object.freeze({
 
 export const ENGINE_KEYS = Object.freeze(Object.keys(PROVIDER_LABELS));
 
+/** @param {unknown} value @returns {string} */
 export function engineKey(value) {
   const raw = String(value ?? "")
     .toLowerCase()
@@ -771,24 +819,29 @@ export function engineKey(value) {
   return ENGINE_KEYS.includes(key) ? key : "";
 }
 
+/** @param {unknown} list @returns {string[]} */
 export function unknownEngines(list) {
   return (Array.isArray(list) ? list : [])
     .filter((value) => !engineKey(value))
     .map((value) => String(value).slice(0, 40));
 }
 
+/** @param {unknown} list @returns {string[]} */
 export function cleanEngines(list) {
   if (!Array.isArray(list)) return [];
   return [...new Set(list.map(engineKey).filter(Boolean))].slice(0, 12);
 }
 
+/** @template {{ key: string, optIn?: boolean }} T @param {T[]} [engines] @param {string[]} [chosen] @returns {T[]} */
 export function enginesForSite(engines = [], chosen = []) {
   const picked = engines.filter((engine) => chosen.includes(engine.key));
   return picked.length ? picked : engines.filter((engine) => !engine.optIn);
 }
 
+/** @param {unknown} list @returns {Array<{ text: string, source: string, intent?: string, branded?: boolean }>} */
 function uniquePrompts(list) {
   const keys = new Set();
+  /** @type {Array<{ text: string, source: string, intent?: string, branded?: boolean }>} */
   const out = [];
   for (const prompt of Array.isArray(list) ? list : []) {
     const text = cleanText(typeof prompt === "string" ? prompt : prompt?.text, AI_VISIBILITY_LIMITS.promptLength);
@@ -801,11 +854,13 @@ function uniquePrompts(list) {
   return out;
 }
 
+/** @param {unknown} list */
 function cleanPrompts(list) {
   if (list === undefined) return undefined;
   return uniquePrompts(list).slice(0, AI_VISIBILITY_LIMITS.prompts);
 }
 
+/** @param {unknown} list @returns {number} */
 export function promptCount(list) {
   return uniquePrompts(list).length;
 }

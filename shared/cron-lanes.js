@@ -26,6 +26,7 @@ export const LANE_MAX_START_AGE_MS = LANE_INTERVAL_MS + LANE_GRACE_MS;
 /** @description Oldest acceptable lane finish: a run may take its whole budget, so the limit adds it. */
 export const LANE_MAX_FINISH_AGE_MS = LANE_INTERVAL_MS + LANE_BUDGET_MS + LANE_GRACE_MS;
 
+/** @param {string | null | undefined} stamp @param {number} now @returns {number | null} */
 const minutesSince = (stamp, now) => {
   const at = Date.parse(stamp || "");
   return Number.isFinite(at) ? Math.max(0, Math.floor((now - at) / MINUTE_MS)) : null;

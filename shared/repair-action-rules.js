@@ -17,6 +17,7 @@ import { cleanText } from "./text.js";
 import { isServedErrorReport } from "./served-error.js";
 import { hostname } from "./url.js";
 
+/** @param {any} [report] @param {any} [row] @param {string} [fallbackId] */
 function reportWithAuditRow(report = {}, row = {}, fallbackId = "") {
   if (!report || typeof report !== "object" || Array.isArray(report)) return null;
   return {
@@ -30,6 +31,7 @@ function reportWithAuditRow(report = {}, row = {}, fallbackId = "") {
   };
 }
 
+/** @param {any} [report] @returns {number} */
 function reportTimestampMs(report = {}) {
   const candidates = [
     report.createdAt,
@@ -46,16 +48,19 @@ function reportTimestampMs(report = {}) {
   return 0;
 }
 
+/** @param {any} [action] @param {any} [referenceReport] @returns {number} */
 function rerunProofFreshAfterMs(action = {}, referenceReport = {}) {
   const appliedAtMs = Date.parse(action.applied_at || action.appliedAt || "");
   return Math.max(reportTimestampMs(referenceReport), Number.isFinite(appliedAtMs) ? appliedAtMs : 0);
 }
 
+/** @param {any} [action] @param {unknown} [executionState] @param {unknown} [rerunState] @returns {boolean} */
 const rerunProofBlockedByNewApply = (action = {}, executionState = "", rerunState = "") =>
   proofBackedRerunState(rerunState) &&
   cleanExecutionState(executionState) === "applied" &&
   cleanExecutionState(action.execution_state || action.executionState) !== "applied";
 
+/** @param {any} [state] @param {Record<string, string>} [messages] @returns {string} */
 function repairActionTransitionError(state = {}, messages = {}) {
   const approvalState = cleanApprovalState(state.approvalState || state.approval_state);
   const executionState = cleanExecutionState(state.executionState || state.execution_state);
@@ -73,6 +78,7 @@ function repairActionTransitionError(state = {}, messages = {}) {
   return "";
 }
 
+/** @param {any} itemInput @param {any[]} [existingItems] */
 function normalizeRepairQueuePatchItems(itemInput, existingItems = []) {
   const items = Array.isArray(itemInput?.items) ? itemInput.items : Array.isArray(itemInput) ? itemInput : [itemInput];
   if (!items.length) return repairActionInputError("Repair queue update needs a mutable field.", 400);
@@ -123,6 +129,7 @@ function normalizeRepairQueuePatchItems(itemInput, existingItems = []) {
   return { ok: true, update };
 }
 
+/** @param {any} [body] @param {any} [item] */
 function normalizeRepairActionCreateInput(body = {}, item = {}) {
   if (!fieldsValid(body, ["actionMode", "action_mode"], isActionMode)) {
     return repairActionInputError("Repair action mode is not valid.", 400);
@@ -137,6 +144,7 @@ function normalizeRepairActionCreateInput(body = {}, item = {}) {
   };
 }
 
+/** @param {any} [body] @param {any} [action] @param {{ messages?: Record<string, string> }} [options] */
 function normalizeRepairActionPatch(body = {}, action = {}, options = {}) {
   if (
     !hasField(body, "approvalState", "approval_state", "executionState", "execution_state", "rerunState", "rerun_state")
@@ -173,7 +181,9 @@ function normalizeRepairActionPatch(body = {}, action = {}, options = {}) {
   return { ok: true, approvalState, executionState, rerunState, rerunReportId };
 }
 
+/** @param {any} [before] @param {any} [after] @returns {string[]} */
 function repairActionTransitionEvents(before = {}, after = {}) {
+  /** @type {string[]} */
   const events = [];
   if (before.approval_state !== "approved" && after.approval_state === "approved") {
     events.push("repair_action.approved");
@@ -184,6 +194,7 @@ function repairActionTransitionEvents(before = {}, after = {}) {
   return events;
 }
 
+/** @param {any} [action] @param {any} [report] @param {{ reportPath?: string }} [options] */
 function repairActionWebhookPayload(action = {}, report = {}, options = {}) {
   const issue = repairProofIssueForAction(report, action);
   const reportId = action.report_id || report.id || "";
@@ -217,8 +228,10 @@ function repairActionWebhookPayload(action = {}, report = {}, options = {}) {
   };
 }
 
+/** @param {unknown} [state] @returns {boolean} */
 const proofBackedRerunState = (state = "") => cleanRerunState(state) !== "not_run";
 
+/** @param {any} [state] @returns {string} */
 function queueStatusFromActionState(state = {}) {
   const rerunState = cleanRerunState(state.rerunState || state.rerun_state);
   const executionState = cleanExecutionState(state.executionState || state.execution_state);
@@ -231,22 +244,28 @@ function queueStatusFromActionState(state = {}) {
   return "drafted";
 }
 
+/** @param {any} [value] @param {unknown} [fallback] @returns {string} */
 const rerunReportIdFromInput = (value = {}, fallback = "") =>
   cleanRerunReportId(
     value.rerunReportId ?? value.rerun_report_id ?? value.lastRerunReportId ?? value.last_rerun_report_id ?? fallback
   );
 
+/** @param {object} value @param {...string} keys @returns {boolean} */
 const hasField = (value, ...keys) => keys.some((key) => Object.hasOwn(value, key));
 
+/** @param {Record<string, unknown>} value @param {string[]} keys @param {(value: unknown) => boolean} isValid @returns {boolean} */
 const fieldsValid = (value, keys, isValid) => keys.every((key) => !Object.hasOwn(value, key) || isValid(value[key]));
 
+/** @param {string} error @param {number} [status] @returns {{ ok: false, error: string, status: number }} */
 const repairActionInputError = (error, status = 400) => ({ ok: false, error, status });
 
+/** @param {unknown} value @returns {string} */
 function cleanRerunReportId(value) {
   const reportId = cleanText(value || "", 140);
   return reportId && /^[a-z0-9][a-z0-9.-]{12,120}$/i.test(reportId) ? reportId : "";
 }
 
+/** @param {any} [report] @returns {boolean} */
 function validRerunProofReport(report = null) {
   if (!report || typeof report !== "object" || Array.isArray(report)) return false;
   if (!comparableReportHost(report)) return false;
@@ -261,6 +280,7 @@ function validRerunProofReport(report = null) {
   );
 }
 
+/** @param {any} [proofReport] @param {any} [issue] @param {unknown} [rerunState] @returns {boolean} */
 function rerunReportProvesIssue(proofReport = {}, issue = {}, rerunState = "") {
   if (!issue || typeof issue !== "object") return false;
   if (isServedErrorReport(proofReport)) return false;
@@ -275,6 +295,7 @@ function rerunReportProvesIssue(proofReport = {}, issue = {}, rerunState = "") {
   return currentIssueMatch;
 }
 
+/** @param {any} [report] @param {any} [action] @returns {Record<string, any>} */
 const repairProofIssueForAction = (report = {}, action = {}) => ({
   id: action.issue_id || "",
   issue_id: action.issue_id || "",
@@ -282,6 +303,7 @@ const repairProofIssueForAction = (report = {}, action = {}) => ({
   ...reportIssueForAction(report, action)
 });
 
+/** @param {any} [report] @returns {string} */
 function comparableReportHost(report = {}) {
   const candidates = [report.targetHost, report.target_host, report.url, report.targetUrl, report.target_url];
   for (const candidate of candidates) {
@@ -297,27 +319,31 @@ function comparableReportHost(report = {}) {
   return "";
 }
 
+/** @param {any} [report] @param {any} [action] @returns {Record<string, any>} */
 const reportIssueForAction = (report = {}, action = {}) =>
-  (report.findings || []).find((finding) => finding.id === action.issue_id) ||
+  (report.findings || []).find((/** @type {any} */ finding) => finding.id === action.issue_id) ||
   reportRepairPlanItems(report).find(
     (item, index) => (item.issueId || item.issue_id || fallbackIssueId(item, index, "repair")) === action.issue_id
   ) ||
   {};
 
+/** @param {any} [report] @returns {any[]} */
 function reportProofIssues(report = {}) {
   const findings = Array.isArray(report.findings) ? report.findings : [];
   const repairPlan = reportRepairPlanItems(report).map((item, index) => ({
     ...item,
     id: item.id || item.issueId || item.issue_id || fallbackIssueId(item, index, "repair")
   }));
-  return [...findings.filter((finding) => finding?.severity !== "good"), ...repairPlan];
+  return [...findings.filter((/** @type {any} */ finding) => finding?.severity !== "good"), ...repairPlan];
 }
 
+/** @param {any} [report] @returns {any[]} */
 const reportRepairPlanItems = (report = {}) => [
   ...(Array.isArray(report.repairPlan) ? report.repairPlan : []),
   ...(Array.isArray(report.repair_plan) ? report.repair_plan : [])
 ];
 
+/** @param {any} [report] @returns {any[]} */
 function fixedProofIssues(report = {}) {
   const delta = report.reportDelta || report.report_delta || {};
   const camel = Array.isArray(delta.fixedIssues) ? delta.fixedIssues : [];
@@ -325,6 +351,7 @@ function fixedProofIssues(report = {}) {
   return [...camel, ...snake];
 }
 
+/** @param {any} [candidate] @param {any} [issue] @returns {boolean} */
 function issueMatches(candidate = {}, issue = {}) {
   const candidateKey = issueProofKey(candidate);
   const issueKey = issueProofKey(issue);
@@ -335,8 +362,10 @@ function issueMatches(candidate = {}, issue = {}) {
   return false;
 }
 
+/** @param {any} [issue] @returns {string} */
 const cleanIssueId = (issue = {}) => cleanText(issue.id || issue.issueId || issue.issue_id || "", 180);
 
+/** @param {any} [issue] @returns {string} */
 function issueProofKey(issue = {}) {
   const title = normalizeProofText(issue.title || "");
   if (!title) return "";
@@ -348,6 +377,7 @@ function issueProofKey(issue = {}) {
   ].join("|");
 }
 
+/** @param {any} [report] @param {any} [issue] @returns {boolean} */
 function proofReportCoversIssuePage(report = {}, issue = {}) {
   const pageKey = normalizeProofUrl(issue.pageUrl || issue.page_url || "");
   if (!pageKey) return true;
@@ -360,12 +390,14 @@ function proofReportCoversIssuePage(report = {}, issue = {}) {
   return pages.some((page) => normalizeProofUrl(page?.url || page?.pageUrl || page?.page_url || "") === pageKey);
 }
 
+/** @param {unknown} [value] @returns {string} */
 const normalizeProofText = (value = "") =>
   String(value || "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {unknown} [value] @returns {string} */
 function normalizeProofUrl(value = "") {
   const text = String(value || "").trim();
   if (!text) return "";

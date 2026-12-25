@@ -79,7 +79,6 @@ TS2339: Property 'title' does not exist on type '{}'.
 TS2339: Property 'updatedAt' does not exist on type '{}'.
 TS2339: Property 'updated_at' does not exist on type '{}'.
 TS2339: Property 'url' does not exist on type '{}'.
-TS2345: Argument of type '{}' is not assignable to parameter of type 'null | undefined'.
 TS7006: Parameter 'error' implicitly has an 'any' type.
 TS7006: Parameter 'finding' implicitly has an 'any' type.
 TS7006: Parameter 'rerunScore' implicitly has an 'any' type.

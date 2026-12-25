@@ -12,10 +12,6 @@ TS2339: Property 'client_name' does not exist on type '{}'.
 TS2339: Property 'created_at' does not exist on type '{}'.
 TS2339: Property 'created_at' does not exist on type '{}'.
 TS2339: Property 'created_at' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { [x: string]: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { domain?: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; }'
-TS2339: Property 'data' does not exist on type '{ data: { password: string; expiresDays?: number | undefined; clientName: string; passwordHint: string; }; } | {
-TS2339: Property 'data' does not exist on type '{ data: { password: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'domain' does not exist on type 'never'.
 TS2339: Property 'domain' does not exist on type 'never'.
 TS2339: Property 'domain' does not exist on type '{}'.
@@ -24,14 +20,6 @@ TS2339: Property 'domain' does not exist on type '{}'.
 TS2339: Property 'domain' does not exist on type '{}'.
 TS2339: Property 'domain' does not exist on type '{}'.
 TS2339: Property 'domain' does not exist on type '{}'.
-TS2339: Property 'error' does not exist on type '{ data: { [x: string]: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { [x: string]: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { domain?: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'error' does not exist on type '{ data: { domain?: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; }
-TS2339: Property 'error' does not exist on type '{ data: { password: string; expiresDays?: number | undefined; clientName: string; passwordHint: string; }; } | 
-TS2339: Property 'error' does not exist on type '{ data: { password: string; expiresDays?: number | undefined; clientName: string; passwordHint: string; }; } | 
-TS2339: Property 'error' does not exist on type '{ data: { password: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { password: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; }'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; }'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; }'.

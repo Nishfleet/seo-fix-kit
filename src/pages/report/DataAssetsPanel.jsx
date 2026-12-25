@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
-import { fetchDataAssets, runLinkOutreach } from "../../lib/requests.js";
+import { runLinkOutreach } from "../../lib/requests.js";
+import { dataAssetsQuery } from "./report-view-queries.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
 /** @param {{ reportId: string, rival: { url: string, title?: string, domain: string } }} props */
@@ -64,18 +66,7 @@ function RivalPageGap({ reportId, rival }) {
 
 /** @param {{ reportId: string }} props */
 export function DataAssetsPanel({ reportId }) {
-  const [assets, setAssets] = useState(/** @type {any} */ (null));
-
-  useEffect(() => {
-    let live = true;
-    fetchDataAssets(reportId).then(
-      (payload) => live && setAssets(payload.assets || null),
-      () => live && setAssets(null)
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
+  const assets = /** @type {any} */ (useQuery(dataAssetsQuery(reportId)).data?.assets || null);
 
   if (assets?.status !== "ready" || !assets.ideas?.length) return null;
   const { summary, ideas } = assets;

@@ -40,6 +40,11 @@ export const BROWSER_SPEND_OWNER = "*browser";
 const FREE_CHECK_PAUSE_OWNER = "*free-check-pause";
 const DEFAULT_FREE_CHECK_BROWSER_DAILY_USD = 2;
 
+/** @typedef {{ owner: string, period: string, vendor: string, cap: number, kind: string }} SpendLimit */
+/** @typedef {{ at: number, left: number, kind?: string }} SpendPool */
+/** @typedef {{ reportId?: string, anySite?: boolean, host?: string, at?: string }} FixPackScope */
+
+/** @param {any} job @returns {{ host: string, at: string }} */
 export function jobScope(job) {
   let host = String(job?.target_host || "");
   if (!host) {
@@ -52,6 +57,7 @@ export function jobScope(job) {
   return { host, at: String(job?.created_at || "") };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} reportId @returns {Promise<string>} */
 async function reportHost(env, ownerEmail, reportId) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COALESCE((SELECT target_host FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1), (SELECT
@@ -64,6 +70,7 @@ async function reportHost(env, ownerEmail, reportId) {
   return String(row?.target_host || "");
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {FixPackScope | null | undefined} scope @returns {Promise<boolean>} */
 async function fixPackCovers(env, ownerEmail, scope) {
   if (scope?.reportId) {
     const host = await reportHost(env, ownerEmail, scope.reportId);
@@ -77,6 +84,9 @@ async function fixPackCovers(env, ownerEmail, scope) {
   return hasFixPackInWindow(env, ownerEmail, { at, host: scope.host }).catch(() => false);
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {unknown} accessMode @param {FixPackScope | null} [scope]
+ * @returns {Promise<string>}
+ */
 export async function paidPlanKey(env, ownerEmail, accessMode, scope = null) {
   if (accessMode === "founder-override") return "founder";
   if (!ownerEmail || !env?.WAITLIST_DB) return "";
@@ -103,21 +113,29 @@ export async function paidDataCovers(env, ownerEmail, access = null, scope = nul
   return Boolean(await paidPlanKey(env, String(ownerEmail || ""), accessMode, scope?.host ? scope : { anySite: true }));
 }
 
+/** @param {unknown} raw @param {number} fallback @returns {number} */
 function ceilingFrom(raw, fallback) {
   const text = String(raw ?? "").trim();
   const value = Number(text);
   return text && Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
+/** @param {Partial<Env> | null | undefined} env @returns {number} */
 export const dailyCeiling = (env) => ceilingFrom(env?.DATA_SPEND_DAILY_USD, DEFAULT_DAILY_CEILING_USD);
 
+/** @param {Partial<Env> | null | undefined} env @returns {number} */
 export const aiDailyCeiling = (env) => ceilingFrom(env?.AI_SPEND_DAILY_USD, DEFAULT_AI_DAILY_CEILING_USD);
 
+/** @param {Partial<Env> | null | undefined} env @returns {number} */
 export const freeCheckBrowserCeiling = (env) =>
   ceilingFrom(env?.FREE_CHECK_BROWSER_DAILY_USD, DEFAULT_FREE_CHECK_BROWSER_DAILY_USD);
 
+/** @param {number | string | Date} now @returns {string} */
 const spendDay = (now) => new Date(now).toISOString().slice(0, 10);
 
+/** @param {Env} env @param {string} owner @param {string} period @param {{ failClosed?: boolean }} [options]
+ * @returns {Promise<number>}
+ */
 async function spentUsd(env, owner, period, { failClosed = false } = {}) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ?`
@@ -129,11 +147,13 @@ async function spentUsd(env, owner, period, { failClosed = false } = {}) {
   return Number(row?.usd) || 0;
 }
 
+/** @param {string} month @returns {string} */
 function previousMonth(month) {
   const [year, monthNumber] = month.split("-").map(Number);
   return new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 7);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} plan @param {string} month @returns {Promise<number>} */
 async function creditsWithCarryover(env, ownerEmail, plan, month) {
   const before = previousMonth(month);
   const [current, earlier, earlierSpent] = await Promise.all([
@@ -146,14 +166,17 @@ async function creditsWithCarryover(env, ownerEmail, plan, month) {
   return current + unused;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} plan @param {number} now @returns {Promise<number>} */
 async function planBudgetUsd(env, ownerEmail, plan, now) {
   const budget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
   if (!["proof_monitoring", "agency_workspace"].includes(plan) || !ownerEmail) return budget;
   return (await proTrialEndsAt(env, ownerEmail, now)) ? Math.min(budget, TRIAL_DATA_BUDGET_USD) : budget;
 }
 
+/** @type {WeakMap<D1Database, Map<string, SpendPool>>} */
 const spendPools = new WeakMap();
 
+/** @param {Env} env @param {string} key @param {number} left @param {number} now @returns {SpendPool} */
 function spendPool(env, key, left, now) {
   let pools = spendPools.get(env.WAITLIST_DB);
   if (!pools) spendPools.set(env.WAITLIST_DB, (pools = new Map()));
@@ -162,6 +185,7 @@ function spendPool(env, key, left, now) {
     open.left = Math.min(open.left, left);
     return open;
   }
+  /** @type {SpendPool} */
   const pool = { at: now, left };
   pools.set(key, pool);
   return pool;
@@ -178,6 +202,7 @@ const OWE_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, calls, 
 const RELEASE_SPEND = `UPDATE vendor_spend SET calls = MAX(0, calls - ?4), usd = MAX(0, usd - ?5), updated_at = ?6
   WHERE owner_email = ?1 AND month = ?2 AND vendor = ?3`;
 
+/** @param {D1Database} db @param {SpendLimit[]} limits @param {number} usd @param {number} [calls] */
 function releaseSpend(db, limits, usd, calls = 1) {
   const stamp = new Date().toISOString();
   return Promise.all(
@@ -187,6 +212,7 @@ function releaseSpend(db, limits, usd, calls = 1) {
   );
 }
 
+/** @param {D1Database} db @param {SpendLimit} limit @param {number} cost @returns {Promise<boolean>} */
 async function reserveOne(db, limit, cost) {
   const result = await db
     .prepare(RESERVE_SPEND)
@@ -196,7 +222,9 @@ async function reserveOne(db, limit, cost) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
+/** @param {D1Database} db @param {SpendLimit[]} limits @param {number} cost @returns {Promise<SpendLimit | null>} */
 async function reserveSpend(db, limits, cost) {
+  /** @type {SpendLimit[]} */
   const taken = [];
   for (const limit of limits) {
     if (!(await reserveOne(db, limit, cost))) {
@@ -208,21 +236,28 @@ async function reserveSpend(db, limits, cost) {
   return null;
 }
 
+/** @param {string | undefined} kind */
 const refusedBy = (kind) => (kind === "burn" || kind === "system" ? kind : "month");
 
+/** @param {D1Database} db @param {SpendPool[]} pools @param {SpendLimit[]} limits @param {(kind: string) => unknown} [onRefused] */
 function pooledAllowance(db, pools, limits, onRefused = () => {}) {
   const own = createAllowance(Infinity, 0);
+  /** @type {Promise<unknown>[]} */
   const pending = [];
+  /** @type {"" | "month" | "burn" | "system"} */
   let refused = "";
+  /** @param {number} cost */
   const give = (cost) => {
     for (const pool of pools) pool.left += cost;
   };
+  /** @param {string | undefined} kind */
   const refuse = (kind) => {
     refused = refusedBy(kind);
     pending.push(Promise.resolve(onRefused(refused)).catch(() => {}));
     return false;
   };
   return {
+    /** @param {unknown} costUsd @param {string} [vendor] @returns {Promise<boolean>} */
     async take(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       const short = pools.find((pool) => cost > pool.left + 1e-9);
@@ -255,6 +290,7 @@ function pooledAllowance(db, pools, limits, onRefused = () => {}) {
         )
       );
     },
+    /** @param {unknown} costUsd @param {string} [vendor] */
     refund(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       const before = own.used;
@@ -293,7 +329,8 @@ function pooledAllowance(db, pools, limits, onRefused = () => {}) {
 /** @returns {Promise<any>} an allowance. Each paying customer is stopped only by their own allowance: the month's budget plus credits, and a burn cap of
  * half of it in one UTC day, which pauses just that account until midnight UTC and tells support. Spend with no
  * customer behind it keeps the fixed DATA_SPEND_DAILY_USD ceiling. The app-wide day total is still counted, for the
- * runaway alert, but it never stops a call. */
+ * runaway alert, but it never stops a call.
+ * @param {Env} env @param {string} ownerEmail @param {string} plan @param {number} [now] */
 export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) {
   const metered = plan !== "founder" && Boolean(ownerEmail);
   if (!env?.WAITLIST_DB) return createAllowance(metered ? (MONTHLY_DATA_BUDGET_USD[plan] ?? 0) : dailyCeiling(env), 0);
@@ -342,11 +379,14 @@ export function allowancePausedMessage(refused, now = Date.now()) {
   return `This month's paid data allowance is used up. It starts again on ${dayText(nextMonthStart(now))}, or straight away when you add data credits.`;
 }
 
+/** @param {string} iso */
 const dayText = (iso) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
+/** @param {string} iso */
 const hourText = (iso) => `midnight UTC (${String(iso).slice(0, 16).replace("T", " ")} UTC)`;
 
+/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] @param {number} [now] */
 export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", now = Date.now()) {
   const plan = await paidPlanKey(env, ownerEmail, accessMode);
   const month = spendMonth(now);
@@ -371,7 +411,7 @@ export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", no
     pausedUntil: paused ? nextUtcMidnight(now) : null,
     trial: budgetUsd < (MONTHLY_DATA_BUDGET_USD[plan] ?? 0),
     ...allowanceSummary({ budgetUsd, creditsUsd: credits, spentUsd: spent }),
-    byFeature: spendByFeature(rows)
+    byFeature: spendByFeature(/** @type {Array<{ vendor?: string, usd?: number, calls?: number }>} */ (rows))
   };
 }
 
@@ -379,22 +419,36 @@ const UPSERT_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, call
   VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (owner_email, month, vendor) DO UPDATE SET
   calls = calls + excluded.calls, usd = usd + excluded.usd, updated_at = excluded.updated_at`;
 
+/** @param {string} ownerEmail @param {string} month @param {string} vendor @param {any} allowance @returns {unknown[][]} */
 function ownerSpendRows(ownerEmail, month, vendor, allowance) {
   const tagged = Array.isArray(allowance.byVendor) ? allowance.byVendor : [];
   const feature = String(vendor || "").includes("-") ? String(vendor).slice(String(vendor).indexOf("-")) : "";
-  const rows = tagged.map((row) => [ownerEmail, month, `${row.vendor}${feature}`, row.calls, row.used]);
-  const calls = allowance.calls - tagged.reduce((sum, row) => sum + row.calls, 0);
-  const used = Number((allowance.used - tagged.reduce((sum, row) => sum + row.used, 0)).toFixed(6));
+  const rows = tagged.map((/** @type {any} */ row) => [
+    ownerEmail,
+    month,
+    `${row.vendor}${feature}`,
+    row.calls,
+    row.used
+  ]);
+  const calls =
+    allowance.calls - tagged.reduce((/** @type {number} */ sum, /** @type {any} */ row) => sum + row.calls, 0);
+  const used = Number(
+    (allowance.used - tagged.reduce((/** @type {number} */ sum, /** @type {any} */ row) => sum + row.used, 0)).toFixed(
+      6
+    )
+  );
   if (calls > 0 || used > 1e-9) rows.push([ownerEmail, month, vendor, Math.max(0, calls), Math.max(0, used)]);
   return rows;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} vendor @param {any} allowance @param {number} now @returns {Promise<boolean>} */
 async function settleReserved(env, ownerEmail, vendor, allowance, now) {
   await allowance.settled();
   if (!allowance.calls) return false;
   const stamp = new Date(now).toISOString();
   const db = env.WAITLIST_DB;
-  const owner = allowance.reserved.find((limit) => limit.vendor === RESERVED_VENDOR);
+  /** @type {SpendLimit | undefined} */
+  const owner = allowance.reserved.find((/** @type {SpendLimit} */ limit) => limit.vendor === RESERVED_VENDOR);
   const moves = owner
     ? [db.prepare(RELEASE_SPEND).bind(owner.owner, owner.period, owner.vendor, allowance.calls, allowance.used, stamp)]
     : [];
@@ -406,6 +460,7 @@ async function settleReserved(env, ownerEmail, vendor, allowance, now) {
   return true;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} vendor @param {any} allowance @param {number} [now] */
 export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date.now()) {
   if (!env?.WAITLIST_DB) return;
   const stamp = new Date(now).toISOString();
@@ -437,6 +492,7 @@ export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} vendor @param {unknown} usd @param {number} [at] */
 export async function refundSpend(env, ownerEmail, vendor, usd, at = Date.now()) {
   const cost = Math.max(0, Number(usd) || 0);
   if (!cost || !env?.WAITLIST_DB) return;
@@ -473,6 +529,7 @@ const CEILING_COPY = {
   }
 };
 
+/** @param {any[] | null | undefined} rows @returns {string[]} */
 function breakdownLines(rows) {
   return (rows || [])
     .filter((row) => Number(row.usd) > 0.0049)
@@ -485,6 +542,7 @@ function breakdownLines(rows) {
     });
 }
 
+/** @param {{ spent: string, limit: string, day: string, kind?: string, breakdown?: any[] }} input */
 export function buildSpendCeilingEmail({ spent, limit, day, kind = "data", breakdown = [] }) {
   if (kind === "ai") {
     const copy = CEILING_COPY.ai;
@@ -566,6 +624,7 @@ export function buildBurnEmail({ owner, plan, spent, budget, until, day }) {
   };
 }
 
+/** @param {Env} env @param {number} today @param {number} ceiling @param {string} day @param {string} [kind] @param {any[]} [breakdown] */
 async function alertCeiling(env, today, ceiling, day, kind = "data", breakdown = []) {
   const spent = `$${today.toFixed(2)}`;
   const limit = `$${ceiling}`;
@@ -575,12 +634,14 @@ async function alertCeiling(env, today, ceiling, day, kind = "data", breakdown =
   await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch(() => {});
 }
 
+/** @param {Env} env @param {{ subject: string, text: string, html: string, preheader: string }} email */
 async function sendOpsAlert(env, email) {
   await sendPushAlert(env, email.subject).catch(() => 0);
   if (!env?.EMAIL || !emailSender(env)) return;
   await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch(() => {});
 }
 
+/** @param {Env} env @param {string} owner @param {string} day @param {string} vendor @returns {Promise<boolean>} */
 async function markOnce(env, owner, day, vendor) {
   const marked = await env.WAITLIST_DB.prepare(
     `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at) VALUES (?, ?, ?, 1, 0, ?)
@@ -592,11 +653,13 @@ async function markOnce(env, owner, day, vendor) {
   return Number(marked?.meta?.changes || 0) === 1;
 }
 
+/** @param {Env} env @param {string} day @param {number} ceiling */
 async function alertSystemCeilingOnce(env, day, ceiling) {
   if (!(await markOnce(env, SYSTEM_OWNER, day, "alerted"))) return;
   await alertCeiling(env, await spentUsd(env, SYSTEM_OWNER, day), ceiling, day);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {{ day: string, budget: number, burnCap: number, plan: string }} burn */
 async function alertBurnOnce(env, ownerEmail, { day, budget, burnCap, plan }) {
   if (!(await markOnce(env, BURN_ALERT_OWNER, day, ownerEmail))) return;
   const spent = await spentUsd(env, ownerEmail, day);
@@ -613,6 +676,7 @@ async function alertBurnOnce(env, ownerEmail, { day, budget, burnCap, plan }) {
   );
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} day @returns {Promise<boolean>} */
 async function burnPaused(env, ownerEmail, day) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT 1 AS paused FROM vendor_spend WHERE owner_email = ? AND month = ? AND vendor = ?`
@@ -623,10 +687,12 @@ async function burnPaused(env, ownerEmail, day) {
   return Boolean(row);
 }
 
+/** @type {WeakMap<D1Database, { at: number, usd: number }>} */
 const runawayCache = new WeakMap();
 
 /** @returns {Promise<number>} the sum of the monthly allowances of every paying customer right now: Pro and Agency
- * plans that are active, and Fix Packs still inside their 30 days of paid data. */
+ * plans that are active, and Fix Packs still inside their 30 days of paid data.
+ * @param {Env} env @param {number} [now] */
 export async function payingAllowancesUsd(env, now = Date.now()) {
   const at = new Date(now).toISOString();
   const [plans, packs] = await Promise.all([
@@ -644,6 +710,7 @@ export async function payingAllowancesUsd(env, now = Date.now()) {
   return planUsd + packs * MONTHLY_DATA_BUDGET_USD.fix_pack;
 }
 
+/** @param {Env} env @param {number} [now] @returns {Promise<number>} */
 export async function runawayThreshold(env, now = Date.now()) {
   const override = env?.DATA_SPEND_ALERT_USD;
   const fixed = Number(String(override ?? "").trim() || NaN);
@@ -658,6 +725,7 @@ export async function runawayThreshold(env, now = Date.now()) {
 
 const RUNAWAY_LEVELS = [80, 100];
 
+/** @param {Env} env @param {string} day @param {number} used @param {number} now */
 async function checkRunaway(env, day, used, now) {
   if (!(used > 0)) return;
   const today = await spentUsd(env, GLOBAL_OWNER, day);
@@ -672,7 +740,9 @@ async function checkRunaway(env, day, used, now) {
     )
       .bind(day, GLOBAL_VENDOR)
       .all()
-      .then((result) => (result?.results || []).map((row) => ({ owner: row.owner, usd: Number(row.usd) || 0 })))
+      .then((result) =>
+        (result?.results || []).map((row) => ({ owner: /** @type {string} */ (row.owner), usd: Number(row.usd) || 0 }))
+      )
       .catch(() => []);
     await sendOpsAlert(
       env,
@@ -681,6 +751,7 @@ async function checkRunaway(env, day, used, now) {
   }
 }
 
+/** @param {Env} env @param {string} owner @param {string} vendor @param {number} usd @param {number} now @returns {Promise<number>} */
 async function addGlobalSpend(env, owner, vendor, usd, now) {
   const day = spendDay(now);
   await env.WAITLIST_DB.prepare(UPSERT_SPEND).bind(owner, day, vendor, 1, usd, new Date(now).toISOString()).run();
@@ -689,6 +760,7 @@ async function addGlobalSpend(env, owner, vendor, usd, now) {
 
 const DEFAULT_TRANSLATION_DAILY_USD = 2;
 
+/** @param {Partial<Env> | null | undefined} env @param {string} feature @returns {number | null} */
 export function aiFeatureCeiling(env, feature) {
   if (feature !== "ui-translation") return null;
   return Math.min(ceilingFrom(env?.AI_TRANSLATION_DAILY_USD, DEFAULT_TRANSLATION_DAILY_USD), aiDailyCeiling(env));
@@ -706,6 +778,9 @@ const SETTLE_AI = `UPDATE vendor_spend SET usd = MAX(0, usd + ?4), updated_at = 
 const AI_ALERT_OWNER = "*ai-alert";
 const AI_RUNAWAY_MULTIPLE = 10;
 
+/** @param {Env} env @param {string} day @param {number} [limit]
+ * @returns {Promise<Array<{ vendor: string, calls: number, usd: number, firstAt: unknown, lastAt: unknown }>>}
+ */
 export async function aiCallBreakdown(env, day, limit = 8) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT feature, provider, model, COUNT(*) AS calls, SUM(usd) AS usd, MIN(at) AS first_at, MAX(at) AS last_at
@@ -723,6 +798,7 @@ export async function aiCallBreakdown(env, day, limit = 8) {
   }));
 }
 
+/** @param {Env} env @param {string} day @returns {Promise<any[]>} */
 async function aiBreakdown(env, day) {
   const logged = await aiCallBreakdown(env, day);
   if (logged.length) return logged;
@@ -735,6 +811,7 @@ async function aiBreakdown(env, day) {
   return rows?.results || [];
 }
 
+/** @param {Env} env @param {string} day */
 async function alertAiCeilingOnce(env, day) {
   try {
     const marked = await env.WAITLIST_DB.prepare(
@@ -751,6 +828,7 @@ async function alertAiCeilingOnce(env, day) {
   }
 }
 
+/** @param {Env} env @param {string} day @param {{ failClosed?: boolean }} [options] @returns {Promise<number>} */
 async function appPaidAiUsd(env, day, { failClosed = false } = {}) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ? AND ${APP_PAID_AI}`
@@ -825,6 +903,7 @@ export function buildAiRunawayEmail({ spent, limit, day }) {
   };
 }
 
+/** @param {Env} env @param {string} day @param {number | string} now */
 async function alertAiRunawayOnce(env, day, now) {
   if (!(await markOnce(env, AI_ALERT_OWNER, day, "runaway"))) return;
   const [today, ceiling] = await Promise.all([spentUsd(env, AI_SPEND_OWNER, day), aiRunawayCeiling(env, now)]);
@@ -855,6 +934,11 @@ export async function notePausedOnce(env, feature, reason, now = Date.now()) {
   return true;
 }
 
+/** @param {Env} env
+ * @param {{ provider: string, model: string, feature: string, bodyText: string, charged?: boolean }} call
+ * @param {number} [now]
+ * @returns {Promise<{ day: string, vendor: string, usd: number }>}
+ */
 export async function reserveAiSpend(env, { provider, model, feature, bodyText, charged = false }, now = Date.now()) {
   if (!env?.WAITLIST_DB) throw new AiBudgetError(AI_PAUSED_MESSAGE, "no-counter");
   const day = spendDay(now);
@@ -893,6 +977,7 @@ export async function reserveAiSpend(env, { provider, model, feature, bodyText, 
   return { day, vendor, usd };
 }
 
+/** @param {Env} env @param {{ day: string, vendor: string, usd: number }} reservation @param {unknown} actualUsd */
 export async function settleAiSpend(env, reservation, actualUsd) {
   const delta = Number((Math.max(0, Number(actualUsd) || 0) - reservation.usd).toFixed(6));
   if (!delta) return;
@@ -902,10 +987,12 @@ export async function settleAiSpend(env, reservation, actualUsd) {
     .catch(() => null);
 }
 
+/** @param {any} init @returns {string} */
 function requestBodyText(init) {
   return typeof init?.body === "string" ? init.body : "";
 }
 
+/** @param {URL} url @param {any} init @returns {string} */
 function requestModel(url, init) {
   const fromPath = url.pathname.match(/\/models\/([^/:]+)/)?.[1];
   if (fromPath) return decodeURIComponent(fromPath);
@@ -921,9 +1008,12 @@ export { AI_PAUSED_MESSAGE, AiBudgetError, isAiBudgetError, installAiFetchGuard 
 const AI_CALL_LOG = `INSERT INTO ai_call_log (at, day, feature, provider, model, status, outcome, input_tokens,
   output_tokens, searches, reserved_usd, usd, ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`;
 
+/** @param {unknown} usd @returns {number} */
 const roundUsd = (usd) => Number((Number(usd) || 0).toFixed(6));
+/** @param {unknown} value @returns {number} */
 const wholeCount = (value) => Math.max(0, Math.round(Number(value) || 0));
 
+/** @param {Partial<Env> | null | undefined} env @param {any} call @param {number} [now] */
 export async function logAiCall(env, call, now = Date.now()) {
   const row = {
     at: new Date(now).toISOString(),
@@ -963,6 +1053,7 @@ export async function logAiCall(env, call, now = Date.now()) {
   return row;
 }
 
+/** @param {any} payload @param {string} requested @returns {string} */
 function servedModel(payload, requested) {
   const served = payload?.model ?? payload?.modelVersion;
   return typeof served === "string" && served.trim() ? served.trim() : requested;
@@ -978,11 +1069,12 @@ function servedModel(payload, requested) {
 export function meteredAiFetch(env, feature, fetcher, { allowance = null, charged = false } = {}) {
   if (fetcher?.[AI_METERED]) return fetcher;
   const owned = Boolean(allowance || charged);
+  /** @param {any} input @param {any} [init] */
   const metered = async (input, init) => {
     const url = requestUrl(input);
-    const provider = url ? AI_PROVIDER_HOSTS[url.hostname] : "";
+    const provider = url ? AI_PROVIDER_HOSTS[/** @type {keyof typeof AI_PROVIDER_HOSTS} */ (url.hostname)] : "";
     if (!provider) return fetcher(input, init);
-    const model = requestModel(url, init);
+    const model = requestModel(/** @type {URL} */ (url), init);
     const bodyText = requestBodyText(init);
     const held = allowance ? Number(maxAiCostUsd(provider, model, bodyText).toFixed(6)) : 0;
     if (allowance && !(await allowance.take(held, provider)))
@@ -994,6 +1086,7 @@ export function meteredAiFetch(env, feature, fetcher, { allowance = null, charge
       if (allowance) allowance.refund(held, provider);
       throw error;
     }
+    /** @param {number} usd */
     const charge = async (usd) => {
       if (!allowance) return;
       allowance.refund(held, provider);
@@ -1038,15 +1131,17 @@ export function meteredAiFetch(env, feature, fetcher, { allowance = null, charge
     ]);
     return response;
   };
-  metered[AI_METERED] = true;
+  /** @type {any} */ (metered)[AI_METERED] = true;
   return metered;
 }
 
+/** @param {Env} env @param {number} [now] @returns {Promise<number>} */
 export async function browserSpentTodayUsd(env, now = Date.now()) {
   if (!env?.WAITLIST_DB) return 0;
   return spentUsd(env, BROWSER_SPEND_OWNER, spendDay(now));
 }
 
+/** @type {Record<string, (detail: any) => { what: string, until: string, setting: string }>} */
 const FREE_CHECK_PAUSES = {
   spend: (detail) => ({
     what: `Browser time reached ${detail.spent} today, the free-check ceiling of ${detail.limit}.`,
@@ -1065,6 +1160,7 @@ const FREE_CHECK_PAUSES = {
   })
 };
 
+/** @param {{ reason: string, day: string } & Record<string, unknown>} input */
 export function buildFreeChecksPausedEmail({ reason, day, ...detail }) {
   const copy = FREE_CHECK_PAUSES[reason](detail);
   const heading = "Free page checks are paused";
@@ -1083,6 +1179,7 @@ export function buildFreeChecksPausedEmail({ reason, day, ...detail }) {
   };
 }
 
+/** @param {Env} env @param {string} reason @param {Record<string, unknown>} [detail] @param {number} [now] */
 export async function alertFreeChecksPausedOnce(env, reason, detail = {}, now = Date.now()) {
   if (!env?.WAITLIST_DB) return;
   const day = spendDay(now);
@@ -1090,16 +1187,19 @@ export async function alertFreeChecksPausedOnce(env, reason, detail = {}, now = 
   await sendOpsAlert(env, buildFreeChecksPausedEmail({ reason, day, ...detail }));
 }
 
+/** @param {Env} env @param {number} seconds @param {number} [now] */
 export async function recordBrowserSeconds(env, seconds, now = Date.now()) {
   if (!env?.WAITLIST_DB || !(seconds > 0)) return;
   await addGlobalSpend(env, BROWSER_SPEND_OWNER, "browser-rendering", browserCostUsd(seconds), now).catch(() => 0);
 }
 
+/** @param {Env} env @param {any} browser @param {() => number} [now] @returns {any} */
 export function timedBrowser(env, browser, now = () => Date.now()) {
   if (!browser || typeof browser.close !== "function") return browser;
   const started = now();
   const close = browser.close.bind(browser);
   let recorded = false;
+  /** @param {...unknown} args */
   browser.close = async (...args) => {
     try {
       return await close(...args);

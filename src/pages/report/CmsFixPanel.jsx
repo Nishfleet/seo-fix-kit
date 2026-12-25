@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { shortDate } from "../../lib/look-date.js";
-import { useFocusResult } from "../../lib/use-focus-result.js";
+import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
@@ -412,9 +412,7 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
 function Application({ reportId, application, onChange, onRerun, focusOnArrival = false }) {
   const [error, setError] = useState("");
   const headline = useRef(/** @type {HTMLParagraphElement | null} */ (null));
-  useEffect(() => {
-    if (focusOnArrival) headline.current?.focus();
-  }, [focusOnArrival]);
+  useFocusRequest(focusOnArrival, () => headline.current?.focus());
   const rerunStatus = application.rerun?.status || "";
   const rerunFailed =
     Boolean(application.rerun) &&
@@ -532,9 +530,7 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
  *   has drawn so focus lands on it with the whole panel already in place */
 function ReturnNote({ notice }) {
   const line = useRef(/** @type {HTMLParagraphElement | null} */ (null));
-  useEffect(() => {
-    focusInPlace(line.current, { block: "start" });
-  }, []);
+  useFocusRequest(notice, () => focusInPlace(line.current, { block: "start" }));
   return (
     <p className={`cms-note ${notice.tone === "error" ? "cms-error" : ""}`} ref={line} role="status" tabIndex={-1}>
       {notice.text}
@@ -553,9 +549,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const [backToPreview, setBackToPreview] = useState(0);
   const previewButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const previewStart = useFocusResult(preview, previewButton);
-  useEffect(() => {
-    if (backToPreview) previewButton.current?.focus();
-  }, [backToPreview]);
+  useFocusRequest(backToPreview, () => previewButton.current?.focus());
   useSuspenseQuery({
     queryKey: ["report", reportId, "cms-panel-parts"],
     queryFn: () => loadPanelParts(queryClient, reportId),

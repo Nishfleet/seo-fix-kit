@@ -7,6 +7,7 @@ const RECOMMEND =
 const NEGATIVE =
   /\b(avoid|not recommend|don't recommend|downside|drawbacks?|lacks?|worse|complaints?|overpriced|outdated|poor|limited|issues)\b/i;
 
+/** @param {string} text @param {number} at @returns {string} */
 function sentenceAround(text, at) {
   const before = text.slice(0, at);
   const start = Math.max(before.lastIndexOf("\n"), before.search(/[.!?]\s[^.!?]*$/) + 1, 0);
@@ -15,11 +16,13 @@ function sentenceAround(text, at) {
   return text.slice(start, endMatch === -1 ? text.length : at + endMatch + 1);
 }
 
+/** @param {string} text @param {number} at @returns {boolean} */
 function listItem(text, at) {
   const lineStart = text.lastIndexOf("\n", at - 1) + 1;
   return /^\s*([-*•]|\d+[.)]|#{1,4})\s/.test(text.slice(lineStart, at + 1));
 }
 
+/** @param {unknown} text @param {number} at @param {number} [position] @returns {number} */
 export function recommendationStrength(text, at, position) {
   if (!(at >= 0)) return 0;
   const body = String(text || "");
@@ -36,15 +39,20 @@ export function recommendationStrength(text, at, position) {
   return 1;
 }
 
+/** @param {number} part @param {number} whole @returns {number} */
 const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
+/** @param {any[]} [answered]
+ * @param {{ brand?: { name?: string } | null, competitors?: Array<{ name: string }> }} [site]
+ */
 export function recommendationSummary(answered = [], site = {}) {
   const entities = [
-    { name: site.brand?.name || "", isBrand: true, pick: (sample) => Number(sample.strength) || 0 },
+    { name: site.brand?.name || "", isBrand: true, pick: (/** @type {any} */ sample) => Number(sample.strength) || 0 },
     ...(site.competitors || []).map((entity) => ({
       name: entity.name,
       isBrand: false,
-      pick: (sample) => Number((sample.competitors || []).find((row) => row.name === entity.name)?.strength) || 0
+      pick: (/** @type {any} */ sample) =>
+        Number((sample.competitors || []).find((/** @type {any} */ row) => row.name === entity.name)?.strength) || 0
     }))
   ];
   const scored = answered.filter((sample) => sample.strength !== undefined && sample.strength !== null);

@@ -44,7 +44,7 @@ export function classifyCancelComment(text) {
     .replace(/[\u2018\u2019]/g, "'");
   if (!clean.trim()) return UNCLASSIFIED;
   const scores = Object.entries(KEYWORDS)
-    .map(([category, pattern]) => [category, [...clean.matchAll(pattern)].length])
+    .map(([category, pattern]) => /** @type {[string, number]} */ ([category, [...clean.matchAll(pattern)].length]))
     .filter(([, hits]) => hits > 0)
     .sort((a, b) => Number(b[1]) - Number(a[1]));
   if (!scores.length || (scores[1] && scores[1][1] === scores[0][1])) return UNCLASSIFIED;
@@ -64,11 +64,14 @@ export function cancelCategory(reason, comment = "") {
  */
 export function cancelCategoryBreakdown(rows = []) {
   const keys = [...CANCEL_CATEGORIES, UNCLASSIFIED];
-  const groups = new Map(keys.map((key) => [key, { cancels: 0, saved: 0, reasons: new Map() }]));
+  /** @typedef {{ cancels: number, saved: number, reasons: Map<string, number> }} CategoryGroup */
+  const groups = new Map(
+    keys.map((key) => [key, /** @type {CategoryGroup} */ ({ cancels: 0, saved: 0, reasons: new Map() })])
+  );
   for (const row of rows) {
     const stored = String(row.category || "");
     const key = keys.includes(stored) ? stored : cancelCategory(row.reason, row.comment);
-    const group = groups.get(key) || groups.get(UNCLASSIFIED);
+    const group = /** @type {CategoryGroup} */ (groups.get(key) || groups.get(UNCLASSIFIED));
     if (row.outcome === "saved") {
       group.saved += 1;
       continue;
@@ -81,7 +84,7 @@ export function cancelCategoryBreakdown(rows = []) {
   return {
     total,
     categories: keys.map((key) => {
-      const group = groups.get(key);
+      const group = /** @type {CategoryGroup} */ (groups.get(key));
       const asked = group.cancels + group.saved;
       return {
         key,

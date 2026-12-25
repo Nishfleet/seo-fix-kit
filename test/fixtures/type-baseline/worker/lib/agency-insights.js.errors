@@ -1,3 +1,4 @@
+TS2339: Property 'day' does not exist on type 'PeerGroup'.
 TS2339: Property 'findings' does not exist on type '{}'.
 TS2339: Property 'findings' does not exist on type '{}'.
 TS2339: Property 'score' does not exist on type '{}'.

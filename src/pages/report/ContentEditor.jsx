@@ -5,6 +5,7 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatCount, formatDay } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefPlan, LiveScore } from "./BriefScore.jsx";
@@ -256,6 +257,7 @@ function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke,
 }
 
 export default function ContentEditor({ reportId, serpAvailable }) {
+  const checks = useFieldErrors();
   const base = `/api/reports/${encodeURIComponent(reportId)}/content-briefs`;
   const [setup, setSetup] = useState({ keyword: "", competitorUrls: "", country: "" });
   const [brief, setBrief] = useState(null);
@@ -486,16 +488,18 @@ export default function ContentEditor({ reportId, serpAvailable }) {
         onStatus={onStatus}
         openId={brief?.id || openPlanned}
       />
-      <form className="content-score-form" onSubmit={start}>
+      <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(start)(event)}>
         <label>
           Search term
           <input
+            {...checks.fieldProps("content-brief-term", "Search term")}
             maxLength={120}
             onChange={(event) => setSetup({ ...setup, keyword: event.target.value })}
             required
             value={setup.keyword}
           />
         </label>
+        {checks.errorFor("content-brief-term")}
         <label>
           Country
           <select onChange={(event) => setSetup({ ...setup, country: event.target.value })} value={setup.country}>
@@ -508,15 +512,19 @@ export default function ContentEditor({ reportId, serpAvailable }) {
           </select>
         </label>
         {!serpAvailable && (
-          <label>
-            Competing pages, one per line
-            <textarea
-              onChange={(event) => setSetup({ ...setup, competitorUrls: event.target.value })}
-              required
-              rows={3}
-              value={setup.competitorUrls}
-            />
-          </label>
+          <>
+            <label>
+              Competing pages, one per line
+              <textarea
+                {...checks.fieldProps("content-brief-pages", "Competing pages")}
+                onChange={(event) => setSetup({ ...setup, competitorUrls: event.target.value })}
+                required
+                rows={3}
+                value={setup.competitorUrls}
+              />
+            </label>
+            {checks.errorFor("content-brief-pages")}
+          </>
         )}
         <button className="app-button-secondary" disabled={state.status === "loading"} type="submit">
           {state.status === "loading" ? "Reading the top pages…" : brief ? "Switch search term" : "Start writing"}

@@ -18,21 +18,24 @@ const PLATFORM_LABELS = {
   prestashop: "PrestaShop stores"
 };
 
+/** @param {unknown} value @param {number} max @returns {number} */
 const clampInt = (value, max) => Math.max(0, Math.min(max, Math.round(Number(value) || 0)));
 
+/** @param {any} [report] @returns {{ template: string, platform: string }} */
 export function peerFields(report = {}) {
   const template = String(report.auditTemplate?.key || "").toLowerCase();
   const platforms = Array.isArray(report.platformSeoAudit?.detectedPlatforms)
     ? report.platformSeoAudit.detectedPlatforms
     : [];
-  const known = platforms.filter((platform) => Object.hasOwn(PLATFORM_LABELS, platform?.id));
-  const platform = (known.find((item) => item.category === "ecommerce") || known[0])?.id || "";
+  const known = platforms.filter((/** @type {any} */ platform) => Object.hasOwn(PLATFORM_LABELS, platform?.id));
+  const platform = (known.find((/** @type {any} */ item) => item.category === "ecommerce") || known[0])?.id || "";
   return {
     template: Object.hasOwn(TEMPLATE_LABELS, template) ? template : "",
     platform
   };
 }
 
+/** @param {{ template?: string, platform?: string }} [fields] @returns {string[]} */
 export function peerGroupKeys({ template = "", platform = "" } = {}) {
   return [
     Object.hasOwn(TEMPLATE_LABELS, template) ? `template:${template}` : "",
@@ -41,22 +44,29 @@ export function peerGroupKeys({ template = "", platform = "" } = {}) {
   ].filter(Boolean);
 }
 
+/** @param {unknown} [key] @returns {string} */
 export function peerGroupLabel(key = "") {
   const [kind, value] = String(key).split(":");
-  if (kind === "template") return TEMPLATE_LABELS[value] || "sites";
-  if (kind === "platform") return PLATFORM_LABELS[value] || "sites";
+  if (kind === "template") return TEMPLATE_LABELS[/** @type {keyof typeof TEMPLATE_LABELS} */ (value)] || "sites";
+  if (kind === "platform") return PLATFORM_LABELS[/** @type {keyof typeof PLATFORM_LABELS} */ (value)] || "sites";
   return "sites";
 }
 
+/** @param {Record<string, number>} target @param {number} bucket @param {number} count */
 function addCount(target, bucket, count) {
   target[bucket] = (target[bucket] || 0) + count;
 }
 
+/** @typedef {{ sites: number, scores: Record<string, number>, issues: Record<string, number> }} PeerGroup */
+
+/** @param {any[]} [scoreRows] @param {any[]} [issueRows] @returns {Map<string, PeerGroup>} */
 export function buildPeerAggregates(scoreRows = [], issueRows = []) {
+  /** @type {Map<string, PeerGroup>} */
   const groups = new Map();
+  /** @param {string} key @returns {PeerGroup} */
   const group = (key) => {
     if (!groups.has(key)) groups.set(key, { sites: 0, scores: {}, issues: {} });
-    return groups.get(key);
+    return /** @type {PeerGroup} */ (groups.get(key));
   };
   for (const row of scoreRows) {
     const count = clampInt(row.n, Number.MAX_SAFE_INTEGER);
@@ -75,6 +85,7 @@ export function buildPeerAggregates(scoreRows = [], issueRows = []) {
   return groups;
 }
 
+/** @param {Record<string, unknown> | null | undefined} histogram @param {unknown} value @param {{ lowerIsBetter?: boolean }} [options] @returns {number | null} */
 export function histogramPercentile(histogram = {}, value, { lowerIsBetter = false } = {}) {
   let total = 0;
   let worse = 0;
@@ -91,6 +102,7 @@ export function histogramPercentile(histogram = {}, value, { lowerIsBetter = fal
   return Math.max(0, Math.min(100, Math.round(((worse + ties / 2) / total) * 100)));
 }
 
+/** @param {Record<string, unknown> | null | undefined} [histogram] @returns {number | null} */
 export function histogramMedian(histogram = {}) {
   const entries = Object.entries(histogram || {})
     .map(([bucket, count]) => [Number(bucket), Math.max(0, Number(count) || 0)])
@@ -102,9 +114,13 @@ export function histogramMedian(histogram = {}) {
     seen += count;
     if (seen >= total / 2) return bucket;
   }
-  return entries.at(-1)[0];
+  return /** @type {number[]} */ (entries.at(-1))[0];
 }
 
+/** @param {{ template?: string, platform?: string, score?: unknown, issues?: unknown }} [site]
+ * @param {Map<string, any> | Record<string, any>} [groups]
+ * @param {{ minSites?: number }} [options]
+ */
 export function peerBenchmark(site = {}, groups = new Map(), { minSites = PEER_MIN_SITES } = {}) {
   const lookup = groups instanceof Map ? groups : new Map(Object.entries(groups || {}));
   for (const key of peerGroupKeys(site)) {

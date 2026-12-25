@@ -1,10 +1,5 @@
+TS2322: Type 'number | null' is not assignable to type 'null | undefined'.
 TS2339: Property 'created_at' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { label: string; access?: "read_only" | "read_write" | null | undefined; cms_write?: boolean | null | un
-TS2339: Property 'data' does not exist on type '{ data: { monthly_limit: number | null; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { label: string; access?: "read_only" | "read_write" | null | undefined; cms_write?: boolean | null | u
-TS2339: Property 'error' does not exist on type '{ data: { label: string; access?: "read_only" | "read_write" | null | undefined; cms_write?: boolean | null | u
-TS2339: Property 'error' does not exist on type '{ data: { monthly_limit: number | null; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { monthly_limit: number | null; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'expires_at' does not exist on type '{}'.
 TS2339: Property 'id' does not exist on type '{}'.
 TS2339: Property 'label' does not exist on type '{}'.

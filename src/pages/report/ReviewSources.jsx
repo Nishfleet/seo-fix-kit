@@ -1,5 +1,6 @@
 import { HelpLink } from "../../components/HelpLink.jsx";
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { formatCount } from "../../lib/format.js";
 import {
   connectFacebookReviews,
@@ -13,6 +14,7 @@ import {
 } from "../../lib/requests.js";
 import { REVIEW_SOURCES } from "../../../shared/review-sources.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { reviewSourcesQuery } from "./report-view-queries.js";
 
 const PROMPTS = {
   tripadvisor: { placeholder: "https://www.tripadvisor.com/Restaurant_Review-g…-d12345-…", button: "Add Tripadvisor" },
@@ -107,25 +109,16 @@ function SourceRow({ row, onRemove, busy }) {
 }
 
 export default function ReviewSources({ reportId, standalone = false }) {
-  const [state, setState] = useState({ status: "loading", data: null });
+  const queryClient = useQueryClient();
+  const sources = useQuery(reviewSourcesQuery(reportId));
+  const setData = (/** @type {any} */ payload) =>
+    queryClient.setQueryData(reviewSourcesQuery(reportId).queryKey, payload);
   const [inputs, setInputs] = useState({ tripadvisor: "", trustpilot: "", facebook: "" });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let live = true;
-    fetchReviewSources(reportId).then(
-      (payload) =>
-        live && setState(payload.locked ? { status: "hidden", data: null } : { status: "ready", data: payload }),
-      () => live && setState({ status: "hidden", data: null })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
-
-  if (state.status !== "ready") return null;
-  const { data } = state;
+  const data = /** @type {any} */ (sources.data);
+  if (!data || data.locked) return null;
   const linked = new Set(data.sources.map((row) => row.source));
   const open = Object.keys(REVIEW_SOURCES).filter((source) => data.available[source] && !linked.has(source));
   if (!data.sources.length && !open.length) return null;
@@ -135,7 +128,7 @@ export default function ReviewSources({ reportId, standalone = false }) {
     setError("");
     try {
       const payload = await work();
-      if (payload?.sources) setState({ status: "ready", data: payload });
+      if (payload?.sources) setData(payload);
     } catch (failure) {
       setError(failure.message);
     }
@@ -177,7 +170,7 @@ export default function ReviewSources({ reportId, standalone = false }) {
               {row.reviews.map((review) => (
                 <SourceReview
                   key={review.id}
-                  onPosted={(payload) => payload?.sources && setState({ status: "ready", data: payload })}
+                  onPosted={(payload) => payload?.sources && setData(payload)}
                   reportId={reportId}
                   review={review}
                   source={row.source}

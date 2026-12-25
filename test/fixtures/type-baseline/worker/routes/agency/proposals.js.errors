@@ -1,14 +1,11 @@
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
 TS2322: Type '{ language: any; }' is not assignable to type 'null | undefined'.
-TS2322: Type '{ language: string; locale: any; timeZone: any; dir: string; }' is not assignable to type 'null | undefined'.
+TS2322: Type '{ language: string; locale: any; timeZone: any; dir: "ltr" | "rtl"; }' is not assignable to type 'null | undefined'.
 TS2322: Type '{ title: any; description: any; }' is not assignable to type 'null | undefined'.
-TS2339: Property 'data' does not exist on type '{ data: { answer: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { title: string; clientName: string; items?: string[] | null | undefined; price?: number | undefined; cu
-TS2339: Property 'error' does not exist on type '{ data: { answer: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { answer: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { title: string; clientName: string; items?: string[] | null | undefined; price?: number | undefined; c
-TS2339: Property 'error' does not exist on type '{ data: { title: string; clientName: string; items?: string[] | null | undefined; price?: number | undefined; c
 TS2339: Property 'language' does not exist on type 'never'.
-TS2345: Argument of type '{ language: string; locale: any; timeZone: any; dir: string; } | null' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type '{ language: string; locale: any; timeZone: any; dir: "ltr" | "rtl"; } | null' is not assignable to parameter of type 'null | undefined
 TS7006: Parameter 'ctx' implicitly has an 'any' type.
 TS7006: Parameter 'ctx' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
