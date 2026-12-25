@@ -178,35 +178,49 @@
   }
 }
 
-/* Text buttons and sort headers draw as plain text but keep a 24 px target (WCAG 2.5.8): 4 px of padding above and
-   below, taken back by the same negative margin so the text and everything around it stay where they were. Touch
-   screens grow the target to 26 px with the rule below. */
-:root[data-look="new"] .app-shell :where(.text-button, .rl-sort, .agency-nl-sort) {
-  margin-block: -4px;
-  padding-block: 4px;
+/* Small text and icon controls draw at their own size but keep a 24 px target (WCAG 2.5.8): padding around them,
+   taken back by the same negative margin so they and everything around them stay where they were. Touch screens
+   grow the target to 26 px. Text controls reach up and down, by at least 4 px (5 px on touch) and by more when their
+   line is short (a 15 px sort header); icon-only controls (18 px) reach on every side. A text button that is a row of a navigation list or menu (the phone More sheet) is already a tall row, so it
+   is left out: the negative margin would pull the next row up over it. */
+:root[data-look="new"] .app-shell {
+  --target-reach: max(4px, (24px - 1lh) / 2);
+  --icon-target-reach: 3px;
 }
 
 @media (pointer: coarse) {
-  :root[data-look="new"]
-    .app-shell
-    :is(
-      .text-button,
-      .inline-link,
-      .app-breadcrumb a,
-      .site-crumbs a,
-      .nl-card-action a,
-      .rl-sort,
-      .rl-link,
-      .agency-nl-sort,
-      .agency-nl-open,
-      .nl-home-site,
-      .payment-receipt,
-      .passkey-line-dismiss
-    ) {
-    margin-block: -5px !important;
-    padding-block: 5px !important;
+  :root[data-look="new"] .app-shell {
+    --target-reach: max(5px, (26px - 1lh) / 2);
+    --icon-target-reach: 4px;
   }
+}
 
+:root[data-look="new"]
+  .app-shell
+  :is(
+    .text-button:not(:is(nav, [role="menu"]) > *),
+    .inline-link,
+    .app-breadcrumb a,
+    .site-crumbs a,
+    .nl-card-action a,
+    .rl-sort,
+    .rl-link,
+    .agency-nl-sort,
+    .agency-nl-open,
+    .nl-home-site,
+    .payment-receipt,
+    .passkey-line-dismiss
+  ) {
+  margin-block: calc(-1 * var(--target-reach)) !important;
+  padding-block: var(--target-reach) !important;
+}
+
+:root[data-look="new"] .app-shell :is(.settings-hint > summary) {
+  margin: calc(-1 * var(--icon-target-reach)) !important;
+  padding: var(--icon-target-reach) !important;
+}
+
+@media (pointer: coarse) {
   :root[data-look="new"] .app-shell :is(.rnl-band-row) {
     margin-block: -4px !important;
     padding-block: 4px !important;

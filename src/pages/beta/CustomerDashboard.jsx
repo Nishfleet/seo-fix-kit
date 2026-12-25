@@ -23,6 +23,7 @@ import { sentenceCase } from "../../lib/sentence-case.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
 import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
 
@@ -660,6 +661,10 @@ export function DeveloperApiPanel({
   } = useInPlaceForm(creating, setCreating);
   const webhookChecks = useFieldErrors();
   const tokens = developerData?.tokens || [];
+  const keyRemoval = useRemovalFocus(
+    tokens.map((token) => token.id),
+    createButton
+  );
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
   const [keyCmsWrite, setKeyCmsWrite] = useState(false);
@@ -887,7 +892,11 @@ export function DeveloperApiPanel({
                         confirmLabel="Revoke key"
                         disabled={busy}
                         label="Revoke"
-                        onConfirm={() => onApiTokenRevoke(token.id)}
+                        onConfirm={() => {
+                          keyRemoval.removing(token.id);
+                          onApiTokenRevoke(token.id);
+                        }}
+                        ref={keyRemoval.actionRef(token.id)}
                       />
                     </span>
                   </div>

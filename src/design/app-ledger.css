@@ -164,6 +164,12 @@
 }
 
 @media (max-width: 860px) {
+  /* The tab bar's full height: its 1px top line, 4px padding, the 52px tabs and the home-indicator inset. Anything
+     fixed to the bottom of the screen clears it with this. */
+  :root {
+    --app-tabbar-h: calc(57px + env(safe-area-inset-bottom));
+  }
+
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
   }

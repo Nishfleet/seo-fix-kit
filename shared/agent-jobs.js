@@ -1,4 +1,14 @@
 import { sellsGoods } from "./agent-readiness.js";
+
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AgentForm} AgentForm */
+/** @typedef {import("./audit/types").AgentFormFacts} AgentFormFacts */
+/** @typedef {{ url: string, unnamed: string[], submitNamed: boolean }} UnnamedForm */
+/** @typedef {{ key: string, label: string, passed: boolean, detail?: string[] | UnnamedForm[] }} JobStep */
+/** @typedef {ReturnType<typeof agentJobsCheck>["jobs"][number]} JobRow */
+/** @typedef {{ status?: string, jobs?: JobRow[] }} AgentJobs */
+
+/** @param {string} tag @param {string} name */
 const attr = (tag, name) =>
   tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "i"))?.[1] ??
   tag.match(new RegExp(`\\s${name}\\s*=\\s*'([^']*)'`, "i"))?.[1] ??
@@ -13,6 +23,7 @@ const text = (markup = "") =>
 
 const CAPTCHA =
   /\bg-recaptcha\b|recaptcha\/(?:api|enterprise)\.js|\bh-captcha\b|hcaptcha\.com\/1\/api\.js|\bcf-turnstile\b|challenges\.cloudflare\.com\/turnstile|\bfriendly-?captcha\b|arkoselabs\.com/i;
+/** @type {[string, RegExp, string][]} */
 const WIDGET_HOSTS = [
   ["Calendly", /calendly\.com/i, "book"],
   ["Acuity", /acuityscheduling\.com|as\.me\//i, "book"],
@@ -75,52 +86,54 @@ export function formKind(raw = "") {
   return "";
 }
 
+/** @returns {AgentFormFacts} */
 export function agentFormFacts(html = "") {
   const source = String(html);
   const labelled = new Set(
     [...source.matchAll(/<label\b[^>]*\sfor\s*=\s*["']?([^"'\s>]+)/gi)].map((match) => match[1])
   );
-  const forms = [...source.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)]
-    .map((match) => match[0])
-    .map((form) => {
-      const kind = formKind(form);
-      if (!kind || kind === "search" || kind === "login" || kind === "newsletter") return null;
-      const wrapped = [...form.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/gi)].map((match) => match[1]).join(" ");
-      const fields = [...form.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)]
-        .map((match) => match[0])
-        .filter((tag) => !/type\s*=\s*["']?(?:hidden|submit|button|image|reset)\b/i.test(tag));
-      const unnamed = fields
-        .filter((tag) => {
-          const id = attr(tag, "id");
-          return !(
-            (id && labelled.has(id)) ||
-            attr(tag, "aria-label") ||
-            attr(tag, "aria-labelledby") ||
-            attr(tag, "title") ||
-            attr(tag, "placeholder") ||
-            wrapped.includes(tag)
-          );
-        })
-        .map((tag) => attr(tag, "name") || attr(tag, "id") || attr(tag, "type") || "field");
-      const buttons = [
-        ...[...form.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)].map(
-          (match) => text(match[1]) || attr(match[0], "aria-label") || ""
-        ),
-        ...[...form.matchAll(/<input\b[^>]*type\s*=\s*["']?(?:submit|image)\b[^>]*>/gi)].map(
-          (match) => attr(match[0], "value") || attr(match[0], "alt") || attr(match[0], "aria-label") || ""
-        )
-      ];
-      return {
-        kind,
-        fields: fields.length,
-        unnamed: unnamed.slice(0, 6),
-        submitNamed: buttons.some((label) => label.trim().length > 0),
-        captcha: CAPTCHA.test(form),
-        tool: /\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0])
-      };
-    })
-    .filter(Boolean)
-    .slice(0, 6);
+  const forms = /** @type {AgentForm[]} */ (
+    [...source.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)]
+      .map((match) => match[0])
+      .map((form) => {
+        const kind = formKind(form);
+        if (!kind || kind === "search" || kind === "login" || kind === "newsletter") return null;
+        const wrapped = [...form.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/gi)].map((match) => match[1]).join(" ");
+        const fields = [...form.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)]
+          .map((match) => match[0])
+          .filter((tag) => !/type\s*=\s*["']?(?:hidden|submit|button|image|reset)\b/i.test(tag));
+        const unnamed = fields
+          .filter((tag) => {
+            const id = attr(tag, "id");
+            return !(
+              (id && labelled.has(id)) ||
+              attr(tag, "aria-label") ||
+              attr(tag, "aria-labelledby") ||
+              attr(tag, "title") ||
+              attr(tag, "placeholder") ||
+              wrapped.includes(tag)
+            );
+          })
+          .map((tag) => attr(tag, "name") || attr(tag, "id") || attr(tag, "type") || "field");
+        const buttons = [
+          ...[...form.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)].map(
+            (match) => text(match[1]) || attr(match[0], "aria-label") || ""
+          ),
+          ...[...form.matchAll(/<input\b[^>]*type\s*=\s*["']?(?:submit|image)\b[^>]*>/gi)].map(
+            (match) => attr(match[0], "value") || attr(match[0], "alt") || attr(match[0], "aria-label") || ""
+          )
+        ];
+        return {
+          kind,
+          fields: fields.length,
+          unnamed: unnamed.slice(0, 6),
+          submitNamed: buttons.some((label) => label.trim().length > 0),
+          captcha: CAPTCHA.test(form),
+          tool: /\stoolname\s*=/i.test(/** @type {RegExpMatchArray} */ (form.match(/<form\b[^>]*>/i))[0])
+        };
+      })
+      .filter(Boolean)
+  ).slice(0, 6);
   const widgets = [...source.matchAll(/<iframe\b[^>]*>/gi)]
     .map((match) => attr(match[0], "src") || attr(match[0], "data-src") || "")
     .flatMap((src) => WIDGET_HOSTS.filter(([, pattern]) => pattern.test(src)).map(([name, , job]) => ({ name, job })))
@@ -136,6 +149,7 @@ export function agentFormFacts(html = "") {
   };
 }
 
+/** @type {Record<string, RegExp>} */
 const JOB_LINK = {
   buy: /\b(?:shop|store|buy|products?|collections?|add to (?:cart|bag|basket)|order now)\b|\/(?:shop|store|products?|collections?)(?:\/|$)/i,
   book: /\b(?:book|reserve|reservation|appointment|schedule a|schedule your|request a (?:visit|demo|call)|book a (?:demo|call))\b|\/(?:book|booking|reserve|reservations?|appointments?|schedule)(?:\/|$)/i,
@@ -145,6 +159,7 @@ const JOB_LINK = {
     /\b(?:sign ?up|register|start (?:your )?(?:free )?trial|get started|create (?:an? |your )?(?:free )?account|try (?:it )?free)\b|\/(?:signup|sign-up|register|join|start|trial)(?:\/|$)/i
 };
 
+/** @type {Record<string, { label: string, task: string }>} */
 export const JOBS = {
   buy: { label: "Buy a product", task: "buy things" },
   book: { label: "Book a time", task: "book appointments" },
@@ -152,6 +167,7 @@ export const JOBS = {
   signup: { label: "Sign up", task: "sign up for services" }
 };
 
+/** @param {AuditPage} page */
 const pageUrl = (page) => page.finalUrl || page.url || "";
 const pathLabel = (url = "") => {
   try {
@@ -160,6 +176,7 @@ const pathLabel = (url = "") => {
     return url;
   }
 };
+/** @type {Record<string, [RegExp, string]>} */
 const SCHEMA_SIGNALS = {
   price: [/"price"\s*:/, '"price":'],
   availability: [/availability/i, "availability"],
@@ -175,6 +192,7 @@ const SCHEMA_SIGNALS = {
   ]
 };
 
+/** @param {unknown} [schemaJson] */
 export function agentSchemaSignals(schemaJson = []) {
   const joined = (Array.isArray(schemaJson) ? schemaJson : []).join(" ");
   return Object.entries(SCHEMA_SIGNALS)
@@ -182,14 +200,18 @@ export function agentSchemaSignals(schemaJson = []) {
     .map(([key]) => key);
 }
 
+/** @param {AuditPage} page */
 const schemaText = (page) => {
   const raw = page.rendered?.schemaJson || page.static?.schemaJson;
   if (raw?.length) return raw.join(" ");
   return (page.agentSchema?.signals || []).map((key) => SCHEMA_SIGNALS[key]?.[1] || "").join(" ");
 };
+/** @param {AuditPage} page */
 const links = (page) => [...(page.rendered?.links || []), ...(page.static?.links || [])];
+/** @param {AuditPage} page */
 const bodyText = (page) => String(page.static?.bodyText || page.rendered?.bodyText || "");
 
+/** @param {AuditPage[]} pages @param {string} job */
 function jobPages(pages, job) {
   return pages.filter((page) => {
     const facts = page.static?.agent?.jobs;
@@ -202,13 +224,16 @@ function jobPages(pages, job) {
   });
 }
 
+/** @param {AuditPage[]} pages @param {string} kind */
 function detectJobs(pages, kind) {
   const home = pages[0];
   const homeLinks = home ? links(home) : [];
+  /** @param {string} job */
   const linked = (job) =>
     homeLinks.some(
       (link) => JOB_LINK[job].test(link.text || "") || JOB_LINK[job].test(link.rawHref || link.href || "")
     );
+  /** @type {Record<string, { pages: AuditPage[], linkedFromHome: boolean }>} */
   const found = {};
   for (const job of Object.keys(JOBS)) {
     const where = jobPages(pages, job);
@@ -223,6 +248,7 @@ function detectJobs(pages, kind) {
   return found;
 }
 
+/** @type {Record<string, { schema?: RegExp, link?: RegExp, text?: RegExp }>} */
 const POLICY = {
   buy: {
     schema: /MerchantReturnPolicy|hasMerchantReturnPolicy|shippingDetails|OfferShippingDetails/i,
@@ -234,6 +260,7 @@ const POLICY = {
     link: /\/(?:terms|tos|legal|refund)/i
   }
 };
+/** @type {Record<string, (page: AuditPage) => boolean>} */
 const FACTS = {
   buy: (page) => /"price"\s*:/.test(schemaText(page)) && /availability/i.test(schemaText(page)),
   book: (page) =>
@@ -249,6 +276,7 @@ const FACTS = {
 const CALL_BOOKING = /\b(?:call|demo|consult(?:ation)?|discovery|strategy (?:call|session)|meeting|chat|audit)\b/i;
 
 /** @description True when every booking link on the homepage (or, with none, every booking page) offers a sales call, demo or consultation, not a paid appointment. Such a booking has no cancellation terms or bookable-service markup to check. */
+/** @param {AuditPage | undefined} home @param {AuditPage[]} where */
 function bookingIsACall(home, where) {
   const bookingLinks = (home ? links(home) : []).filter(
     (link) => JOB_LINK.book.test(link.text || "") || JOB_LINK.book.test(link.rawHref || link.href || "")
@@ -259,11 +287,14 @@ function bookingIsACall(home, where) {
   return labels.length > 0 && labels.every((label) => CALL_BOOKING.test(label));
 }
 
+/** @param {{ pages?: AuditPage[] }} [report] @param {{ kind?: string, firewall?: { agent?: string }[] }} [options] */
 export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } = {}) {
-  const pages = (report.pages || []).filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300);
+  const pages = (report.pages || []).filter(
+    (page) => page.isHtml !== false && (page.status ?? 0) >= 200 && (page.status ?? 0) < 300
+  );
   if (!pages.length) return { status: "unknown", jobs: [] };
   const found = detectJobs(pages, kind);
-  const blockedAgents = firewall.map((row) => row.agent).filter(Boolean);
+  const blockedAgents = /** @type {string[]} */ (firewall.map((row) => row.agent).filter(Boolean));
   const jobs = Object.entries(found).map(([job, { pages: where, linkedFromHome }]) => {
     const forms = where.flatMap((page) =>
       (page.static?.agent?.jobs?.forms || [])
@@ -278,6 +309,7 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
     const factPages = job === "contact" || job === "signup" ? pages : where;
     const callOnly = job === "book" && bookingIsACall(pages[0], where);
     const policy = job === "buy" && kind === "saas" ? POLICY.signup : POLICY[job];
+    /** @type {JobStep[]} */
     const steps = [
       {
         key: "linked",
@@ -323,8 +355,8 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
               passed: pages.some(
                 (page) =>
                   (policy.schema && policy.schema.test(schemaText(page))) ||
-                  (policy.text && where.concat(pages[0]).some((row) => row && policy.text.test(bodyText(row)))) ||
-                  (policy.link && links(page).some((link) => policy.link.test(link.rawHref || link.href || "")))
+                  (policy.text && where.concat(pages[0]).some((row) => row && policy.text?.test(bodyText(row)))) ||
+                  (policy.link && links(page).some((link) => policy.link?.test(link.rawHref || link.href || "")))
               )
             }
           ]
@@ -350,6 +382,7 @@ export function agentJobsCheck(report = {}, { kind = "content", firewall = [] } 
   };
 }
 
+/** @type {Record<string, string>} */
 const FIX = {
   linked: "Link the page from the homepage with plain words agents look for, like Book, Contact, Sign up or Shop.",
   open: "Let verified AI agents through your firewall or bot rules (allow signed agents with Web Bot Auth), or they never reach the page.",
@@ -365,7 +398,9 @@ const FIX = {
     "State the terms in text and markup: MerchantReturnPolicy and shippingDetails for stores, cancellation terms on the booking page, refund and cancellation on the pricing page."
 };
 
+/** @param {number} count @param {string} one */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** @type {Record<string, { severity: string, title: string, issueId: string }>} */
 const ISSUE_TEXT = {
   buy: { severity: "warning", title: "AI agents can't finish a purchase on your site", issueId: "agent-job-buy" },
   book: { severity: "warning", title: "AI agents can't finish a booking on your site", issueId: "agent-job-book" },
@@ -373,6 +408,8 @@ const ISSUE_TEXT = {
   signup: { severity: "notice", title: "AI agents can't sign a user up", issueId: "agent-job-signup" }
 };
 
+/** @param {AgentJobs | null | undefined} check
+ * @param {(repair: Record<string, unknown>) => void} add */
 export function addAgentJobRepairs(check = {}, add) {
   if (check?.status !== "needs_review") return;
   for (const row of check.jobs || []) {
@@ -387,13 +424,15 @@ export function addAgentJobRepairs(check = {}, add) {
       proof: `${row.label}: ${row.passed} of ${row.total} steps pass. Failing: ${failed
         .map((step) => {
           if (step.key === "named" && step.detail?.length)
-            return `${step.label} (${step.detail
-              .slice(0, 2)
-              .map(
-                (form) =>
-                  `${pathLabel(form.url)}: ${form.unnamed.length ? `unnamed ${form.unnamed.join(", ")}` : ""}${!form.submitNamed ? `${form.unnamed.length ? "; " : ""}submit button has no text` : ""}`
-              )
-              .join("; ")})`;
+            return `${step.label} (${
+              /** @type {UnnamedForm[]} */ (step.detail)
+                .slice(0, 2)
+                .map(
+                  (form) =>
+                    `${pathLabel(form.url)}: ${form.unnamed.length ? `unnamed ${form.unnamed.join(", ")}` : ""}${!form.submitNamed ? `${form.unnamed.length ? "; " : ""}submit button has no text` : ""}`
+                )
+                .join("; ")
+            })`;
           if (step.key === "frame" && step.detail?.length) return `${step.label} (${step.detail.join(", ")})`;
           if (step.key === "open" && step.detail?.length) return `${step.label} (blocked: ${step.detail.join(", ")})`;
           return step.label;
@@ -411,6 +450,7 @@ export function addAgentJobRepairs(check = {}, add) {
   }
 }
 
+/** @param {AgentJobs | null | undefined} check */
 export function agentJobsPenalty(check = {}) {
   if (check?.status !== "needs_review") return 0;
   return Math.min(

@@ -3,9 +3,12 @@ import { logServerError } from "../../lib/server-errors.js";
 
 const AUDIT_QUEUE_SEND_RETRY_MS = [200, 800];
 
+/** @param {number} ms @returns {Promise<void>} */
 const queueSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** @param {() => unknown} send @param {{ delays?: number[], sleep?: (ms: number) => Promise<unknown> }} [options] */
 export async function sendWithBackoff(send, { delays = AUDIT_QUEUE_SEND_RETRY_MS, sleep = queueSleep } = {}) {
+  /** @type {unknown} */
   let lastError = null;
   for (let attempt = 0; attempt <= delays.length; attempt += 1) {
     if (attempt) await sleep(delays[attempt - 1]);
@@ -19,6 +22,8 @@ export async function sendWithBackoff(send, { delays = AUDIT_QUEUE_SEND_RETRY_MS
   return { ok: false, attempts: delays.length + 1, error: lastError };
 }
 
+/** @param {Env} env @param {{ jobId: string, [key: string]: unknown }} message @param {QueueSendOptions | undefined} sendOptions
+ * @param {Parameters<typeof sendWithBackoff>[1]} [options] */
 export async function sendAuditQueueMessage(env, message, sendOptions, options = {}) {
   if (!env.AUDIT_QUEUE) return false;
   const enqueuedAt = new Date().toISOString();

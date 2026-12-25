@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { createTeamMember, loadTeam, revokeTeamMember } from "../../lib/requests.js";
@@ -8,6 +8,7 @@ import { toast } from "../../lib/toast.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 
 const TEAM_KEY = ["settings-team"];
 const ROLES = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
@@ -108,11 +109,18 @@ export default function TeamSettings() {
     }
   });
   const members = team.data?.members || [];
+  const teamTitle = useRef(null);
+  const memberRemoval = useRemovalFocus(
+    members.map((member) => member.id),
+    teamTitle
+  );
   return (
     <section className="app-card" aria-labelledby="settings-team-title">
       <div className="app-card-head">
         <div>
-          <h2 id="settings-team-title">Teammates</h2>
+          <h2 id="settings-team-title" ref={teamTitle} tabIndex={-1}>
+            Teammates
+          </h2>
           <p className="app-card-subtle">People who can open this workspace and work on its fixes.</p>
         </div>
       </div>
@@ -139,7 +147,11 @@ export default function TeamSettings() {
                     confirmLabel={`Remove ${member.email || "teammate"}`}
                     disabled={remove.isPending}
                     label="Remove"
-                    onConfirm={() => remove.mutate(member.id)}
+                    onConfirm={() => {
+                      memberRemoval.removing(member.id);
+                      remove.mutate(member.id);
+                    }}
+                    ref={memberRemoval.actionRef(member.id)}
                   />
                 </li>
               ))}

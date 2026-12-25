@@ -2,6 +2,8 @@
 import { checkQuotaSet, quotaTargetKey, requestNetworkHash } from "../../lib/security.js";
 import { dayWindow, hourWindow, normalizeEmail } from "../../lib/text.js";
 
+/** @param {Request} request @param {Env} env @param {{ sessionHash: string, ownerEmail: string }} access @param {string} targetUrl
+ * @param {{ lite?: boolean }} [options] */
 export async function auditQuotaStatus(request, env, access, targetUrl, { lite = false } = {}) {
   const now = new Date();
   const hour = hourWindow(now);
@@ -43,6 +45,7 @@ export async function auditQuotaStatus(request, env, access, targetUrl, { lite =
   ]);
 }
 
+/** @param {{ ownerEmail: string }} access */
 function liteAuditQuota(access) {
   const day = dayWindow(new Date());
   return {

@@ -467,7 +467,6 @@ export function createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiK
       openapi,
       productProbe
     });
-    agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots
       .map((result) => {
         const origin = new URL(result.url).origin;

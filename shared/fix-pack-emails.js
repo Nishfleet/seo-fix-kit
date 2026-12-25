@@ -17,6 +17,9 @@ const FIX_PACK_SCOPE =
 /** @param {string} text */
 const same = (text) => text;
 
+/** @typedef {{ report_id: string, [key: string]: any }} FixRequestRow */
+/** @param {{ appOrigin: string, fixRequest: FixRequestRow, report?: any, payment?: any, offerKey?: string,
+ *   recipientType?: string, t?: (text: string) => string }} input */
 export function buildPaymentNotificationEmail({
   appOrigin,
   fixRequest,
@@ -84,6 +87,7 @@ export function buildPaymentNotificationEmail({
   };
 }
 
+/** @param {string | undefined} offerKey */
 function paymentNotificationOffer(offerKey) {
   if (offerKey === OFFER_KEYS.REPAIR_SPRINT) {
     return {
@@ -104,6 +108,8 @@ function paymentNotificationOffer(offerKey) {
   };
 }
 
+/** @param {{ appOrigin: string, fixRequest: FixRequestRow, report?: any, recipientType?: string, status: string,
+ *   beforeAfter?: any, t?: (text: string) => string }} input */
 export function buildStatusNotificationEmail({
   appOrigin,
   fixRequest,
@@ -206,8 +212,9 @@ export function buildStatusNotificationEmail({
   };
 }
 
+/** @param {unknown} value @param {string} [locale] */
 export function formatEmailDate(value, locale = "en-GB") {
-  const date = new Date(value);
+  const date = new Date(/** @type {string | number | Date} */ (value));
   if (Number.isNaN(date.getTime())) return String(value || "");
   const tag = locale || "en-GB";
   const options = /** @type {const} */ ({
@@ -242,6 +249,7 @@ function beforeAfterRows(summary, t = same) {
   return rows;
 }
 
+/** @param {unknown} currency @param {unknown} amount */
 function formatMoneyMinorUnits(currency, amount) {
   const code = String(currency || "").toUpperCase();
   const value = Number(amount || 0);

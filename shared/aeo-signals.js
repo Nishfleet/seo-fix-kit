@@ -1,3 +1,6 @@
+/** @typedef {{ types: string[], node: Record<string, unknown>, listed?: boolean, top?: boolean, aside?: string }} SchemaNode */
+/** @typedef {{ entityNames?: string[], entityAliases?: string[], nodes?: SchemaNode[], title?: string, isHome?: boolean }} BrandPage */
+
 const STOP_WORDS = new Set(
   (
     "a an the and or but for nor with without your you our we us are was were be been is it its it's this that these those " +
@@ -49,6 +52,7 @@ const LEGAL_SUFFIX =
   /\b(inc|llc|ltd|limited|gmbh|co|corp|corporation|company|plc|sa|ag|bv|pty|official site|\.com|\.io|\.ai|\.co)\b\.?/g;
 const TITLE_SPLIT = /\s+[|\-–—·•»:]\s+/;
 
+/** @param {string} word */
 function stem(word) {
   const value = String(word);
   if (value.length > 4 && value.endsWith("ies")) return `${value.slice(0, -3)}y`;
@@ -56,6 +60,7 @@ function stem(word) {
   return value;
 }
 
+/** @param {unknown} value */
 export function contentTokens(value) {
   return [
     ...new Set(
@@ -70,6 +75,7 @@ export function contentTokens(value) {
   ];
 }
 
+/** @param {unknown} text */
 export function sentences(text) {
   return String(text ?? "")
     .split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)
@@ -77,18 +83,23 @@ export function sentences(text) {
     .filter((sentence) => sentence.split(/\s+/).length >= 4);
 }
 
+/** @param {unknown} text */
 export function unsupportedSuperlatives(text) {
   return sentences(text).filter((sentence) => SUPERLATIVE.test(sentence) && !/\d/.test(sentence));
 }
 
+/** @param {unknown} text */
 export function factCount(text) {
   return (String(text ?? "").match(/\d[\d,.]*\s?(%|[a-z]{1,8}\b)?/gi) || []).length;
 }
 
+/** @param {unknown} text */
 export function claimSentences(text) {
   return sentences(text).filter((sentence) => CLAIM.test(sentence));
 }
 
+/** @template {{ href?: string } | null | undefined} L
+ * @param {L[]} [links] */
 export function sourceLinks(links = []) {
   return links.filter((link) => {
     try {
@@ -100,14 +111,17 @@ export function sourceLinks(links = []) {
   });
 }
 
+/** @param {unknown} text */
 export function hasVisibleDate(text) {
   return MONTH_DATE.test(String(text ?? ""));
 }
 
+/** @param {unknown} text */
 export function hasByline(text) {
   return BYLINE.test(String(text ?? ""));
 }
 
+/** @param {unknown} text */
 export function planPrices(text) {
   const out = new Set();
   for (const match of String(text ?? "").matchAll(PLAN_PRICE)) {
@@ -119,9 +133,17 @@ export function planPrices(text) {
   return [...out];
 }
 
+/** @param {unknown[] | null} [jsonTexts] the page's JSON-LD script bodies */
 export function schemaNodes(jsonTexts = []) {
+  /** @type {SchemaNode[]} */
   const nodes = [];
-  const visit = (value, depth, listed = false, top = false, aside = false) => {
+  /** @param {unknown} input parsed JSON-LD
+   * @param {number} depth
+   * @param {boolean} [listed]
+   * @param {boolean} [top]
+   * @param {string | false} [aside] */
+  const visit = (input, depth, listed = false, top = false, aside = false) => {
+    const value = /** @type {Record<string, unknown>} */ (input);
     if (!value || typeof value !== "object" || depth > 6 || nodes.length > 200) return;
     if (Array.isArray(value)) {
       for (const item of value) visit(item, depth + 1, listed, top, aside);
@@ -149,6 +171,7 @@ export function schemaNodes(jsonTexts = []) {
   return nodes;
 }
 
+/** @param {unknown} text */
 function parseJson(text) {
   try {
     return JSON.parse(String(text || ""));
@@ -157,6 +180,7 @@ function parseJson(text) {
   }
 }
 
+/** @param {SchemaNode[]} [nodes] */
 export function articleMeta(nodes = []) {
   const articles = nodes.filter((item) => !item.listed && item.types.some((type) => ARTICLE_TYPES.has(type)));
   const raw = articles
@@ -166,7 +190,11 @@ export function articleMeta(nodes = []) {
   const author = articles.some((item) => {
     const value = item.node.author;
     const list = Array.isArray(value) ? value : value ? [value] : [];
-    return list.some((entry) => (typeof entry === "string" ? entry.trim() : String(entry?.name || "").trim()));
+    return list.some((entry) =>
+      typeof entry === "string"
+        ? entry.trim()
+        : String(/** @type {{ name?: unknown } | null} */ (entry)?.name || "").trim()
+    );
   });
   return {
     isArticle: articles.length > 0,
@@ -176,6 +204,8 @@ export function articleMeta(nodes = []) {
   };
 }
 
+/** @param {unknown} path
+ * @param {unknown[]} [types] */
 export function looksLikeArticle(path, types = []) {
   const lower = types.map((type) => String(type).toLowerCase());
   if (lower.some((type) => type === "collectionpage" || type === "searchresultspage")) return false;
@@ -188,6 +218,7 @@ const SECTION_WORDS = new Set(
   )
 );
 
+/** @param {SchemaNode[] | null} [nodes] */
 export function entityNames(nodes = []) {
   const names = [];
   for (const item of nodes || []) {
@@ -198,6 +229,7 @@ export function entityNames(nodes = []) {
   return [...new Set(names)];
 }
 
+/** @param {SchemaNode[] | null} [nodes] */
 export function entityAliases(nodes = []) {
   const aliases = [];
   for (const item of nodes || []) {
@@ -211,6 +243,7 @@ export function entityAliases(nodes = []) {
   return [...new Set(aliases)];
 }
 
+/** @param {BrandPage} [page] */
 export function brandNames(page = {}) {
   const schema = Array.isArray(page.entityNames) ? page.entityNames : entityNames(page.nodes);
   const aliases = Array.isArray(page.entityAliases) ? page.entityAliases : entityAliases(page.nodes);
@@ -232,6 +265,7 @@ export function brandNames(page = {}) {
   return { schema: [...new Set(schema)], aliases, suffix };
 }
 
+/** @param {unknown} name */
 export function brandKey(name) {
   return String(name ?? "")
     .toLowerCase()
@@ -241,13 +275,18 @@ export function brandKey(name) {
     .trim();
 }
 
+/** @param {string} a
+ * @param {string} b */
 export function sameBrand(a, b) {
   if (a === b) return true;
   if (Math.min(a.length, b.length) < 3) return false;
   return a.includes(b) || b.includes(a);
 }
 
+/** @param {{ url: string, names?: string[] }[]} [pages]
+ * @param {number} [minPages] */
 export function brandGroups(pages = [], minPages = 2) {
+  /** @type {{ key: string, label: string, pages: Set<string>, counts: Map<string, number> }[]} */
   const groups = [];
   for (const page of pages) {
     for (const name of page.names || []) {
@@ -273,6 +312,9 @@ export function brandGroups(pages = [], minPages = 2) {
     .sort((a, b) => b.pages.length - a.pages.length || a.key.localeCompare(b.key));
 }
 
+/** @param {unknown} query
+ * @param {Set<string>} pageTokens
+ * @param {Set<string>} [ignore] */
 export function queryCoverage(query, pageTokens, ignore = new Set()) {
   const words = contentTokens(query).filter((word) => !ignore.has(word));
   if (!words.length) return 1;
@@ -281,6 +323,7 @@ export function queryCoverage(query, pageTokens, ignore = new Set()) {
 
 export const FAN_OUT_LIMITS = Object.freeze({ pages: 5, questionsPerPage: 8, questionLength: 160, minCoverage: 0.5 });
 
+/** @param {unknown} seed */
 export function fanOutPrompt(seed) {
   const question = String(seed ?? "")
     .replace(/\s+/g, " ")
@@ -293,8 +336,10 @@ export function fanOutPrompt(seed) {
   ].join("\n");
 }
 
+/** @param {unknown} text */
 export function parseFanOut(text) {
   const seen = new Set();
+  /** @type {string[]} */
   const out = [];
   for (const raw of String(text ?? "").split(/\r?\n/)) {
     const line = raw
@@ -315,6 +360,9 @@ export function parseFanOut(text) {
   return out;
 }
 
+/** @param {string[]} questions
+ * @param {Set<string>} pageTokens
+ * @param {Set<string>} [ignore] */
 export function fanOutCoverage(questions, pageTokens, ignore = new Set()) {
   return questions.map((query) => {
     const coverage = Math.round(queryCoverage(query, pageTokens, ignore) * 100) / 100;

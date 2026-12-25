@@ -5851,6 +5851,10 @@
   overflow-wrap: anywhere;
 }
 
+.cms-old {
+  text-decoration: none;
+}
+
 .cms-diff {
   background: var(--surface-sunken);
   border-radius: var(--radius-sm);

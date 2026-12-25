@@ -1,5 +1,14 @@
 import { stripRawTextBlocks } from "./html.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("./audit/types").FetchedText} FetchedText */
+/** @typedef {{ label: string, terms: RegExp, topic: RegExp }} SpamCategory */
+/** @typedef {{ count: number, terms: string[] }} SpamTermHit */
+/** @typedef {ReturnType<typeof spamFacts>} SpamFacts */
+/** @typedef {ReturnType<typeof cloakView>} CloakView */
+/** @typedef {{ url?: string, browser?: CloakView | null, googlebot?: CloakView | null, fromGoogle?: CloakView | null }} CloakProbe */
+
 const LIST = 4;
 const MAX_CLOAK_PROBES = 3;
 const MIN_COMPARE_WORDS = 80;
@@ -8,6 +17,7 @@ const HIDDEN_BLOCK_BYTES = 50_000;
 const KANA_SHARE = 0.15;
 const SPAM_POLICIES = "https://developers.google.com/search/docs/essentials/spam-policies";
 
+/** @type {Record<string, SpamCategory>} */
 export const SPAM_CATEGORIES = {
   pharma: {
     label: "pharma",
@@ -45,32 +55,39 @@ const HIDDEN_STYLE =
 const COMMON_HOSTS =
   /(?:^|\.)(?:facebook\.com|instagram\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|youtu\.be|tiktok\.com|pinterest\.com|threads\.net|bsky\.app|mastodon\.social|github\.com|medium\.com|wa\.me|whatsapp\.com|t\.me|telegram\.me|apple\.com|google\.com|goo\.gl|maps\.app\.goo\.gl|microsoft\.com|yelp\.com|tripadvisor\.[a-z.]+|trustpilot\.com|discord\.gg|discord\.com|reddit\.com|spotify\.com|vimeo\.com|shopify\.com|wordpress\.org|w3\.org|schema\.org)$/i;
 
+/** @param {string | undefined} value */
 const hostOf = (value) => {
   try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+    return new URL(String(value)).hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return "";
   }
 };
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string[]} items
+ * @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 
+/** @param {string} tag
+ * @param {string} name */
 const quotedAttr = (tag, name) =>
   tag
     .match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"))
     ?.slice(1)
     .find((v) => v !== undefined) ?? "";
 
+/** @param {string} html */
 const textOf = (html) =>
   stripRawTextBlocks(html, ["script", "style", "noscript", "template", "svg"])
     .replace(/<[^>]+>/g, " ")
@@ -80,6 +97,7 @@ const textOf = (html) =>
     .trim();
 
 export function spamTerms(text = "") {
+  /** @type {Record<string, SpamTermHit>} */
   const found = {};
   for (const [key, category] of Object.entries(SPAM_CATEGORIES)) {
     const hits = String(text).match(category.terms) || [];
@@ -89,6 +107,9 @@ export function spamTerms(text = "") {
   return found;
 }
 
+/** @param {string} html
+ * @param {string} tag
+ * @param {number} from */
 function closingIndex(html, tag, from) {
   const pattern = new RegExp(`<(/?)${tag}\\b[^>]*>`, "gi");
   pattern.lastIndex = from;
@@ -102,6 +123,7 @@ function closingIndex(html, tag, from) {
   return Math.min(html.length, limit);
 }
 
+/** @param {string} html */
 function hiddenBlocks(html) {
   const blocks = [];
   const opening = /<([a-z][a-z0-9]*)\b([^>]*)>/gi;
@@ -163,6 +185,7 @@ export function spamFacts(html = "", base = "") {
   };
 }
 
+/** @param {AuditPage[]} [pages] */
 export function cloakProbeTargets(pages = []) {
   return pages
     .filter((page) => (page.status ?? page.rendered?.status) === 200)
@@ -178,6 +201,8 @@ const tokens = (text = "") =>
       .filter((word) => word.length > 2)
   );
 
+/** @param {Set<string>} left
+ * @param {Set<string>} right */
 function overlap(left, right) {
   if (!left.size || !right.size) return 1;
   let shared = 0;
@@ -185,6 +210,7 @@ function overlap(left, right) {
   return shared / Math.min(left.size, right.size);
 }
 
+/** @param {FetchedText} [result] the page as fetched with one user agent */
 export function cloakView(result = {}) {
   const html = /html/i.test(result.contentType || "") ? String(result.body || "") : "";
   const text = textOf(html);
@@ -199,8 +225,9 @@ export function cloakView(result = {}) {
   };
 }
 
+/** @param {AuditPage[]} pages */
 function siteTopic(pages) {
-  const home = pages[0] || {};
+  const home = /** @type {AuditPage} */ (pages[0] || {});
   return [
     home.rendered?.title,
     home.static?.title,
@@ -212,6 +239,12 @@ function siteTopic(pages) {
     .join(" ");
 }
 
+/** @param {string} severity
+ * @param {string} title
+ * @param {string} why
+ * @param {string} evidence
+ * @param {string} fix
+ * @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return {
     type: "issue",
@@ -227,18 +260,25 @@ function finding(severity, title, why, evidence, fix, extra = {}) {
   };
 }
 
+/** @param {Record<string, SpamTermHit>} found
+ * @param {string} topic */
 const offTopic = (found, topic) =>
   Object.entries(found).filter(
     ([key]) => !SPAM_CATEGORIES[key].topic.test(topic) && !String(topic).match(SPAM_CATEGORIES[key].terms)
   );
 
+/** @param {[string, SpamTermHit][]} entries */
 const describe = (entries) =>
   entries.map(([key, value]) => `${SPAM_CATEGORIES[key].label} (${value.terms.slice(0, 3).join(", ")})`).join(", ");
 
+/** @param {{ pages?: AuditPage[], inventoryUrls?: (string | { url?: string } | null)[], probes?: { cloak?: CloakProbe[] } }} [input] */
 export function seoSpamFindings({ pages = [], inventoryUrls = [], probes = {} } = {}) {
+  /** @type {AuditFinding[]} */
   const findings = [];
   const topic = siteTopic(pages);
-  const facts = pages.map((page) => ({ page, spam: page.static?.hygiene?.spam })).filter((entry) => entry.spam);
+  const facts = /** @type {{ page: AuditPage, spam: SpamFacts }[]} */ (
+    pages.map((page) => ({ page, spam: page.static?.hygiene?.spam })).filter((entry) => entry.spam)
+  );
 
   const hiddenSpam = facts.filter(({ spam }) => offTopic(spam.hiddenSpam || {}, topic).length);
   const hiddenOther = facts.filter(
@@ -327,11 +367,12 @@ export function seoSpamFindings({ pages = [], inventoryUrls = [], probes = {} } 
   for (const probe of probes.cloak || []) {
     const { browser, googlebot, fromGoogle } = probe;
     const own = hostOf(probe.url);
+    /** @param {CloakView | null | undefined} view */
     const offSite = (view) => view?.finalUrl && hostOf(view.finalUrl) && hostOf(view.finalUrl) !== own;
     if (browser?.status === 200 && !offSite(browser)) {
       if (offSite(fromGoogle))
-        sneaky.push(`${pathOf(probe.url)}: visitors from Google go to ${hostOf(fromGoogle.finalUrl)}`);
-      if (offSite(googlebot)) sneaky.push(`${pathOf(probe.url)}: Googlebot is sent to ${hostOf(googlebot.finalUrl)}`);
+        sneaky.push(`${pathOf(probe.url)}: visitors from Google go to ${hostOf(fromGoogle?.finalUrl)}`);
+      if (offSite(googlebot)) sneaky.push(`${pathOf(probe.url)}: Googlebot is sent to ${hostOf(googlebot?.finalUrl)}`);
     }
     if (browser?.status !== 200 || googlebot?.status !== 200 || offSite(googlebot)) continue;
     const botOnly = offTopic(googlebot.terms || {}, topic).filter(([key]) => !browser.terms?.[key]);
@@ -375,6 +416,7 @@ export function seoSpamFindings({ pages = [], inventoryUrls = [], probes = {} } 
   return findings;
 }
 
+/** @param {string} value */
 function decodeURIComponentSafe(value) {
   try {
     return decodeURIComponent(value);

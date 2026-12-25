@@ -1,6 +1,14 @@
 import { contentSignalGroups, rslLicenseOf } from "./robots-access.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("./audit/types").FetchedText} FetchedText */
+/** @typedef {ReturnType<typeof import("./audit/pagespeed.js").agenticBrowsingOf>} AgenticBrowsing */
+/** @typedef {import("./robots-access.js").ContentSignal} ContentSignal */
+/** @typedef {ReturnType<typeof historyFacts>} HistoryFacts */
+
 const LIST = 4;
+/** @type {Record<string, string>} */
 const CURRENCY = {
   GB: "GBP",
   US: "USD",
@@ -34,19 +42,23 @@ const CURRENCY = {
 for (const region of "AT BE BG HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" "))
   CURRENCY[region] = "EUR";
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
+/** @param {string[]} items
+ * @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
+/** @param {string | undefined} value */
 const keyOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}`.toLowerCase();
   } catch {
     return String(value || "").toLowerCase();
@@ -57,11 +69,12 @@ const POP_HANDLER = /addEventListener\s*\(\s*["']popstate["']|onpopstate\s*=/g;
 const HISTORY_PUSH =
   /history\s*\.\s*pushState|location\s*\.\s*(?:href\s*=|replace\s*\(|assign\s*\()|window\s*\.\s*location\s*=/;
 
+/** @param {string} source */
 function popstateBodies(source) {
   const bodies = [];
   for (const match of source.matchAll(POP_HANDLER)) {
     const head = source.slice(match.index, match.index + 200);
-    const arrow = head.match(/=>\s*(?!\{)[^;\n]{1,300}/);
+    const arrow = /=>\s*(?!\{)[^;\n]{1,300}/.exec(head);
     const brace = head.indexOf("{");
     if (arrow && (brace < 0 || arrow.index < brace)) {
       bodies.push(arrow[0]);
@@ -93,14 +106,23 @@ export function historyFacts(html = "") {
   return { backTrap: trap, stackedHistory: stacked };
 }
 
+/** @param {AuditPage} page */
 const wordsOf = (page) => Number(page.rendered?.wordCount || page.static?.wordCount || 0);
+/** @param {AuditPage} page */
 const sectionsOf = (page) =>
-  (page.rendered?.headings || page.static?.headings || []).filter((heading) => /^h[23]$/i.test(heading.level)).length;
+  (page.rendered?.headings || page.static?.headings || []).filter((heading) => /^h[23]$/i.test(String(heading.level)))
+    .length;
+/** @param {string} [code] */
 const regionOf = (code = "") => String(code).split(/[-_]/)[1]?.toUpperCase() || "";
 
+/** @param {{ pages?: AuditPage[], robots?: FetchedText | null, performance?: { agenticBrowsing?: AgenticBrowsing } | null, rslProbe?: FetchedText | null }} [input] */
 export function skillpackFindings({ pages = [], robots = null, performance = null, rslProbe = null } = {}) {
+  /** @type {AuditFinding[]} */
   const findings = [];
-  const html = pages.filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300);
+  const html = pages.filter(
+    (page) =>
+      page.isHtml !== false && /** @type {number} */ (page.status) >= 200 && /** @type {number} */ (page.status) < 300
+  );
 
   const agentic = performance?.agenticBrowsing;
   if (agentic?.total && agentic.passed < agentic.total) {
@@ -124,8 +146,9 @@ export function skillpackFindings({ pages = [], robots = null, performance = nul
   const groups = contentSignalGroups(body);
   if (groups.some((group) => group.signal)) {
     const missing = groups.filter((group) => !group.signal);
+    /** @param {ContentSignal} signal */
     const describe = (signal) =>
-      ["search", "ai-input", "ai-train"]
+      /** @type {(keyof ContentSignal)[]} */ (["search", "ai-input", "ai-train"])
         .filter((key) => key in signal)
         .map(
           (key) =>
@@ -138,7 +161,7 @@ export function skillpackFindings({ pages = [], robots = null, performance = nul
         severity: "notice",
         title: "Some robots.txt groups have no Content-Signal",
         why: "A crawler reads only the robots.txt group that names it most specifically. A Content-Signal line under User-agent: * doesn't reach a crawler that has its own group, so that crawler sees no preference for search, AI answers or AI training.",
-        evidence: `Declared: ${listed(groups.filter((group) => group.signal).map((group) => `${group.agents.join(", ")} (${describe(group.signal)})`))}. Missing in: ${listed(missing.map((group) => group.agents.join(", ")))}.`,
+        evidence: `Declared: ${listed(groups.filter((group) => group.signal).map((group) => `${group.agents.join(", ")} (${describe(/** @type {ContentSignal} */ (group.signal))})`))}. Missing in: ${listed(missing.map((group) => group.agents.join(", ")))}.`,
         fix: "Repeat your Content-Signal line in every User-agent group, setting search, ai-input (user-triggered AI fetches) and ai-train separately, for example Content-Signal: search=yes, ai-input=yes, ai-train=no.",
         acceptance: "Every User-agent group in robots.txt carries a Content-Signal line.",
         source: "https://contentsignals.org/",
@@ -170,8 +193,8 @@ export function skillpackFindings({ pages = [], robots = null, performance = nul
     });
   }
 
-  const hijack = html.filter(
-    (page) => page.static?.hygiene?.history?.backTrap || page.static?.hygiene?.history?.stackedHistory
+  const hijack = /** @type {(AuditPage & { static: { hygiene: { history: HistoryFacts } } })[]} */ (
+    html.filter((page) => page.static?.hygiene?.history?.backTrap || page.static?.hygiene?.history?.stackedHistory)
   );
   if (hijack.length)
     findings.push({
@@ -188,20 +211,22 @@ export function skillpackFindings({ pages = [], robots = null, performance = nul
       workType: "technical"
     });
 
-  const mismatched = html
-    .map((page) => {
-      const url = page.finalUrl || page.url;
-      const own = (page.static?.hreflangs || []).find((item) => keyOf(item.href) === keyOf(url));
-      const region = regionOf(own?.hreflang || (page.static?.hreflangs?.length ? page.static?.lang : ""));
-      const expected = CURRENCY[region];
-      const currencies = [
-        ...new Set((page.storeFacts?.products || []).map((product) => product.currency).filter(Boolean))
-      ];
-      return expected && currencies.length && !currencies.includes(expected)
-        ? `${pathOf(url)} (${own?.hreflang || page.static?.lang}: prices in ${currencies.join(", ")}, expected ${expected})`
-        : null;
-    })
-    .filter(Boolean);
+  const mismatched = /** @type {string[]} */ (
+    html
+      .map((page) => {
+        const url = page.finalUrl || page.url;
+        const own = (page.static?.hreflangs || []).find((item) => keyOf(item.href) === keyOf(url));
+        const region = regionOf(own?.hreflang || (page.static?.hreflangs?.length ? page.static?.lang : ""));
+        const expected = CURRENCY[region];
+        const currencies = [
+          ...new Set((page.storeFacts?.products || []).map((product) => product.currency).filter(Boolean))
+        ];
+        return expected && currencies.length && !currencies.includes(expected)
+          ? `${pathOf(url)} (${own?.hreflang || page.static?.lang}: prices in ${currencies.join(", ")}, expected ${expected})`
+          : null;
+      })
+      .filter(Boolean)
+  );
   if (mismatched.length)
     findings.push({
       type: "issue",

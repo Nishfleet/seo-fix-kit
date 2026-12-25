@@ -46,7 +46,11 @@ export const SIGN_UP_LABEL = "Start free";
 const withNavCta = (html, origin) =>
   html.replace(HEADER_NAV_END, (whole, nav, rest, href, label) => {
     const signUp = origin ? new URL("/#get-started", origin).href : "/#get-started";
-    return `${nav}<a href="${signUp}" class="nav-signup">${SIGN_UP_LABEL}</a><a href="${origin ? new URL(href, origin).href : href}" class="nav-cta">${label.trim()}</a>${rest}<a class="btn btn-primary btn-sm header-signup" href="${signUp}">${SIGN_UP_LABEL}</a>`;
+    const start = nav.replace(
+      /^<nav\b[^>]*>/,
+      (open) => `${open}<a href="${signUp}" class="nav-signup">${SIGN_UP_LABEL}</a>`
+    );
+    return `${start}<a href="${origin ? new URL(href, origin).href : href}" class="nav-cta">${label.trim()}</a>${rest}<a class="btn btn-primary btn-sm header-signup" href="${signUp}">${SIGN_UP_LABEL}</a>`;
   });
 
 const NO_SCRIPT_MENU = `<details class="site-menu-nojs"><summary class="site-menu-summary"><span>Menu</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 5h11M2.5 11h11" /></svg></summary></details>`;

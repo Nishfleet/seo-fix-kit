@@ -93,6 +93,11 @@ test("Markdown served at the page's own Markdown link counts, and says how it wa
     ],
     ["accept", false]
   );
+  assert.equal(
+    summariseAgentProbes({ homeUrl: "https://a.example/", markdown: htmlReply }).markdown.url,
+    "https://a.example/",
+    "the probe summary names the page it asked for Markdown, so the repair links that page"
+  );
 });
 
 test("an audit passes a site whose page links a working Markdown copy, as the WordPress plugin now does", async () => {
