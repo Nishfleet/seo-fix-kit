@@ -1,3 +1,8 @@
+/** @typedef {{ pageUrl: string, key: string, value?: unknown, issueIds?: string[] }} FixOp */
+/** @typedef {{ pageUrl?: unknown, key?: unknown, value?: unknown, issueIds?: string[] }} FixOpInput */
+/** @typedef {{ pageUrl?: unknown, key?: unknown, before?: unknown }} ExpectedRow */
+/** @typedef {{ title?: string, canonical?: string, robots?: string, redirect?: string | null, robotsTxt?: string, contentSignal?: string, indexNowKey?: string, jsonLdBlocks?: unknown[], imageAlts?: Record<string, string | null>, links?: Record<string, string>, [field: string]: unknown }} HeadFields */
+
 export const FIELD_KEYS = [
   "title",
   "description",
@@ -14,6 +19,7 @@ export const FIELD_KEYS = [
   "contentSignal"
 ];
 
+/** @type {Record<string, number>} */
 const FIELD_LIMITS = {
   title: 300,
   description: 1000,
@@ -33,7 +39,9 @@ const FIELD_LIMITS = {
 export const SITE_KEYS = ["robotsTxt", "crawlCleanup", "indexNowKey", "contentSignal"];
 export const CONTENT_SIGNALS = ["search", "ai-input", "ai-train"];
 
+/** @param {unknown} [value] */
 export function normalizeContentSignal(value = "") {
+  /** @type {Record<string, string>} */
   const found = {};
   for (const part of String(value).toLowerCase().split(/[,;]+/)) {
     const match = /^\s*(search|ai-input|ai-train)\s*=\s*(yes|no)\s*$/.exec(part);
@@ -46,6 +54,7 @@ export function normalizeContentSignal(value = "") {
     .join(", ");
 }
 
+/** @param {unknown} [text] */
 export function robotsContentSignal(text = "") {
   const match = /^\s*content-signal\s*:\s*(.+?)\s*$/im.exec(String(text));
   return match ? normalizeContentSignal(match[1]) : "";
@@ -66,6 +75,7 @@ export const linkTarget = (key = "") => (isLinkKey(key) ? String(key).slice(LINK
 const LINK_TEXT_LIMIT = 120;
 const LINK_SENTENCE_LIMIT = 300;
 
+/** @param {unknown} [value] */
 export function parseLinkValue(value = "") {
   const text = String(value ?? "");
   const match = /^([^[\]]*)\[([^[\]]+)\]([^[\]]*)$/.exec(text);
@@ -74,6 +84,8 @@ export function parseLinkValue(value = "") {
   return { anchor, sentence: { before: match[1], anchor, after: match[3] } };
 }
 
+/** @param {unknown} [href]
+ * @param {string} [base] */
 export function linkHrefKey(href = "", base = "") {
   try {
     const url = new URL(decodeEntities(String(href).trim()), base || undefined);
@@ -85,7 +97,10 @@ export function linkHrefKey(href = "", base = "") {
   }
 }
 
+/** @param {unknown} [html]
+ * @param {string} [pageUrl] */
 export function readLinks(html = "", pageUrl = "") {
+  /** @type {Record<string, string>} */
   const links = {};
   const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
   for (const match of source.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
@@ -95,6 +110,8 @@ export function readLinks(html = "", pageUrl = "") {
   return links;
 }
 
+/** @param {unknown} [src]
+ * @param {string} [base] */
 export function imageSrcKey(src = "", base = "") {
   try {
     const url = new URL(decodeEntities(String(src).trim()), base || undefined);
@@ -106,7 +123,10 @@ export function imageSrcKey(src = "", base = "") {
   }
 }
 
+/** @param {unknown} [html]
+ * @param {string} [pageUrl] */
 export function readImageAlts(html = "", pageUrl = "") {
+  /** @type {Record<string, string | null>} */
   const alts = {};
   const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
   for (const tag of source.match(/<img\b[^>]*>/gi) || []) {
@@ -121,8 +141,10 @@ const URL_FIELDS = new Set(["canonical", "og:image", "redirect"]);
 const META_NAME_FIELDS = { description: "description", robots: "robots" };
 const META_PROPERTY_FIELDS = { "og:title": "og:title", "og:description": "og:description", "og:image": "og:image" };
 
+/** @type {Record<string, string>} */
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
+/** @param {unknown} [value] */
 export function decodeEntities(value = "") {
   return String(value).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code) => {
     if (code[0] === "#") {
@@ -134,6 +156,7 @@ export function decodeEntities(value = "") {
 }
 
 export function attributes(tag = "") {
+  /** @type {Record<string, string>} */
   const attrs = {};
   for (const match of tag.matchAll(/([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
     attrs[match[1].toLowerCase()] = decodeEntities(match[3] ?? match[4] ?? "");
@@ -141,6 +164,7 @@ export function attributes(tag = "") {
   return attrs;
 }
 
+/** @param {unknown} [value] */
 export function stripTags(value = "") {
   const text = String(value);
   let out = "";
@@ -155,12 +179,14 @@ export function stripTags(value = "") {
   return out;
 }
 
+/** @param {unknown} [value] */
 const cleanValue = (value = "") =>
   String(value)
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {unknown} [value] */
 export function normalizeRobotsTxt(value = "") {
   const text = String(value ?? "")
     .replace(/\r\n?/g, "\n")
@@ -172,7 +198,10 @@ export function normalizeRobotsTxt(value = "") {
 }
 
 export function blocksGooglebotRoot(text = "") {
+  /** @typedef {{ agents: string[], rules: { field: string, value: string }[] }} RobotsGroup */
+  /** @type {RobotsGroup[]} */
   const groups = [];
+  /** @type {RobotsGroup | null} */
   let current = null;
   for (const raw of String(text).split("\n")) {
     const line = raw.replace(/#.*$/, "").trim();
@@ -189,6 +218,7 @@ export function blocksGooglebotRoot(text = "") {
   const rules = (named.length ? named : groups.filter((group) => group.agents.includes("*"))).flatMap(
     (group) => group.rules
   );
+  /** @param {string} value */
   const root = (value) => value === "/" || value === "/*" || value === "/*$";
   return (
     rules.some((rule) => rule.field === "disallow" && root(rule.value)) &&
@@ -196,6 +226,7 @@ export function blocksGooglebotRoot(text = "") {
   );
 }
 
+/** @param {unknown} [value] */
 export function normalizeCrawlCleanup(value = "") {
   const tokens = String(value ?? "")
     .toLowerCase()
@@ -205,6 +236,7 @@ export function normalizeCrawlCleanup(value = "") {
   return CRAWL_CLEANUP_FLAGS.filter((flag) => tokens.includes(flag)).join(", ");
 }
 
+/** @param {unknown} [value] */
 export function normalizeRobots(value = "") {
   const tokens = new Set(
     String(value)
@@ -218,9 +250,13 @@ export function normalizeRobots(value = "") {
   return `${tokens.has("noindex") ? "noindex" : "index"}, ${tokens.has("nofollow") ? "nofollow" : "follow"}`;
 }
 
+/** @param {unknown} [html]
+ * @param {string} [pageUrl]
+ * @returns {HeadFields} */
 export function readHeadFields(html = "", pageUrl = "") {
   const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
   const head = source.split(/<\/head\s*>/i)[0];
+  /** @type {HeadFields} */
   const fields = {};
   const title = head.match(/<title[^>]*>([\s\S]*?)<\/title\s*>/i);
   if (title) fields.title = cleanValue(decodeEntities(title[1]));
@@ -260,6 +296,8 @@ export function readHeadFields(html = "", pageUrl = "") {
   return fields;
 }
 
+/** @param {unknown} [text]
+ * @returns {unknown} */
 function parseJsonLd(text = "") {
   try {
     return JSON.parse(String(text).trim());
@@ -268,14 +306,19 @@ function parseJsonLd(text = "") {
   }
 }
 
+/** @param {unknown} [value] a JSON-LD string or parsed value */
 export function canonicalJsonLd(value = "") {
   const parsed = typeof value === "string" ? parseJsonLd(value) : value;
   if (parsed === null || typeof parsed !== "object") return "";
   return JSON.stringify(parsed);
 }
 
+/** @param {unknown} value
+ * @returns {value is Record<string, unknown>} */
 const isJsonNode = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+/** @param {unknown} value
+ * @returns {string} */
 function sortedJson(value) {
   if (Array.isArray(value)) return `[${value.map(sortedJson).join(",")}]`;
   if (!isJsonNode(value)) return JSON.stringify(value);
@@ -283,9 +326,12 @@ function sortedJson(value) {
   return `{${keys.map((key) => `${JSON.stringify(key)}:${sortedJson(value[key])}`).join(",")}}`;
 }
 
+/** @param {unknown} value a JSON-LD string or parsed value */
 function jsonLdNodeKeys(value) {
   const parsed = typeof value === "string" ? parseJsonLd(value) : value;
+  /** @type {string[]} */
   const nodes = [];
+  /** @param {unknown} node */
   const walk = (node) => {
     if (Array.isArray(node)) return node.forEach(walk);
     if (!isJsonNode(node)) return;
@@ -299,6 +345,8 @@ function jsonLdNodeKeys(value) {
   return nodes;
 }
 
+/** @param {unknown} expected
+ * @param {unknown[]} [blocks] */
 export function jsonLdLiveMatches(expected, blocks = []) {
   const want = canonicalJsonLd(expected);
   if (blocks.some((block) => canonicalJsonLd(block) === want)) return true;
@@ -310,13 +358,16 @@ export function jsonLdLiveMatches(expected, blocks = []) {
 
 const PLACEHOLDER_VALUE = /^\[[^\]]+\]$/;
 
+/** @param {unknown} [snippet]
+ * @returns {Record<string, unknown>} */
 export function fieldsFromSnippet(snippet = "") {
   const text = String(snippet || "");
   if (!text.trim()) return {};
   const fields = readHeadFields(`<head>${text}</head>`);
+  /** @type {Record<string, unknown>} */
   const out = {};
   for (const key of ["title", "description", "canonical", "og:title", "og:description"]) {
-    if (fields[key] && !PLACEHOLDER_VALUE.test(fields[key])) out[key] = fields[key];
+    if (fields[key] && !PLACEHOLDER_VALUE.test(/** @type {string} */ (fields[key]))) out[key] = fields[key];
   }
   const placeholderImage = /no working og:image/i.test(text);
   if (fields["og:image"] && !placeholderImage) out["og:image"] = fields["og:image"];
@@ -324,22 +375,27 @@ export function fieldsFromSnippet(snippet = "") {
   return out;
 }
 
+/** @param {({ pageUrl?: unknown, snippet?: unknown, issueId?: unknown } | null | undefined)[] | null} [items] */
 export function opsFromRepairItems(items = []) {
+  /** @type {FixOp[]} */
   const ops = [];
   for (const item of items || []) {
     const pageUrl = String(item?.pageUrl || "").trim();
     if (!pageUrl) continue;
-    for (const [key, value] of Object.entries(fieldsFromSnippet(item.snippet))) {
-      ops.push({ pageUrl, key, value, issueIds: [String(item.issueId || "")].filter(Boolean) });
+    for (const [key, value] of Object.entries(fieldsFromSnippet(item?.snippet))) {
+      ops.push({ pageUrl, key, value, issueIds: [String(item?.issueId || "")].filter(Boolean) });
     }
   }
   return mergeOps(ops);
 }
 
+/** @param {{ pageUrl?: unknown, key?: unknown }} op */
 export function opKey(op) {
   return `${normalizePageUrl(op.pageUrl)}\u0000${op.key}`;
 }
 
+/** @param {ExpectedRow[] | Record<string, unknown> | null | undefined} expected
+ * @returns {{ label: string, pageUrl?: unknown, key?: unknown, before: unknown }[]} */
 function expectedEntries(expected) {
   if (Array.isArray(expected))
     return expected.map((row) => ({
@@ -356,9 +412,14 @@ function expectedEntries(expected) {
   });
 }
 
+/** @param {ExpectedRow[] | Record<string, unknown> | null | undefined} expected the before values the caller saw, as preview rows or a map keyed by op
+ * @param {FixOp[]} [ops] */
 export function expectedBeforeByOp(expected, ops = []) {
+  /** @type {Map<string, unknown>} */
   const byOp = new Map();
+  /** @type {string[]} */
   const unknown = [];
+  /** @type {string[]} */
   const ambiguous = [];
   const known = new Set(ops.map(opKey));
   for (const entry of expectedEntries(expected)) {
@@ -379,7 +440,9 @@ export function expectedBeforeByOp(expected, ops = []) {
   return { ok: false, error, unknownKeys: [...unknown, ...ambiguous] };
 }
 
+/** @param {FixOp[]} [ops] */
 export function mergeOps(ops = []) {
+  /** @type {Map<string, FixOp>} */
   const byKey = new Map();
   for (const op of ops) {
     const key = opKey(op);
@@ -390,6 +453,7 @@ export function mergeOps(ops = []) {
   return [...byKey.values()];
 }
 
+/** @param {unknown} [value] */
 export function normalizePageUrl(value = "") {
   try {
     const url = new URL(String(value).trim());
@@ -401,6 +465,7 @@ export function normalizePageUrl(value = "") {
   }
 }
 
+/** @param {string} [value] a URL or bare host name */
 export function comparableHost(value = "") {
   try {
     return new URL(String(value).includes("://") ? value : `https://${value}`).hostname
@@ -412,6 +477,8 @@ export function comparableHost(value = "") {
   }
 }
 
+/** @param {FixOpInput} [op]
+ * @param {string} [siteHost] */
 export function validateOp(op = {}, siteHost = "") {
   let key = String(op.key || "");
   if (!FIELD_KEYS.includes(key) && !isAltKey(key) && !isLinkKey(key))
@@ -521,7 +588,7 @@ export function fieldLabel(key = "") {
     }
   }
   return (
-    {
+    /** @type {Record<string, string>} */ ({
       title: "title",
       description: "meta description",
       canonical: "canonical URL",
@@ -535,10 +602,13 @@ export function fieldLabel(key = "") {
       crawlCleanup: "WordPress crawl cleanup",
       indexNowKey: "IndexNow key file",
       contentSignal: "content signals (AI use)"
-    }[key] || key
+    })[key] || key
   );
 }
 
+/** @param {string} key
+ * @param {unknown} a
+ * @param {unknown} b */
 export function sameFieldValue(key, a, b) {
   const left = a ?? null;
   const right = b ?? null;
@@ -551,6 +621,9 @@ export function sameFieldValue(key, a, b) {
   return cleanValue(left) === cleanValue(right);
 }
 
+/** @param {string} key
+ * @param {unknown} expected the value the fix wrote, or null when it removed the field
+ * @param {HeadFields} [liveFields] what the live page shows now */
 export function liveFieldMatches(key, expected, liveFields = {}) {
   if (isAltKey(key)) {
     const live = liveFields.imageAlts?.[altSource(key)];

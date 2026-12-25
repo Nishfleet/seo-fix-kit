@@ -1,3 +1,15 @@
+/** @typedef {import("./audit/types").FetchedText} FetchedText */
+/** @typedef {{ name?: string, description?: string }} ToolParam */
+/** @typedef {{ source?: string, name: string, description?: string, params?: ToolParam[], paramsDescribed?: boolean | null, examples?: unknown[], hasOutputSchema?: boolean, annotated?: boolean, url?: string }} AgentTool */
+/** @typedef {{ name?: unknown, description?: unknown, inputSchema?: { properties?: Record<string, { description?: unknown } | null> } | null, outputSchema?: unknown, annotations?: { readOnlyHint?: unknown, destructiveHint?: unknown } | null }} McpToolJson */
+/** @typedef {{ name?: unknown, id?: unknown, description?: unknown, examples?: unknown, outputModes?: unknown }} A2aSkillJson */
+/** @typedef {{ name?: unknown, description?: unknown }} OpenApiParamJson */
+/** @typedef {{ description?: unknown, content?: Record<string, { schema?: unknown } | undefined> }} OpenApiResponseJson */
+/** @typedef {{ operationId?: string, summary?: unknown, description?: unknown, parameters?: (OpenApiParamJson | null)[], responses?: Record<string, OpenApiResponseJson | undefined>, requestBody?: { content?: Record<string, { example?: unknown } | undefined> }, "x-examples"?: unknown[], "x-side-effects"?: unknown }} OpenApiOperationJson */
+/** @typedef {{ parameters?: (OpenApiParamJson | null)[], get?: OpenApiOperationJson, post?: OpenApiOperationJson, put?: OpenApiOperationJson, patch?: OpenApiOperationJson, delete?: OpenApiOperationJson }} OpenApiPathJson */
+/** @typedef {ReturnType<typeof gradeTool> & { source?: string, name: string, url: string, params: (string | undefined)[] }} GradedTool */
+/** @typedef {{ status: string, total?: number, average?: number | null, outOf?: number, partMisses?: Record<string, number>, tools: GradedTool[], weak: GradedTool[], duplicates: string[], llmsV2: { linked: boolean, markdownAlternate: boolean } | null }} AgentToolQuality */
+
 export const TOOL_PARTS = [
   { key: "purpose", label: "what it does" },
   { key: "whenToUse", label: "when to use it" },
@@ -20,6 +32,7 @@ const LIMITS =
   /\b(?:only|must|cannot|can't|can not|does not|doesn't|won't|limit(?:ed|s)?|at most|up to|max(?:imum)?|requires?|needs? (?:a|an|the|your)|rate|charges?|costs?|irreversible|permanent(?:ly)?|confirm|paid|read[- ]only|no (?:engine|network) calls)\b/i;
 const EXAMPLE = /\b(?:e\.g\.|for example|for instance|example:|such as|like (?:["'`]|https?:\/\/|\d))/i;
 
+/** @param {unknown} [text] */
 const words = (text = "") => String(text).trim().split(/\s+/).filter(Boolean);
 const humanName = (name = "") =>
   String(name)
@@ -28,11 +41,12 @@ const humanName = (name = "") =>
     .trim()
     .toLowerCase();
 
-/** @param {{ name?: string, description?: string, params?: Array<{ name?: string, description?: string }>, paramsDescribed?: boolean | null, examples?: string[], hasOutputSchema?: boolean, annotated?: boolean }} tool */
+/** @param {{ name?: string, description?: string, params?: Array<{ name?: string, description?: string }>, paramsDescribed?: boolean | null, examples?: unknown[], hasOutputSchema?: boolean, annotated?: boolean }} tool */
 export function gradeTool(tool = {}) {
   const description = String(tool.description || "").trim();
   const params = Array.isArray(tool.params) ? tool.params : [];
   const sameAsName = humanName(description) === humanName(tool.name);
+  /** @type {Record<string, boolean>} */
   const passed = {
     purpose: words(description).length >= 5 && !sameAsName,
     whenToUse: WHEN_TO_USE.test(description),
@@ -58,6 +72,8 @@ export function gradeTool(tool = {}) {
   return { score: TOOL_PARTS.length - missing.length, missing, smells };
 }
 
+/** @param {FetchedText | null | undefined} result
+ * @returns {Record<string, unknown> | null} */
 const parseJson = (result) => {
   if (!result?.ok || result.status !== 200) return null;
   if (
@@ -74,61 +90,68 @@ const parseJson = (result) => {
   }
 };
 
+/** @param {McpToolJson["inputSchema"]} schema */
 const schemaParams = (schema) =>
   Object.entries(schema?.properties || {}).map(([name, value]) => ({
     name,
     description: typeof value?.description === "string" ? value.description : ""
   }));
 
+/** @param {FetchedText | null | undefined} result the fetched MCP server card */
 export function mcpCardTools(result) {
-  const card = parseJson(result);
-  const tools = Array.isArray(card?.tools)
-    ? card.tools
-    : Array.isArray(card?.capabilities?.tools)
-      ? card.capabilities.tools
-      : [];
-  return tools
-    .filter((tool) => tool && typeof tool.name === "string")
-    .map((tool) => ({
-      source: "MCP server card",
-      name: tool.name,
-      description: String(tool.description || ""),
-      params: schemaParams(tool.inputSchema),
-      hasOutputSchema: Boolean(tool.outputSchema),
-      annotated:
-        typeof tool.annotations?.readOnlyHint === "boolean" || typeof tool.annotations?.destructiveHint === "boolean"
-    }));
+  const card = /** @type {{ tools?: unknown, capabilities?: { tools?: unknown } } | null} */ (parseJson(result));
+  const tools = /** @type {(McpToolJson | null)[]} */ (
+    Array.isArray(card?.tools) ? card.tools : Array.isArray(card?.capabilities?.tools) ? card.capabilities.tools : []
+  );
+  return /** @type {(McpToolJson & { name: string })[]} */ (
+    tools.filter((tool) => tool && typeof tool.name === "string")
+  ).map((tool) => ({
+    source: "MCP server card",
+    name: tool.name,
+    description: String(tool.description || ""),
+    params: schemaParams(tool.inputSchema),
+    hasOutputSchema: Boolean(tool.outputSchema),
+    annotated:
+      typeof tool.annotations?.readOnlyHint === "boolean" || typeof tool.annotations?.destructiveHint === "boolean"
+  }));
 }
 
+/** @param {FetchedText | null | undefined} result the fetched A2A agent card */
 export function agentCardSkills(result) {
   const card = parseJson(result);
-  return (Array.isArray(card?.skills) ? card.skills : [])
-    .filter((skill) => skill && (skill.name || skill.id))
-    .map((skill) => ({
-      source: "A2A agent card",
-      name: String(skill.name || skill.id),
-      description: String(skill.description || ""),
-      params: [],
-      examples: Array.isArray(skill.examples) ? skill.examples.filter((item) => typeof item === "string") : [],
-      hasOutputSchema: Array.isArray(skill.outputModes) && skill.outputModes.length > 0
-    }));
+  return /** @type {A2aSkillJson[]} */ (
+    /** @type {(A2aSkillJson | null)[]} */ (Array.isArray(card?.skills) ? card.skills : []).filter(
+      (skill) => skill && (skill.name || skill.id)
+    )
+  ).map((skill) => ({
+    source: "A2A agent card",
+    name: String(skill.name || skill.id),
+    description: String(skill.description || ""),
+    params: [],
+    examples: Array.isArray(skill.examples) ? skill.examples.filter((item) => typeof item === "string") : [],
+    hasOutputSchema: Array.isArray(skill.outputModes) && skill.outputModes.length > 0
+  }));
 }
 
+/** @type {("get" | "post" | "put" | "patch" | "delete")[]} */
 const METHODS = ["get", "post", "put", "patch", "delete"];
+/** @param {FetchedText | null | undefined} result the fetched OpenAPI document */
 export function openApiTools(result) {
   const spec = parseJson(result);
   if (!spec?.paths || typeof spec.paths !== "object") return [];
-  return Object.entries(spec.paths).flatMap(([path, item]) =>
+  return Object.entries(/** @type {Record<string, OpenApiPathJson | null>} */ (spec.paths)).flatMap(([path, item]) =>
     METHODS.filter((method) => item?.[method]).map((method) => {
-      const operation = item[method];
+      const operation = /** @type {OpenApiOperationJson} */ (item?.[method]);
       const ok = operation.responses?.["200"] || operation.responses?.["201"] || operation.responses?.default;
       return {
         source: "OpenAPI",
         name: operation.operationId || `${method.toUpperCase()} ${path}`,
         description: [operation.summary, operation.description].filter((text) => typeof text === "string").join(". "),
-        params: [...(item.parameters || []), ...(operation.parameters || [])]
-          .filter((param) => param && typeof param.name === "string")
-          .map((param) => ({ name: param.name, description: String(param.description || "") })),
+        params: /** @type {(OpenApiParamJson & { name: string })[]} */ (
+          [...(item?.parameters || []), ...(operation.parameters || [])].filter(
+            (param) => param && typeof param.name === "string"
+          )
+        ).map((param) => ({ name: param.name, description: String(param.description || "") })),
         examples:
           operation["x-examples"] || (operation.requestBody?.content?.["application/json"]?.example ? ["body"] : []),
         hasOutputSchema: Boolean(ok?.content?.["application/json"]?.schema) || words(ok?.description).length >= 3,
@@ -138,13 +161,19 @@ export function openApiTools(result) {
   );
 }
 
+/** @param {FetchedText | null | undefined} result the fetched API catalog linkset
+ * @param {string} [origin] */
 export function serviceDescUrl(result, origin = "") {
   const catalog = parseJson(result);
-  const links = Array.isArray(catalog?.linkset) ? catalog.linkset : [];
+  const links = /** @type {(Record<string, unknown> | null)[]} */ (
+    Array.isArray(catalog?.linkset) ? catalog.linkset : []
+  );
   for (const entry of links) {
-    const href = (Array.isArray(entry?.["service-desc"]) ? entry["service-desc"] : [])
-      .map((link) => link?.href)
-      .find((value) => typeof value === "string" && value);
+    const href = /** @type {string | undefined} */ (
+      /** @type {({ href?: unknown } | null)[]} */ (Array.isArray(entry?.["service-desc"]) ? entry["service-desc"] : [])
+        .map((link) => link?.href)
+        .find((value) => typeof value === "string" && value)
+    );
     if (!href) continue;
     try {
       const url = new URL(href, origin || undefined);
@@ -156,6 +185,8 @@ export function serviceDescUrl(result, origin = "") {
   return "";
 }
 
+/** @param {string} tag
+ * @param {string} name */
 const attr = (tag, name) =>
   tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "i"))?.[1] ??
   tag.match(new RegExp(`\\s${name}\\s*=\\s*'([^']*)'`, "i"))?.[1] ??
@@ -165,9 +196,9 @@ export function webmcpPageTools(html = "") {
   const source = String(html);
   const declared = [...source.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)]
     .map((match) => match[0])
-    .filter((form) => /\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0]))
+    .filter((form) => /\stoolname\s*=/i.test(/** @type {RegExpMatchArray} */ (form.match(/<form\b[^>]*>/i))[0]))
     .map((form) => {
-      const open = form.match(/<form\b[^>]*>/i)[0];
+      const open = /** @type {RegExpMatchArray} */ (form.match(/<form\b[^>]*>/i))[0];
       const params = [...form.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)]
         .map((match) => match[0])
         .filter((tag) => !/type\s*=\s*["']?(?:hidden|submit|button)/i.test(tag) && attr(tag, "name"))
@@ -185,6 +216,7 @@ export function webmcpPageTools(html = "") {
     });
   const scripted = [...source.matchAll(/registerTool\s*\(\s*\{([\s\S]{0,4000}?)\bexecute\b/g)].map((match) => {
     const body = match[1];
+    /** @param {string} key */
     const text = (key) =>
       body.match(new RegExp(`\\b${key}\\s*:\\s*(["'\`])((?:(?!\\1)[\\s\\S]){0,1500})\\1`))?.[2] || "";
     const schema = body.match(/\binputSchema\s*:([\s\S]*)$/)?.[1] || "";
@@ -205,6 +237,7 @@ export function webmcpPageTools(html = "") {
 
 export function agentHeadLinks(head = "", base = "") {
   const tags = [...String(head).matchAll(/<link\b[^>]*>/gi)].map((match) => match[0]);
+  /** @param {string} tag */
   const href = (tag) => {
     try {
       return new URL(attr(tag, "href"), base || undefined).href;
@@ -239,6 +272,9 @@ export function collectAgentTools({ files = {}, openapi = null, pages = [] } = {
   ].slice(0, MAX_TOOLS);
 }
 
+/** @param {AgentTool[]} [tools]
+ * @param {{ llmsTxtOk?: boolean, homeLinks?: { describedBy?: string, markdownAlternate?: string } | null, linkHeader?: { rel?: string, href?: string }[] }} [options]
+ * @returns {AgentToolQuality} */
 export function agentToolQualityCheck(tools = [], { llmsTxtOk = false, homeLinks = null, linkHeader = [] } = {}) {
   const graded = tools.map((tool) => ({
     source: tool.source,
@@ -254,7 +290,7 @@ export function agentToolQualityCheck(tools = [], { llmsTxtOk = false, homeLinks
   const weak = graded.filter((tool) => tool.score <= WEAK_SCORE).sort((a, b) => a.score - b.score);
   const describedBy =
     Boolean(homeLinks?.describedBy) ||
-    linkHeader.some((link) => /describedby/.test(link.rel) && /llms/i.test(link.href));
+    linkHeader.some((link) => /describedby/.test(String(link.rel)) && /llms/i.test(String(link.href)));
   const llmsV2 = llmsTxtOk ? { linked: describedBy, markdownAlternate: Boolean(homeLinks?.markdownAlternate) } : null;
   const partMisses = Object.fromEntries(
     TOOL_PARTS.map((part) => [part.key, graded.filter((tool) => tool.missing.includes(part.key)).length])
@@ -276,6 +312,7 @@ export function agentToolQualityCheck(tools = [], { llmsTxtOk = false, homeLinks
   };
 }
 
+/** @type {Record<string, string>} */
 const ACTIONS = {
   get: "Get",
   list: "List",
@@ -291,6 +328,7 @@ const ACTIONS = {
   send: "Send"
 };
 
+/** @param {{ name?: string, description?: string, missing?: string[], params?: (string | undefined)[] }} [tool] */
 export function suggestToolDescription(tool = {}) {
   const name = humanName(tool.name);
   const [first, ...rest] = name.split(" ");
@@ -313,6 +351,9 @@ export function suggestToolDescription(tool = {}) {
   return lines.join(" ");
 }
 
+/** @param {number} count
+ * @param {string} one
+ * @param {string} [many] */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const DOCS = {
   rubric: "https://arxiv.org/abs/2602.14878",
@@ -320,12 +361,14 @@ const DOCS = {
   mcp: "https://modelcontextprotocol.io/docs/concepts/tools"
 };
 
+/** @param {Partial<AgentToolQuality> | null | undefined} check
+ * @param {(repair: Record<string, unknown>) => void} add */
 export function addAgentToolQualityRepairs(check = {}, add) {
   if (!check || check.status !== "needs_review") return;
   if (check.weak?.length) {
     const lead = check.weak[0];
     const misses = TOOL_PARTS.filter((part) => check.partMisses?.[part.key]).map(
-      (part) => `${check.partMisses[part.key]} don't say ${part.label}`
+      (part) => `${check.partMisses?.[part.key]} don't say ${part.label}`
     );
     add({
       issueId: "agent-tool-descriptions",
@@ -383,10 +426,14 @@ export function addAgentToolQualityRepairs(check = {}, add) {
   }
 }
 
+/** @param {Partial<AgentToolQuality> | null | undefined} [check] */
 export function agentToolQualityPenalty(check = {}) {
   if (check?.status !== "needs_review") return 0;
+  const weak = /** @type {GradedTool[]} */ (check.weak);
   return Math.min(
     6,
-    (check.weak?.length || 0) > 0 ? 2 + Math.floor((check.weak.length / Math.max(1, check.total)) * 4) : 0
+    (check.weak?.length || 0) > 0
+      ? 2 + Math.floor((weak.length / Math.max(1, /** @type {number} */ (check.total))) * 4)
+      : 0
   );
 }
