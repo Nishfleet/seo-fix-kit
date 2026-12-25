@@ -9,6 +9,7 @@ import {
   Suspense,
   use,
   useContext,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -1612,7 +1613,9 @@ function InsightsReady({ report, children }) {
 
 /** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open
  *   view draws first and a view you open next is ready and keeps its state. The open view comes from the tabs above
- *   by context, so a switch changes only which view shows, and leaves each view's own tree as it was. */
+ *   by context, so a switch changes only which view shows, and leaves each view's own tree as it was. The tab row
+ *   answers the click at once and the views follow in a deferred render, so revealing a large view never holds up the
+ *   click's next paint. */
 function TabPanel({ name, view = false, children }) {
   const open = useContext(OpenView) === name;
   return (
@@ -1702,6 +1705,7 @@ function ReportTabs({
   const viewRef = useRef(null);
   const focusNext = useRef("");
   const view = isView(active) ? tabs.find((tab) => tab.key === active) : null;
+  const shownView = useDeferredValue(active);
   const ViewHeading = crumbSlot ? "h1" : "h2";
 
   useEffect(() => {
@@ -1847,7 +1851,7 @@ function ReportTabs({
           {viewActions?.(view.key)}
         </div>
       )}
-      <OpenView.Provider value={active}>{children}</OpenView.Provider>
+      <OpenView.Provider value={shownView}>{children}</OpenView.Provider>
     </>
   );
 }
