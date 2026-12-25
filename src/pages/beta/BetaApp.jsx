@@ -1166,6 +1166,7 @@ export function BetaApp() {
                 input?.select();
               }}
               onRetry={() => auditFormRef.current?.requestSubmit()}
+              origin={auditFormRef}
               status={auditStatus}
               target={targetUrl}
             />

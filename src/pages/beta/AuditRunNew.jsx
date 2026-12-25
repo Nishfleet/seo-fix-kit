@@ -1,4 +1,5 @@
 import { Link } from "../../lib/router.jsx";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { auditJobDetail } from "../../lib/labels.js";
 import { TONES, crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
@@ -37,7 +38,7 @@ function Squares({ done, total, tones = null }) {
   );
 }
 
-function Progress({ job, message, host }) {
+function Progress({ job, message, host, titleRef = undefined }) {
   const total = Math.max(1, Number(job?.maxPages || 10));
   const done = Math.min(total, Number(job?.pagesDone || 0));
   const critical = Number(job?.criticalSoFar || 0);
@@ -51,7 +52,9 @@ function Progress({ job, message, host }) {
   return (
     <div className="ar-run">
       <div className="ar-head">
-        <h3 className="ar-title">{`Checking ${host}`}</h3>
+        <h3 className="ar-title" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
+          {`Checking ${host}`}
+        </h3>
         <p className="ar-line">{line}</p>
       </div>
       <div
@@ -83,10 +86,10 @@ function Progress({ job, message, host }) {
   );
 }
 
-function Failed({ host, message, onRetry, onEdit }) {
+function Failed({ host, message, onRetry, onEdit, titleRef }) {
   return (
     <div className="ar-failed" role="alert">
-      <h3 className="ar-title">{`The audit of ${host} didn’t finish`}</h3>
+      <h3 className="ar-title" ref={titleRef} tabIndex={-1}>{`The audit of ${host} didn’t finish`}</h3>
       <p className="ar-reason">{message || "Something went wrong while checking the site."}</p>
       <ul className="ar-tips">
         <li>Open the address in a browser to check it loads.</li>
@@ -104,14 +107,14 @@ function Failed({ host, message, onRetry, onEdit }) {
   );
 }
 
-function Finished({ job, host }) {
+function Finished({ job, host, titleRef }) {
   const tones = job?.report ? finishedTones(job.report) : [];
   const total = Math.max(1, tones.length || Number(job?.pagesDone || job?.maxPages || 1));
   const path = job?.reportPath || (job?.reportId ? `/beta/reports/${encodeURIComponent(job.reportId)}` : "");
   return (
     <div className="ar-run" role="status">
       <div className="ar-head">
-        <h3 className="ar-title">
+        <h3 className="ar-title" ref={titleRef} tabIndex={-1}>
           <span aria-hidden="true" className="ar-tick">
             ✓
           </span>
@@ -134,15 +137,21 @@ function Finished({ job, host }) {
   );
 }
 
-export default function AuditRunNew({ status, job, message, target, onRetry, onEdit }) {
+/** @param {{ status: string, job: any, message: string, target: string, onRetry: () => void, onEdit: () => void,
+ *   origin: { current: HTMLElement | null } }} props the form that started the audit is the origin: while focus was
+ *   in it or was lost, each new state's heading takes focus */
+export default function AuditRunNew({ status, job, message, target, onRetry, onEdit, origin }) {
   const host = job?.targetHost || safeHostnameLabel(target) || "your site";
+  const title = useFocusResult(status, origin);
   return (
     <div aria-live="polite" className="ar">
-      {status === "loading" && <Progress host={host} job={job} message={message} />}
-      {status === "error" && <Failed host={host} message={message} onEdit={onEdit} onRetry={onRetry} />}
+      {status === "loading" && <Progress host={host} job={job} message={message} titleRef={title} />}
+      {status === "error" && (
+        <Failed host={host} message={message} onEdit={onEdit} onRetry={onRetry} titleRef={title} />
+      )}
       {status === "done" && (
         <div className="ar-swap">
-          <Finished host={host} job={job} />
+          <Finished host={host} job={job} titleRef={title} />
           <div aria-hidden="true" className="ar-held" inert>
             <Progress host={host} job={job} message={message} />
           </div>

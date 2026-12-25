@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { focusInPlace } from "./focus-in-place.js";
 
 export function useRestoreFocus() {
   useEffect(() => {
@@ -8,7 +9,7 @@ export function useRestoreFocus() {
       window.requestAnimationFrame(() => {
         const now = document.activeElement;
         if (now && now !== document.body && now.isConnected) return;
-        if (previous.isConnected && previous.getClientRects().length) previous.focus();
+        if (previous.isConnected && previous.getClientRects().length) focusInPlace(previous);
       });
     };
   }, []);

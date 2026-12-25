@@ -75,3 +75,24 @@ test("the tour's problems step sits above the rows it describes", async ({ page,
     }, "the card ends above the To fix tab, clear of its rows")
     .toBe(true);
 });
+
+for (const [how, end] of [
+  ["Esc", (page) => page.keyboard.press("Escape")],
+  ["Skip tour", (page) => page.locator(".coach-card").getByRole("button", { name: "Skip tour" }).click()]
+])
+  test(`${how} ends the tour on a scrolled report without scrolling it back to the top`, async ({
+    page,
+    request
+  }, testInfo) => {
+    const id = await openReport(page, request, testInfo, `tour-keeps-scroll-${how === "Esc" ? "esc" : "skip"}`);
+    await page.goto(`/beta/reports/${id}?look=new`);
+    const card = page.locator(".coach-card");
+    await expect(card.getByRole("button", { name: "Next" })).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 248));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    const before = await page.evaluate(() => window.scrollY);
+    await end(page);
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });

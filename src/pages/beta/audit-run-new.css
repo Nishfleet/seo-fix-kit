@@ -191,3 +191,8 @@
 :root[data-look="new"] .ar-held {
   visibility: hidden;
 }
+
+/* The run's heading takes focus when an audit starts, ends or fails, so it is read out; it shows no ring. */
+:root[data-look="new"] .ar-title[tabindex="-1"]:focus {
+  outline: none;
+}
