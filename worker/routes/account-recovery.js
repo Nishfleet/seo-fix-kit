@@ -189,7 +189,7 @@ async function showRecoveryContinue(request, env) {
   }
   return page(url, {
     title: "Finish the recovery?",
-    message: `The account (${masked}) will sign in with <strong>${escapeHtml(found.row.contact_email)}</strong>. Reports, sites, plan, teammates and connections move with it. Every device signed in to it is signed out, and its passkeys are removed.`,
+    message: `The account (${masked}) will sign in with <strong>${escapeHtml(found.row.contact_email)}</strong>. Reports, sites, plan, teammates and connections move with it. Every device signed in to it is signed out, and its passkeys and API keys are removed. A paid plan won’t renew on the previous owner’s card: it runs to the end of the period they paid for, then you can choose your own.`,
     action: tokenForm("/account/recovery/finish", token, "Finish the recovery")
   });
 }

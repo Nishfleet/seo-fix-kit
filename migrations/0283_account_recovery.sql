@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS account_recovery_contacts (
 CREATE INDEX IF NOT EXISTS idx_account_recovery_contacts_invite ON account_recovery_contacts(invite_hash);
 
 -- One recovery attempt by a contact. 'asked': the contact was emailed a start link. 'waiting': started; the owner was
--- emailed and can cancel until ready_at. 'completed': the account moved to the contact's email.
+-- emailed and can cancel until ready_at. 'finishing': a finish is running. 'completed': the account moved to the
+-- contact's email.
 -- account_email is the address the account had when the attempt began, kept as history, so it is not an identity column.
 CREATE TABLE IF NOT EXISTS account_recovery_requests (
   id TEXT PRIMARY KEY,
@@ -34,6 +35,8 @@ CREATE TABLE IF NOT EXISTS account_recovery_requests (
   owner_reminded_at TEXT,
   reminder_cancel_hash TEXT,
   cancelled_at TEXT,
+  -- Set while a finish runs; a finish that died part way can be retried after ten minutes.
+  finishing_at TEXT,
   completed_at TEXT
 );
 

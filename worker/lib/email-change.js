@@ -526,7 +526,14 @@ async function moveBriefs(env, oldEmail, newEmail) {
   for (const token of tokens) await moveBriefShare(env, token, newEmail);
 }
 
-export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date()) {
+/** @param {any} env
+ * @param {string} oldEmail
+ * @param {string} newEmail
+ * @param {Date} [now]
+ * @param {{ recordMove?: boolean }} [options] recordMove false for an account recovery: the old address is free to
+ * start a new, empty account, so nothing addressed to it may follow the account. Its plans follow by subscription.
+ * @returns {Promise<{ tables: number, resealed: number, resealFailed: number }>} */
+export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date(), { recordMove = true } = {}) {
   const [identity, reseal] = await Promise.all([
     identityStatements(env, oldEmail, newEmail),
     resealStatements(env, oldEmail, newEmail)
@@ -540,9 +547,13 @@ export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date()
     ).bind(newEmail, oldEmail),
     ...identity,
     env.WAITLIST_DB.prepare("UPDATE search_term_pool SET owner_hash = ? WHERE owner_hash = ?").bind(newHash, oldHash),
-    env.WAITLIST_DB.prepare(
-      "INSERT INTO account_email_moves (old_email, new_email, moved_at) VALUES (?, ?, ?) ON CONFLICT(old_email) DO UPDATE SET new_email = excluded.new_email, moved_at = excluded.moved_at"
-    ).bind(oldEmail, newEmail, now.toISOString()),
+    ...(recordMove
+      ? [
+          env.WAITLIST_DB.prepare(
+            "INSERT INTO account_email_moves (old_email, new_email, moved_at) VALUES (?, ?, ?) ON CONFLICT(old_email) DO UPDATE SET new_email = excluded.new_email, moved_at = excluded.moved_at"
+          ).bind(oldEmail, newEmail, now.toISOString())
+        ]
+      : []),
     env.WAITLIST_DB.prepare("UPDATE account_email_moves SET new_email = ? WHERE new_email = ?").bind(newEmail, oldEmail)
   ]);
   await moveBriefs(env, oldEmail, newEmail).catch((error) =>

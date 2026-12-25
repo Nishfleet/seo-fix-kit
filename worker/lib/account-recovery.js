@@ -1,5 +1,7 @@
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { recordWorkspaceEvent } from "./audit-log.js";
+import { notifyAdminBillingAlert } from "../routes/billing/fix-request-notifications.js";
+import { cancelDodoNow, dodoRetentionReady, fetchDodoSubscription, scheduleDodoCancel } from "./retention.js";
 import { cleanNewEmail, emailInUse, moveAccountEmail } from "./email-change.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "./email-language.js";
 import { sendWorkerEmail } from "./email.js";
@@ -12,6 +14,7 @@ import {
   recoveryReadyMessage,
   recoveryRequestedMessage,
   recoveryStartLinkMessage,
+  recoveryTeamNoticeMessage,
   recoveryWaitingMessage
 } from "./recovery-emails.js";
 import { constantTimeEqual, sha256Hex } from "./security.js";
@@ -31,6 +34,7 @@ const CODE_MINUTES = 10;
 const CODE_ATTEMPTS = 3;
 const DAILY_CODES = 5;
 const DAY_MS = 86_400_000;
+const STALE_FINISH_MS = 10 * 60_000;
 
 const randomHex32 = () =>
   [...crypto.getRandomValues(new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -398,7 +402,8 @@ async function sendFinishLink(env, row, { origin, now }) {
 /** @param {any} env
  * @param {string} token
  * @param {Date} [now]
- * @returns {Promise<null | { row: any, step: "start" | "waiting" | "finish" }>} where the contact's link stands */
+ * @returns {Promise<null | { row: any, step: "start" | "waiting" | "finish" }>} where the contact's link stands: the
+ * start link works only to start, and after that only the newest link sent works */
 export async function recoveryForToken(env, token, now = new Date()) {
   if (!isToken(token)) return null;
   const hash = await sha256Hex(token);
@@ -409,8 +414,11 @@ export async function recoveryForToken(env, token, now = new Date()) {
     .first();
   if (!row || row.cancelled_at || row.completed_at) return null;
   const at = now.toISOString();
-  if (row.status === "asked") return row.start_expires_at > at ? { row, step: "start" } : null;
-  if (row.status !== "waiting") return null;
+  if (row.status === "asked")
+    return row.token_hash === hash && row.start_expires_at > at ? { row, step: "start" } : null;
+  const staleFinish =
+    row.status === "finishing" && String(row.finishing_at || "") <= new Date(now.getTime() - STALE_FINISH_MS).toISOString();
+  if ((row.status !== "waiting" && !staleFinish) || row.finish_hash !== hash) return null;
   if (row.ready_at > at) return { row, step: "waiting" };
   return row.finish_expires_at > at ? { row, step: "finish" } : null;
 }
@@ -433,16 +441,18 @@ export async function startRecovery(env, { token, origin, request, now = new Dat
   if (!(await stillContact(env, row)) || (await waitingRequestFor(env, row.account_email)))
     return { ok: false, error: "This recovery can't start. The owner may have removed you as their contact." };
   const cancelToken = randomHex32();
+  const continueToken = randomHex32();
   const readyAt = later(now, RECOVERY_WAIT_DAYS * DAY_MS);
   const started = await env.WAITLIST_DB.prepare(
     `UPDATE account_recovery_requests SET status = 'waiting', started_at = ?, ready_at = ?, finish_expires_at = ?,
-      cancel_hash = ? WHERE id = ? AND status = 'asked'`
+      cancel_hash = ?, finish_hash = ? WHERE id = ? AND status = 'asked'`
   )
     .bind(
       now.toISOString(),
       readyAt,
       later(now, (RECOVERY_WAIT_DAYS + RECOVERY_FINISH_DAYS) * DAY_MS),
       await sha256Hex(cancelToken),
+      await sha256Hex(continueToken),
       row.id
     )
     .run();
@@ -462,7 +472,7 @@ export async function startRecovery(env, { token, origin, request, now = new Dat
   if (!warned) {
     await env.WAITLIST_DB.prepare(
       `UPDATE account_recovery_requests SET status = 'asked', started_at = NULL, ready_at = NULL,
-        finish_expires_at = NULL, cancel_hash = NULL WHERE id = ? AND status = 'waiting'`
+        finish_expires_at = NULL, cancel_hash = NULL, finish_hash = NULL WHERE id = ? AND status = 'waiting'`
     )
       .bind(row.id)
       .run();
@@ -475,10 +485,25 @@ export async function startRecovery(env, { token, origin, request, now = new Dat
   await send(
     env,
     row.contact_email,
-    (t) => recoveryWaitingMessage({ readyAt, link: `${origin}/account/recovery/continue?token=${token}`, t }),
+    (t) => recoveryWaitingMessage({ readyAt, link: `${origin}/account/recovery/continue?token=${continueToken}`, t }),
     "account-recovery:waiting",
     row.account_email
   );
+  const { results: teammates = [] } = await env.WAITLIST_DB.prepare(
+    "SELECT member_email FROM team_members WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL LIMIT 25"
+  )
+    .bind(row.account_email)
+    .all()
+    .catch(() => ({ results: [] }));
+  for (const { member_email: teammate } of teammates) {
+    if (!teammate || teammate === row.contact_email) continue;
+    await send(
+      env,
+      teammate,
+      (t) => recoveryTeamNoticeMessage({ accountEmail: row.account_email, contactEmail: row.contact_email, readyAt, t }),
+      "account-recovery:teammate"
+    );
+  }
   await recordWorkspaceEvent(env, request, {
     ownerEmail: row.account_email,
     action: "recovery.requested",
@@ -525,8 +550,11 @@ export async function cancelRecovery(env, { accountEmail, request, now = new Dat
 /** @param {any} env
  * @param {{ token: string, request?: Request, now?: Date }} options
  * @returns {Promise<{ ok: boolean, error?: string, oldEmail?: string, newEmail?: string }>} moves the account to the
- * contact, signs out every device, and removes what belonged to the person who lost it: passkeys, API keys and
- * connected apps, and an allowlist of their networks that would lock the new holder out */
+ * contact. First every paid plan and add-on is set to end when the period already paid for ends, so the old owner's
+ * card is never charged again; if that fails nothing moves and we're alerted. Then it signs out every device and
+ * removes what belonged to the person who lost the account: passkeys, API keys and connected apps, and an allowlist
+ * of their networks that would lock the new holder out. A step that fails puts the recovery back so the link works
+ * again. */
 export async function finishRecovery(env, { token, request, now = new Date() }) {
   const found = await recoveryForToken(env, token, now);
   if (!found || found.step !== "finish")
@@ -542,16 +570,48 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
     };
   }
   const claimed = await env.WAITLIST_DB.prepare(
-    "UPDATE account_recovery_requests SET status = 'completed', completed_at = ? WHERE id = ? AND status = 'waiting' AND cancelled_at IS NULL"
+    `UPDATE account_recovery_requests SET status = 'finishing', finishing_at = ? WHERE id = ? AND cancelled_at IS NULL
+      AND (status = 'waiting' OR (status = 'finishing' AND finishing_at <= ?))`
   )
-    .bind(now.toISOString(), row.id)
+    .bind(now.toISOString(), row.id, new Date(now.getTime() - STALE_FINISH_MS).toISOString())
     .run();
   if (Number(claimed?.meta?.changes || 0) !== 1) return { ok: false, error: "This recovery was already finished." };
+  const release = () =>
+    env.WAITLIST_DB.prepare("UPDATE account_recovery_requests SET status = 'waiting' WHERE id = ? AND status = 'finishing'")
+      .bind(row.id)
+      .run();
   const oldEmail = row.account_email;
   const newEmail = row.contact_email;
-  await moveAccountEmail(env, oldEmail, newEmail, now);
+  const billing = await stopRenewals(env, oldEmail);
+  if (!billing.ok) {
+    await release();
+    await notifyAdminBillingAlert(env, {
+      reason: "recovery_billing_not_stopped",
+      ownerEmail: oldEmail,
+      detail: { contact: newEmail, "not stopped": billing.failed.join("; ") },
+      eventType: "account recovery",
+      webhookId: row.id,
+      advice:
+        "The recovery contact's finish link didn't move the account because these plans would keep renewing on the old owner's card. Set each to end at the close of its paid period (or cancel a Shopify plan once the period ends), then ask the contact to open their link again."
+    }).catch(() => null);
+    return {
+      ok: false,
+      error:
+        "We couldn't stop the account's plan renewing on the old owner's card, so the account didn't move. We've told our team, and they'll email you. You can also try this link again later."
+    };
+  }
+  try {
+    await moveAccountEmail(env, oldEmail, newEmail, now, { recordMove: false });
+  } catch (error) {
+    console.error("Account recovery move failed", error?.message || "");
+    await release();
+    return { ok: false, error: "Something went wrong moving the account. Nothing changed. Try this link again." };
+  }
   const at = now.toISOString();
   await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      "UPDATE account_recovery_requests SET status = 'completed', completed_at = ? WHERE id = ?"
+    ).bind(at, row.id),
     env.WAITLIST_DB.prepare(
       "UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL"
     ).bind(at, newEmail),
@@ -563,26 +623,65 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
     env.WAITLIST_DB.prepare("DELETE FROM workspace_ip_allowlist WHERE owner_email = ?").bind(newEmail),
     env.WAITLIST_DB.prepare("DELETE FROM account_recovery_contacts WHERE owner_email = ?").bind(newEmail)
   ]);
+  const plans = billing.plans;
   await send(
     env,
     oldEmail,
-    (t) => recoveryCompletedMessage({ oldEmail, newEmail, forOwner: true, t }),
+    (t) => recoveryCompletedMessage({ oldEmail, newEmail, forOwner: true, plans, t }),
     "account-recovery:completed-owner",
     newEmail
   );
   await send(
     env,
     newEmail,
-    (t) => recoveryCompletedMessage({ oldEmail, newEmail, forOwner: false, t }),
+    (t) => recoveryCompletedMessage({ oldEmail, newEmail, forOwner: false, plans, t }),
     "account-recovery:completed-contact"
   );
   await recordWorkspaceEvent(env, request, {
     ownerEmail: newEmail,
     action: "recovery.completed",
-    target: `from ${oldEmail}; every device signed out, passkeys and API keys removed, allowed networks cleared`,
+    target: `from ${oldEmail}; every device signed out, passkeys and API keys removed, allowed networks cleared${
+      plans.length ? `; ${plans.length === 1 ? "the plan ends" : "plans end"} ${plans[0].endsAt.slice(0, 10)} with no more renewals` : ""
+    }`,
     actor: newEmail
   });
   return { ok: true, oldEmail, newEmail };
+}
+
+/** @description Sets every paid plan and add-on on the account to end when the period already paid for ends, so
+ * nothing renews on the old owner's card. The account keeps the plan until then. Shopify can only cancel straight
+ * away, so a Shopify-billed plan counts as a failure and our team handles it.
+ * @param {any} env
+ * @param {string} ownerEmail
+ * @returns {Promise<{ ok: boolean, plans: Array<{ offerKey: string, endsAt: string }>, failed: string[] }>} */
+export async function stopRenewals(env, ownerEmail) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT offer_key, status, provider, subscription_id, current_period_end FROM offer_entitlements WHERE
+      owner_email = ? AND status IN ('active', 'paused') AND revoked_at IS NULL AND subscription_id IS NOT NULL AND
+      subscription_id != ''`
+  )
+    .bind(ownerEmail)
+    .all();
+  const plans = [];
+  const failed = [];
+  for (const row of results) {
+    if (row.provider !== "dodo" || !dodoRetentionReady(env)) {
+      failed.push(`${row.offer_key} (${row.provider}${row.provider === "dodo" ? ", Dodo isn't set up" : ""})`);
+      continue;
+    }
+    try {
+      if (row.status === "paused") {
+        await cancelDodoNow(env, row.subscription_id, { comment: "Account recovered by its recovery contact" });
+        continue;
+      }
+      await scheduleDodoCancel(env, row.subscription_id, { comment: "Account recovered by its recovery contact" });
+      const live = await fetchDodoSubscription(env, row.subscription_id).catch(() => null);
+      plans.push({ offerKey: row.offer_key, endsAt: live?.nextBillingDate || row.current_period_end || "" });
+    } catch (error) {
+      failed.push(`${row.offer_key} (${error?.message || "Dodo error"})`);
+    }
+  }
+  return { ok: failed.length === 0, plans, failed };
 }
 
 /** @description Scheduled: tells each contact once that their recovery can be finished.

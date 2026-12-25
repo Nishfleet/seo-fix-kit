@@ -1,4 +1,5 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import { OFFER_CATALOG } from "../../shared/offers.js";
 import { same } from "./email-language.js";
 
 /** @typedef {(text: string) => string} Translate */
@@ -103,6 +104,17 @@ export function recoveryRequestedMessage({ contactEmail, readyAt, cancelLink, re
   });
 }
 
+/** @param {{ accountEmail: string, contactEmail: string, readyAt: string, t?: Translate }} options */
+export function recoveryTeamNoticeMessage({ accountEmail, contactEmail, readyAt, t = same }) {
+  return message({
+    subject: t(`The SEO Fix Kit account you work in may move to ${contactEmail}`),
+    body: t(
+      `The owner of the SEO Fix Kit account ${accountEmail} named ${contactEmail} as their recovery contact, and ${contactEmail} has started recovering it. Unless the owner cancels, the account moves to ${contactEmail} on ${recoveryTime(readyAt, t)}, and you'll keep working in it. If the owner didn't expect this, tell them now: they can cancel from the email we sent them or under Settings, Security.`
+    ),
+    t
+  });
+}
+
 /** @param {{ readyAt: string, link: string, t?: Translate }} options */
 export function recoveryWaitingMessage({ readyAt, link, t = same }) {
   const when = recoveryTime(readyAt, t);
@@ -140,21 +152,51 @@ export function recoveryCancelledMessage({ t = same } = {}) {
   });
 }
 
-/** @param {{ oldEmail: string, newEmail: string, forOwner: boolean, t?: Translate }} options */
-export function recoveryCompletedMessage({ oldEmail, newEmail, forOwner, t = same }) {
-  return forOwner
-    ? message({
-        subject: t("Your SEO Fix Kit account was recovered"),
-        body: t(
-          `Your recovery contact ${newEmail} finished recovering your SEO Fix Kit account, so it now signs in with ${newEmail} instead of ${oldEmail}. Every device was signed out, and its passkeys and API keys were removed. If you didn't expect this, reply to this email straight away.`
+const planName = (key) => OFFER_CATALOG.find((offer) => offer.key === key)?.name || key;
+
+/** @param {Array<{ offerKey: string, endsAt: string }>} plans
+ * @param {Translate & { locale?: string }} t
+ * @returns {string} "Pro until 3 February 2027 at 10:00 UTC, Repair Agent until …" */
+function planLine(plans, t) {
+  return plans.map((plan) => t(`${planName(plan.offerKey)} until ${recoveryTime(plan.endsAt, t)}`)).join(", ");
+}
+
+/** @param {{ oldEmail: string, newEmail: string, forOwner: boolean, plans?: Array<{ offerKey: string, endsAt: string }>, t?: Translate }} options */
+export function recoveryCompletedMessage({ oldEmail, newEmail, forOwner, plans = [], t = same }) {
+  const paid = plans.filter((plan) => plan.endsAt);
+  if (forOwner) {
+    return message({
+      subject: t("Your SEO Fix Kit account was recovered"),
+      body: [
+        t(
+          `Your recovery contact ${newEmail} finished recovering your SEO Fix Kit account, so it now signs in with ${newEmail} instead of ${oldEmail}. Every device was signed out, and its passkeys and API keys were removed.`
         ),
-        t
-      })
-    : message({
-        subject: t("You recovered the SEO Fix Kit account"),
-        body: t(
-          `The account that used ${oldEmail} now signs in with ${newEmail}. Sign in with this address to open it. Its API keys were turned off, so make new ones under Developers if you need them, and add a passkey and a recovery contact of your own under Settings, Security. Receipts from Dodo Payments still go to the email on the billing profile: change it with Manage billing.`
-        ),
-        t
-      });
+        plans.length
+          ? t(
+              "We've stopped the plan renewing, so no more payments will be taken from your card. It runs to the end of the period you already paid for, then stops."
+            )
+          : "",
+        t("If you didn't expect this, reply to this email straight away.")
+      ]
+        .filter(Boolean)
+        .join(" "),
+      t
+    });
+  }
+  return message({
+    subject: t("You recovered the SEO Fix Kit account"),
+    body: [
+      t(
+        `The account that used ${oldEmail} now signs in with ${newEmail}. Sign in with this address to open it. Its API keys were turned off, so make new ones under Developers if you need them, and add a passkey and a recovery contact of your own under Settings, Security.`
+      ),
+      paid.length
+        ? t(
+            `The plan was paid for by the previous owner, so it won't renew: ${planLine(paid, t)}. When it ends, choose a plan with your own card under Settings, Billing to keep going. Your reports and sites stay in the account.`
+          )
+        : ""
+    ]
+      .filter(Boolean)
+      .join(" "),
+    t
+  });
 }

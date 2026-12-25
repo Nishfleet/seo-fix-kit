@@ -177,7 +177,8 @@ test("asking to recover never says whether the address is a contact", async () =
 test("starting a recovery emails the owner a cancel link, and it can't finish during the wait", async () => {
   const w = world();
   await withActiveContact(w);
-  const { link, cancel } = await startedRecovery(w);
+  const { cancel } = await startedRecovery(w);
+  const link = tokenIn(lastTo(w, CONTACT), "/account/recovery/continue");
   assert.ok(cancel, "the owner gets a cancel link");
   assert.match(String(lastTo(w, OWNER).subject), /asked to recover your SEO Fix Kit account/);
   const [row] = w.db.rows("SELECT started_at, ready_at FROM account_recovery_requests WHERE status = 'waiting'");
@@ -341,4 +342,190 @@ test("an email change by the owner stops a recovery of the old address", async (
   const moved = await call(w.env, "/account/email-change", { method: "POST", form: { token: "a".repeat(64) } });
   assert.equal(moved.status, 200, moved.text);
   assert.equal(w.db.rows("SELECT status FROM account_recovery_requests WHERE status = 'waiting'").length, 0);
+});
+
+const DODO = { DODO_SEOFIXKIT_API_KEY: "k", DODO_SEOFIXKIT_ENVIRONMENT: "test_mode" };
+
+function fakeDodo({ fail = false } = {}) {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input instanceof Request ? input.url : input);
+    calls.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null });
+    if (fail) return Response.json({ message: "Dodo is down" }, { status: 503 });
+    if ((init.method || "GET") === "GET")
+      return Response.json({ status: "active", next_billing_date: "2027-01-20T00:00:00.000Z", cancel_at_next_billing_date: true });
+    return Response.json({ ok: true });
+  };
+  return { calls, restore: () => (globalThis.fetch = original) };
+}
+
+function paidPlan(w, owner = OWNER, extra = {}) {
+  const now = new Date().toISOString();
+  w.db.insert("offer_entitlements", {
+    id: `ent-${extra.offer_key || "pro"}`,
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    status: "active",
+    provider: "dodo",
+    subscription_id: "sub_old_owner",
+    current_period_end: "2027-01-19T00:00:00.000Z",
+    created_at: now,
+    updated_at: now,
+    ...extra
+  });
+}
+
+async function readyToFinish(w) {
+  await withActiveContact(w);
+  const { link } = await startedRecovery(w);
+  const waiting = tokenIn(lastTo(w, CONTACT), "/account/recovery/continue");
+  endWait(w);
+  await sendRecoveryReadyEmails(w.env, { appOrigin: ORIGIN });
+  return { start: link, waiting, finish: tokenIn(lastTo(w, CONTACT), "/account/recovery/continue") };
+}
+
+test("only the newest link works: the start link and earlier links can't finish a recovery", async () => {
+  const w = world();
+  await withActiveContact(w);
+  const { link: start } = await startedRecovery(w);
+  const waiting = tokenIn(lastTo(w, CONTACT), "/account/recovery/continue");
+  assert.notEqual(waiting, start, "starting sends a fresh link");
+  const startPage = await call(w.env, `/account/recovery/continue?token=${start}`);
+  assert.doesNotMatch(startPage.text, /Finish the recovery\?|can finish/i);
+  endWait(w);
+  await sendRecoveryReadyEmails(w.env, { appOrigin: ORIGIN });
+  const finish = tokenIn(lastTo(w, CONTACT), "/account/recovery/continue");
+  assert.notEqual(finish, waiting);
+  for (const old of [start, waiting]) {
+    const tried = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: old } });
+    assert.equal(tried.status, 409, "an old link does nothing");
+  }
+  assert.equal(w.db.rows("SELECT status FROM account_recovery_requests")[0].status, "waiting");
+  const done = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+  assert.equal(done.status, 200, done.text);
+});
+
+test("a move that fails part way puts the recovery back, and the same link finishes it later", async () => {
+  const w = world();
+  const { finish } = await readyToFinish(w);
+  const realBatch = w.db.batch.bind(w.db);
+  w.db.batch = async () => {
+    throw new Error("D1 went away");
+  };
+  const failed = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+  w.db.batch = realBatch;
+  assert.notEqual(failed.status, 200);
+  assert.match(failed.text, /Nothing changed/);
+  assert.equal(w.db.rows("SELECT status FROM account_recovery_requests")[0].status, "waiting");
+  assert.equal(w.db.rows("SELECT owner_email FROM account_recovery_contacts")[0].owner_email, OWNER);
+  const done = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+  assert.equal(done.status, 200, done.text);
+  assert.equal(w.db.rows("SELECT status FROM account_recovery_requests")[0].status, "completed");
+});
+
+test("finishing stops the old owner's plan renewing, keeps it to the paid date, and tells both people", async () => {
+  const w = world();
+  Object.assign(w.env, DODO);
+  paidPlan(w);
+  const dodo = fakeDodo();
+  try {
+    const { finish } = await readyToFinish(w);
+    const done = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+    assert.equal(done.status, 200, done.text);
+    const patch = dodo.calls.find((c) => c.method === "PATCH");
+    assert.ok(patch?.url.endsWith("/subscriptions/sub_old_owner"), "the renewal is stopped at Dodo");
+    assert.equal(patch.body.cancel_at_next_billing_date, true, "it ends at the close of the paid period");
+    const plan = w.db.rows("SELECT owner_email, status FROM offer_entitlements")[0];
+    assert.deepEqual(plan, { owner_email: CONTACT, status: "active" }, "the account keeps the plan until then");
+    assert.match(String(lastTo(w, OWNER).text), /no more payments will be taken/);
+    assert.match(String(lastTo(w, CONTACT).text), /won't renew: Pro until .*2027.*your own card/s);
+  } finally {
+    dodo.restore();
+  }
+});
+
+test("if the renewal can't be stopped the account doesn't move and we're alerted", async () => {
+  const w = world();
+  Object.assign(w.env, DODO, { SEOFIXKIT_ADMIN_EMAIL: "ops@seofixkit.com" });
+  paidPlan(w);
+  const dodo = fakeDodo({ fail: true });
+  try {
+    const { finish } = await readyToFinish(w);
+    const failed = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+    assert.notEqual(failed.status, 200);
+    assert.match(failed.text, /didn.{1,6}t move/);
+    assert.equal(w.db.rows("SELECT status FROM account_recovery_requests")[0].status, "waiting");
+    assert.equal(w.db.rows("SELECT owner_email FROM offer_entitlements")[0].owner_email, OWNER);
+    assert.equal(w.db.rows("SELECT owner_email FROM beta_sessions WHERE revoked_at IS NULL")[0].owner_email, OWNER);
+    const alert = lastTo(w, "ops@seofixkit.com");
+    assert.match(String(alert?.subject), /recovery_billing_not_stopped/, "our team hears about it");
+    assert.match(String(alert?.text), /proof_monitoring/);
+  } finally {
+    dodo.restore();
+  }
+});
+
+test("a Shopify-billed plan can't be stopped at period end, so the move waits for our team", async () => {
+  const w = world();
+  Object.assign(w.env, DODO);
+  paidPlan(w, OWNER, { provider: "shopify", subscription_id: "gid://shopify/AppSubscription/1" });
+  const { finish } = await readyToFinish(w);
+  const failed = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+  assert.notEqual(failed.status, 200);
+  assert.equal(w.db.rows("SELECT status FROM account_recovery_requests")[0].status, "waiting");
+});
+
+test("after a recovery the old address can start a new, empty account", async () => {
+  const w = world();
+  const { finish } = await readyToFinish(w);
+  const done = await call(w.env, "/account/recovery/finish", { method: "POST", form: { token: finish } });
+  assert.equal(done.status, 200, done.text);
+  assert.equal(w.db.rows("SELECT COUNT(*) AS n FROM account_email_moves")[0].n, 0, "nothing follows the old address");
+  const { emailInUse, currentAccountEmail } = await import("../worker/lib/email-change.js");
+  assert.equal(await emailInUse(w.env, OWNER), false, "the old address is free");
+  assert.equal(await currentAccountEmail(w.env, OWNER), OWNER, "and it signs in to its own, new account");
+});
+
+test("after a recovery, Dodo events for the old owner's plan reach the account, not the old address", async () => {
+  const plansKit = await import("./support/dodo-plans.mjs");
+  const { moveAccountEmail } = await import("../worker/lib/email-change.js");
+  const restore = plansKit.stubDodo();
+  try {
+    const { db, env } = plansKit.planWorld();
+    const first = await plansKit.send(env, plansKit.webhook(plansKit.subscriptionEvent("pro", "active"), "wh_a"));
+    assert.ok(first.status < 300, JSON.stringify(first.body));
+    const oldOwner = db.rows("SELECT owner_email FROM offer_entitlements")[0].owner_email;
+    await moveAccountEmail(env, oldOwner, CONTACT, new Date(), { recordMove: false });
+    for (const [status, id] of [["renewed", "wh_b"], ["cancelled", "wh_c"]]) {
+      const result = await plansKit.send(
+        env,
+        plansKit.webhook(plansKit.subscriptionEvent("pro", status, "2027-01-20T00:00:00.000Z"), id)
+      );
+      assert.ok(result.status < 300, JSON.stringify(result.body));
+    }
+    const rows = db.rows("SELECT owner_email, status FROM offer_entitlements");
+    assert.deepEqual(rows, [{ owner_email: CONTACT, status: "cancelled" }], "the plan stays with the account");
+  } finally {
+    restore();
+  }
+});
+
+test("teammates hear about a recovery too, so someone can warn the owner", async () => {
+  const w = world();
+  const now = new Date().toISOString();
+  w.db.insert("team_members", {
+    id: "tm-1",
+    owner_email: OWNER,
+    member_email: "dev@acme.dev",
+    role: "editor",
+    status: "active",
+    created_at: now,
+    updated_at: now
+  });
+  await withActiveContact(w);
+  await startedRecovery(w);
+  const notice = lastTo(w, "dev@acme.dev");
+  assert.match(String(notice?.subject), /may move to backup@gmail\.example/);
+  assert.match(String(notice?.text), /cancel/);
 });
