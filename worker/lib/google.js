@@ -325,7 +325,31 @@ async function analyticsConsentGap(accessToken, property, range, host) {
 
 export { AI_ASSISTANT_SOURCES };
 const AI_SOURCE_REGEX =
-  ".*(chatgpt\\.com|openai\\.com|perplexity\\.ai|gemini\\.google\\.com|bard\\.google\\.com|copilot\\.microsoft\\.com|copilot\\.cloud\\.microsoft|claude\\.ai|chat\\.deepseek\\.com|meta\\.ai|you\\.com).*";
+  ".*(chatgpt\\.com|openai\\.com|perplexity\\.ai|gemini\\.google\\.com|bard\\.google\\.com|copilot\\.microsoft\\.com|copilot\\.cloud\\.microsoft|claude\\.ai|chat\\.deepseek\\.com|grok\\.com|meta\\.ai|you\\.com).*";
+
+export const GA4_AI_CHANNEL = "AI Assistant";
+
+/** @description GA4 filter for sessions from AI assistants: the sources we name, or GA4's own AI Assistant channel, which also files assistants that Google recognises and we don't list. */
+export const GA4_AI_FILTER = {
+  orGroup: {
+    expressions: [
+      { filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: AI_SOURCE_REGEX } } },
+      {
+        filter: {
+          fieldName: "sessionDefaultChannelGroup",
+          stringFilter: { matchType: "EXACT", value: GA4_AI_CHANNEL }
+        }
+      }
+    ]
+  }
+};
+
+const GA4_AI_DIMENSIONS = [
+  { name: "hostName" },
+  { name: "sessionSource" },
+  { name: "landingPage" },
+  { name: "sessionDefaultChannelGroup" }
+];
 
 export function aiReferralSummary(rows = [], host = "") {
   const wanted = hostKey(host);
@@ -334,9 +358,13 @@ export function aiReferralSummary(rows = [], host = "") {
   let sessions = 0;
   let keyEvents = 0;
   for (const row of rows) {
-    const [hostName, source, landingPage] = (row?.dimensionValues || []).map((value) => String(value?.value || ""));
+    const [hostName, source, landingPage, channel] = (row?.dimensionValues || []).map((value) =>
+      String(value?.value || "")
+    );
     if (wanted && hostKey(hostName) !== wanted) continue;
-    const name = AI_ASSISTANT_SOURCES.find(([, pattern]) => pattern.test(source.toLowerCase()))?.[0];
+    const name =
+      AI_ASSISTANT_SOURCES.find(([, pattern]) => pattern.test(source.toLowerCase()))?.[0] ||
+      (channel === GA4_AI_CHANNEL ? source.toLowerCase() || "Other AI assistant" : "");
     if (!name) continue;
     const [rowSessions, rowEvents] = (row?.metricValues || []).map((value) => Number(value?.value || 0));
     sessions += rowSessions;
@@ -362,11 +390,9 @@ export function aiReferralSummary(rows = [], host = "") {
 async function analyticsAiReferrals(accessToken, property, range, host) {
   const payload = await googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
     dateRanges: [range],
-    dimensions: [{ name: "hostName" }, { name: "sessionSource" }, { name: "landingPage" }],
+    dimensions: GA4_AI_DIMENSIONS,
     metrics: [{ name: "sessions" }, { name: "keyEvents" }],
-    dimensionFilter: {
-      filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: AI_SOURCE_REGEX } }
-    },
+    dimensionFilter: GA4_AI_FILTER,
     orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
     limit: 500
   });
@@ -404,11 +430,9 @@ export async function ga4AiReferralReport(accessToken, property, range, host) {
     analyticsLandingPages(accessToken, property, range, host),
     googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
       dateRanges: [range],
-      dimensions: [{ name: "hostName" }, { name: "sessionSource" }, { name: "landingPage" }],
+      dimensions: GA4_AI_DIMENSIONS,
       metrics: [{ name: "sessions" }, { name: "keyEvents" }],
-      dimensionFilter: {
-        filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: AI_SOURCE_REGEX } }
-      },
+      dimensionFilter: GA4_AI_FILTER,
       orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
       limit: 1000
     })
