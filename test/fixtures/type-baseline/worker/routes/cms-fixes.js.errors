@@ -174,7 +174,6 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'error' implicitly has an 'any' type.
 TS7006: Parameter 'id' implicitly has an 'any' type.
 TS7006: Parameter 'id' implicitly has an 'any' type.
-TS7006: Parameter 'init' implicitly has an 'any' type.
 TS7006: Parameter 'issueIds' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'location' implicitly has an 'any' type.
@@ -227,7 +226,6 @@ TS7006: Parameter 'state' implicitly has an 'any' type.
 TS7006: Parameter 'state' implicitly has an 'any' type.
 TS7006: Parameter 'status' implicitly has an 'any' type.
 TS7006: Parameter 'status' implicitly has an 'any' type.
-TS7006: Parameter 'url' implicitly has an 'any' type.
 TS7031: Binding element 'adapter' implicitly has an 'any' type.
 TS7031: Binding element 'connection' implicitly has an 'any' type.
 TS7031: Binding element 'expectedBefore' implicitly has an 'any' type.
