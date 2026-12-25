@@ -29,11 +29,11 @@ const LargeCrawlProofBody = body(
     pages: z
       .array(z.unknown())
       .nullish()
-      .transform((rows) => rows || []),
+      .transform((rows) => (rows || []).filter((row) => row && typeof row === "object" && !Array.isArray(row))),
     failures: z
       .array(z.unknown())
       .nullish()
-      .transform((rows) => rows || []),
+      .transform((rows) => (rows || []).filter((row) => row && typeof row === "object" && !Array.isArray(row))),
     proofToken: text(256)
   },
   { proof_token: "proofToken" }
