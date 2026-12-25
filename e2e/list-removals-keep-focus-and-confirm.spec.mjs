@@ -25,6 +25,7 @@ test("deleting a comment confirms in a toast and moves focus to the next comment
     await box.fill(text);
     await card.getByRole("button", { name: "Comment" }).click();
     await expect(comments).toHaveCount(count);
+    await expect(box, "the form clears once the comment is posted").toHaveValue("");
   }
 
   const first = comments.first();
