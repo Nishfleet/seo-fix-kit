@@ -12,6 +12,7 @@ import type { scrollFacts } from "../cache-scroll-rules.js";
 import type { historyFacts } from "../skillpack-rules.js";
 import type { spamFacts } from "../seo-spam-rules.js";
 import type { articleMeta } from "../aeo-signals.js";
+import type { staticContentSignals } from "../content-signals.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -149,6 +150,13 @@ export interface StaticPageFacts extends PageView {
   pinterest?: { verify?: boolean; signals?: boolean };
   videoEmbeds?: string[];
   videoSources?: string[];
+  externalLinks?: PageLink[];
+  images?: PageImage[];
+  qualityFacts?: {
+    sentences?: [number, number][];
+    ogImageWidth?: number;
+    signals?: ReturnType<typeof staticContentSignals>;
+  };
 }
 
 /** @description How many ad slots a rendered page shows, how many sit beside the main text, and how much of the first screen they cover. */
@@ -157,6 +165,16 @@ export interface AdDensity {
   inMain: number;
   mainWords: number;
   aboveFoldShare: number;
+}
+
+/** @description What a visitor sees before scrolling: the buttons, whether the H1 and a lead sentence show, the forms and any customer proof. */
+export interface FirstScreen {
+  fold: number;
+  ctas: string[];
+  h1Above: boolean;
+  leadAbove: boolean;
+  forms: { fields: number; action: string }[];
+  proof: boolean;
 }
 
 export interface PageOverlay {
@@ -190,6 +208,7 @@ export interface RenderedPageFacts extends PageView {
     adDensity?: AdDensity | null;
   };
   phoneHrefs?: string[];
+  firstScreen?: FirstScreen;
 }
 
 /** @description One PerformanceResourceTiming row as the rendered-page collector copies it. */
@@ -315,6 +334,7 @@ export interface AuditPage {
   resourceWaterfall?: Partial<ResourceWaterfall>;
   schemaFacts?: { brand?: BrandMarkupFacts };
   schemaArticle?: ReturnType<typeof articleMeta>;
+  qualitySchema?: QualitySchema;
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
@@ -508,4 +528,20 @@ export interface EmailDns {
   bimi?: string;
   pinterest?: boolean;
   error?: string;
+}
+
+/** @description An author named in a page's structured data, with what the markup says about them. */
+export interface QualityAuthor {
+  name: string;
+  id?: string;
+  type: string;
+  url: boolean;
+  sameAs: number;
+  image?: string;
+}
+
+/** @description The authors and organization name the quality audit reads from a page's structured data. */
+export interface QualitySchema {
+  authors: QualityAuthor[];
+  orgName: string;
 }

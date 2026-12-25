@@ -81,6 +81,8 @@
     "shared/presence-rules.js",
     "shared/public-check/url.js",
     "shared/public-holidays.js",
+    "shared/quality-audit.js",
+    "shared/quality-depth.js",
     "shared/region-rules.js",
     "shared/seo-spam-rules.js",
     "shared/site-name-rules.js",

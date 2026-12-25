@@ -183,6 +183,7 @@ const INTENT_FAMILIES = {
   transactional: new Set(["product", "tool", "template", "integration"]),
   local: new Set(["location"])
 };
+/** @type {Record<string, string>} */
 export const INTENT_LABELS = {
   informational: "guides and articles",
   comparison: "comparisons and alternatives lists",
