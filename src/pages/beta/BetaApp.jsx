@@ -1,6 +1,6 @@
 import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { lazyRetry } from "../../lib/lazy-retry.js";
 import { guardRepeatSubmits } from "../../lib/submit-guard.js";
@@ -102,6 +102,16 @@ const SocialLeadsCard = lazyRetry(() =>
 const AiVisibilityPage = lazyRetry(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
+
+const awaitingData = new Promise(() => {});
+
+/** @description Keeps its Suspense boundary on the fallback until the parent draws something else in its place, so the
+ * wait for a report and the wait for the code that draws it show one loading shape that is never redrawn.
+ */
+function AwaitingData() {
+  use(awaitingData);
+  return null;
+}
 
 const REPORT_VIEW_TITLES = { repair: "Repair board", insights: "Insights", share: "Share and white-label" };
 const CLIENT_TABS = ["Clients", "Prospects", "Proposals", "Lead widget"];
@@ -929,7 +939,6 @@ export function BetaApp() {
         )}
         <BreadcrumbSlot.Provider value={crumbSlot}>
           <section className="audit-stage">
-            {reportQuery.isPending && reportLoading}
             {reportQuery.isError && newLookOn() && (
               <Suspense fallback={null}>
                 <ProblemPage
@@ -973,22 +982,26 @@ export function BetaApp() {
                 <TeaserReport report={report} />
               </Suspense>
             )}
-            {report && !report.teaser && (
+            {(reportQuery.isPending || (report && !report.teaser)) && (
               <Suspense fallback={reportLoading}>
-                <ReportView
-                  loading={reportLoading}
-                  onRerun={(morePages) => rerunReport(report, morePages)}
-                  onSchedule={() => createSchedule(report.url)}
-                  report={report}
-                  scheduled={(accountData?.schedules || []).some(
-                    (schedule) =>
-                      safeHostnameLabel(schedule.targetHost || schedule.targetUrl) === safeHostnameLabel(report.url)
-                  )}
-                  scheduleMessage={[].concat(scheduleMessage).join(" ")}
-                  scheduleStatus={scheduleStatus}
-                  rerunMessage={rerunMessage}
-                  rerunStatus={rerunStatus}
-                />
+                {report ? (
+                  <ReportView
+                    loading={reportLoading}
+                    onRerun={(morePages) => rerunReport(report, morePages)}
+                    onSchedule={() => createSchedule(report.url)}
+                    report={report}
+                    scheduled={(accountData?.schedules || []).some(
+                      (schedule) =>
+                        safeHostnameLabel(schedule.targetHost || schedule.targetUrl) === safeHostnameLabel(report.url)
+                    )}
+                    scheduleMessage={[].concat(scheduleMessage).join(" ")}
+                    scheduleStatus={scheduleStatus}
+                    rerunMessage={rerunMessage}
+                    rerunStatus={rerunStatus}
+                  />
+                ) : (
+                  <AwaitingData />
+                )}
               </Suspense>
             )}
           </section>
