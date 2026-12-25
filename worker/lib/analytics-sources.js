@@ -5,6 +5,18 @@ import { hostKey } from "../../shared/search-data.js";
 import { fetchPublicUrl, isPrivateHostname, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 
+/** @param {Parameters<typeof aiAssistantOf>[0]} value @returns {string} the assistant name, or "" */
+const assistantOf = (value) => String(aiAssistantOf(value) || "");
+
+/** @typedef {{ label: string, fields: string[], optional: string[], defaultBase?: string }} SourceSpec */
+/** @typedef {Record<string, string>} SourceConfig A source's saved settings, each a cleaned string */
+/** @typedef {{ startDate: string, endDate: string }} DateRange Days as YYYY-MM-DD, both included */
+/** @typedef {{ url: string, init: RequestInit }} SourceRequest */
+/** @typedef {"Enter the address you open it at, like https://analytics.example.com." | "The address must start with https://." | "Leave the user name and port out of the address." | "That address is private or local. Use the public address of your analytics."} BaseUrlError */
+/** @typedef {{ visitors: number, sessions: number }} VisitCount */
+/** @typedef {(input: string | URL, init?: RequestInit) => Promise<Response>} SourceFetcher */
+
+/** @type {Record<string, SourceSpec>} */
 export const ANALYTICS_SOURCES = {
   plausible: {
     label: "Plausible",
@@ -45,6 +57,7 @@ export const SEARCH_ENGINE_SOURCES = [
   "Seznam"
 ];
 
+/** @type {[string, RegExp][]} */
 const SEARCH_HOSTS = [
   ["Google", /(^|\.)google\.[a-z.]{2,7}$/],
   ["Bing", /(^|\.)bing\.com$/],
@@ -67,6 +80,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const PAGE_LIMIT = 1000;
 
 export class AnalyticsSourceError extends Error {
+  /** @param {string} message @param {number} [status] */
   constructor(message, status = 0) {
     super(message);
     this.name = "AnalyticsSourceError";
@@ -74,12 +88,14 @@ export class AnalyticsSourceError extends Error {
   }
 }
 
+/** @param {unknown} value @param {number} [max] */
 const clean = (value, max = 300) =>
   String(value ?? "")
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .trim()
     .slice(0, max);
 
+/** @param {unknown} value @returns {{ error: BaseUrlError, url?: undefined } | { url: string, error?: undefined }} */
 export function cleanBaseUrl(value) {
   let url;
   try {
@@ -95,6 +111,7 @@ export function cleanBaseUrl(value) {
   return { url: `https://${url.hostname.toLowerCase()}${path}` };
 }
 
+/** @param {string} provider @param {Record<string, unknown> | null | undefined} [input] */
 export function cleanSourceConfig(provider, input = {}) {
   const spec = ANALYTICS_SOURCES[provider];
   if (!spec) return { error: `Pick ${SOURCE_NAMES}.` };
@@ -142,6 +159,7 @@ export function cleanSourceConfig(provider, input = {}) {
   return { config };
 }
 
+/** @param {string} provider @param {SourceConfig} [config] */
 export function sourceLabel(provider, config = {}) {
   if (provider === "matomo") return `${new URL(config.baseUrl).hostname} site ${config.siteId}`;
   if (provider === "posthog") return `project ${config.projectId} on ${new URL(config.baseUrl).hostname}`;
@@ -154,6 +172,7 @@ export function sourceLabel(provider, config = {}) {
   return config.siteId;
 }
 
+/** @param {SourceConfig} config @param {DateRange} range @param {string[]} dimensions @param {{ search?: boolean }} [options] */
 function plausibleBody(config, range, dimensions, { search = true } = {}) {
   return JSON.stringify({
     site_id: config.siteId,
@@ -164,6 +183,7 @@ function plausibleBody(config, range, dimensions, { search = true } = {}) {
   });
 }
 
+/** @param {SourceConfig} config @param {Record<string, string>} params @param {string} [segment] @returns {SourceRequest} */
 function matomoRequest(config, params, segment = "referrerType==search") {
   const query = new URLSearchParams({
     module: "API",
@@ -182,6 +202,7 @@ function matomoRequest(config, params, segment = "referrerType==search") {
   };
 }
 
+/** @param {SourceConfig} config @param {DateRange} range @param {string} fieldGrouping @param {string} [dateGrouping] @returns {SourceRequest} */
 function fathomRequest(config, range, fieldGrouping, dateGrouping = "") {
   const query = new URLSearchParams({
     entity: "pageview",
@@ -200,8 +221,10 @@ function fathomRequest(config, range, fieldGrouping, dateGrouping = "") {
   };
 }
 
+/** @param {string} date */
 const hogDate = (date) => `toDateTime('${String(date).replace(/[^\d-]/g, "")} 00:00:00')`;
 
+/** @param {SourceConfig} config @param {DateRange} range @param {string} select @param {string} group @returns {SourceRequest} */
 function posthogRequest(config, range, select, group) {
   const end = new Date(`${range.endDate}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + 1);
@@ -223,13 +246,16 @@ function posthogRequest(config, range, select, group) {
   };
 }
 
+/** @param {DateRange} range */
 const rangeMs = (range) => ({
   startAt: String(Date.parse(`${range.startDate}T00:00:00Z`)),
   endAt: String(Date.parse(`${range.endDate}T23:59:59Z`))
 });
 
+/** @param {string} base */
 const umamiApiRoot = (base) => (/\/(v1|api)$/.test(base) ? base : `${base}/api`);
 
+/** @param {SourceConfig} config @param {DateRange} range @param {string} path @param {Record<string, string>} [params] @returns {SourceRequest} */
 export function umamiRequest(config, range, path, params = {}) {
   const query = new URLSearchParams({ ...rangeMs(range), ...params });
   return {
@@ -245,7 +271,9 @@ export function umamiRequest(config, range, path, params = {}) {
   };
 }
 
+/** @param {SourceConfig} config @param {DateRange} range @param {string[]} referrers */
 export function umamiDrillDown(config, range, referrers) {
+  /** @type {Record<string, SourceRequest>} */
   const requests = {};
   for (const domain of referrers.slice(0, UMAMI_DRILL_DOWN)) {
     requests[`daily:${domain}`] = umamiRequest(config, range, "pageviews", {
@@ -258,6 +286,7 @@ export function umamiDrillDown(config, range, referrers) {
   return requests;
 }
 
+/** @param {string} provider @param {SourceConfig} config @param {DateRange} range @returns {Record<string, SourceRequest>} */
 export function sourceRequests(provider, config, range) {
   if (provider === "posthog")
     return {
@@ -266,6 +295,7 @@ export function sourceRequests(provider, config, range) {
     };
   if (provider === "umami") return { referrers: umamiRequest(config, range, "metrics", { type: "referrer" }) };
   if (provider === "plausible") {
+    /** @param {string[]} dimensions @param {{ search?: boolean }} [options] @returns {SourceRequest} */
     const post = (dimensions, options) => ({
       url: `${config.baseUrl}/api/v2/query`,
       init: {
@@ -310,11 +340,13 @@ export function sourceRequests(provider, config, range) {
   };
 }
 
+/** @param {unknown} value */
 const count = (value) => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? Math.round(number) : 0;
 };
 
+/** @param {unknown} [referrer] */
 export function searchEngineOf(referrer = "") {
   const host = String(referrer || "")
     .toLowerCase()
@@ -324,6 +356,7 @@ export function searchEngineOf(referrer = "") {
   return SEARCH_HOSTS.find(([, pattern]) => pattern.test(host))?.[0] || "";
 }
 
+/** @param {unknown} [value] */
 function pathOf(value = "") {
   const text = String(value || "").trim();
   if (!text) return "";
@@ -338,6 +371,7 @@ function pathOf(value = "") {
   return (text.startsWith("/") ? text : `/${text}`).split(/[?#]/)[0];
 }
 
+/** @param {Map<string, VisitCount>} map @param {string} key @param {number} visitors @param {number} sessions */
 function addTo(map, key, visitors, sessions) {
   if (!key) return;
   const entry = map.get(key) || { visitors: 0, sessions: 0 };
@@ -346,33 +380,48 @@ function addTo(map, key, visitors, sessions) {
   map.set(key, entry);
 }
 
+/** @param {any} payload Plausible's JSON answer */
 function plausibleRows(payload) {
-  return (Array.isArray(payload?.results) ? payload.results : []).map((row) => ({
+  return (Array.isArray(payload?.results) ? payload.results : []).map((/** @type {any} */ row) => ({
     key: String(row?.dimensions?.[0] ?? ""),
     visitors: count(row?.metrics?.[0]),
     sessions: count(row?.metrics?.[1])
   }));
 }
 
+/** @param {any} payload Matomo's JSON answer @returns {any[]} */
 function matomoRows(payload) {
   if (payload && !Array.isArray(payload) && payload.result === "error") return [];
   return Array.isArray(payload) ? payload : [];
 }
 
+/** @param {any} payload Fathom's JSON answer @returns {any[]} */
 function fathomRows(payload) {
-  return (Array.isArray(payload) ? payload : []).filter((row) => searchEngineOf(row?.referrer_hostname));
+  return (Array.isArray(payload) ? payload : []).filter((/** @type {any} */ row) =>
+    searchEngineOf(row?.referrer_hostname)
+  );
 }
 
+/** @param {any} payload PostHog's JSON answer @returns {any[][]} */
 const hogRows = (payload) => (Array.isArray(payload?.results) ? payload.results : []).filter(Array.isArray);
+/** @param {any} payload Umami's JSON answer @returns {any[]} */
 const umamiRows = (payload) => (Array.isArray(payload) ? payload : []);
+/** @param {any} payload Umami's JSON answer @param {string} key @returns {any[]} */
 const umamiSeries = (payload, key) => (Array.isArray(payload?.[key]) ? payload[key] : []);
 
+/** @param {string} provider @param {Record<string, any>} [payloads] each request's JSON answer, by request name */
 export function mapSourceResponses(provider, payloads = {}) {
+  /** @type {Map<string, VisitCount>} */
   const days = new Map();
+  /** @type {Map<string, VisitCount>} */
   const pages = new Map();
+  /** @type {Map<string, VisitCount>} */
   const engines = new Map();
+  /** @type {Map<string, VisitCount>} */
   const aiSources = new Map();
+  /** @type {Map<string, VisitCount>} */
   const aiPages = new Map();
+  /** @param {string | undefined} name @param {number} sessions @param {string} [path] */
   const addAi = (name, sessions, path = "") => {
     if (!name || !sessions) return;
     addTo(aiSources, name, sessions, sessions);
@@ -384,17 +433,17 @@ export function mapSourceResponses(provider, payloads = {}) {
       if (engine) {
         addTo(days, String(day || "").slice(0, 10), count(visitors), count(sessions));
         addTo(engines, engine, count(visitors), count(sessions));
-      } else addAi(aiAssistantOf(ref), count(sessions));
+      } else addAi(assistantOf(ref), count(sessions));
     }
     for (const [path, ref, visitors, sessions] of hogRows(payloads.pages)) {
       if (searchEngineOf(ref)) addTo(pages, pathOf(path), count(visitors), count(sessions));
-      else if (aiAssistantOf(ref)) addTo(aiPages, pathOf(path), count(sessions), count(sessions));
+      else if (assistantOf(ref)) addTo(aiPages, pathOf(path), count(sessions), count(sessions));
     }
   } else if (provider === "umami") {
     for (const row of umamiRows(payloads.referrers)) {
       const engine = searchEngineOf(row?.x);
       if (engine) addTo(engines, engine, count(row?.y), count(row?.y));
-      else addAi(aiAssistantOf(row?.x), count(row?.y));
+      else addAi(assistantOf(row?.x), count(row?.y));
     }
     for (const [key, payload] of Object.entries(payloads)) {
       if (key.startsWith("daily:")) {
@@ -410,7 +459,7 @@ export function mapSourceResponses(provider, payloads = {}) {
   } else if (provider === "plausible") {
     for (const row of Array.isArray(payloads.ai?.results) ? payloads.ai.results : []) {
       const [source, entry] = row?.dimensions || [];
-      addAi(aiAssistantOf(source), count(row?.metrics?.[1]), pathOf(entry));
+      addAi(assistantOf(source), count(row?.metrics?.[1]), pathOf(entry));
     }
     for (const row of plausibleRows(payloads.daily)) addTo(days, row.key.slice(0, 10), row.visitors, row.sessions);
     for (const row of plausibleRows(payloads.pages)) addTo(pages, pathOf(row.key), row.visitors, row.sessions);
@@ -430,12 +479,12 @@ export function mapSourceResponses(provider, payloads = {}) {
       const visits = count(row?.nb_visits);
       addTo(engines, String(row?.label || ""), count(row?.nb_uniq_visitors) || visits, visits);
     }
-    for (const row of matomoRows(payloads.ai)) addAi(aiAssistantOf(row?.label), count(row?.nb_visits));
+    for (const row of matomoRows(payloads.ai)) addAi(assistantOf(row?.label), count(row?.nb_visits));
   } else {
     for (const row of Array.isArray(payloads.daily) ? payloads.daily : [])
-      addAi(aiAssistantOf(row?.referrer_hostname), count(row?.visits));
+      addAi(assistantOf(row?.referrer_hostname), count(row?.visits));
     for (const row of Array.isArray(payloads.pages) ? payloads.pages : [])
-      if (aiAssistantOf(row?.referrer_hostname))
+      if (assistantOf(row?.referrer_hostname))
         addTo(aiPages, pathOf(row?.pathname), count(row?.visits), count(row?.visits));
     for (const row of fathomRows(payloads.daily)) {
       addTo(days, String(row?.date || "").slice(0, 10), count(row?.uniques), count(row?.visits));
@@ -448,10 +497,12 @@ export function mapSourceResponses(provider, payloads = {}) {
     .filter(([date]) => /^\d{4}-\d{2}-\d{2}$/.test(date))
     .map(([date, value]) => ({ date, ...value }))
     .sort((a, b) => a.date.localeCompare(b.date));
+  /** @template {string} K @param {Map<string, VisitCount>} map @param {K} name @returns {(VisitCount & Record<K, string>)[]} */
   const ranked = (map, name) =>
     [...map]
-      .map(([key, value]) => ({ [name]: key, ...value }))
+      .map(([key, value]) => /** @type {VisitCount & Record<K, string>} */ ({ [name]: key, ...value }))
       .sort((a, b) => b.sessions - a.sessions || b.visitors - a.visitors);
+  /** @param {VisitCount[]} rows */
   const sum = (rows) =>
     rows.reduce(
       (total, row) => ({ visitors: total.visitors + row.visitors, sessions: total.sessions + row.sessions }),
@@ -477,6 +528,7 @@ export function mapSourceResponses(provider, payloads = {}) {
   };
 }
 
+/** @param {string} provider @param {number} status @param {any} payload the source's JSON answer */
 function errorMessage(provider, status, payload) {
   const label = ANALYTICS_SOURCES[provider].label;
   if (status === 401 || status === 403) return `${label} did not accept that key. Check it and try again.`;
@@ -485,13 +537,20 @@ function errorMessage(provider, status, payload) {
   return detail ? `${label}: ${detail}` : `${label} answered ${status || "with an error"}. Try again.`;
 }
 
+/** @param {string} provider @param {SourceConfig} config @param {DateRange} range
+ * @param {{ fetcher?: SourceFetcher, privateAddressResolver?: (hostname: string) => boolean | Promise<boolean> }} [options] */
 export async function fetchSourceTraffic(provider, config, range, options = {}) {
   const fetcher = options.fetcher || safeFetch;
-  const resolver = options.privateAddressResolver || ((host) => resolvesToPrivateAddress(host, fetcher));
+  const resolver =
+    options.privateAddressResolver || ((/** @type {string} */ host) => resolvesToPrivateAddress(host, fetcher));
+  /** @type {Record<string, any>} */
   const payloads = {};
+  /** @param {Record<string, SourceRequest>} requests */
   const run = (requests) => Promise.all(Object.entries(requests).map(([key, request]) => fetchOne(key, request)));
+  /** @param {string} key @param {SourceRequest} request */
   const fetchOne = async (key, { url, init }) => {
     const host = new URL(url).hostname;
+    /** @type {Response} */
     let response;
     try {
       const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
@@ -507,11 +566,12 @@ export async function fetchSourceTraffic(provider, config, range, options = {}) 
           ).response;
     } catch (error) {
       throw new AnalyticsSourceError(
-        /private|internal|public|redirect/i.test(String(error?.message))
+        /private|internal|public|redirect/i.test(String(/** @type {Error | undefined} */ (error)?.message))
           ? "That address is private, local or redirects elsewhere. Use the public https address of your analytics."
           : `${ANALYTICS_SOURCES[provider].label} did not answer. Try again in a minute.`
       );
     }
+    /** @type {any} */
     const payload = await response.json().catch(() => null);
     if (response.status >= 300)
       throw new AnalyticsSourceError(errorMessage(provider, response.status, payload), response.status);
@@ -537,12 +597,16 @@ export async function fetchSourceTraffic(provider, config, range, options = {}) 
   return mapSourceResponses(provider, payloads);
 }
 
+/** @param {{ pages?: { path: string, sessions: number }[] } | null | undefined} traffic */
 export const analyticsPagesFromTraffic = (traffic) =>
   (traffic?.pages || []).map((page) => ({ path: page.path, sessions: page.sessions, keyEvents: 0, revenue: 0 }));
 
+/** @param {string} ownerEmail @param {string} host */
 export const sealContext = (ownerEmail, host) => `analytics-source:${ownerEmail}:${host}`;
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function listAnalyticsSources(env, ownerEmail) {
+  /** @type {D1Result<{ target_host: string, provider: string, label: string, created_at: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT target_host, provider, label, created_at FROM analytics_sources WHERE owner_email = ? ORDER BY target_host
       LIMIT 200`
@@ -558,6 +622,7 @@ export async function listAnalyticsSources(env, ownerEmail) {
   }));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @param {string} provider @param {SourceConfig} config */
 export async function saveAnalyticsSource(env, ownerEmail, host, provider, config) {
   const key = hostKey(host);
   await clearConnectionBroken(env, ownerEmail, "analytics", key);
@@ -579,6 +644,7 @@ export async function saveAnalyticsSource(env, ownerEmail, host, provider, confi
   return { host: key, provider, providerLabel: ANALYTICS_SOURCES[provider].label, label };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host */
 export async function deleteAnalyticsSource(env, ownerEmail, host) {
   await clearConnectionBroken(env, ownerEmail, "analytics", hostKey(host));
   const result = await env.WAITLIST_DB.prepare(
@@ -589,9 +655,12 @@ export async function deleteAnalyticsSource(env, ownerEmail, host) {
   return result.meta?.changes || 0;
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, host: unknown, accessMode?: string, range: DateRange }} audit
+ * @param {{ fetcher?: SourceFetcher, privateAddressResolver?: (hostname: string) => boolean | Promise<boolean> }} [options] */
 export async function trafficSourceForAudit(env, { ownerEmail, host, accessMode, range }, options = {}) {
   if (!ownerEmail || !secretBoxConfigured(env)) return null;
   const key = hostKey(host);
+  /** @type {{ provider: string, config_sealed: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT provider, config_sealed FROM analytics_sources WHERE owner_email = ? AND target_host = ? LIMIT 1`
   )
@@ -600,7 +669,9 @@ export async function trafficSourceForAudit(env, { ownerEmail, host, accessMode,
   if (!row || !ANALYTICS_SOURCES[row.provider]) return null;
   if (!(await paidDataCovers(env, ownerEmail, { accessMode }, { host: key }))) return null;
   const label = ANALYTICS_SOURCES[row.provider].label;
+  /** @param {string} reason */
   const broken = (reason) => markConnectionBroken(env, ownerEmail, "analytics", key, { label, reason, site: key });
+  /** @type {SourceConfig} */
   let config;
   try {
     config = await openJson(env, row.config_sealed, sealContext(ownerEmail, key));

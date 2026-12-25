@@ -13,6 +13,7 @@ export async function rankDropUpdates(env, now = new Date()) {
   return updatesDuring(updates, from, day).slice(0, 3).map(updateSummary);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {{ drops?: import("../../shared/serp-insights.js").RankDrop[], moves?: ReturnType<typeof import("../../shared/serp-insights.js").rankMoves> | null, threshold?: number, email?: Record<string, unknown>, payload?: Record<string, unknown>, dropExtra?: Record<string, unknown>, now?: Date }} alert */
 export async function deliverRankAlerts(
   env,
   ownerEmail,

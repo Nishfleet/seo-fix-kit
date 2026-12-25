@@ -9,22 +9,32 @@ const DAY_MS = 86_400_000;
 const ACTIVE_DAYS = 7;
 const FORMATS = new Set(["text", "image", "video"]);
 
+/** @param {unknown} value @param {number} max */
 const text = (value, max) =>
   String(value ?? "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
+/** @template T @param {T[] | null | undefined} value @returns {T[]} */
 const list = (value) => (Array.isArray(value) ? value : []);
 
+/** @param {string} lastShown @param {number} now */
 const activeAt = (lastShown, now) => Boolean(lastShown) && now - Date.parse(lastShown) <= ACTIVE_DAYS * DAY_MS;
 
+/** @param {unknown} value */
 function httpsUrl(value) {
   const raw = String(value || "").trim();
   return /^https:\/\/[^\s"'<>]+$/i.test(raw) ? raw.slice(0, 500) : "";
 }
 
+/** @typedef {{ type?: unknown, url?: string, domain?: string, title?: unknown, description?: unknown }} SerpAdItem */
+/** @typedef {ReturnType<typeof unpackSerpAds>[number]} SerpAd */
+/** @typedef {{ keyword: string, checkedAt: string, features?: { ads?: SerpAd[] } | null }} AdSnapshot */
+
+/** @param {(SerpAdItem | null)[] | null | undefined} items */
 export function serpAdsFromItems(items) {
+  /** @type {SerpAd[]} */
   const ads = [];
   for (const item of list(items)) {
     if (item?.type !== "paid") continue;
@@ -41,17 +51,29 @@ export function serpAdsFromItems(items) {
   return ads;
 }
 
+/** @typedef {{ d?: unknown, t?: unknown, s?: unknown, u?: unknown }} StoredSerpAd */
+
+/** @param {(StoredSerpAd | null)[] | null | undefined} value */
 export function unpackSerpAds(value) {
   return list(value)
     .filter((row) => row?.d)
     .slice(0, SERP_ADS_KEPT)
-    .map((row) => ({ d: String(row.d), t: String(row.t || ""), s: String(row.s || ""), u: String(row.u || "") }));
+    .map((row) => {
+      const ad = /** @type {StoredSerpAd} the filter kept only rows with a domain */ (row);
+      return { d: String(ad.d), t: String(ad.t || ""), s: String(ad.s || ""), u: String(ad.u || "") };
+    });
 }
 
+/** @param {AdSnapshot | null | undefined} snapshot */
 const adsOf = (snapshot) => list(snapshot?.features?.ads);
 
+/** @typedef {{ domain: string, keywords: Set<string>, sightings: number, lastSeen: string, sample: { title: string, description: string } | null }} AdRivalEntry */
+
+/** @param {(AdSnapshot | null)[] | null | undefined} snapshots @param {string} own @param {number} [limit] */
 export function adRivals(snapshots, own, limit = AD_RIVALS_SHOWN) {
+  /** @type {Map<string, number>} */
   const checks = new Map();
+  /** @type {Map<string, AdRivalEntry>} */
   const rivals = new Map();
   for (const snapshot of list(snapshots)) {
     if (!snapshot?.features) continue;
@@ -82,7 +104,11 @@ export function adRivals(snapshots, own, limit = AD_RIVALS_SHOWN) {
     .slice(0, limit);
 }
 
+/** @typedef {{ title: string, description: string, url: string, keywords: Set<string>, firstSeen: string, lastSeen: string, timesSeen: number }} AdCopyEntry */
+
+/** @param {AdSnapshot[] | null | undefined} snapshots @param {string} domain @param {number} [limit] */
 export function adCopyHistory(snapshots, domain, limit = 20) {
+  /** @type {Map<string, AdCopyEntry>} */
   const copies = new Map();
   for (const snapshot of list(snapshots)) {
     for (const ad of adsOf(snapshot)) {
@@ -113,14 +139,22 @@ export function adCopyHistory(snapshots, domain, limit = 20) {
     .slice(0, limit);
 }
 
+/** @param {unknown} value */
 function isoDay(value) {
   const day = String(value || "").match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || "";
   return day && Number.isFinite(Date.parse(day)) ? day : "";
 }
 
+/** @typedef {{ creative_id?: unknown, first_shown?: unknown, last_shown?: unknown, advertiser_id?: unknown, title?: unknown, verified?: unknown, format?: unknown, preview_url?: unknown, preview_image?: { url?: unknown } | null }} AdsTransparencyItem */
+/** @typedef {{ tasks?: { result?: { items?: AdsTransparencyItem[] | null }[] | null }[] | null }} AdsTransparencyPayload */
+/** @typedef {{ creativeId: string, advertiserId: string, advertiser: string, format: string, firstShown: string, lastShown: string, daysRunning: number | null, active: boolean, previewUrl: string, imageUrl: string }} TransparencyAd */
+
+/** @param {AdsTransparencyPayload | null | undefined} payload @param {number} [now] */
 export function parseAdsTransparency(payload, now = Date.now()) {
   const result = payload?.tasks?.[0]?.result?.[0];
+  /** @type {Map<string, { id: string, name: string, verified: boolean }>} */
   const advertisers = new Map();
+  /** @type {TransparencyAd[]} */
   const ads = [];
   for (const item of list(result?.items)) {
     const creativeId = text(item?.creative_id, 80);
@@ -152,14 +186,22 @@ export function parseAdsTransparency(payload, now = Date.now()) {
   return { advertisers: [...advertisers.values()], ads };
 }
 
+/** @param {TransparencyAd[] | null | undefined} ads @param {number} [now] */
 export const refreshActive = (ads, now = Date.now()) =>
   list(ads).map((ad) => ({ ...ad, active: activeAt(ad.lastShown, now) }));
 
+/** @param {TransparencyAd[] | null | undefined} ads @param {number} [now] */
 export function creativeSummary(ads, now = Date.now()) {
   const rows = list(ads);
   const byFormat = { text: 0, image: 0, video: 0, other: 0 };
-  for (const ad of rows) byFormat[ad.format in byFormat ? ad.format : "other"] += 1;
-  const longest = rows.reduce((best, ad) => ((ad.daysRunning || 0) > (best?.daysRunning || 0) ? ad : best), null);
+  for (const ad of rows)
+    byFormat[
+      /** @type {keyof typeof byFormat} the in check picks a key */ (ad.format in byFormat ? ad.format : "other")
+    ] += 1;
+  const longest = rows.reduce(
+    (best, ad) => ((ad.daysRunning || 0) > (best?.daysRunning || 0) ? ad : best),
+    /** @type {TransparencyAd | null} */ (null)
+  );
   const since = new Date(now - 30 * DAY_MS).toISOString().slice(0, 10);
   return {
     total: rows.length,
@@ -170,6 +212,7 @@ export function creativeSummary(ads, now = Date.now()) {
   };
 }
 
+/** @param {string} domain */
 export function adLibraryLinks(domain) {
   const name = String(domain || "").split(".")[0];
   const meta = new URL("https://www.facebook.com/ads/library/");

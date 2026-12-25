@@ -43,9 +43,10 @@ export function listingAddress(location = {}) {
     .join(", ");
 }
 
-/** @param {GoogleLocation[]} [locations]
+/** @template {GoogleLocation} L
+ * @param {L[]} [locations]
  * @param {string} [host]
- * @returns {{ listing: GoogleLocation | null, elsewhere: GoogleLocation | null }} */
+ * @returns {{ listing: L | null, elsewhere: L | null }} */
 export function pickListing(locations = [], host = "") {
   const matching = locations.filter((location) => sameSite(location.websiteUri, host));
   if (matching.length) return { listing: matching[0], elsewhere: null };

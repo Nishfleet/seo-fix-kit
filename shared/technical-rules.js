@@ -6,7 +6,7 @@ import { siteSignalFacts } from "./site-signal-rules.js";
 /** @typedef {{ desktop?: string, mobile?: string }} PerDevice */
 /** @typedef {{ title?: string, viewport?: string }} DeviceView */
 /** @typedef {{ url?: string, vary?: PerDevice, bytes?: { desktop?: number, mobile?: number }, desktop?: DeviceView, mobile?: DeviceView }} ParitySample */
-/** @typedef {{ url?: string, etag?: string, lastModified?: string, status?: number }} ConditionalProbe */
+/** @typedef {{ url?: string, etag?: string, lastModified?: string, status?: number | null }} ConditionalProbe */
 
 const LIST = 4;
 const MAX_FRAGMENT_LINKS = 300;

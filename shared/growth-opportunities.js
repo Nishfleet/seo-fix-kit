@@ -6,7 +6,7 @@ import { pageKey } from "./search-data.js";
 /** @typedef {{ summary: string, sections: (string | undefined)[], audience: string }} DraftBrief */
 /** @typedef {{ id?: string, sourceKind?: string, type?: string, title?: string, pageUrl?: string, pageLabel?: string, proof?: string, fix?: string, suggestedAction?: string, draftBrief?: DraftBrief, guardrail?: string, acceptance?: string, workType?: string, estimatedEffort?: string, confidence?: string }} GrowthDraft */
 /** @typedef {(item: GrowthDraft) => void} AddGrowthDraft */
-/** @typedef {{ title?: string, fix?: string, proof?: string, pageUrl?: string, pageLabel?: string }} SourceRepair */
+/** @typedef {{ title?: string, fix?: string, proof?: string, pageUrl?: string | null, pageLabel?: string | null }} SourceRepair */
 /** @typedef {{ status?: string, repairOpportunities?: SourceRepair[] }} RepairSource */
 /** @typedef {{ query?: string, pageUrl?: string, pageLabel?: string, impressions?: number, clicks?: number, position?: number, ctr?: number, searchVolume?: number | null, searchVolumeConfidence?: string | null }} KeywordGapRow */
 /** @typedef {{ status?: string, checks?: { lowCtrRows?: KeywordGapRow[], pageTwoRows?: KeywordGapRow[], zeroClickRows?: KeywordGapRow[] } }} KeywordGapSource */
@@ -38,11 +38,11 @@ export function buildGrowthOpportunities(report = {}) {
     });
   };
 
-  addSearchValueBriefs(report.searchPerformance || report.search_performance, report.repairPlan || [], add);
-  addKeywordRefresh(report.keywordRankAudit || report.keyword_rank_audit, add);
-  addCompetitorGapBrief(report.competitorBenchmark || report.competitor_benchmark, add);
-  addAiReadinessBrief(report.aiAnswerReadiness || report.ai_answer_readiness, add);
-  addCrawlProofBrief(report.crawlIntelligence || report.crawl_intelligence, add);
+  addSearchValueBriefs(report.searchPerformance || report.search_performance || {}, report.repairPlan || [], add);
+  addKeywordRefresh(report.keywordRankAudit || report.keyword_rank_audit || {}, add);
+  addCompetitorGapBrief(report.competitorBenchmark || report.competitor_benchmark || {}, add);
+  addAiReadinessBrief(report.aiAnswerReadiness || report.ai_answer_readiness || {}, add);
+  addCrawlProofBrief(report.crawlIntelligence || report.crawl_intelligence || {}, add);
 
   const trimmed = opportunities
     .slice(0, MAX_GROWTH_OPPORTUNITIES)
