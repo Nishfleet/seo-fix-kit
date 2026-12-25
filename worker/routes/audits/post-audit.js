@@ -29,7 +29,7 @@ import { logServerError, runIsolatedSteps } from "../../lib/server-errors.js";
 async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold = false }) {
   if (!["review", "publish"].includes(schedule.client_summary_mode)) return null;
   const unreachable = isServedErrorReport(report);
-  const { draftScheduledSummary } = await import("../agency.js");
+  const { draftScheduledSummary } = await import("../agency/client-summaries.js");
   const drafted = unreachable
     ? null
     : await draftScheduledSummary(env, { schedule, report }).catch(async (error) => {

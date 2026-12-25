@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
-/** @param {{ label: import("react").ReactNode, confirmLabel: import("react").ReactNode, onConfirm: () => void, disabled?: boolean, className?: string, ref?: (node: HTMLButtonElement | null) => void }} props
- *   ref receives the opening button, so a list can move focus to another row's action once this row is removed */
-export function ConfirmButton({ label, confirmLabel, onConfirm, disabled = false, className = "text-button", ref }) {
+/** @param {{ label: import("react").ReactNode, confirmLabel: import("react").ReactNode, onConfirm: () => void, disabled?: boolean, className?: string, describedBy?: string, ref?: (node: HTMLButtonElement | null) => void }} props
+ *   describedBy names the element that explains the button; ref receives the opening button, so a list can move focus
+ *   to another row's action once this row is removed */
+export function ConfirmButton({
+  label,
+  confirmLabel,
+  onConfirm,
+  disabled = false,
+  className = "text-button",
+  describedBy = undefined,
+  ref
+}) {
   const [asking, setAsking] = useState(false);
   const confirmRef = useRef(null);
   const labelRef = useRef(null);
@@ -25,6 +34,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, disabled = false
   if (!asking) {
     return (
       <button
+        aria-describedby={describedBy}
         className={className}
         disabled={disabled}
         onClick={() => setAsking(true)}
@@ -38,8 +48,14 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, disabled = false
       </button>
     );
   }
+  /** @param {import("react").FocusEvent<HTMLSpanElement>} event */
+  const disarmOnLeave = (event) => {
+    if (event.currentTarget.contains(/** @type {Node | null} */ (event.relatedTarget))) return;
+    wasAsking.current = false;
+    setAsking(false);
+  };
   return (
-    <span className="confirm-inline">
+    <span className="confirm-inline" onBlur={disarmOnLeave}>
       <button
         className={`${className} danger-text`.trim()}
         disabled={disabled}

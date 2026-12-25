@@ -19,6 +19,7 @@ TS2339: Property 'subscriptionFirst' does not exist on type '{}'.
 TS2339: Property 'subscriptionId' does not exist on type '{}'.
 TS2339: Property 'subscriptionId' does not exist on type '{}'.
 TS2339: Property 'subscriptionOnly' does not exist on type '{}'.
+TS2345: Argument of type 'unknown' is not assignable to parameter of type 'string'.
 TS2741: Property 'productIds' is missing in type '{}' but required in type '{ productIds: string[]; }'.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

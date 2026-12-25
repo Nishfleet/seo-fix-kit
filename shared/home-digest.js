@@ -3,11 +3,15 @@ import { countToFix, issuePatternKey, problemPoints, scoreFromPenalty, totalPena
 import { scoreKey } from "./rule-ids.js";
 
 const LIST_LIMIT = 5;
+/** @type {Record<string, number>} */
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const MAX_PAGES_SCORED = 2000;
 
+/** @param {any} finding @returns {boolean} */
 const counted = (finding) => finding?.severity && finding.severity !== "good";
+/** @param {any} finding @param {any} report @returns {string} */
 const pageOf = (finding, report) => String(finding.pageUrl || report?.url || "");
+/** @param {string} url @returns {string} */
 const hostOf = (url) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -16,17 +20,20 @@ const hostOf = (url) => {
   }
 };
 
+/** @param {any} report @returns {Map<string, any[]>} */
 function findingsByPage(report) {
+  /** @type {Map<string, any[]>} */
   const pages = new Map();
   for (const finding of report?.findings || []) {
     if (!counted(finding)) continue;
     const url = pageOf(finding, report);
     if (!pages.has(url)) pages.set(url, []);
-    pages.get(url).push(finding);
+    /** @type {any[]} */ (pages.get(url)).push(finding);
   }
   return pages;
 }
 
+/** @param {any} report @param {any} previous */
 function pageStates(report, previous) {
   const now = findingsByPage(report);
   let critical = 0;
@@ -37,7 +44,9 @@ function pageStates(report, previous) {
     else if (findings.some((finding) => finding.severity === "warning")) warning += 1;
     else if (findings.some((finding) => finding.severity === "notice")) notice += 1;
   }
-  const scanned = new Set((report?.pages || []).map((page) => String(page.finalUrl || page.url || "")));
+  const scanned = new Set(
+    (report?.pages || []).map((/** @type {any} */ page) => String(page.finalUrl || page.url || ""))
+  );
   let fixed = 0;
   if (previous)
     for (const [url, before] of findingsByPage(previous)) {
@@ -50,7 +59,9 @@ function pageStates(report, previous) {
 
 const SEVERITIES = ["critical", "warning", "notice"];
 
+/** @param {any[]} findings @returns {Map<string, Record<string, number>>} */
 function tally(findings) {
+  /** @type {Map<string, Record<string, number>>} */
   const groups = new Map();
   for (const finding of findings) {
     if (!SEVERITIES.includes(finding.severity)) continue;
@@ -62,6 +73,7 @@ function tally(findings) {
   return groups;
 }
 
+/** @param {any} report */
 function topLosers(report) {
   const site = tally((report?.findings || []).filter(counted));
   if (!site.size) return [];
@@ -71,7 +83,7 @@ function topLosers(report) {
     .map(([url, findings]) => {
       const without = new Map(site);
       for (const [key, own] of tally(findings)) {
-        const all = site.get(key);
+        const all = /** @type {Record<string, number>} */ (site.get(key));
         without.set(key, Object.fromEntries(SEVERITIES.map((severity) => [severity, all[severity] - own[severity]])));
       }
       const penalty = totalPenalty(without.values());
@@ -90,7 +102,11 @@ function topLosers(report) {
     .slice(0, LIST_LIMIT);
 }
 
+/** @typedef {{ title: string, severity: string, url: string, pages: Set<string> }} ProblemGroup */
+
+/** @param {any} report @returns {Map<string, ProblemGroup>} */
 function problems(report) {
+  /** @type {Map<string, ProblemGroup>} */
   const groups = new Map();
   for (const finding of report?.findings || []) {
     if (!finding || finding.severity === "good") continue;
@@ -109,6 +125,7 @@ function problems(report) {
   return groups;
 }
 
+/** @param {Iterable<ProblemGroup>} groups */
 function listed(groups) {
   return [...groups]
     .map((group) => ({ title: group.title, url: group.url, severity: group.severity, pages: group.pages.size }))
@@ -116,6 +133,7 @@ function listed(groups) {
     .slice(0, LIST_LIMIT);
 }
 
+/** @param {any} report @param {any} previous */
 function compareProblems(report, previous) {
   const now = problems(report);
   const before = problems(previous);
@@ -129,6 +147,7 @@ const GAINS_LIMIT = 40;
 /** @param {any} report @returns {Record<string, number>} points by title for Home's repair items, from problemPoints:
  * the plan's items first, then the open findings it leaves out. */
 function problemGains(report) {
+  /** @type {Record<string, number>} */
   const gains = {};
   const points = problemPoints(report);
   const open = (report?.findings || []).filter(counted);

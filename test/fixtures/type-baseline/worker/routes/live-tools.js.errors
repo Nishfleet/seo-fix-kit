@@ -1,10 +1,5 @@
 TS2339: Property 'botWall' does not exist on type '{ url: any; finalUrl: string; status: number; chain: { status: number; from: string; to: string; }[]; headers
 TS2339: Property 'crux' does not exist on type '{ url: any; finalUrl: string; status: number; chain: { status: number; from: string; to: string; }[]; headers: a
-TS2339: Property 'data' does not exist on type '{ data: { url: string; tool: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { url: string; tool: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { url: string; tool: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { url: string; tool: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { url: string; tool: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'live' does not exist on type '{ slug: string; category: string; name: string; short: string; title: string; description: string; lead: string;
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.

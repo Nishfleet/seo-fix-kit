@@ -7,11 +7,22 @@ import {
 } from "../../../shared/large-rendered-crawl.js";
 import { parseJson } from "../../lib/text.js";
 
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+/** @typedef {import("./types").LargeCrawlBatchRow} LargeCrawlBatchRow */
+/** @typedef {import("./types").LargeCrawlFrontierDbRow} LargeCrawlFrontierDbRow */
+/** @typedef {import("./types").LargeCrawlProofDbRow} LargeCrawlProofDbRow */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlBatch} LargeCrawlBatch */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlBatchInput} LargeCrawlBatchInput */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlFrontierInput} LargeCrawlFrontierInput */
+/** @typedef {Awaited<ReturnType<typeof largeRenderedCrawlResponseForRow>>} LargeCrawlAppResponse */
+
+/** @param {Env} env @param {string} jobId */
 export async function largeCrawlSiteSummary(env, jobId) {
   const row = await env.WAITLIST_DB.prepare(largeCrawlSummarySql()).bind(jobId).first();
   return largeCrawlSummaryFromRow(row);
 }
 
+/** @param {ReturnType<typeof largeCrawlSummaryFromRow>} summary @param {string} jobId */
 export function apiLargeCrawlSiteSummary(summary, jobId) {
   return {
     pages_checked: summary.pagesChecked,
@@ -25,7 +36,9 @@ export function apiLargeCrawlSiteSummary(summary, jobId) {
   };
 }
 
+/** @param {Env} env @param {Partial<LargeCrawlJobRow>} [row] @param {{ samples?: boolean }} [options] */
 export async function largeRenderedCrawlResponseForRow(env, row = {}, options = {}) {
+  /** @type {{ results: Record<string, unknown>[] }} */
   const none = { results: [] };
   const [batchRows, frontier, proofs, deadLetters] = await Promise.all([
     env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_batches WHERE crawl_job_id = ? ORDER BY batch_index ASC`)
@@ -51,11 +64,11 @@ export async function largeRenderedCrawlResponseForRow(env, row = {}, options = 
       .bind(row.id)
       .first()
   ]);
-  const loaded = { batches: batchRows.results || [] };
+  const loaded = { batches: /** @type {LargeCrawlBatchRow[]} */ (batchRows.results || []) };
   const job = largeCrawlJobFromRow(row);
   const batches = (loaded.batches || []).map(largeCrawlBatchFromRow);
-  const sampleFrontier = frontier.results.map(largeCrawlFrontierFromRow);
-  const sampleProof = proofs.results.map(largeCrawlProofFromRow);
+  const sampleFrontier = /** @type {LargeCrawlFrontierDbRow[]} */ (frontier.results).map(largeCrawlFrontierFromRow);
+  const sampleProof = /** @type {LargeCrawlProofDbRow[]} */ (proofs.results).map(largeCrawlProofFromRow);
   const response = largeRenderedCrawlResponse(job, batches, sampleFrontier, sampleProof);
   return {
     ...response,
@@ -74,6 +87,7 @@ export async function largeRenderedCrawlResponseForRow(env, row = {}, options = 
   };
 }
 
+/** @param {Partial<LargeCrawlJobRow>} [row] */
 export function largeCrawlJobFromRow(row = {}) {
   return {
     id: row.id || "",
@@ -105,6 +119,8 @@ export function largeCrawlJobFromRow(row = {}) {
   };
 }
 
+/** @param {Partial<LargeCrawlBatchRow>} [row]
+ * @returns {LargeCrawlBatch} */
 export function largeCrawlBatchFromRow(row = {}) {
   return {
     id: row.id || "",
@@ -126,6 +142,7 @@ export function largeCrawlBatchFromRow(row = {}) {
   };
 }
 
+/** @param {Partial<LargeCrawlFrontierDbRow>} [row] */
 export function largeCrawlFrontierFromRow(row = {}) {
   return {
     id: row.id || "",
@@ -145,6 +162,7 @@ export function largeCrawlFrontierFromRow(row = {}) {
   };
 }
 
+/** @param {Partial<LargeCrawlProofDbRow>} [row] */
 export function largeCrawlProofFromRow(row = {}) {
   return {
     id: row.id || "",
@@ -160,6 +178,7 @@ export function largeCrawlProofFromRow(row = {}) {
   };
 }
 
+/** @param {Partial<LargeCrawlAppResponse>} [response] */
 export function apiLargeRenderedCrawlResponse(response = {}) {
   return {
     large_crawl_id: response.id || "",
@@ -193,6 +212,7 @@ export function apiLargeRenderedCrawlResponse(response = {}) {
   };
 }
 
+/** @param {Partial<LargeCrawlBatch>} [batch] */
 export function largeCrawlBatchResponse(batch = {}) {
   return {
     id: batch.id || "",
@@ -209,6 +229,7 @@ export function largeCrawlBatchResponse(batch = {}) {
   };
 }
 
+/** @param {LargeCrawlBatchInput} [batch] */
 export function apiLargeCrawlBatchResponse(batch = {}) {
   return {
     batch_id: batch.id || "",
@@ -225,6 +246,7 @@ export function apiLargeCrawlBatchResponse(batch = {}) {
   };
 }
 
+/** @param {LargeCrawlFrontierInput} [row] */
 export function apiLargeCrawlFrontierResponse(row = {}) {
   return {
     frontier_id: row.id || "",

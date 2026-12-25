@@ -45,6 +45,7 @@ TS2339: Property 'privateAddressResolver' does not exist on type '{}'.
 TS2339: Property 'privateAddressResolver' does not exist on type '{}'.
 TS2339: Property 'privateAddressResolver' does not exist on type '{}'.
 TS2339: Property 'vendorFetcher' does not exist on type '{}'.
+TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
 TS7006: Parameter 'brief' implicitly has an 'any' type.
 TS7006: Parameter 'brief' implicitly has an 'any' type.
 TS7006: Parameter 'brief' implicitly has an 'any' type.

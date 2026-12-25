@@ -3,6 +3,7 @@ export const CRAWL_URL_LIST_LIMIT = 500;
 const PATTERN_CHARS = 200;
 const CREDENTIAL_CHARS = 200;
 
+/** @type {Record<string, { label: string, value: string, robotsAgent: string }>} */
 export const CRAWL_USER_AGENTS = {
   seofixkit: { label: "SEO Fix Kit (default)", value: "", robotsAgent: "SEOFixKit" },
   "googlebot-smartphone": {
@@ -32,6 +33,7 @@ export const CRAWL_USER_AGENTS = {
 };
 
 /** @typedef {{ include: string[], exclude: string[], stripParams: string, paramNames: string[], userAgent: string, urlList: string[], followLinks: boolean }} CrawlSettings */
+/** @typedef {{ username: string, password: string, origin: string }} CrawlAuth */
 /** @type {Readonly<CrawlSettings>} */
 export const EMPTY_CRAWL_SETTINGS = Object.freeze({
   include: [],
@@ -49,9 +51,11 @@ const lines = (input) =>
     .map((item) => String(item ?? "").trim())
     .filter(Boolean);
 
+/** @param {string} value @param {string} origin */
 function sameOriginUrl(value, origin) {
   try {
     const url = new URL(value, origin);
+    /** @param {string} host */
     const bare = (host) => host.toLowerCase().replace(/^www\./, "");
     if (!/^https?:$/.test(url.protocol) || bare(url.host) !== bare(new URL(origin).host)) return "";
     url.hash = "";
@@ -61,6 +65,7 @@ function sameOriginUrl(value, origin) {
   }
 }
 
+/** @param {string} value */
 function hostOf(value) {
   try {
     return new URL(value).host;
@@ -69,6 +74,7 @@ function hostOf(value) {
   }
 }
 
+/** @param {string} value */
 function originOf(value) {
   try {
     return new URL(value).origin;
@@ -98,6 +104,7 @@ export function parseCrawlSettings(input = {}, targetUrl = "") {
   const userAgent = Object.hasOwn(CRAWL_USER_AGENTS, input.userAgent) ? input.userAgent : "seofixkit";
   const rawList = lines(input.urlList);
   if (rawList.length > CRAWL_URL_LIST_LIMIT) return { ok: false, error: `Paste at most ${CRAWL_URL_LIST_LIMIT} URLs.` };
+  /** @type {string[]} */
   const urlList = [];
   for (const item of rawList) {
     const url = sameOriginUrl(item, origin);
@@ -112,6 +119,7 @@ export function parseCrawlSettings(input = {}, targetUrl = "") {
   return { ok: true, settings: { include, exclude, stripParams, paramNames, userAgent, urlList, followLinks }, auth };
 }
 
+/** @param {Partial<CrawlSettings>} [settings] */
 export function crawlSettingsKey(settings = EMPTY_CRAWL_SETTINGS) {
   const value = { ...EMPTY_CRAWL_SETTINGS, ...settings };
   return JSON.stringify({
@@ -125,12 +133,15 @@ export function crawlSettingsKey(settings = EMPTY_CRAWL_SETTINGS) {
   });
 }
 
+/** @param {Partial<CrawlSettings>} [settings] */
 export function crawlSettingsActive(settings = EMPTY_CRAWL_SETTINGS) {
   return crawlSettingsKey(settings) !== crawlSettingsKey(EMPTY_CRAWL_SETTINGS);
 }
 
+/** @param {string} text */
 const escapeRegex = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {unknown} pattern @returns {(path: string) => boolean} */
 export function patternMatcher(pattern) {
   const value = String(pattern);
   if (!value.includes("*")) return (path) => path.includes(value);
@@ -138,12 +149,14 @@ export function patternMatcher(pattern) {
   return (path) => regex.test(path);
 }
 
+/** @param {Partial<CrawlSettings>} [settings] @param {string} [startUrl] */
 export function crawlScope(settings = EMPTY_CRAWL_SETTINGS, startUrl = "") {
   const value = { ...EMPTY_CRAWL_SETTINGS, ...settings };
   const include = value.include.map(patternMatcher);
   const exclude = value.exclude.map(patternMatcher);
   const params = new Set(value.paramNames.map((name) => name.toLowerCase()));
   const startPath = pathOf(startUrl);
+  /** @param {string} href */
   const clean = (href) => {
     if (value.stripParams === "none") return href;
     try {
@@ -156,6 +169,7 @@ export function crawlScope(settings = EMPTY_CRAWL_SETTINGS, startUrl = "") {
       return href;
     }
   };
+  /** @param {string} href */
   const allows = (href) => {
     const path = pathOf(href);
     if (path === startPath) return true;
@@ -165,6 +179,7 @@ export function crawlScope(settings = EMPTY_CRAWL_SETTINGS, startUrl = "") {
   return { clean, allows, followLinks: value.followLinks, seeds: value.urlList };
 }
 
+/** @param {string} href */
 function pathOf(href) {
   try {
     const url = new URL(href);
@@ -174,27 +189,39 @@ function pathOf(href) {
   }
 }
 
+/** @param {Partial<CrawlSettings> | null} [settings] @param {CrawlAuth | null} [auth] */
 export function requestProfile(settings = EMPTY_CRAWL_SETTINGS, auth = null) {
-  const userAgent = CRAWL_USER_AGENTS[settings?.userAgent]?.value || "";
+  const userAgent = CRAWL_USER_AGENTS[String(settings?.userAgent)]?.value || "";
   if (!userAgent && !auth) return null;
   return { userAgent, auth: auth ? { ...auth } : null };
 }
 
 const isOurAgent = (value = "") => !value || /^SEOFixKit\//.test(value);
 
+/** @typedef {NonNullable<ReturnType<typeof requestProfile>>} RequestProfile */
+
+/** @typedef {(input: string | URL | Request, init?: RequestInit) => Promise<Response> | Response} RequestFetcher */
+
+/** @param {RequestFetcher} fetchImpl @param {RequestProfile | null} profile @returns {RequestFetcher} */
 export function profiledFetch(fetchImpl, profile) {
   if (!profile) return fetchImpl;
   const authorization = profile.auth ? `Basic ${btoa(`${profile.auth.username}:${profile.auth.password}`)}` : "";
   return (input, init = {}) => {
-    const url = typeof input === "string" ? input : input?.url || String(input);
-    const headers = new Headers(init.headers || (typeof input === "object" ? input.headers : undefined));
+    const request = /** @type {{ url?: string, headers?: HeadersInit }} */ (input);
+    const url = typeof input === "string" ? input : request?.url || String(input);
+    const headers = new Headers(init.headers || (typeof input === "object" ? request.headers : undefined));
     if (profile.userAgent && isOurAgent(headers.get("user-agent") || "")) headers.set("user-agent", profile.userAgent);
-    const sameOrigin = Boolean(profile.auth) && hostOf(url) === hostOf(profile.auth.origin);
+    const sameOrigin = Boolean(profile.auth && hostOf(url) === hostOf(profile.auth.origin));
     if (authorization && sameOrigin) headers.set("authorization", authorization);
     return fetchImpl(input, { ...init, headers });
   };
 }
 
+/** @template {unknown[]} A
+ * @param {(...args: A) => Promise<import("./audit/types").AuditBrowser>} launchBrowser
+ * @param {RequestProfile | null} profile
+ * @returns {(...args: A) => Promise<import("./audit/types").AuditBrowser>}
+ */
 export function profiledBrowser(launchBrowser, profile) {
   if (!profile) return launchBrowser;
   return async (...args) => {
@@ -217,8 +244,10 @@ export function profiledBrowser(launchBrowser, profile) {
   };
 }
 
+/** @param {Partial<CrawlSettings>} [settings] @param {boolean} [hasAuth] */
 export function crawlSettingsSummary(settings = EMPTY_CRAWL_SETTINGS, hasAuth = false) {
   const value = { ...EMPTY_CRAWL_SETTINGS, ...settings };
+  /** @type {string[]} */
   const parts = [];
   if (value.urlList.length)
     parts.push(

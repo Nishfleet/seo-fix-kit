@@ -1,7 +1,4 @@
 TS2339: Property 'code' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { url?: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { url?: string | null | undefined; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'findings' does not exist on type '{}'.
 TS2339: Property 'findings' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.

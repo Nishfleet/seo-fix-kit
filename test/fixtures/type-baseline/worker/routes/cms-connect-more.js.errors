@@ -2,10 +2,6 @@ TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'context.access' is possibly 'undefined'.
 TS2339: Property 'body' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; r
-TS2339: Property 'data' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: any; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.
 TS2339: Property 'ownerEmail' does not exist on type 'object'.

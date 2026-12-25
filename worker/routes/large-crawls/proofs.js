@@ -24,6 +24,18 @@ import {
 } from "./responses.js";
 import { largeCrawlBatchInsertStatement, largeCrawlFrontierInsertStatement } from "./frontier.js";
 
+/** @typedef {import("./types").LargeCrawlAccess} LargeCrawlAccess */
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+/** @typedef {import("./types").LargeCrawlBatchRow} LargeCrawlBatchRow */
+/** @typedef {import("./types").LargeCrawlFrontierDbRow} LargeCrawlFrontierDbRow */
+/** @typedef {import("./types").LoadedLargeCrawl} LoadedLargeCrawl */
+/** @typedef {import("./types").LargeCrawlRouteOptions} LargeCrawlRouteOptions */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlBatch} LargeCrawlBatch */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlFrontierRow} LargeCrawlFrontierRow */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlProof} LargeCrawlProof */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlRenderedPage} LargeCrawlRenderedPage */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlRenderFailure} LargeCrawlRenderFailure */
+
 const LargeCrawlProofBody = body(
   {
     pages: z
@@ -39,18 +51,27 @@ const LargeCrawlProofBody = body(
   { proof_token: "proofToken" }
 );
 
+/** @param {Request} request @param {Env} env */
 export async function saveLargeRenderedCrawlBatchProof(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return saveLargeRenderedCrawlBatchProofForAccess(request, env, access, "/api/large-crawls/", { api: false });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiSaveLargeRenderedCrawlBatchProof(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  return saveLargeRenderedCrawlBatchProofForAccess(request, env, access, "/v1/large-crawls/", { api: true });
+  return saveLargeRenderedCrawlBatchProofForAccess(
+    request,
+    env,
+    /** @type {LargeCrawlAccess} */ (access),
+    "/v1/large-crawls/",
+    { api: true }
+  );
 }
 
+/** @param {Request} request @param {Env} env @param {LargeCrawlAccess} access @param {string} prefix @param {LargeCrawlRouteOptions} [options] */
 export async function saveLargeRenderedCrawlBatchProofForAccess(request, env, access, prefix, options = {}) {
   const { jobId, batchId } = largeCrawlBatchProofPath(request.url, prefix);
   const proofWriter = largeCrawlProofWriteStatus({
@@ -67,7 +88,7 @@ export async function saveLargeRenderedCrawlBatchProofForAccess(request, env, ac
   if (!batchRow?.id) return jsonNoStore({ error: "Large crawl batch not found." }, 404);
   const batch = largeCrawlBatchFromRow(batchRow);
   const parsed = await parseJsonBody(request, LargeCrawlProofBody);
-  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  if ("error" in parsed) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   if (
     !largeCrawlBatchLeaseIsActive(batch) &&
@@ -78,14 +99,17 @@ export async function saveLargeRenderedCrawlBatchProofForAccess(request, env, ac
       409
     );
   }
-  const { pages, failures } = body;
+  const { pages, failures } = /** @type {{ pages: LargeCrawlRenderedPage[], failures: LargeCrawlRenderFailure[] }} */ (
+    body
+  );
   const now = new Date().toISOString();
   const frontier = await env.WAITLIST_DB.prepare(
     `SELECT * FROM large_crawl_frontier WHERE batch_id = ? ORDER BY priority ASC`
   )
     .bind(batchId)
     .all();
-  const frontierRows = frontier.results.map(largeCrawlFrontierFromRow);
+  const frontierRows = /** @type {LargeCrawlFrontierDbRow[]} */ (frontier.results).map(largeCrawlFrontierFromRow);
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
   for (const page of pages) {
     const frontierRow = findLargeCrawlFrontierRow(frontierRows, batchId, page);
@@ -121,16 +145,18 @@ export async function saveLargeRenderedCrawlBatchProofForAccess(request, env, ac
   await runD1BatchChunks(env, statements);
   await queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, now);
   await refreshLargeCrawlCounters(env, jobId, batchId);
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(jobId).first();
+  const row = /** @type {LargeCrawlJobRow} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(jobId).first()
+  );
   const response = await largeRenderedCrawlResponseForRow(env, row);
   if (response.status === "completed" && loaded.row.status !== "completed") {
     await deliverApiWebhooks(env, access.ownerEmail, "large_crawl.ready_to_merge", {
       large_crawl: apiLargeRenderedCrawlResponse(response)
     }).catch(() => {});
   }
-  const updatedBatchRow = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_batches WHERE id = ? LIMIT 1`)
-    .bind(batchId)
-    .first();
+  const updatedBatchRow = /** @type {LargeCrawlBatchRow} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_batches WHERE id = ? LIMIT 1`).bind(batchId).first()
+  );
   return jsonNoStore(
     options.api
       ? {
@@ -144,6 +170,7 @@ export async function saveLargeRenderedCrawlBatchProofForAccess(request, env, ac
 
 const DISCOVERY_CANDIDATE_MAX = 2000;
 
+/** @param {Env} env @param {LoadedLargeCrawl} loaded @param {LargeCrawlFrontierRow[]} frontierRows @param {LargeCrawlRenderedPage[]} pages @param {string} now */
 async function queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, now) {
   const job = loaded.row || {};
   if (!["", "complete"].includes(job.frontier_ingestion_status || "complete")) return;
@@ -153,7 +180,8 @@ async function queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, 
   const byId = new Map(frontierRows.map((row) => [row.id, row]));
   const parents = pages
     .map((page) => {
-      const frontierRow = byId.get(page.frontierId) || frontierRows.find((row) => row.url === page.url);
+      const frontierRow =
+        byId.get(/** @type {string} */ (page.frontierId)) || frontierRows.find((row) => row.url === page.url);
       return {
         depth: Number(frontierRow?.depth || 0),
         links: page.rendered?.internalLinks || page.static?.internalLinks || []
@@ -170,6 +198,7 @@ async function queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, 
     batchIndex: 0
   }).rows.map((row) => row.normalizedUrl);
   if (!candidates.length) return;
+  /** @type {Set<string>} */
   const known = new Set();
   for (let index = 0; index < candidates.length; index += 90) {
     const chunk = candidates.slice(index, index + 90);
@@ -178,7 +207,7 @@ async function queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, 
     )
       .bind(job.id, ...chunk)
       .all();
-    for (const row of found.results) known.add(row.normalized_url);
+    for (const row of found.results) known.add(/** @type {string} */ (row.normalized_url));
   }
   const lastBatchIndex = Math.max(0, ...(loaded.batches || []).map((batch) => Number(batch.batch_index || 0)));
   const { rows, batch } = discoveredLargeCrawlRows({
@@ -207,6 +236,7 @@ async function queueDiscoveredLargeCrawlLinks(env, loaded, frontierRows, pages, 
   ]);
 }
 
+/** @param {Env} env @param {Partial<LargeCrawlProof>} [row] */
 export function largeCrawlProofInsertStatement(env, row = {}) {
   return env.WAITLIST_DB.prepare(
     `INSERT OR REPLACE INTO large_crawl_url_proofs
@@ -236,6 +266,7 @@ export function largeCrawlProofInsertStatement(env, row = {}) {
   );
 }
 
+/** @param {Env} env @param {string} jobId @param {string} batchId */
 export async function refreshLargeCrawlCounters(env, jobId, batchId) {
   const now = new Date().toISOString();
   const [batchProofs, batchFailures, batchQueued, batchRendering] = await Promise.all([
@@ -313,7 +344,9 @@ export async function refreshLargeCrawlCounters(env, jobId, batchId) {
   const failedBatchCount = Number(failedBatches?.count || 0);
   const totalBatchCount = Number(totalBatches?.count || 0);
   const frontierCount = Number(job?.frontier_url_count || 0);
-  const frontierIngestionComplete = ["", "complete"].includes(job?.frontier_ingestion_status || "complete");
+  const frontierIngestionComplete = ["", "complete"].includes(
+    /** @type {string} */ (job?.frontier_ingestion_status || "complete")
+  );
   const ready =
     frontierIngestionComplete &&
     frontierCount > 0 &&
@@ -341,6 +374,7 @@ export async function refreshLargeCrawlCounters(env, jobId, batchId) {
     .run();
 }
 
+/** @param {LargeCrawlFrontierRow[]} [frontierRows] @param {string} [batchId] @param {LargeCrawlRenderedPage | LargeCrawlRenderFailure} [input] */
 export function findLargeCrawlFrontierRow(frontierRows = [], batchId = "", input = {}) {
   const wantedId = input.frontierId || input.frontier_id || "";
   const wantedUrl = canonicalLargeCrawlProofUrl(input.url || input.targetUrl || input.target_url || "");
@@ -355,18 +389,21 @@ export function findLargeCrawlFrontierRow(frontierRows = [], batchId = "", input
   );
 }
 
+/** @param {Partial<LargeCrawlBatch>} [batch] @param {number} [nowMs] */
 export function largeCrawlBatchLeaseIsActive(batch = {}, nowMs = Date.now()) {
   if (batch.status !== "running" || !batch.leasedAt) return false;
   const leasedAt = Date.parse(batch.leasedAt);
   return Number.isFinite(leasedAt) && leasedAt >= nowMs - LARGE_RENDERED_CRAWL_LEASE_MS;
 }
 
+/** @param {Env} env @param {string} jobId @param {string | undefined} batchId @param {string | undefined} leasedAt */
 export async function largeCrawlProofLeaseToken(env, jobId, batchId, leasedAt) {
   const secret = String(env.SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN || "").trim();
   if (!secret || !jobId || !batchId || !leasedAt) return "";
   return sha256Hex(`${secret}:${jobId}:${batchId}:${leasedAt}`);
 }
 
+/** @param {Request} request @param {{ proofToken?: string }} body @param {Env} env @param {string} jobId @param {Partial<LargeCrawlBatch>} [batch] */
 async function largeCrawlProofLeaseTokenIsValid(request, body, env, jobId, batch = {}) {
   if (batch.status !== "running") return false;
   const supplied = String(request.headers.get("x-seofixkit-proof-token") || body.proofToken || "").trim();
@@ -375,6 +412,7 @@ async function largeCrawlProofLeaseTokenIsValid(request, body, env, jobId, batch
   return constantTimeEqual(supplied, expected);
 }
 
+/** @param {string} rawUrl @param {string} prefix */
 export function largeCrawlBatchProofPath(rawUrl, prefix) {
   const pathname = new URL(rawUrl).pathname;
   const value = pathname.slice(prefix.length);

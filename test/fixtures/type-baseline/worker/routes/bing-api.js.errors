@@ -1,27 +1,5 @@
 TS18048: 'range.endDay' is possibly 'undefined'.
 TS18048: 'range.startDay' is possibly 'undefined'.
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; csv: string; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; csv: string; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefine
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefine
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefine
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefine
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefine
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; url: string; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; url: string; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; url: string; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; url: string; }; } | { error: { error: string; field?: string | undefined; }
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefined
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefined
-TS2339: Property 'data' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefined
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; csv: string; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; csv: string; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefin
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; sitemap: string; }; } | { error: { error: string; field?: string | undefin
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; url: string; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; url: string; }; } | { error: { error: string; field?: string | undefined; 
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefine
-TS2339: Property 'error' does not exist on type '{ data: { site?: string | undefined; urls: string[]; }; } | { error: { error: string; field?: string | undefine
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'code' implicitly has an 'any' type.
@@ -43,7 +21,6 @@ TS7006: Parameter 'site' implicitly has an 'any' type.
 TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
 TS7006: Parameter 'sites' implicitly has an 'any' type.
 TS7006: Parameter 'status' implicitly has an 'any' type.
-TS7006: Parameter 'url' implicitly has an 'any' type.
 TS7006: Parameter 'url' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'work' implicitly has an 'any' type.

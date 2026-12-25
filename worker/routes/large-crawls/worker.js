@@ -7,8 +7,16 @@ import { LARGE_RENDERED_CRAWL_LEASE_MS, LARGE_RENDERED_CRAWL_CHUNK_MAX } from ".
 import { largeCrawlBillingStatus } from "./quota.js";
 import { processLargeRenderedCrawlBatchForAccess } from "./batches.js";
 
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+/** @typedef {import("./types").LargeCrawlRouteOptions} LargeCrawlRouteOptions */
+/** @typedef {import("./types").RenderSession} RenderSession */
+
+/** @typedef {{ now?: () => number, openRenderSession?: LargeCrawlRouteOptions["openRenderSession"], sleep?: LargeCrawlRouteOptions["sleep"] }} LargeCrawlWorkerDeps */
+
+/** @param {Env} env @param {LargeCrawlWorkerDeps} [deps] */
 export async function runDueLargeRenderedCrawlWorkers(env, deps = {}) {
   if (!env.BROWSER) return;
+  /** @param {"SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES" | "SEOFIXKIT_LARGE_CRAWL_WORKER_URLS" | "SEOFIXKIT_LARGE_CRAWL_WORKER_PAGES" | "SEOFIXKIT_LARGE_CRAWL_WORKER_BUDGET_MS"} name @param {number} fallback @param {number} min @param {number} max */
   const setting = (name, fallback, min, max) => Math.min(Math.max(Number(env[name] || fallback) || fallback, min), max);
   const jobLimit = setting("SEOFIXKIT_LARGE_CRAWL_WORKER_BATCHES", 3, 1, 5);
   const chunkSize = setting(
@@ -36,12 +44,16 @@ export async function runDueLargeRenderedCrawlWorkers(env, deps = {}) {
     .bind(new Date().toISOString(), new Date(Date.now() - LARGE_RENDERED_CRAWL_LEASE_MS).toISOString(), jobLimit)
     .all();
   await Promise.all(
-    rows.results.map((row) => runLargeCrawlJobWorker(env, row, { ...deps, chunkSize, pageBudget, deadline, now }))
+    /** @type {LargeCrawlJobRow[]} */ (rows.results).map((row) =>
+      runLargeCrawlJobWorker(env, row, { ...deps, chunkSize, pageBudget, deadline, now })
+    )
   );
 }
 
 export const LARGE_CRAWL_PLAN_ENDED = "Stopped: large crawls need Pro or Agency Workspace, and this plan has ended.";
 
+/** @param {Env} env @param {LargeCrawlJobRow} row
+ * @param {LargeCrawlWorkerDeps & { chunkSize: number, pageBudget: { remaining: number }, deadline: number, now: () => number }} options */
 async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadline, now, openRenderSession, sleep }) {
   const storedMode = await trustedAccessMode(env, row.owner_email, row.access_mode || "worker");
   const billing = await largeCrawlBillingStatus(env, { ownerEmail: row.owner_email, accessMode: storedMode });
@@ -72,8 +84,12 @@ async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadlin
     sessionHash: row.owner_session_hash || "scheduled-large-crawl-worker",
     inviteId: row.owner_invite_id || ""
   };
-  const open = openRenderSession || ((settings) => workerAuditEngine(env).openRenderSession(settings));
+  const open =
+    openRenderSession ||
+    ((settings) => /** @type {Promise<RenderSession>} */ (workerAuditEngine(env).openRenderSession(settings)));
+  /** @type {RenderSession | null} */
   let session = null;
+  /** @type {string | null} */
   let lastError = null;
   try {
     while (now() < deadline && pageBudget.remaining > 0) {
@@ -98,7 +114,9 @@ async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadlin
           }
         }
       );
-      const result = await response.json().catch(() => ({}));
+      const result = /** @type {{ processedUrlCount?: number, error?: string }} */ (
+        await response.json().catch(() => ({}))
+      );
       pageBudget.remaining += Math.max(limit - Number(result.processedUrlCount || 0), 0);
       if (!response.ok) {
         if (response.status !== 409) lastError = result.error || `Large crawl chunk failed (${response.status}).`;
@@ -107,9 +125,9 @@ async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadlin
       if (!result.processedUrlCount) break;
     }
   } catch (error) {
-    lastError = error?.message || "Large crawl worker failed.";
+    lastError = /** @type {Error | undefined} */ (error)?.message || "Large crawl worker failed.";
   } finally {
-    await session?.close();
+    await /** @type {RenderSession | null} */ (session)?.close();
   }
   await env.WAITLIST_DB.prepare(
     `UPDATE large_crawl_worker_heartbeats SET status = ?, last_error = ?, last_seen_at = ? WHERE id = ?`

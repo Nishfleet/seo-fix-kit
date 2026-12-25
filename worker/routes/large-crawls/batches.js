@@ -29,22 +29,39 @@ import {
 } from "./responses.js";
 import { saveLargeRenderedCrawlBatchProofForAccess, largeCrawlProofLeaseToken } from "./proofs.js";
 
+/** @typedef {import("./types").LargeCrawlAccess} LargeCrawlAccess */
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+/** @typedef {import("./types").LargeCrawlFrontierDbRow} LargeCrawlFrontierDbRow */
+/** @typedef {import("./types").LargeCrawlRouteOptions} LargeCrawlRouteOptions */
+/** @typedef {import("./types").ClaimedLargeCrawlUrl} ClaimedLargeCrawlUrl */
+/** @typedef {import("./types").LargeCrawlRenderOutcome} LargeCrawlRenderOutcome */
+/** @typedef {import("./types").RenderSession} RenderSession */
+
 const LargeCrawlProcessBody = body({ limit: number() });
 
 const LARGE_RENDERED_CRAWL_LEASE_REFRESH_MS = 60 * 1000;
 
+/** @param {Request} request @param {Env} env */
 export async function claimLargeRenderedCrawlBatch(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return claimLargeRenderedCrawlBatchForAccess(request, env, access, "/api/large-crawls/", { api: false });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiClaimLargeRenderedCrawlBatch(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  return claimLargeRenderedCrawlBatchForAccess(request, env, access, "/v1/large-crawls/", { api: true });
+  return claimLargeRenderedCrawlBatchForAccess(
+    request,
+    env,
+    /** @type {LargeCrawlAccess} */ (access),
+    "/v1/large-crawls/",
+    { api: true }
+  );
 }
 
+/** @param {Request} request @param {Env} env @param {LargeCrawlAccess} access @param {string} prefix @param {LargeCrawlRouteOptions} [options] */
 export async function claimLargeRenderedCrawlBatchForAccess(request, env, access, prefix, options = {}) {
   const id = pathId(request.url, prefix, "/batches/claim");
   const proofWriter = largeCrawlProofWriteStatus({
@@ -93,19 +110,25 @@ export async function claimLargeRenderedCrawlBatchForAccess(request, env, access
     updatedAt: now
   };
   const proofToken = await largeCrawlProofLeaseToken(env, id, claimed.batch.id, now);
-  const urls = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM large_crawl_frontier WHERE batch_id = ? AND status = 'rendering' ORDER BY priority ASC LIMIT 1000`
-  )
-    .bind(claimed.batch.id)
-    .all();
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(id).first();
+  const urls = /** @type {D1Result<LargeCrawlFrontierDbRow>} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT * FROM large_crawl_frontier WHERE batch_id = ? AND status = 'rendering' ORDER BY priority ASC LIMIT 1000`
+    )
+      .bind(claimed.batch.id)
+      .all()
+  );
+  const row = /** @type {LargeCrawlJobRow} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(id).first()
+  );
   const response = await largeRenderedCrawlResponseForRow(env, row);
+  /** @type {Record<string, unknown>} */
   const apiClaimBody = {
     ok: true,
     large_crawl: apiLargeRenderedCrawlResponse(response),
     batch: apiLargeCrawlBatchResponse(responseBatch),
     urls: urls.results.map((item) => apiLargeCrawlFrontierResponse(largeCrawlFrontierFromRow(item)))
   };
+  /** @type {Record<string, unknown>} */
   const betaClaimBody = {
     ok: true,
     largeCrawl: response,
@@ -121,6 +144,7 @@ export async function claimLargeRenderedCrawlBatchForAccess(request, env, access
   return jsonNoStore(options.api ? apiClaimBody : betaClaimBody);
 }
 
+/** @param {Env} env @param {string} jobId */
 export async function expireStaleLargeCrawlLeases(env, jobId) {
   if (!jobId) return;
   const now = new Date().toISOString();
@@ -149,21 +173,30 @@ export async function expireStaleLargeCrawlLeases(env, jobId) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function processLargeRenderedCrawlBatch(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return processLargeRenderedCrawlBatchForAccess(request, env, access, "/api/large-crawls/", { api: false });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiProcessLargeRenderedCrawlBatch(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  return processLargeRenderedCrawlBatchForAccess(request, env, access, "/v1/large-crawls/", { api: true });
+  return processLargeRenderedCrawlBatchForAccess(
+    request,
+    env,
+    /** @type {LargeCrawlAccess} */ (access),
+    "/v1/large-crawls/",
+    { api: true }
+  );
 }
 
+/** @param {Request} request @param {Env} env @param {LargeCrawlAccess} access @param {string} prefix @param {LargeCrawlRouteOptions} [options] */
 export async function processLargeRenderedCrawlBatchForAccess(request, env, access, prefix, options = {}) {
   const parsed = await parseJsonBody(request, LargeCrawlProcessBody);
-  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  if ("error" in parsed) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   const jobId = pathId(request.url, prefix, "/batches/process");
   const claimRequest = new Request(request.url.replace("/batches/process", "/batches/claim"), {
@@ -171,10 +204,13 @@ export async function processLargeRenderedCrawlBatchForAccess(request, env, acce
     headers: request.headers
   });
   const claimedResponse = await claimLargeRenderedCrawlBatchForAccess(claimRequest, env, access, prefix, options);
-  const claimedBody = await claimedResponse
-    .clone()
-    .json()
-    .catch(() => ({}));
+  const claimedBody =
+    /** @type {{ batch?: { batch_id?: string, id?: string }, urls?: ClaimedLargeCrawlUrl[], largeCrawl?: { maxConcurrency?: number, crawlDelayMs?: number }, large_crawl?: { max_concurrency?: number, crawl_delay_ms?: number } }} */ (
+      await claimedResponse
+        .clone()
+        .json()
+        .catch(() => ({}))
+    );
   if (!claimedResponse.ok) return claimedResponse;
   const batchId = claimedBody.batch?.batch_id || claimedBody.batch?.id || "";
   await refreshLargeRenderedCrawlBatchLease(env, jobId, batchId);
@@ -190,13 +226,18 @@ export async function processLargeRenderedCrawlBatchForAccess(request, env, acce
   let session = options.renderSession;
   if (!session) {
     try {
-      session = await (options.openRenderSession || ((settings) => workerAuditEngine(env).openRenderSession(settings)))(
-        { tabs: politeness.concurrency }
-      );
+      session = await (
+        options.openRenderSession ||
+        ((settings) => /** @type {Promise<RenderSession>} */ (workerAuditEngine(env).openRenderSession(settings)))
+      )({ tabs: politeness.concurrency });
     } catch (error) {
       await releaseLargeCrawlBatch(env, jobId, batchId);
+      const failure = /** @type {{ message?: string, code?: string } | undefined} */ (error);
       return jsonNoStore(
-        { error: cleanText(error?.message || "Rendering capacity is busy.", 500), code: error?.code || "BROWSER_BUSY" },
+        {
+          error: cleanText(failure?.message || "Rendering capacity is busy.", 500),
+          code: failure?.code || "BROWSER_BUSY"
+        },
         503
       );
     }
@@ -218,10 +259,12 @@ export async function processLargeRenderedCrawlBatchForAccess(request, env, acce
     ...options,
     trustedRenderer: true
   });
-  const savedBody = await savedResponse
-    .clone()
-    .json()
-    .catch(() => ({}));
+  const savedBody = /** @type {Record<string, unknown>} */ (
+    await savedResponse
+      .clone()
+      .json()
+      .catch(() => ({}))
+  );
   return jsonNoStore(
     options.api
       ? {
@@ -240,20 +283,31 @@ export async function processLargeRenderedCrawlBatchForAccess(request, env, acce
   );
 }
 
+/** @param {RenderSession} session @param {ClaimedLargeCrawlUrl[]} urls
+ * @param {{ concurrency?: number, delayMs?: number, sleep?: (ms: number) => Promise<unknown>, onProgress?: () => Promise<unknown> }} [options] */
 async function renderLargeCrawlUrls(session, urls, options = {}) {
-  const width = Math.min(Math.max(Math.trunc(options.concurrency) || 1, 1), session.concurrency || 1);
+  const width = Math.min(
+    Math.max(Math.trunc(/** @type {number} */ (options.concurrency)) || 1, 1),
+    session.concurrency || 1
+  );
   const delayMs = Math.max(Number(options.delayMs) || 0, 0);
+  /** @type {(ms: number) => Promise<unknown>} */
   const sleep = options.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   let lastProgress = Date.now();
   const outcomes = await runBounded(urls, width, async (row, index) => {
     if (delayMs && index >= width) await sleep(delayMs);
     const frontierId = row.frontier_id || row.frontierId || row.id;
+    /** @type {LargeCrawlRenderOutcome} */
     let outcome;
     try {
       outcome = { page: { ...(await session.renderPage(row.url)), frontierId } };
     } catch (error) {
       outcome = {
-        failure: { frontierId, url: row.url, error: cleanText(error?.message || "Rendered proof failed.", 500) }
+        failure: {
+          frontierId,
+          url: row.url,
+          error: cleanText(/** @type {Error | undefined} */ (error)?.message || "Rendered proof failed.", 500)
+        }
       };
     }
     if (options.onProgress && Date.now() - lastProgress >= LARGE_RENDERED_CRAWL_LEASE_REFRESH_MS) {
@@ -268,6 +322,7 @@ async function renderLargeCrawlUrls(session, urls, options = {}) {
   };
 }
 
+/** @param {Env} env @param {string} jobId @param {string} batchId */
 async function releaseLargeCrawlBatch(env, jobId, batchId) {
   if (!batchId) return;
   const now = new Date().toISOString();
@@ -281,6 +336,7 @@ async function releaseLargeCrawlBatch(env, jobId, batchId) {
   ]);
 }
 
+/** @param {Env} env @param {string} jobId @param {string} batchId */
 async function refreshLargeRenderedCrawlBatchLease(env, jobId, batchId) {
   if (!jobId || !batchId) return;
   const now = new Date().toISOString();
@@ -295,6 +351,7 @@ async function refreshLargeRenderedCrawlBatchLease(env, jobId, batchId) {
     .run();
 }
 
+/** @param {Env} env @param {string} batchId @param {Partial<ClaimedLargeCrawlUrl>[]} [processingRows] */
 export async function deferUnprocessedLargeCrawlUrls(env, batchId, processingRows = []) {
   if (!batchId) return;
   const processingIds = processingRows.map((row) => row.frontier_id || row.frontierId || row.id || "").filter(Boolean);

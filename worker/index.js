@@ -62,6 +62,7 @@ import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } fr
 import { betaAccessStatus } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
+import { withPageShape } from "./lib/new-look-shape.js";
 import { parseLocalizedPath } from "../shared/localized-pages.js";
 import { refreshLocalizedPages } from "./routes/localized-pages.js";
 import { withD1Retry } from "./lib/d1-retry.js";
@@ -208,7 +209,12 @@ app.use("*", async (c, next) => {
   const html = bootsNewHome
     ? withNewHomeBoot(text)
     : preview.look === "new"
-      ? withServerLook(text, { final: c.get("lookFinal") === true, origin: new URL(c.req.url).origin })
+      ? withServerLook(text, {
+          final: c.get("lookFinal") === true,
+          origin: new URL(c.req.url).origin,
+          path: new URL(c.req.url).pathname,
+          shape: withPageShape
+        })
       : text;
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
@@ -238,9 +244,16 @@ app.use("*", async (c, next) => {
   return next();
 });
 
+/** @type {import("./lib/error-pages.js").MaintenanceRoutes} */
+const MAINTENANCE_ROUTES = {
+  badge: async (request, env) => (await import("./routes/badges.js")).maintenanceBadgeSvg(request, env),
+  widget: async (retryAfterSeconds) =>
+    (await import("./routes/audit-widget.js")).widgetMaintenanceResponse(retryAfterSeconds)
+};
+
 app.use("*", async (c, next) => {
   if (!maintenanceOn(c.env) || openDuringMaintenance(new URL(c.req.url).pathname)) return next();
-  return maintenanceResponse(c.req.raw, c.env);
+  return maintenanceResponse(c.req.raw, c.env, MAINTENANCE_ROUTES);
 });
 
 const INTERNAL_HEADERS = ["cf-ipcountry", "accept-language", "user-agent"];
@@ -511,7 +524,12 @@ async function betaShell(c) {
   if (page.status !== 200 || !(page.headers.get("content-type") || "").includes("text/html")) return page;
   const looked = (html) =>
     c.get("look") === "new" && hasLookSwitch(html)
-      ? withServerLook(html, { final: c.get("lookFinal") === true, origin: new URL(c.req.url).origin })
+      ? withServerLook(html, {
+          final: c.get("lookFinal") === true,
+          origin: new URL(c.req.url).origin,
+          path: new URL(c.req.url).pathname,
+          shape: withPageShape
+        })
       : html;
   return shellWithSummary(page, summary, {
     rewrite: (html) => looked(named(withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env)))

@@ -1,11 +1,26 @@
 import { csvCell } from "./table-csv.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 
+/** @typedef {{ id?: string, name?: string, channel?: string, bidding?: string, budget?: number, budgetId?: string, sharedBudget?: boolean, cost?: number, conversions?: number, value?: number, budgetLost?: number, rankLost?: number }} AdsCampaign */
+/** @typedef {{ term?: string, status?: string, campaign?: string, campaignId?: string, adGroup?: string, cost?: number, clicks?: number, impressions?: number, conversions?: number, value?: number }} AdsSearchTerm */
+/** @typedef {{ text?: string, adGroupId?: string, criterionId?: string, campaignId?: string, finalUrl?: string, matchType?: string, qualityScore?: number, creative?: string, landingPage?: string, expectedCtr?: string, campaign?: string, adGroup?: string, bidding?: string, cost?: number, clicks?: number, conversions?: number }} AdsKeyword */
+/** @typedef {{ id?: string, type?: string, finalUrls?: string[], strength?: string, approval?: string, adGroup?: string, adGroupId?: string, campaign?: string }} AdsAd */
+/** @typedef {{ name?: string, status?: string, category?: string, primary?: boolean, conversions?: number | null }} AdsConversionAction */
+/** @typedef {{ account?: { currency?: string, [field: string]: unknown } | null, campaigns?: AdsCampaign[], searchTerms?: AdsSearchTerm[], keywords?: AdsKeyword[], ads?: AdsAd[], conversionActions?: AdsConversionAction[] }} AdsAccountData */
+/** @typedef {ReturnType<typeof wastedSearchTerms>[number]} WastedTerm */
+/** @typedef {ReturnType<typeof negativeSuggestions>[number]} NegativeKeyword */
+/** @typedef {ReturnType<typeof accountTotals>} AdsTotals */
+/** @typedef {ReturnType<typeof proposedChanges>[number] | ReturnType<typeof pauseKeywordChanges>[number] | ReturnType<typeof budgetMoveChanges>[number]} AdsChange */
+/** @typedef {ReturnType<typeof auditGoogleAdsAccount>} AdsAccountAudit */
+
 const STOP_WORDS = new Set(
   "a an and are as at be by for from how i in is it my near of on or the to what with you your me us vs".split(" ")
 );
+/** @type {Set<string | undefined>} */
 const MANUAL_BIDDING = new Set(["MANUAL_CPC", "MANUAL_CPM", "MANUAL_CPV", "ENHANCED_CPC"]);
+/** @type {Set<string | undefined>} */
 const WEAK_STRENGTH = new Set(["POOR", "AVERAGE"]);
+/** @type {Set<string | undefined>} */
 const LIMITED_APPROVAL = new Set(["DISAPPROVED", "APPROVED_LIMITED", "AREA_OF_INTEREST_ONLY"]);
 const COMPONENT_LABELS = {
   expectedCtr: "expected click-through rate",
@@ -27,19 +42,25 @@ export const ADS_ACCOUNT_TITLES = Object.freeze({
   disapproved: "Ads disapproved or limited by policy"
 });
 
+/** @param {unknown} value */
 const money = (value) => Math.round((Number(value) || 0) * 100) / 100;
+/** @param {unknown} value */
 const num = (value) => Number(value) || 0;
+/** @param {unknown} value */
 const words = (value) =>
   String(value || "")
     .toLowerCase()
     .match(/[\p{L}\p{N}]+/gu) || [];
+/** @param {string[]} items @param {number} [count] */
 const listed = (items, count = 3) =>
   items.slice(0, count).join(", ") + (items.length > count ? ` and ${items.length - count} more` : "");
 
+/** @param {unknown} micros */
 export function microsToMoney(micros) {
   return money(num(micros) / 1e6);
 }
 
+/** @param {AdsCampaign[]} [campaigns] */
 export function accountTotals(campaigns = []) {
   const cost = money(campaigns.reduce((sum, row) => sum + num(row.cost), 0));
   const conversions = Math.round(campaigns.reduce((sum, row) => sum + num(row.conversions), 0) * 100) / 100;
@@ -47,8 +68,10 @@ export function accountTotals(campaigns = []) {
   return { cost, conversions, value, cpa: conversions > 0 ? money(cost / conversions) : null };
 }
 
+/** @param {AdsSearchTerm[]} [searchTerms] @param {{ cpa?: number | null }} [options] */
 export function wastedSearchTerms(searchTerms = [], { cpa = null } = {}) {
   const floor = cpa ? cpa : 0;
+  /** @type {Map<string, { term: string, cost: number, clicks: number, conversions: number, excluded: boolean, campaigns: Set<string> }>} */
   const byTerm = new Map();
   for (const row of searchTerms) {
     const key = String(row.term || "")
@@ -82,11 +105,14 @@ export function wastedSearchTerms(searchTerms = [], { cpa = null } = {}) {
     .sort((a, b) => b.cost - a.cost || a.term.localeCompare(b.term));
 }
 
+/** @param {{ searchTerms?: AdsSearchTerm[], keywords?: AdsKeyword[], wasted?: WastedTerm[], brand?: string }} [input] */
 export function negativeSuggestions({ searchTerms = [], keywords = [], wasted = [], brand = "" } = {}) {
+  /** @type {Set<string>} */
   const protectedWords = new Set();
   for (const row of searchTerms)
     if (num(row.conversions) > 0) for (const word of words(row.term)) protectedWords.add(word);
   for (const row of keywords) for (const word of words(row.text)) protectedWords.add(word);
+  /** @type {Map<string, { keyword: string, cost: number, terms: number, campaigns: Set<string> }>} */
   const byWord = new Map();
   for (const row of wasted) {
     for (const word of new Set(words(row.term))) {
@@ -110,6 +136,7 @@ export function negativeSuggestions({ searchTerms = [], keywords = [], wasted = 
       terms: entry.terms,
       campaigns: [...entry.campaigns].sort()
     }));
+  /** @param {string} term */
   const covered = (term) => words(term).some((word) => phrase.some((item) => item.keyword === word));
   const exact = wasted
     .filter((row) => !covered(row.term) && !isBrandQuery(row.term, brand))
@@ -124,6 +151,7 @@ export function negativeSuggestions({ searchTerms = [], keywords = [], wasted = 
   return [...phrase, ...exact];
 }
 
+/** @param {NegativeKeyword[]} [negatives] */
 export function negativesCsv(negatives = []) {
   const rows = [["Campaign", "Keyword", "Criterion Type"]];
   for (const item of negatives) {
@@ -133,7 +161,9 @@ export function negativesCsv(negatives = []) {
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
 
+/** @param {{ searchTerms?: AdsSearchTerm[], keywordRows?: { query?: string, position?: unknown, clicks?: unknown }[] | null, brand?: string }} [input] */
 export function seoOverlap({ searchTerms = [], keywordRows = [], brand = "" } = {}) {
+  /** @type {Map<string, { position: number, clicks: number }>} */
   const organic = new Map();
   for (const row of keywordRows || []) {
     const query = String(row?.query || "")
@@ -144,6 +174,7 @@ export function seoOverlap({ searchTerms = [], keywordRows = [], brand = "" } = 
     const best = organic.get(query);
     if (!best || position < best.position) organic.set(query, { position, clicks: num(row.clicks) });
   }
+  /** @type {Map<string, { term: string, cost: number, clicks: number, conversions: number }>} */
   const paid = new Map();
   for (const row of searchTerms) {
     const term = String(row.term || "")
@@ -157,22 +188,26 @@ export function seoOverlap({ searchTerms = [], keywordRows = [], brand = "" } = 
     paid.set(term, entry);
   }
   return [...paid.values()]
-    .filter((entry) => entry.cost > 0 && organic.get(entry.term)?.position <= 3)
+    .filter((entry) => entry.cost > 0 && Number(organic.get(entry.term)?.position) <= 3)
     .map((entry) => ({
       ...entry,
       cost: money(entry.cost),
-      organicPosition: organic.get(entry.term).position,
-      organicClicks: organic.get(entry.term).clicks
+      organicPosition: organic.get(entry.term)?.position,
+      organicClicks: organic.get(entry.term)?.clicks
     }))
     .sort((a, b) => b.cost - a.cost || a.term.localeCompare(b.term));
 }
 
+/** @param {keyof typeof ADS_ACCOUNT_TITLES} key @param {string} severity @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 function problem(key, severity, evidence, fix, extra = {}) {
   return { key, title: ADS_ACCOUNT_TITLES[key], severity, evidence, fix, ...extra };
 }
 
+/** @param {unknown} value */
 const digitsOnly = (value) => /^\d+$/.test(String(value || ""));
+/** @template T @param {T[]} rows @param {(row: T) => string} key @returns {T[]} */
 const firstBy = (rows, key) => {
+  /** @type {Set<string>} */
   const seen = new Set();
   return rows.filter((row) => {
     const id = key(row);
@@ -182,13 +217,15 @@ const firstBy = (rows, key) => {
   });
 };
 
+/** @param {NegativeKeyword[]} [negatives] @param {AdsSearchTerm[]} [searchTerms] */
 export function proposedChanges(negatives = [], searchTerms = []) {
+  /** @type {Map<string, string>} */
   const ids = new Map();
   for (const row of searchTerms) if (row.campaign && row.campaignId) ids.set(row.campaign, String(row.campaignId));
   return negatives
     .map((item) => ({
       id: `negative:${item.matchType.toLowerCase()}:${item.keyword}`,
-      type: "add_negative_keyword",
+      type: /** @type {const} */ ("add_negative_keyword"),
       keyword: item.keyword,
       matchType: item.matchType,
       cost: item.cost,
@@ -199,6 +236,7 @@ export function proposedChanges(negatives = [], searchTerms = []) {
     .filter((change) => change.campaigns.length);
 }
 
+/** @param {AdsKeyword[]} [keywords] @param {AdsTotals} [totals] */
 export function pauseKeywordChanges(keywords = [], totals = accountTotals()) {
   if (!(totals.conversions > 0)) return [];
   const floor = Math.max(totals.cpa || 0, 0);
@@ -215,7 +253,7 @@ export function pauseKeywordChanges(keywords = [], totals = accountTotals()) {
     .slice(0, TOP)
     .map((row) => ({
       id: `pause:${row.adGroupId}:${row.criterionId}`,
-      type: "pause_keyword",
+      type: /** @type {const} */ ("pause_keyword"),
       keyword: row.text,
       matchType: row.matchType,
       cost: money(row.cost),
@@ -226,6 +264,7 @@ export function pauseKeywordChanges(keywords = [], totals = accountTotals()) {
     }));
 }
 
+/** @param {AdsCampaign[]} [campaigns] @param {{ wastedCost?: number, totals?: AdsTotals, days?: number }} [options] */
 export function budgetMoveChanges(campaigns = [], { wastedCost = 0, totals = accountTotals(), days = 30 } = {}) {
   const freedPerDay = money(wastedCost / days);
   if (!(freedPerDay > 0) || !(totals.conversions > 0)) return [];
@@ -240,6 +279,7 @@ export function budgetMoveChanges(campaigns = [], { wastedCost = 0, totals = acc
         (!totals.cpa || num(row.cost) / num(row.conversions) <= totals.cpa * 1.2)
     )
     .sort((a, b) => num(a.cost) / num(a.conversions) - num(b.cost) / num(b.conversions));
+  /** @type {{ id: string, type: "raise_budget", campaignId: string, budgetId: string, from: number, to: number, budgetLost: number, cpa: number, campaigns: { id: string, name: string | undefined }[] }[]} */
   const changes = [];
   let left = freedPerDay;
   for (const row of candidates) {
@@ -265,7 +305,9 @@ export function budgetMoveChanges(campaigns = [], { wastedCost = 0, totals = acc
   return changes;
 }
 
+/** @param {AdsChange} change @param {string} [currency] */
 export function changeLabel(change, currency = "USD") {
+  /** @param {number} value */
   const amount = (value) => `${money(value).toFixed(2)} ${currency}`;
   const names = (change.campaigns || []).map((campaign) => campaign.name).join(", ");
   if (change.type === "pause_keyword")
@@ -275,7 +317,9 @@ export function changeLabel(change, currency = "USD") {
   return `Add negative ${change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`} to ${names}${change.cost > 0 ? ` (${amount(change.cost)} spent, no conversions)` : ""}.`;
 }
 
+/** @param {AdsKeyword[]} [keywords] @param {AdsAd[]} [ads] */
 export function adGroupsOf(keywords = [], ads = []) {
+  /** @type {Map<string, { id: string, name: string, campaign: string, campaignId: string, cost: number, keywords: string[], finalUrls: Set<string> }>} */
   const groups = new Map();
   for (const row of keywords) {
     if (!digitsOnly(row.adGroupId)) continue;
@@ -303,6 +347,7 @@ export function adGroupsOf(keywords = [], ads = []) {
     .map(({ finalUrls, cost, ...group }) => ({ ...group, cost: money(cost), finalUrls: [...finalUrls].slice(0, 3) }));
 }
 
+/** @type {[RegExp, string][]} */
 const MICROSOFT_WORDING = [
   [/Google Tag Assistant/g, "UET Tag Helper"],
   [/import GA4 key events/g, "import Google Analytics goals"],
@@ -310,12 +355,15 @@ const MICROSOFT_WORDING = [
   [/Google Ads/g, "Microsoft Advertising"]
 ];
 
+/** @param {ReturnType<typeof problem>} item @param {string} platform */
 function forPlatform(item, platform) {
   if (platform !== "microsoft") return item;
+  /** @param {unknown} text */
   const swap = (text) => MICROSOFT_WORDING.reduce((out, [from, to]) => out.replace(from, to), String(text));
   return { ...item, title: swap(item.title), evidence: swap(item.evidence), fix: swap(item.fix) };
 }
 
+/** @param {AdsAccountData} [data] @param {{ host?: string, keywordRows?: { query?: string, position?: unknown, clicks?: unknown }[] | null, platform?: string }} [options] */
 export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], platform = "google" } = {}) {
   const campaigns = data.campaigns || [];
   const searchTerms = data.searchTerms || [];
@@ -329,6 +377,7 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
   const wastedCost = money(wasted.reduce((sum, row) => sum + num(row.cost), 0));
   const negatives = negativeSuggestions({ searchTerms, keywords, wasted, brand });
   const overlap = seoOverlap({ searchTerms, keywordRows, brand });
+  /** @param {number} value */
   const fmt = (value) => `${money(value).toFixed(2)} ${currency}`;
   const problems = [];
 
@@ -395,7 +444,18 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
     .sort((a, b) => num(b.cost) - num(a.cost));
   if (lowQuality.length) {
     const weakest = Object.entries(COMPONENT_LABELS)
-      .map(([key, label]) => [label, lowQuality.filter((row) => row[key] === "BELOW_AVERAGE").length])
+      .map(
+        ([key, label]) =>
+          /** @type {[string, number]} */ ([
+            label,
+            lowQuality.filter(
+              (row) =>
+                row[
+                  /** @type {keyof typeof COMPONENT_LABELS} Object.entries lists the keys of COMPONENT_LABELS */ (key)
+                ] === "BELOW_AVERAGE"
+            ).length
+          ])
+      )
       .sort((a, b) => b[1] - a[1]);
     const cost = money(lowQuality.reduce((sum, row) => sum + num(row.cost), 0));
     problems.push(
@@ -527,13 +587,15 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
   };
 }
 
+/** @param {{ status?: string } | null | undefined} account */
 export function adsAccountTeaser(account) {
   if (account?.status !== "ready") return null;
+  const ready = /** @type {AdsAccountAudit} only auditGoogleAdsAccount builds an account with status ready */ (account);
   return {
     status: "locked",
-    problems: account.problems.length,
-    wastedCost: account.wasted.cost,
-    currency: account.currency,
-    negatives: account.negatives.keywords.length
+    problems: ready.problems.length,
+    wastedCost: ready.wasted.cost,
+    currency: ready.currency,
+    negatives: ready.negatives.keywords.length
   };
 }

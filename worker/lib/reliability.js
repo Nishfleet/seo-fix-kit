@@ -12,8 +12,10 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const SYNTHETIC_KEEP_DAYS = 35;
+/** @param {number} ms @returns {string} */
 const iso = (ms) => new Date(ms).toISOString();
 
+/** @type {Record<string, { table: string, ts: string, where: string, good: string, lagMs: number }>} */
 const SLI_SOURCES = {
   check: {
     table: "synthetic_checks",
@@ -40,14 +42,19 @@ const SLI_SOURCES = {
   }
 };
 
+/** @type {Array<[string, number]>} */
 const SPANS = [
   ["period", SLO_PERIOD_DAYS * DAY_MS],
-  ...BURN_WINDOWS.flatMap((window) => [
-    [`${window.key}.long`, window.longMs],
-    [`${window.key}.short`, window.shortMs]
-  ])
+  ...BURN_WINDOWS.flatMap(
+    (window) =>
+      /** @type {Array<[string, number]>} */ ([
+        [`${window.key}.long`, window.longMs],
+        [`${window.key}.short`, window.shortMs]
+      ])
+  )
 ];
 
+/** @param {Env} env @param {string} key @param {number} [now] @returns {Promise<Record<string, any>>} */
 export async function sliCounts(env, key, now = Date.now()) {
   const source = SLI_SOURCES[key];
   const end = now - source.lagMs;
@@ -62,6 +69,7 @@ export async function sliCounts(env, key, now = Date.now()) {
   )
     .bind(...starts.flatMap((start) => [start, start]), starts[0], iso(end))
     .first();
+  /** @type {Record<string, any>} */
   const counts = {};
   SPANS.forEach(([name], index) => {
     const value = { good: Number(row?.[`g${index}`]) || 0, total: Number(row?.[`t${index}`]) || 0 };
@@ -72,6 +80,7 @@ export async function sliCounts(env, key, now = Date.now()) {
   return counts;
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function sloReport(env, now = Date.now()) {
   return Promise.all(
     SLOS.map(async (slo) => {
@@ -85,6 +94,7 @@ export async function sloReport(env, now = Date.now()) {
   );
 }
 
+/** @param {Request} request @param {Partial<Env> | null | undefined} env @returns {boolean} */
 export function opsTokenValid(request, env) {
   const expected = String(env?.SYNTHETIC_CHECK_TOKEN || "").trim();
   return Boolean(expected) && constantTimeEqual(request.headers.get("x-ops-token") || "", expected);
@@ -160,6 +170,7 @@ export async function getSyntheticHealth(_request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env @returns {Promise<Response>} */
 export async function recordOpsReport(request, env) {
   if (!opsTokenValid(request, env)) return jsonNoStore({ error: "Not found." }, 404);
   const parsed = await parseJsonBody(request, OpsReportBody);
@@ -211,12 +222,15 @@ export async function recordHeartbeats(env, beats, now = Date.now()) {
   );
 }
 
+/** @param {Array<Record<string, any>>} [rows] @returns {Array<{ name: string, detail: string }>} */
 export function syntheticFailureStreaks(rows = []) {
+  /** @type {Map<string, Array<Record<string, any>>>} */
   const byName = new Map();
   for (const row of rows) {
     if (!byName.has(row.check_name)) byName.set(row.check_name, []);
-    byName.get(row.check_name).push(row);
+    /** @type {Array<Record<string, any>>} */ (byName.get(row.check_name)).push(row);
   }
+  /** @type {Array<{ name: string, detail: string }>} */
   const failing = [];
   for (const [name, list] of byName) {
     const latest = [...list].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 2);
@@ -231,7 +245,7 @@ const JOB_STALL_MS = 2 * HOUR_MS;
 
 /** @description Why a job's latest run was not ok, or "" when it was. Rows written before job states existed fall
  * back to comparing the last error with the last success.
- * @param {{ state?: string, last_ok_at?: string, last_error_at?: string, error?: string, processed?: number, failed?: number }} row
+ * @param {{ name?: string, state?: string, last_ok_at?: string, last_error_at?: string, error?: string, processed?: number, failed?: number }} row
  */
 function jobTrouble(row) {
   const reason = row.error ? `: ${row.error}` : "";
@@ -245,7 +259,7 @@ function jobTrouble(row) {
 
 /** @description Ops conditions read from ops_heartbeats: every cron lane silent, one lane stale, a job not ok for
  * 2 hours (failed, degraded or cut short), and the backups.
- * @param {Array<Record<string, any>>} rows
+ * @param {Array<{ name: string, [column: string]: any }>} rows
  * @param {number} [now]
  */
 export function heartbeatProblems(rows = [], now = Date.now()) {
@@ -274,6 +288,7 @@ export function heartbeatProblems(rows = [], now = Date.now()) {
 
 /** @description Every heartbeat row, or none when the table can't be read.
  * @param {{ WAITLIST_DB: any }} env
+ * @returns {Promise<Array<{ name: string, [column: string]: any }>>}
  */
 export async function readHeartbeats(env) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
@@ -296,7 +311,10 @@ export async function getCronHealth(_request, env) {
     const { results = [] } = await env.WAITLIST_DB.prepare(
       `SELECT name, last_ok_at, updated_at FROM ops_heartbeats WHERE name LIKE 'lane:%'`
     ).all();
-    return jsonNoStore({ ok: true, lanes: laneAges(results) });
+    return jsonNoStore({
+      ok: true,
+      lanes: laneAges(/** @type {Array<{ name: string, updated_at?: string, last_ok_at?: string }>} */ (results))
+    });
   } catch {
     return jsonNoStore({ ok: false, lanes: [] }, 503);
   }
@@ -327,10 +345,12 @@ export async function scheduledJobsSummary(env, now = Date.now()) {
   };
 }
 
+/** @param {Partial<Env> | null | undefined} env @returns {Promise<{ state: string, at: string }>} */
 export async function latestR2Backup(env) {
   if (!env?.BACKUP_BUCKET?.list) return { state: "unbound", at: "" };
   let newest = 0;
   try {
+    /** @type {string | undefined} */
     let cursor;
     for (let page = 0; page < R2_LIST_MAX_PAGES; page += 1) {
       const listed = await env.BACKUP_BUCKET.list({ prefix: "d1/", limit: 1000, ...(cursor ? { cursor } : {}) });
@@ -376,7 +396,7 @@ export function exportBackupProblems(rows, now) {
 const BACKUP_TOKEN_CAUSE =
   " The export can't start: the D1_REST_API_TOKEN Worker secret isn't set (docs/restore-runbook.md, the stock Workflows D1 backup).";
 
-/** @param {{ state: string, at: string }} backup @param {number} now @param {Record<string, unknown>} [env] */
+/** @param {{ state: string, at: string }} backup @param {number} now @param {Partial<Env>} [env] */
 export function r2BackupProblems(backup, now, env = {}) {
   const cause = env.D1_REST_API_TOKEN ? "" : BACKUP_TOKEN_CAUSE;
   if (backup.state === "unreadable") {
@@ -393,6 +413,7 @@ export function r2BackupProblems(backup, now, env = {}) {
   return [];
 }
 
+/** @param {Env} env @param {string} sql @param {unknown[]} [bindings] @returns {Promise<number>} */
 const count = async (env, sql, bindings = []) =>
   Number(
     (
@@ -403,7 +424,9 @@ const count = async (env, sql, bindings = []) =>
     )?.count || 0
   );
 
+/** @param {Env} env @param {number} [now] @returns {Promise<Array<{ key: string, line: string }>>} */
 export async function reliabilityAlerts(env, now = Date.now()) {
+  /** @type {Array<{ key: string, line: string }>} */
   const conditions = [];
   for (const { slo, burn } of await sloReport(env, now)) {
     if (burn) conditions.push({ key: `slo-${slo.key}`, line: burnAlertLine(slo, burn) });
@@ -463,6 +486,7 @@ export async function reliabilityAlerts(env, now = Date.now()) {
   return conditions;
 }
 
+/** @param {Env} env @param {string} owner @param {string} day @returns {Promise<{ calls: number, usd: number }>} */
 async function spendForDay(env, owner, day) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COALESCE(SUM(calls), 0) AS calls, COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ?`
@@ -473,6 +497,7 @@ async function spendForDay(env, owner, day) {
   return { calls: Number(row?.calls) || 0, usd: Number(row?.usd) || 0 };
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function reliabilityDigest(env, now = Date.now()) {
   const yesterday = iso(now - DAY_MS).slice(0, 10);
   const [slos, upstream, ai, browser, r2Backup, aiParts] = await Promise.all([

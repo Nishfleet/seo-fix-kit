@@ -145,6 +145,38 @@ export default [
     }
   },
   {
+    // worker/lib and shared sit below worker/routes: a lib module that imports a
+    // route closes an import cycle. The files listed in ignores still import
+    // routes; take a file off the list once it stops.
+    files: ["worker/lib/**/*.js", "shared/**/*.js"],
+    ignores: [
+      "worker/lib/account-deletion.js",
+      "worker/lib/account-recovery.js",
+      "worker/lib/content-inventory.js",
+      "worker/lib/error-pages.js",
+      "worker/lib/fix-pack-delivery.js",
+      "worker/lib/gsc-ai-sync.js",
+      "worker/lib/payment-reconcile.js",
+      "worker/lib/scheduled.js",
+      "worker/lib/self-audit.js",
+      "worker/lib/social-leads.js"
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/routes/**", "**/routes.js"],
+              message:
+                "worker/lib and shared must not import worker/routes: move the helper into worker/lib, or pass it in from the router."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     // Browser code: Worker-rendered page entries (bundled by Vite to /tools.js, /check.js and /api-reference.js) and the Chrome extension.
     files: [
       "shared/free-tools/client.js",
@@ -239,6 +271,23 @@ export default [
           selector: "Literal[value=/fix_requests/][value=/owner_email/][value=/status IN|paid_at|'paid'/]",
           message:
             "Call hasPaidFixPack or a named query from worker/lib/paid-features.js (add one there if needed) instead of copying the paid rule."
+        }
+      ]
+    }
+  },
+  {
+    // CI hands each e2e shard its tests through playwright --test-list, whose lines
+    // join describe and test titles with "›" (e2e/shard-plan.mjs). A title holding
+    // that character can't be listed, so the merge queue's shard planner stops
+    // before any test runs. Refuse it here so a pull request's lint finds it first.
+    files: ["e2e/**/*.mjs"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression:matches([callee.name='test'], [callee.object.name='test']) > :matches(Literal[value=/›/], TemplateLiteral:has(TemplateElement[value.raw=/›/]))",
+          message: 'A test title can\'t contain "›": the --test-list separator CI uses to hand shards their tests.'
         }
       ]
     }

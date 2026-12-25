@@ -1,4 +1,7 @@
 import { primaryLanguage } from "./technical-rules.js";
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
+/** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
 const LIST = 4;
 const MIN_WORDS_FOR_LANGUAGE = 150;
 const STOP_WORDS = {
@@ -16,6 +19,7 @@ const STOP_WORDS = {
 const STOP_SETS = Object.fromEntries(
   Object.entries(STOP_WORDS).map(([lang, words]) => [lang, new Set(words.split(" "))])
 );
+/** @type {[string, RegExp][]} */
 const ANALYTICS = [
   ["Google Analytics", /googletagmanager\.com\/gtag\/js|google-analytics\.com\/(analytics|ga)\.js/],
   ["Google Tag Manager", /googletagmanager\.com\/gtm\.js/],
@@ -31,6 +35,7 @@ const ANALYTICS = [
   ["Shopify analytics", /cdn\.shopify\.com\/shopifycloud\/(web-pixels|trekkie)/]
 ];
 
+/** @param {string} [value] */
 const pathOf = (value = "") => {
   try {
     const url = new URL(value);
@@ -39,11 +44,15 @@ const pathOf = (value = "") => {
     return String(value).slice(0, 80);
   }
 };
+/** @param {string[]} items */
 const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
+/** @param {unknown} value @returns {unknown[]} */
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
+/** @param {unknown} value */
 const present = (value) => value !== undefined && value !== null && value !== "";
 
+/** @param {unknown} [text] */
 export function detectLanguage(text = "") {
   const words =
     String(text)
@@ -51,16 +60,22 @@ export function detectLanguage(text = "") {
       .match(/\p{L}+/gu) || [];
   if (words.length < MIN_WORDS_FOR_LANGUAGE) return null;
   const scores = Object.entries(STOP_SETS)
-    .map(([lang, set]) => [lang, words.filter((word) => set.has(word)).length / words.length])
+    .map(
+      ([lang, set]) =>
+        /** @type {[string, number]} */ ([lang, words.filter((word) => set.has(word)).length / words.length])
+    )
     .sort((a, b) => b[1] - a[1]);
   const [[best, top], [, second]] = scores;
   return top >= 0.08 && top >= second * 1.8 ? best : null;
 }
 
+/** @param {string[]} [jsonTexts] */
 export function merchantListingGaps(jsonTexts = []) {
+  /** @type {Set<string>} */
   const gaps = new Set();
   let products = 0;
   let orgReturnPolicy = false;
+  /** @param {JsonValue} node @returns {void} */
   const visit = (node) => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!node || typeof node !== "object") return;
@@ -69,7 +84,7 @@ export function merchantListingGaps(jsonTexts = []) {
       orgReturnPolicy = true;
     if (types.includes("Product")) {
       products += 1;
-      const offer = asList(node.offers)[0];
+      const offer = /** @type {JsonNode | null | undefined} */ (asList(node.offers)[0]);
       if (offer && typeof offer === "object") {
         if (!present(offer.priceCurrency) && !present(offer.priceSpecification)) gaps.add("offers.priceCurrency");
         if (!present(offer.availability)) gaps.add("offers.availability");
@@ -77,7 +92,7 @@ export function merchantListingGaps(jsonTexts = []) {
         if (!present(offer.hasMerchantReturnPolicy)) gaps.add("offers.hasMerchantReturnPolicy");
       }
     }
-    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(value);
+    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(/** @type {JsonValue} */ (value));
   };
   for (const text of jsonTexts) {
     try {
@@ -93,10 +108,14 @@ export function merchantListingGaps(jsonTexts = []) {
 const ORGANIZATION_TYPE =
   /^(Organization|Corporation|LocalBusiness|OnlineStore|OnlineBusiness|NGO|NewsMediaOrganization)$|Store$/;
 
+/** @param {string[]} [jsonTexts] */
 export function organizationSameAs(jsonTexts = []) {
+  /** @type {Set<string>} */
   const valid = new Set();
+  /** @type {Set<string>} */
   const invalid = new Set();
   let declared = false;
+  /** @param {JsonValue} node @returns {void} */
   const visit = (node) => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!node || typeof node !== "object") return;
@@ -116,7 +135,7 @@ export function organizationSameAs(jsonTexts = []) {
         }
       }
     }
-    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(value);
+    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(/** @type {JsonValue} */ (value));
   };
   for (const text of jsonTexts) {
     try {
@@ -128,11 +147,13 @@ export function organizationSameAs(jsonTexts = []) {
   return declared ? { profiles: [...valid].sort(), invalid: [...invalid] } : null;
 }
 
+/** @param {import("./audit/types").RenderedPageFacts} [rendered] */
 export function analyticsTagsOf(rendered = {}) {
-  const sources = (rendered.scripts || []).map((script) => script.src || "");
+  const sources = (rendered.scripts || []).map((script) => /** @type {{ src?: string }} */ (script).src || "");
   return ANALYTICS.filter(([, pattern]) => sources.some((src) => pattern.test(src))).map(([name]) => name);
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "issue",
   severity,
@@ -152,10 +173,13 @@ export const BUSINESS_SIZES = {
   "no-eu": "We don't sell to people in the EU"
 };
 
+/** @param {{ pages?: AuditPage[], home?: AuditPage | null, businessSize?: string }} [input] */
 export function coverageFindings({ pages = [], home: siteHome = null, businessSize = "" } = {}) {
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
   const rendered = pages.filter((page) => page.renderMode === "rendered" && page.isHtml !== false);
   if (!rendered.length) return findings;
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(page.finalUrl || page.url);
 
   const merchant = rendered.filter((page) => page.merchantGaps?.length);
@@ -179,7 +203,9 @@ export function coverageFindings({ pages = [], home: siteHome = null, businessSi
     );
   }
 
-  const sameAsPages = rendered.filter((page) => page.orgSameAs);
+  const sameAsPages = /** @type {(AuditPage & { orgSameAs: NonNullable<AuditPage["orgSameAs"]> })[]} */ (
+    rendered.filter((page) => page.orgSameAs)
+  );
   const badSameAs = sameAsPages.filter((page) => page.orgSameAs.invalid?.length);
   if (badSameAs.length)
     findings.push(
@@ -195,11 +221,12 @@ export function coverageFindings({ pages = [], home: siteHome = null, businessSi
         }
       )
     );
+  /** @type {Map<string, string[]>} */
   const profileSets = new Map();
   for (const page of sameAsPages) {
     const key = page.orgSameAs.profiles.join(" ");
     if (!profileSets.has(key)) profileSets.set(key, []);
-    profileSets.get(key).push(label(page));
+    profileSets.get(key)?.push(label(page));
   }
   if (profileSets.size > 1) {
     const variants = [...profileSets.entries()].sort((a, b) => b[1].length - a[1].length);
@@ -224,16 +251,18 @@ export function coverageFindings({ pages = [], home: siteHome = null, businessSi
     );
   }
 
-  const mismatched = rendered
-    .map((page) => {
-      const declared = primaryLanguage(page.rendered?.lang || "");
-      if (!(declared in STOP_WORDS)) return null;
-      const detected = detectLanguage(page.rendered?.bodyText || "");
-      return detected && declared !== detected
-        ? `${label(page)} (lang="${page.rendered.lang}", text reads as ${detected})`
-        : null;
-    })
-    .filter(Boolean);
+  const mismatched = /** @type {string[]} */ (
+    rendered
+      .map((page) => {
+        const declared = primaryLanguage(page.rendered?.lang || "");
+        if (!(declared in STOP_WORDS)) return null;
+        const detected = detectLanguage(page.rendered?.bodyText || "");
+        return detected && declared !== detected
+          ? `${label(page)} (lang="${page.rendered?.lang}", text reads as ${detected})`
+          : null;
+      })
+      .filter(Boolean)
+  );
   if (mismatched.length)
     findings.push(
       finding(

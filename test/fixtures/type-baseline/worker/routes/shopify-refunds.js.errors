@@ -1,9 +1,4 @@
 TS2339: Property 'addon' does not exist on type '{ ok: boolean; chargeId: any; }'.
-TS2339: Property 'data' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { err
-TS2339: Property 'data' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { err
-TS2339: Property 'data' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { err
-TS2339: Property 'error' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { er
-TS2339: Property 'error' does not exist on type '{ data: { chargeId: string; amount?: number | null | undefined; reason?: string | null | undefined; }; } | { er
 TS2339: Property 'fixRequest' does not exist on type '{ ok: boolean; chargeId: any; }'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS7006: Parameter 'amount' implicitly has an 'any' type.

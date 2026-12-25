@@ -1,10 +1,10 @@
 const D1_MAX_CONCURRENCY = 8;
 
-/** @template T
+/** @template T, R
  * @param {T[]} items
  * @param {number} limit
- * @param {(item: T, index: number) => T | Promise<T>} worker
- * @returns {Promise<T[]>}
+ * @param {(item: T, index: number) => R | Promise<R>} worker
+ * @returns {Promise<R[]>}
  */
 async function runBounded(items, limit, worker) {
   const results = new Array(items.length);

@@ -1,34 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { BULK_LIMIT } from "../../../shared/bulk-limits.js";
 import { cleanDueOn, dueOnBounds } from "../../../shared/team-access.js";
 import { TRACKERS } from "../../../shared/trackers.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { bulkReach, bulkReachNote, bulkResultMessage } from "../../lib/bulk-reach.js";
+import { useMediaQuery } from "../../lib/media-query.js";
 import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const PHONE_LAYOUT = "(max-width: 720px)";
 
-function resultMessage(action, payload) {
-  const changed = Number(payload.changed || 0);
-  const skipped = Number(payload.skipped || 0);
-  const done = {
-    assign: `Assigned ${plural(changed, "problem")}.`,
-    status: `Updated ${plural(changed, "problem")}.`,
-    due: `Set the due date on ${plural(changed, "problem")}.`,
-    clearDue: `Cleared the due date on ${plural(changed, "problem")}.`,
-    ignore: `Ignored ${plural(changed, "problem")}. They drop out of future reports.`,
-    draft: `Drafted ${plural(changed, "change")} for review.`
-  }[action];
-  return skipped ? `${done} ${plural(skipped, "item")} didn’t apply.` : done;
-}
-
-/** @param {string} reportId @param {string[]} ids @param {Record<string, string | null>} change */
+/** @param {string} reportId @param {string[]} ids @param {Record<string, string | null>} change
+ * @returns {Promise<{ changed: number, skipped: number, ignored: string[] }>} the counts over every request, and the
+ *   problems an Ignore newly ignored */
 async function bulkInParts(reportId, ids, change) {
-  const total = { changed: 0, skipped: 0 };
+  const total = { changed: 0, skipped: 0, ignored: [] };
   for (let start = 0; start < ids.length; start += BULK_LIMIT) {
     const payload = await bulkUpdateIssues(reportId, { issueIds: ids.slice(start, start + BULK_LIMIT), ...change });
     total.changed += Number(payload.changed || 0);
     total.skipped += Number(payload.skipped || 0);
+    total.ignored.push(...(payload.ignored || []));
   }
   return total;
 }
@@ -60,42 +52,73 @@ function datesToRestore(before) {
 export default function BulkBar({ reportId, selected, issues, members, onDone, onClear }) {
   const [busy, setBusy] = useState("");
   const [dueDraft, setDueDraft] = useState("");
+  const [dueError, setDueError] = useState("");
+  const [failure, setFailure] = useState("");
   const [toolsOpen, setToolsOpen] = useState(false);
+  const phone = useMediaQuery(PHONE_LAYOUT);
+  const dueRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const noteId = useId();
+  const dueErrorId = useId();
   const dueRange = dueOnBounds();
   const trackers = useQuery({ queryKey: ["trackers"], queryFn: loadTrackers, staleTime: 60_000 });
   const connected = /** @type {{ trackers?: { provider: string }[] }} */ (trackers.data)?.trackers || [];
-  const ids = [...selected];
+  const reach = bulkReach(issues, selected);
+  const ids = reach.all;
+  const teamCount = reach.team.length;
+  const draftCount = reach.draftable.length;
+  const reachNote = bulkReachNote(reach);
+  const teamNote = teamCount < ids.length ? noteId : undefined;
   const pageUrls = [
     ...new Set(issues.filter((issue) => selected.has(issue.issueId) && issue.pageUrl).map((issue) => issue.pageUrl))
   ].slice(0, 40);
+  const fewer = (count) => count < ids.length;
 
-  async function run(key, work, message, undo = null) {
+  /** @param {string} key @param {() => Promise<any>} work @param {string | ((payload: any) => string)} message
+   * @param {(payload: any) => (() => Promise<void>) | null} [undoFor] */
+  async function run(key, work, message, undoFor = () => null) {
     setBusy(key);
+    setFailure("");
     try {
       const payload = await work();
-      await onDone(typeof message === "function" ? message(payload) : message, "success", undo);
+      await onDone(typeof message === "function" ? message(payload) : message, "success", undoFor(payload));
     } catch (error) {
-      await onDone(error.message || "That didn’t work. Try again.", "error");
+      setFailure(error.message || "That didn’t work. Try again.");
     } finally {
       setBusy("");
     }
   }
 
-  const bulk = (action, extra = {}) =>
+  /** @param {Parameters<typeof bulkResultMessage>[0]} action @param {Record<string, string | null>} [extra]
+   * @param {string[]} [targets] @param {(payload: any) => (() => Promise<void>) | null} [undoFor] */
+  const bulk = (action, extra = {}, targets = reach.team, undoFor = undefined) =>
     run(
       action,
-      () => bulkInParts(reportId, ids, { action, ...extra }),
-      (payload) => resultMessage(action, payload)
+      () => bulkInParts(reportId, targets, { action, ...extra }),
+      (payload) => bulkResultMessage(action, payload),
+      undoFor
     );
+
+  /** @param {string} message what Undo did, with {count} for how many it put back
+   * @param {() => Promise<number>} restore puts the problems back and says how many */
+  const undoing = (message, restore) => async () => {
+    try {
+      const restored = await restore();
+      await onDone(message.replace("{count}", plural(restored, "problem")), "success");
+    } catch (error) {
+      await onDone(error.message || "That didn’t go back. Try again.", "error");
+    }
+  };
 
   /** @param {import("react").FormEvent<HTMLFormElement>} event */
   function setDue(event) {
     event.preventDefault();
     const due = dueDraft ? cleanDueOn(dueDraft) : { ok: false, error: "Pick a due date first." };
     if (!due.ok) {
-      onDone(due.error, "error");
+      setDueError(due.error);
+      dueRef.current?.focus();
       return;
     }
+    setDueError("");
     bulk("due", { dueOn: due.dueOn });
   }
 
@@ -104,43 +127,41 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
       .filter((issue) => selected.has(issue.issueId))
       .map((issue) => ({ issueId: issue.issueId, status: issue.queueStatus || issue.status }));
     const groups = statusesToRestore(before, status);
-    const undo = async () => {
-      try {
-        let restored = 0;
-        for (const [previous, groupIds] of groups) {
-          restored += (await bulkInParts(reportId, groupIds, { action: "status", status: previous })).changed;
-        }
-        await onDone(`Put back the status on ${plural(restored, "problem")}.`, "success");
-      } catch (error) {
-        await onDone(error.message || "The status didn’t go back. Try again.", "error");
+    const undo = undoing("Put back the status on {count}.", async () => {
+      let restored = 0;
+      for (const [previous, groupIds] of groups) {
+        restored += (await bulkInParts(reportId, groupIds, { action: "status", status: previous })).changed;
       }
-    };
-    run(
-      "status",
-      () => bulkInParts(reportId, ids, { action: "status", status }),
-      (payload) => resultMessage("status", payload),
-      groups.size ? undo : null
-    );
+      return restored;
+    });
+    bulk("status", { status }, ids, () => (groups.size ? undo : null));
   }
 
   function clearDue() {
-    const groups = datesToRestore(issues.filter((issue) => selected.has(issue.issueId)));
-    const undo = async () => {
-      try {
-        let restored = 0;
-        for (const [dueOn, groupIds] of groups) {
-          restored += (await bulkInParts(reportId, groupIds, { action: "due", dueOn })).changed;
-        }
-        await onDone(`Put back the due date on ${plural(restored, "problem")}.`, "success");
-      } catch (error) {
-        await onDone(error.message || "The due dates didn’t go back. Try again.", "error");
+    const dated = new Set(reach.dated);
+    const groups = datesToRestore(issues.filter((issue) => dated.has(issue.issueId)));
+    const undo = undoing("Put back the due date on {count}.", async () => {
+      let restored = 0;
+      for (const [dueOn, groupIds] of groups) {
+        restored += (await bulkInParts(reportId, groupIds, { action: "due", dueOn })).changed;
       }
-    };
+      return restored;
+    });
     run(
       "clearDue",
-      () => bulkInParts(reportId, ids, { action: "due", dueOn: null }),
-      (payload) => resultMessage("clearDue", payload),
-      groups.size ? undo : null
+      () => bulkInParts(reportId, reach.dated, { action: "due", dueOn: null }),
+      (payload) => bulkResultMessage("clearDue", payload),
+      () => (groups.size ? undo : null)
+    );
+  }
+
+  function ignore() {
+    bulk("ignore", {}, reach.team, (payload) =>
+      payload.ignored.length
+        ? undoing("Put back {count}. Future reports list them again.", async () => {
+            return (await bulkInParts(reportId, payload.ignored, { action: "unignore" })).changed;
+          })
+        : null
     );
   }
 
@@ -148,29 +169,32 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
     <div
       aria-label={`${plural(ids.length, "problem")} selected`}
       className="bulk-bar"
-      data-open={toolsOpen ? "" : undefined}
+      data-open={toolsOpen || !phone ? "" : undefined}
       role="toolbar"
     >
       <strong className="bulk-bar-count">{ids.length} selected</strong>
-      <button
-        aria-expanded={toolsOpen}
-        className="app-button-secondary bulk-bar-toggle"
-        onClick={() => setToolsOpen((open) => !open)}
-        type="button"
-      >
-        {toolsOpen ? "Hide actions" : "Actions"}
-      </button>
+      {phone && (
+        <button
+          aria-expanded={toolsOpen}
+          className="app-button-secondary bulk-bar-toggle"
+          onClick={() => setToolsOpen((open) => !open)}
+          type="button"
+        >
+          {toolsOpen ? "Hide actions" : "Actions"}
+        </button>
+      )}
       <label className="bulk-bar-field">
         <span>Assign</span>
         <select
-          disabled={Boolean(busy)}
+          aria-describedby={teamNote}
+          disabled={Boolean(busy) || !teamCount}
           onChange={(event) =>
             bulk("assign", { assigneeEmail: event.target.value === "none" ? "" : event.target.value })
           }
           value=""
         >
           <option disabled value="">
-            Assign to…
+            {fewer(teamCount) ? `Assign ${teamCount} to…` : "Assign to…"}
           </option>
           <option value="none">Nobody</option>
           {members.map((member) => (
@@ -195,21 +219,46 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         <label className="bulk-bar-field">
           <span>Due</span>
           <input
+            aria-describedby={[dueError ? dueErrorId : "", teamNote || ""].filter(Boolean).join(" ") || undefined}
+            aria-invalid={dueError ? true : undefined}
             aria-label="Due date"
-            disabled={Boolean(busy)}
+            disabled={Boolean(busy) || !teamCount}
             max={dueRange.max}
             min={dueRange.min}
-            onChange={(event) => setDueDraft(event.target.value)}
+            onChange={(event) => {
+              setDueDraft(event.target.value);
+              if (dueError) setDueError("");
+            }}
+            ref={dueRef}
             type="date"
             value={dueDraft}
           />
         </label>
-        <button className="app-button-secondary" disabled={Boolean(busy)} type="submit">
-          {busy === "due" ? "Setting…" : "Set due"}
+        <button
+          aria-describedby={teamNote}
+          className="app-button-secondary"
+          disabled={Boolean(busy) || !teamCount}
+          type="submit"
+        >
+          {busy === "due" ? "Setting…" : fewer(teamCount) ? `Set due on ${teamCount}` : "Set due"}
         </button>
-        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={clearDue} type="button">
-          {busy === "clearDue" ? "Clearing…" : "Clear due date"}
+        <button
+          className="app-button-secondary"
+          disabled={Boolean(busy) || !reach.dated.length}
+          onClick={clearDue}
+          type="button"
+        >
+          {busy === "clearDue"
+            ? "Clearing…"
+            : fewer(reach.dated.length) && reach.dated.length
+              ? `Clear ${plural(reach.dated.length, "due date")}`
+              : "Clear due"}
         </button>
+        {dueError && (
+          <p className="connect-field-error bulk-bar-error" id={dueErrorId}>
+            {dueError}
+          </p>
+        )}
       </form>
       {connected.length > 0 && (
         <label className="bulk-bar-field">
@@ -242,8 +291,18 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         </label>
       )}
       <div className="bulk-bar-actions">
-        <button className="app-button-secondary" disabled={Boolean(busy)} onClick={() => bulk("draft")} type="button">
-          {busy === "draft" ? "Drafting…" : "Draft changes"}
+        <button
+          aria-describedby={draftCount ? undefined : noteId}
+          className="app-button-secondary"
+          disabled={Boolean(busy) || !draftCount}
+          onClick={() => bulk("draft", {}, reach.draftable)}
+          type="button"
+        >
+          {busy === "draft"
+            ? "Drafting…"
+            : fewer(draftCount) && draftCount
+              ? `Draft ${draftCount === 1 ? "1 fix" : `${draftCount} fixes`}`
+              : "Draft fixes"}
         </button>
         {pageUrls.length > 0 && (
           <button
@@ -264,15 +323,26 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         )}
         <ConfirmButton
           className="app-button-secondary"
-          confirmLabel={`Ignore ${plural(ids.length, "problem")}`}
-          disabled={Boolean(busy)}
-          label="Ignore"
-          onConfirm={() => bulk("ignore")}
+          confirmLabel={`Ignore ${plural(teamCount, "problem")}`}
+          describedBy={teamNote}
+          disabled={Boolean(busy) || !teamCount}
+          label={fewer(teamCount) && teamCount ? `Ignore ${plural(teamCount, "problem")}` : "Ignore"}
+          onConfirm={ignore}
         />
-        <button className="text-button" onClick={onClear} type="button">
+        <button className="text-button bulk-bar-clear" onClick={onClear} type="button">
           Clear
         </button>
       </div>
+      {(reachNote || failure) && (
+        <p className="bulk-bar-note" id={noteId}>
+          {failure && (
+            <span className="connect-field-error" role="status">
+              {`${failure} `}
+            </span>
+          )}
+          {reachNote}
+        </p>
+      )}
     </div>
   );
 }

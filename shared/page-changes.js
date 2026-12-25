@@ -2,6 +2,7 @@ import { cleanText } from "./text.js";
 
 const LIMIT = 50;
 
+/** @type {Record<string, string>} */
 const CRITICAL_REASONS = {
   noindex: "now says noindex",
   robots: "is now blocked by robots.txt",
@@ -10,6 +11,7 @@ const CRITICAL_REASONS = {
   redirect: "now redirects"
 };
 
+/** @param {any} [page] @returns {string} */
 const pageKey = (page = {}) => {
   const raw = page.url || page.finalUrl || "";
   try {
@@ -21,9 +23,11 @@ const pageKey = (page = {}) => {
   }
 };
 
+/** @param {any} [page] */
 const facts = (page = {}) => {
   const rendered = page.rendered || {};
   const raw = page.static || {};
+  /** @param {string} key */
   const pick = (key) => (rendered[key] !== undefined && rendered[key] !== null ? rendered[key] : raw[key]);
   return {
     status: Number(page.status ?? rendered.status ?? 0),
@@ -31,11 +35,16 @@ const facts = (page = {}) => {
     description: cleanText(pick("description") || "", 300),
     h1: cleanText((pick("h1s") || [])[0] || "", 200),
     canonical: String(pick("canonical") || ""),
-    schemaTypes: [...new Set((pick("schemaTypes") || []).filter((type) => type && type !== "invalid-json"))],
-    reasons: new Map((page.indexability?.reasons || []).map((reason) => [reason.code, reason.label || reason.code]))
+    schemaTypes: [
+      ...new Set((pick("schemaTypes") || []).filter((/** @type {unknown} */ type) => type && type !== "invalid-json"))
+    ],
+    reasons: new Map(
+      (page.indexability?.reasons || []).map((/** @type {any} */ reason) => [reason.code, reason.label || reason.code])
+    )
   };
 };
 
+/** @param {any} [page] @returns {string} */
 const label = (page = {}) => {
   try {
     const url = new URL(page.finalUrl || page.url);
@@ -45,10 +54,11 @@ const label = (page = {}) => {
   }
 };
 
+/** @param {any} [currentReport] @param {any} [previousReport] */
 export function buildPageChanges(currentReport = {}, previousReport = null) {
   const empty = { status: "first_run", compared: 0, critical: [], changes: [], recovered: [] };
   if (!previousReport || !Array.isArray(previousReport.pages)) return empty;
-  const before = new Map(previousReport.pages.map((page) => [pageKey(page), page]));
+  const before = new Map(previousReport.pages.map((/** @type {any} */ page) => [pageKey(page), page]));
   const critical = [];
   const changes = [];
   const recovered = [];
@@ -80,11 +90,11 @@ export function buildPageChanges(currentReport = {}, previousReport = null) {
         before: then.title,
         after: ""
       });
-    for (const [kind, field, name] of [
+    for (const [kind, field, name] of /** @type {Array<[string, "title" | "description" | "h1", string]>} */ ([
       ["title_changed", "title", "Title"],
       ["description_changed", "description", "Meta description"],
       ["h1_changed", "h1", "H1"]
-    ]) {
+    ])) {
       if (kind === "title_changed" && !now.title) continue;
       if (then[field] !== now[field])
         changes.push({

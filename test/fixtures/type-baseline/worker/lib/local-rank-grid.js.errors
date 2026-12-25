@@ -1,8 +1,4 @@
-TS2339: Property 'cell' does not exist on type '{ keyword: any; point: { row: number; col: number; lat: number; lng: number; }; }'.
 TS2339: Property 'message' does not exist on type '{}'.
-TS2339: Property 'places' does not exist on type '{ keyword: any; point: { row: number; col: number; lat: number; lng: number; }; }'.
-TS2339: Property 'places' does not exist on type '{ keyword: any; point: { row: number; col: number; lat: number; lng: number; }; }'.
-TS2345: Argument of type '({ keyword, point }: { keyword: any; point: { row: number; col: number; lat: number; lng: number; }; }) => Promise<{ keyword: any; pla
 TS2345: Argument of type '{ host: string; at: string; }' is not assignable to parameter of type 'null | undefined'.
 TS7005: Variable 'warnings' implicitly has an 'any[]' type.
 TS7006: Parameter 'allowance' implicitly has an 'any' type.

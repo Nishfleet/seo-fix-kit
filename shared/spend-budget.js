@@ -1,3 +1,4 @@
+/** @type {Readonly<Record<string, number>>} */
 export const MONTHLY_DATA_BUDGET_USD = Object.freeze({
   founder: Infinity,
   agency_workspace: 100,
@@ -32,6 +33,7 @@ export const nextUtcMidnight = (now = Date.now()) => {
 };
 
 /** @param {number} [now] */
+/** @param {number} [now] @returns {string} */
 export const nextMonthStart = (now = Date.now()) => {
   const at = new Date(now);
   return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)).toISOString();
@@ -39,20 +41,25 @@ export const nextMonthStart = (now = Date.now()) => {
 
 export const PAID_DATA_DEADLINE_MS = 180_000;
 
+/** @param {unknown} error @returns {boolean} */
 export function vendorCallBilled(error) {
-  const name = String(error?.name || "");
+  const name = String(/** @type {{ name?: unknown } | null | undefined} */ (error)?.name || "");
   return name === "TimeoutError" || name === "AbortError";
 }
 
+/** @param {number} [now] @returns {string} */
 export function spendMonth(now = Date.now()) {
   return new Date(now).toISOString().slice(0, 7);
 }
 
+/** @param {unknown} budgetUsd @param {unknown} spentUsd */
 export function createAllowance(budgetUsd, spentUsd) {
   let left = Math.max(0, Number(budgetUsd) - Math.max(0, Number(spentUsd) || 0));
   let used = 0;
   let calls = 0;
+  /** @type {Map<string, { calls: number, used: number }>} */
   const split = new Map();
+  /** @param {string} vendor @param {number} cost @param {number} step */
   const tally = (vendor, cost, step) => {
     if (!vendor) return;
     const row = split.get(vendor) || { calls: 0, used: 0 };
@@ -62,6 +69,7 @@ export function createAllowance(budgetUsd, spentUsd) {
     else split.delete(vendor);
   };
   return {
+    /** @param {unknown} costUsd @param {string} [vendor] @returns {boolean} */
     take(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       if (cost > left + 1e-9) return false;
@@ -71,6 +79,7 @@ export function createAllowance(budgetUsd, spentUsd) {
       tally(vendor, cost, 1);
       return true;
     },
+    /** @param {unknown} costUsd @param {string} [vendor] */
     owe(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       left = Math.max(0, left - cost);
@@ -78,6 +87,7 @@ export function createAllowance(budgetUsd, spentUsd) {
       calls += 1;
       tally(vendor, cost, 1);
     },
+    /** @param {unknown} costUsd @param {string} [vendor] */
     refund(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       if (!calls || cost > used + 1e-9) return;

@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { EXAMPLE_SITE, changelogWeeks, heroArtFor, squareCounts } from "../worker/lib/new-look-art.js";
+import { closingHtml, withBand, withClosing, withHeroArt, withPageShape } from "../worker/lib/new-look-shape.js";
+import { CHANGELOG } from "../shared/acquisition-pages.js";
+
+const FAMILY_PAGES = [
+  "/tools",
+  "/tools/redirect-checker",
+  "/issues",
+  "/issues/broken-links",
+  "/glossary",
+  "/glossary/canonical-tag",
+  "/vs",
+  "/vs/screaming-frog",
+  "/shopify-seo-audit",
+  "/integrations",
+  "/integrations/microsoft-clarity",
+  "/templates",
+  "/templates/technical-seo-checklist",
+  "/docs",
+  "/changelog",
+  "/about",
+  "/press",
+  "/security",
+  "/accessibility",
+  "/pricing",
+  "/proof"
+];
+
+test("the example site's crawl map, problems and score add up", () => {
+  const counts = squareCounts(EXAMPLE_SITE.pages);
+  assert.equal(EXAMPLE_SITE.pages.length, counts.bad + counts.warn + counts.fixed + counts.fine);
+  const pagesFor = (tone) =>
+    EXAMPLE_SITE.problems.filter((problem) => problem.tone === tone).reduce((sum, problem) => sum + problem.pages, 0);
+  assert.equal(counts.bad, pagesFor("bad"));
+  assert.equal(counts.warn, pagesFor("warn"));
+  assert.equal(EXAMPLE_SITE.trend.at(-1), EXAMPLE_SITE.score);
+  const after = EXAMPLE_SITE.score + EXAMPLE_SITE.problems.reduce((sum, problem) => sum + problem.points, 0);
+  assert.equal(after, 82, "the agencies sample report shows the same site going from 71 to 82");
+  const map = heroArtFor("/shopify-seo-audit");
+  assert.equal((map.match(/<i class="sq-bad"><\/i>/g) || []).length, counts.bad + 1);
+  assert.match(map, new RegExp(`${counts.bad} losing points.*${counts.warn} warnings.*${counts.fine} fine`));
+  assert.match(heroArtFor("/vs"), new RegExp(`${EXAMPLE_SITE.score} → ${after}`));
+});
+
+test("the changelog picture counts every listed change, one square per change", () => {
+  const weeks = changelogWeeks();
+  const total = CHANGELOG.reduce((sum, entry) => sum + entry.items.length, 0);
+  if (weeks.length === changelogWeeks(CHANGELOG, Infinity).length)
+    assert.equal(
+      weeks.reduce((sum, week) => sum + week.count, 0),
+      total
+    );
+  const art = heroArtFor("/changelog");
+  const squares = (art.match(/<i><\/i>/g) || []).length;
+  assert.equal(
+    squares,
+    weeks.reduce((sum, week) => sum + week.count, 0)
+  );
+  assert.match(art, new RegExp(`${squares} changes in`));
+});
+
+test("every family picture is one labelled image with nothing inside it to focus or announce", () => {
+  for (const path of FAMILY_PAGES) {
+    const art = heroArtFor(path);
+    assert.ok(art, path);
+    assert.equal((art.match(/<figure class="hero-art/g) || []).length, 1, path);
+    assert.match(art, /^<figure class="hero-art [^"]+" role="img" aria-label="[^"]{20,}" data-hero-art>/, path);
+    assert.doesNotMatch(art, /<(a|button|input|select|textarea|pre)\b|tabindex=|role="status"|aria-live/, path);
+  }
+});
+
+test("pictures marked as examples say so, and real ones name where they come from", () => {
+  for (const path of ["/issues", "/vs", "/shopify-seo-audit", "/pricing", "/about", "/tools/redirect-checker"])
+    assert.match(heroArtFor(path), /<figcaption class="art-note">Example/, path);
+  assert.match(heroArtFor("/proof"), /Real audits from the case study/);
+  assert.match(heroArtFor("/security"), /max-age=31536000; includeSubDomains; preload/);
+});
+
+test("the picture joins the hero beside its own text and keeps every nested section", () => {
+  const html = `<body><main class="hero-light" id="main"><section class="hero enter"><h1>Title</h1><section class="inner">x</section><p class="lead">Lead</p></section><section class="band">Rest</section></main></body>`;
+  const out = withHeroArt(html, '<figure class="hero-art">art</figure>');
+  assert.match(
+    out,
+    /<section class="hero enter has-art"><div class="hero-text"><h1>Title<\/h1><section class="inner">x<\/section><p class="lead">Lead<\/p><\/div><figure class="hero-art">art<\/figure><\/section><section class="band">Rest<\/section>/
+  );
+  const split = html.replace('class="hero enter"', 'class="hero enter hero-split"');
+  assert.equal(withHeroArt(split, "<figure>art</figure>"), split);
+});
+
+test("a long page marks one band, and only its first match", () => {
+  const html = `<main><section class="band">Hero</section><section class="band"><h2>Facts</h2></section><section class="band"><h2>Facts</h2></section></main>`;
+  const out = withBand(html, "/press");
+  assert.equal((out.match(/data-band="well"/g) || []).length, 1);
+  assert.match(out, /<section class="band" data-band="well"><h2>Facts/);
+  assert.equal(withBand(html, "/terms"), html);
+});
+
+test("closing calls to action take their family's words and form, and leave other pages alone", () => {
+  const band = (origin) =>
+    `<main><section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
+        <h2 id="site-cta-title">See what’s wrong with your site.</h2>
+        <p>Default.</p>
+        <div class="site-cta-actions"><a class="btn btn-primary btn-lg" href="${origin}/check">Check a page <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn btn-secondary btn-lg" href="${origin}/#get-started">Create an account</a></div>
+      </section></main>`;
+  const origin = "https://seofixkit.com";
+  const tool = withClosing(band(origin), "/tools/meta-tags", origin);
+  assert.match(tool, /data-end="form"/);
+  assert.match(
+    tool,
+    /<form class="nl-end-check" action="https:\/\/seofixkit\.com\/check" method="get"><label for="end-check-url">/
+  );
+  const vs = withClosing(band(origin), "/vs/screaming-frog", origin);
+  assert.match(vs, /data-end="navy"/);
+  assert.match(vs, /href="https:\/\/seofixkit\.com\/demo">See a sample report/);
+  const shop = withClosing(band(origin), "/shopify-seo-audit", origin);
+  assert.match(shop, /Audit your own Shopify store\./);
+  const changelog = withClosing(band(origin), "/changelog", origin);
+  assert.match(changelog, /data-end="split"[\s\S]*href="https:\/\/seofixkit\.com\/roadmap">See the roadmap/);
+  assert.equal(withClosing(band(origin), "/status", origin), band(origin));
+  assert.doesNotMatch(
+    [tool, shop, changelog].join(""),
+    /See what’s wrong with your site/,
+    "families no longer share the default closing"
+  );
+  assert.match(
+    closingHtml({ kind: "split" }, { title: "Kept", text: "", primary: { href: "/check", label: "Go" } }, ""),
+    />Kept<\/h2>/
+  );
+});
+
+test("hub pages take the larger headline class and reference pages keep their own", () => {
+  const html = '<main tabindex="-1" class="hero-light nl-reading" id="main"></main>';
+  assert.match(withPageShape(html, "/templates"), /class="hero-light nl-reading nl-hub"/);
+  for (const path of ["/docs", "/glossary", "/docs/first-audit", "/templates/seo-audit-checklist"])
+    assert.doesNotMatch(withPageShape(html, path), /nl-hub/, path);
+});

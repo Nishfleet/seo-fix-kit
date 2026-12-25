@@ -1,8 +1,15 @@
+/** @typedef {import("./audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").EmailDns} EmailDns */
+/** @typedef {{ status?: number | null, body?: string }} SecurityProbe */
+/** @typedef {{ name: string, fixed: string | null, advisory: string, alsoBad?: RegExp }} LibraryRule */
+
 const DAY_MS = 86_400_000;
 const CERT_WARN_DAYS = 21;
 const DOH = "https://cloudflare-dns.com/dns-query";
 
 // upstream: https://github.com/advisories — first fixed version of the most-cited advisory per library.
+/** @type {LibraryRule[]} */
 const VULNERABLE_LIBRARIES = [
   { name: "jQuery", fixed: "3.5.0", advisory: "CVE-2020-11022 / CVE-2020-11023 (XSS in htmlPrefilter)" },
   { name: "jQuery UI", fixed: "1.13.0", advisory: "CVE-2021-41182 / CVE-2021-41184 (XSS in options)" },
@@ -20,6 +27,7 @@ const VULNERABLE_LIBRARIES = [
 
 export const SECURITY_PROBE_PATHS = ["/.git/HEAD", "/.env", "/.well-known/security.txt"];
 
+/** @param {string} [a] @param {string} [b] */
 export function compareVersions(a = "", b = "") {
   const pa = String(a)
     .split(/[.-]/)
@@ -33,6 +41,7 @@ export function compareVersions(a = "", b = "") {
   return 0;
 }
 
+/** @param {{ name: string, version?: string }[]} [libraries] */
 export function vulnerableLibraries(libraries = []) {
   return libraries.flatMap(({ name, version }) => {
     const rule = VULNERABLE_LIBRARIES.find((item) => item.name === name);
@@ -42,20 +51,24 @@ export function vulnerableLibraries(libraries = []) {
   });
 }
 
+/** @param {string} [hostname] */
 export function registrableHost(hostname = "") {
   return String(hostname)
     .toLowerCase()
     .replace(/^www\./, "");
 }
 
+/** @param {AuditFetcher} fetchImpl @param {string} hostname */
 export async function lookupEmailDns(fetchImpl, hostname) {
   const domain = registrableHost(hostname);
+  /** @param {string} name @returns {Promise<string[]>} */
   const txt = async (name) => {
     const response = await fetchImpl(`${DOH}?name=${encodeURIComponent(name)}&type=TXT`, {
       headers: { accept: "application/dns-json" },
       signal: AbortSignal.timeout(5_000)
     });
     if (!response.ok) throw new Error(`DNS ${response.status}`);
+    /** @type {{ Answer?: { data?: string }[] }} */
     const data = await response.json();
     return (data.Answer || []).map((answer) =>
       String(answer.data || "")
@@ -70,7 +83,7 @@ export async function lookupEmailDns(fetchImpl, hostname) {
       txt(`default._bimi.${domain}`).catch(() => [])
     ]);
     return {
-      ok: true,
+      ok: /** @type {const} */ (true),
       domain,
       spf: apex.filter((record) => /^v=spf1\b/i.test(record)),
       dmarc: dmarc.find((record) => /^v=DMARC1\b/i.test(record)) || "",
@@ -78,12 +91,22 @@ export async function lookupEmailDns(fetchImpl, hostname) {
       pinterest: apex.some((record) => /^pinterest-site-verification=/i.test(record))
     };
   } catch (error) {
-    return { ok: false, domain, error: String(error?.message || error) };
+    return {
+      ok: /** @type {const} */ (false),
+      domain,
+      error: String(
+        /** @type {{ message?: string } | null | undefined} a thrown non-Error reads undefined here and prints itself */ (
+          error
+        )?.message || error
+      )
+    };
   }
 }
 
+/** @param {SecurityProbe | undefined} probe @param {(body: string) => boolean} test */
 const exposedFile = (probe, test) => probe?.status === 200 && test(String(probe.body || "").slice(0, 2000));
 
+/** @param {string} [setCookie] */
 function cookieProblems(setCookie = "") {
   return String(setCookie)
     .split("\n")
@@ -100,6 +123,7 @@ function cookieProblems(setCookie = "") {
     .filter((item) => item.name && item.missing.length);
 }
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   type: "issue",
   severity,
@@ -112,6 +136,7 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+/** @param {{ home?: AuditPage | null, probes?: Record<string, SecurityProbe | undefined>, emailDns?: EmailDns | null, now?: number }} [context] */
 export function securityFindings({ home = null, probes = {}, emailDns = null, now = Date.now() } = {}) {
   const findings = [];
   const homeUrl = home?.finalUrl || home?.url || "";
@@ -144,7 +169,10 @@ export function securityFindings({ home = null, probes = {}, emailDns = null, no
     );
 
   if (emailDns?.ok) {
-    const { domain, spf, dmarc } = emailDns;
+    const { domain, spf, dmarc } =
+      /** @type {Extract<Awaited<ReturnType<typeof lookupEmailDns>>, { ok: true }>} lookupEmailDns sets every field when ok is true */ (
+        emailDns
+      );
     if (!spf.length || spf.length > 1)
       findings.push(
         finding(

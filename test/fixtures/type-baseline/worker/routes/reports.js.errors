@@ -1,39 +1,8 @@
 TS2322: Type 'string[]' is not assignable to type 'never[]'.
 TS2339: Property 'assignee_email' does not exist on type '{}'.
 TS2339: Property 'created_at' does not exist on type '{}'.
-TS2339: Property 'data' does not exist on type '{ data: { action: string; ownerNote: string; owner_note: string; }; } | { error: { error: string; field?: string
-TS2339: Property 'data' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName: 
-TS2339: Property 'data' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName: 
-TS2339: Property 'data' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName: 
-TS2339: Property 'data' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName: 
-TS2339: Property 'data' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName: 
-TS2339: Property 'data' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName: 
-TS2339: Property 'data' does not exist on type '{ data: { findingId: string; everyPage: boolean; note: string; pattern: string; pageUrl: string; }; } | { error:
-TS2339: Property 'data' does not exist on type '{ data: { items: { issueId: string; issue_id: string; assigneeEmail?: string | null | undefined; assignee_email?
-TS2339: Property 'data' does not exist on type '{ data: { owner: string; accept: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { owner: string; accept: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { owner: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { owner: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'data' does not exist on type '{ data: { rules: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'due_on' does not exist on type '{}'.
-TS2339: Property 'error' does not exist on type '{ data: { action: string; ownerNote: string; owner_note: string; }; } | { error: { error: string; field?: strin
-TS2339: Property 'error' does not exist on type '{ data: { action: string; ownerNote: string; owner_note: string; }; } | { error: { error: string; field?: strin
-TS2339: Property 'error' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName:
-TS2339: Property 'error' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName:
-TS2339: Property 'error' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName:
-TS2339: Property 'error' does not exist on type '{ data: { email?: string | null | undefined; memberEmail?: string | null | undefined; name: string; memberName:
-TS2339: Property 'error' does not exist on type '{ data: { findingId: string; everyPage: boolean; note: string; pattern: string; pageUrl: string; }; } | { error
-TS2339: Property 'error' does not exist on type '{ data: { findingId: string; everyPage: boolean; note: string; pattern: string; pageUrl: string; }; } | { error
-TS2339: Property 'error' does not exist on type '{ data: { items: { issueId: string; issue_id: string; assigneeEmail?: string | null | undefined; assignee_email
-TS2339: Property 'error' does not exist on type '{ data: { items: { issueId: string; issue_id: string; assigneeEmail?: string | null | undefined; assignee_email
-TS2339: Property 'error' does not exist on type '{ data: { owner: string; accept: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { owner: string; accept: boolean; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { owner: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { owner: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { rules: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { rules: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
 TS2339: Property 'evidence' does not exist on type '{}'.
-TS2339: Property 'findings' does not exist on type '{}'.
 TS2339: Property 'fix' does not exist on type '{}'.
 TS2339: Property 'id' does not exist on type '{}'.
 TS2339: Property 'id' does not exist on type '{}'.
@@ -56,7 +25,6 @@ TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'base' implicitly has an 'any' type.
-TS7006: Parameter 'candidate' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
@@ -81,8 +49,6 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'finding' implicitly has an 'any' type.
-TS7006: Parameter 'finding' implicitly has an 'any' type.
 TS7006: Parameter 'finding' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
@@ -90,7 +56,6 @@ TS7006: Parameter 'hosts' implicitly has an 'any' type.
 TS7006: Parameter 'hosts' implicitly has an 'any[]' type.
 TS7006: Parameter 'index' implicitly has an 'any' type.
 TS7006: Parameter 'index' implicitly has an 'any' type.
-TS7006: Parameter 'issue' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
