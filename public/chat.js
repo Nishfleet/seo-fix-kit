@@ -22,6 +22,8 @@
   let message = null;
   let status = null;
   let suggestions = null;
+  let sent = null;
+  let announce = null;
 
   function buildPanel() {
     panel = document.createElement("section");
@@ -51,13 +53,29 @@
           <button class="sfk-chat-send" type="submit">Send</button>
           <p class="sfk-chat-note">A person reads every message and replies by email.</p>
         </div>
-      </form>`;
+      </form>
+      <div class="sfk-chat-sent" hidden>
+        <h3 id="sfk-chat-sent-title" tabindex="-1">Message sent</h3>
+        <p class="sfk-chat-sent-reply"></p>
+        <div class="sfk-chat-sent-actions">
+          <button class="sfk-chat-again" type="button">Send another</button>
+          <button class="sfk-chat-done" type="button">Close</button>
+        </div>
+      </div>
+      <p class="sfk-chat-announce" role="status"></p>`;
     root.append(panel);
     form = panel.querySelector("form");
     message = form.elements.message;
     status = panel.querySelector(".sfk-chat-status");
     suggestions = panel.querySelector(".sfk-chat-answers");
+    sent = panel.querySelector(".sfk-chat-sent");
+    announce = panel.querySelector(".sfk-chat-announce");
     panel.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
+    panel.querySelector(".sfk-chat-done").addEventListener("click", () => setOpen(false));
+    panel.querySelector(".sfk-chat-again").addEventListener("click", () => {
+      showForm();
+      message.focus();
+    });
     panel.addEventListener("keydown", trapTab);
     message.addEventListener("input", showAnswers);
     form.addEventListener("input", (event) => fieldError(event.target, ""));
@@ -126,9 +144,31 @@
       loadAnswers();
       return;
     }
+    showForm();
     const back = opener && opener.isConnected && opener.getClientRects().length ? opener : toggle;
     opener = null;
     back.focus();
+  }
+
+  function showForm() {
+    if (!sent || sent.hidden) return;
+    sent.hidden = true;
+    form.hidden = false;
+    announce.textContent = "";
+  }
+
+  function showSent(replyTo) {
+    const reply = sent.querySelector(".sfk-chat-sent-reply");
+    const promise = panel.querySelector(".sfk-chat-note").textContent;
+    if (replyTo) {
+      const address = document.createElement("strong");
+      address.textContent = replyTo;
+      reply.replaceChildren("We\u2019ll reply to ", address, `. ${promise}`);
+    } else reply.textContent = promise;
+    form.hidden = true;
+    sent.hidden = false;
+    announce.textContent = `Message sent. ${reply.textContent}`;
+    sent.querySelector("h3").focus();
   }
 
   async function loadAnswers() {
@@ -267,11 +307,10 @@
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "That didn\u2019t send. Email support@seofixkit.com instead.");
-      form.reset();
+      message.value = "";
       suggestions.replaceChildren();
-      status.textContent = payload.replyTo
-        ? `Sent. We\u2019ll reply to ${payload.replyTo} by email.`
-        : "Sent. We\u2019ll reply by email.";
+      status.textContent = "";
+      showSent(payload.replyTo);
     } catch (error) {
       status.classList.add("is-error");
       showError(error.message || "That didn\u2019t send. Email support@seofixkit.com instead.");

@@ -1375,6 +1375,12 @@
   padding: 12px 8px;
 }
 
+@media (pointer: coarse) {
+  .nh .crawl-demo-toggle {
+    min-height: 44px;
+  }
+}
+
 .nh .access-sent {
   background: var(--surface-card, #fff);
   border: 1px solid var(--line-2);
