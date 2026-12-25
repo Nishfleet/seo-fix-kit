@@ -347,7 +347,8 @@ export function runPublicCheck(request, env) {
   });
 }
 
-const engineAudit = (url, env, options) => import("./audits.js").then(({ auditUrl }) => auditUrl(url, env, options));
+const engineAudit = (url, env, options) =>
+  import("./audits/engine.js").then(({ auditUrl }) => auditUrl(url, env, options));
 
 function busyResponse() {
   const response = jsonNoStore(

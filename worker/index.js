@@ -244,9 +244,16 @@ app.use("*", async (c, next) => {
   return next();
 });
 
+/** @type {import("./lib/error-pages.js").MaintenanceRoutes} */
+const MAINTENANCE_ROUTES = {
+  badge: async (request, env) => (await import("./routes/badges.js")).maintenanceBadgeSvg(request, env),
+  widget: async (retryAfterSeconds) =>
+    (await import("./routes/audit-widget.js")).widgetMaintenanceResponse(retryAfterSeconds)
+};
+
 app.use("*", async (c, next) => {
   if (!maintenanceOn(c.env) || openDuringMaintenance(new URL(c.req.url).pathname)) return next();
-  return maintenanceResponse(c.req.raw, c.env);
+  return maintenanceResponse(c.req.raw, c.env, MAINTENANCE_ROUTES);
 });
 
 const INTERNAL_HEADERS = ["cf-ipcountry", "accept-language", "user-agent"];

@@ -14,7 +14,7 @@ import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { siteMarket } from "./site-market.js";
-import { dataForSeoOn, rankDevicesFor, rankPlaceFor, rankPlanFor } from "./rank-tracking.js";
+import { dataForSeoOn, rankDevicesFor, rankPlaceFor, rankPlanFor } from "./rank-settings.js";
 import { searchConsoleKeywordMoves } from "./google.js";
 import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
