@@ -116,6 +116,7 @@
     "shared/region-rules.js",
     "shared/render-sampling.js",
     "shared/schema-vocab-rules.js",
+    "shared/search-opportunities.js",
     "shared/security-audit.js",
     "shared/seo-spam-rules.js",
     "shared/site-name-rules.js",
