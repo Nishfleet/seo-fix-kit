@@ -1,4 +1,3 @@
-TS18047: 'row' is possibly 'null'.
 TS2322: Type '{ keyword: any; position: any; depth: any; url: any; checkedAt: any; change: string | number | null; daily: boolean; dailyDevices?: string[] | und
 TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
 TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;

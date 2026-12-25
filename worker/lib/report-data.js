@@ -12,6 +12,9 @@ import { logServerError } from "./server-errors.js";
 import { hasActiveReportGrant } from "./paid-features.js";
 
 /** @typedef {{ ownerEmail: string, memberEmail?: string, accessMode?: string, inviteId?: string | null, allowedHosts?: unknown, sessionHash?: string }} ReportAccess */
+/** @typedef {{ id: string, url: string, report_json: string, owner_email: string, owner_invite_id: string | null,
+ *   expires_at: string | null, target_host: string | null, created_at: string, updated_at: string }} ReportRow
+ * An audit_reports row as ownerReportRow selects it, with report_json read from R2 when it was stored there. */
 
 const REPORT_RETENTION_DAYS = 30;
 
@@ -83,9 +86,10 @@ async function reconcileReportRetention(env, now = new Date()) {
   return { kept: changes[0], cappedReports: changes[1], keptJobs: changes[2], cappedJobs: changes[3] };
 }
 
-/** @param {Env} env @param {unknown} reportId @param {ReportAccess} access @returns {Promise<Record<string, any> | null>} */
+/** @param {Env} env @param {unknown} reportId @param {ReportAccess} access @returns {Promise<ReportRow | null>} */
 async function ownerReportRow(env, reportId, access) {
   if (!isSafeReportId(reportId)) return null;
+  /** @type {ReportRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json, owner_email, owner_invite_id, expires_at, url, target_host, created_at, updated_at FROM
       audit_reports WHERE id = ? LIMIT 1`
@@ -108,7 +112,7 @@ async function ownerReportRow(env, reportId, access) {
       const kept = await env.WAITLIST_DB.prepare("SELECT expires_at FROM audit_reports WHERE id = ?")
         .bind(reportId)
         .first();
-      row.expires_at = kept?.expires_at || null;
+      row.expires_at = /** @type {string | null} */ (kept?.expires_at || null);
     } else {
       const preserved = await preserveProtectedFixRequestReport(env, reportId);
       if (!preserved) return null;

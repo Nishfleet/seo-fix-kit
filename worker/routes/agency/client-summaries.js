@@ -298,7 +298,7 @@ export function clientSummaryHandler({ fetcher = safeFetch } = {}) {
       return json({ error: "Summaries aren't switched on yet.", code: "SUMMARY_OFF" }, 503);
     const row = await ownerReportRow(env, String(params.id || ""), gate.access);
     const report = row ? parseJson(await reportJsonForRow(env, row), null) : null;
-    if (!report) return json({ error: "Report not found." }, 404);
+    if (!row || !report) return json({ error: "Report not found." }, 404);
     const day = dayWindow(new Date());
     const quota = await checkQuotaSet(env, [
       {

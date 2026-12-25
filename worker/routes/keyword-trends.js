@@ -124,7 +124,7 @@ export async function getReportKeywordTrends(request, env) {
   const reportId = reportIdFromPath(request.url);
   const row = await ownerReportRow(env, reportId, access);
   const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return json({ error: "Report not found." }, 404);
+  if (!row || !parsed) return json({ error: "Report not found." }, 404);
   const report = reportWithAuditRow(parsed, row, reportId);
   const trends = await keywordTrendsFor(env, row.owner_email || access.ownerEmail, report, readOptions(request.url));
   return jsonNoStore({ ok: true, trends });

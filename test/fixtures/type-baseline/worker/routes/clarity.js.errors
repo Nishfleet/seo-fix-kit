@@ -1,4 +1,3 @@
-TS18047: 'row' is possibly 'null'.
 TS2339: Property 'aiSessions' does not exist on type '{ ok: boolean; error: string; limited?: undefined; auth?: undefined; } | { ok: boolean; error: string; lim
 TS2339: Property 'day' does not exist on type '{ ok: boolean; error: string; limited?: undefined; auth?: undefined; } | { ok: boolean; error: string; limited: b
 TS2339: Property 'fetcher' does not exist on type '{}'.
