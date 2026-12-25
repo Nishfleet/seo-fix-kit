@@ -281,6 +281,72 @@ export function cannibalization(rows) {
   return topBy(groups, (group) => group.impressions, 10);
 }
 
+/** @description How often AI answers point at each of the site's pages, keyed by pageKey: impressions in Google AI
+ *   Overviews and AI Mode (Search Console's generative AI scope), citations in the answers the site's AI visibility
+ *   checks sampled, and citations in a Bing AI Performance export.
+ * @param {{ aiPages?: unknown, citedUrls?: unknown, bingPages?: unknown }} input
+ * @param {string} [host] only pages on this host count; empty counts every page
+ * @returns {Map<string, { googleAiImpressions: number, answerCitations: number, bingCitations: number }>}
+ */
+export function aiCitationIndex({ aiPages, citedUrls, bingPages } = {}, host = "") {
+  const wanted = host ? hostKey(host) : "";
+  const index = new Map();
+  const bump = (url, field, amount) => {
+    const key = pageKey(url);
+    if (!key || !(amount > 0)) return;
+    if (wanted && hostKey(hostOf(url)) !== wanted) return;
+    const entry = index.get(key) || { googleAiImpressions: 0, answerCitations: 0, bingCitations: 0 };
+    entry[field] += amount;
+    index.set(key, entry);
+  };
+  for (const row of Array.isArray(aiPages) ? aiPages : [])
+    bump(row?.keys?.[0], "googleAiImpressions", metric(row?.impressions));
+  for (const url of Array.isArray(citedUrls) ? citedUrls : []) bump(url, "answerCitations", 1);
+  for (const row of Array.isArray(bingPages) ? bingPages : []) bump(row?.key, "bingCitations", metric(row?.citations));
+  return index;
+}
+
+const aiWeight = (ai) => (ai ? ai.answerCitations + ai.bingCitations : 0);
+const aiCited = (ai) => Boolean(ai && (ai.answerCitations || ai.bingCitations || ai.googleAiImpressions));
+
+/** @description Adds what AI answers cite to each split search: every page gets its AI numbers, and the group says
+ *   which page to keep and whether merging is safe. A page AI answers already cite is the one to keep, because a
+ *   301 sends people on but drops the passage the answer quoted until the engine finds it again. When AI cites
+ *   more than one of the pages, each holds a different answer, so the advice is to retitle them apart, not merge.
+ * @param {Array<{ query: string, pages: Array<{ url: string, clicks: number, impressions: number }> }>} groups
+ * @param {Map<string, { googleAiImpressions: number, answerCitations: number, bingCitations: number }>} index
+ */
+export function withAiCitations(groups, index) {
+  if (!index?.size) return groups;
+  return groups.map((group) => {
+    const pages = group.pages.map((page) => {
+      const ai = index.get(pageKey(page.url));
+      return aiCited(ai) ? { ...page, ai } : page;
+    });
+    const cited = pages
+      .filter((page) => page.ai)
+      .sort(
+        (a, b) =>
+          aiWeight(b.ai) - aiWeight(a.ai) ||
+          b.ai.googleAiImpressions - a.ai.googleAiImpressions ||
+          b.clicks - a.clicks ||
+          b.impressions - a.impressions
+      );
+    if (!cited.length) return { ...group, pages };
+    return { ...group, pages, keep: cited[0].url, aiAdvice: cited.length > 1 ? "retitle" : "merge-into-cited" };
+  });
+}
+
+/** @param {{ googleAiImpressions: number, answerCitations: number, bingCitations: number }} ai */
+export function aiCitationLabel(ai) {
+  const parts = [];
+  if (ai.answerCitations) parts.push(`${ai.answerCitations} AI answer citation${ai.answerCitations === 1 ? "" : "s"}`);
+  if (ai.bingCitations) parts.push(`${ai.bingCitations} Bing AI citation${ai.bingCitations === 1 ? "" : "s"}`);
+  if (ai.googleAiImpressions)
+    parts.push(`${new Intl.NumberFormat("en-US").format(ai.googleAiImpressions)} Google AI impressions`);
+  return parts.join(", ");
+}
+
 export function vanishedPages(currentPages = [], previousPages = [], host = "", { minImpressions = 50 } = {}) {
   const wanted = hostKey(host);
   const now = new Set();
@@ -448,7 +514,10 @@ export function buildSearchOpportunities(input) {
     }),
     breakouts,
     fanOut,
-    cannibalization: cannibalization(long.length ? long : current),
+    cannibalization: withAiCitations(
+      cannibalization(long.length ? long : current),
+      aiCitationIndex({ aiPages: input.aiPages, citedUrls: input.aiCitedUrls, bingPages: input.bingAiPages }, host)
+    ),
     comparisons: comparisonQueries(current, { brand }),
     questions: questionQueries(current, { brand }),
     vanishedPages: input.gscPagesPrevious === null ? [] : vanishedPages(input.gscPages, input.gscPagesPrevious, host),
@@ -494,6 +563,23 @@ const path = (url) => {
     return String(url || "");
   }
 };
+
+const PLAIN_CANNIBALIZATION_FIX =
+  "Pick one page per search. Merge overlapping pages with a single 301, fix canonicals and URL variants, or retitle the pages so each targets a clearly different search.";
+
+/** @param {Array<{ query: string, keep?: string, aiAdvice?: string }>} groups */
+function cannibalizationFix(groups) {
+  const advised = groups.filter((group) => group.keep);
+  if (!advised.length) return PLAIN_CANNIBALIZATION_FIX;
+  const lines = advised
+    .slice(0, 3)
+    .map((group) =>
+      group.aiAdvice === "retitle"
+        ? `For "${group.query}", AI answers cite more than one of the pages, so retitle each to a different search instead of merging; if you must merge, keep ${path(group.keep)} and carry the quoted passages over.`
+        : `For "${group.query}", keep ${path(group.keep)}: AI answers already cite it, so merge the others into it with a 301 and move their unique facts across, never the other way round.`
+    );
+  return `${PLAIN_CANNIBALIZATION_FIX} ${lines.join(" ")}`;
+}
 
 export function searchOpportunityRepairs(report) {
   if (report?.status !== "ready") return [];
@@ -575,7 +661,7 @@ export function searchOpportunityRepairs(report) {
       title: "Several of your pages split the same search",
       affectedPages: report.cannibalization.flatMap((group) => group.pages.map((page) => ({ url: page.url }))),
       proof: `${report.cannibalization.length} searches have two or more of your pages each taking at least 15% of impressions at an average position of 4 or worse, led by "${lead.query}" across ${lead.pages.map((page) => path(page.url)).join(", ")}.`,
-      fix: "Pick one page per search. Merge overlapping pages with a single 301, fix canonicals and URL variants, or retitle the pages so each targets a clearly different search.",
+      fix: cannibalizationFix(report.cannibalization),
       acceptance: "Fresh Search Console data shows one main page for each of these searches.",
       estimatedEffort: "45-120 min"
     });
@@ -676,7 +762,8 @@ export function searchOpportunityBriefLines(report) {
   section(
     "Cannibalization (90 days)",
     report.cannibalization.map(
-      (group) => `- "${group.query}": ${group.pages.map((page) => `${page.url} (${pct(page.share)})`).join(", ")}`
+      (group) =>
+        `- "${group.query}": ${group.pages.map((page) => `${page.url} (${pct(page.share)}${page.ai ? `; ${aiCitationLabel(page.ai)}` : ""})`).join(", ")}${group.keep ? `. Keep ${group.keep}${group.aiAdvice === "retitle" ? "; AI cites several, so retitle rather than merge" : "; AI answers cite it"}` : ""}`
     )
   );
   section(
