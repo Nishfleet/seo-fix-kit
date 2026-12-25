@@ -409,7 +409,7 @@ function normalizeSeedUrls(items = [], targetUrl = "") {
   const values = Array.isArray(items) ? items : String(items || "").split(/\r?\n|,/);
   const targetHost = bareHost(targetUrl);
   return values
-    .map((value) => normalizeHttpUrl(value.url || value))
+    .map((value) => normalizeHttpUrl(value?.url || value))
     .filter((url) => url && (!targetHost || bareHost(url) === targetHost))
     .map((url) => ({ url, source: "seed", discoveredFrom: "manual-seed" }));
 }
