@@ -526,9 +526,11 @@ export function BetaApp() {
       setSiteStatus("success");
       setSiteMessage(`${host} is removed. Its checks, tracking and automations are stopped.`);
       await refreshAccount();
+      return true;
     } catch (error) {
       setSiteStatus("error");
       setSiteMessage(error.message || "That site wasn’t removed. Try again.");
+      return false;
     }
   }
 
@@ -698,8 +700,14 @@ export function BetaApp() {
     setDeveloperMessage("Removing endpoint…");
     try {
       await deleteDeveloperWebhook(webhookId);
-      setDeveloperStatus("success");
-      setDeveloperMessage("Endpoint removed.");
+      if (newLookOn()) {
+        setDeveloperStatus("idle");
+        setDeveloperMessage("");
+        toast("Endpoint removed.");
+      } else {
+        setDeveloperStatus("success");
+        setDeveloperMessage("Endpoint removed.");
+      }
       await refreshDeveloper();
     } catch (error) {
       setDeveloperStatus("error");

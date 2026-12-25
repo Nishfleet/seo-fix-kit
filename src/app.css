@@ -3365,6 +3365,11 @@
   color: var(--ink-muted);
 }
 
+/* The drawn product pictures (EmptyVisual) belong to the new look; the old look keeps its plain icons. */
+.app-empty-art {
+  display: none;
+}
+
 .app-empty-state {
   align-items: center;
   background: var(--surface-sunken);

@@ -1,11 +1,11 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import "../billing/settings.css";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
-import { Badge, CardSkeletons, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Badge, CardSkeletons, EmptyState, EmptyVisual, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
@@ -673,6 +673,11 @@ export function DeveloperApiPanel({
   const expired = (token) => Boolean(token.expiresAt) && token.expiresAt <= now;
   const liveKeys = tokens.filter((token) => !expired(token)).length;
   const webhooks = developerData?.webhooks || [];
+  const webhooksTitle = useRef(null);
+  const webhookRemoval = useRemovalFocus(
+    webhooks.map((webhook) => webhook.id),
+    webhooksTitle
+  );
   const busy = developerStatus === "loading";
   const [editingHook, setEditingHook] = useState("");
   const origin = typeof window === "undefined" ? "https://seofixkit.com" : window.location.origin;
@@ -903,7 +908,9 @@ export function DeveloperApiPanel({
                 ))}
               </div>
             ) : (
-              <EmptyState icon="lock">No API keys yet. Create one to run audits from your own code.</EmptyState>
+              <EmptyState icon="lock" visual={newLook ? <EmptyVisual kind="key" /> : undefined}>
+                No API keys yet. Create one to run audits from your own code.
+              </EmptyState>
             )}
             {newLook && !loading && !tokens.length && (
               <p className="app-card-text">
@@ -923,7 +930,9 @@ export function DeveloperApiPanel({
                 {newLook ? (
                   <>
                     <div className="settings-title-row">
-                      <h2 id="webhooks-title">Alerts and webhooks</h2>
+                      <h2 id="webhooks-title" ref={webhooksTitle} tabIndex={-1}>
+                        Alerts and webhooks
+                      </h2>
                       <SettingsHint label="What gets sent">
                         A message goes to the channel when an audit finishes, a page turns noindex or breaks, a rerun
                         confirms a fix, or a fixed problem comes back. Slack, Microsoft Teams (Workflows), Discord and
@@ -936,7 +945,7 @@ export function DeveloperApiPanel({
                   </>
                 ) : (
                   <>
-                    <h2 id="webhooks-title">
+                    <h2 id="webhooks-title" ref={webhooksTitle} tabIndex={-1}>
                       Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
                     </h2>
                     <p className="app-card-subtle">
@@ -1049,7 +1058,11 @@ export function DeveloperApiPanel({
                         confirmLabel="Remove endpoint"
                         disabled={busy}
                         label="Remove"
-                        onConfirm={() => onWebhookRevoke(webhook.id)}
+                        onConfirm={() => {
+                          webhookRemoval.removing(webhook.id);
+                          onWebhookRevoke(webhook.id);
+                        }}
+                        ref={webhookRemoval.actionRef(webhook.id)}
                       />
                     </span>
                     {editingHook === webhook.id && (

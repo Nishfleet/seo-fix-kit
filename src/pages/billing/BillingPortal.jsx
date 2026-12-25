@@ -11,7 +11,7 @@ import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
-import { SETTINGS_TABS, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
+import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
 import { EmailUpdatesCard } from "../beta/CustomerDashboard.jsx";
 import "./settings.css";
 import { apiErrorMessage, apiRequest } from "../../api.js";
@@ -496,9 +496,9 @@ const TAB_CHUNKS = {
 };
 
 const TAB_SKELETONS = {
-  security: { cards: [8, 2, 3], label: "Loading security" },
-  notifications: { cards: [4, 1], label: "Loading notifications" },
-  privacy: { cards: [3], label: "Loading privacy and data" }
+  security: { cards: settingsSkeletonCards("security"), label: "Loading security" },
+  notifications: { cards: settingsSkeletonCards("notifications"), label: "Loading notifications" },
+  privacy: { cards: settingsSkeletonCards("privacy"), label: "Loading privacy and data" }
 };
 
 /** @param {{ tab: string, newLook: boolean }} props */

@@ -396,7 +396,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
           minHeight={320}
           text="Paste any URL. You get a score, every problem ranked by how much it costs you, and the fix for each."
           title="Run your first audit"
-          visual={<EmptyVisual kind="rows" />}
+          visual={<EmptyVisual kind="report" />}
         />
       ) : (
         <>

@@ -346,6 +346,7 @@
 }
 
 .toast {
+  --focus-ink: #fff;
   align-items: center;
   animation: toast-in 160ms ease-out;
   background: #1a2332;

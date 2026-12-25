@@ -9,7 +9,7 @@ import { IntakeLink } from "./Intake.jsx";
 export const LockedCard = () => (
   <section className="app-card agency-locked" aria-labelledby="agency-locked">
     <span aria-hidden="true" className="agency-locked-visual">
-      <EmptyVisual kind="rows" />
+      <EmptyVisual kind="client" />
     </span>
     <div className="app-card-head">
       <h2 id="agency-locked">Run your agency from one place</h2>

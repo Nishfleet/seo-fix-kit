@@ -2,7 +2,7 @@ import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount } from "../lib/format.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
-import { SETTINGS_TABS, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
+import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
 import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
 import "../design/audit-form-new.css";
@@ -144,7 +144,7 @@ function SettingsSkeleton({ label }) {
         labels={tabs.map(([, name]) => name)}
       />
       <div aria-hidden="true" className="settings-panel">
-        {[3, 2, 2].map((rows, index) => (
+        {settingsSkeletonCards(tab).map((rows, index) => (
           <section className="app-card nl-skel-section" key={index}>
             <div className="app-card-head">{bar("nl-skel-head")}</div>
             <div className="nl-loading">

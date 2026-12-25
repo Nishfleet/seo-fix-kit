@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { loadErrorText } from "../lib/load-error.js";
 import { Icon } from "./Icon.jsx";
 
@@ -80,16 +81,30 @@ export function EmptyState({ icon = "sparkle", visual, tone = "empty", title, te
   );
 }
 
-/** @param {{ kind?: "rows" | "bars" | "chart" | "people" }} props
- * A ghost of what the space fills with: list rows, share bars, a score line or teammates.
+const ProductArt = lazy(() => import("./look/EmptyArtNew.jsx"));
+/** @param {string} kind @returns {kind is "report" | "site" | "client" | "key"} */
+const isProductKind = (kind) => kind === "report" || kind === "site" || kind === "client" || kind === "key";
+
+/** @param {{ kind?: "report" | "site" | "client" | "key" | "rows" | "bars" | "chart" | "people" }} props
+ * A small picture of what the space fills with. The product kinds draw that surface in the app's own shapes: a report
+ * card with its score ring and ranked problems, a site row with its status dot and trend, a client card with its
+ * portal badge, an API key with its endpoint. The plain kinds are a ghost of list rows, share bars, a score line or
+ * teammates.
  */
 export function EmptyVisual({ kind = "rows" }) {
+  if (!isProductKind(kind)) {
+    return (
+      <span className="app-empty-ghost" data-kind={kind}>
+        <i />
+        <i />
+        <i />
+      </span>
+    );
+  }
   return (
-    <span className="app-empty-ghost" data-kind={kind}>
-      <i />
-      <i />
-      <i />
-    </span>
+    <Suspense fallback={<svg className="app-empty-art" data-kind={kind} focusable="false" viewBox="0 0 88 60" />}>
+      <ProductArt kind={kind} />
+    </Suspense>
   );
 }
 
