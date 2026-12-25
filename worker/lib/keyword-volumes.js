@@ -18,6 +18,17 @@ import { jobScope, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-bu
 import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} VolumeFetcher */
+/** @typedef {{ year: number, month: number, count: number }} MonthCount A month's search count */
+/** @typedef {Map<string, MonthCount[]>} KeywordSeries Each lowercased keyword's monthly counts */
+/** @typedef {{ language: string, prior: number, googleGeo: number, googleLanguage: number }} KeywordMarket */
+/** @typedef {{ label: string, secrets: (keyof Env)[], flag?: keyof Env, offFlag?: keyof Env, paid?: boolean }} VolumeProvider */
+/** @typedef {(cost: number) => Promise<(error: unknown) => never>} VolumeCharge Takes the cost from the allowance; the function it returns refunds an unbilled call and rethrows */
+/** @typedef {{ charge?: VolumeCharge }} VolumeOptions */
+/** @typedef {(env: Env, market: string, keywords: string[], fetcher: VolumeFetcher, now: number, options?: VolumeOptions) => Promise<KeywordSeries>} SeriesFetcher */
+/** @typedef {{ target_url?: unknown, owner_email?: unknown, access_mode?: unknown }} VolumeJob The audit job the volumes are for */
+/** @typedef {{ keywordRows?: unknown[] | null, searchConsoleRows?: any[] | null, fetcher?: VolumeFetcher, now?: number }} VolumeInputs */
+
 const TIMEOUT_MS = 30_000;
 const CACHE_DAYS = 30;
 const POOLED_DAYS = 180;
@@ -45,6 +56,10 @@ const MONTH_ENUM = [
   "DECEMBER"
 ];
 
+/** @type {Readonly<Record<string, KeywordMarket>>} */
+const MARKETS = KEYWORD_MARKETS;
+
+/** @type {Readonly<Record<string, VolumeProvider>>} */
 export const KEYWORD_VOLUME_PROVIDERS = Object.freeze({
   bing: {
     label: "Microsoft Advertising Ad Insight",
@@ -70,6 +85,7 @@ export const KEYWORD_VOLUME_PROVIDERS = Object.freeze({
 });
 
 class VolumeError extends Error {
+  /** @param {string} message @param {number} [status] */
   constructor(message, status = 0) {
     super(message);
     this.name = "VolumeError";
@@ -77,6 +93,7 @@ class VolumeError extends Error {
   }
 }
 
+/** @param {Env} env @param {string} key */
 export function providerOn(env, key) {
   const provider = KEYWORD_VOLUME_PROVIDERS[key];
   if (provider.flag && String(env?.[provider.flag] || "").toLowerCase() !== "true") return false;
@@ -84,30 +101,37 @@ export function providerOn(env, key) {
   return provider.secrets.every((name) => String(env?.[name] || "").trim());
 }
 
+/** @param {Env} env */
 export function keywordVolumeProviders(env) {
   return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} accessMode @param {Readonly<Record<string, number>>} caps @param {import("./spend-budget.js").FixPackScope | null} [scope] */
 export async function paidPlanCap(env, ownerEmail, accessMode, caps, scope = null) {
   const plan = await paidPlanKey(env, ownerEmail, accessMode, scope);
   return plan ? caps[plan] || 0 : 0;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} [accessMode] @param {import("./spend-budget.js").FixPackScope | null} [scope] */
 export function keywordVolumeCap(env, ownerEmail, accessMode = "", scope = null) {
   return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS, scope);
 }
 
+/** @param {VolumeFetcher} fetcher @param {string} url @param {RequestInit} init @returns {Promise<any>} the vendor's JSON answer */
 async function requestJson(fetcher, url, init) {
+  /** @type {Response} */
   let response;
   try {
     response = await fetcher(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
+    const thrown = /** @type {Error | undefined} */ (error);
     const failed = new VolumeError(
-      error?.name === "TimeoutError" ? "did not answer in 30 seconds" : "could not be reached"
+      thrown?.name === "TimeoutError" ? "did not answer in 30 seconds" : "could not be reached"
     );
-    if (error?.name === "TimeoutError" || error?.name === "AbortError") failed.name = error.name;
+    if (thrown?.name === "TimeoutError" || thrown?.name === "AbortError") failed.name = thrown.name;
     throw failed;
   }
+  /** @type {any} */
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
     const detail = cleanText(
@@ -124,17 +148,20 @@ async function requestJson(fetcher, url, init) {
   return payload;
 }
 
+/** @type {Map<string, { token: string, expiresAt: number }>} */
 const accessTokens = new Map();
 
+/** @param {Env} env @param {VolumeFetcher} fetcher @param {number} now @returns {Promise<string>} */
 async function microsoftAccessToken(env, fetcher, now) {
   const cached = accessTokens.get("bing");
   if (cached && cached.expiresAt > now + 60_000) return cached.token;
   const stored = await storedRefreshToken(env);
+  /** @type {any} */
   let payload;
   try {
     payload = await microsoftTokenRequest(env, fetcher, stored || env.MSADS_REFRESH_TOKEN);
   } catch (error) {
-    if (!stored || error?.status !== 400) throw error;
+    if (!stored || /** @type {VolumeError | undefined} */ (error)?.status !== 400) throw error;
     payload = await microsoftTokenRequest(env, fetcher, env.MSADS_REFRESH_TOKEN);
   }
   if (!payload.access_token) throw new VolumeError("Microsoft sign-in returned no access token");
@@ -143,11 +170,14 @@ async function microsoftAccessToken(env, fetcher, now) {
   return payload.access_token;
 }
 
+/** @param {Env} env @param {VolumeFetcher} fetcher @param {string | undefined} refreshToken */
 function microsoftTokenRequest(env, fetcher, refreshToken) {
   const form = new URLSearchParams({
-    client_id: env.MSADS_CLIENT_ID,
+    client_id: /** @type {string} providerOn checked it is set */ (env.MSADS_CLIENT_ID),
     grant_type: "refresh_token",
-    refresh_token: refreshToken,
+    refresh_token: /** @type {string} the stored token, or MSADS_REFRESH_TOKEN, which providerOn checked */ (
+      refreshToken
+    ),
     scope: BING_SCOPE
   });
   if (env.MSADS_CLIENT_SECRET) form.set("client_secret", env.MSADS_CLIENT_SECRET);
@@ -159,6 +189,7 @@ function microsoftTokenRequest(env, fetcher, refreshToken) {
   });
 }
 
+/** @param {Env} env */
 async function storedRefreshToken(env) {
   if (!secretBoxConfigured(env)) return "";
   const row = await env.WAITLIST_DB.prepare(`SELECT sealed FROM keyword_volume_tokens WHERE provider = 'bing' LIMIT 1`)
@@ -173,6 +204,7 @@ async function storedRefreshToken(env) {
   }
 }
 
+/** @param {Env} env @param {string} token */
 async function saveRefreshToken(env, token) {
   if (!secretBoxConfigured(env)) return;
   const sealed = await sealJson(env, { token, seed: env.MSADS_REFRESH_TOKEN }, "keyword-volume-token:bing");
@@ -184,8 +216,10 @@ async function saveRefreshToken(env, token) {
     .run();
 }
 
+/** @param {Date} date */
 const dayParts = (date) => ({ Day: date.getUTCDate(), Month: date.getUTCMonth() + 1, Year: date.getUTCFullYear() });
 
+/** @param {number} now */
 export function bingDateRange(now) {
   const today = new Date(now);
   const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
@@ -193,10 +227,13 @@ export function bingDateRange(now) {
   return { StartDate: dayParts(start), EndDate: dayParts(end) };
 }
 
+/** @param {any} payload Ad Insight's JSON answer @returns {KeywordSeries} */
 export function parseBingCounts(payload) {
+  /** @type {KeywordSeries} */
   const out = new Map();
   for (const item of payload?.KeywordSearchCounts || []) {
     if (!item?.Keyword) continue;
+    /** @type {Map<string, MonthCount>} */
     const months = new Map();
     for (const device of item.SearchCountsByAttributes || []) {
       for (const count of device?.HistoricalSearchCounts || []) {
@@ -213,6 +250,7 @@ export function parseBingCounts(payload) {
   return out;
 }
 
+/** @type {SeriesFetcher} */
 async function fetchBing(env, market, keywords, fetcher, now) {
   const token = await microsoftAccessToken(env, fetcher, now);
   const payload = await requestJson(fetcher, BING_URL, {
@@ -220,13 +258,13 @@ async function fetchBing(env, market, keywords, fetcher, now) {
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${token}`,
-      DeveloperToken: env.MSADS_DEVELOPER_TOKEN,
-      CustomerId: env.MSADS_CUSTOMER_ID,
-      CustomerAccountId: env.MSADS_ACCOUNT_ID
+      DeveloperToken: /** @type {string} providerOn checked all three are set */ (env.MSADS_DEVELOPER_TOKEN),
+      CustomerId: /** @type {string} */ (env.MSADS_CUSTOMER_ID),
+      CustomerAccountId: /** @type {string} */ (env.MSADS_ACCOUNT_ID)
     },
     body: JSON.stringify({
       Keywords: keywords,
-      Language: KEYWORD_MARKETS[market].language,
+      Language: MARKETS[market].language,
       PublisherCountries: [market],
       ...bingDateRange(now),
       TimePeriodRollup: "Monthly",
@@ -236,16 +274,18 @@ async function fetchBing(env, market, keywords, fetcher, now) {
   return parseBingCounts(payload);
 }
 
+/** @param {any} payload Keyword Planner's JSON answer @returns {KeywordSeries} */
 export function parseGoogleAdsMetrics(payload) {
+  /** @type {KeywordSeries} */
   const out = new Map();
   for (const result of payload?.results || []) {
     const months = (result?.keywordMetrics?.monthlySearchVolumes || [])
-      .map((row) => ({
+      .map((/** @type {any} */ row) => ({
         year: Number(row?.year),
         month: MONTH_ENUM.indexOf(String(row?.month || "")) + 1,
         count: Number(row?.monthlySearches) || 0
       }))
-      .filter((row) => row.year && row.month);
+      .filter((/** @type {MonthCount} */ row) => row.year && row.month);
     if (!months.length) continue;
     for (const text of [result.text, ...(result.closeVariants || [])]) {
       const key = String(text || "").toLowerCase();
@@ -255,14 +295,15 @@ export function parseGoogleAdsMetrics(payload) {
   return out;
 }
 
+/** @param {Env} env @param {VolumeFetcher} fetcher @returns {Promise<(method: string, body: unknown) => Promise<any>>} */
 async function googleAdsCaller(env, fetcher) {
   const token = await requestJson(fetcher, "https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: env.GOOGLE_ADS_CLIENT_ID,
-      client_secret: env.GOOGLE_ADS_CLIENT_SECRET,
-      refresh_token: env.GOOGLE_ADS_REFRESH_TOKEN,
+      client_id: /** @type {string} providerOn checked it is set */ (env.GOOGLE_ADS_CLIENT_ID),
+      client_secret: /** @type {string} */ (env.GOOGLE_ADS_CLIENT_SECRET),
+      refresh_token: /** @type {string} */ (env.GOOGLE_ADS_REFRESH_TOKEN),
       grant_type: "refresh_token"
     }).toString()
   });
@@ -283,26 +324,32 @@ async function googleAdsCaller(env, fetcher) {
     });
 }
 
+/** @param {string} market */
 const googleAdsTargeting = (market) => ({
-  language: `languageConstants/${KEYWORD_MARKETS[market].googleLanguage}`,
-  geoTargetConstants: [`geoTargetConstants/${KEYWORD_MARKETS[market].googleGeo}`],
+  language: `languageConstants/${MARKETS[market].googleLanguage}`,
+  geoTargetConstants: [`geoTargetConstants/${MARKETS[market].googleGeo}`],
   keywordPlanNetwork: "GOOGLE_SEARCH"
 });
 
+/** @param {number} now @returns {{ historicalMetricsOptions?: { yearMonthRange: { start: { year: number, month: string }, end: { year: number, month: string } } } }} */
 export function googleAdsMonthRange(now) {
   const today = new Date(now);
   const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
   const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 46, 1));
+  /** @param {Date} date */
   const part = (date) => ({ year: date.getUTCFullYear(), month: MONTH_ENUM[date.getUTCMonth()] });
   return { historicalMetricsOptions: { yearMonthRange: { start: part(start), end: part(end) } } };
 }
 
+/** @type {SeriesFetcher} */
 async function fetchGoogleAds(env, market, keywords, fetcher, now = Date.now()) {
   const call = await googleAdsCaller(env, fetcher);
+  /** @type {KeywordSeries} */
   const out = new Map();
   let range = googleAdsMonthRange(now);
   for (let index = 0; index < keywords.length; index += GOOGLE_ADS_BATCH) {
     const body = { keywords: keywords.slice(index, index + GOOGLE_ADS_BATCH), ...googleAdsTargeting(market) };
+    /** @type {any} */
     let payload;
     try {
       payload = await call("generateKeywordHistoricalMetrics", { ...body, ...range });
@@ -316,14 +363,20 @@ async function fetchGoogleAds(env, market, keywords, fetcher, now = Date.now()) 
   return out;
 }
 
+/** @param {any} payload DataForSEO's JSON answer @returns {KeywordSeries} */
 export function parseDataForSeoVolumes(payload) {
+  /** @type {KeywordSeries} */
   const out = new Map();
   for (const item of payload?.tasks?.[0]?.result || []) {
     const key = String(item?.keyword || "").toLowerCase();
     if (!key) continue;
     const months = (item.monthly_searches || [])
-      .map((row) => ({ year: Number(row?.year), month: Number(row?.month), count: Number(row?.search_volume) || 0 }))
-      .filter((row) => row.year && row.month >= 1 && row.month <= 12);
+      .map((/** @type {any} */ row) => ({
+        year: Number(row?.year),
+        month: Number(row?.month),
+        count: Number(row?.search_volume) || 0
+      }))
+      .filter((/** @type {MonthCount} */ row) => row.year && row.month >= 1 && row.month <= 12);
     if (months.length) out.set(key, months);
     else if (Number(item.search_volume) > 0) {
       const now = new Date();
@@ -335,6 +388,7 @@ export function parseDataForSeoVolumes(payload) {
 
 const DATAFORSEO_BAD_CHARACTERS = /[!@%^()={};~`<>?\\|,*]/;
 
+/** @param {unknown} keyword */
 export function dataForSeoKeywordOk(keyword) {
   const text = String(keyword || "").trim();
   return (
@@ -342,12 +396,17 @@ export function dataForSeoKeywordOk(keyword) {
   );
 }
 
+/** @type {SeriesFetcher} */
 async function fetchDataForSeo(env, market, keywords, fetcher, now, { charge } = {}) {
   const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
+  /** @type {KeywordSeries} */
   const out = new Map();
   const usable = keywords.filter(dataForSeoKeywordOk);
   for (let index = 0; index < usable.length; index += DATAFORSEO_BATCH) {
-    const refund = await charge(DATAFORSEO_VOLUME_COST_USD);
+    const refund = await /** @type {VolumeCharge} DataForSEO is paid, so paidProviderVolumes always passes one */ (
+      charge
+    )(DATAFORSEO_VOLUME_COST_USD);
+    /** @type {any} */
     let payload;
     try {
       payload = await requestJson(fetcher, DATAFORSEO_URL, {
@@ -356,8 +415,8 @@ async function fetchDataForSeo(env, market, keywords, fetcher, now, { charge } =
         body: JSON.stringify([
           {
             keywords: usable.slice(index, index + DATAFORSEO_BATCH),
-            location_code: KEYWORD_MARKETS[market].googleGeo || 2840,
-            language_code: languageCode(KEYWORD_MARKETS[market].language)
+            location_code: MARKETS[market].googleGeo || 2840,
+            language_code: languageCode(MARKETS[market].language)
           }
         ])
       });
@@ -371,13 +430,17 @@ async function fetchDataForSeo(env, market, keywords, fetcher, now, { charge } =
   return out;
 }
 
+/** @type {Record<string, SeriesFetcher>} */
 const FETCHERS = { bing: fetchBing, google_ads: fetchGoogleAds, dataforseo: fetchDataForSeo };
 
+/** @param {Env} env @param {string} provider @param {string} market @param {string[]} keywords @param {string} nowIso */
 async function cachedSeries(env, provider, market, keywords, nowIso) {
   const fresh = new Date(Date.parse(nowIso) - CACHE_DAYS * DAY_MS).toISOString();
+  /** @type {KeywordSeries} */
   const hits = new Map();
   for (let index = 0; index < keywords.length; index += 90) {
     const batch = keywords.slice(index, index + 90);
+    /** @type {D1Result<{ keyword: string, payload_json: string }>} */
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT keyword, payload_json FROM keyword_volume_cache WHERE provider = ? AND market = ? AND fetched_at >= ? AND
         keyword IN (${batch.map(() => "?").join(", ")})`
@@ -389,6 +452,7 @@ async function cachedSeries(env, provider, market, keywords, nowIso) {
   return hits;
 }
 
+/** @param {Env} env @param {string} provider @param {string} market @param {string[]} keywords @param {KeywordSeries} fetched @param {string} nowIso */
 async function keepMonths(env, provider, market, keywords, fetched, nowIso) {
   const statements = keywords.flatMap((keyword) =>
     monthPoints(fetched.get(keyword)).map(({ month, volume }) =>
@@ -407,6 +471,7 @@ async function keepMonths(env, provider, market, keywords, fetched, nowIso) {
   }
 }
 
+/** @param {Env} env @param {string} provider @param {string} market @param {string[]} keywords @param {KeywordSeries} fetched @param {string} nowIso */
 async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
   const statements = keywords.map((keyword) =>
     env.WAITLIST_DB.prepare(
@@ -424,6 +489,7 @@ async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
     .run();
 }
 
+/** @param {Env} env @param {string} provider @param {string} market @param {string[]} keywords @param {VolumeFetcher} fetcher @param {number} now @param {VolumeOptions} [options] */
 async function providerVolumes(env, provider, market, keywords, fetcher, now, options = {}) {
   const nowIso = new Date(now).toISOString();
   const series = await cachedSeries(env, provider, market, keywords, nowIso);
@@ -433,6 +499,7 @@ async function providerVolumes(env, provider, market, keywords, fetcher, now, op
     await cacheSeries(env, provider, market, missing, fetched, nowIso);
     for (const keyword of missing) series.set(keyword, fetched.get(keyword) || []);
   }
+  /** @type {Map<string, NonNullable<ReturnType<typeof summarizeSeries>>>} */
   const summaries = new Map();
   for (const [keyword, months] of series) {
     const summary = summarizeSeries(months);
@@ -441,11 +508,13 @@ async function providerVolumes(env, provider, market, keywords, fetcher, now, op
   return summaries;
 }
 
+/** @param {Env} env @param {VolumeJob} job @param {string} provider @param {string} market @param {string[]} keywords @param {VolumeFetcher} fetcher @param {number} now */
 async function paidProviderVolumes(env, job, provider, market, keywords, fetcher, now) {
   const ownerEmail = String(job.owner_email || "");
   const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
   if (!plan) throw new VolumeError("needs a paid plan");
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+  /** @type {VolumeCharge} */
   const charge = async (cost) => {
     if (!(await allowance.take(cost))) throw new VolumeError("this month's data allowance is used up");
     return (error) => {
@@ -460,13 +529,16 @@ async function paidProviderVolumes(env, job, provider, market, keywords, fetcher
   }
 }
 
+/** @param {string} host */
 async function hostHash(host) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`keyword-volume:${host}`));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** @param {Env} env @param {string} market @param {string} host @param {string} nowIso */
 async function pooledLogRatios(env, market, host, nowIso) {
   const since = new Date(Date.parse(nowIso) - POOLED_DAYS * DAY_MS).toISOString();
+  /** @type {D1Result<{ log_ratio: number }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT log_ratio FROM keyword_volume_calibration WHERE market = ? AND host_hash != ? AND updated_at >= ? LIMIT 500`
   )
@@ -475,6 +547,7 @@ async function pooledLogRatios(env, market, host, nowIso) {
   return (rows.results || []).map((row) => Number(row.log_ratio));
 }
 
+/** @param {Env} env @param {string} market @param {string} host @param {{ siteLogRatioMedian: number | null, calibration: { samples: number } }} volumes @param {string} nowIso */
 async function saveSiteCalibration(env, market, host, volumes, nowIso) {
   if (volumes.siteLogRatioMedian === null || !volumes.calibration.samples) return;
   await env.WAITLIST_DB.prepare(
@@ -486,6 +559,7 @@ async function saveSiteCalibration(env, market, host, volumes, nowIso) {
     .run();
 }
 
+/** @param {Env} env @param {VolumeJob} job @param {VolumeInputs} inputs */
 export async function keywordVolumesForAudit(
   env,
   job,
@@ -493,6 +567,7 @@ export async function keywordVolumesForAudit(
 ) {
   const providers = keywordVolumeProviders(env);
   if (!providers.length) return null;
+  /** @type {string} */
   let host;
   try {
     host = hostKey(new URL(String(job?.target_url || "")).hostname);
@@ -512,17 +587,19 @@ export async function keywordVolumesForAudit(
     if (!keywords.length) return null;
     const market = await siteMarket(env, String(job.owner_email || ""), host);
     const nowIso = new Date(now).toISOString();
+    /** @type {string[]} */
     const warnings = [];
+    /** @type {Record<string, Awaited<ReturnType<typeof providerVolumes>>>} */
     const results = {};
     for (const provider of providers) {
-      if (provider !== "bing" && !KEYWORD_MARKETS[market].googleGeo) continue;
+      if (provider !== "bing" && !MARKETS[market].googleGeo) continue;
       try {
         results[provider] = KEYWORD_VOLUME_PROVIDERS[provider].paid
           ? await paidProviderVolumes(env, job, provider, market, keywords, fetcher, now)
           : await providerVolumes(env, provider, market, keywords, fetcher, now);
       } catch (error) {
         warnings.push(
-          `${KEYWORD_VOLUME_PROVIDERS[provider].label} search volumes could not be read: ${cleanText(error?.message || "error", 200)}.`
+          `${KEYWORD_VOLUME_PROVIDERS[provider].label} search volumes could not be read: ${cleanText(/** @type {Error | undefined} */ (error)?.message || "error", 200)}.`
         );
       }
     }
@@ -533,7 +610,7 @@ export async function keywordVolumesForAudit(
       bing: results.bing,
       googleAds: results.google_ads,
       dataForSeo: results.dataforseo,
-      searchConsoleRows,
+      searchConsoleRows: searchConsoleRows || [],
       pooledLogRatios: await pooledLogRatios(env, market, host, nowIso),
       cap,
       providers: Object.keys(results),
@@ -544,13 +621,17 @@ export async function keywordVolumesForAudit(
   } catch (error) {
     return {
       status: "skipped",
-      warnings: [`Search volumes could not be read: ${cleanText(error?.message || "error", 200)}.`]
+      warnings: [
+        `Search volumes could not be read: ${cleanText(/** @type {Error | undefined} */ (error)?.message || "error", 200)}.`
+      ]
     };
   }
 }
 
+/** @param {Env} env @param {VolumeJob} job @param {VolumeInputs} inputs */
 export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsoleRows, fetcher = safeFetch }) {
   if (!providerOn(env, "google_ads")) return null;
+  /** @type {string} */
   let host;
   try {
     host = hostKey(new URL(String(job?.target_url || "")).hostname);
@@ -559,7 +640,7 @@ export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsol
   }
   if (!host) return null;
   const market = await siteMarket(env, String(job?.owner_email || ""), host);
-  if (!KEYWORD_MARKETS[market].googleGeo) return null;
+  if (!MARKETS[market].googleGeo) return null;
   try {
     const cap = await paidPlanCap(
       env,
@@ -587,7 +668,9 @@ export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsol
   } catch (error) {
     return {
       status: "skipped",
-      warnings: [`Keyword ideas could not be read: ${cleanText(error?.message || "error", 200)}.`]
+      warnings: [
+        `Keyword ideas could not be read: ${cleanText(/** @type {Error | undefined} */ (error)?.message || "error", 200)}.`
+      ]
     };
   }
 }

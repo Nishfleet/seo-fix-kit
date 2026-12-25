@@ -1,3 +1,10 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
+/** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
+/** @typedef {import("./audit/types").GoogleLocation} GoogleLocation */
+/** @typedef {{ status?: string, business?: { listedName?: string, category?: string } | null, rivals?: ReturnType<typeof import("./local-rank-grid.js").rivalProfiles> | null }} OfferGrid */
+/** @typedef {{ href?: string, text?: string, rawHref?: string, position?: string, nav?: boolean }} OfferLink */
+
 const MAX_EXAMPLES = 5;
 const SERVICE_PATH =
   /\/(?:services?|our-services|practice-areas?|areas-of-practice|treatments?|what-we-do|solutions|specialt(?:y|ies)|procedures?)\/[^/]+/i;
@@ -75,9 +82,12 @@ export const GENERIC_CATEGORIES = new Set(
   ].map((name) => name.toLowerCase())
 );
 
+/** @param {unknown} value */
 const lower = (value) => String(value || "").toLowerCase();
+/** @param {string} word */
 const stem = (word) => word.replace(/(?:ies)$/, "y").replace(/(?:ing|ers|er|s)$/, "");
 
+/** @param {unknown} text */
 function keyWords(text) {
   return lower(text)
     .replace(/[^a-z0-9]+/g, " ")
@@ -87,44 +97,57 @@ function keyWords(text) {
     .filter((word) => word.length > 2);
 }
 
-const categoryName = (category) => String(category?.displayName || category?.name || category || "").trim();
+/** @param {unknown} category */
+const categoryName = (category) => {
+  const named =
+    /** @type {{ displayName?: unknown, name?: unknown } | null | undefined} property reads on a string give undefined */ (
+      category
+    );
+  return String(named?.displayName || named?.name || category || "").trim();
+};
 
+/** @param {AuditPage | null | undefined} page */
 function pageFacts(page) {
+  /** @type {StaticPageFacts | RenderedPageFacts} */
   const facts = page?.rendered?.title ? page.rendered : page?.static || {};
   return {
     url: String(page?.finalUrl || page?.url || ""),
     title: String(facts.title || page?.static?.title || ""),
     h1: [...(facts.h1s || page?.static?.h1s || [])].join(" "),
     text: String(page?.rendered?.bodyText || page?.static?.bodyText || ""),
-    links: page?.rendered?.links?.length ? page.rendered.links : page?.static?.links || [],
+    links: /** @type {OfferLink[]} */ (page?.rendered?.links?.length ? page.rendered.links : page?.static?.links || []),
     ctas: page?.rendered?.firstScreen?.ctas || []
   };
 }
 
+/** @param {string | undefined} url */
 function pathOf(url) {
   try {
-    return decodeURIComponent(new URL(url).pathname);
+    return decodeURIComponent(new URL(String(url)).pathname);
   } catch {
     return "";
   }
 }
 
-/** @param {any} page a crawled page
+/** @param {AuditPage | null | undefined} page a crawled page
  * @returns {boolean} true when the URL sits under a services-style folder */
 export function isServicePage(page) {
   const path = pathOf(page?.finalUrl || page?.url);
   return SERVICE_PATH.test(path) && !SERVICE_SKIP.test(path);
 }
 
+/** @param {AuditPage} page */
 function pageWords(page) {
   const facts = pageFacts(page);
   return new Set(keyWords(`${pathOf(facts.url).replace(/[/_-]+/g, " ")} ${facts.title} ${facts.h1}`));
 }
 
+/** @param {Set<string>} words @param {string[]} needed */
 const covers = (words, needed) =>
   needed.length > 0 &&
   needed.every((word) => [...words].some((have) => have === word || (word.length >= 4 && have.startsWith(word))));
 
+/** @param {AuditPage} page */
 const serviceTopic = (page) => {
   const facts = pageFacts(page);
   const base = facts.h1 || facts.title || pathOf(facts.url).split("/").filter(Boolean).at(-1)?.replace(/[-_]+/g, " ");
@@ -134,13 +157,14 @@ const serviceTopic = (page) => {
     .slice(0, 80);
 };
 
+/** @param {string[]} items */
 function exampleList(items) {
   const shown = items.slice(0, MAX_EXAMPLES);
   return items.length > MAX_EXAMPLES ? `${shown.join("; ")} and ${items.length - MAX_EXAMPLES} more` : shown.join("; ");
 }
 
-/** @param {{ listing?: any, grid?: any, pages?: any[] }} input the Business Profile, the map grid with its rivals, and crawled pages
- * @returns {any[]} findings for a generic primary category and for categories and service pages that don't match */
+/** @param {{ listing?: GoogleLocation | null, grid?: OfferGrid | null, pages?: AuditPage[] }} input the Business Profile, the map grid with its rivals, and crawled pages
+ * @description Findings for a generic primary category and for categories and service pages that don't match. */
 export function categoryFindings({ listing = null, grid = null, pages = [] } = {}) {
   const findings = [];
   const name = listing?.title || grid?.business?.listedName || "Your listing";
@@ -151,6 +175,7 @@ export function categoryFindings({ listing = null, grid = null, pages = [] } = {
       (rival) =>
         rival.category && lower(rival.category) !== lower(primary) && !GENERIC_CATEGORIES.has(lower(rival.category))
     );
+    /** @type {Map<string, number>} */
     const counts = new Map();
     for (const rival of specific) counts.set(rival.category, (counts.get(rival.category) || 0) + 1);
     const [suggestion, used] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] || [];
@@ -223,16 +248,17 @@ export function categoryFindings({ listing = null, grid = null, pages = [] } = {
   return findings;
 }
 
+/** @param {string | undefined} value @param {string} host */
 function sameHost(value, host) {
   if (!host) return true;
   try {
-    return new URL(value).hostname.replace(/^www\./, "") === host.replace(/^www\./, "");
+    return new URL(String(value)).hostname.replace(/^www\./, "") === host.replace(/^www\./, "");
   } catch {
     return false;
   }
 }
 
-/** @param {any} page a crawled page
+/** @param {AuditPage} page a crawled page
  * @returns {{ ctas: string[], callOnly: boolean, magnet: boolean }} what the page asks visitors to do */
 export function pageOffer(page) {
   const facts = pageFacts(page);
@@ -261,8 +287,8 @@ export function pageOffer(page) {
   };
 }
 
-/** @param {any[]} pages crawled pages
- * @returns {any[]} a finding when service pages offer nothing but a consultation or a call */
+/** @param {AuditPage[]} pages crawled pages
+ * @description A finding when service pages offer nothing but a consultation or a call. */
 export function offerFindings(pages = []) {
   const weak = pages
     .filter(isServicePage)
@@ -289,6 +315,7 @@ export function offerFindings(pages = []) {
 }
 
 const MAX_SERVICES = 8;
+/** @param {string} value */
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const MAX_CITIES = 6;
 const PRICE_RANGE =
@@ -298,8 +325,8 @@ const TIME_RANGE =
 const REVIEW_WORDS =
   /\b(?:review|testimonial|rated|stars?|customer said|client said|what (?:our )?(?:customers|clients) say)\b/i;
 
-/** @param {any} listing a Business Profile location
- * @param {any[]} locations every location on the account
+/** @param {GoogleLocation | null} listing a Business Profile location
+ * @param {GoogleLocation[]} locations every location on the account
  * @param {string} host the audited host
  * @returns {string[]} the towns the business serves: its own locality, service areas and other locations on this site */
 export function servedCities(listing, locations = [], host = "") {
@@ -310,6 +337,7 @@ export function servedCities(listing, locations = [], host = "") {
       .filter((location) => sameHost(location?.websiteUri || "", host) || !host)
       .map((location) => location?.storefrontAddress?.locality)
   ];
+  /** @type {Map<string, string>} */
   const seen = new Map();
   for (const name of names) {
     const clean = String(name || "").trim();
@@ -318,11 +346,12 @@ export function servedCities(listing, locations = [], host = "") {
   return [...seen.values()].slice(0, MAX_CITIES);
 }
 
-/** @param {any} listing a Business Profile location
- * @param {any[]} pages crawled pages
+/** @param {GoogleLocation | null} listing a Business Profile location
+ * @param {AuditPage[]} pages crawled pages
  * @param {string[]} [cities] towns to strip from page names
  * @returns {string[]} the services the business sells: its service pages, then its categories and listed services */
 export function servedServices(listing, pages = [], cities = []) {
+  /** @param {unknown} name */
   const withoutTowns = (name) =>
     cities
       .reduce(
@@ -338,6 +367,7 @@ export function servedServices(listing, pages = [], cities = []) {
     ...(listing?.categories?.additionalCategories || []).map(categoryName),
     ...(listing?.serviceItems || []).map((item) => item?.freeFormServiceItem?.label?.displayName || "")
   ];
+  /** @type {Map<string, string>} */
   const seen = new Map();
   for (const name of [...fromPages, ...fromListing]) {
     const words = keyWords(name);
@@ -348,6 +378,7 @@ export function servedServices(listing, pages = [], cities = []) {
   return [...seen.values()].slice(0, MAX_SERVICES);
 }
 
+/** @param {string} text @param {string} city */
 const mentionsCity = (text, city) => new RegExp(`\\b${escapeRegExp(city)}\\b`, "i").test(text);
 
 /** @param {string} service a service
@@ -364,13 +395,14 @@ export function longTailQuestions(service, city) {
   ];
 }
 
-/** @param {{ listing?: any, locations?: any[], host?: string, pages?: any[] }} input the Business Profile, every location, the host and crawled pages
- * @returns {any} each service-in-city page with what it misses, the service and town pairs with no page, and findings */
+/** @param {{ listing?: GoogleLocation | null, locations?: GoogleLocation[], host?: string, pages?: AuditPage[] }} input the Business Profile, every location, the host and crawled pages
+ * @description Each service-in-city page with what it misses, the service and town pairs with no page, and findings. */
 export function serviceCityAudit({ listing = null, locations = [], host = "", pages = [] } = {}) {
   const cities = servedCities(listing, locations, host);
   const services = servedServices(listing, pages, cities);
   if (!cities.length || !services.length) return null;
   const address = String(listing?.storefrontAddress?.addressLines?.[0] || "").toLowerCase();
+  /** @type {{ url: string, service: string, city: string, gaps: string[] }[]} */
   const checked = [];
   const missing = [];
   for (const service of services) {
@@ -390,6 +422,7 @@ export function serviceCityAudit({ listing = null, locations = [], host = "", pa
       if (checked.some((row) => row.url === pageFacts(match).url)) continue;
       const facts = pageFacts(match);
       const first = String(match.rendered?.leadText || match.static?.leadText || facts.text.slice(0, 300));
+      /** @param {string} text */
       const nameBoth = (text) => covers(new Set(keyWords(text)), needed) && mentionsCity(text, city);
       const gaps = [];
       if (!nameBoth(facts.title)) gaps.push("title doesn't name the service and the town");

@@ -5905,6 +5905,14 @@
   gap: 10px;
 }
 
+.cms-connected-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+}
+
 .cms-link {
   background: none;
   border: 0;

@@ -64,7 +64,9 @@ export function parseKeywordRows(input = {}, targetUrl = "", options = {}) {
     input.gsc_rows ??
     "";
   /** @type {RawKeywordRow[]} */
-  const rows = Array.isArray(raw) ? raw : parseKeywordText(raw);
+  const rows = (Array.isArray(raw) ? raw : parseKeywordText(raw)).filter(
+    (row) => row !== null && typeof row === "object" && !Array.isArray(row)
+  );
   const ctrLooksFractional = ctrValuesLookFractional(rows);
   /** @type {KeywordRow[]} */
   const normalized = [];

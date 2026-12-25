@@ -3,7 +3,7 @@ import { pathLabel } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {{ url?: string, origin?: string, pages?: AuditPage[] }} CrawlReport */
-/** @typedef {{ status?: string, sampleUrls?: { url?: string, lastmod?: string }[], summary?: { uncrawledInventoryUrls?: number } }} CrawlInventorySample */
+/** @typedef {{ status?: string, sampleUrls?: { url?: string, lastmod?: string }[], summary?: { urlsDiscovered?: number, uncrawledInventoryUrls?: number } }} CrawlInventorySample */
 /** @typedef {Readonly<{ href: string, text: string }>} LinkRow */
 /** @typedef {(link: { href?: string, text?: string }, base: string) => LinkRow | null} LinkRowMaker */
 /** @typedef {ReturnType<typeof pageRow>} PageRow */

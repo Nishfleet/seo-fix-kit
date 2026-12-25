@@ -212,7 +212,7 @@ export async function buildLocalSeoAudit(report = {}, input = {}, options = {}) 
   };
 }
 
-/** @param {{ status?: string, summary?: { napFieldsSupplied?: number, napFieldsFoundOnSite?: number, localSchemaFound?: boolean, googleBusinessProfileLinked?: boolean, citationRowsChecked?: number, citationIssues?: number, localKeywordsCovered?: number, localKeywordsChecked?: number }, repairOpportunities?: { priority?: number, severity?: string, title?: string, proof?: string, fix?: string, acceptance?: string }[] }} [audit] */
+/** @param {{ status?: string, summary?: { enabled?: boolean, napFieldsSupplied?: number, napFieldsFoundOnSite?: number, localSchemaFound?: boolean, googleBusinessProfileLinked?: boolean, citationRowsChecked?: number, citationIssues?: number, localKeywordsCovered?: number, localKeywordsChecked?: number }, repairOpportunities?: { priority?: number, severity?: string, title?: string, proof?: string, fix?: string, acceptance?: string }[] }} [audit] */
 export function localSeoAuditBriefLines(audit = {}) {
   if (audit.status !== "ready") return [];
   const lines = [

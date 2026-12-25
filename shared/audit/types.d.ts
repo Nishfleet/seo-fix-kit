@@ -226,6 +226,7 @@ export interface PageOverlay {
 
 export interface RenderedPageFacts extends PageView {
   finalUrl?: string;
+  axe?: import("../axe-rules.js").AxeViolation[] | null;
   documentLoads?: number;
   status?: number;
   loadDurationMs?: number;
@@ -262,6 +263,7 @@ export interface RenderedPageFacts extends PageView {
   libraries?: { name: string; version: string }[];
   ads?: AdFacts;
   scriptMainThread?: { url: string; ms: number }[];
+  backgroundImages?: { url: string; width: number; height: number }[];
 }
 
 /** @description The ad tags, consent signals and calls to action the rendered-page collector finds on a page. */
@@ -344,7 +346,7 @@ export interface ResourceCheck {
   key?: string;
   kind?: string;
   ok?: boolean;
-  status?: number;
+  status?: number | null;
   error?: unknown;
   redirected?: boolean;
   finalUrl?: string;
@@ -363,7 +365,7 @@ export interface BrokenAsset {
 /** @description What checking one address returns: the fetch outcome and every redirect it followed. */
 export interface UrlCheckResult {
   ok?: boolean;
-  status?: number;
+  status?: number | null;
   contentType: string;
   error?: string;
   finalUrl?: string;
@@ -488,7 +490,8 @@ export interface AuditFinding {
   type?: string;
   title?: string;
   severity?: string;
-  pageUrl?: string;
+  pageUrl?: string | null;
+  pageLabel?: string | null;
   confidence?: string;
   fix?: string;
   platformLimit?: PlatformLimit | null;
@@ -504,6 +507,13 @@ export type AddIssue = (
   fix: string,
   extra?: Record<string, unknown>
 ) => void;
+
+/** @description One ready-to-paste fix in the report's fix pack: what it fixes, when to use it and the snippet. */
+export interface FixPackItem {
+  title: string;
+  body: string;
+  snippet: unknown;
+}
 
 /** @description One step of the repair plan, in priority order. */
 export interface RepairPlanItem {
@@ -740,3 +750,21 @@ export interface ReadinessRepairInput {
 
 /** @description The callback the readiness checks add their repairs through. */
 export type AddReadinessRepair = (repair: ReadinessRepairInput) => void;
+
+/** @description The service areas and listed services of a Google Business Profile location, which the service-in-town checks read. */
+export interface GoogleLocation {
+  serviceArea?: { places?: { placeInfos?: ({ placeName?: string } | null)[] } };
+  serviceItems?: ({ freeFormServiceItem?: { label?: { displayName?: string } } } | null)[];
+}
+
+/** @description A Google Business Profile location as the audit options carry it: the listing plus the extras the worker adds (Google-updated fields, profile status, media, links and reviews link). */
+export type ListedLocation = import("../local-depth.js").DepthListing &
+  import("../review-requests.js").ReviewLocation & {
+    googleUpdated?: string[];
+    profileStatus?: import("../gbp-status.js").ListingStatusRow | null;
+  };
+
+/** @description The connected Google accounts' results with each business location carrying its extras. */
+export type ListedGoogleListings = Omit<GoogleListings, "business"> & {
+  business?: { checked?: boolean; locations?: ListedLocation[] } | null;
+};

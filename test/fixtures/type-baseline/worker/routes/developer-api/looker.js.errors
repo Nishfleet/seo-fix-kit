@@ -37,4 +37,3 @@ TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'rowsOf' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7031: Binding element 'checkedAt' implicitly has an 'any' type.

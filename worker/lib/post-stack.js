@@ -277,7 +277,7 @@ export async function createPostStack(
       const max = channelById(channel).maxChars;
       return { channel, title: cleanText(draft.title, 140), body: String(draft.body).slice(0, max + 500) };
     })
-    .filter(Boolean);
+    .filter((post) => post !== null);
   if (!posts.length) throw new PostStackError("The writer didn't return usable posts. Try again.", 502, "DRAFT_FAILED");
   const pageText = cleanText(page.bodyText || page.rendered?.bodyText || "", 20_000);
   const duplicates = duplicatePairs(posts, pageText);

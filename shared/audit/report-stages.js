@@ -60,23 +60,45 @@ import { writingFindings } from "../writing-rules.js";
 import { parityFindings } from "../parity-rules.js";
 import { backgroundImageFindings } from "../background-image-rules.js";
 
-/** @description Returns addRepairs, which folds extra repairs into the report and its score inputs, and adopt, which stores a ready section on the report and folds in its repairs. */
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").AuditFinding} AuditFinding */
+/** @typedef {import("./report-types").AuditReport} AuditReport */
+/** @typedef {import("./types").AuditClock} AuditClock */
+/** @typedef {import("./types").FetchedText} FetchedText */
+/** @typedef {import("../gbp-status.js").ListingStatusRow} ListingStatusRow */
+/** @typedef {import("./types").RepairPlanItem} RepairPlanItem */
+/** @typedef {import("./types").UrlChecker} UrlChecker */
+/** @typedef {import("../vertical-rules.js").ImageProbe} ImageProbe */
+/** @typedef {import("./crawl-site.js").ClientRedirect} ClientRedirect */
+/** @typedef {import("./report-types").SiteProbes} SiteProbes */
+/** @typedef {import("./report-types").StageOptions} StageOptions */
+/** @typedef {import("./report-types").AdoptedSections} AdoptedSections */
+/** @typedef {import("./types").AddressedPage} AddressedPage */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof import("./site-requests.js").startSideTasks>["inventoryPending"]>>} CrawlInventory */
+/** @typedef {ReturnType<typeof import("./report-sections.js").addPageQualitySections>} QualitySections */
+/** @typedef {Awaited<ReturnType<typeof addLocalBusinessSections>>} LocalSections */
+
+/** @description Returns addRepairs, which folds extra repairs into the report and its score inputs, and adopt, which stores a ready section on the report and folds in its repairs. @param {AdoptedSections & { repairPlan: RepairPlanItem[] }} report @param {{ extraRepairs: RepairPlanItem[][] }} scoring */
 export function reportAdopter(report, scoring) {
+  /** @param {RepairPlanItem[] | null | undefined} repairs */
   const addRepairs = (repairs) => {
     if (!repairs) return;
     scoring.extraRepairs.push(repairs);
     report.repairPlan = mergeRepairPlans(report.repairPlan, repairs);
   };
+  /** @type {AdoptedSections} */
+  const sections = report;
+  /** @template {keyof AdoptedSections} K @param {K} key @param {NonNullable<AdoptedSections[K]>} result */
   const adopt = (key, result) => {
     if (result.status !== "ready") return false;
-    report[key] = result;
+    sections[key] = result;
     addRepairs(result.repairOpportunities);
     return true;
   };
   return { addRepairs, adopt };
 }
 
-/** @description Builds the local-business sections (local pack, local depth, service city, authority target, update impact, multi-location), stores them on the report and returns the ones whose findings join the site list. */
+/** @description Builds the local-business sections (local pack, local depth, service city, authority target, update impact, multi-location), stores them on the report and returns the ones whose findings join the site list. @param {AuditReport} report @param {{ checkUrl: UrlChecker, clock: AuditClock, options: StageOptions, pages: AuditPage[], startUrl: string }} context */
 export async function addLocalBusinessSections(report, { checkUrl, clock, options, pages, startUrl }) {
   const localSeoPack = buildLocalSeoPack({
     grid: options.localRankGrid,
@@ -130,7 +152,7 @@ export async function addLocalBusinessSections(report, { checkUrl, clock, option
   return { localSeoPack, localDepth, serviceCity, marketAuthority, multiLocation };
 }
 
-/** @description Lists every site-wide finding from the crawled pages, the site probes and the sections built before it. */
+/** @description Lists every site-wide finding from the crawled pages, the site probes and the sections built before it. @param {Pick<QualitySections, "buyingPsychology" | "contentPolicy" | "qualityAudit"> & Pick<LocalSections, "localDepth" | "localSeoPack" | "marketAuthority" | "multiLocation" | "serviceCity"> & { clientRedirects: ClientRedirect[], clock: AuditClock, consentProbe: Parameters<typeof consentFindings>[0], crawlInventory: CrawlInventory, home: AuditPage, homeFirst: AuditPage[], imageProbes: (ImageProbe | null)[], inventoryUrls: import("../crawl-inventory.js").InventoryUrl[], maxPages: number, notFoundProbe: FetchedText | null, options: StageOptions, pages: AddressedPage[], performance: NonNullable<Parameters<typeof skillpackFindings>[0]>["performance"], robots: FetchedText | null, rslProbe: FetchedText | null, siteHome: AuditPage | null, siteProbes: SiteProbes, sitemapUrls: string[], startUrl: string }} sources */
 export function siteLevelFindings({
   buyingPsychology,
   clientRedirects,
@@ -261,7 +283,7 @@ export function siteLevelFindings({
   ];
 }
 
-/** @description Adds the sections built from data the caller supplied, and returns the findings list with any AI-answer findings added. */
+/** @description Adds the sections built from data the caller supplied, and returns the findings list with any AI-answer findings added. @param {AuditReport} report @param {ReturnType<typeof reportAdopter> & { allowLocalAudits: boolean, clock: AuditClock, findings: AuditFinding[], imageProbes: (ImageProbe | null)[], inventoryUrls: import("../crawl-inventory.js").InventoryUrl[], options: StageOptions, pages: AddressedPage[], robots: FetchedText | null, scoring: Parameters<typeof scoreReport>[2], siteProbes: SiteProbes, startUrl: string }} context */
 export function addSuppliedDataSections(
   report,
   {
@@ -302,7 +324,8 @@ export function addSuppliedDataSections(
   if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
   if (options.importHistory?.status === "ready") report.importHistory = options.importHistory;
   const keywordInput = options.keywordRows || options.keywordRankRows || [];
-  const opportunitiesReady = options.searchOpportunities?.status === "ready";
+  const suppliedOpportunities = options.searchOpportunities;
+  const opportunitiesReady = suppliedOpportunities?.status === "ready";
   const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
     allowPrivate: allowLocalAudits && options.allowPrivateKeywordRows === true,
     volumes: report.keywordVolumes,
@@ -356,9 +379,9 @@ export function addSuppliedDataSections(
   if (consentGap) report.consentGap = consentGap;
   if (opportunitiesReady) {
     report.searchOpportunities = {
-      ...options.searchOpportunities,
+      ...suppliedOpportunities,
       unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys),
-      goldenPages: gateGoldenPages(options.searchOpportunities.goldenPages, pages)
+      goldenPages: gateGoldenPages(suppliedOpportunities.goldenPages, pages)
     };
     addRepairs(searchOpportunityRepairs(report.searchOpportunities));
     const forecast = searchForecast(report);
@@ -379,6 +402,7 @@ export function addSuppliedDataSections(
   return findings;
 }
 
+/** @param {ClientRedirect[]} [hops] */
 function clientRedirectFindings(hops = []) {
   if (!hops.length) return [];
   const shown = hops.slice(0, 5).map((hop) => `${hop.from} → ${hop.to} (${hop.kind})`);
@@ -398,6 +422,7 @@ function clientRedirectFindings(hops = []) {
   ];
 }
 
+/** @param {AuditPage} page */
 function serpPageInput(page) {
   const facts = page.rendered || {};
   return {
@@ -411,31 +436,50 @@ function serpPageInput(page) {
   };
 }
 
+/** @param {StageOptions} options @param {string} startUrl */
 function listedBusiness(options, startUrl) {
   const business = options.googleListings?.business;
   if (!business?.checked) return null;
   return pickListing(business.locations || [], new URL(startUrl).hostname).listing || null;
 }
 
+/** @param {StageOptions} options */
 function listingStatuses(options) {
   const business = options.googleListings?.business;
   if (!business?.checked) return [];
-  return (business.locations || []).map((location) => location.profileStatus).filter(Boolean);
+  return (business.locations || [])
+    .map((location) => location.profileStatus)
+    .filter(
+      /** @type {(status: ListingStatusRow | null | undefined) => status is ListingStatusRow} */ (
+        (status) => Boolean(status)
+      )
+    );
 }
 
+/** @param {StageOptions} options @param {string} startUrl @param {AuditPage[]} pages @param {UrlChecker} checkUrl @param {number} now */
 async function multiLocationFor(options, startUrl, pages, checkUrl, now) {
   const business = options.googleListings?.business;
   if (!business?.checked) return null;
   const host = new URL(startUrl).hostname;
   const urls = uncrawledLocationUrls(business.locations || [], host, pages);
   const probes = new Map(
-    await Promise.all(urls.map(async (url) => [urlKey(url), await checkUrl(url).catch(() => null)]))
+    await Promise.all(
+      urls.map(async (url) => /** @type {const} */ ([urlKey(url), await checkUrl(url).catch(() => null)]))
+    )
   );
   for (const [key, value] of probes) if (!value) probes.delete(key);
-  return multiLocationAudit({ locations: business.locations || [], host, pages, probes, now });
+  return multiLocationAudit({
+    locations: business.locations || [],
+    host,
+    pages,
+    probes: /** @type {Map<string, import("./types").UrlCheckResult>} the loop above deleted every empty probe */ (
+      probes
+    ),
+    now
+  });
 }
 
-/** @description Marks each crawled page with its indexability under robots.txt and its internal link scores. */
+/** @description Marks each crawled page with its indexability under robots.txt and its internal link scores. @param {AuditPage[]} pages @param {FetchedText | null} robots */
 export function annotatePages(pages, robots) {
   const crawlRobotsRules = robotsRules(robots);
   const linkScores = internalLinkScores(pages);
@@ -447,7 +491,7 @@ export function annotatePages(pages, robots) {
   });
 }
 
-/** @description Appends the site-wide findings to the page findings, numbering their ids after the existing ones and stamping their rule ids. */
+/** @description Appends the site-wide findings to the page findings, numbering their ids after the existing ones and stamping their rule ids. @param {AuditFinding[]} findings @param {AuditFinding[]} siteFindings */
 export function appendSiteFindings(findings, siteFindings) {
   return [
     ...findings,
