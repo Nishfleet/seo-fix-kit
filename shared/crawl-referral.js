@@ -20,8 +20,10 @@ export const CRAWLER_ENGINES = Object.freeze({
   "Amzn-User": "Alexa"
 });
 
+/** @param {number} crawls @param {number} visits */
 const ratioOf = (crawls, visits) => (visits > 0 ? Math.round((crawls / visits) * 10) / 10 : null);
 
+/** @param {string} day @param {number} now @param {number} weeks */
 function weekIndex(day, now, weeks) {
   const time = Date.parse(`${day}T00:00:00Z`);
   if (!Number.isFinite(time)) return -1;
@@ -29,8 +31,13 @@ function weekIndex(day, now, weeks) {
   return age >= 0 && age < weeks ? weeks - 1 - age : -1;
 }
 
+/** @typedef {{ engine: string, crawls: number, visits: number, weeks: { crawls: number, visits: number }[] }} EngineTally */
+
+/** @param {{ crawler: string, day: string, hits?: unknown }[]} [hitRows] @param {{ engine?: string | null, day: string, views?: unknown }[]} [visitRows] @param {{ now?: number, weeks?: number }} [options] */
 export function crawlToVisit(hitRows = [], visitRows = [], { now = Date.now(), weeks = CRAWL_REFERRAL_WEEKS } = {}) {
+  /** @type {Map<string, EngineTally>} */
   const engines = new Map();
+  /** @param {string} engine */
   const entryFor = (engine) => {
     if (!engines.has(engine)) {
       engines.set(engine, {
@@ -40,10 +47,10 @@ export function crawlToVisit(hitRows = [], visitRows = [], { now = Date.now(), w
         weeks: Array.from({ length: weeks }, () => ({ crawls: 0, visits: 0 }))
       });
     }
-    return engines.get(engine);
+    return /** @type {EngineTally} set just above when missing */ (engines.get(engine));
   };
   for (const row of hitRows) {
-    const engine = CRAWLER_ENGINES[row.crawler];
+    const engine = /** @type {Readonly<Record<string, string | undefined>>} */ (CRAWLER_ENGINES)[row.crawler];
     const index = weekIndex(row.day, now, weeks);
     if (!engine || index < 0) continue;
     const hits = Number(row.hits) || 0;
@@ -64,8 +71,8 @@ export function crawlToVisit(hitRows = [], visitRows = [], { now = Date.now(), w
     .map((entry) => {
       const trend = entry.weeks.map((week) => ({ ...week, ratio: ratioOf(week.crawls, week.visits) }));
       const known = trend.filter((week) => week.ratio !== null);
-      const first = known[0]?.ratio;
-      const last = known.at(-1)?.ratio;
+      const first = /** @type {number} only compared once known has two rows, all with ratios */ (known[0]?.ratio);
+      const last = /** @type {number} only compared once known has two rows, all with ratios */ (known.at(-1)?.ratio);
       const direction =
         known.length < 2 || first === last
           ? "flat"

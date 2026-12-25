@@ -362,7 +362,7 @@ const DOCS = {
 };
 
 /** @param {Partial<AgentToolQuality> | null | undefined} check
- * @param {(repair: Record<string, unknown>) => void} add */
+ * @param {import("./audit/types").AddReadinessRepair} add */
 export function addAgentToolQualityRepairs(check = {}, add) {
   if (!check || check.status !== "needs_review") return;
   if (check.weak?.length) {

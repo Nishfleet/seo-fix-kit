@@ -196,7 +196,7 @@ async function sessionFor(env, access, provider, options) {
 async function reportFor(request, env, access, reportId) {
   const row = await ownerReportRow(env, reportId, access);
   const report = row ? parseJson(row.report_json, null) : null;
-  return report && row.target_host ? { report, host: row.target_host } : null;
+  return row && report && row.target_host ? { report, host: row.target_host } : null;
 }
 
 export async function getEtsyAudit(request, env, _params, options = {}) {

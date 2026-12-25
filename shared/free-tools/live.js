@@ -2,14 +2,28 @@ import { hasNoindex, mayBeGeneralNoindex } from "../robots-directives.js";
 import { agentDecision, parseRobots } from "./generators.js";
 import { LIVE_HEADERS } from "./live-slugs.js";
 
+/** @typedef {import("./generators.js").ToolValues} ToolValues */
+/** @typedef {import("./generators.js").TextMeasure} TextMeasure */
+/** @typedef {import("./generators.js").RobotsRule} RobotsRule */
+/** @typedef {{ level: "warn" | "error" | "info" | "fail", text: string, href?: string, retry?: boolean }} LiveNote */
+/** @typedef {{ title?: string, canonical?: string, canonicalCount?: number, metaRobots?: string, rawWords?: number, jsonLd?: { text: string, types: string[] }[], jsonLdProblems?: string[], microdata?: boolean }} LivePage */
+/** @typedef {{ off?: boolean, reason?: string, scope?: string, metrics?: Record<string, number | null | undefined> }} LiveCrux */
+/** @typedef {{ error?: string, botWall?: boolean, wallText?: string, wallHref?: string, limited?: boolean, server?: boolean, invalid?: boolean, url?: string, finalUrl: string, status: number, chain?: { status: number, from: string, to: string }[], headers?: Record<string, string | undefined>, page?: LivePage, robotsTxt?: string, aiFirewall?: Record<string, string>, aiNotes?: LiveNote[], aiWalled?: string, crux?: LiveCrux | null }} LiveToolData */
+
+/** @param {string} text @returns {LiveNote} */
 const warn = (text) => ({ level: "warn", text });
+/** @param {string} text @returns {LiveNote} */
 const error = (text) => ({ level: "error", text });
+/** @param {string} text @returns {LiveNote} */
 const info = (text) => ({ level: "info", text });
+/** @param {string} text @returns {LiveNote} */
 const didNotRun = (text) => ({ level: "fail", text });
+/** @param {string} text @returns {LiveNote} */
 const limitReached = (text) => ({ level: "fail", text, retry: false });
+/** @template [P=null] @param {{ notes?: LiveNote[], preview?: P, code?: string, filename?: string, language?: string, checked?: boolean, unreached?: boolean }} input */
 const result = ({
   notes = [],
-  preview = null,
+  preview,
   code = "",
   filename = "",
   language = "text",
@@ -22,29 +36,36 @@ const result = ({
   language,
   filename,
   notes,
-  preview
+  preview: preview ?? null
 });
 
+/** @param {string} what */
 const waiting = (what) =>
   result({ notes: [info(`Enter a public URL and press Check to ${what}.`)], preview: null, checked: false });
 
+/** @type {LiveNote} */
 const FREE_ACCOUNT = { level: "info", text: "Create a free account to audit your whole site.", href: "/#get-started" };
 
+/** @param {LiveToolData} data */
 const failed = (data) =>
   result({
     notes: data.botWall
-      ? [{ ...warn(data.wallText), href: data.wallHref }]
+      ? [{ ...warn(/** @type {string} the route sets wallText with botWall */ (data.wallText)), href: data.wallHref }]
       : data.limited
-        ? [limitReached(data.error), FREE_ACCOUNT]
+        ? [
+            limitReached(/** @type {string} callers run failed only once error or botWall is set */ (data.error)),
+            FREE_ACCOUNT
+          ]
         : data.server
-          ? [didNotRun(data.error)]
+          ? [didNotRun(/** @type {string} callers run failed only once error or botWall is set */ (data.error))]
           : data.invalid
             ? [{ ...didNotRun("Fix the address above, then check again."), retry: false }]
-            : [didNotRun(data.error)],
+            : [didNotRun(/** @type {string} callers run failed only once error or botWall is set */ (data.error))],
     checked: false,
     unreached: !data.botWall && !data.server && !data.limited
   });
 
+/** @param {LiveToolData} data @param {string} name @returns {string} */
 const header = (data, name) => data.headers?.[name] ?? "";
 
 export const AI_CRAWLERS = [
@@ -62,11 +83,13 @@ export const AI_CRAWLERS = [
   ["Googlebot", "Google Search and AI Overviews"]
 ];
 
+/** @param {string | null | undefined} robotsText @param {string} agent @param {string} path */
 export function robotsAllows(robotsText, agent, path) {
   const { allowed, winner, usageToken } = agentDecision(parseRobots(robotsText || ""), agent, path);
   return { allowed, rule: winner, ...(usageToken ? { usageToken } : {}) };
 }
 
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     const parsed = new URL(url);
@@ -76,6 +99,7 @@ const pathOf = (url) => {
   }
 };
 
+/** @param {ToolValues} _values @param {TextMeasure | undefined} _measure @param {LiveToolData | null | undefined} data */
 export function redirectCheck(_values, _measure, data) {
   if (!data) return waiting("follow its redirects");
   if (data.error || data.botWall) return failed(data);
@@ -107,11 +131,13 @@ export function redirectCheck(_values, _measure, data) {
   });
 }
 
+/** @param {string} value */
 const joinedNoindexNote = (value) =>
   `X-Robots-Tag is "${value}". If noindex is its own header line, every crawler drops this URL. Check with curl -I.`;
 
 const HEADER_TILE_SHORT = 16;
 
+/** @param {ToolValues} _values @param {TextMeasure | undefined} _measure @param {LiveToolData | null | undefined} data */
 export function headerCheck(_values, _measure, data) {
   if (!data) return waiting("read its response headers");
   if (data.error || data.botWall) return failed(data);
@@ -136,7 +162,12 @@ export function headerCheck(_values, _measure, data) {
         { label: "Status", value: String(data.status), ...(failing ? { tone: "bad" } : {}) },
         ...LIVE_HEADERS.filter((name) => header(data, name))
           .map((name) => ({ label: name, value: header(data, name).slice(0, 240) }))
-          .map((row) => (row.value.length > HEADER_TILE_SHORT ? { ...row, wide: true } : row))
+          .map(
+            (row) =>
+              /** @type {{ label: string, value: string, wide?: boolean }} */ (
+                row.value.length > HEADER_TILE_SHORT ? { ...row, wide: true } : row
+              )
+          )
           .sort((a, b) => Number(Boolean(a.wide)) - Number(Boolean(b.wide)))
       ]
     }
@@ -146,6 +177,7 @@ export function headerCheck(_values, _measure, data) {
 const LINK_ENTRY = /<([^>]*)>([^<]*)/g;
 const LINK_REL = /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;,]*))/i;
 
+/** @param {unknown} link @param {string} baseUrl */
 export function linkHeaderCanonical(link, baseUrl) {
   for (const [, target, params] of String(link || "").matchAll(LINK_ENTRY)) {
     const rel = LINK_REL.exec(params);
@@ -159,6 +191,7 @@ export function linkHeaderCanonical(link, baseUrl) {
   return "";
 }
 
+/** @param {ToolValues} _values @param {TextMeasure | undefined} _measure @param {LiveToolData | null | undefined} data */
 export function indexabilityCheck(_values, _measure, data) {
   if (!data) return waiting("check whether it can be indexed");
   if (data.error || data.botWall) return failed(data);
@@ -173,7 +206,12 @@ export function indexabilityCheck(_values, _measure, data) {
     blockers.push(error(`The X-Robots-Tag header says "${header(data, "x-robots-tag")}".`));
   const headerMaybe = mayBeGeneralNoindex(header(data, "x-robots-tag"));
   const googlebot = robotsAllows(data.robotsTxt || "", "Googlebot", pathOf(data.finalUrl));
-  if (!googlebot.allowed) blockers.push(error(`robots.txt blocks Googlebot with "Disallow: ${googlebot.rule.path}".`));
+  if (!googlebot.allowed)
+    blockers.push(
+      error(
+        `robots.txt blocks Googlebot with "Disallow: ${/** @type {RobotsRule} a blocked path always has a deciding rule */ (googlebot.rule).path}".`
+      )
+    );
   const notes = [...blockers];
   if (!blockers.length && headerMaybe) notes.push(warn(joinedNoindexNote(header(data, "x-robots-tag"))));
   const canonical = page.canonical || linkHeaderCanonical(header(data, "link"), data.finalUrl);
@@ -182,7 +220,7 @@ export function indexabilityCheck(_values, _measure, data) {
       warn(`The canonical points at ${canonical}, so search engines will usually index that URL instead of this one.`)
     );
   if (!canonical && !isFile) notes.push(warn("No canonical tag. Add one that points at this URL."));
-  if (page.canonicalCount > 1) notes.push(error(`${page.canonicalCount} canonical tags. Keep exactly one.`));
+  if (Number(page.canonicalCount) > 1) notes.push(error(`${page.canonicalCount} canonical tags. Keep exactly one.`));
   if (!fileType) notes.push(warn("The server sends no Content-Type header, so crawlers have to guess the file type."));
   if (data.chain?.length) notes.push(info(`These results are for ${data.finalUrl}, where the URL redirects.`));
   if (!page.title && !isFile) notes.push(warn("The page has no title."));
@@ -203,12 +241,18 @@ export function indexabilityCheck(_values, _measure, data) {
         { label: "Canonical", value: canonical || "None" },
         { label: "Robots meta", value: metaRobots || "None" },
         { label: "X-Robots-Tag", value: header(data, "x-robots-tag") || "None" },
-        { label: "robots.txt (Googlebot)", value: googlebot.allowed ? "Allowed" : `Disallow: ${googlebot.rule.path}` }
+        {
+          label: "robots.txt (Googlebot)",
+          value: googlebot.allowed
+            ? "Allowed"
+            : `Disallow: ${/** @type {RobotsRule} a blocked path always has a deciding rule */ (googlebot.rule).path}`
+        }
       ]
     }
   });
 }
 
+/** @param {ToolValues} _values @param {TextMeasure | undefined} _measure @param {LiveToolData | null | undefined} data */
 export function aiCrawlerCheck(_values, _measure, data) {
   if (!data) return waiting("see which AI crawlers may read it");
   if (data.error || (data.botWall && !data.aiFirewall)) return failed(data);
@@ -258,12 +302,17 @@ export function aiCrawlerCheck(_values, _measure, data) {
         : data.aiWalled || "AI search crawlers may read this page",
       details: rows.map((row) => ({
         label: `${row.agent} (${row.label})`,
-        value: (row.allowed ? "Allowed" : `Blocked by Disallow: ${row.rule.path}`) + (fw[row.agent] || "")
+        value:
+          (row.allowed
+            ? "Allowed"
+            : `Blocked by Disallow: ${/** @type {RobotsRule} a blocked path always has a deciding rule */ (row.rule).path}`) +
+          (fw[row.agent] || "")
       }))
     }
   });
 }
 
+/** @param {ToolValues} _values @param {TextMeasure | undefined} _measure @param {LiveToolData | null | undefined} data */
 export function structuredDataCheck(_values, _measure, data) {
   if (!data) return waiting("validate its structured data");
   if (data.error || data.botWall) return failed(data);
@@ -286,6 +335,7 @@ export function structuredDataCheck(_values, _measure, data) {
   });
 }
 
+/** @type {Record<string, [string, number, number, (v: number) => string]>} */
 const VITAL = {
   largest_contentful_paint: ["LCP", 2500, 4000, (v) => `${(v / 1000).toFixed(1)} s`],
   interaction_to_next_paint: ["INP", 200, 500, (v) => `${Math.round(v)} ms`],
@@ -294,11 +344,16 @@ const VITAL = {
   experimental_time_to_first_byte: ["TTFB", 800, 1800, (v) => `${(v / 1000).toFixed(1)} s`]
 };
 
+/** @param {ToolValues} _values @param {TextMeasure | undefined} _measure @param {LiveToolData | null | undefined} data */
 export function vitalsCheck(_values, _measure, data) {
   if (!data) return waiting("look up its real-user Core Web Vitals");
   if (data.error || data.botWall) return failed(data);
   const crux = data.crux;
-  if (crux?.off) return result({ notes: [limitReached(crux.reason)], checked: false });
+  if (crux?.off)
+    return result({
+      notes: [limitReached(/** @type {string} the route sends a reason with off */ (crux.reason))],
+      checked: false
+    });
   if (!crux?.metrics)
     return result({
       notes: [

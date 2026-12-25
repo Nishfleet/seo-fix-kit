@@ -360,6 +360,28 @@ export function withHeroScale(html, path) {
   return FIELD_PAGES.test(path) ? shaped.replace(/<main\b/, "<main data-hero-field-page") : shaped;
 }
 
+const FIELD_PAGES =
+  /^\/(shopify|small-business|wordpress|webflow|rendered-vs-static)-seo-audit$|^\/ai-answer-readiness$|^\/best-seo-tools-for-agencies$/;
+const COMPACT_ART = /^\/(methodology|seo-myths|agent-skills|ai-prompts|checks)$/;
+
+export function withHeroScale(html, path) {
+  const scale = FIELD_PAGES.test(path)
+    ? ' data-hero-field="green" data-art-size="wide"'
+    : COMPACT_ART.test(path)
+      ? ' data-art-size="compact"'
+      : "";
+  if (!scale) return html;
+  const main = mainStart(html);
+  if (main < 0) return html;
+  const opening = /<section class="[^"]*\bhas-art\b[^"]*"/g;
+  opening.lastIndex = main;
+  const match = opening.exec(html);
+  if (!match) return html;
+  const at = match.index + match[0].length;
+  const shaped = html.slice(0, at) + scale + html.slice(at);
+  return FIELD_PAGES.test(path) ? shaped.replace(/<main\b/, "<main data-hero-field-page") : shaped;
+}
+
 export function withPageShape(html, path = "", origin = "") {
   if (!path) return html;
   const clean = path.replace(/\/$/, "") || "/";

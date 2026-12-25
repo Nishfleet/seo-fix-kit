@@ -5,18 +5,13 @@ import { EmptyState } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { queryKeys } from "../../lib/queries.js";
-import { aiFixAction, loadAiFixes } from "../../lib/requests.js";
+import { aiFixAction } from "../../lib/requests.js";
+import { aiFixesQuery } from "./report-view-queries.js";
 import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
 
 const Golden = lazyWithPreload(() => import("./GoldenPages.jsx"));
 const GoldenPages = Golden.Component;
-
-/** @param {string} reportId */
-const aiFixesQuery = (reportId) => ({
-  queryKey: [...queryKeys.cmsFixes(reportId), "ai"],
-  queryFn: () => loadAiFixes(reportId)
-});
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient @param {{ reportId: string }} props
  * @returns {Promise<void>} settles once the panel has its drafts and, where AI writing is on, its golden pages */
@@ -162,9 +157,9 @@ export default function AiFixesPanel({ reportId }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("title");
   const [message, setMessage] = useState(null);
-  const query = aiFixesQuery(reportId);
-  const key = query.queryKey;
-  const { data } = useQuery({ ...query, enabled: Boolean(reportId) });
+  const aiFixes = aiFixesQuery(reportId);
+  const key = aiFixes.queryKey;
+  const { data } = useQuery({ ...aiFixes, enabled: Boolean(reportId) });
   const saved = (result) => {
     queryClient.setQueryData(key, (/** @type {Record<string, unknown>} */ old) => ({
       ...(old || {}),

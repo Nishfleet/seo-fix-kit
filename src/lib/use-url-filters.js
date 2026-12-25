@@ -1,14 +1,14 @@
 import { useCallback, useMemo } from "react";
 import { filtersFromSearch, searchWithFilters } from "../../shared/saved-views.js";
-import { useLocation, useNavigate } from "./router-hooks.js";
+import { useLocationSelector, useNavigate } from "./router-hooks.js";
 
 /** @param {string} scope
  * @returns {[Record<string, string>, (patch: Record<string, string> | ((current: Record<string, string>) => Record<string, string>)) => void]}
  */
 export function useUrlFilters(scope) {
-  const location = useLocation();
+  const search = useLocationSelector((location) => location.search);
   const navigate = useNavigate();
-  const filters = useMemo(() => filtersFromSearch(scope, location.search), [scope, location.search]);
+  const filters = useMemo(() => filtersFromSearch(scope, search), [scope, search]);
   const setFilters = useCallback(
     (patch) => {
       const current = filtersFromSearch(scope, window.location.search);

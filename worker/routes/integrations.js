@@ -89,7 +89,7 @@ async function loadReport(request, env, reportId) {
   if (!access.ok) return { response: betaAccessResponse(access) };
   const row = await ownerReportRow(env, reportId, access);
   const report = row ? parseJson(row.report_json, null) : null;
-  if (!report || !row.target_host) return { response: json({ error: "Report not found." }, 404) };
+  if (!row || !report || !row.target_host) return { response: json({ error: "Report not found." }, 404) };
   const ownerEmail = row.owner_email || access.ownerEmail;
   const host = row.target_host.toLowerCase();
   const visible = applyIgnoredIssues(report, await ignoreRulesFor(env, ownerEmail, host));

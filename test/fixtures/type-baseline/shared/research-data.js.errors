@@ -1,9 +1,3 @@
-TS18047: 'row' is possibly 'null'.
-TS18047: 'row' is possibly 'null'.
-TS18047: 'row' is possibly 'null'.
-TS18047: 'row' is possibly 'null'.
-TS18047: 'row' is possibly 'null'.
-TS18047: 'row' is possibly 'null'.
 TS2339: Property 'count' does not exist on type '{}'.
 TS2339: Property 'estimated_paid_traffic_cost' does not exist on type '{}'.
 TS2339: Property 'etv' does not exist on type '{}'.

@@ -57,7 +57,8 @@ export function parseKeywordList(payload, { questionsOnly = false } = {}) {
   const seen = new Set();
   return (Array.isArray(items) ? items : [])
     .map((item) => keywordRow(item?.keyword_data || item))
-    .filter((row) => row && (!questionsOnly || isQuestion(row.keyword)))
+    .filter((row) => row !== null)
+    .filter((row) => !questionsOnly || isQuestion(row.keyword))
     .filter((row) => !seen.has(row.keyword.toLowerCase()) && seen.add(row.keyword.toLowerCase()))
     .sort(byVolume)
     .slice(0, RESEARCH_ROWS);
@@ -249,7 +250,8 @@ export function parseKeywordOverview(payload) {
   const seen = new Set();
   return (Array.isArray(items) ? items : [])
     .map((item) => keywordRow(item?.keyword_data || item))
-    .filter((row) => row && !seen.has(row.keyword.toLowerCase()) && seen.add(row.keyword.toLowerCase()))
+    .filter((row) => row !== null)
+    .filter((row) => !seen.has(row.keyword.toLowerCase()) && seen.add(row.keyword.toLowerCase()))
     .map((row) => ({
       ...row,
       clickValue: row.monthly !== null && row.cpc !== null ? Math.round(row.monthly * row.cpc) : null

@@ -1,10 +1,25 @@
 import { slug } from "./text.js";
 import { pageKey } from "./search-data.js";
 
+/** @typedef {import("./audit/types").RepairPlanItem} RepairPlanItem */
+/** @typedef {import("./search-data.js").SearchPerformance} SearchPerformance */
+/** @typedef {{ summary: string, sections: (string | undefined)[], audience: string }} DraftBrief */
+/** @typedef {{ id?: string, sourceKind?: string, type?: string, title?: string, pageUrl?: string, pageLabel?: string, proof?: string, fix?: string, suggestedAction?: string, draftBrief?: DraftBrief, guardrail?: string, acceptance?: string, workType?: string, estimatedEffort?: string, confidence?: string }} GrowthDraft */
+/** @typedef {(item: GrowthDraft) => void} AddGrowthDraft */
+/** @typedef {{ title?: string, fix?: string, proof?: string, pageUrl?: string, pageLabel?: string }} SourceRepair */
+/** @typedef {{ status?: string, repairOpportunities?: SourceRepair[] }} RepairSource */
+/** @typedef {{ query?: string, pageUrl?: string, pageLabel?: string, impressions?: number, clicks?: number, position?: number, ctr?: number, searchVolume?: number | null, searchVolumeConfidence?: string | null }} KeywordGapRow */
+/** @typedef {{ status?: string, checks?: { lowCtrRows?: KeywordGapRow[], pageTwoRows?: KeywordGapRow[], zeroClickRows?: KeywordGapRow[] } }} KeywordGapSource */
+/** @typedef {{ searchPerformance?: Partial<SearchPerformance> | null, search_performance?: Partial<SearchPerformance> | null, repairPlan?: RepairPlanItem[], keywordRankAudit?: KeywordGapSource, keyword_rank_audit?: KeywordGapSource, competitorBenchmark?: RepairSource, competitor_benchmark?: RepairSource, aiAnswerReadiness?: RepairSource, ai_answer_readiness?: RepairSource, crawlIntelligence?: RepairSource, crawl_intelligence?: RepairSource }} GrowthReport */
+/** @typedef {ReturnType<typeof buildGrowthOpportunities>} GrowthOpportunities */
+
 const MAX_GROWTH_OPPORTUNITIES = 8;
 
+/** @param {GrowthReport} [report] */
 export function buildGrowthOpportunities(report = {}) {
+  /** @type {(GrowthDraft & { id: string, priority: number, status: string, draftOnly: boolean, confidence: string, estimatedEffort: string, workType: string, acceptance: string, source: string })[]} */
   const opportunities = [];
+  /** @type {AddGrowthDraft} */
   const add = (item) => {
     if (!item?.title || !item?.proof) return;
     const id = item.id || `growth-${slug(item.title, "opportunity")}`;
@@ -50,6 +65,7 @@ export function buildGrowthOpportunities(report = {}) {
   };
 }
 
+/** @param {Partial<GrowthOpportunities>} [growth] */
 export function growthOpportunitiesBriefLines(growth = {}) {
   if (growth.status !== "ready" || !growth.opportunities?.length) return [];
   const lines = [
@@ -73,15 +89,19 @@ export function growthOpportunitiesBriefLines(growth = {}) {
   return lines;
 }
 
+/** @param {Partial<GrowthOpportunities>} [growth] */
 export function growthOpportunitiesSummaryCopy(growth = {}) {
   if (growth.status !== "ready" || !growth.opportunities?.length) return "No growth briefs from this report.";
+  /** @type {Partial<GrowthOpportunities["summary"]>} */
   const summary = growth.summary || {};
   return `${summary.opportunityCount || growth.opportunities.length} draft-only growth ${summary.opportunityCount === 1 ? "brief" : "briefs"} were created from verified keyword, competitor, AI-readiness, or crawl gaps.`;
 }
 
+/** @param {Partial<SearchPerformance> | null | undefined} performance @param {RepairPlanItem[]} repairPlan @param {AddGrowthDraft} add */
 function addSearchValueBriefs(performance = {}, repairPlan = [], add) {
   if (performance?.status !== "ready") return;
   const pages = performance.pages || [];
+  /** @param {string} url */
   const openOn = (url) => repairPlan.filter((item) => item.pageUrl && pageKey(item.pageUrl) === pageKey(url));
   const converting = pages.find((page) => page.keyEvents > 0 && openOn(page.url).length);
   if (converting) {
@@ -133,6 +153,7 @@ function addSearchValueBriefs(performance = {}, repairPlan = [], add) {
   }
 }
 
+/** @param {string} [value] */
 function pathLabel(value = "") {
   try {
     return new URL(value).pathname || "/";
@@ -141,6 +162,7 @@ function pathLabel(value = "") {
   }
 }
 
+/** @param {KeywordGapSource | undefined} audit @param {AddGrowthDraft} add */
 function addKeywordRefresh(audit = {}, add) {
   if (audit.status !== "ready") return;
   const lowCtr = audit.checks?.lowCtrRows?.[0];
@@ -197,6 +219,7 @@ function addKeywordRefresh(audit = {}, add) {
   }
 }
 
+/** @param {RepairSource | undefined} benchmark @param {AddGrowthDraft} add */
 function addCompetitorGapBrief(benchmark = {}, add) {
   if (benchmark.status !== "ready") return;
   const repair = benchmark.repairOpportunities?.[0];
@@ -226,6 +249,7 @@ function addCompetitorGapBrief(benchmark = {}, add) {
   });
 }
 
+/** @param {RepairSource | undefined} audit @param {AddGrowthDraft} add */
 function addAiReadinessBrief(audit = {}, add) {
   if (audit.status !== "ready") return;
   const needsFaq =
@@ -259,6 +283,7 @@ function addAiReadinessBrief(audit = {}, add) {
   });
 }
 
+/** @param {RepairSource | undefined} audit @param {AddGrowthDraft} add */
 function addCrawlProofBrief(audit = {}, add) {
   if (audit.status !== "ready") return;
   const orphanRepair = audit.repairOpportunities?.find((item) =>
@@ -290,22 +315,26 @@ function addCrawlProofBrief(audit = {}, add) {
   });
 }
 
+/** @param {string} [value] */
 const cleanLabel = (value = "") =>
   String(value || "growth")
     .replace(/^Competitor gap:\s*/i, "")
     .trim() || "growth";
 
+/** @param {unknown} value */
 function formatCount(value) {
   const number = Number(value || 0);
   return Number.isFinite(number) ? Math.round(number).toLocaleString("en-US") : "0";
 }
 
+/** @param {unknown} value */
 function formatPercent(value) {
   const number = Number(value || 0);
   if (!Number.isFinite(number)) return "0%";
   return `${(number * 100).toFixed(number > 0 && number < 0.01 ? 1 : 0)}%`;
 }
 
+/** @param {unknown} value */
 function formatPosition(value) {
   const number = Number(value || 0);
   if (!Number.isFinite(number) || number <= 0) return "unknown";

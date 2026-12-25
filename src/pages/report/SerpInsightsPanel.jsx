@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { TAG_RULE_LABELS, TAG_RULE_MATCHES, TAG_RULE_REGEX_MAX } from "../../../shared/rank-tag-rules.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatShortDate } from "../../lib/format.js";
 import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import TagHistoryChart from "./TagHistoryChart.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
@@ -213,27 +214,38 @@ const RULE_HINTS = {
 };
 
 function TagRules({ rules, busy, onSave }) {
+  const checks = useFieldErrors();
+  const tagId = useId();
+  const valueId = useId();
   const [tag, setTag] = useState("");
   const [match, setMatch] = useState("contains");
   const [value, setValue] = useState("");
   return (
     <form
+      {...checks.formProps}
       className="invite-form tag-rule-form"
-      onSubmit={async (event) => {
+      onSubmit={checks.guard(async (event) => {
         event.preventDefault();
         if (await onSave({ addRule: { tag, match, value } })) {
           setTag("");
           setValue("");
         }
-      }}
+      })}
     >
       <p className="field-note">
         Rules keep groups up to date on their own. A keyword joins the group while it matches, and leaves when it stops.
       </p>
       <label>
         Group
-        <input value={tag} maxLength={40} required onChange={(event) => setTag(event.target.value)} />
+        <input
+          {...checks.fieldProps(tagId, "Group")}
+          value={tag}
+          maxLength={40}
+          required
+          onChange={(event) => setTag(event.target.value)}
+        />
       </label>
+      {checks.errorFor(tagId)}
       <label>
         Add keywords when
         <select value={match} onChange={(event) => setMatch(event.target.value)}>
@@ -247,6 +259,7 @@ function TagRules({ rules, busy, onSave }) {
       <label>
         Value
         <input
+          {...checks.fieldProps(valueId, "Value")}
           value={value}
           maxLength={TAG_RULE_REGEX_MAX}
           placeholder={RULE_HINTS[match]}
@@ -254,6 +267,7 @@ function TagRules({ rules, busy, onSave }) {
           onChange={(event) => setValue(event.target.value)}
         />
       </label>
+      {checks.errorFor(valueId)}
       <button type="submit" className="app-button-secondary" disabled={busy}>
         Add rule
       </button>

@@ -28,7 +28,7 @@ export async function ownedLocalReport(request, env) {
   if (!access.ok) return { response: betaAccessResponse(access) };
   const row = await ownerReportRow(env, id, access);
   const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: jsonNoStore({ error: "Report not found." }, 404) };
+  if (!row || !parsed) return { response: jsonNoStore({ error: "Report not found." }, 404) };
   const report = reportWithAuditRow(parsed, row, id);
   return {
     access,

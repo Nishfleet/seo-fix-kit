@@ -9,6 +9,7 @@ import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
 import { proposalDefaultPicks, proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
 import { dayOf, defaultNextStepOn } from "../../../shared/proposal-follow-up.js";
 import { useNewLook } from "../../lib/new-look.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchClientTools } from "./client-tools.js";
 import "../beta/agency.css";
@@ -61,6 +62,7 @@ function summaryDraft(data) {
 }
 
 export function SummaryCard({ reportId, nl = false }) {
+  const checks = useFieldErrors();
   const [language, setLanguage] = useState("en");
   const [draft, setDraft] = useState(/** @type {ReturnType<typeof summaryDraft> | null} */ (null));
   const [confirming, setConfirming] = useState(false);
@@ -273,14 +275,21 @@ export function SummaryCard({ reportId, nl = false }) {
       )}
       {draft && (
         <form
+          {...checks.formProps}
           className="agency-form"
-          onSubmit={(event) => {
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             save.mutate({ published: data.published, edits: draft });
-          }}
+          })}
         >
           <label htmlFor="summary-headline">Headline</label>
-          <input id="summary-headline" maxLength={300} required {...field("headline")} />
+          <input
+            {...checks.fieldProps("summary-headline", "Headline")}
+            maxLength={300}
+            required
+            {...field("headline")}
+          />
+          {checks.errorFor("summary-headline")}
           <div className="agency-fields">
             {[
               ["wins", summary?.labels.wins || "Wins"],
@@ -339,6 +348,7 @@ export function SummaryCard({ reportId, nl = false }) {
 }
 
 export function ProposalCard({ report, nl = false }) {
+  const checks = useFieldErrors();
   const plan = proposalPlan(report);
   const [picked, setPicked] = useState(() => new Set(proposalDefaultPicks(plan)));
   const [form, setForm] = useState({
@@ -382,16 +392,18 @@ export function ProposalCard({ report, nl = false }) {
   const proposal = create.data?.proposal;
   const proposalForm = (
     <form
+      {...checks.formProps}
       className="agency-form"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         create.mutate();
-      }}
+      })}
     >
       <div className="agency-fields">
         <div className="akit-nl-wide">
           <label htmlFor="proposal-name">Title</label>
-          <input id="proposal-name" maxLength={120} required {...field("title")} />
+          <input {...checks.fieldProps("proposal-name", "Title")} maxLength={120} required {...field("title")} />
+          {checks.errorFor("proposal-name")}
         </div>
         <div className="akit-nl-wide">
           <label htmlFor="proposal-client">Client</label>
@@ -400,7 +412,7 @@ export function ProposalCard({ report, nl = false }) {
         <div>
           <label htmlFor="proposal-price">Price</label>
           <input
-            id="proposal-price"
+            {...checks.fieldProps("proposal-price", "Price")}
             inputMode="decimal"
             min="1"
             required
@@ -408,6 +420,7 @@ export function ProposalCard({ report, nl = false }) {
             type="number"
             {...field("price")}
           />
+          {checks.errorFor("proposal-price")}
         </div>
         <div>
           <label htmlFor="proposal-currency">Currency</label>
@@ -426,7 +439,13 @@ export function ProposalCard({ report, nl = false }) {
         </div>
         <div className="akit-nl-wide">
           <label htmlFor="proposal-booking">Booking link</label>
-          <input id="proposal-booking" placeholder="https://cal.com/you" type="url" {...field("bookingUrl")} />
+          <input
+            {...checks.fieldProps("proposal-booking", "Booking link")}
+            placeholder="https://cal.com/you"
+            type="url"
+            {...field("bookingUrl")}
+          />
+          {checks.errorFor("proposal-booking")}
         </div>
       </div>
       <div className="agency-fields">
@@ -441,7 +460,14 @@ export function ProposalCard({ report, nl = false }) {
         </div>
         <div>
           <label htmlFor="proposal-next-step-on">By</label>
-          <input id="proposal-next-step-on" min={today} required type="date" {...field("nextStepOn")} />
+          <input
+            {...checks.fieldProps("proposal-next-step-on", "Date")}
+            min={today}
+            required
+            type="date"
+            {...field("nextStepOn")}
+          />
+          {checks.errorFor("proposal-next-step-on")}
         </div>
       </div>
       <p className="app-card-subtle">

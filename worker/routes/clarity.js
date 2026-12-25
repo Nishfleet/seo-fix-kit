@@ -27,7 +27,7 @@ async function ownedReport(request, env, params) {
   if (!access.ok) return { response: betaAccessResponse(access) };
   const row = await ownerReportRow(env, params?.id, access);
   const host = siteKey(row?.target_host);
-  if (!host) return { response: json({ error: "Report not found." }, 404) };
+  if (!row || !host) return { response: json({ error: "Report not found." }, 404) };
   return { ownerEmail: row.owner_email || access.ownerEmail, host };
 }
 

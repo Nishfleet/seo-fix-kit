@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import {
@@ -6,7 +7,6 @@ import {
   createPostStack,
   disconnectPublishAccount,
   fetchPostStacks,
-  fetchPublishAccounts,
   nudgePostStackIndexing,
   publishPostStackPost,
   recordPostStackPost,
@@ -15,6 +15,8 @@ import {
   startLinkedinConnect
 } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { postStacksQuery, publishAccountsQuery } from "./report-view-queries.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const NEXT_LABELS = {
   post: "Ready to post",
@@ -38,6 +40,8 @@ const OPEN_LABELS = {
 };
 
 function PostCard({ post, busy, onRecord, account, onPublish }) {
+  const checks = useFieldErrors();
+  const urlId = useId();
   const [url, setUrl] = useState(post.postUrl || "");
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -95,15 +99,17 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
       )}
       {post.status !== "skipped" && (
         <form
+          {...checks.formProps}
           className="link-engine-actions"
-          onSubmit={(event) => {
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             onRecord(post.channel, { postUrl: url });
-          }}
+          })}
         >
           <label>
             Posted at
             <input
+              {...checks.fieldProps(urlId, "Posted at")}
               type="url"
               value={url}
               placeholder="https://"
@@ -111,6 +117,7 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
               required
             />
           </label>
+          {checks.errorFor(urlId)}
           <button type="submit" className="app-button-secondary" disabled={busy || !url || url === post.postUrl}>
             Save link
           </button>
@@ -121,6 +128,8 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
 }
 
 function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
+  const gistChecks = useFieldErrors();
+  const tokenId = useId();
   const [token, setToken] = useState("");
   const gist = accounts.github_gist;
   const docs = accounts.google_doc;
@@ -158,15 +167,17 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
             </button>
           ) : (
             <form
+              {...gistChecks.formProps}
               className="link-engine-actions"
-              onSubmit={(event) => {
+              onSubmit={gistChecks.guard((event) => {
                 event.preventDefault();
                 onSaveGist(token);
-              }}
+              })}
             >
               <label>
                 Gist-only token
                 <input
+                  {...gistChecks.fieldProps(tokenId, "Gist-only token")}
                   type="password"
                   value={token}
                   autoComplete="off"
@@ -175,6 +186,7 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
                   required
                 />
               </label>
+              {gistChecks.errorFor(tokenId)}
               <button type="submit" className="app-button-secondary" disabled={busy || !token}>
                 Connect
               </button>
@@ -228,46 +240,32 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
 }
 
 export function PostStackPanel({ reportId }) {
-  const [accounts, setAccounts] = useState(null);
-  const [state, setState] = useState({ status: "loading", data: null, error: "", notice: "", busy: "" });
+  const checks = useFieldErrors();
+  const keywordId = useId();
+  const queryClient = useQueryClient();
+  const stacks = useQuery(postStacksQuery(reportId));
+  const publishAccounts = useQuery(publishAccountsQuery());
+  const accounts = publishAccounts.data?.accounts || null;
+  const setAccounts = (/** @type {any} */ next) =>
+    queryClient.setQueryData(publishAccountsQuery().queryKey, { ...publishAccounts.data, accounts: next });
+  const [state, setState] = useState({ error: "", notice: "", busy: "" });
   const [keyword, setKeyword] = useState("");
   const [subreddit, setSubreddit] = useState("");
-
-  useEffect(() => {
-    let live = true;
-    fetchPostStacks(reportId).then(
-      (payload) => live && setState({ status: "ready", data: payload.postStacks, error: "", notice: "", busy: "" }),
-      () => live && setState({ status: "hidden", data: null, error: "", notice: "", busy: "" })
-    );
-    fetchPublishAccounts().then(
-      (payload) => live && setAccounts(payload.accounts),
-      () => {}
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
 
   /** @param {string} busy @param {() => Promise<any>} task @param {string | ((result: any) => string)} [notice] */
   async function run(busy, task, notice = "") {
     setState((current) => ({ ...current, busy, error: "", notice: "" }));
     try {
       const result = await task();
-      const payload = await fetchPostStacks(reportId);
-      setState({
-        status: "ready",
-        data: payload.postStacks,
-        error: "",
-        notice: typeof notice === "function" ? notice(result) : notice,
-        busy: ""
-      });
+      queryClient.setQueryData(postStacksQuery(reportId).queryKey, await fetchPostStacks(reportId));
+      setState({ error: "", notice: typeof notice === "function" ? notice(result) : notice, busy: "" });
     } catch (error) {
       setState((current) => ({ ...current, busy: "", error: error.message }));
     }
   }
 
-  const { data } = state;
-  if (state.status !== "ready" || !data?.site) return null;
+  const data = stacks.data?.postStacks;
+  if (!data?.site) return null;
   const draft = (value) =>
     run("create", () => createPostStack(reportId, { keyword: value, subreddit }), "Drafts are ready below.");
 
@@ -314,16 +312,24 @@ export function PostStackPanel({ reportId }) {
         </div>
       )}
       <form
+        {...checks.formProps}
         className="link-engine-actions"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           draft(keyword);
-        }}
+        })}
       >
         <label>
           Keyword
-          <input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={120} required />
+          <input
+            {...checks.fieldProps(keywordId, "Keyword")}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            maxLength={120}
+            required
+          />
         </label>
+        {checks.errorFor(keywordId)}
         <label>
           Your subreddit (optional)
           <input value={subreddit} placeholder="r/yourbrand" onChange={(event) => setSubreddit(event.target.value)} />

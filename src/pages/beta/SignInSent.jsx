@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
 import { verifyAccessCode } from "../../lib/requests.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const RESEND_WAIT_SECONDS = 30;
 
@@ -21,6 +22,7 @@ export function SignInSent({
   const [now, setNow] = useState(() => Date.now());
   const [resent, setResent] = useState(false);
   const [code, setCode] = useState("");
+  const checks = useFieldErrors();
   const [codeState, setCodeState] = useState({ status: "idle", message: "" });
   const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
   const busy = status === "submitting";
@@ -75,11 +77,15 @@ export function SignInSent({
           </>
         )}
       </p>
-      <form className="signin-form signin-code-form" onSubmit={submitCode}>
+      <form
+        {...checks.formProps}
+        className="signin-form signin-code-form"
+        onSubmit={(event) => checks.guard(submitCode)(event)}
+      >
         <label htmlFor="signin-code">{codeOnly ? "Code" : "Or enter the code"}</label>
         <input
+          {...checks.fieldProps("signin-code", "Code")}
           autoComplete="one-time-code"
-          id="signin-code"
           inputMode="numeric"
           maxLength={7}
           onChange={(event) => setCode(event.target.value.replace(/[^\d]/g, "").slice(0, 6))}
@@ -88,6 +94,7 @@ export function SignInSent({
           required
           value={code}
         />
+        {checks.errorFor("signin-code")}
         <button className="signin-submit" disabled={codeState.status === "working" || code.length !== 6} type="submit">
           {codeState.status === "working" ? "Signing in…" : "Sign in with code"}
         </button>

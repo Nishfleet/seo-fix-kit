@@ -4,9 +4,10 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatDay } from "../../lib/format.js";
-import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
+import { saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
+import { serpInsightsQuery } from "./report-view-queries.js";
 
 function pagePath(url) {
   try {
@@ -134,12 +135,9 @@ export default function RankDepthPanel({ reportId }) {
       return payload.rankDepth;
     }
   });
-  const serpKey = ["serp-insights", reportId];
-  const serp = useQuery({
-    queryKey: serpKey,
-    queryFn: async () => (await fetchSerpInsights(reportId)).serp,
-    retry: false
-  });
+  const serpInsights = serpInsightsQuery(reportId);
+  const serpKey = serpInsights.queryKey;
+  const serp = useQuery(serpInsights);
   const [state, setState] = useState({ status: "idle", error: "" });
   const [selected, setSelected] = useState(() => new Set());
   const [notice, setNotice] = useState("");

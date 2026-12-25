@@ -120,7 +120,7 @@ export async function createProposal(request, env, params) {
   if (parsed.error) return json(parsed.error, 400);
   const row = await ownerReportRow(env, String(params.id || ""), gate.access);
   const stored = row ? parseJson(await reportJsonForRow(env, row), null) : null;
-  if (!stored) return json({ error: "Report not found." }, 404);
+  if (!row || !stored) return json({ error: "Report not found." }, 404);
   const report = applyIgnoredIssues(stored, await ignoreRulesFor(env, row.owner_email || gate.owner, row.target_host));
   const input = parsed.data;
   const items = proposalItems(report, input.items || []);

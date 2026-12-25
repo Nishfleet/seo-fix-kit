@@ -1,4 +1,3 @@
-TS18047: 'row' is possibly 'null'.
 TS2339: Property 'added' does not exist on type '{ ok: boolean; error: string; keywords?: undefined; skipped?: undefined; added?: undefined; removed?: undefined
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; keywords?: undefined; skipped?: undefined; added?: undefined; removed?: undefined
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; rule?: undefined; } | { error?: undefined; ok: boolean; rule: { tag: string; matc

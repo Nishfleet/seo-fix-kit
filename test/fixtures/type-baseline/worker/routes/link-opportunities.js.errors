@@ -1,4 +1,3 @@
-TS18047: 'row' is possibly 'null'.
 TS2339: Property 'opportunities' does not exist on type '{ status: string; site: string; } | { status: string; summary: { found: number; new: number; multiSigna
 TS2339: Property 'outreach' does not exist on type '{ status: string; site: string; } | { status: string; summary: { found: number; new: number; multiSignal: nu
 TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;

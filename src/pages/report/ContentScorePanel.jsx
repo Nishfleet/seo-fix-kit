@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { contentScoreQuery } from "./report-view-queries.js";
 
 const ContentEditor = lazy(() => import("./ContentEditor.jsx"));
 
@@ -108,17 +110,13 @@ function ScoreCard({ score }) {
 }
 
 export default function ContentScorePanel({ reportId, siteUrl }) {
+  const checks = useFieldErrors();
+  const id = useId();
   const queryClient = useQueryClient();
   const path = `/api/reports/${encodeURIComponent(reportId)}/content-score`;
-  const key = ["content-score", reportId];
-  const saved = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const { ok, payload } = await apiRequest(path);
-      if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "Content scores didn’t load."));
-      return payload;
-    }
-  });
+  const savedScores = contentScoreQuery(reportId);
+  const key = savedScores.queryKey;
+  const saved = useQuery(savedScores);
   const [form, setForm] = useState({ keyword: "", pageUrl: siteUrl || "", competitorUrls: "" });
   const [state, setState] = useState({ status: "idle", error: "" });
   async function submit(event) {
@@ -150,15 +148,29 @@ export default function ContentScorePanel({ reportId, siteUrl }) {
             : " Paste the URLs of up to 5 pages that rank above you."}
         </p>
       </div>
-      <form className="content-score-form" onSubmit={submit}>
+      <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(submit)(event)}>
         <label>
           Search term
-          <input maxLength={120} onChange={update("keyword")} required value={form.keyword} />
+          <input
+            {...checks.fieldProps(`${id}-term`, "Search term")}
+            maxLength={120}
+            onChange={update("keyword")}
+            required
+            value={form.keyword}
+          />
         </label>
+        {checks.errorFor(`${id}-term`)}
         <label>
           Your page
-          <input onChange={update("pageUrl")} required type="url" value={form.pageUrl} />
+          <input
+            {...checks.fieldProps(`${id}-page`, "Your page")}
+            onChange={update("pageUrl")}
+            required
+            type="url"
+            value={form.pageUrl}
+          />
         </label>
+        {checks.errorFor(`${id}-page`)}
         <label>
           Competing pages, one per line{saved.data?.serpAvailable ? " (optional)" : ""}
           <textarea onChange={update("competitorUrls")} rows={4} value={form.competitorUrls} />

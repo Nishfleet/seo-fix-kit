@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Badge } from "../../components/AppStates.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
 const day = (value) => String(value || "").slice(0, 10) || "—";
@@ -242,6 +243,8 @@ function ChatgptAds({ path, available }) {
 }
 
 export default function CompetitorAdsPanel({ reportId }) {
+  const checks = useFieldErrors();
+  const domainId = useId();
   const path = `/api/reports/${encodeURIComponent(reportId)}/competitor-ads`;
   const overview = useQuery({
     queryKey: ["competitor-ads", reportId],
@@ -282,15 +285,17 @@ export default function CompetitorAdsPanel({ reportId }) {
         <p className="field-note">No ads have shown on your tracked keywords yet.</p>
       )}
       <form
+        {...checks.formProps}
         className="content-score-form"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           look(domain);
-        }}
+        })}
       >
         <label>
           Competitor
           <input
+            {...checks.fieldProps(domainId, "Competitor")}
             maxLength={253}
             onChange={(event) => setDomain(event.target.value)}
             placeholder="rival.com"
@@ -298,6 +303,7 @@ export default function CompetitorAdsPanel({ reportId }) {
             value={domain}
           />
         </label>
+        {checks.errorFor(domainId)}
         <button className="app-button-secondary" disabled={lookup.status === "loading"} type="submit">
           {lookup.status === "loading" ? "Looking…" : "See their ads"}
         </button>

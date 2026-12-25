@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
-import { cmsFixAction, fetchPowerLinks, loadCmsFixes } from "../../lib/requests.js";
+import { cmsFixAction, loadCmsFixes } from "../../lib/requests.js";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { powerLinksQuery } from "./report-view-queries.js";
 
 const SPOT_LABELS = {
   mention: "Links the words where the page already says them",
@@ -88,12 +89,7 @@ export default function PowerLinksPanel({ reportId }) {
   const [preview, setPreview] = useState(null);
   const [applied, setApplied] = useState(null);
   const [error, setError] = useState("");
-  const links = useQuery({
-    queryKey: queryKeys.powerLinks(reportId),
-    queryFn: () => fetchPowerLinks(reportId),
-    enabled: Boolean(reportId),
-    retry: false
-  });
+  const links = useQuery({ ...powerLinksQuery(reportId), enabled: Boolean(reportId) });
   const cms = useQuery({
     queryKey: queryKeys.cmsFixes(reportId),
     queryFn: () => loadCmsFixes(reportId),

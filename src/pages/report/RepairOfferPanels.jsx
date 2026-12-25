@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { repairSprintEligibilityFromProposals } from "../../../shared/offers.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
@@ -98,9 +99,7 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
   const [savingId, setSavingId] = useState("");
   const [decided, setDecided] = useState({ id: "", at: 0 });
   const summaryRefs = useRef(new Map());
-  useEffect(() => {
-    if (decided.id) summaryRefs.current.get(decided.id)?.focus();
-  }, [decided]);
+  useFocusRequest(decided.id && decided, () => summaryRefs.current.get(decided.id)?.focus());
   const [sprintCheckoutStatus, setSprintCheckoutStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);

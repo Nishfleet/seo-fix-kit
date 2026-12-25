@@ -1,6 +1,19 @@
 import { cleanText } from "./text.js";
 import { pathLabel } from "./url.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").PageAsset} PageAsset */
+/** @typedef {import("./resource-waterfall.js").WaterfallResource} WaterfallResource */
+/** @typedef {ReturnType<typeof pageEvidence>} EvidenceRow */
+/** @typedef {{ id: string, name: string, category: string, confidence: string, signals: string[] }} DetectedPlatform */
+/** @typedef {{ id: string, name: string, signals: string[] }} SeoPlugin */
+/** @typedef {{ name: string, resources: number, scriptBytes: number, styleBytes: number, mainThreadMs: number, pages: number }} ShopifyApp */
+/** @typedef {"attachments" | "feeds" | "replytocom"} CrawlWasteKind */
+/** @typedef {{ pageUrl: string, pageLabel: string, href: string, text: string }} PlatformLink */
+/** @typedef {{ productSchema: ReturnType<typeof productSchemaCheck>, breadcrumbSchema: ReturnType<typeof breadcrumbSchemaCheck>, facetedNavigation: ReturnType<typeof facetedNavigationCheck>, categoryContent: ReturnType<typeof categoryContentCheck>, outOfStock: ReturnType<typeof outOfStockCheck>, wordpressArchives: ReturnType<typeof wordpressArchiveCheck>, wordpressCrawlCleanup: ReturnType<typeof wordpressCrawlCleanupCheck> | { status: "skipped", attachments?: undefined, feeds?: undefined, replytocom?: undefined }, wordpressPlugins: ReturnType<typeof wordpressPluginCheck>, shopifyApps: ReturnType<typeof shopifyAppCheck> | { status: "not_applicable", apps: never[] }, wordpressSeoPlugin: ReturnType<typeof wordpressSeoPluginCheck> }} PlatformChecks */
+/** @typedef {{ severity: string, title: string, proof: string, fix: string, confidence?: string, estimatedEffort?: string, workType?: string, acceptance?: string }} PlatformRepairInput */
+/** @typedef {ReturnType<typeof buildPlatformSeoAudit>} PlatformSeoAudit */
+
 const FACET_PARAM_NAMES = new Set([
   "filter",
   "filter_color",
@@ -82,12 +95,14 @@ const SEO_PLUGIN_PATTERNS = [
   { id: "smartcrawl", name: "SmartCrawl", patterns: [/smartcrawl/i] }
 ];
 
+/** @param {string} [text] */
 export function seoPluginIdsIn(text = "") {
   return SEO_PLUGIN_PATTERNS.filter((plugin) => plugin.patterns.some((pattern) => pattern.test(text))).map(
     (plugin) => plugin.id
   );
 }
 
+/** @param {{ pages?: AuditPage[] }} [report] */
 export function buildPlatformSeoAudit(report = {}) {
   const pages = Array.isArray(report.pages) ? report.pages : [];
   const evidenceRows = pages.map(pageEvidence);
@@ -110,13 +125,14 @@ export function buildPlatformSeoAudit(report = {}) {
 
   if (!wordpressDetected && !ecommerceDetected) {
     return {
-      status: "skipped",
+      status: /** @type {const} */ ("skipped"),
       source: "rendered-platform-proof",
       summary: { detectedPlatforms: 0, ecommerceDetected: false, wordpressDetected: false },
       repairOpportunities: []
     };
   }
 
+  /** @type {PlatformChecks} */
   const checks = {
     productSchema: productSchemaCheck(productPages),
     breadcrumbSchema: breadcrumbSchemaCheck(productPages, categoryPages),
@@ -158,7 +174,7 @@ export function buildPlatformSeoAudit(report = {}) {
   };
 
   return {
-    status: "ready",
+    status: /** @type {const} */ ("ready"),
     source: "rendered-platform-proof",
     note: "The platform audit checks only your public pages and files. It does not log into your CMS, Google Business Profile, Shopify admin, or private plugin settings.",
     detectedPlatforms,
@@ -168,6 +184,7 @@ export function buildPlatformSeoAudit(report = {}) {
   };
 }
 
+/** @param {Partial<PlatformSeoAudit>} [audit] */
 export function platformSeoAuditBriefLines(audit = {}) {
   if (audit.status !== "ready") return [];
   const lines = [
@@ -200,12 +217,14 @@ export function platformSeoAuditBriefLines(audit = {}) {
   return lines;
 }
 
+/** @param {Partial<PlatformSeoAudit>} [audit] */
 export function platformSeoSummaryCopy(audit = {}) {
   if (audit.status !== "ready") return "No WordPress or ecommerce platform detected.";
   const names = audit.summary?.detectedPlatformNames?.join(", ") || "platform";
   return `${names} proof was detected from rendered pages. The audit checked product schema, breadcrumbs, faceted links, WordPress archives, and plugin resource impact.`;
 }
 
+/** @param {AuditPage} [page] */
 function pageEvidence(page = {}) {
   const rendered = page.rendered || {};
   const staticFacts = page.static || {};
@@ -220,8 +239,8 @@ function pageEvidence(page = {}) {
     url,
     ...generators,
     ...allLinks.map((link) => link.href || ""),
-    ...scripts.map((script) => script.src || script),
-    ...stylesheets.map((sheet) => sheet.href || sheet),
+    ...scripts.map((script) => (typeof script === "string" ? "" : script.src) || script),
+    ...stylesheets.map((sheet) => (typeof sheet === "string" ? "" : sheet.href) || sheet),
     ...resources.map((resource) => `${resource.url || ""} ${resource.label || ""} ${resource.type || ""}`)
   ].filter(Boolean);
 
@@ -247,45 +266,55 @@ function pageEvidence(page = {}) {
   };
 }
 
+/** @param {unknown[]} [signals] @param {unknown[]} [generators] @returns {DetectedPlatform[]} */
 function detectPlatforms(signals = [], generators = []) {
   const textRows = signals.map((signal) => String(signal || ""));
   const generatorRows = new Set(generators.map((signal) => String(signal || "")));
-  return PLATFORM_SIGNATURES.map((platform) => {
-    const matches = [];
-    for (const row of textRows) {
-      const patterns = generatorRows.has(row) ? [...platform.names, ...platform.patterns] : platform.patterns;
-      for (const pattern of patterns) {
-        if (pattern.test(row)) {
-          matches.push(cleanEvidence(row));
-          break;
+  return /** @type {DetectedPlatform[]} filter(Boolean) drops the platforms with no match */ (
+    PLATFORM_SIGNATURES.map((platform) => {
+      /** @type {string[]} */
+      const matches = [];
+      for (const row of textRows) {
+        const patterns = generatorRows.has(row) ? [...platform.names, ...platform.patterns] : platform.patterns;
+        for (const pattern of patterns) {
+          if (pattern.test(row)) {
+            matches.push(cleanEvidence(row));
+            break;
+          }
         }
+        if (matches.length >= 4) break;
       }
-      if (matches.length >= 4) break;
-    }
-    if (!matches.length) return null;
-    return {
-      id: platform.id,
-      name: platform.name,
-      category: platform.category,
-      confidence: matches.length >= 2 ? "high" : "medium",
-      signals: [...new Set(matches)].slice(0, 4)
-    };
-  }).filter(Boolean);
+      if (!matches.length) return null;
+      return {
+        id: platform.id,
+        name: platform.name,
+        category: platform.category,
+        confidence: matches.length >= 2 ? "high" : "medium",
+        signals: [...new Set(matches)].slice(0, 4)
+      };
+    }).filter(Boolean)
+  );
 }
 
+/** @param {unknown[]} [signals] @returns {SeoPlugin[]} */
 const detectSeoPlugins = (signals = []) =>
-  SEO_PLUGIN_PATTERNS.map((plugin) => {
-    const matches = signals
-      .map((signal) => String(signal || ""))
-      .filter((signal) => plugin.patterns.some((pattern) => pattern.test(signal)))
-      .map(cleanEvidence)
-      .slice(0, 3);
-    if (!matches.length) return null;
-    return { id: plugin.id, name: plugin.name, signals: [...new Set(matches)] };
-  }).filter(Boolean);
+  /** @type {SeoPlugin[]} filter(Boolean) drops the plugins with no match */ (
+    SEO_PLUGIN_PATTERNS.map((plugin) => {
+      const matches = signals
+        .map((signal) => String(signal || ""))
+        .filter((signal) => plugin.patterns.some((pattern) => pattern.test(signal)))
+        .map(cleanEvidence)
+        .slice(0, 3);
+      if (!matches.length) return null;
+      return { id: plugin.id, name: plugin.name, signals: [...new Set(matches)] };
+    }).filter(Boolean)
+  );
 
+/** @param {EvidenceRow[]} [evidenceRows] */
 function wordpressPluginResources(evidenceRows = []) {
+  /** @type {{ plugin: string, url: string, label: string, type: string, sizeBytes: number, durationMs: number, renderBlocking: boolean }[]} */
   const resources = [];
+  /** @type {Map<string, { name: string, resources: number, transferBytes: number, slowResources: number }>} */
   const plugins = new Map();
   for (const row of evidenceRows) {
     for (const resource of row.resources || []) {
@@ -314,6 +343,7 @@ function wordpressPluginResources(evidenceRows = []) {
   };
 }
 
+/** @type {[string, RegExp][]} */
 const SHOPIFY_APP_HOSTS = [
   ["Klaviyo", /(^|\.)klaviyo\.com$/],
   ["Judge.me", /(^|\.)judge\.me$/],
@@ -351,6 +381,7 @@ const SHOPIFY_APP_HOSTS = [
   ["Sezzle", /(^|\.)sezzle\.com$/]
 ];
 
+/** @param {string} [url] */
 export function shopifyAppName(url = "") {
   let parsed;
   try {
@@ -375,14 +406,18 @@ export function shopifyAppName(url = "") {
   return SHOPIFY_APP_HOSTS.find(([, pattern]) => pattern.test(host))?.[0] || "";
 }
 
+/** @param {EvidenceRow[]} [evidenceRows] */
 function shopifyAppResources(evidenceRows = []) {
+  /** @type {Map<string, ShopifyApp>} */
   const apps = new Map();
+  /** @param {string} name */
   const entry = (name) => {
     if (!apps.has(name))
       apps.set(name, { name, resources: 0, scriptBytes: 0, styleBytes: 0, mainThreadMs: 0, pages: 0 });
-    return apps.get(name);
+    return /** @type {ShopifyApp} set just above when it was missing */ (apps.get(name));
   };
   for (const row of evidenceRows) {
+    /** @type {Set<string>} */
     const seen = new Set();
     for (const resource of row.resources || []) {
       const name = shopifyAppName(resource.url || "");
@@ -412,13 +447,16 @@ function shopifyAppResources(evidenceRows = []) {
   };
 }
 
+/** @param {ReturnType<typeof shopifyAppResources>} appResources */
 function shopifyAppCheck(appResources) {
   const apps = appResources.apps;
   const heavy = apps.filter((app) => app.perPageMs >= 100 || app.perPageKb >= 100);
   const totalMs = apps.reduce((sum, app) => sum + app.perPageMs, 0);
   const totalKb = apps.reduce((sum, app) => sum + app.perPageKb, 0);
   return {
-    status: heavy.length || totalMs >= 250 || totalKb >= 300 ? "needs_review" : "passed",
+    status: /** @type {"needs_review" | "passed"} */ (
+      heavy.length || totalMs >= 250 || totalKb >= 300 ? "needs_review" : "passed"
+    ),
     appCount: apps.length,
     totalMs,
     totalKb,
@@ -426,21 +464,26 @@ function shopifyAppCheck(appResources) {
   };
 }
 
+/** @param {string} [url] */
 function wordpressPluginName(url = "") {
   const match = String(url || "").match(/\/wp-content\/plugins\/([^/?#]+)/i);
   return match ? decodeURIComponent(match[1]).replace(/[-_]+/g, " ") : "";
 }
 
+/** @param {Partial<WaterfallResource>} [resource] @param {PageAsset[]} [scripts] */
 function isRenderBlockingResource(resource = {}, scripts = []) {
   if (resource.renderBlockingStatus === "blocking") return true;
   if (resource.renderBlockingStatus === "non-blocking") return false;
   if (resource.type === "stylesheet") return true;
   if (resource.type !== "script") return false;
-  const tag = scripts.find((script) => script && typeof script === "object" && script.src === resource.url);
+  /** @param {PageAsset} script @returns {script is Exclude<PageAsset, string>} */
+  const isTag = (script) => Boolean(script && typeof script === "object" && script.src === resource.url);
+  const tag = scripts.find(isTag);
   if (!tag) return false;
   return !tag.async && !tag.defer && String(tag.type || "").toLowerCase() !== "module";
 }
 
+/** @param {Partial<EvidenceRow>} [row] */
 function isProductLikePage(row = {}) {
   if (hasSchema(row, "Product")) return true;
   if (PRODUCT_PATH_PATTERNS.some((pattern) => pattern.test(row.url || ""))) return true;
@@ -448,12 +491,14 @@ function isProductLikePage(row = {}) {
   return /\b(add to cart|buy now|sku|sale price|regular price|out of stock|sold out)\b/.test(text);
 }
 
+/** @param {Partial<EvidenceRow>} [row] */
 function isCategoryLikePage(row = {}) {
   if (CATEGORY_PATH_PATTERNS.some((pattern) => pattern.test(row.url || ""))) return true;
   const text = `${row.title} ${row.bodyText}`.toLowerCase();
   return /\b(filter by|sort by|products|collection|category)\b/.test(text);
 }
 
+/** @param {EvidenceRow[]} [productPages] */
 function productSchemaCheck(productPages = []) {
   const missing = productPages.filter((row) => !hasSchema(row, "Product"));
   return {
@@ -464,6 +509,7 @@ function productSchemaCheck(productPages = []) {
   };
 }
 
+/** @param {EvidenceRow[]} [productPages] @param {EvidenceRow[]} [categoryPages] */
 function breadcrumbSchemaCheck(productPages = [], categoryPages = []) {
   const pages = uniqueRows([...productPages, ...categoryPages]);
   const missing = pages.filter((row) => !hasSchema(row, "BreadcrumbList"));
@@ -475,7 +521,9 @@ function breadcrumbSchemaCheck(productPages = [], categoryPages = []) {
   };
 }
 
+/** @param {EvidenceRow[]} [evidenceRows] */
 function facetedNavigationCheck(evidenceRows = []) {
+  /** @type {PlatformLink[]} */
   const links = [];
   for (const row of evidenceRows) {
     for (const link of row.links || []) {
@@ -487,17 +535,21 @@ function facetedNavigationCheck(evidenceRows = []) {
   return { status: links.length ? "needs_review" : "passed", links: dedupeBy(links, (link) => link.href).slice(0, 20) };
 }
 
+/** @param {EvidenceRow[]} [categoryPages] */
 function categoryContentCheck(categoryPages = []) {
   const thin = categoryPages.filter((row) => row.wordCount > 0 && row.wordCount < 120);
   return { status: thin.length ? "needs_review" : "passed", thinPages: thin.map(pageSummary).slice(0, 10) };
 }
 
+/** @param {EvidenceRow[]} [productPages] */
 function outOfStockCheck(productPages = []) {
   const pages = productPages.filter((row) => /\b(out of stock|sold out|unavailable)\b/i.test(row.bodyText || ""));
   return { status: pages.length ? "needs_review" : "passed", pages: pages.map(pageSummary).slice(0, 10) };
 }
 
+/** @param {EvidenceRow[]} [evidenceRows] */
 function wordpressArchiveCheck(evidenceRows = []) {
+  /** @type {PlatformLink[]} */
   const links = [];
   for (const row of evidenceRows) {
     for (const link of row.links || []) {
@@ -509,6 +561,7 @@ function wordpressArchiveCheck(evidenceRows = []) {
   return { status: links.length ? "needs_review" : "passed", links: dedupeBy(links, (link) => link.href).slice(0, 20) };
 }
 
+/** @type {Record<CrawlWasteKind, (url: URL) => boolean>} */
 const CRAWL_WASTE = {
   attachments: (url) => /\/attachment\/|[?&]attachment_id=/i.test(url.pathname + url.search),
   feeds: (url) =>
@@ -516,8 +569,11 @@ const CRAWL_WASTE = {
   replytocom: (url) => /[?&]replytocom=/i.test(url.search)
 };
 
+/** @param {EvidenceRow[]} [evidenceRows] */
 function wordpressCrawlCleanupCheck(evidenceRows = []) {
+  /** @type {Record<CrawlWasteKind, string[]>} */
   const found = { attachments: [], feeds: [], replytocom: [] };
+  /** @type {Set<string>} */
   const seen = new Set();
   const hrefs = evidenceRows.flatMap((row) => [row.url, ...(row.links || []).map((link) => link.href || "")]);
   const host = (() => {
@@ -536,14 +592,20 @@ function wordpressCrawlCleanupCheck(evidenceRows = []) {
     }
     if (url.host !== host || seen.has(url.href)) continue;
     seen.add(url.href);
-    for (const [kind, test] of Object.entries(CRAWL_WASTE)) {
+    for (const [
+      kind,
+      test
+    ] of /** @type {[CrawlWasteKind, (url: URL) => boolean][]} Object.entries keeps the keys of CRAWL_WASTE */ (
+      Object.entries(CRAWL_WASTE)
+    )) {
       if (test(url) && found[kind].length < 10) found[kind].push(url.href);
     }
   }
   const total = found.attachments.length + found.feeds.length + found.replytocom.length;
-  return { status: total ? "needs_review" : "passed", ...found };
+  return { status: /** @type {"needs_review" | "passed"} */ (total ? "needs_review" : "passed"), ...found };
 }
 
+/** @param {ReturnType<typeof wordpressPluginResources>} pluginResources */
 function wordpressPluginCheck(pluginResources) {
   const blockingUrls = new Set(
     pluginResources.resources.filter((resource) => resource.renderBlocking).map((resource) => resource.url)
@@ -559,6 +621,7 @@ function wordpressPluginCheck(pluginResources) {
   };
 }
 
+/** @param {boolean} wordpressDetected @param {SeoPlugin[]} seoPlugins @param {EvidenceRow[]} [evidenceRows] */
 function wordpressSeoPluginCheck(wordpressDetected, seoPlugins, evidenceRows = []) {
   if (!wordpressDetected) return { status: "not_applicable", plugins: [] };
   const hasCoreSeoTags = evidenceRows.some((row) => row.canonical && row.description);
@@ -569,8 +632,11 @@ function wordpressSeoPluginCheck(wordpressDetected, seoPlugins, evidenceRows = [
   };
 }
 
+/** @param {{ checks: PlatformChecks, wordpressDetected: boolean, shopifyDetected: boolean, ecommerceDetected: boolean }} input */
 function platformRepairOpportunities({ checks, wordpressDetected, shopifyDetected, ecommerceDetected }) {
+  /** @type {(PlatformRepairInput & { priority: number, confidence: string, estimatedEffort: string, workType: string, acceptance: string })[]} */
   const items = [];
+  /** @param {PlatformRepairInput} item */
   const add = (item) => {
     items.push({
       priority: items.length + 1,
@@ -701,6 +767,7 @@ function platformRepairOpportunities({ checks, wordpressDetected, shopifyDetecte
   return items;
 }
 
+/** @param {string} [value] */
 function isFacetedUrl(value = "") {
   try {
     const url = new URL(value);
@@ -715,11 +782,13 @@ function isFacetedUrl(value = "") {
   }
 }
 
+/** @param {{ schemaTypes?: unknown[] }} row @param {string} type */
 function hasSchema(row, type) {
   const expected = String(type || "").toLowerCase();
   return (row.schemaTypes || []).some((item) => String(item || "").toLowerCase() === expected);
 }
 
+/** @param {Partial<EvidenceRow>} [row] */
 const pageSummary = (row = {}) => ({
   url: row.pageUrl || row.url || "",
   label: row.label || pathLabel(row.pageUrl || row.url || ""),
@@ -727,6 +796,7 @@ const pageSummary = (row = {}) => ({
   wordCount: row.wordCount || 0
 });
 
+/** @param {EvidenceRow[]} [rows] */
 function uniqueRows(rows = []) {
   const seen = new Set();
   return rows.filter((row) => {
@@ -737,6 +807,7 @@ function uniqueRows(rows = []) {
   });
 }
 
+/** @template T @param {T[]} items @param {(item: T) => unknown} keyFn */
 function dedupeBy(items = [], keyFn) {
   const seen = new Set();
   return items.filter((item) => {
@@ -747,6 +818,7 @@ function dedupeBy(items = [], keyFn) {
   });
 }
 
+/** @param {unknown} numerator @param {unknown} denominator */
 function percent(numerator, denominator) {
   const top = Number(numerator || 0);
   const bottom = Number(denominator || 0);
@@ -754,4 +826,5 @@ function percent(numerator, denominator) {
   return Math.round((top / bottom) * 100);
 }
 
+/** @param {unknown} [value] */
 const cleanEvidence = (value = "") => cleanText(String(value || "").replace(/\s+/g, " "), 180);

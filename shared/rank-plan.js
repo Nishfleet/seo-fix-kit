@@ -1,10 +1,13 @@
 import { MONTHLY_DATA_BUDGET_USD } from "./spend-budget.js";
 
 export const LIVE_COST_USD = Object.freeze({ dataforseo: 0.003, serper: 0.001, litescrape: 0.0003 });
+/** @type {Readonly<Record<string, number | undefined>>} */
+const LIVE_COST_BY_PROVIDER = LIVE_COST_USD;
 export const QUEUED_PAGE_COST_USD = 0.0006;
 export const DEEP_DEPTH = 100;
 export const DAILY_DEPTH = 10;
 export const WEEKLY_DEPTH = 10;
+/** @param {number} depth */
 export const queuedCost = (depth) => Number((Math.ceil(depth / 10) * QUEUED_PAGE_COST_USD).toFixed(6));
 export const QUEUED_DEEP_COST_USD = queuedCost(DEEP_DEPTH);
 export const QUEUED_DAILY_COST_USD = queuedCost(DAILY_DEPTH);
@@ -16,6 +19,9 @@ export const SEARCH_CONSOLE_MOVE = 3;
 export const SEARCH_CONSOLE_CHECKS_PER_DAY = 10;
 const WEEKS_PER_MONTH = 4.35;
 const DAYS_PER_MONTH = 31;
+/** @typedef {{ live: number, keywords: number, deep: number, daily: number }} RankCounts */
+
+/** @type {Readonly<Record<string, RankCounts | undefined>>} */
 const CEILINGS = Object.freeze({
   fix_pack: { live: 25, keywords: 100, deep: 0, daily: 0 },
   proof_monitoring: { live: 25, keywords: 300, deep: 0, daily: 100 },
@@ -24,6 +30,7 @@ const CEILINGS = Object.freeze({
 });
 const EMPTY = Object.freeze({ live: 0, keywords: 0, deep: 0, daily: 0, depth: 10, monthlyUsd: 0 });
 
+/** @param {string} plan @param {{ dailyAddon?: boolean }} [options] */
 export function rankCeiling(plan, { dailyAddon = false } = {}) {
   const base = CEILINGS[plan];
   if (!base) return null;
@@ -32,9 +39,10 @@ export function rankCeiling(plan, { dailyAddon = false } = {}) {
   return { ...base, daily, keywords: Math.max(base.keywords, daily) };
 }
 
+/** @param {string} plan @param {string} [provider] */
 export function unitCosts(plan, provider = "dataforseo") {
   const weeks = plan === "fix_pack" ? 1 : WEEKS_PER_MONTH;
-  const live = (LIVE_COST_USD[provider] ?? LIVE_COST_USD.dataforseo) * weeks;
+  const live = (LIVE_COST_BY_PROVIDER[provider] ?? LIVE_COST_USD.dataforseo) * weeks;
   if (provider !== "dataforseo") return { live, weekly: live };
   return {
     live,
@@ -44,6 +52,7 @@ export function unitCosts(plan, provider = "dataforseo") {
   };
 }
 
+/** @param {RankCounts} counts @param {{ live: number, weekly: number, deep?: number, daily?: number }} units */
 export function rankCost(counts, units) {
   const weeklyOnly = Math.max(0, counts.keywords - Math.max(counts.live, counts.daily));
   return (
@@ -54,9 +63,14 @@ export function rankCost(counts, units) {
   );
 }
 
+/** @param {string} plan @param {{ budgetUsd?: number, provider?: string, dailyAddon?: boolean }} [options] */
 export function rankPlan(
   plan,
-  { budgetUsd = MONTHLY_DATA_BUDGET_USD[plan], provider = "dataforseo", dailyAddon = false } = {}
+  {
+    budgetUsd = /** @type {Readonly<Record<string, number | undefined>>} */ (MONTHLY_DATA_BUDGET_USD)[plan],
+    provider = "dataforseo",
+    dailyAddon = false
+  } = {}
 ) {
   const ceiling = rankCeiling(plan, { dailyAddon });
   const budget = Number(budgetUsd);
@@ -70,8 +84,10 @@ export function rankPlan(
     daily: queued && units.daily ? ceiling.daily : 0
   };
   const share = budget * RANK_SHARE + (dailyAddon && top.daily ? RANK_ADDON_USD : 0);
+  /** @type {RankCounts} */
   const counts = { live: 0, keywords: 0, deep: 0, daily: 0 };
   const fits = () => rankCost(counts, units) <= share + 1e-9;
+  /** @param {keyof RankCounts} field @param {boolean} alsoKeywords */
   const fill = (field, alsoKeywords) => {
     let low = counts[field];
     let high = top[field];

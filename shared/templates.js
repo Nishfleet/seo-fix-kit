@@ -1,4 +1,6 @@
+/** @param {...string} rows */
 const lines = (...rows) => `${rows.join("\n")}\n`;
+/** @param {string[][]} rows */
 const csv = (rows) =>
   `${rows.map((row) => row.map((cell) => (/[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)).join(",")).join("\n")}\n`;
 

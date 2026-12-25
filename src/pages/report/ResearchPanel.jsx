@@ -5,6 +5,7 @@ import { Badge } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import {
   defaultDirection,
@@ -20,6 +21,7 @@ import { useRankKeywords } from "./useRankKeywords.js";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
 import { APP_MODES, ENGINE_LABELS } from "../../../shared/engine-keywords.js";
 import { trafficEstimateLines } from "../../../shared/traffic-estimate.js";
+import { researchQuery } from "./report-view-queries.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
@@ -832,14 +834,10 @@ function useAction(path) {
 }
 
 export default function ResearchPanel({ reportId }) {
+  const checks = useFieldErrors();
+  const linkChecks = useFieldErrors();
   const base = `/api/reports/${encodeURIComponent(reportId)}`;
-  const status = useQuery({
-    queryKey: ["research", reportId],
-    queryFn: async () => {
-      const { ok, payload } = await apiRequest(`${base}/research`);
-      return ok && payload.ok ? payload : { available: false };
-    }
-  });
+  const status = useQuery(researchQuery(reportId));
   const [keywordForm, setKeywordForm] = useState({
     mode: "ranked",
     seed: "",
@@ -911,11 +909,12 @@ export default function ResearchPanel({ reportId }) {
         <DataAllowanceMeter />
       </div>
       <form
+        {...checks.formProps}
         className="content-score-form"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           submitKeywords();
-        }}
+        })}
       >
         <label>
           Look up
@@ -931,33 +930,41 @@ export default function ResearchPanel({ reportId }) {
           </select>
         </label>
         {mode === "gap" && (
-          <label>
-            Rivals, up to {status.data.limits?.gapCompetitors || 5}, separated by commas
-            <input
-              onChange={(event) => setKeywordForm({ ...keywordForm, rivals: event.target.value })}
-              placeholder="rival.com, other.com"
-              required
-              value={keywordForm.rivals}
-            />
-          </label>
+          <>
+            <label>
+              Rivals, up to {status.data.limits?.gapCompetitors || 5}, separated by commas
+              <input
+                {...checks.fieldProps("research-rivals", "Rivals")}
+                onChange={(event) => setKeywordForm({ ...keywordForm, rivals: event.target.value })}
+                placeholder="rival.com, other.com"
+                required
+                value={keywordForm.rivals}
+              />
+            </label>
+            {checks.errorFor("research-rivals")}
+          </>
         )}
         {(mode === "metrics" || mode === "global") && (
-          <label>
-            Keywords, one per line (up to {status.data.limits?.metricsKeywords || 100})
-            <textarea
-              onChange={(event) => setKeywordForm({ ...keywordForm, keywords: event.target.value })}
-              placeholder={"standing desk\nergonomic chair"}
-              required
-              rows={4}
-              value={keywordForm.keywords}
-            />
-            {mode === "global" && (
-              <span className="field-note">
-                Covers every country. About $0.18 from your allowance per lookup, whatever the number of keywords, and
-                free when every keyword was looked up in the last 30 days.
-              </span>
-            )}
-          </label>
+          <>
+            <label>
+              Keywords, one per line (up to {status.data.limits?.metricsKeywords || 100})
+              <textarea
+                {...checks.fieldProps("research-keywords", "Keywords")}
+                onChange={(event) => setKeywordForm({ ...keywordForm, keywords: event.target.value })}
+                placeholder={"standing desk\nergonomic chair"}
+                required
+                rows={4}
+                value={keywordForm.keywords}
+              />
+              {mode === "global" && (
+                <span className="field-note">
+                  Covers every country. About $0.18 from your allowance per lookup, whatever the number of keywords, and
+                  free when every keyword was looked up in the last 30 days.
+                </span>
+              )}
+            </label>
+            {checks.errorFor("research-keywords")}
+          </>
         )}
         {mode === "traffic" && (
           <label>
@@ -971,49 +978,64 @@ export default function ResearchPanel({ reportId }) {
           </label>
         )}
         {mode === "serp" && (
-          <label>
-            Search term
-            <input
-              maxLength={80}
-              onChange={(event) => setKeywordForm({ ...keywordForm, keyword: event.target.value })}
-              required
-              value={keywordForm.keyword}
-            />
-          </label>
+          <>
+            <label>
+              Search term
+              <input
+                {...checks.fieldProps("research-term", "Search term")}
+                maxLength={80}
+                onChange={(event) => setKeywordForm({ ...keywordForm, keyword: event.target.value })}
+                required
+                value={keywordForm.keyword}
+              />
+            </label>
+            {checks.errorFor("research-term")}
+          </>
         )}
         {mode !== "gap" &&
           mode !== "metrics" &&
           mode !== "serp" &&
           (SEED_MODES.includes(keywordForm.mode) || ENGINE_SEED_MODES.includes(keywordForm.mode) ? (
-            <label>
-              {keywordForm.mode === "content" ? "Topic" : "Seed keyword"}
-              <input
-                maxLength={80}
-                onChange={(event) => setKeywordForm({ ...keywordForm, seed: event.target.value })}
-                required
-                value={keywordForm.seed}
-              />
-            </label>
+            <>
+              <label>
+                {keywordForm.mode === "content" ? "Topic" : "Seed keyword"}
+                <input
+                  {...checks.fieldProps("research-seed", keywordForm.mode === "content" ? "Topic" : "Seed keyword")}
+                  maxLength={80}
+                  onChange={(event) => setKeywordForm({ ...keywordForm, seed: event.target.value })}
+                  required
+                  value={keywordForm.seed}
+                />
+              </label>
+              {checks.errorFor("research-seed")}
+            </>
           ) : (
-            <label>
-              {mode === "app_store"
-                ? "App Store link or app number"
-                : mode === "google_play"
-                  ? "Google Play link or app id"
-                  : "Domain (leave empty for your site)"}
-              <input
-                onChange={(event) => setKeywordForm({ ...keywordForm, target: event.target.value })}
-                placeholder={
-                  mode === "app_store"
-                    ? "https://apps.apple.com/us/app/id835599320"
-                    : mode === "google_play"
-                      ? "com.example.app"
-                      : "rival.com"
-                }
-                required={APP_MODES.includes(mode)}
-                value={keywordForm.target}
-              />
-            </label>
+            <>
+              <label>
+                {mode === "app_store"
+                  ? "App Store link or app number"
+                  : mode === "google_play"
+                    ? "Google Play link or app id"
+                    : "Domain (leave empty for your site)"}
+                <input
+                  {...checks.fieldProps(
+                    "research-target",
+                    mode === "google_play" ? "Google Play app" : "App Store app"
+                  )}
+                  onChange={(event) => setKeywordForm({ ...keywordForm, target: event.target.value })}
+                  placeholder={
+                    mode === "app_store"
+                      ? "https://apps.apple.com/us/app/id835599320"
+                      : mode === "google_play"
+                        ? "com.example.app"
+                        : "rival.com"
+                  }
+                  required={APP_MODES.includes(mode)}
+                  value={keywordForm.target}
+                />
+              </label>
+              {checks.errorFor("research-target")}
+            </>
           ))}
         {mode !== "content" && mode !== "global" && (
           <label>
@@ -1138,13 +1160,14 @@ export default function ResearchPanel({ reportId }) {
         </div>
       )}
       <form
+        {...linkChecks.formProps}
         className="content-score-form research-links-form"
-        onSubmit={(event) => {
+        onSubmit={linkChecks.guard((event) => {
           event.preventDefault();
           if (linkReport === "intersect") links.run({ report: linkReport, rivals: linkTarget });
           else if (linkReport === "bulk") links.run({ report: linkReport, targets: linkTarget });
           else links.run({ report: linkReport, ...(linkTarget ? { target: linkTarget } : {}) });
-        }}
+        })}
       >
         <label>
           Report
@@ -1160,6 +1183,7 @@ export default function ResearchPanel({ reportId }) {
           {LINK_TARGET_LABELS[linkReport] || "Backlinks for (leave empty for your site)"}
           {linkReport === "bulk" ? (
             <textarea
+              {...linkChecks.fieldProps("research-link-targets", "Domains")}
               onChange={(event) => setLinkTarget(event.target.value)}
               placeholder={"rival.com\nnews.com"}
               required
@@ -1174,6 +1198,7 @@ export default function ResearchPanel({ reportId }) {
             />
           )}
         </label>
+        {linkChecks.errorFor("research-link-targets")}
         <button className="app-button-secondary" disabled={links.status === "loading"} type="submit">
           {links.status === "loading" ? "Looking up…" : "Check backlinks"}
         </button>

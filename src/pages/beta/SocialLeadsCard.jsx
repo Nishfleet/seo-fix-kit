@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import "./social-leads.css";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 
@@ -129,6 +130,7 @@ function Settings({ data, mode, onSaved }) {
 
 function AddLead({ mode, onAdded }) {
   const [form, setForm] = useState({ url: "", text: "", siteUrl: "" });
+  const checks = useFieldErrors();
   const add = useMutation({
     mutationFn: () =>
       send("POST", "/api/social-leads", { mode, url: form.url, text: form.text, site_url: form.siteUrl }),
@@ -139,29 +141,32 @@ function AddLead({ mode, onAdded }) {
   });
   return (
     <form
+      {...checks.formProps}
       className="social-leads-add"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         add.mutate();
-      }}
+      })}
     >
       <label htmlFor={`social-add-url-${mode}`}>Post link</label>
       <input
-        id={`social-add-url-${mode}`}
+        {...checks.fieldProps(`social-add-url-${mode}`, "Post link")}
         inputMode="url"
         onChange={(event) => setForm({ ...form, url: event.target.value })}
         placeholder="https://www.reddit.com/r/SEO/comments/…"
         required
         value={form.url}
       />
+      {checks.errorFor(`social-add-url-${mode}`)}
       <label htmlFor={`social-add-text-${mode}`}>What they asked</label>
       <textarea
-        id={`social-add-text-${mode}`}
+        {...checks.fieldProps(`social-add-text-${mode}`, "What they asked")}
         onChange={(event) => setForm({ ...form, text: event.target.value })}
         required
         rows={3}
         value={form.text}
       />
+      {checks.errorFor(`social-add-text-${mode}`)}
       <label htmlFor={`social-add-site-${mode}`}>Their site (optional)</label>
       <input
         id={`social-add-site-${mode}`}

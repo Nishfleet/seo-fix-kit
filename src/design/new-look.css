@@ -87,14 +87,35 @@
   outline-offset: 0 !important;
 }
 
-/* A field with an error keeps the error colour, focused or not, so it never reads as fixed while it is still wrong. */
-:root[data-look="new"] .app-shell :where(input, select, textarea)[aria-invalid="true"] {
-  border-color: var(--ring-invalid);
+/* A field with an error keeps the error colour, focused or not, so it never reads as fixed while it is still wrong.
+   It holds on every new-look page, in the app and outside it (sign-in), so the !important beats each page's own field
+   and focus colours, and it falls back to --bad where a page's tokens have no --ring-invalid or --bad-soft. */
+:root[data-look="new"] :where(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--ring-invalid, var(--bad)) !important;
 }
 
-:root[data-look="new"] .app-shell :where(input, select, textarea)[aria-invalid="true"]:focus-visible {
-  box-shadow: 0 0 0 3px var(--bad-soft);
-  outline-color: var(--ring-invalid) !important;
+:root[data-look="new"] :where(input, select, textarea)[aria-invalid="true"]:focus,
+:root[data-look="new"] :where(input, select, textarea)[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px var(--bad-soft, color-mix(in srgb, var(--bad) 15%, transparent)) !important;
+  outline-color: var(--ring-invalid, var(--bad)) !important;
+}
+
+/* A checkbox whose label runs to more than one line keeps every line beside the box, not wrapping under it. */
+:root[data-look="new"] .checkbox-row {
+  align-items: start;
+}
+
+:root[data-look="new"] .checkbox-row > input {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+/* The message under a field that stopped a submit, in the same colour as the field's error ring. */
+:root[data-look="new"] .inline-field-error {
+  color: var(--ring-invalid, var(--bad));
+  font-size: var(--text-13);
+  line-height: var(--leading-body, 1.45);
+  margin: 0;
 }
 
 /* A button that opens a form in place reads as pressed while its form is open. */
@@ -3342,6 +3363,42 @@
   :root[data-look="new"] .nl-skel-share-row::before {
     top: 36px;
   }
+}
+
+/* The Insights view loads as stacked panels, each an eyebrow, heading, paragraph and content block like the panels
+   it stands in for, so the view's first panels land where the skeleton drew them. */
+:root[data-look="new"] .nl-skel-insights {
+  display: grid;
+  gap: 48px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-insight {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-insight-eyebrow {
+  height: 12px;
+  width: 120px;
+}
+
+:root[data-look="new"] .nl-skel-insight-title {
+  height: 22px;
+  width: min(320px, 80%);
+}
+
+:root[data-look="new"] .nl-skel-insight-line {
+  width: min(560px, 90%);
+}
+
+:root[data-look="new"] .nl-skel-insight-body {
+  border-radius: 6px;
+  height: 160px;
+  margin-top: 8px;
+  width: 100%;
 }
 
 /* Pages that load their code on first visit (Settings, AI visibility, Clients) load inside the same page frame as
