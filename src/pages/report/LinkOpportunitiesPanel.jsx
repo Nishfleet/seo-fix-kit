@@ -21,6 +21,7 @@ import {
 import { TableExport } from "../../components/TableExport.jsx";
 import { OutreachComposer } from "./OutreachComposer.jsx";
 import { DoNotContactList } from "./DoNotContactList.jsx";
+import { VideoFacts } from "./VideoFacts.jsx";
 import { recentContactNote } from "../../../shared/do-not-contact.js";
 
 const MAILBOX_OUTCOMES = {
@@ -281,6 +282,7 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
                 />
               </div>
               {!mailbox && <ProspectActions reportId={reportId} domain={row.domain} />}
+              <VideoFacts reportId={reportId} domain={row.domain} />
               {mailbox && writing === row.domain && (
                 <OutreachComposer
                   mailbox={mailbox}
