@@ -1,0 +1,63 @@
+TS2339: Property 'publish' does not exist on type '{}'.
+TS2339: Property 'publish' does not exist on type '{}'.
+TS2339: Property 'redirect' does not exist on type 'HeadFields | { robotsTxt: any; contentSignal: string; indexNowKey: string | null; }'.
+TS2339: Property 'requested' does not exist on type '{ pageUrl: any; key: any; before: any; after: any; issueIds: any; target: any; }'.
+TS2339: Property 'sleep' does not exist on type '{}'.
+TS2345: Argument of type '({ issueIds?: string[] | undefined; key: string; pageUrl: string; value: null; } | { issueIds?: string[] | undefined; key: string; pag
+TS2345: Argument of type 'HeadFields | { robotsTxt: any; contentSignal: string; indexNowKey: string | null; } | null' is not assignable to parameter of type 'He
+TS2345: Argument of type '{ target: any; changes: { pageUrl: any; key: any; before: any; after: any; issueIds: any; target: any; }[]; }' is not assignable to pa
+TS2349: This expression is not callable.
+TS7005: Variable 'changedSince' implicitly has an 'any[]' type.
+TS7005: Variable 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'changes' implicitly has an 'any' type.
+TS7006: Parameter 'changes' implicitly has an 'any[]' type.
+TS7006: Parameter 'changes' implicitly has an 'any[]' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'fetchHtml' implicitly has an 'any' type.
+TS7006: Parameter 'fetchText' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any[]' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'live' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'ops' implicitly has an 'any' type.
+TS7006: Parameter 'ops' implicitly has an 'any' type.
+TS7006: Parameter 'ops' implicitly has an 'any' type.
+TS7006: Parameter 'ops' implicitly has an 'any[]' type.
+TS7006: Parameter 'ops' implicitly has an 'any[]' type.
+TS7006: Parameter 'ops' implicitly has an 'any[]' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'pageChanges' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'side' implicitly has an 'any' type.
+TS7006: Parameter 'step' implicitly has an 'any' type.
+TS7006: Parameter 'work' implicitly has an 'any' type.
+TS7034: Variable 'changedSince' implicitly has type 'any[]' in some locations where its type cannot be determined.
+TS7034: Variable 'pages' implicitly has type 'any[]' in some locations where its type cannot be determined.

@@ -1,0 +1,20 @@
+TS2322: Type '{ key: string | ((n: any) => string); rival: any; ours: any; proof: string; }[]' is not assignable to type '{ key: string; rival: string; ours: st
+TS2349: This expression is not callable.
+TS2349: This expression is not callable.
+TS2538: Type '(n: any) => string' cannot be used as an index type.
+TS2538: Type '(n: any) => string' cannot be used as an index type.
+TS2538: Type '(n: any) => string' cannot be used as an index type.
+TS2538: Type '(n: any) => string' cannot be used as an index type.
+TS2538: Type '(n: any) => string' cannot be used as an index type.
+TS7006: Parameter 'html' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'n' implicitly has an 'any' type.
+TS7006: Parameter 'n' implicitly has an 'any' type.
+TS7006: Parameter 'n' implicitly has an 'any' type.
+TS7006: Parameter 'n' implicitly has an 'any' type.
+TS7006: Parameter 'n' implicitly has an 'any' type.
+TS7006: Parameter 'n' implicitly has an 'any' type.
+TS7006: Parameter 'ours' implicitly has an 'any' type.
+TS7006: Parameter 'pattern' implicitly has an 'any' type.
+TS7006: Parameter 'rival' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

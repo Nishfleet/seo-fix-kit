@@ -1,0 +1,17 @@
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'audit_id' implicitly has an 'any' type.
+TS7031: Binding element 'call' implicitly has an 'any' type.
+TS7031: Binding element 'crawl_settings' implicitly has an 'any' type.
+TS7031: Binding element 'extraction_rules' implicitly has an 'any' type.
+TS7031: Binding element 'max_pages' implicitly has an 'any' type.
+TS7031: Binding element 'page_url' implicitly has an 'any' type.
+TS7031: Binding element 'question' implicitly has an 'any' type.
+TS7031: Binding element 'severity' implicitly has an 'any' type.
+TS7031: Binding element 'url' implicitly has an 'any' type.
+TS7031: Binding element 'url' implicitly has an 'any' type.
+TS7031: Binding element 'with_id' implicitly has an 'any' type.

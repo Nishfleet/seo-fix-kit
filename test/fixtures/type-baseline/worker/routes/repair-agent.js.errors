@@ -1,0 +1,63 @@
+TS2322: Type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null | undefined' is not assignable to type '{} | undefi
+TS2339: Property 'action' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'action' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'action' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
+TS2339: Property 'action' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
+TS2339: Property 'data' does not exist on type '{ data: { approvalState?: unknown; approval_state?: unknown; executionState?: unknown; execution_state?: unknown
+TS2339: Property 'data' does not exist on type '{ data: { issueId: string; issue_id: string; proposedChange: string; proposed_change: string; acceptance: string
+TS2339: Property 'data' does not exist on type '{ data: { issueId: string; issue_id: string; status?: unknown; actionMode?: unknown; action_mode?: unknown; reru
+TS2339: Property 'error' does not exist on type '{ data: { approvalState?: unknown; approval_state?: unknown; executionState?: unknown; execution_state?: unknow
+TS2339: Property 'error' does not exist on type '{ data: { approvalState?: unknown; approval_state?: unknown; executionState?: unknown; execution_state?: unknow
+TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; proposedChange: string; proposed_change: string; acceptance: strin
+TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; proposedChange: string; proposed_change: string; acceptance: strin
+TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; status?: unknown; actionMode?: unknown; action_mode?: unknown; rer
+TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; status?: unknown; actionMode?: unknown; action_mode?: unknown; rer
+TS2339: Property 'error' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'error' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; issu
+TS2339: Property 'error' does not exist on type '{ ok: boolean; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'events' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'events' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
+TS2339: Property 'status' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'status' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
+TS2339: Property 'status' does not exist on type '{ ok: boolean; } | { ok: boolean; error: any; status: number; }'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'action' implicitly has an 'any' type.
+TS7006: Parameter 'action' implicitly has an 'any' type.
+TS7006: Parameter 'action' implicitly has an 'any' type.
+TS7006: Parameter 'build' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'ctx' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'eventType' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'items' implicitly has an 'any[]' type.
+TS7006: Parameter 'rawUrl' implicitly has an 'any' type.
+TS7006: Parameter 'rawUrl' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.
+TS7006: Parameter 'suffix' implicitly has an 'any' type.

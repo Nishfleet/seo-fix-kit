@@ -1,0 +1,90 @@
+TS2322: Type 'string[]' is not assignable to type 'never[]'.
+TS2339: Property 'area' does not exist on type '(text: string) => string'.
+TS2339: Property 'critical' does not exist on type '(text: string) => string'.
+TS2339: Property 'notice' does not exist on type '(text: string) => string'.
+TS2339: Property 'warning' does not exist on type '(text: string) => string'.
+TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
+TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
+TS7006: Parameter 'at' implicitly has an 'any' type.
+TS7006: Parameter 'color' implicitly has an 'any' type.
+TS7006: Parameter 'color' implicitly has an 'any' type.
+TS7006: Parameter 'email' implicitly has an 'any' type.
+TS7006: Parameter 'enabled' implicitly has an 'any' type.
+TS7006: Parameter 'enabled' implicitly has an 'any' type.
+TS7006: Parameter 'enabled' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'finding' implicitly has an 'any' type.
+TS7006: Parameter 'fix' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'issues' implicitly has an 'any[]' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'lang' implicitly has an 'any' type.
+TS7006: Parameter 'note' implicitly has an 'any' type.
+TS7006: Parameter 'note' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 't' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'appOrigin' implicitly has an 'any' type.
+TS7031: Binding element 'autoNote' implicitly has an 'any' type.
+TS7031: Binding element 'autoSchedule' implicitly has an 'any' type.
+TS7031: Binding element 'autoSchedule' implicitly has an 'any' type.
+TS7031: Binding element 'changed' implicitly has an 'any' type.
+TS7031: Binding element 'color' implicitly has an 'any' type.
+TS7031: Binding element 'copy' implicitly has an 'any' type.
+TS7031: Binding element 'enabled' implicitly has an 'any' type.
+TS7031: Binding element 'fixHeading' implicitly has an 'any' type.
+TS7031: Binding element 'fixes' implicitly has an 'any' type.
+TS7031: Binding element 'headline' implicitly has an 'any' type.
+TS7031: Binding element 'items' implicitly has an 'any' type.
+TS7031: Binding element 'job' implicitly has an 'any' type.
+TS7031: Binding element 'job' implicitly has an 'any' type.
+TS7031: Binding element 'kicker' implicitly has an 'any' type.
+TS7031: Binding element 'label' implicitly has an 'any' type.
+TS7031: Binding element 'lists' implicitly has an 'any' type.
+TS7031: Binding element 'locked' implicitly has an 'any' type.
+TS7031: Binding element 'mark' implicitly has an 'any' type.
+TS7031: Binding element 'moved' implicitly has an 'any[]' type.
+TS7031: Binding element 'note' implicitly has an 'any' type.
+TS7031: Binding element 'overdueNote' implicitly has an 'any' type.
+TS7031: Binding element 'report' implicitly has an 'any' type.
+TS7031: Binding element 'report' implicitly has an 'any' type.
+TS7031: Binding element 'reportUrl' implicitly has an 'any' type.
+TS7031: Binding element 'scope' implicitly has an 'any' type.
+TS7031: Binding element 'stats' implicitly has an 'any' type.
+TS7031: Binding element 't' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.
+TS7031: Binding element 'tone' implicitly has an 'any' type.
+TS7031: Binding element 'unsubscribeUrl' implicitly has an 'any' type.
+TS7031: Binding element 'unsubscribeUrl' implicitly has an 'any' type.
+TS7031: Binding element 'value' implicitly has an 'any' type.
+TS7031: Binding element 'why' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ critical: number; warning: number; notice: number; 

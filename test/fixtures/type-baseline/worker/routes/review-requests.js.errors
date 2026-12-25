@@ -1,0 +1,37 @@
+TS18049: 'loaded.report' is possibly 'null' or 'undefined'.
+TS2339: Property 'allowed' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | {
+TS2339: Property 'allowed' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | {
+TS2339: Property 'allowed' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | {
+TS2339: Property 'kit' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { acc
+TS2339: Property 'kit' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { acc
+TS2339: Property 'kit' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { acc
+TS2339: Property 'kit' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { acc
+TS2339: Property 'response' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | 
+TS2339: Property 'response' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | 
+TS2339: Property 'response' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | 
+TS2339: Property 'response' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | 
+TS2339: Property 'response' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | 
+TS2339: Property 'response' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | 
+TS2339: Property 'reviewRequest' does not exist on type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; }'.
+TS2339: Property 'site' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { ac
+TS2339: Property 'site' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { ac
+TS2339: Property 'site' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { ac
+TS2339: Property 'site' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { ac
+TS2339: Property 'site' does not exist on type '{ response: Response; access?: undefined; ownerEmail?: undefined; report?: undefined; host?: undefined; } | { ac
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'work' implicitly has an 'any' type.

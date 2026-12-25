@@ -1,0 +1,19 @@
+TS2532: Object is possibly 'undefined'.
+TS7005: Variable 'current' implicitly has an 'any' type.
+TS7005: Variable 'current' implicitly has an 'any' type.
+TS7005: Variable 'groups' implicitly has an 'any[]' type.
+TS7006: Parameter 'agent' implicitly has an 'any' type.
+TS7006: Parameter 'agent' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'lines' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'rule' implicitly has an 'any' type.
+TS7006: Parameter 'rules' implicitly has an 'any' type.
+TS7031: Binding element 'unblock' implicitly has an 'any[]' type.
+TS7034: Variable 'current' implicitly has type 'any' in some locations where its type cannot be determined.
+TS7034: Variable 'groups' implicitly has type 'any[]' in some locations where its type cannot be determined.

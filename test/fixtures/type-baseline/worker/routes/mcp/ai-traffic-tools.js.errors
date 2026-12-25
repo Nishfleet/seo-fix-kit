@@ -1,0 +1,18 @@
+TS7006: Parameter 'call' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'server' implicitly has an 'any' type.
+TS7031: Binding element 'base64' implicitly has an 'any' type.
+TS7031: Binding element 'csv' implicitly has an 'any' type.
+TS7031: Binding element 'days' implicitly has an 'any' type.
+TS7031: Binding element 'from' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'host' implicitly has an 'any' type.
+TS7031: Binding element 'period' implicitly has an 'any' type.
+TS7031: Binding element 'source' implicitly has an 'any' type.
+TS7031: Binding element 'source' implicitly has an 'any' type.
+TS7031: Binding element 'to' implicitly has an 'any' type.

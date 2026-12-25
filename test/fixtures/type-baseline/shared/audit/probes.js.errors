@@ -1,0 +1,44 @@
+TS2339: Property 'canonical' does not exist on type '{}'.
+TS2339: Property 'canonical' does not exist on type '{}'.
+TS2339: Property 'canonical' does not exist on type '{}'.
+TS2339: Property 'canonical' does not exist on type '{}'.
+TS2339: Property 'lang' does not exist on type '{}'.
+TS2339: Property 'links' does not exist on type '{}'.
+TS2339: Property 'robots' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2769: No overload matches this call.
+TS7006: Parameter 'fetchText' implicitly has an 'any' type.
+TS7006: Parameter 'file' implicitly has an 'any' type.
+TS7006: Parameter 'home' implicitly has an 'any' type.
+TS7006: Parameter 'homeUrl' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any' type.
+TS7006: Parameter 'position' implicitly has an 'any' type.
+TS7006: Parameter 'product' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'robots' implicitly has an 'any' type.
+TS7006: Parameter 'signal' implicitly has an 'any' type.
+TS7006: Parameter 'signal' implicitly has an 'any' type.
+TS7006: Parameter 'sitemapUrls' implicitly has an 'any' type.
+TS7006: Parameter 'sitemapUrls' implicitly has an 'any[]' type.
+TS7006: Parameter 'startUrl' implicitly has an 'any' type.
+TS7006: Parameter 'startUrl' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'urls' implicitly has an 'any' type.
+TS7006: Parameter 'urls' implicitly has an 'any[]' type.
+TS7006: Parameter 'variantResultsPending' implicitly has an 'any' type.
+TS7031: Binding element 'fetchBytes' implicitly has an 'any' type.
+TS7031: Binding element 'fetchImpl' implicitly has an 'any' type.
+TS7031: Binding element 'fetchText' implicitly has an 'any' type.

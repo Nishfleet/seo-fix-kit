@@ -1,0 +1,162 @@
+TS2322: Type '{ property: any; displayName: any; provider: any; label: any; } | { property: string; displayName: string; } | null' is not assignable to type 'An
+TS2322: Type '{ startDate: string; endDate: string; } | null' is not assignable to type '{ startDate: string; endDate: string; }'.
+TS2339: Property 'aiReferrals' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: 
+TS2339: Property 'aiReferrals' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: 
+TS2339: Property 'aiReferrals' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: 
+TS2339: Property 'brandSplit' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: {
+TS2339: Property 'endDate' does not exist on type '{ pages?: never[] | undefined; }'.
+TS2339: Property 'keyEvents' does not exist on type 'never'.
+TS2339: Property 'keyEvents' does not exist on type 'never'.
+TS2339: Property 'listFailed' does not exist on type '{ gscSiteUrl: string; ga4PropertyId: string; ga4PropertyName: string; } | { host: any; auto: boolean; gscS
+TS2339: Property 'listFailed' does not exist on type '{ gscSiteUrl: string; ga4PropertyId: string; ga4PropertyName: string; } | { host: any; auto: boolean; gscS
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'path' does not exist on type 'never'.
+TS2339: Property 'path' does not exist on type 'never'.
+TS2339: Property 'pulse' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: { sear
+TS2339: Property 'sessions' does not exist on type 'never'.
+TS2339: Property 'sessions' does not exist on type 'never'.
+TS2339: Property 'sessions' does not exist on type 'never'.
+TS2339: Property 'sources' does not exist on type '{ sessions: number; keyEvents: number; pages: never[]; }'.
+TS2339: Property 'startDate' does not exist on type '{ pages?: never[] | undefined; }'.
+TS2339: Property 'test' does not exist on type 'string | RegExp'.
+TS2339: Property 'trafficAlert' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources:
+TS2339: Property 'updateClicks' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources:
+TS2345: Argument of type '{ pages: { path: any; sessions: any; keyEvents: any; revenue: any; }[]; currencyCode: string; }' is not assignable to parameter of typ
+TS2551: Property 'aiPages' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: { se
+TS2551: Property 'ranges' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources: { sea
+TS2741: Property 'earliestDay' is missing in type '{ history: any; endDay: string; pulse: { updatedThrough: string; last24: any; previous24: any; weekAgo24: any
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'accessToken' implicitly has an 'any' type.
+TS7006: Parameter 'aiPaths' implicitly has an 'any[]' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'before' implicitly has an 'any' type.
+TS7006: Parameter 'current' implicitly has an 'any' type.
+TS7006: Parameter 'current' implicitly has an 'any' type.
+TS7006: Parameter 'dataState' implicitly has an 'any' type.
+TS7006: Parameter 'day' implicitly has an 'any' type.
+TS7006: Parameter 'dimensions' implicitly has an 'any' type.
+TS7006: Parameter 'dimensions' implicitly has an 'any' type.
+TS7006: Parameter 'endDate' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'events' implicitly has an 'any' type.
+TS7006: Parameter 'feedpath' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'host' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keywords' implicitly has an 'any' type.
+TS7006: Parameter 'keywords' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'link' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any' type.
+TS7006: Parameter 'promise' implicitly has an 'any' type.
+TS7006: Parameter 'promise' implicitly has an 'any' type.
+TS7006: Parameter 'properties' implicitly has an 'any' type.
+TS7006: Parameter 'property' implicitly has an 'any' type.
+TS7006: Parameter 'property' implicitly has an 'any' type.
+TS7006: Parameter 'property' implicitly has an 'any' type.
+TS7006: Parameter 'property' implicitly has an 'any' type.
+TS7006: Parameter 'property' implicitly has an 'any' type.
+TS7006: Parameter 'property' implicitly has an 'any' type.
+TS7006: Parameter 'propertyId' implicitly has an 'any' type.
+TS7006: Parameter 'propertyId' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'range' implicitly has an 'any' type.
+TS7006: Parameter 'ranges' implicitly has an 'any' type.
+TS7006: Parameter 'ranges' implicitly has an 'any' type.
+TS7006: Parameter 'recent' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'scopes' implicitly has an 'any' type.
+TS7006: Parameter 'sessions' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'siteUrl' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'startDate' implicitly has an 'any' type.
+TS7006: Parameter 'stream' implicitly has an 'any' type.
+TS7006: Parameter 'threshold' implicitly has an 'any' type.
+TS7006: Parameter 'type' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'urls' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'warnings' implicitly has an 'any[]' type.
+TS7031: Binding element 'pages' implicitly has an 'any[]' type.
+TS7031: Binding element 'threshold' implicitly has an 'any' type.

@@ -1,0 +1,8 @@
+TS7006: Parameter 'current' implicitly has an 'any[]' type.
+TS7006: Parameter 'month' implicitly has an 'any' type.
+TS7006: Parameter 'previous' implicitly has an 'any[]' type.
+TS7006: Parameter 'previous' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'score' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

@@ -1,0 +1,30 @@
+TS2339: Property 'lang' does not exist on type '{ slug: string; } | { slug?: undefined; }'.
+TS2339: Property 'status' does not exist on type 'Error'.
+TS2345: Argument of type '{ mutations: { patch: { id: any; set?: {} | undefined; unset?: any[] | undefined; }; }[]; }' is not assignable to parameter of type 'u
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'doc' implicitly has an 'any' type.
+TS7006: Parameter 'groq' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'method' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'part' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7031: Binding element 'fetchPage' implicitly has an 'any' type.
+TS7031: Binding element 'request' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

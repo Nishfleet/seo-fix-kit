@@ -1,0 +1,68 @@
+TS2339: Property 'approved' does not exist on type '{}'.
+TS2339: Property 'checkout_repair_json' does not exist on type '{}'.
+TS2339: Property 'checkout_repair_json' does not exist on type '{}'.
+TS2339: Property 'code' does not exist on type '{ message?: string | undefined; missing?: undefined; proposalSummary?: null | undefined; repairSprint?: null | u
+TS2339: Property 'error' does not exist on type '{ message?: string | undefined; missing?: undefined; proposalSummary?: null | undefined; repairSprint?: null | 
+TS2339: Property 'executable' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'isTest' does not exist on type '{}'.
+TS2339: Property 'issueId' does not exist on type 'never'.
+TS2339: Property 'issueIds' does not exist on type '{}'.
+TS2339: Property 'issue_id' does not exist on type 'never'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'owner_email' does not exist on type '{}'.
+TS2339: Property 'proposalIds' does not exist on type '{}'.
+TS2339: Property 'queueItemId' does not exist on type 'never'.
+TS2339: Property 'queue_item_id' does not exist on type 'never'.
+TS2339: Property 'report_id' does not exist on type '{}'.
+TS2339: Property 'selectedRepair' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type 'never'.
+TS2339: Property 'status' does not exist on type 'never'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'currentStatus' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fallback' implicitly has an 'any' type.
+TS7006: Parameter 'finalReportId' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'fixRequest' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'maxLength' implicitly has an 'any' type.
+TS7006: Parameter 'maxStringLength' implicitly has an 'any' type.
+TS7006: Parameter 'note' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'proposalSeed' implicitly has an 'any' type.
+TS7006: Parameter 'proposals' implicitly has an 'any[]' type.
+TS7006: Parameter 'proposals' implicitly has an 'any[]' type.
+TS7006: Parameter 'proposals' implicitly has an 'any[]' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'reportRow' implicitly has an 'any' type.
+TS7006: Parameter 'reportRow' implicitly has an 'any' type.
+TS7006: Parameter 'requestedStatus' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'summary' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7023: 'compactJsonStrings' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one 
+TS7024: Function implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its retur
+TS7024: Function implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its retur

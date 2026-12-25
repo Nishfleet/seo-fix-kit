@@ -1,0 +1,32 @@
+TS2339: Property 'body' does not exist on type '{ method?: string | undefined; params?: {} | undefined; }'.
+TS2345: Argument of type '{ account: { id: string; name: string; currency: string; timezone: string; status: string; }; campaigns: any[]; statuses: Map<any, any
+TS7006: Parameter 'account' implicitly has an 'any' type.
+TS7006: Parameter 'apiKey' implicitly has an 'any' type.
+TS7006: Parameter 'apiKey' implicitly has an 'any' type.
+TS7006: Parameter 'campaignIds' implicitly has an 'any[]' type.
+TS7006: Parameter 'client' implicitly has an 'any' type.
+TS7006: Parameter 'client' implicitly has an 'any' type.
+TS7006: Parameter 'client' implicitly has an 'any' type.
+TS7006: Parameter 'client' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'job' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'timezone' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7019: Rest parameter 'args' implicitly has an 'any[]' type.

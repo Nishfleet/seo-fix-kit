@@ -1,0 +1,6 @@
+TS7006: Parameter 'block' implicitly has an 'any' type.
+TS7006: Parameter 'block' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'sum' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'word' implicitly has an 'any' type.

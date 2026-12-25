@@ -1,0 +1,77 @@
+TS18047: 'channel' is possibly 'null'.
+TS18047: 'channel' is possibly 'null'.
+TS18047: 'channel' is possibly 'null'.
+TS18047: 'channel' is possibly 'null'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'rankTracking' does not exist on type '{}'.
+TS2339: Property 'rankTracking' does not exist on type '{}'.
+TS2339: Property 'rankTracking' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2531: Object is possibly 'null'.
+TS2554: Expected 0 arguments, but got 1.
+TS2769: No overload matches this call.
+TS7005: Variable 'list' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'a' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'b' implicitly has an 'any' type.
+TS7006: Parameter 'body' implicitly has an 'any' type.
+TS7006: Parameter 'brand' implicitly has an 'any' type.
+TS7006: Parameter 'channelId' implicitly has an 'any' type.
+TS7006: Parameter 'channelId' implicitly has an 'any' type.
+TS7006: Parameter 'channelId' implicitly has an 'any' type.
+TS7006: Parameter 'channelId' implicitly has an 'any' type.
+TS7006: Parameter 'header' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'input' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'markdown' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'posts' implicitly has an 'any' type.
+TS7006: Parameter 'posts' implicitly has an 'any' type.
+TS7006: Parameter 'result' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'siteDomain' implicitly has an 'any' type.
+TS7006: Parameter 'snapshots' implicitly has an 'any' type.
+TS7006: Parameter 'stacks' implicitly has an 'any' type.
+TS7006: Parameter 'targetUrl' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'time' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'brand' implicitly has an 'any' type.
+TS7031: Binding element 'channels' implicitly has an 'any' type.
+TS7031: Binding element 'keyword' implicitly has an 'any' type.
+TS7031: Binding element 'links' implicitly has an 'any' type.
+TS7031: Binding element 'site' implicitly has an 'any' type.
+TS7031: Binding element 'subreddit' implicitly has an 'any' type.
+TS7031: Binding element 'targetUrl' implicitly has an 'any' type.
+TS7031: Binding element 'text' implicitly has an 'any' type.
+TS7031: Binding element 'text' implicitly has an 'any' type.
+TS7031: Binding element 'text' implicitly has an 'any' type.
+TS7031: Binding element 'title' implicitly has an 'any' type.
+TS7031: Binding element 'url' implicitly has an 'any' type.
+TS7034: Variable 'list' implicitly has type 'any' in some locations where its type cannot be determined.

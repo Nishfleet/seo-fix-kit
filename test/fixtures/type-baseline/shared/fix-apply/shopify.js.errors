@@ -1,0 +1,96 @@
+TS2339: Property 'indexNowKey' does not exist on type '{}'.
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'locale' does not exist on type '{ locale: string; kind: string; handle: any; blog?: undefined; } | { locale: string; kind: string; handle: any
+TS2339: Property 'robotsTxt' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type 'Error'.
+TS2532: Object is possibly 'undefined'.
+TS7006: Parameter 'apiKey' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'errors' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'keys' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'node' implicitly has an 'any' type.
+TS7006: Parameter 'op' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'pageUrl' implicitly has an 'any' type.
+TS7006: Parameter 'parsed' implicitly has an 'any' type.
+TS7006: Parameter 'parts' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'scope' implicitly has an 'any' type.
+TS7006: Parameter 'shop' implicitly has an 'any' type.
+TS7006: Parameter 'source' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7006: Parameter 'values' implicitly has an 'any' type.
+TS7031: Binding element 'request' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: string; description: string; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: string; description: string; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: { namespace: string; key: string; type: stri
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: { namespace: string; key: string; type: stri
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ title: { namespace: string; key: string; type: stri
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ product: string; collection: string; page: strin
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ product: string; collection: string; page: strin
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ title: string; description: string; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ title: string; description: string; }'.
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ title: { namespace: string; key: string; type: s

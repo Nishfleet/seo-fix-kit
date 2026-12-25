@@ -1,0 +1,35 @@
+TS18046: 'error' is of type 'unknown'.
+TS18046: 'error' is of type 'unknown'.
+TS2322: Type '(target: any) => boolean' is not assignable to type 'null | undefined'.
+TS2322: Type 'null' is not assignable to type '((target: string) => boolean) | undefined'.
+TS2339: Property 'head' does not exist on type '{ text: string; bytes: number; }'.
+TS2339: Property 'head' does not exist on type '{ text: string; bytes: number; }'.
+TS2345: Argument of type 'number' is not assignable to parameter of type 'null | undefined'.
+TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+TS2345: Argument of type 'string | null' is not assignable to parameter of type 'string | undefined'.
+TS2345: Argument of type '{ ok: boolean; status: null; url: any; contentType: string; body: string; headers: {}; redirectChain: never[]; responseTimeMs: null; c
+TS2698: Spread types may only be created from object types.
+TS7006: Parameter 'cookie' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'headers' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'maxBytes' implicitly has an 'any' type.
+TS7006: Parameter 'maxBytes' implicitly has an 'any' type.
+TS7006: Parameter 'method' implicitly has an 'any' type.
+TS7006: Parameter 'ms' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'response' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'targets' implicitly has an 'any[]' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7022: '"set-cookie"' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+TS7031: Binding element 'clock' implicitly has an 'any' type.
+TS7031: Binding element 'fetchImpl' implicitly has an 'any' type.
+TS7031: Binding element 'urlGuard' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ "set-cookie": any; }'.

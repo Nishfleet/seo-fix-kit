@@ -1,0 +1,39 @@
+TS2339: Property 'annual' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string; 
+TS2339: Property 'annual' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string; 
+TS2339: Property 'annual' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string; 
+TS2339: Property 'annual' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string; 
+TS2339: Property 'annual' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string; 
+TS2339: Property 'annual' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string; 
+TS2339: Property 'annual' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string; 
+TS2339: Property 'featured' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string
+TS2339: Property 'featured' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string
+TS2339: Property 'featured' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: string
+TS2339: Property 'flatMap' does not exist on type 'string | string[]'.
+TS2339: Property 'trialDays' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: strin
+TS2339: Property 'trialDays' does not exist on type '{ key: string; name: string; price: string; cadence: string; earlyBird: null; summary: string; short: strin
+TS7006: Parameter 'feature' implicitly has an 'any' type.
+TS7006: Parameter 'feature' implicitly has an 'any' type.
+TS7006: Parameter 'feature' implicitly has an 'any' type.
+TS7006: Parameter 'features' implicitly has an 'any' type.
+TS7006: Parameter 'index' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'label' implicitly has an 'any' type.
+TS7006: Parameter 'line' implicitly has an 'any' type.
+TS7006: Parameter 'offer' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'packaging' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'planKey' implicitly has an 'any' type.
+TS7006: Parameter 'prefix' implicitly has an 'any' type.
+TS7006: Parameter 'pricing' implicitly has an 'any' type.
+TS7006: Parameter 'quotes' implicitly has an 'any[]' type.
+TS7006: Parameter 'teaser' implicitly has an 'any' type.
+TS7006: Parameter 'teaser' implicitly has an 'any' type.
+TS7006: Parameter 'teaser' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.

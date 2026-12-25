@@ -1,0 +1,28 @@
+TS7006: Parameter 'alert' implicitly has an 'any' type.
+TS7006: Parameter 'drop' implicitly has an 'any' type.
+TS7006: Parameter 'drops' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'list' implicitly has an 'any' type.
+TS7006: Parameter 'moves' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'drops' implicitly has an 'any' type.
+TS7031: Binding element 'drops' implicitly has an 'any[]' type.
+TS7031: Binding element 'engine' implicitly has an 'any' type.
+TS7031: Binding element 'googleUpdates' implicitly has an 'any[]' type.
+TS7031: Binding element 'lines' implicitly has an 'any' type.
+TS7031: Binding element 'moves' implicitly has an 'any' type.
+TS7031: Binding element 'reportUrl' implicitly has an 'any' type.
+TS7031: Binding element 'site' implicitly has an 'any' type.
+TS7031: Binding element 'site' implicitly has an 'any' type.
+TS7031: Binding element 'threshold' implicitly has an 'any' type.
+TS7031: Binding element 'unsubscribeUrl' implicitly has an 'any' type.

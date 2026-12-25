@@ -1,0 +1,179 @@
+TS2339: Property 'appOrigin' does not exist on type '{}'.
+TS2339: Property 'audit' does not exist on type '{}'.
+TS2339: Property 'author' does not exist on type '{}'.
+TS2339: Property 'brand' does not exist on type '{}'.
+TS2339: Property 'draft' does not exist on type '{}'.
+TS2339: Property 'draft' does not exist on type '{}'.
+TS2339: Property 'draft' does not exist on type '{}'.
+TS2339: Property 'enabled' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'fetcher' does not exist on type '{}'.
+TS2339: Property 'inspect' does not exist on type '{}'.
+TS2339: Property 'isPrivate' does not exist on type '{}'.
+TS2339: Property 'keywords' does not exist on type '{}'.
+TS2339: Property 'manual' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'now' does not exist on type '{}'.
+TS2339: Property 'now' does not exist on type '{}'.
+TS2339: Property 'now' does not exist on type '{}'.
+TS2339: Property 'now' does not exist on type '{}'.
+TS2339: Property 'plan' does not exist on type '{}'.
+TS2339: Property 'reddit' does not exist on type '{}'.
+TS2339: Property 'reddit' does not exist on type '{}'.
+TS2339: Property 'siteUrl' does not exist on type '{}'.
+TS2339: Property 'siteUrl' does not exist on type '{}'.
+TS2339: Property 'site_url' does not exist on type '{}'.
+TS2339: Property 'site_url' does not exist on type '{}'.
+TS2339: Property 'sources' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'subreddits' does not exist on type '{}'.
+TS2339: Property 'text' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type '{}'.
+TS2339: Property 'url' does not exist on type '{}'.
+TS2339: Property 'x' does not exist on type '{}'.
+TS2339: Property 'x' does not exist on type '{}'.
+TS2339: Property 'x' does not exist on type '{}'.
+TS2345: Argument of type '{ path: string; sitemaps: string[]; search: { product: string; purpose?: string | undefined; store?: boolean | undefined; languages?: 
+TS2353: Object literal may only specify known properties, and 'source' does not exist in type '{ noLinks?: boolean | undefined; }'.
+TS2353: Object literal may only specify known properties, and 'source' does not exist in type '{ noLinks?: boolean | undefined; }'.
+TS2741: Property 'redditBearer' is missing in type '{ fetcher: any; }' but required in type '{ fetcher: any; redditBearer: any; }'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'appOrigin' implicitly has an 'any' type.
+TS7006: Parameter 'audit' implicitly has an 'any' type.
+TS7006: Parameter 'child' implicitly has an 'any' type.
+TS7006: Parameter 'code' implicitly has an 'any' type.
+TS7006: Parameter 'community' implicitly has an 'any' type.
+TS7006: Parameter 'count' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'fallback' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'fetcher' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'ids' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'key' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'keyword' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'kind' implicitly has an 'any' type.
+TS7006: Parameter 'message' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'mode' implicitly has an 'any' type.
+TS7006: Parameter 'name' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'now' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'options' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'owner' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'payload' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'post' implicitly has an 'any' type.
+TS7006: Parameter 'posts' implicitly has an 'any' type.
+TS7006: Parameter 'posts' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rule' implicitly has an 'any' type.
+TS7006: Parameter 'scope' implicitly has an 'any' type.
+TS7006: Parameter 'scope' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'settings' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7006: Parameter 'text' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.
+TS7006: Parameter 'tool' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'user' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
+TS7031: Binding element 'allowance' implicitly has an 'any' type.
+TS7031: Binding element 'brand' implicitly has an 'any' type.
+TS7031: Binding element 'budget' implicitly has an 'any' type.
+TS7031: Binding element 'budget' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'fetcher' implicitly has an 'any' type.
+TS7031: Binding element 'findings' implicitly has an 'any' type.
+TS7031: Binding element 'lead' implicitly has an 'any' type.
+TS7031: Binding element 'mode' implicitly has an 'any' type.
+TS7031: Binding element 'noLinks' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'now' implicitly has an 'any' type.
+TS7031: Binding element 'owner' implicitly has an 'any' type.
+TS7031: Binding element 'plan' implicitly has an 'any' type.
+TS7031: Binding element 'redditBearer' implicitly has an 'any' type.
+TS7031: Binding element 'rules' implicitly has an 'any' type.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ agency: string[]; dogfood: string[]; }>'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ agency: string[]; dogfood: string[]; }>'.
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ proof_monitoring: 100; agency_workspace: 3
+TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ new: number; replied: number; dismissed: number; }'

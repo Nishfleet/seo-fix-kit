@@ -1,0 +1,14 @@
+TS2339: Property 'current' does not exist on type 'never'.
+TS2339: Property 'current' does not exist on type 'never'.
+TS2339: Property 'pages' does not exist on type '{}'.
+TS2339: Property 'previous' does not exist on type 'never'.
+TS2339: Property 'previous' does not exist on type 'never'.
+TS2339: Property 'range' does not exist on type 'never'.
+TS2339: Property 'storeMarkup' does not exist on type '{}'.
+TS7006: Parameter 'left' implicitly has an 'any' type.
+TS7006: Parameter 'pages' implicitly has an 'any[]' type.
+TS7006: Parameter 'right' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'rows' implicitly has an 'any[]' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.

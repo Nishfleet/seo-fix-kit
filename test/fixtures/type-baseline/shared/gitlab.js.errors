@@ -1,0 +1,13 @@
+TS7006: Parameter 'branch' implicitly has an 'any' type.
+TS7006: Parameter 'config' implicitly has an 'any' type.
+TS7006: Parameter 'description' implicitly has an 'any' type.
+TS7006: Parameter 'existingPaths' implicitly has an 'any' type.
+TS7006: Parameter 'file' implicitly has an 'any' type.
+TS7006: Parameter 'files' implicitly has an 'any' type.
+TS7006: Parameter 'path' implicitly has an 'any' type.
+TS7006: Parameter 'plan' implicitly has an 'any' type.
+TS7006: Parameter 'project' implicitly has an 'any' type.
+TS7006: Parameter 'site' implicitly has an 'any' type.
+TS7006: Parameter 'targetBranch' implicitly has an 'any' type.
+TS7006: Parameter 'title' implicitly has an 'any' type.
+TS7006: Parameter 'token' implicitly has an 'any' type.

@@ -1,0 +1,81 @@
+TS2322: Type '((target: any) => any) | null' is not assignable to type 'null | undefined'.
+TS2322: Type '() => boolean' is not assignable to type '() => true'.
+TS2322: Type '(links: any, finalUrl: any) => void' is not assignable to type 'null | undefined'.
+TS2322: Type '(string | null)[]' is not assignable to type 'never[]'.
+TS2322: Type 'any[]' is not assignable to type 'never[]'.
+TS2322: Type '{ early(url: any, key: any): boolean; decide({ key, finalUrl, html, staticFacts }: { finalUrl: any; html: any; key: any; staticFacts: any; }): Pro
+TS2339: Property 'assetHeaders' does not exist on type '{}'.
+TS2339: Property 'body' does not exist on type '{}'.
+TS2339: Property 'checkUrl' does not exist on type '{ clientRedirects?: never[] | undefined; linkPool?: { share: (link: any) => any; readonly size: number; } | 
+TS2339: Property 'code' does not exist on type '{}'.
+TS2339: Property 'code' does not exist on type '{}'.
+TS2339: Property 'crawlOrigin' does not exist on type 'never'.
+TS2339: Property 'crawlPolicy' does not exist on type '{ clientRedirects?: never[] | undefined; linkPool?: { share: (link: any) => any; readonly size: number; }
+TS2339: Property 'decide' does not exist on type 'never'.
+TS2339: Property 'early' does not exist on type 'never'.
+TS2339: Property 'error' does not exist on type '{}'.
+TS2339: Property 'error' does not exist on type '{}'.
+TS2339: Property 'failed' does not exist on type 'never'.
+TS2339: Property 'failed' does not exist on type 'never'.
+TS2339: Property 'failed' does not exist on type 'never'.
+TS2339: Property 'head' does not exist on type 'never'.
+TS2339: Property 'pages' does not exist on type 'never'.
+TS2339: Property 'queue' does not exist on type 'never'.
+TS2339: Property 'renderPlan' does not exist on type 'never'.
+TS2339: Property 'status' does not exist on type 'never'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'title' does not exist on type 'never'.
+TS2339: Property 'validationBudget' does not exist on type 'never'.
+TS2339: Property 'visited' does not exist on type 'never'.
+TS2339: Property 'wordCount' does not exist on type '{}'.
+TS2349: This expression is not callable.
+TS2349: This expression is not callable.
+TS2349: This expression is not callable.
+TS2349: This expression is not callable.
+TS2349: This expression is not callable.
+TS2790: The operand of a 'delete' operator must be optional.
+TS2790: The operand of a 'delete' operator must be optional.
+TS7005: Variable 'linkLists' implicitly has an 'any[]' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'asset' implicitly has an 'any' type.
+TS7006: Parameter 'browser' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'extractionRules' implicitly has an 'any[]' type.
+TS7006: Parameter 'extractionRules' implicitly has an 'any[]' type.
+TS7006: Parameter 'finalUrl' implicitly has an 'any' type.
+TS7006: Parameter 'inputUrl' implicitly has an 'any' type.
+TS7006: Parameter 'links' implicitly has an 'any' type.
+TS7006: Parameter 'maxPages' implicitly has an 'any' type.
+TS7006: Parameter 'origin' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'page' implicitly has an 'any' type.
+TS7006: Parameter 'pending' implicitly has an 'any' type.
+TS7006: Parameter 'rendered' implicitly has an 'any' type.
+TS7006: Parameter 'requested' implicitly has an 'any' type.
+TS7006: Parameter 'startUrl' implicitly has an 'any' type.
+TS7006: Parameter 'tabs' implicitly has an 'any' type.
+TS7006: Parameter 'tabs' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'target' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7006: Parameter 'url' implicitly has an 'any' type.
+TS7031: Binding element 'axeFor' implicitly has an 'any' type.
+TS7031: Binding element 'axeRuns' implicitly has an 'any' type.
+TS7031: Binding element 'canonicalNoindex' implicitly has an 'any' type.
+TS7031: Binding element 'clientRedirects' implicitly has an 'any[]' type.
+TS7031: Binding element 'clock' implicitly has an 'any' type.
+TS7031: Binding element 'fetchText' implicitly has an 'any' type.
+TS7031: Binding element 'freshDnsGuard' implicitly has an 'any' type.
+TS7031: Binding element 'launchBrowser' implicitly has an 'any' type.
+TS7031: Binding element 'policyRules' implicitly has an 'any[]' type.
+TS7031: Binding element 'policyRules' implicitly has an 'any[]' type.
+TS7031: Binding element 'privateDnsGuard' implicitly has an 'any' type.
+TS7031: Binding element 'robotsRedirects' implicitly has an 'any[]' type.
+TS7031: Binding element 'status' implicitly has an 'any' type.
+TS7031: Binding element 'type' implicitly has an 'any' type.
+TS7031: Binding element 'url' implicitly has an 'any' type.
+TS7031: Binding element 'urlGuard' implicitly has an 'any' type.
+TS7034: Variable 'linkLists' implicitly has type 'any[]' in some locations where its type cannot be determined.

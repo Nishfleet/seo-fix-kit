@@ -1,0 +1,3 @@
+TS7006: Parameter 'max' implicitly has an 'any' type.
+TS7006: Parameter 'number' implicitly has an 'any' type.
+TS7006: Parameter 'value' implicitly has an 'any' type.
