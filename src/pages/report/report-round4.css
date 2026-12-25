@@ -71,7 +71,8 @@
   }
 }
 
-/* Problem drawer code: one plain block with a hairline, a sentence-case label and a text Copy button. */
+/* Problem drawer code: one plain block with a hairline, a sentence-case label and a text Copy button. The Repair
+   board's code blocks use the same text Copy button, so no third button size sits in an open board row. */
 :root[data-look="new"] .code-block .code-block-bar > span {
   color: var(--ink-3);
   font-size: 12px;
@@ -91,7 +92,7 @@
   padding: 4px 4px 4px 14px;
 }
 
-:root[data-look="new"] .problem-panel .code-block-bar > button {
+:root[data-look="new"] :is(.problem-panel, .report-layout) .code-block-bar > button {
   background: none;
   border: 0;
   border-radius: 6px;
@@ -105,7 +106,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .problem-panel .code-block-bar > button:hover {
+  :root[data-look="new"] :is(.problem-panel, .report-layout) .code-block-bar > button:hover {
     background: var(--surface-well);
   }
 }

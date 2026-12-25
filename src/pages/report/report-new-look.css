@@ -1185,7 +1185,39 @@
 }
 
 :root[data-look="new"] .rnl-hero.nl-card {
-  padding: 20px 24px;
+  padding: 24px 24px 20px;
+}
+
+/* The score card's title sits on the same line as the side card's title beside it. */
+:root[data-look="new"] .rnl-hero-head .nl-card-title {
+  line-height: 1.35;
+}
+
+/* With the Fix Pack offer beside it the score card is narrower, so its section squares draw at the phone size and a
+   big section keeps to one line. */
+:root[data-look="new"] .rnl-hero .rnl-band-row .nl-band {
+  gap: 1px;
+}
+
+:root[data-look="new"] .rnl-hero .rnl-band-row .nl-band i {
+  height: 6px;
+  width: 6px;
+}
+
+/* The offer card fills its column, so Buy Fix Pack sits at the card's foot instead of over an empty gap. */
+:root[data-look="new"] .nl-card > .rnl-offer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+:root[data-look="new"] .nl-card > .rnl-offer > .paid-panel-line {
+  flex: 1;
+  grid-template-rows: 1fr auto;
+}
+
+:root[data-look="new"] .nl-card > .rnl-offer > .paid-panel-line > .checkout-action {
+  align-self: end;
 }
 
 :root[data-look="new"] .report-layout .rnl-search input {
@@ -1345,7 +1377,7 @@
   margin: 0;
 }
 
-:root[data-look="new"] .report-layout .rnl-offer .paid-action {
+:root[data-look="new"] .app-shell .report-layout .rnl-offer .paid-action {
   background: none;
   border: 0;
   box-shadow: none;
@@ -1357,7 +1389,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .report-layout .rnl-offer .paid-action:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .report-layout .rnl-offer .paid-action:hover:not(:disabled) {
     background: none;
     color: var(--accent-hover);
     text-decoration: underline;
@@ -2361,9 +2393,53 @@
 }
 
 :root[data-look="new"] .report-layout .report-tab-panel .assistant-panel .severity-filter {
+  background: none;
+  border: 0;
+  border-radius: 0;
   flex-wrap: wrap;
+  gap: 8px;
   max-width: 100%;
   overflow: visible;
+  padding: 0;
+}
+
+/* Suggested questions are hairline chips like the filter pills, not dotted tabs in a grey track, with the same space
+   above and below them as between the panel's other parts. */
+:root[data-look="new"] .report-layout .report-tab-panel .assistant-panel {
+  display: grid;
+  gap: 12px;
+}
+
+/* Suggested questions are hairline chips like the filter pills, not dotted tabs in a grey track. */
+:root[data-look="new"] .report-layout .report-tab-panel .assistant-panel .severity-filter button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  color: var(--ink);
+  font-weight: 500;
+  min-height: 28px;
+  padding: 0 12px;
+  white-space: normal;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .assistant-panel .severity-filter button::before {
+  content: none;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"]
+    .report-layout
+    .report-tab-panel
+    .assistant-panel
+    .severity-filter
+    button:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] .report-layout .report-tab-panel .assistant-panel .severity-filter button {
+    min-height: 36px;
+  }
 }
 
 /* Fix Pack strip: a hairline banner like the cards beside it, with its one action as an accent link. */
@@ -2711,4 +2787,12 @@
 :root[data-look="new"] .report-layout .issue-board-show-more {
   justify-self: start;
   margin-top: 12px;
+}
+
+/* An open board row's labels and its draft helper line read in sentence case, like every other label in the new look. */
+:root[data-look="new"] .report-layout :is(.repair-proof-block, .repair-action-strip) > div > span {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
 }
