@@ -121,6 +121,9 @@ async function patchEntry(env, ownerEmail, id, patch, now = Date.now()) {
   return next;
 }
 
+/** @param {Env} env @param {string} ownerEmail
+ * @param {{ keyword?: unknown, market?: unknown, site?: string | null, reportId?: string, from?: unknown }} input
+ * @param {number} [now] */
 export async function planBrief(env, ownerEmail, { keyword, market, site = null, reportId = "", from = "" }, now) {
   const clean = cleanKeyword(keyword);
   if (!clean) return { status: 400, error: "Enter the search term to plan a brief for." };

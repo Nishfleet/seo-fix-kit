@@ -1,6 +1,3 @@
-TS18047: 'row' is possibly 'null'.
-TS18047: 'row' is possibly 'null'.
-TS18047: 'row' is possibly 'null'.
 TS2339: Property 'failed' does not exist on type '{ sent: number; reason: string; failed?: undefined; shareId?: undefined; deliveries?: undefined; summaryInclud
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'summaryIncluded' does not exist on type '{ sent: number; reason: string; failed?: undefined; shareId?: undefined; deliveries?: undefined; summ

@@ -186,7 +186,7 @@ async function reportSite(request, env, access) {
   const reportId = decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
   const row = await ownerReportRow(env, reportId, access);
   const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: json({ error: "Report not found." }, 404) };
+  if (!row || !parsed) return { response: json({ error: "Report not found." }, 404) };
   const report = reportWithAuditRow(parsed, row, reportId);
   const site = registrableDomain(report.url || "");
   if (!site) return { response: json({ error: "Report not found." }, 404) };

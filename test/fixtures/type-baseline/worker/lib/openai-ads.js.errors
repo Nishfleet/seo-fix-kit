@@ -1,5 +1,4 @@
 TS2339: Property 'body' does not exist on type '{ method?: string | undefined; params?: {} | undefined; }'.
-TS2345: Argument of type '{ account: { id: string; name: string; currency: string; timezone: string; status: string; }; campaigns: any[]; statuses: Map<any, any
 TS7006: Parameter 'account' implicitly has an 'any' type.
 TS7006: Parameter 'apiKey' implicitly has an 'any' type.
 TS7006: Parameter 'apiKey' implicitly has an 'any' type.

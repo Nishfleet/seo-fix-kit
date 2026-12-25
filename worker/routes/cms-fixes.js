@@ -189,7 +189,7 @@ export async function reportContext(request, env, auditOrReportId) {
   const reportId = viaApi(request) ? await auditReportId(env, base.access, auditOrReportId) : auditOrReportId;
   const row = await ownerReportRow(env, reportId, base.access);
   const report = row ? parseJson(row.report_json, null) : null;
-  if (!report) return { response: json({ error: "Report not found." }, 404) };
+  if (!row || !report) return { response: json({ error: "Report not found." }, 404) };
   const siteHost = comparableHost(report.url || row.url || row.target_host || "");
   return { access: base.access, report, row, reportId, siteHost };
 }
