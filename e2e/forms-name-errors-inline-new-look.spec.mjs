@@ -42,7 +42,7 @@ async function agencyOwner(page, request, testInfo, tag) {
   return email;
 }
 
-test("Settings › Team Invite opens with Email focused, names an empty email inline and closes on Esc back to Invite", async ({
+test("the Team settings Invite form opens with Email focused, names an empty email inline and closes on Esc back to Invite", async ({
   page,
   request
 }, testInfo) => {
@@ -67,7 +67,7 @@ test("Settings › Team Invite opens with Email focused, names an empty email in
   await expect(invite, "Esc closes the form and hands focus back to the button that opened it").toBeFocused();
 });
 
-test("sending a Settings › Team invite or cancelling it hands focus back to Invite", async ({
+test("sending a Team settings invite or cancelling it hands focus back to Invite", async ({
   page,
   request
 }, testInfo) => {
