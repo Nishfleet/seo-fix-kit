@@ -1008,6 +1008,7 @@
 
   .bulk-bar-due {
     flex: 1 1 100%;
+    flex-wrap: wrap;
   }
 
   .bulk-bar-due .bulk-bar-field {
