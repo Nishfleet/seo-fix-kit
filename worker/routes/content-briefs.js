@@ -201,7 +201,7 @@ export async function updateSiteBrief(request, env) {
   const set =
     input.status !== undefined
       ? await setBriefStatus(env, loaded.ownerEmail, loaded.briefId, String(input.status || ""))
-      : { entry: await ownedEntry(env, loaded) };
+      : { entry: await ownedEntry(env, loaded), error: undefined };
   if (set.error) return failed(set);
   return jsonNoStore({
     ok: true,
