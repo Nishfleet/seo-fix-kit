@@ -24,7 +24,7 @@ export default defineConfig({
     command: "node --import ./test/cloudflare-workers-hooks.mjs e2e/server.mjs",
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
-    env: { E2E_PORT: String(PORT) },
+    env: { E2E_PORT: String(PORT), E2E_DB_PER_TEST: "required" },
     stdout: "ignore",
     stderr: "pipe"
   }
