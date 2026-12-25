@@ -63,6 +63,7 @@ export default function ReportAssistant({ reportId }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState(/** @type {Array<{question: string, answer: string, findings: string[]}>} */ ([]));
   const [error, setError] = useState("");
+  const field = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
   const ask = useMutation({
     mutationFn: (/** @type {string} */ text) =>
       askReportAssistant(reportId, {
@@ -84,7 +85,11 @@ export default function ReportAssistant({ reportId }) {
   });
   const submit = (text) => {
     const clean = text.trim();
-    if (clean.length < 3 || ask.isPending) return;
+    if (ask.isPending) return;
+    if (clean.length < 3) {
+      field.current?.focus();
+      return;
+    }
     setError("");
     ask.mutate(clean);
   };
@@ -129,11 +134,12 @@ export default function ReportAssistant({ reportId }) {
           maxLength={MAX_QUESTION}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder="For example: how do I fix the duplicate titles?"
+          ref={field}
           rows={2}
           value={question}
         />
         <div className="cms-edge-actions">
-          <button className="app-button" disabled={ask.isPending || question.trim().length < 3} type="submit">
+          <button className="app-button" disabled={ask.isPending} type="submit">
             {ask.isPending ? "Thinking…" : "Ask"}
           </button>
           {voice.supported && (
