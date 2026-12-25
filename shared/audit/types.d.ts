@@ -53,6 +53,7 @@ export interface PageImage {
 /** @description A link as the page collectors record it. */
 export interface PageLink {
   href: string;
+  rawHref?: string;
   text?: string;
   rel?: string;
   position?: string;
@@ -137,6 +138,32 @@ export interface HygieneFacts {
 
 export type BrandMarkupFacts = ReturnType<typeof brandMarkupFacts>;
 
+/** @description The WebMCP and form facts agentToolFacts reads from a page's raw HTML. */
+export interface AgentToolFacts {
+  webmcpTools: number;
+  webmcpScript: boolean;
+  webmcpNavigatorOnly: boolean;
+  riskyTools: string[];
+  callableForms: string[];
+}
+
+/** @description One form a visitor uses to buy, book, contact or sign up, as agentFormFacts reads it. */
+export interface AgentForm {
+  kind: string;
+  fields: number;
+  unnamed: string[];
+  submitNamed: boolean;
+  captcha: boolean;
+  tool: boolean;
+}
+
+/** @description The job forms, CAPTCHA and third-party booking or form widgets on a page. */
+export interface AgentFormFacts {
+  forms: AgentForm[];
+  captcha: boolean;
+  widgets: { name: string; job: string }[];
+}
+
 export interface StaticPageFacts extends PageView {
   schemaTypes?: string[];
   internalLinks?: PageLink[];
@@ -152,6 +179,7 @@ export interface StaticPageFacts extends PageView {
   videoSources?: string[];
   externalLinks?: PageLink[];
   images?: PageImage[];
+  agent?: { htmlTokens?: number; markdownTokens?: number; tools?: AgentToolFacts; jobs?: AgentFormFacts };
   qualityFacts?: {
     sentences?: [number, number][];
     ogImageWidth?: number;
@@ -335,6 +363,7 @@ export interface AuditPage {
   schemaFacts?: { brand?: BrandMarkupFacts };
   schemaArticle?: ReturnType<typeof articleMeta>;
   qualitySchema?: QualitySchema;
+  agentSchema?: { signals?: string[] };
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */

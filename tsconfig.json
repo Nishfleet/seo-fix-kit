@@ -51,6 +51,8 @@
     "shared/ai-manipulation.js",
     "shared/aeo-signals.js",
     "shared/agent-tool-quality.js",
+    "shared/agent-jobs.js",
+    "shared/agent-readiness.js",
     "shared/backlink-audit.js",
     "shared/backlinks.js",
     "shared/brand-authority.js",
