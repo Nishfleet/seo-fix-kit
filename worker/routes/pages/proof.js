@@ -260,7 +260,7 @@ ${ldBlock(
       @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .receipt dl { grid-template-columns: 1fr; gap: 2px 0; } .receipt dd { margin-bottom: 8px; } main { padding-top: 32px; } }
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin, "/proof")}
     <main class="hero-light" id="main">
       <section class="enter">

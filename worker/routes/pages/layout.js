@@ -438,7 +438,7 @@ ${extraLd.join("\n")}
       @media (max-width: 760px) { .grid.three, .grid.two, .package-grid { grid-template-columns: 1fr; } main { padding-top: 32px; } }${extraStyle}
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin, path)}
     <main class="hero-light${mainClass ? ` ${mainClass}` : ""}" id="main">
       ${

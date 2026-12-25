@@ -30,7 +30,7 @@ ${pageSocialHead({ origin, title: DEMO_TITLE, description: DEMO_DESCRIPTION, pat
 ${DEMO_REPORT_STYLE}
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin, "/demo")}
     <main class="hero-light demo" id="main">
       ${demoReportMain(origin, undefined, { newLook })}

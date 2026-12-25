@@ -42,7 +42,7 @@ export function notFoundHtml(origin = "") {
     <style>
 ${LOST_PAGE_STYLE}    </style>
   </head>
-  <body class="error-page">
+  <body class="error-page" data-site-header>
     ${siteHeader(origin)}
     <main class="hero-light" id="main">
       <section class="lost">
@@ -113,7 +113,7 @@ export function serverErrorHtml({ origin = "", path = "/", retryHref = path, ref
 <html lang="en" data-theme="light">
   <head>${errorPageHead("Something went wrong", "SEO Fix Kit hit an error loading this page. Try again in a moment, or check the status page.")}
   </head>
-  <body class="error-page">
+  <body class="error-page" data-site-header>
     ${siteHeader(origin)}
     <main class="hero-light" id="main">
       <section class="lost">
@@ -187,7 +187,7 @@ export function maintenanceHtml({ origin = "", retryHref = "/", retryAfterSecond
 <html lang="en" data-theme="light">
   <head>${errorPageHead("Down for maintenance", "SEO Fix Kit is down for planned maintenance and will be back shortly.")}
   </head>
-  <body class="error-page">
+  <body class="error-page" data-site-header>
     ${maintenanceHeader(origin)}
     <main class="hero-light" id="main">
       <section class="lost">
