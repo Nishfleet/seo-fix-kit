@@ -39,6 +39,7 @@ import {
 import { aiPromptsHtml } from "../routes/ai-prompts-page.js";
 import { crossSiteRefusal } from "../lib/same-site-forms.js";
 import { withServerLook } from "../lib/new-look.js";
+import { withPageShape } from "../lib/new-look-shape.js";
 import { withLiveCmsClaims } from "../lib/integration-ready.js";
 import { withLiveReportDomainClaims } from "../lib/report-domain-claims.js";
 import { agentSkillsHtml } from "../routes/agent-skills-page.js";
@@ -251,7 +252,14 @@ export function register(app) {
       c.env
     );
     const response = textResponse(
-      newLook ? withServerLook(html, { final: true, origin: new URL(c.req.url).origin }) : html,
+      newLook
+        ? withServerLook(html, {
+            final: true,
+            origin: new URL(c.req.url).origin,
+            path: "/agencies",
+            shape: withPageShape
+          })
+        : html,
       "text/html; charset=utf-8",
       { "cache-control": "no-store", "x-robots-tag": "noindex" }
     );

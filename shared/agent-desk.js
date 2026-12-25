@@ -1,4 +1,7 @@
 import { hasNoindex } from "./robots-directives.js";
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
+/** @typedef {ReturnType<typeof deskIndex>} DeskIndex */
 export const DESK_MAX_PAGES = 80;
 export const DESK_TEXT_CHARS = 1500;
 export const DESK_RESULTS = 5;
@@ -11,6 +14,7 @@ const STOP = new Set(
   )
 );
 
+/** @param {unknown} [text] */
 export const tokens = (text = "") =>
   String(text)
     .toLowerCase()
@@ -20,12 +24,14 @@ export const tokens = (text = "") =>
     .filter((word) => word.length > 1 && !STOP.has(word))
     .map((word) => (word.length > 4 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word));
 
+/** @param {unknown} [text] @param {number} [max] */
 const clean = (text = "", max = 300) =>
   String(text || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
+/** @param {AuditPage} page @returns {(JsonNode | null)[]} */
 function schemaObjects(page) {
   return (page.rendered?.schemaJson || page.static?.schemaJson || []).flatMap((raw) => {
     try {
@@ -41,11 +47,14 @@ function schemaObjects(page) {
 const ORG_TYPES =
   /^(?:Organization|Corporation|LocalBusiness|Store|Restaurant|ProfessionalService|MedicalBusiness|LegalService|HomeAndConstructionBusiness|AutomotiveBusiness|FinancialService|EducationalOrganization|OnlineStore|Hotel|LodgingBusiness|Dentist|Physician)$/;
 
+/** @param {string[]} [schemaJson] */
 export function orgSchemaFacts(schemaJson = []) {
   return siteFacts([{ static: { schemaJson } }]);
 }
 
+/** @param {AuditPage[]} pages */
 function siteFacts(pages) {
+  /** @type {Record<string, string>} */
   const facts = {};
   for (const page of pages)
     for (const [key, value] of Object.entries(page.agentSchema?.org || {}))
@@ -53,13 +62,15 @@ function siteFacts(pages) {
   for (const item of pages.flatMap(schemaObjects)) {
     const types = [item?.["@type"]].flat().filter((type) => typeof type === "string");
     if (!types.some((type) => ORG_TYPES.test(type))) continue;
-    const address = item.address;
+    const node = /** @type {JsonNode} */ (item);
+    const address = node.address;
+    const place = /** @type {JsonNode} */ (address);
     const entries = {
-      name: item.name,
-      telephone: item.telephone,
-      email: item.email,
-      priceRange: item.priceRange,
-      openingHours: [item.openingHours]
+      name: node.name,
+      telephone: node.telephone,
+      email: node.email,
+      priceRange: node.priceRange,
+      openingHours: [node.openingHours]
         .flat()
         .filter((value) => typeof value === "string")
         .join("; "),
@@ -67,7 +78,7 @@ function siteFacts(pages) {
         typeof address === "string"
           ? address
           : address && typeof address === "object"
-            ? [address.streetAddress, address.addressLocality, address.postalCode, address.addressCountry]
+            ? [place.streetAddress, place.addressLocality, place.postalCode, place.addressCountry]
                 .filter((part) => typeof part === "string" && part)
                 .join(", ")
             : ""
@@ -78,10 +89,16 @@ function siteFacts(pages) {
   return facts;
 }
 
+/** @param {{ pages?: AuditPage[], url?: string }} [report] */
 export function deskIndex(report = {}) {
   const pages = (report.pages || []).filter(
-    (page) => page.isHtml !== false && page.status >= 200 && page.status < 300 && !hasNoindex(page.static?.robots)
+    (page) =>
+      page.isHtml !== false &&
+      Number(page.status) >= 200 &&
+      Number(page.status) < 300 &&
+      !hasNoindex(page.static?.robots)
   );
+  /** @type {AuditPage} */
   const home = pages[0] || {};
   const rows = pages.slice(0, DESK_MAX_PAGES).map((page) => {
     const facts = page.rendered?.title ? page.rendered : page.static || {};
@@ -111,11 +128,13 @@ export function deskIndex(report = {}) {
   };
 }
 
+/** @param {unknown} [text] */
 const sentences = (text = "") =>
   String(text)
     .split(/(?<=[.!?])\s+/)
     .filter((part) => part.length > 20);
 
+/** @param {Partial<DeskIndex>} [index] @param {string} [query] @param {number} [limit] */
 export function searchDesk(index = {}, query = "", limit = DESK_RESULTS) {
   const terms = [...new Set(tokens(query))];
   if (!terms.length) return [];
@@ -164,6 +183,7 @@ export function searchDesk(index = {}, query = "", limit = DESK_RESULTS) {
   });
 }
 
+/** @type {Record<string, string>} */
 const factLabels = {
   telephone: "Phone",
   email: "Email",
@@ -172,6 +192,7 @@ const factLabels = {
   priceRange: "Price range"
 };
 
+/** @param {Partial<DeskIndex>} [index] @param {string} [query] */
 export function factAnswer(index = {}, query = "") {
   const words = tokens(query);
   const wants = {
@@ -183,9 +204,10 @@ export function factAnswer(index = {}, query = "") {
   };
   return Object.entries(wants)
     .filter(([key, wanted]) => wanted && index.facts?.[key])
-    .map(([key]) => `${factLabels[key]}: ${index.facts[key]}`);
+    .map(([key]) => `${factLabels[key]}: ${index.facts?.[key]}`);
 }
 
+/** @param {Partial<DeskIndex>} [index] @param {string} [query] */
 export function deskAnswer(index = {}, query = "") {
   const results = searchDesk(index, query);
   const facts = factAnswer(index, query);
@@ -200,6 +222,7 @@ export function deskAnswer(index = {}, query = "") {
   };
 }
 
+/** @param {Partial<DeskIndex>} [index] @param {string} [query] @param {string} [queryId] */
 export function nlwebResponse(index = {}, query = "", queryId = "") {
   const answer = deskAnswer(index, query);
   return {
@@ -221,6 +244,7 @@ export function nlwebResponse(index = {}, query = "", queryId = "") {
   };
 }
 
+/** @param {Partial<DeskIndex>} [index] @param {string} [base] */
 export function deskAgentCard(index = {}, base = "") {
   const name = index.site?.name || "This site";
   return {
@@ -246,6 +270,7 @@ export function deskAgentCard(index = {}, base = "") {
   };
 }
 
+/** @type {[string, RegExp][]} */
 const AGENTS = [
   ["ChatGPT", /ChatGPT|OpenAI|OAI-SearchBot|GPTBot|chatgpt\.com/i],
   ["Claude", /Claude|Anthropic/i],
@@ -256,8 +281,13 @@ const AGENTS = [
   ["Mistral", /Mistral/i]
 ];
 
+/** @param {Headers | Record<string, string>} [headers] */
 export function agentName(headers = {}) {
-  const get = (name) => (typeof headers.get === "function" ? headers.get(name) : headers[name]) || "";
+  /** @param {string} name */
+  const get = (name) =>
+    (typeof headers.get === "function"
+      ? /** @type {Headers} */ (headers).get(name)
+      : /** @type {Record<string, string>} */ (headers)[name]) || "";
   const source = `${get("signature-agent")} ${get("user-agent")}`;
   return (
     AGENTS.find(([, pattern]) => pattern.test(source))?.[0] ||
@@ -265,9 +295,15 @@ export function agentName(headers = {}) {
   );
 }
 
+/** @typedef {{ question: string, count: number, agent?: string }} AskedQuestion */
+
+/** @param {{ agent: string, question: unknown, answered?: unknown }[]} [rows] */
 export function deskSummary(rows = []) {
+  /** @type {Map<string, number>} */
   const byAgent = new Map();
+  /** @type {Map<string, AskedQuestion>} */
   const unanswered = new Map();
+  /** @type {Map<string, AskedQuestion>} */
   const asked = new Map();
   for (const row of rows) {
     byAgent.set(row.agent, (byAgent.get(row.agent) || 0) + 1);
@@ -281,6 +317,7 @@ export function deskSummary(rows = []) {
       unanswered.set(key, gap);
     }
   }
+  /** @param {Map<string, AskedQuestion>} map */
   const sort = (map) => [...map.values()].sort((a, b) => b.count - a.count).slice(0, 20);
   return {
     total: rows.length,
@@ -291,8 +328,10 @@ export function deskSummary(rows = []) {
   };
 }
 
+/** @param {{ host?: string, base?: string }} [site] */
 export function deskSnippets({ host = "", base = "" } = {}) {
   const routes = ["/ask", "/mcp", "/a2a", "/.well-known/agent-card.json", "/.well-known/mcp/server-card.json"];
+  /** @param {string} route */
   const target = (route) =>
     route === "/.well-known/agent-card.json"
       ? "/agent-card.json"

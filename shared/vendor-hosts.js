@@ -40,6 +40,7 @@ export const VENDOR_HOSTS = Object.freeze([
   "tranco-list.eu",
 
   "api.cloudflare.com",
+  "*.cloudflareaccess.com",
   "cloudflare-dns.com",
   "www.cloudflarestatus.com",
   "data.commoncrawl.org",

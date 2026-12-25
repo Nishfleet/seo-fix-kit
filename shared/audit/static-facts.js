@@ -25,7 +25,7 @@ function linkRegions(markup = "") {
   }));
 }
 
-/** @param {string} html the raw HTML as fetched @param {string} url the address it came from @param {{ status?: number }} [fetchResult] */
+/** @param {string} html the raw HTML as fetched @param {string} url the address it came from @param {{ status?: number | null }} [fetchResult] */
 export function extractStaticFacts(html, url, fetchResult = {}) {
   const page = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
@@ -44,16 +44,20 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       .map((match) => decodeEntities(stripTags(match[1])).replace(/\s+/g, " ").trim())
       .find((value) => value.split(" ").length >= 8) || "";
   const regions = linkRegions(staticMarkup);
-  const links = [...staticMarkup.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a>/gi)]
-    .filter((match) => attr(match[1], "href"))
-    .map((match) => ({
-      href: absolute(attr(match[1], "href"), base.href),
-      rawHref: attr(match[1], "href"),
-      text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim(),
-      rel: attr(match[1], "rel") || "",
-      position: regions.find((region) => match.index >= region.start && match.index < region.end)?.position || "content"
-    }))
-    .filter((link) => link.href?.startsWith("http") && URL.canParse(link.href));
+  const links =
+    /** @type {{ href: string, rawHref: string, text: string, rel: string, position: string }[]} the filters keep links with an href that parses as an http URL */ (
+      [...staticMarkup.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a>/gi)]
+        .filter((match) => attr(match[1], "href"))
+        .map((match) => ({
+          href: absolute(attr(match[1], "href"), base.href),
+          rawHref: attr(match[1], "href"),
+          text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim(),
+          rel: attr(match[1], "rel") || "",
+          position:
+            regions.find((region) => match.index >= region.start && match.index < region.end)?.position || "content"
+        }))
+        .filter((link) => link.href?.startsWith("http") && URL.canParse(link.href))
+    );
   const images = [...staticMarkup.matchAll(/<img\b[^>]*>/gi)].map((match) => {
     const alt = attr(match[0], "alt");
     return {

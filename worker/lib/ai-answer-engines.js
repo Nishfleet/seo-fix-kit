@@ -9,7 +9,16 @@ import { allowancePausedMessage, meteredAiFetch, monthlyAllowance, recordSpend }
 import { safeFetch } from "../../shared/url-safety.js";
 import { recordHeartbeats } from "./reliability.js";
 
+/** @typedef {(input: string, init?: any) => Promise<Response>} EngineFetcher */
+/** @typedef {Record<string, any>} EngineContext */
+/** @typedef {{ url: string, title: string }} Citation */
+/** @typedef {{ keys: string[], modelVar: string, defaultModel: string,
+ *   ask(env: Env, model: string, prompt: string, fetcher: EngineFetcher, context?: EngineContext): Promise<any> }} EngineDefinition */
+/** @typedef {{ modelVar: string, defaultModel: string,
+ *   ask(env: Env, model: string, prompt: { system: string, user: string }, fetcher: EngineFetcher): Promise<string> }} JudgeDefinition */
+
 export const GEMINI_KEY_HEARTBEAT = "ai-key:gemini";
+/** @param {{ WAITLIST_DB?: any }} env @param {boolean} ok @param {string} [error] */
 const keyBeat = (env, ok, error = "") =>
   recordHeartbeats(env, [{ name: GEMINI_KEY_HEARTBEAT, ok, error }]).catch(() => {});
 
@@ -24,9 +33,11 @@ const AI_MODE_URL = "https://api.dataforseo.com/v3/serp/google/ai_mode/live/adva
 const JUDGE_ORDER = ["openai", "gemini", "anthropic", "xai"];
 const SCRAPER_API = "https://api.dataforseo.com/v3/ai_optimization";
 const SCRAPER_PENDING = new Set([40601, 40602]);
+/** @type {Readonly<Record<string, string>>} */
 export const SCRAPED_ENGINES = Object.freeze({ openai: "chat_gpt", gemini: "gemini" });
 export const QUEUED_ANSWER_COST_USD = 0.0012;
 export const LIVE_SCRAPED_COST_USD = 0.004;
+/** @type {Readonly<Record<string, string>>} */
 export const RESPONSE_ENGINES = Object.freeze({ perplexity: "perplexity" });
 export const LLM_RESPONSE_COST_USD = 0.01;
 
@@ -81,6 +92,9 @@ export function storedEngineFailure(text) {
   return value;
 }
 
+/** @param {EngineFetcher} fetcher @param {string} url @param {Record<string, string | undefined>} headers @param {unknown} body
+ * @returns {Promise<any>}
+ */
 async function postJson(fetcher, url, headers, body) {
   const response = await fetcher(url, {
     method: "POST",
@@ -96,18 +110,21 @@ async function postJson(fetcher, url, headers, body) {
   return payload;
 }
 
+/** @param {unknown} url @param {unknown} [title] @returns {Citation | null} */
 function citation(url, title = "") {
   const clean = cleanText(url, 500);
   return /^https?:\/\//i.test(clean) ? { url: clean, title: cleanText(title, 160) } : null;
 }
 
+/** @param {Array<Citation | null>} list @returns {Citation[]} */
 function uniqueCitations(list) {
   const seen = new Set();
-  return list
-    .filter((item) => item && !seen.has(item.url) && seen.add(item.url))
-    .slice(0, AI_VISIBILITY_LIMITS.citations);
+  return /** @type {Citation[]} */ (
+    list.filter((item) => item && !seen.has(item.url) && seen.add(item.url)).slice(0, AI_VISIBILITY_LIMITS.citations)
+  );
 }
 
+/** @param {any} payload */
 function parseOpenAi(payload) {
   const parts = [];
   const citations = [];
@@ -128,26 +145,32 @@ function parseOpenAi(payload) {
   return { text: parts.join("\n"), citations: uniqueCitations(citations), model: servedModel(payload?.model) };
 }
 
+/** @param {unknown} value @returns {string} */
 const servedModel = (value) => cleanText(value, 80);
 
+/** @template {object} T @param {T} answer @param {string[]} followUps @returns {T & { followUps?: string[] }} */
 const withFollowUps = (answer, followUps) => (followUps.length ? { ...answer, followUps } : answer);
+/** @param {any} payload @param {Array<{ url: string }>} [cited] */
 export function openAiSearchTrace(payload, cited = []) {
   const calls = (Array.isArray(payload?.output) ? payload.output : []).filter(
-    (item) => item?.type === "web_search_call"
+    (/** @type {any} */ item) => item?.type === "web_search_call"
   );
   const searches = [
     ...new Set(
       calls
-        .flatMap((call) => [call?.action?.query, ...(Array.isArray(call?.action?.queries) ? call.action.queries : [])])
-        .map((query) => cleanText(query, 200))
+        .flatMap((/** @type {any} */ call) => [
+          call?.action?.query,
+          ...(Array.isArray(call?.action?.queries) ? call.action.queries : [])
+        ])
+        .map((/** @type {any} */ query) => cleanText(query, 200))
         .filter(Boolean)
     )
   ].slice(0, 10);
-  const sourcesListed = calls.some((call) => Array.isArray(call?.action?.sources));
+  const sourcesListed = calls.some((/** @type {any} */ call) => Array.isArray(call?.action?.sources));
   const citedUrls = new Set(cited.map((item) => item.url));
   const retrieved = uniqueCitations(
-    calls.flatMap((call) =>
-      (Array.isArray(call?.action?.sources) ? call.action.sources : []).map((source) =>
+    calls.flatMap((/** @type {any} */ call) =>
+      (Array.isArray(call?.action?.sources) ? call.action.sources : []).map((/** @type {any} */ source) =>
         citation(source?.url, source?.title)
       )
     )
@@ -160,19 +183,26 @@ export function openAiSearchTrace(payload, cited = []) {
   };
 }
 
-const filled = (env, keys) => keys.every((name) => String(env?.[name] || "").trim());
+/** @param {Partial<Env> | null | undefined} env @param {string[]} keys @returns {boolean} */
+const filled = (env, keys) =>
+  keys.every((name) => String(/** @type {Record<string, unknown> | null | undefined} */ (env)?.[name] || "").trim());
 
+/** @param {Partial<Env> | null | undefined} env @returns {boolean} */
 export const answerScraperOn = (env) =>
   filled(env, ["DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD"]) && String(env?.AI_ANSWER_SCRAPER ?? "").trim() !== "false";
 
+/** @param {Partial<Env> | null | undefined} env @param {string} key @returns {boolean} */
 export const scrapedEngine = (env, key) => Boolean(SCRAPED_ENGINES[key]) && answerScraperOn(env);
 
+/** @param {Partial<Env> | null | undefined} env @param {string} key @returns {boolean} */
 export const respondedEngine = (env, key) => Boolean(RESPONSE_ENGINES[key]) && answerScraperOn(env);
 
+/** @param {Partial<Env>} env @returns {string} */
 function scraperAuth(env) {
   return `Basic ${btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`)}`;
 }
 
+/** @param {string} key @param {unknown} prompt @param {EngineContext} [context] */
 function scraperTask(key, prompt, context = {}) {
   return {
     keyword: cleanText(prompt, 700),
@@ -182,19 +212,20 @@ function scraperTask(key, prompt, context = {}) {
   };
 }
 
+/** @param {any} payload */
 export function parseLlmScraper(payload) {
   const result = payload?.tasks?.[0]?.result?.[0];
   const items = Array.isArray(result?.items) ? result.items : [];
   const text =
     String(result?.markdown || "").trim() ||
     items
-      .filter((item) => /_text$/.test(String(item?.type || "")))
-      .map((item) => String(item.markdown || item.text || ""))
+      .filter((/** @type {any} */ item) => /_text$/.test(String(item?.type || "")))
+      .map((/** @type {any} */ item) => String(item.markdown || item.text || ""))
       .join("\n");
   const sources = Array.isArray(result?.sources) ? result.sources : [];
-  const citations = uniqueCitations(sources.map((source) => citation(source?.url, source?.title)));
+  const citations = uniqueCitations(sources.map((/** @type {any} */ source) => citation(source?.url, source?.title)));
   const cited = new Set(citations.map((item) => item.url));
-  const listed = (value) => (Array.isArray(value) ? value : []);
+  const listed = (/** @type {any} */ value) => (Array.isArray(value) ? value : []);
   const fanOut = [
     ...new Set(
       listed(result?.fan_out_queries)
@@ -223,6 +254,7 @@ export function parseLlmScraper(payload) {
   };
 }
 
+/** @param {any} task @param {any} response @returns {EngineError} */
 function scraperFailure(task, response) {
   return new EngineError(
     cleanText(
@@ -234,6 +266,7 @@ function scraperFailure(task, response) {
   );
 }
 
+/** @param {Env} env @param {string} key @param {string} prompt @param {EngineFetcher} [fetcher] @param {EngineContext} [context] */
 export async function scrapeAnswerLive(env, key, prompt, fetcher = safeFetch, context = {}) {
   const owner = String(context.owner || "");
   const allowance = await monthlyAllowance(env, owner, owner ? context.plan || "" : "founder");
@@ -263,6 +296,7 @@ export async function scrapeAnswerLive(env, key, prompt, fetcher = safeFetch, co
   return answer;
 }
 
+/** @param {any} payload */
 export function parseLlmResponse(payload) {
   const result = payload?.tasks?.[0]?.result?.[0];
   const parts = [];
@@ -285,6 +319,9 @@ export function parseLlmResponse(payload) {
   };
 }
 
+/** @param {Env} env @param {string} key @param {string} model @param {string} prompt @param {EngineFetcher} [fetcher]
+ * @param {EngineContext} [context]
+ */
 export async function askLlmResponse(env, key, model, prompt, fetcher = safeFetch, context = {}) {
   const owner = String(context.owner || "");
   const allowance = await monthlyAllowance(env, owner, owner ? context.plan || "" : "founder");
@@ -320,6 +357,9 @@ export async function askLlmResponse(env, key, model, prompt, fetcher = safeFetc
   return answer;
 }
 
+/** @param {Partial<Env>} env @param {string} key @param {string} prompt @param {EngineFetcher} [fetcher] @param {EngineContext} [context]
+ * @returns {Promise<string>}
+ */
 export async function postAnswerTask(env, key, prompt, fetcher = safeFetch, context = {}) {
   const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_post`, {
     method: "POST",
@@ -333,6 +373,7 @@ export async function postAnswerTask(env, key, prompt, fetcher = safeFetch, cont
   return String(task.id);
 }
 
+/** @param {Partial<Env>} env @param {string} key @param {string} id @param {EngineFetcher} [fetcher] */
 export async function collectAnswerTask(env, key, id, fetcher = safeFetch) {
   const response = await fetcher(
     `${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_get/advanced/${encodeURIComponent(id)}`,
@@ -350,6 +391,7 @@ export async function collectAnswerTask(env, key, id, fetcher = safeFetch) {
   return answer.text ? { status: "done", answer } : { status: "failed", error: "The answer came back empty." };
 }
 
+/** @param {any} payload */
 function parseAnthropic(payload) {
   const parts = [];
   const citations = [];
@@ -362,6 +404,7 @@ function parseAnthropic(payload) {
   return { text: parts.join(""), citations: uniqueCitations(citations), model: servedModel(payload?.model) };
 }
 
+/** @param {any} payload */
 function parsePerplexity(payload) {
   if (payload?.status && payload.status !== "completed") {
     throw new EngineError(String(payload?.error?.message || `Perplexity run ${payload.status}.`), 502, {
@@ -370,28 +413,30 @@ function parsePerplexity(payload) {
   }
   const output = Array.isArray(payload?.output) ? payload.output : [];
   const text = output
-    .filter((item) => item?.type === "message")
-    .flatMap((item) => item.content || [])
-    .filter((part) => part?.type === "output_text")
-    .map((part) => String(part.text || ""))
+    .filter((/** @type {any} */ item) => item?.type === "message")
+    .flatMap((/** @type {any} */ item) => item.content || [])
+    .filter((/** @type {any} */ part) => part?.type === "output_text")
+    .map((/** @type {any} */ part) => String(part.text || ""))
     .join("");
   const results = output
-    .filter((item) => item?.type === "search_results")
-    .flatMap((item) => item.results || [])
-    .map((row) => citation(row?.url, row?.title));
+    .filter((/** @type {any} */ item) => item?.type === "search_results")
+    .flatMap((/** @type {any} */ item) => item.results || [])
+    .map((/** @type {any} */ row) => citation(row?.url, row?.title));
   return withFollowUps(
     { text, citations: uniqueCitations(results), model: servedModel(payload?.model) },
     perplexityFollowUps(payload)
   );
 }
 
+/** @param {string} model @returns {string} */
 export const perplexityModel = (model) =>
   String(model || "").includes("/") ? model : `perplexity/${model || "sonar"}`;
 
+/** @param {any} payload */
 function parseGemini(payload) {
   const candidate = payload?.candidates?.[0];
-  const text = (candidate?.content?.parts || []).map((part) => String(part?.text || "")).join("");
-  const citations = (candidate?.groundingMetadata?.groundingChunks || []).map((chunk) =>
+  const text = (candidate?.content?.parts || []).map((/** @type {any} */ part) => String(part?.text || "")).join("");
+  const citations = (candidate?.groundingMetadata?.groundingChunks || []).map((/** @type {any} */ chunk) =>
     citation(chunk?.web?.uri, chunk?.web?.title)
   );
   return { text, citations: uniqueCitations(citations), model: servedModel(payload?.modelVersion) };
@@ -400,6 +445,7 @@ function parseGemini(payload) {
 const GROUNDING_REDIRECT = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
 const REDIRECT_TIMEOUT_MS = 4000;
 
+/** @param {string} url @param {EngineFetcher} fetcher @returns {Promise<string>} */
 async function groundingTarget(url, fetcher) {
   try {
     const response = await fetcher(url, {
@@ -415,7 +461,9 @@ async function groundingTarget(url, fetcher) {
   }
 }
 
+/** @param {unknown} title @param {string} url @returns {boolean} */
 function domainOnlyTitle(title, url) {
+  /** @param {unknown} value */
   const bare = (value) =>
     String(value || "")
       .trim()
@@ -424,6 +472,7 @@ function domainOnlyTitle(title, url) {
   return !bare(title) || /^[a-z0-9.-]+\.[a-z]{2,}$/.test(bare(title)) || bare(title) === bare(new URL(url).hostname);
 }
 
+/** @param {Citation[]} citations @param {EngineFetcher} fetcher @returns {Promise<Citation[]>} */
 export async function resolveGroundingLinks(citations, fetcher) {
   const resolved = await Promise.all(
     citations.map(async (item) => {
@@ -435,32 +484,42 @@ export async function resolveGroundingLinks(citations, fetcher) {
   return uniqueCitations(resolved);
 }
 
+/** @param {any} payload */
 export function parseBrave(payload) {
   const results = (Array.isArray(payload?.web?.results) ? payload.web.results : []).slice(0, 10);
+  /** @param {unknown} value */
   const strip = (value) =>
     String(value || "")
       .replace(/<\/?strong>/g, "")
       .replace(/[<>]/g, "");
   return withFollowUps(
     {
-      text: results.map((row, index) => `${index + 1}. ${strip(row?.title)}: ${strip(row?.description)}`).join("\n"),
-      citations: uniqueCitations(results.map((row) => citation(row?.url, strip(row?.title)))),
+      text: results
+        .map(
+          (/** @type {any} */ row, /** @type {number} */ index) =>
+            `${index + 1}. ${strip(row?.title)}: ${strip(row?.description)}`
+        )
+        .join("\n"),
+      citations: uniqueCitations(results.map((/** @type {any} */ row) => citation(row?.url, strip(row?.title)))),
       model: "brave-web-search"
     },
     braveFollowUps(payload)
   );
 }
 
+/** @param {EngineContext | null | undefined} context @returns {string} */
 function askedCountry(context) {
   const country = String(context?.market?.country || "").toUpperCase();
   return !context?.location && /^[A-Z]{2}$/.test(country) ? country : "";
 }
 
+/** @param {Record<string, unknown>} tool @param {EngineContext | null | undefined} context */
 function locatedTool(tool, context) {
   const country = askedCountry(context);
   return country ? { ...tool, user_location: { type: "approximate", country } } : tool;
 }
 
+/** @param {unknown} model @returns {boolean} */
 const anthropicFallbacks = (model) => /^claude-(opus-5|fable-5|sonnet-5-[56])/.test(String(model || ""));
 
 /** @param {string} model
@@ -487,6 +546,7 @@ export function anthropicAnswerBody(model, prompt, context = {}) {
   };
 }
 
+/** @type {Record<string, EngineDefinition>} */
 const ENGINES = {
   openai: {
     keys: ["AI_VISIBILITY_OPENAI_API_KEY"],
@@ -571,9 +631,11 @@ const ENGINES = {
           }
         );
       } catch (error) {
-        await keyBeat(env, false, cleanText(error?.message || "error", 200));
+        await keyBeat(env, false, cleanText(/** @type {any} */ (error)?.message || "error", 200));
         if (!scrapedEngine(env, "gemini")) throw error;
-        console.warn(`Gemini key failed (${cleanText(error?.message || "error", 120)}); using the Gemini scraper`);
+        console.warn(
+          `Gemini key failed (${cleanText(/** @type {any} */ (error)?.message || "error", 120)}); using the Gemini scraper`
+        );
         return scrapeAnswerLive(env, "gemini", prompt, fetcher, context);
       }
       await keyBeat(env, true);
@@ -637,6 +699,7 @@ ENGINES.brave = {
   }
 };
 
+/** @type {Record<string, JudgeDefinition>} */
 const JUDGES = {
   openai: {
     modelVar: "AI_VISIBILITY_JUDGE_OPENAI_MODEL",
@@ -739,9 +802,16 @@ ENGINES[AI_MODE_ENGINE] = {
   }
 };
 
+/** @param {Partial<Env>} env @returns {{ key: string, model: string } | null} */
 export function judgeEngine(env) {
   const key = JUDGE_ORDER.find((name) => filled(env, ENGINES[name].keys) && !engineHealth.off.has(name));
-  return key ? { key, model: cleanText(env[JUDGES[key].modelVar], 80) || JUDGES[key].defaultModel } : null;
+  return key
+    ? {
+        key,
+        model:
+          cleanText(/** @type {Record<string, unknown>} */ (env)[JUDGES[key].modelVar], 80) || JUDGES[key].defaultModel
+      }
+    : null;
 }
 
 /** @param {any} env
@@ -756,6 +826,7 @@ export function askJudge(env, judge, prompt, fetcher = safeFetch, billing = {}) 
   return definition.ask(env, judge.model, prompt, meteredAiFetch(env, "ai-visibility-judge", fetcher, billing));
 }
 
+/** @param {Partial<Env>} env */
 export function engineStatus(env) {
   return ENGINE_KEYS.map((key) => ({
     key,
@@ -764,13 +835,15 @@ export function engineStatus(env) {
     ...(respondedEngine(env, key) && !filled(env, ENGINES[key].keys) ? { relayed: true } : {}),
     optIn: OPT_IN_ENGINES.has(key),
     secrets: ENGINES[key].keys,
-    model: cleanText(env[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
+    model:
+      cleanText(/** @type {Record<string, unknown>} */ (env)[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
   }));
 }
 
 const MEASURED_DAYS = 14;
 const MEASURED_MIN_ANSWERS = 5;
 
+/** @param {string} served @param {string} configured @returns {boolean} */
 const sameModel = (served, configured) =>
   Boolean(served && configured) && (served.startsWith(configured) || configured.startsWith(served));
 
@@ -788,9 +861,10 @@ export async function recentAnswerCosts(env, now = Date.now()) {
     .bind(since)
     .all()
     .catch(() => null);
+  /** @type {Record<string, Array<{ model: string, answers: number, usd: number }>>} */
   const out = {};
   for (const row of rows?.results || [])
-    (out[row.provider] ||= []).push({
+    (out[/** @type {string} */ (row.provider)] ||= []).push({
       model: String(row.model || ""),
       answers: Number(row.answers) || 0,
       usd: Number(row.usd) || 0
@@ -798,6 +872,9 @@ export async function recentAnswerCosts(env, now = Date.now()) {
   return out;
 }
 
+/** @param {{ key: string, model: string }} engine @param {Record<string, Array<{ model: string, answers: number, usd: number }>>} measured
+ * @returns {number | null}
+ */
 function directAnswerCost(engine, measured) {
   const seen = (measured[engine.key] || []).filter((row) => sameModel(row.model, engine.model));
   const answers = seen.reduce((sum, row) => sum + row.answers, 0);
@@ -812,6 +889,7 @@ function directAnswerCost(engine, measured) {
  *   an engine asked through its API is quoted at what its answers really cost lately, and at the configured model's
  *   list price for a typical answer until enough have been measured. */
 export function answerUnitCosts(env, { queued = false, measured = {} } = {}) {
+  /** @type {Record<string, number>} */
   const costs = { ...PROVIDER_UNIT_COST_USD };
   for (const engine of engineStatus(env)) {
     const usd = directAnswerCost(engine, measured);
@@ -828,12 +906,14 @@ export function answerUnitCosts(env, { queued = false, measured = {} } = {}) {
   return costs;
 }
 
+/** @param {Partial<Env>} env @param {{ withOptIn?: boolean }} [options] @returns {Array<{ key: string, model: string, optIn?: boolean }>} */
 export function configuredEngines(env, { withOptIn = false } = {}) {
   return engineStatus(env)
     .filter((engine) => engine.on && (withOptIn || !engine.optIn))
     .map(({ key, model, optIn }) => ({ key, model, ...(optIn ? { optIn } : {}) }));
 }
 
+/** @type {Record<string, string>} */
 const ENGINE_NAMES = { ...PROVIDER_LABELS, brave: "Brave Search" };
 
 /** @description Statuses that mean the engine can't answer until someone acts: a bad or revoked key (401, 403) or an account
@@ -842,6 +922,7 @@ const UNPAID_STATUSES = new Set([401, 402, 403]);
 const HEALTH_TTL_MS = 10 * 60_000;
 const HEALTH_LOOKBACK_DAYS = 14;
 const HEALTH_TIMEOUT_MS = 800;
+/** @type {{ at: number, off: Map<string, { status: number, at: string }> }} */
 let engineHealth = { at: 0, off: new Map() };
 
 /** @description Reads, at most every ten minutes per isolate, which engines' latest AI visibility call failed for a
@@ -852,27 +933,31 @@ let engineHealth = { at: 0, off: new Map() };
 export async function refreshEngineHealth(env, now = Date.now()) {
   if (now - engineHealth.at < HEALTH_TTL_MS || !env?.WAITLIST_DB) return engineHealth.off;
   const since = new Date(now - HEALTH_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
-  const rows = await Promise.race([
-    Promise.resolve()
-      .then(() =>
-        env.WAITLIST_DB.prepare(
-          `SELECT provider, status, at FROM ai_call_log WHERE id IN (SELECT MAX(id) FROM ai_call_log WHERE feature =
+  const rows = /** @type {D1Result<Record<string, unknown>> | null} */ (
+    await Promise.race([
+      Promise.resolve()
+        .then(() =>
+          env.WAITLIST_DB.prepare(
+            `SELECT provider, status, at FROM ai_call_log WHERE id IN (SELECT MAX(id) FROM ai_call_log WHERE feature =
             'ai-visibility' AND day >= ? GROUP BY provider)`
+          )
+            .bind(since)
+            .all()
         )
-          .bind(since)
-          .all()
-      )
-      .catch(() => null),
-    new Promise((resolve) => {
-      timer = setTimeout(() => resolve(null), HEALTH_TIMEOUT_MS);
-    })
-  ]);
+        .catch(() => null),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), HEALTH_TIMEOUT_MS);
+      })
+    ])
+  );
   clearTimeout(timer);
   if (!rows) {
     engineHealth = { at: now, off: engineHealth.off };
     return engineHealth.off;
   }
+  /** @type {Map<string, { status: number, at: string }>} */
   const off = new Map();
   for (const row of rows.results || [])
     if (UNPAID_STATUSES.has(Number(row.status)))
@@ -884,8 +969,8 @@ export async function refreshEngineHealth(env, now = Date.now()) {
 /** @returns {Map<string, { status: number, at: string }>} the engines last seen failing for a key or credit */
 export const enginesOff = () => engineHealth.off;
 
-/** @param {any} env @returns {Array<{ key: string, model: string, optIn?: boolean }>} the switched-on engines whose
- * last call didn't fail for a bad key or no credit */
+/** @param {any} env @param {{ withOptIn?: boolean }} [options] @returns {Array<{ key: string, model: string, optIn?: boolean }>} the
+ * switched-on engines whose last call didn't fail for a bad key or no credit */
 export function answeringEngines(env, options = {}) {
   return configuredEngines(env, options).filter((engine) => !engineHealth.off.has(engine.key));
 }
@@ -895,10 +980,12 @@ export function resetEngineHealth() {
   engineHealth = { at: 0, off: new Map() };
 }
 
+/** @param {string} key @returns {string} */
 export const engineName = (key) => ENGINE_NAMES[key] || key;
 
 /** @returns {string} the engines AI visibility tracking asks right now, like "ChatGPT, Claude and Gemini"; empty
- * while no engine key is set, so public copy never names an engine that is off. */
+ * while no engine key is set, so public copy never names an engine that is off.
+ * @param {any} env */
 export function trackedEnginesText(env) {
   const names = answeringEngines(env).map((engine) => engineName(engine.key));
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
@@ -950,9 +1037,15 @@ export async function aiEngineErrorAlerts(env, now = Date.now()) {
     .bind(...vendorTexts, new Date(now - 24 * 60 * 60 * 1000).toISOString())
     .all();
   return (rows.results || [])
-    .map((row) => ({ engine: String(row.provider), asked: Number(row.asked) || 0, failed: Number(row.failed) || 0 }))
-    .filter((row) => row.failed >= ENGINE_ALERT_MIN_FAILED && row.failed >= row.asked * ENGINE_ALERT_SHARE)
-    .map((row) => ({
+    .map((/** @type {any} */ row) => ({
+      engine: String(row.provider),
+      asked: Number(row.asked) || 0,
+      failed: Number(row.failed) || 0
+    }))
+    .filter(
+      (/** @type {any} */ row) => row.failed >= ENGINE_ALERT_MIN_FAILED && row.failed >= row.asked * ENGINE_ALERT_SHARE
+    )
+    .map((/** @type {any} */ row) => ({
       key: `ai-engine-errors:${row.engine}`,
       line: `AI visibility engine ${row.engine}: ${row.failed} of ${row.asked} answers failed on the provider's side in the last 24 hours. Check its key, credit and status page.`
     }));

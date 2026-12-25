@@ -1,6 +1,6 @@
 import { collapse, isUiLanguage, lookupText } from "../../shared/ui-language.js";
 import { cleanLocale } from "../../shared/client-locale.js";
-import { readOverlay, readStatic } from "../routes/ui-translation.js";
+import { readOverlay, readStatic } from "./ui-overlays.js";
 import { workspaceSettings } from "./workspace-settings.js";
 import { emailHelpLine } from "../../shared/email-layout-text.js";
 

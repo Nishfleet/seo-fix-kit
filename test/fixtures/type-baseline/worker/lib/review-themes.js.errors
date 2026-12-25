@@ -1,5 +1,4 @@
 TS2339: Property 'findings' does not exist on type '{ you: any; rivals: any; rows: { theme: string; label: "Booking and availability" | "Cleanliness" | "Communi
-TS2345: Argument of type '{ reportId: any; }' is not assignable to parameter of type 'null | undefined'.
 TS7006: Parameter 'block' implicitly has an 'any' type.
 TS7006: Parameter 'code' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

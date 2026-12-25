@@ -1,17 +1,7 @@
-TS2322: Type '{ id: any; url: any; targetHost: any; createdAt: any; scannedAt: any; updatedAt: any; } | null | undefined' is not assignable to type '{} | undefi
 TS2339: Property 'action' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
 TS2339: Property 'action' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
 TS2339: Property 'action' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
 TS2339: Property 'action' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
-TS2339: Property 'data' does not exist on type '{ data: { approvalState?: unknown; approval_state?: unknown; executionState?: unknown; execution_state?: unknown
-TS2339: Property 'data' does not exist on type '{ data: { issueId: string; issue_id: string; proposedChange: string; proposed_change: string; acceptance: string
-TS2339: Property 'data' does not exist on type '{ data: { issueId: string; issue_id: string; status?: unknown; actionMode?: unknown; action_mode?: unknown; reru
-TS2339: Property 'error' does not exist on type '{ data: { approvalState?: unknown; approval_state?: unknown; executionState?: unknown; execution_state?: unknow
-TS2339: Property 'error' does not exist on type '{ data: { approvalState?: unknown; approval_state?: unknown; executionState?: unknown; execution_state?: unknow
-TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; proposedChange: string; proposed_change: string; acceptance: strin
-TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; proposedChange: string; proposed_change: string; acceptance: strin
-TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; status?: unknown; actionMode?: unknown; action_mode?: unknown; rer
-TS2339: Property 'error' does not exist on type '{ data: { issueId: string; issue_id: string; status?: unknown; actionMode?: unknown; action_mode?: unknown; rer
 TS2339: Property 'error' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; issu
 TS2339: Property 'error' does not exist on type '{ ok: boolean; } | { ok: boolean; error: any; status: number; }'.

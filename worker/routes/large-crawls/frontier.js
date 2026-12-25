@@ -6,7 +6,16 @@ import { runD1BatchChunks } from "../../lib/db.js";
 import { sha256Hex, workerLargeCrawlId } from "../../lib/security.js";
 import { cleanText } from "../../lib/text.js";
 
-export async function insertLargeRenderedCrawl(env, created = {}) {
+/** @typedef {import("./types").LargeCrawlAccess} LargeCrawlAccess */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlBatch} LargeCrawlBatch */
+/** @typedef {import("../../../shared/large-crawl-types").LargeCrawlFrontierRow} LargeCrawlFrontierRow */
+/** @typedef {ReturnType<typeof createLargeRenderedCrawlJob>} CreatedLargeCrawl */
+/** @typedef {ReturnType<typeof import("../../../shared/large-rendered-crawl.js").normalizeLargeRenderedCrawlRequest>} NormalizedLargeCrawlRequest */
+
+/** @typedef {{ kind?: string, jobId?: string, rows?: LargeCrawlFrontierRow[], finalStatus?: string }} LargeCrawlFrontierMessage one queued chunk of frontier rows to store */
+
+/** @param {Env} env @param {CreatedLargeCrawl} [created] always passed: the empty default would fail on created.job */
+export async function insertLargeRenderedCrawl(env, created = /** @type {CreatedLargeCrawl} */ ({})) {
   const job = created.job;
   const jobStatement = env.WAITLIST_DB.prepare(
     `INSERT INTO large_crawl_jobs
@@ -79,6 +88,7 @@ export async function insertLargeRenderedCrawl(env, created = {}) {
   );
 }
 
+/** @param {Env} env @param {string} jobId @param {Partial<NormalizedLargeCrawlRequest>} [normalized] @param {Partial<LargeCrawlAccess>} [access] */
 export async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, normalized = {}, access = {}) {
   if (!jobId || !normalized.targetUrl) return;
   try {
@@ -147,7 +157,11 @@ export async function ingestRemainingLargeRenderedCrawlFrontier(env, jobId, norm
     await env.WAITLIST_DB.prepare(
       `UPDATE large_crawl_jobs SET frontier_ingestion_status = 'failed', error = ?, updated_at = ? WHERE id = ?`
     )
-      .bind(cleanText(error?.message || "Frontier ingestion failed.", 500), new Date().toISOString(), jobId)
+      .bind(
+        cleanText(/** @type {Error | undefined} */ (error)?.message || "Frontier ingestion failed.", 500),
+        new Date().toISOString(),
+        jobId
+      )
       .run();
   }
 }
@@ -156,8 +170,11 @@ export const LARGE_CRAWL_FRONTIER_MESSAGE = "large-crawl-frontier";
 
 const LARGE_CRAWL_FRONTIER_MESSAGE_BYTES = 90_000;
 
+/** @param {LargeCrawlFrontierRow[]} [rows] */
 export function largeCrawlFrontierChunks(rows = []) {
+  /** @type {LargeCrawlFrontierRow[][]} */
   const chunks = [];
+  /** @type {LargeCrawlFrontierRow[]} */
   let chunk = [];
   let bytes = 0;
   for (const row of rows) {
@@ -174,6 +191,7 @@ export function largeCrawlFrontierChunks(rows = []) {
   return chunks;
 }
 
+/** @param {Env} env @param {LargeCrawlFrontierMessage} [message] */
 export async function storeLargeCrawlFrontierChunk(env, message = {}) {
   const jobId = String(message.jobId || "");
   if (!jobId || jobId.length > 80) return;
@@ -202,6 +220,7 @@ export async function storeLargeCrawlFrontierChunk(env, message = {}) {
   ]);
 }
 
+/** @param {number} [frontierCount] @param {number} [targetPages] @param {{ summary?: { truncated?: boolean, [field: string]: unknown } }} [inventory] */
 export function largeCrawlFrontierIngestionStatus(frontierCount = 0, targetPages = 0, inventory = {}) {
   const stored = Number(frontierCount || 0);
   if (!stored) return "empty";
@@ -209,6 +228,7 @@ export function largeCrawlFrontierIngestionStatus(frontierCount = 0, targetPages
   return inventory.summary?.truncated ? "partial" : "complete";
 }
 
+/** @param {Env} env @param {Partial<LargeCrawlBatch>} [batch] @param {{ orIgnore?: boolean }} [options] */
 export function largeCrawlBatchInsertStatement(env, batch = {}, options = {}) {
   return env.WAITLIST_DB.prepare(
     `INSERT${options.orIgnore ? " OR IGNORE" : ""} INTO large_crawl_batches
@@ -234,6 +254,7 @@ export function largeCrawlBatchInsertStatement(env, batch = {}, options = {}) {
   );
 }
 
+/** @param {Env} env @param {Partial<LargeCrawlFrontierRow>} [row] @param {{ orIgnore?: boolean }} [options] */
 export function largeCrawlFrontierInsertStatement(env, row = {}, options = {}) {
   return env.WAITLIST_DB.prepare(
     `INSERT${options.orIgnore ? " OR IGNORE" : ""} INTO large_crawl_frontier
@@ -257,6 +278,7 @@ export function largeCrawlFrontierInsertStatement(env, row = {}, options = {}) {
   );
 }
 
+/** @param {string} [targetUrl] @param {{ normalizedUrl?: string, url?: string }[] | null} [frontierRows] */
 export async function largeCrawlFingerprint(targetUrl = "", frontierRows = []) {
   return sha256Hex(
     [targetUrl, ...(frontierRows || []).slice(0, 50000).map((row) => row.normalizedUrl || row.url || "")].join("\n")

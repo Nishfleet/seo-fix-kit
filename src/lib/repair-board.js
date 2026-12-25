@@ -29,6 +29,7 @@ export function mergeRepairQueueWithCollaboration(queueItems = [], collaboration
     const collaboration = collaborationByIssue.get(item.issueId) || {};
     return {
       ...item,
+      teamProblem: collaborationByIssue.has(item.issueId),
       assigneeEmail: collaboration.assigneeEmail || "",
       dueOn: collaboration.dueOn || "",
       note: collaboration.note || "",

@@ -1,6 +1,10 @@
+/** @param {string} column */
 const DUPLICATE = (column) =>
   `p.${column} IS NOT NULL AND p.${column} <> '' AND p.${column} IN (SELECT ${column} FROM large_crawl_url_proofs WHERE crawl_job_id = ?1 AND ${column} IS NOT NULL AND ${column} <> '' GROUP BY ${column} HAVING COUNT(*) > 1)`;
 
+/** @typedef {{ id: string, severity: string, title: string, fix: string, where: string }} LargeCrawlIssue */
+
+/** @type {LargeCrawlIssue[]} */
 export const LARGE_CRAWL_ISSUES = [
   {
     id: "error-status",
@@ -103,6 +107,7 @@ export const LARGE_CRAWL_ISSUES = [
   }
 ];
 
+/** @param {string} id */
 export const largeCrawlIssue = (id) => LARGE_CRAWL_ISSUES.find((issue) => issue.id === id) || null;
 
 export function largeCrawlSummarySql() {
@@ -112,6 +117,7 @@ export function largeCrawlSummarySql() {
   return `SELECT COUNT(*) AS pages, ${columns.join(", ")} FROM large_crawl_url_proofs AS p WHERE p.crawl_job_id = ?1`;
 }
 
+/** @param {Record<string, unknown> | null} [row] the largeCrawlSummarySql row: pages, then one count per issue as i0, i1 and so on */
 export function largeCrawlSummaryFromRow(row = {}) {
   const pages = Number(row?.pages || 0);
   const issues = LARGE_CRAWL_ISSUES.map((issue, index) => ({
@@ -121,6 +127,7 @@ export function largeCrawlSummaryFromRow(row = {}) {
     fix: issue.fix,
     count: Number(row?.[`i${index}`] || 0)
   })).filter((issue) => issue.count > 0);
+  /** @param {string} severity */
   const bySeverity = (severity) =>
     issues.filter((issue) => issue.severity === severity).reduce((sum, issue) => sum + issue.count, 0);
   return {
@@ -132,6 +139,7 @@ export function largeCrawlSummaryFromRow(row = {}) {
   };
 }
 
+/** @param {LargeCrawlIssue} issue */
 export function largeCrawlIssueRowsSql(issue) {
   return `SELECT p.url, p.final_url, p.status_code, p.title, p.canonical, p.robots FROM large_crawl_url_proofs AS p WHERE p.crawl_job_id = ?1 AND (${issue.where}) ORDER BY p.url LIMIT 50000`;
 }

@@ -5,6 +5,7 @@ import { deleteReportRowsWithBlobs, reportJsonForRow } from "../../lib/report-da
 import { isSafeReportId, isSafeUuid, parseJson } from "../../lib/text.js";
 import { reportWithAuditRow } from "../../../shared/repair-action-rules.js";
 
+/** @param {string} rawUrl @param {string} prefix @param {string} [suffix] @returns {string} */
 export function apiAuditIdFromPath(rawUrl, prefix, suffix = "") {
   const pathname = new URL(rawUrl).pathname;
   const withoutPrefix = pathname.slice(prefix.length);
@@ -12,7 +13,11 @@ export function apiAuditIdFromPath(rawUrl, prefix, suffix = "") {
   return decodeURIComponent(value.replace(/^\/|\/$/g, ""));
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode?: unknown }} access @param {string} id
+ * @param {{ allowTeaser?: boolean }} [options]
+ */
 export async function resolveApiAuditReport(env, access, id, { allowTeaser = false } = {}) {
+  /** @type {Record<string, any> | null} */
   let job = null;
   let reportId = id;
   if (isSafeUuid(id)) {
@@ -60,6 +65,7 @@ export async function resolveApiAuditReport(env, access, id, { allowTeaser = fal
   return { ok: true, locked, job, report: reportWithAuditRow(parsedReport, row, reportId) };
 }
 
+/** @param {Env} env @param {{ ownerEmail: string }} access @param {string} reportId @param {any} [report] */
 export async function apiRepairQueueOverlay(env, access, reportId, report = {}) {
   if (!isSafeReportId(reportId)) return { items: [], byIssue: new Map() };
   const [queueRows, actionRows] = await Promise.all([
@@ -76,6 +82,7 @@ export async function apiRepairQueueOverlay(env, access, reportId, report = {}) 
   return { items, byIssue: new Map(items.map((item) => [item.issueId, item])) };
 }
 
+/** @param {Request} request */
 export const teaserLock = (request) => ({
   teaser: true,
   code: "PLAN_REQUIRED",

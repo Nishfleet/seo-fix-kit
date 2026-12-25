@@ -1,9 +1,3 @@
-TS2339: Property 'data' does not exist on type '{ data: { issueId: string; body: string; visibility?: "client" | "team" | undefined; }; } | { error: { error: st
-TS2339: Property 'data' does not exist on type '{ data: { issueId: string; body: string; visibility?: "client" | "team" | undefined; }; } | { error: { error: st
-TS2339: Property 'data' does not exist on type '{ data: { issueId: string; body: string; visibility?: "client" | "team" | undefined; }; } | { error: { error: st
-TS2339: Property 'data' does not exist on type '{ data: { issueId: string; body: string; visibility?: "client" | "team" | undefined; }; } | { error: { error: st
-TS2339: Property 'error' does not exist on type '{ data: { issueId: string; body: string; visibility?: "client" | "team" | undefined; }; } | { error: { error: s
-TS2339: Property 'error' does not exist on type '{ data: { issueId: string; body: string; visibility?: "client" | "team" | undefined; }; } | { error: { error: s
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

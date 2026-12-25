@@ -13,6 +13,10 @@ const TRANSACTIONAL =
 const COMMERCIAL =
   /(?<![\p{L}\p{N}])(best|top|vs|versus|alternatives?|compare|comparison|compared|reviews?|recommend|recommended|recommendations?|which|worth it|legit|any good|reliable|trustworthy|pros and cons|rated|leading|better|good for|options for|should i)(?![\p{L}\p{N}])/iu;
 
+/** @typedef {{ intent?: string, branded?: boolean }} PromptTags */
+/** @typedef {{ host?: string, name?: string, aliases?: string[] }} PromptBrand */
+
+/** @param {unknown} text @returns {string} */
 export function promptIntent(text) {
   const value = String(text || "");
   if (TRANSACTIONAL.test(value)) return "transactional";
@@ -20,8 +24,10 @@ export function promptIntent(text) {
   return "informational";
 }
 
+/** @param {string} value @returns {string} */
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {PromptBrand} [brand] @returns {RegExp[]} */
 function brandPatterns(brand = {}) {
   const host = String(brand.host || "").toLowerCase();
   const label = host.split(".").filter(Boolean).at(-2) || "";
@@ -31,23 +37,28 @@ function brandPatterns(brand = {}) {
   );
 }
 
+/** @param {unknown} text @param {PromptBrand} [brand] @returns {boolean} */
 export function promptBranded(text, brand) {
   const value = String(text || "");
   return brandPatterns(brand).some((pattern) => pattern.test(value));
 }
 
+/** @param {any} prompt @returns {PromptTags} */
 export function cleanPromptTags(prompt) {
   if (!prompt || typeof prompt !== "object") return {};
   const auto = new Set(Array.isArray(prompt.auto) ? prompt.auto : []);
+  /** @type {PromptTags} */
   const out = {};
   if (!auto.has("intent") && PROMPT_INTENTS.includes(prompt.intent)) out.intent = prompt.intent;
   if (!auto.has("branded") && typeof prompt.branded === "boolean") out.branded = prompt.branded;
   return out;
 }
 
+/** @param {any} prompt @param {PromptBrand} [brand] @returns {{ branded: boolean, intent: string, auto: string[] }} */
 export function tagPrompt(prompt, brand) {
   const text = typeof prompt === "string" ? prompt : prompt?.text || "";
   const owner = cleanPromptTags(prompt);
+  /** @type {string[]} */
   const auto = [];
   if (owner.branded === undefined) auto.push("branded");
   if (owner.intent === undefined) auto.push("intent");
@@ -58,10 +69,12 @@ export function tagPrompt(prompt, brand) {
   };
 }
 
+/** @param {any[]} [prompts] @param {PromptBrand} [brand] @returns {any[]} */
 export function tagPrompts(prompts = [], brand = {}) {
   return prompts.map((prompt) => ({ ...prompt, ...tagPrompt(prompt, brand) }));
 }
 
+/** @param {unknown} next @param {any[]} [saved] @returns {unknown} */
 export function keepSavedTags(next, saved = []) {
   if (!Array.isArray(next)) return next;
   const byKey = new Map(
@@ -79,7 +92,9 @@ export function keepSavedTags(next, saved = []) {
   });
 }
 
+/** @param {any[]} [prompts] @returns {Record<string, PromptTags>} */
 export function promptTagOverrides(prompts = []) {
+  /** @type {Record<string, PromptTags>} */
   const out = {};
   for (const prompt of prompts) {
     const tags = cleanPromptTags(prompt);
@@ -88,6 +103,7 @@ export function promptTagOverrides(prompts = []) {
   return out;
 }
 
+/** @param {number} part @param {number} whole @returns {number | null} */
 const rate = (part, whole) => (whole ? Math.round((part * 100) / whole) : null);
 
 export const SEGMENT_KEYS = Object.freeze(
@@ -96,16 +112,22 @@ export const SEGMENT_KEYS = Object.freeze(
   )
 );
 
+/** @param {any[]} [samples] @param {any} [site] */
 export function promptSegments(samples = [], site = {}) {
   const overrides = site.promptTags || {};
+  /** @type {Map<string, { branded: boolean, intent: string, auto: string[] }>} */
   const tags = new Map();
+  /** @param {string} text */
   const tagOf = (text) => {
     if (!tags.has(text)) tags.set(text, tagPrompt({ text, ...(overrides[text] || {}) }, site.brand));
-    return tags.get(text);
+    return /** @type {{ branded: boolean, intent: string, auto: string[] }} */ (tags.get(text));
   };
-  const names = (site.competitors || []).map((entity) => entity.name).filter(Boolean);
+  const names = (site.competitors || []).map((/** @type {any} */ entity) => entity.name).filter(Boolean);
   const cells = Object.fromEntries(
-    SEGMENT_KEYS.map((key) => [key, { prompts: new Set(), answers: 0, named: 0, cited: 0, rivals: 0 }])
+    SEGMENT_KEYS.map((key) => [
+      key,
+      { prompts: /** @type {Set<string>} */ (new Set()), answers: 0, named: 0, cited: 0, rivals: 0 }
+    ])
   );
   for (const sample of samples) {
     if (!sample?.prompt) continue;
@@ -118,9 +140,12 @@ export function promptSegments(samples = [], site = {}) {
       cell.answers += 1;
       if (sample.mentioned) cell.named += 1;
       if (sample.cited) cell.cited += 1;
-      cell.rivals += (sample.competitors || []).filter((row) => row?.mentioned && names.includes(row.name)).length;
+      cell.rivals += (sample.competitors || []).filter(
+        (/** @type {any} */ row) => row?.mentioned && names.includes(row.name)
+      ).length;
     }
   }
+  /** @type {Record<string, { prompts: number, answers: number, mentionRate: number | null, citationRate: number | null, share: number | null }>} */
   const out = {};
   for (const [key, cell] of Object.entries(cells)) {
     if (!cell.prompts.size) continue;
@@ -141,16 +166,21 @@ export function promptSegments(samples = [], site = {}) {
   };
 }
 
+/** @param {any} segments @param {string} [branding] @param {string} [intent] @returns {any} */
 export function segmentRow(segments, branding = "all", intent = "all") {
   return segments?.cells?.[`${branding}:${intent}`] || null;
 }
 
+/** @param {string} text @returns {string} */
 export const promptKeyOf = (text) => text.trim().toLowerCase();
 
+/** @param {any[]} [prompts] @returns {Record<string, PromptTags>} */
 export function savedTagChoices(prompts = []) {
+  /** @type {Record<string, PromptTags>} */
   const out = {};
   for (const prompt of prompts) {
     const auto = new Set(prompt.auto || ["branded", "intent"]);
+    /** @type {PromptTags} */
     const choice = {};
     if (!auto.has("branded") && typeof prompt.branded === "boolean") choice.branded = prompt.branded;
     if (!auto.has("intent") && prompt.intent) choice.intent = prompt.intent;
@@ -159,5 +189,6 @@ export function savedTagChoices(prompts = []) {
   return out;
 }
 
+/** @param {string[]} texts @param {Record<string, PromptTags>} choices */
 export const withTagChoices = (texts, choices) =>
   texts.map((text) => ({ text, ...(choices[promptKeyOf(text)] || {}) }));

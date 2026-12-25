@@ -86,7 +86,7 @@ export function utmCampaignForTag(tag) {
   return "";
 }
 
-/** @param {Record<string, unknown>} env
+/** @param {Partial<Env>} env
  * @returns {Set<string>}
  */
 function ownOrigins(env) {
@@ -172,7 +172,7 @@ function tagText(text, origins, campaign) {
   });
 }
 
-/** @param {Record<string, unknown>} env
+/** @param {Partial<Env>} env
  * @param {{ tag?: string, html?: string, text?: string, brand?: unknown, sender?: unknown }} message
  * @returns {{ html: string, text: string }} */
 export function addEmailUtmTags(env, { tag = "", html = "", text = "", brand = null, sender = null }) {

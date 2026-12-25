@@ -1,6 +1,11 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {{ host: string, status?: number | null, finalUrl?: string, canonical?: string, title?: string, robotsNoindex?: boolean }} PlatformHostProbe */
+/** @typedef {{ agent: string, status?: number | null } & ReturnType<typeof headMetadata>} AiHeadProbe */
+
 const LIST = 4;
 const MAX_PLATFORM_PROBES = 3;
 
+/** @type {[RegExp, string, string][]} */
 const PLATFORM_HOSTS = [
   [/\.pages\.dev$/i, "Cloudflare Pages", "https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/"],
   [
@@ -21,6 +26,7 @@ const PLATFORM_HOSTS = [
 
 const DYNAMIC_LINK_HOSTS = /(?:^|\.)page\.link$|^app\.goo\.gl$/i;
 
+/** @type {[RegExp, string][]} */
 const NEWSLETTER_HOSTS = [
   [/\.substack\.com$/i, "Substack"],
   [/\.beehiiv\.com$/i, "beehiiv"],
@@ -31,30 +37,35 @@ const NEWSLETTER_HOSTS = [
   [/(?:^|\.)mailerlite\.com$/i, "MailerLite"]
 ];
 
+/** @param {string | undefined} value */
 const hostOf = (value) => {
   try {
-    return new URL(value).hostname.toLowerCase();
+    return new URL(String(value)).hostname.toLowerCase();
   } catch {
     return "";
   }
 };
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string[]} items @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+/** @param {string | undefined} title */
 const titleParts = (title) =>
   String(title || "")
     .toLowerCase()
@@ -62,6 +73,7 @@ const titleParts = (title) =>
     .map((part) => part.replace(/\s+/g, " ").trim())
     .filter((part) => part.length >= 3);
 
+/** @param {string | undefined} probeTitle @param {string} homeTitle */
 const sameSiteTitle = (probeTitle, homeTitle) => {
   const own = new Set(titleParts(homeTitle));
   if (!own.size) return true;
@@ -70,10 +82,13 @@ const sameSiteTitle = (probeTitle, homeTitle) => {
 
 const ARCHIVE_PATH = /^\/(?:archive|subscribe|about|home|s\/[^/]+)?\/?$/i;
 
+/** @param {AuditPage} page */
 const linksOf = (page) => [...(page.rendered?.links || []), ...(page.static?.links || [])];
 
+/** @param {string} [html] @param {string} [ownHost] */
 export function platformHostsIn(html = "", ownHost = "") {
   const own = String(ownHost).toLowerCase();
+  /** @type {Set<string>} */
   const found = new Set();
   for (const match of String(html).matchAll(
     /\b([a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9-]{1,63})*\.(?:pages\.dev|netlify\.app|vercel\.app|webflow\.io|framer\.app|framer\.website|github\.io|myshopify\.com))\b/gi
@@ -84,17 +99,20 @@ export function platformHostsIn(html = "", ownHost = "") {
   return [...found];
 }
 
+/** @param {string} [homeHtml] @param {string} [ownHost] */
 export function platformProbeTargets(homeHtml = "", ownHost = "") {
   return platformHostsIn(homeHtml, ownHost)
     .filter((host) => !/^checkout\.|^shop\.app$/.test(host))
     .slice(0, MAX_PLATFORM_PROBES);
 }
 
+/** @param {string} [html] */
 export function headMetadata(html = "") {
   const source = String(html);
   const headEnd = source.search(/<\/head>|<body[\s>]/i);
   const head = headEnd >= 0 ? source.slice(0, headEnd) : "";
   const body = headEnd >= 0 ? source.slice(headEnd) : source;
+  /** @param {string} text @param {RegExp} pattern */
   const has = (text, pattern) => pattern.test(text);
   const TITLE = /<title[^>]*>\s*[^<\s]/i;
   const DESCRIPTION = /<meta\b(?=[^>]*name=["']?description\b)[^>]*>/i;
@@ -106,6 +124,7 @@ export function headMetadata(html = "") {
   };
 }
 
+/** @param {{ pages?: AuditPage[], probes?: { platformHosts?: PlatformHostProbe[], aiHeads?: AiHeadProbe[] }, home?: AuditPage | null }} [context] */
 export function platformFindings({ pages = [], probes = {}, home: siteHome = null } = {}) {
   const findings = [];
   const home = siteHome || pages[0] || {};
@@ -154,7 +173,9 @@ export function platformFindings({ pages = [], probes = {}, home: siteHome = nul
       )
     );
 
+  /** @type {string[]} */
   const dynamic = [];
+  /** @type {Map<string, { service: string, page: string }>} */
   const newsletters = new Map();
   for (const page of pages)
     for (const link of linksOf(page)) {
@@ -164,7 +185,7 @@ export function platformFindings({ pages = [], probes = {}, home: siteHome = nul
       const newsletter = NEWSLETTER_HOSTS.find(([pattern]) => pattern.test(host));
       let linkPath;
       try {
-        linkPath = new URL(link.href).pathname;
+        linkPath = new URL(String(link.href)).pathname;
       } catch {
         linkPath = "";
       }

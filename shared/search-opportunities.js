@@ -3,6 +3,17 @@ import { hasNoindex } from "./robots-directives.js";
 import { goldenPages } from "./golden-pages.js";
 import { hostKey, pageKey } from "./search-data.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").RepairPlanItem} RepairPlanItem */
+/** @typedef {import("./search-data.js").SearchConsoleRow} SearchConsoleRow */
+/** @typedef {import("./golden-pages.js").QueryPageRow} QueryPageRow */
+/** @typedef {{ query: string, clicks: number, impressions: number, weighted: number, pages: QueryPageRow[] }} QueryGroup */
+/** @typedef {{ googleAiImpressions: number, answerCitations: number, bingCitations: number }} AiCitation */
+/** @typedef {{ indexStatusResult?: { verdict?: string, robotsTxtState?: string, indexingState?: string, pageFetchState?: string, userCanonical?: string, googleCanonical?: string, coverageState?: string, lastCrawlTime?: string } } | null} InspectionResult */
+/** @typedef {{ path?: unknown, errors?: unknown, warnings?: unknown, lastDownloaded?: unknown, isPending?: unknown }} SearchConsoleSitemap */
+/** @typedef {{ host: string, range?: unknown, queries?: SearchConsoleRow[], previousQueries?: SearchConsoleRow[] | null, longQueries?: SearchConsoleRow[], gscPages?: SearchConsoleRow[], gscPagesPrevious?: SearchConsoleRow[] | null, inspections?: { url: string, result?: InspectionResult }[] | null, sitemaps?: SearchConsoleSitemap[] | null, aiPages?: unknown, aiCitedUrls?: unknown, bingAiPages?: unknown, now?: number }} SearchOpportunityInput */
+/** @typedef {ReturnType<typeof buildSearchOpportunities> & { unseenCrawledPages: string[] }} SearchOpportunities */
+
 export const SEARCH_CONSOLE_ROW_LIMIT = 5000;
 export const INSPECTION_LIMIT = 15;
 export const LIST_LIMIT = 15;
@@ -18,6 +29,7 @@ export const CTR_FLOORS = [
   { maxPosition: 8, floor: 0.012 }
 ];
 
+/** @param {number} position */
 export function ctrFloor(position) {
   if (!(position >= 1)) return 0;
   return CTR_FLOORS.find((band) => position <= band.maxPosition)?.floor || 0;
@@ -25,6 +37,7 @@ export function ctrFloor(position) {
 
 const SECOND_LEVEL = new Set(["co", "com", "net", "org", "gov", "ac", "edu"]);
 
+/** @param {unknown} host */
 export function brandToken(host) {
   const parts = hostKey(host).split(".").filter(Boolean);
   if (parts.length < 2) return "";
@@ -35,6 +48,7 @@ export function brandToken(host) {
   return token.length >= 3 ? token : "";
 }
 
+/** @param {unknown} query @param {string} brand */
 export function isBrandQuery(query, brand) {
   if (!brand) return false;
   return String(query || "")
@@ -43,11 +57,13 @@ export function isBrandQuery(query, brand) {
     .includes(brand);
 }
 
+/** @param {unknown} value */
 function metric(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
+/** @param {unknown} query */
 export function wordCount(query) {
   return String(query || "")
     .trim()
@@ -55,6 +71,7 @@ export function wordCount(query) {
     .filter(Boolean).length;
 }
 
+/** @param {unknown} url */
 function hostOf(url) {
   try {
     return new URL(String(url || "")).hostname;
@@ -63,8 +80,10 @@ function hostOf(url) {
   }
 }
 
+/** @param {SearchConsoleRow[]} [rows] @param {string} [host] */
 export function queryPageRows(rows = [], host = "") {
   const wanted = hostKey(host);
+  /** @type {Map<string, QueryPageRow>} */
   const merged = new Map();
   for (const row of Array.isArray(rows) ? rows : []) {
     const query = String(row?.keys?.[0] || "")
@@ -90,7 +109,9 @@ export function queryPageRows(rows = [], host = "") {
   return [...merged.values()];
 }
 
+/** @param {QueryPageRow[]} rows */
 function byQuery(rows) {
+  /** @type {Map<string, QueryGroup>} */
   const queries = new Map();
   for (const row of rows) {
     const entry = queries.get(row.query) || { query: row.query, clicks: 0, impressions: 0, weighted: 0, pages: [] };
@@ -103,10 +124,14 @@ function byQuery(rows) {
   return queries;
 }
 
+/** @param {number} value */
 const round1 = (value) => Math.round(value * 10) / 10;
+/** @template T @param {Iterable<T>} items @param {(item: T) => number} score @param {number} [limit] @returns {T[]} */
 const topBy = (items, score, limit = LIST_LIMIT) => [...items].sort((a, b) => score(b) - score(a)).slice(0, limit);
 
+/** @param {QueryPageRow[]} rows @param {{ brand?: string, minImpressions?: number }} [options] */
 export function strikingDistancePages(rows, { brand = "", minImpressions = 100 } = {}) {
+  /** @type {Map<string, { url: string, impressions: number, clicks: number, queries: { query: string, impressions: number, position: number }[] }>} */
   const pages = new Map();
   for (const row of rows) {
     if (row.position < 5 || row.position > 20 || row.impressions < minImpressions) continue;
@@ -124,6 +149,7 @@ export function strikingDistancePages(rows, { brand = "", minImpressions = 100 }
   }));
 }
 
+/** @param {QueryPageRow[]} rows @param {{ brand?: string, minImpressions?: number }} [options] */
 export function ctrLeaks(rows, { brand = "", minImpressions = 200 } = {}) {
   const leaks = [];
   for (const row of rows) {
@@ -146,9 +172,12 @@ export function ctrLeaks(rows, { brand = "", minImpressions = 200 } = {}) {
   return topBy(leaks, (leak) => leak.missedClicks);
 }
 
+/** @param {QueryPageRow[]} current @param {QueryPageRow[]} previous @param {{ previousComplete?: boolean }} [options] */
 export function breakoutQueries(current, previous, { previousComplete = true } = {}) {
   const before = byQuery(previous);
+  /** @type {{ query: string, url: string, impressions: number, previousImpressions: number, position: number, kind: string }[]} */
   const breakouts = [];
+  /** @type {{ query: string, url: string, impressions: number, previousImpressions: number, position: number }[]} */
   const fanOut = [];
   for (const entry of byQuery(current).values()) {
     const old = before.get(entry.query);
@@ -176,6 +205,7 @@ export const QUESTION_QUERY =
 const COMPARISON_PAGE = /(?:^|[/_.-])(vs|versus|compar\w*|alternatives?|competitors?)(?:$|[/_.-])/i;
 const MIN_INTENT_IMPRESSIONS = 20;
 
+/** @param {QueryPageRow[]} rows @param {RegExp} pattern @param {string} brand */
 function intentEntries(rows, pattern, brand) {
   const entries = [];
   for (const entry of byQuery(rows).values()) {
@@ -197,6 +227,7 @@ function intentEntries(rows, pattern, brand) {
   return entries;
 }
 
+/** @param {string} url */
 function urlPath(url) {
   try {
     return new URL(url).pathname;
@@ -205,6 +236,7 @@ function urlPath(url) {
   }
 }
 
+/** @param {QueryPageRow[]} rows @param {{ brand?: string }} [options] */
 export function comparisonQueries(rows, { brand = "" } = {}) {
   return topBy(
     intentEntries(rows, COMPARISON_QUERY, brand).filter(
@@ -217,6 +249,7 @@ export function comparisonQueries(rows, { brand = "" } = {}) {
   });
 }
 
+/** @param {QueryPageRow[]} rows @param {{ brand?: string }} [options] */
 export function questionQueries(rows, { brand = "" } = {}) {
   return topBy(
     intentEntries(rows, QUESTION_QUERY, brand).filter((item) => item.lowClicks && item.position <= 30),
@@ -224,6 +257,7 @@ export function questionQueries(rows, { brand = "" } = {}) {
   ).map((item) => ({ ...item, heading: questionHeading(item.query) }));
 }
 
+/** @param {unknown} text */
 export function slug(text) {
   return String(text || "")
     .toLowerCase()
@@ -233,6 +267,7 @@ export function slug(text) {
     .slice(0, 80);
 }
 
+/** @param {unknown} text */
 export function titleCase(text) {
   return String(text || "")
     .trim()
@@ -244,6 +279,7 @@ export function titleCase(text) {
     .replace(/^./, (char) => char.toUpperCase());
 }
 
+/** @param {unknown} query */
 export function questionHeading(query) {
   const text = String(query || "")
     .trim()
@@ -252,6 +288,7 @@ export function questionHeading(query) {
   return text ? `${text[0].toUpperCase()}${text.slice(1)}?` : "";
 }
 
+/** @param {QueryPageRow[]} rows */
 export function cannibalization(rows) {
   const groups = [];
   for (const entry of byQuery(rows).values()) {
@@ -290,7 +327,9 @@ export function cannibalization(rows) {
  */
 export function aiCitationIndex({ aiPages, citedUrls, bingPages } = {}, host = "") {
   const wanted = host ? hostKey(host) : "";
+  /** @type {Map<string, AiCitation>} */
   const index = new Map();
+  /** @param {unknown} url @param {keyof AiCitation} field @param {number} amount */
   const bump = (url, field, amount) => {
     const key = pageKey(url);
     if (!key || !(amount > 0)) return;
@@ -306,32 +345,37 @@ export function aiCitationIndex({ aiPages, citedUrls, bingPages } = {}, host = "
   return index;
 }
 
+/** @param {AiCitation | undefined} ai */
 const aiWeight = (ai) => (ai ? ai.answerCitations + ai.bingCitations : 0);
+/** @param {AiCitation | undefined} ai */
 const aiCited = (ai) => Boolean(ai && (ai.answerCitations || ai.bingCitations || ai.googleAiImpressions));
 
 /** @description Adds what AI answers cite to each split search: every page gets its AI numbers, and the group says
  *   which page to keep and whether merging is safe. A page AI answers already cite is the one to keep, because a
  *   301 sends people on but drops the passage the answer quoted until the engine finds it again. When AI cites
  *   more than one of the pages, each holds a different answer, so the advice is to retitle them apart, not merge.
- * @param {Array<{ query: string, pages: Array<{ url: string, clicks: number, impressions: number }> }>} groups
- * @param {Map<string, { googleAiImpressions: number, answerCitations: number, bingCitations: number }>} index
+ * @template {{ query: string, pages: { url: string, clicks: number, impressions: number }[] }} G
+ * @param {G[]} groups
+ * @param {Map<string, AiCitation> | null | undefined} index
+ * @returns {(Omit<G, "pages"> & { pages: (G["pages"][number] & { ai?: AiCitation })[], keep?: string, aiAdvice?: string })[]}
  */
 export function withAiCitations(groups, index) {
   if (!index?.size) return groups;
   return groups.map((group) => {
+    /** @type {(G["pages"][number] & { ai?: AiCitation })[]} */
     const pages = group.pages.map((page) => {
       const ai = index.get(pageKey(page.url));
       return aiCited(ai) ? { ...page, ai } : page;
     });
-    const cited = pages
-      .filter((page) => page.ai)
-      .sort(
-        (a, b) =>
-          aiWeight(b.ai) - aiWeight(a.ai) ||
-          b.ai.googleAiImpressions - a.ai.googleAiImpressions ||
-          b.clicks - a.clicks ||
-          b.impressions - a.impressions
-      );
+    const cited = /** @type {(G["pages"][number] & { ai: AiCitation })[]} the filter keeps the pages that have ai */ (
+      pages.filter((page) => page.ai)
+    ).sort(
+      (a, b) =>
+        aiWeight(b.ai) - aiWeight(a.ai) ||
+        b.ai.googleAiImpressions - a.ai.googleAiImpressions ||
+        b.clicks - a.clicks ||
+        b.impressions - a.impressions
+    );
     if (!cited.length) return { ...group, pages };
     return { ...group, pages, keep: cited[0].url, aiAdvice: cited.length > 1 ? "retitle" : "merge-into-cited" };
   });
@@ -347,12 +391,15 @@ export function aiCitationLabel(ai) {
   return parts.join(", ");
 }
 
+/** @param {SearchConsoleRow[] | null} [currentPages] @param {SearchConsoleRow[] | null} [previousPages] @param {string} [host] @param {{ minImpressions?: number }} [options] */
 export function vanishedPages(currentPages = [], previousPages = [], host = "", { minImpressions = 50 } = {}) {
   const wanted = hostKey(host);
+  /** @type {Set<string>} */
   const now = new Set();
   for (const row of currentPages || []) {
     if (metric(row?.impressions) > 0) now.add(pageKey(row?.keys?.[0]));
   }
+  /** @type {Map<string, { url: string, previousImpressions: number, previousClicks: number }>} */
   const lost = new Map();
   for (const row of previousPages || []) {
     const url = String(row?.keys?.[0] || "");
@@ -369,6 +416,7 @@ export function vanishedPages(currentPages = [], previousPages = [], host = "", 
   );
 }
 
+/** @param {unknown} siteUrl @param {unknown} url */
 export function inPropertyScope(siteUrl, url) {
   const site = String(siteUrl || "");
   if (!pageKey(url)) return false;
@@ -380,6 +428,7 @@ export function inPropertyScope(siteUrl, url) {
   return Boolean(site) && String(url).startsWith(site);
 }
 
+/** @param {unknown} siteUrl @param {unknown} host */
 export function propertyIsSubsection(siteUrl, host) {
   const site = String(siteUrl || "");
   const wanted = hostKey(host);
@@ -396,11 +445,15 @@ export function propertyIsSubsection(siteUrl, host) {
   }
 }
 
+/** @param {{ limit?: number, host?: string, siteUrl?: string, targetUrl?: string, vanished?: { url: string }[], ga4Pages?: { path?: string, keyEvents?: unknown }[], gscPages?: SearchConsoleRow[] }} input */
 export function inspectionCandidates(input) {
   const limit = input.limit ?? INSPECTION_LIMIT;
   const host = hostKey(input.host);
+  /** @type {Set<string>} */
   const seen = new Set();
+  /** @type {string[]} */
   const picked = [];
+  /** @param {unknown} url */
   const add = (url) => {
     const key = pageKey(url);
     if (picked.length >= limit || !key || seen.has(key) || !inPropertyScope(input.siteUrl, url)) return;
@@ -422,6 +475,7 @@ export function inspectionCandidates(input) {
   return picked;
 }
 
+/** @type {Record<string, string>} */
 const FETCH_PROBLEMS = {
   SOFT_404: "Google sees a soft 404",
   BLOCKED_ROBOTS_TXT: "robots.txt blocks Googlebot",
@@ -435,9 +489,11 @@ const FETCH_PROBLEMS = {
   INVALID_URL: "has an invalid URL"
 };
 
+/** @param {string} url @param {InspectionResult | undefined} result */
 export function classifyInspection(url, result) {
   const status = result?.indexStatusResult || {};
   const verdict = String(status.verdict || "VERDICT_UNSPECIFIED");
+  /** @type {string[]} */
   const problems = [];
   if (status.robotsTxtState === "DISALLOWED") problems.push("robots.txt blocks Googlebot");
   if (status.indexingState === "BLOCKED_BY_META_TAG") problems.push("a noindex meta tag blocks indexing");
@@ -465,9 +521,11 @@ export function classifyInspection(url, result) {
   };
 }
 
+/** @param {SearchConsoleSitemap[] | null} [sitemaps] @param {number} [now] */
 export function sitemapProblems(sitemaps = [], now = Date.now()) {
   const list = Array.isArray(sitemaps) ? sitemaps : [];
   if (!list.length) return [{ path: "", problem: "No sitemap is submitted in Search Console" }];
+  /** @type {{ path: string, problem: string }[]} */
   const problems = [];
   for (const sitemap of list) {
     const path = String(sitemap?.path || "");
@@ -484,6 +542,7 @@ export function sitemapProblems(sitemaps = [], now = Date.now()) {
   return problems;
 }
 
+/** @param {SearchOpportunityInput} input */
 export function buildSearchOpportunities(input) {
   const host = input.host;
   const brand = brandToken(host);
@@ -495,7 +554,9 @@ export function buildSearchOpportunities(input) {
   const compared = input.previousQueries != null;
   const { breakouts, fanOut } = compared
     ? breakoutQueries(current, previous, {
-        previousComplete: input.previousQueries.length < SEARCH_CONSOLE_ROW_LIMIT
+        previousComplete:
+          /** @type {SearchConsoleRow[]} compared means it is not null */ (input.previousQueries).length <
+          SEARCH_CONSOLE_ROW_LIMIT
       })
     : { breakouts: [], fanOut: [] };
   const inspected = (input.inspections || []).map((entry) => classifyInspection(entry.url, entry.result));
@@ -533,8 +594,10 @@ export function buildSearchOpportunities(input) {
   return { ...report, status: empty ? "empty" : "ready" };
 }
 
+/** @param {(AuditPage | null | undefined)[] | null} [pages] @param {Set<string> | null} [seenKeys] */
 export function unseenCrawledPages(pages = [], seenKeys = null) {
   if (!seenKeys?.size) return [];
+  /** @type {Map<string, string>} */
   const unseen = new Map();
   for (const page of pages || []) {
     const url = String(page?.finalUrl || page?.url || "");
@@ -554,11 +617,14 @@ export function unseenCrawledPages(pages = [], seenKeys = null) {
   return [...unseen.values()].slice(0, LIST_LIMIT);
 }
 
+/** @param {number} value */
 const pct = (value) => `${Math.round(value * 1000) / 10}%`;
+/** @param {number | undefined} value */
 const count = (value) => new Intl.NumberFormat("en-US").format(Math.round(value || 0));
+/** @param {string | undefined} url */
 const path = (url) => {
   try {
-    return new URL(url).pathname || "/";
+    return new URL(String(url)).pathname || "/";
   } catch {
     return String(url || "");
   }
@@ -581,9 +647,12 @@ function cannibalizationFix(groups) {
   return `${PLAIN_CANNIBALIZATION_FIX} ${lines.join(" ")}`;
 }
 
+/** @param {SearchOpportunities | null | undefined} report */
 export function searchOpportunityRepairs(report) {
   if (report?.status !== "ready") return [];
+  /** @type {RepairPlanItem[]} */
   const items = [];
+  /** @param {{ affectedPages: { url: string }[], [field: string]: unknown }} item */
   const add = (item) =>
     items.push({
       priority: items.length + 1,
@@ -626,13 +695,16 @@ export function searchOpportunityRepairs(report) {
     });
   }
   if ((report.sitemaps || []).length) {
-    const lead = report.sitemaps[0];
+    const sitemaps = /** @type {{ path: string, problem: string }[]} the length check above makes it a list */ (
+      report.sitemaps
+    );
+    const lead = sitemaps[0];
     add({
       issueId: "search-console-sitemaps",
       severity: "warning",
       title: "Search Console reports sitemap problems",
       affectedPages: [],
-      proof: `${report.sitemaps.length} sitemap ${report.sitemaps.length === 1 ? "problem" : "problems"}, led by ${lead.path || "your site"}: ${lead.problem}.`,
+      proof: `${sitemaps.length} sitemap ${sitemaps.length === 1 ? "problem" : "problems"}, led by ${lead.path || "your site"}: ${lead.problem}.`,
       fix: "Submit a sitemap that lists only live, indexable, canonical URLs, fix the errors Search Console lists, and resubmit it.",
       acceptance: "Search Console lists the sitemap with no errors and a recent read date.",
       workType: "technical"
@@ -738,9 +810,11 @@ export function searchOpportunityRepairs(report) {
   return items;
 }
 
+/** @param {SearchOpportunities | null | undefined} report */
 export function searchOpportunityBriefLines(report) {
   if (report?.status !== "ready") return [];
   const lines = ["## Search Console opportunities", ""];
+  /** @param {string} title @param {string[]} rows */
   const section = (title, rows) => {
     if (!rows.length) return;
     lines.push(`### ${title}`, "", ...rows, "");
@@ -785,6 +859,7 @@ export function searchOpportunityBriefLines(report) {
         `- "${item.query}": ${count(item.impressions)} impressions, position ${item.position}, CTR ${pct(item.ctr)} on ${item.url}. ${item.action === "create" ? `Create a dedicated page at ${item.suggestedPath}` : "Update this comparison page"}: title "${titleCase(item.query)}", then a one-line verdict, a side-by-side table (features, pricing, limits), honest pros and cons of each, who each suits, and how to switch.`
     )
   );
+  /** @type {Map<string, ReturnType<typeof questionQueries>>} */
   const byPage = new Map();
   for (const item of report.questions || []) {
     const list = byPage.get(item.url) || [];

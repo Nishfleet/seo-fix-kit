@@ -9,21 +9,34 @@ import {
   apiLargeRenderedCrawlResponse
 } from "./responses.js";
 
+/** @typedef {import("./types").LargeCrawlAccess} LargeCrawlAccess */
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+/** @typedef {import("./types").LargeCrawlRouteOptions} LargeCrawlRouteOptions */
+
+/** @param {Request} request @param {Env} env */
 export async function markLargeRenderedCrawlReadyToMerge(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return markLargeRenderedCrawlReadyToMergeForAccess(request, env, access, "/api/large-crawls/", { api: false });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiMarkLargeRenderedCrawlReadyToMerge(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  return markLargeRenderedCrawlReadyToMergeForAccess(request, env, access, "/v1/large-crawls/", { api: true });
+  return markLargeRenderedCrawlReadyToMergeForAccess(
+    request,
+    env,
+    /** @type {LargeCrawlAccess} */ (access),
+    "/v1/large-crawls/",
+    { api: true }
+  );
 }
 
+/** @param {Request} request @param {Env} env @param {LargeCrawlAccess} access @param {string} prefix @param {LargeCrawlRouteOptions} [options] */
 export async function markLargeRenderedCrawlReadyToMergeForAccess(request, env, access, prefix, options = {}) {
   const id = pathId(request.url, prefix, "/merge");
-  const loaded = await loadLargeRenderedCrawl(env, access, id, { includeSample: true });
+  const loaded = await loadLargeRenderedCrawl(env, access, id);
   if (!loaded.ok) return jsonNoStore({ error: loaded.error }, loaded.status || 404);
   const response = await largeRenderedCrawlResponseForRow(env, loaded.row);
   const readiness = response.mergeReadiness;
@@ -39,7 +52,9 @@ export async function markLargeRenderedCrawlReadyToMergeForAccess(request, env, 
   )
     .bind(now, now, id)
     .run();
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(id).first();
+  const row = /** @type {LargeCrawlJobRow} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(id).first()
+  );
   const updated = await largeRenderedCrawlResponseForRow(env, row);
   return jsonNoStore(
     options.api

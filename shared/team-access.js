@@ -2,6 +2,7 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const ID = "[^/]+";
 
+/** @param {string} name @param {string} read @param {string} write @param {...RegExp} patterns */
 const group = (name, read, write, ...patterns) => ({ name, read, write, patterns });
 
 export const TEAM_ROUTE_GROUPS = [
@@ -110,11 +111,16 @@ export function teamAccessDecision({ path = "", method = "GET", role = "viewer" 
   const verb = String(method || "GET").toUpperCase();
   const route = teamRouteGroup(path);
   const needed = route ? (READ_METHODS.has(verb) ? route.read : route.write) : "owner";
-  if ((ROLE_LEVELS[role] ?? 0) >= LEVELS[needed]) return { ok: true };
+  if (
+    (ROLE_LEVELS[/** @type {keyof typeof ROLE_LEVELS} */ (role)] ?? 0) >=
+    LEVELS[/** @type {keyof typeof LEVELS} */ (needed)]
+  )
+    return { ok: true };
   if (role === "viewer" && !READ_METHODS.has(verb) && needed !== "owner") return { ok: false, error: DENIED.editor };
-  return { ok: false, error: DENIED[needed] };
+  return { ok: false, error: DENIED[/** @type {keyof typeof DENIED} */ (needed)] };
 }
 
+/** @param {unknown} [value] @returns {string} */
 export function bareSiteHost(value = "") {
   const raw = String(value || "")
     .trim()
@@ -127,17 +133,20 @@ export function bareSiteHost(value = "") {
   }
 }
 
+/** @param {unknown} allowedHosts @param {unknown} host @returns {boolean} */
 export function canSeeHost(allowedHosts, host) {
   if (!Array.isArray(allowedHosts) || !allowedHosts.length) return true;
   const bare = bareSiteHost(host);
   return Boolean(bare) && allowedHosts.includes(bare);
 }
 
+/** @param {unknown} allowedHosts @param {unknown} host @returns {boolean} */
 export function canReachMember(allowedHosts, host) {
   const limited = Array.isArray(allowedHosts) && allowedHosts.length > 0;
   return bareSiteHost(host) ? canSeeHost(allowedHosts, host) : !limited;
 }
 
+/** @param {unknown} allowedHosts @param {string[]} [memberHosts] @returns {boolean} */
 export function canManageMember(allowedHosts, memberHosts = []) {
   if (!Array.isArray(allowedHosts) || !allowedHosts.length) return true;
   return memberHosts.length > 0 && memberHosts.every((host) => allowedHosts.includes(host));
@@ -162,10 +171,12 @@ export function cleanDueOn(value, { today = utcDay(), keep = "" } = {}) {
   return { ok: true, dueOn: raw };
 }
 
+/** @param {Date} [now] @param {number} [offsetDays] @returns {string} */
 export function utcDay(now = new Date(), offsetDays = 0) {
   return new Date(now.getTime() + offsetDays * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** @param {Date} [now] @param {string} [timeZone] @param {number} [offsetDays] @returns {string} */
 export function zonedDay(now = new Date(), timeZone = "UTC", offsetDays = 0) {
   const at = new Date(now.getTime() + offsetDays * 86_400_000);
   try {
@@ -180,6 +191,7 @@ export function zonedDay(now = new Date(), timeZone = "UTC", offsetDays = 0) {
   }
 }
 
+/** @param {string | null | undefined} dueOn @param {string} [today] @returns {string} */
 export function dueState(dueOn, today = utcDay()) {
   if (!dueOn) return "";
   if (dueOn < today) return "overdue";
@@ -187,7 +199,12 @@ export function dueState(dueOn, today = utcDay()) {
   return dueOn === utcDay(new Date(`${today}T00:00:00Z`), 1) ? "tomorrow" : "later";
 }
 
-export function sortByDueOn(items = [], pick = (item) => item.dueOn) {
+/** @template T
+ * @param {T[]} [items]
+ * @param {(item: T) => string | null | undefined} [pick]
+ * @returns {T[]}
+ */
+export function sortByDueOn(items = [], pick = (item) => /** @type {any} */ (item).dueOn) {
   return [...items].sort((a, b) => {
     const left = pick(a) || "9999-99-99";
     const right = pick(b) || "9999-99-99";

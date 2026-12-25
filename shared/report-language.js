@@ -21,6 +21,7 @@ export const REPORT_LANGUAGES = {
 
 export const RTL_LANGUAGES = Object.freeze(["ar", "he", "fa", "ur"]);
 
+/** @param {unknown} code @returns {"rtl" | "ltr"} */
 export function languageDirection(code) {
   return RTL_LANGUAGES.includes(String(code || "")) ? "rtl" : "ltr";
 }
@@ -30,12 +31,16 @@ export const MAX_TRANSLATED_STRINGS = 600;
 const FINDING_FIELDS = ["title", "why", "fix", "acceptance"];
 const PLAN_FIELDS = ["title", "fix", "acceptance"];
 
+/** @param {unknown} code @returns {boolean} */
 export function isReportLanguage(code) {
   return Object.hasOwn(REPORT_LANGUAGES, String(code || ""));
 }
 
+/** @param {{ findings?: any[], repairPlan?: any[] }} [report] @returns {string[]} */
 export function translationStrings(report = {}) {
+  /** @type {Set<string>} */
   const strings = new Set();
+  /** @param {unknown} value */
   const add = (value) => {
     const text = String(value || "").trim();
     if (text && strings.size < MAX_TRANSLATED_STRINGS) strings.add(text);
@@ -45,6 +50,7 @@ export function translationStrings(report = {}) {
   return [...strings];
 }
 
+/** @param {any} item @param {string[]} fields @param {Record<string, string>} dictionary @returns {any} */
 function translated(item, fields, dictionary) {
   const next = { ...item };
   for (const field of fields) {
@@ -54,11 +60,14 @@ function translated(item, fields, dictionary) {
   return next;
 }
 
+/** @param {any} report @param {Record<string, string> | null | undefined} dictionary @returns {any} */
 export function translateReport(report, dictionary) {
   if (!report || !dictionary) return report;
   return {
     ...report,
-    findings: (report.findings || []).map((finding) => translated(finding, FINDING_FIELDS, dictionary)),
-    repairPlan: (report.repairPlan || []).map((item) => translated(item, PLAN_FIELDS, dictionary))
+    findings: (report.findings || []).map((/** @type {any} */ finding) =>
+      translated(finding, FINDING_FIELDS, dictionary)
+    ),
+    repairPlan: (report.repairPlan || []).map((/** @type {any} */ item) => translated(item, PLAN_FIELDS, dictionary))
   };
 }

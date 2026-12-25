@@ -1,4 +1,4 @@
-import { maintenanceHtml, notFoundHtml, serverErrorHtml } from "../routes/pages.js";
+import { maintenanceHtml, notFoundHtml, serverErrorHtml } from "../routes/pages/system-pages.js";
 import { jsonNoStore, secureHeaders, withScriptNonce } from "./http.js";
 
 const MACHINE_PREFIXES = [
@@ -142,20 +142,16 @@ export function openDuringMaintenance(pathname) {
   return MAINTENANCE_OPEN_PATHS.has(pathname) || STATIC_FILE.test(pathname) || OPERATOR_PATH.test(pathname);
 }
 
-/** @param {Request} request @param {any} env */
-export async function maintenanceResponse(request, env) {
+/** @typedef {{ badge?: (request: Request, env: any) => Promise<Response>, widget?: (retryAfterSeconds: number) => Promise<Response> }} MaintenanceRoutes */
+
+/** @param {Request} request @param {any} env @param {MaintenanceRoutes} [routes] the badge and widget routes, passed in by the router */
+export async function maintenanceResponse(request, env, routes = {}) {
   const retryAfterSeconds = maintenanceRetryAfter(env);
   const retryAfter = String(retryAfterSeconds);
   const { pathname } = new URL(request.url);
   if (request.method === "GET" || request.method === "HEAD") {
-    if (/^\/badge\/[a-f0-9]+\.svg$/.test(pathname)) {
-      const { maintenanceBadgeSvg } = await import("../routes/badges.js");
-      return maintenanceBadgeSvg(request, env);
-    }
-    if (pathname.startsWith("/embed/")) {
-      const { widgetMaintenanceResponse } = await import("../routes/audit-widget.js");
-      return widgetMaintenanceResponse(retryAfterSeconds);
-    }
+    if (routes.badge && /^\/badge\/[a-f0-9]+\.svg$/.test(pathname)) return routes.badge(request, env);
+    if (routes.widget && pathname.startsWith("/embed/")) return routes.widget(retryAfterSeconds);
   }
   if (isPageRequest(request)) {
     return htmlResponse(maintenanceHtml({ retryHref: retryHref(request), retryAfterSeconds }), 503, {

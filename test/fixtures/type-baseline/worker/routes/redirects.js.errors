@@ -1,9 +1,3 @@
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; from: string; to: string; expectedBefore?: string | null | undefined; publish?: 
-TS2339: Property 'data' does not exist on type '{ data: { connectionId: string; from: string; to: string; expectedBefore?: string | null | undefined; publish?: 
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; from: string; to: string; expectedBefore?: string | null | undefined; publish?:
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; from: string; to: string; expectedBefore?: string | null | undefined; publish?:
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; from: string; to: string; expectedBefore?: string | null | undefined; publish?:
-TS2339: Property 'error' does not exist on type '{ data: { connectionId: string; from: string; to: string; expectedBefore?: string | null | undefined; publish?:
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
 TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;

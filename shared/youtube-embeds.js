@@ -1,13 +1,24 @@
+/** @typedef {import("./audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {"ok" | "missing" | "private" | "not-embeddable" | "unknown"} VideoStatus */
+/** @typedef {{ id?: string, status?: { uploadStatus?: string, privacyStatus?: string, embeddable?: boolean } }} VideoApiItem */
+/** @typedef {Awaited<ReturnType<typeof checkYouTubeVideos>>} YouTubeCheck */
+/** @typedef {ReturnType<typeof youtubeEmbedSummary>} YouTubeEmbedSummary */
+
 export const YOUTUBE_EMBED_LIMIT = 50;
 const EMBED_ID = /(?:youtube(?:-nocookie)?\.com\/(?:embed|shorts|v)\/|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/;
 const TIMEOUT_MS = 6_000;
 
+/** @param {string} [src] */
 export function youtubeIdFromUrl(src = "") {
   const match = EMBED_ID.exec(String(src || ""));
   return match && match[1] !== "videoseries" ? match[1] : "";
 }
 
+/** @param {(AuditPage | null | undefined)[]} [pages] */
 export function youtubeEmbedsByVideo(pages = []) {
+  /** @type {Map<string, string[]>} */
   const byId = new Map();
   for (const page of pages) {
     const sources = [
@@ -22,32 +33,37 @@ export function youtubeEmbedsByVideo(pages = []) {
         if (byId.size >= YOUTUBE_EMBED_LIMIT) continue;
         byId.set(id, []);
       }
-      const list = byId.get(id);
-      if (page.url && !list.includes(page.url)) list.push(page.url);
+      const list = /** @type {string[]} set just above when missing */ (byId.get(id));
+      if (page?.url && !list.includes(page.url)) list.push(page.url);
     }
   }
   return byId;
 }
 
+/** @param {VideoApiItem | undefined} item @returns {VideoStatus} */
 function statusFromApiItem(item) {
   if (!item) return "missing";
   const status = item.status || {};
-  if (["deleted", "failed", "rejected"].includes(status.uploadStatus)) return "missing";
+  if (/** @type {(string | undefined)[]} */ (["deleted", "failed", "rejected"]).includes(status.uploadStatus))
+    return "missing";
   if (status.privacyStatus === "private") return "private";
   if (status.embeddable === false) return "not-embeddable";
   return "ok";
 }
 
+/** @param {AuditFetcher} fetchImpl @param {string[]} ids @param {string} apiKey */
 async function viaDataApi(fetchImpl, ids, apiKey) {
   const url = new URL("https://www.googleapis.com/youtube/v3/videos");
   url.search = new URLSearchParams({ part: "status", id: ids.join(","), key: apiKey, maxResults: "50" }).toString();
   const response = await fetchImpl(url.toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!response.ok) throw new Error(`YouTube Data API ${response.status}`);
+  /** @type {{ items?: VideoApiItem[] }} */
   const payload = await response.json();
   const items = new Map((payload.items || []).map((item) => [item.id, item]));
   return new Map(ids.map((id) => [id, statusFromApiItem(items.get(id))]));
 }
 
+/** @param {AuditFetcher} fetchImpl @param {string} id @returns {Promise<VideoStatus>} */
 async function viaOembed(fetchImpl, id) {
   const watch = `https://www.youtube.com/watch?v=${id}`;
   try {
@@ -63,6 +79,7 @@ async function viaOembed(fetchImpl, id) {
   }
 }
 
+/** @param {AuditFetcher} fetchImpl @param {string[]} [ids] @param {{ apiKey?: string }} [options] @returns {Promise<{ source: string, statuses: Map<string, VideoStatus> }>} */
 export async function checkYouTubeVideos(fetchImpl, ids = [], { apiKey = "" } = {}) {
   const unique = [...new Set(ids)].slice(0, YOUTUBE_EMBED_LIMIT);
   if (!unique.length) return { source: "none", statuses: new Map() };
@@ -73,6 +90,7 @@ export async function checkYouTubeVideos(fetchImpl, ids = [], { apiKey = "" } = 
       return { source: "data-api", statuses: new Map(unique.map((id) => [id, "unknown"])) };
     }
   }
+  /** @type {Map<string, VideoStatus>} */
   const statuses = new Map();
   for (let start = 0; start < unique.length; start += 8) {
     const batch = unique.slice(start, start + 8);
@@ -82,7 +100,9 @@ export async function checkYouTubeVideos(fetchImpl, ids = [], { apiKey = "" } = 
   return { source: "oembed", statuses };
 }
 
+/** @param {string} severity @param {string} title @param {string} why */
 const problem = (severity, title, why) => ({ severity, title, why });
+/** @type {Partial<Record<VideoStatus, ReturnType<typeof problem>>>} */
 const PROBLEM = {
   missing: problem(
     "warning",
@@ -101,6 +121,7 @@ const PROBLEM = {
   )
 };
 
+/** @param {Map<string, string[]>} byId @param {YouTubeCheck} check */
 export function youtubeEmbedSummary(byId, check) {
   const videos = [...byId].map(([id, pages]) => ({
     id,
@@ -116,12 +137,15 @@ export function youtubeEmbedSummary(byId, check) {
   };
 }
 
+/** @param {YouTubeEmbedSummary | null | undefined} summary */
 export function youtubeEmbedFindings(summary) {
   if (!summary?.videos?.length) return [];
+  /** @type {AuditFinding[]} */
   const findings = summary.videos
     .filter((video) => PROBLEM[video.status])
     .map((video) => {
-      const { severity, title, why } = PROBLEM[video.status];
+      const { severity, title, why } =
+        /** @type {ReturnType<typeof problem>} the filter above keeps listed statuses only */ (PROBLEM[video.status]);
       return {
         type: "issue",
         severity,

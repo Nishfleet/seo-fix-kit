@@ -1,6 +1,6 @@
 import { lowerAscii } from "./html-scan.js";
 
-/** @typedef {{ status?: number; headers?: Record<string, unknown>; body?: string; challengeBody?: unknown }} FetchResult */
+/** @typedef {{ status?: number | null; headers?: Record<string, unknown>; body?: string; challengeBody?: unknown }} FetchResult */
 
 const INTERSTITIAL_MARKUP =
   /cf-chl-|challenge-platform\/h\/|px-captcha|captcha-delivery\.com|\/\.well-known\/sgcaptcha|anubis_challenge|within\.website\/x\/cmd\/anubis|sucuri_cloudproxy_js/i;

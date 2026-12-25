@@ -5,9 +5,16 @@ import { checkQuotaSet } from "../../lib/security.js";
 import { dayWindow, safeHostname } from "../../lib/text.js";
 import { offerEntitlementsForOwner } from "../../lib/offers.js";
 
+/** @typedef {import("./types").LargeCrawlAccess} LargeCrawlAccess */
+/** @typedef {import("./types").LargeCrawlJobRow} LargeCrawlJobRow */
+
+/** @typedef {{ ok: true, pagesPerCrawl: number, crawlsPerMonth: number, planLabel: string, plan?: string } | { ok: false, status: number, code: string, error: string }} LargeCrawlBilling */
+
+/** @param {Env} env @param {LargeCrawlAccess} access @param {string} targetUrl */
 export async function activeLargeRenderedCrawlForTarget(env, access, targetUrl) {
-  return env.WAITLIST_DB.prepare(
-    `SELECT *
+  return /** @type {Promise<LargeCrawlJobRow | null>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT *
      FROM large_crawl_jobs
      WHERE owner_email = ?
        AND target_url = ?
@@ -15,11 +22,13 @@ export async function activeLargeRenderedCrawlForTarget(env, access, targetUrl) 
        AND (expires_at IS NULL OR expires_at > ?)
      ORDER BY created_at DESC
      LIMIT 1`
-  )
-    .bind(access.ownerEmail, targetUrl, new Date().toISOString())
-    .first();
+    )
+      .bind(access.ownerEmail, targetUrl, new Date().toISOString())
+      .first()
+  );
 }
 
+/** @param {Env} env @param {LargeCrawlAccess} access */
 export async function activeLargeRenderedCrawlCount(env, access) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count
@@ -33,9 +42,11 @@ export async function activeLargeRenderedCrawlCount(env, access) {
   return Number(row?.count || 0);
 }
 
+/** @param {Env} env @param {LargeCrawlAccess} access @param {string} targetUrl */
 export async function latestLargeRenderedCrawlForTarget(env, access, targetUrl) {
-  return env.WAITLIST_DB.prepare(
-    `SELECT id
+  return /** @type {Promise<{ id: string } | null>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT id
      FROM large_crawl_jobs
      WHERE owner_email = ?
        AND target_url = ?
@@ -43,11 +54,14 @@ export async function latestLargeRenderedCrawlForTarget(env, access, targetUrl) 
        AND (expires_at IS NULL OR expires_at > ?)
      ORDER BY updated_at DESC
      LIMIT 1`
-  )
-    .bind(access.ownerEmail, targetUrl, new Date().toISOString())
-    .first();
+    )
+      .bind(access.ownerEmail, targetUrl, new Date().toISOString())
+      .first()
+  );
 }
 
+/** @param {Request} request @param {Env} env @param {LargeCrawlAccess} access @param {string} targetUrl
+ * @param {{ crawlsPerMonth?: number, planLabel?: string }} [billing] */
 export async function largeCrawlQuotaStatus(request, env, access, targetUrl, billing = {}) {
   const day = dayWindow(new Date());
   const month = monthWindow(new Date());
@@ -85,12 +99,16 @@ export async function largeCrawlQuotaStatus(request, env, access, targetUrl, bil
   ]);
 }
 
+/** @param {Date} now */
 export function monthWindow(now) {
   const resetAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   return { key: now.toISOString().slice(0, 7), resetAt };
 }
 
+/** @param {Env} env @param {{ ownerEmail?: string, accessMode?: string }} [access]
+ * @returns {Promise<LargeCrawlBilling>} */
 export async function largeCrawlBillingStatus(env, access = {}) {
+  /** @type {LargeCrawlBilling} */
   const everyone = { ok: true, pagesPerCrawl: LARGE_RENDERED_CRAWL_TARGET_PAGES, crawlsPerMonth: 0, planLabel: "" };
   if (access.accessMode === "founder-override") return everyone;
   const flag = String(env.SEOFIXKIT_LARGE_CRAWL_ENABLED || "").toLowerCase();
@@ -115,6 +133,7 @@ export async function largeCrawlBillingStatus(env, access = {}) {
   };
 }
 
+/** @param {Env} env @param {string | undefined} ownerEmail */
 async function largeCrawlPlanForOwner(env, ownerEmail) {
   if (!ownerEmail) return null;
   try {

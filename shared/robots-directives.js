@@ -33,7 +33,7 @@ const isRule = (token) => {
 
 /** @typedef {{ agent: string, name: string, value: string, carried: boolean }} RobotsEntry */
 
-/** @param {string} [value] @returns {RobotsEntry[]} */
+/** @param {string | null} [value] @returns {RobotsEntry[]} */
 export function robotsEntries(value = "") {
   const entries = [];
   for (const line of String(value || "").split(/\r?\n/)) entries.push(...lineEntries(line));
@@ -70,6 +70,7 @@ function lineEntries(line) {
 /** @param {RobotsEntry} entry @param {string} agent */
 const applies = (entry, agent) => !entry.agent || entry.agent === String(agent || "").toLowerCase();
 
+/** @param {string | null} [value] @param {string} [agent] */
 export function robotsDirectives(value = "", agent = "googlebot") {
   return new Set(
     robotsEntries(value)
@@ -82,6 +83,7 @@ export function robotsSetting(value = "", name = "", agent = "googlebot") {
   return robotsEntries(value).find((entry) => applies(entry, agent) && entry.name === name)?.value || "";
 }
 
+/** @param {string | null} [value] @param {string} [agent] */
 export function hasNoindex(value = "", agent = "googlebot") {
   const directives = robotsDirectives(value, agent);
   return directives.has("noindex") || directives.has("none");

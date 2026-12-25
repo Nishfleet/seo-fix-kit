@@ -399,10 +399,13 @@ test("at 1440px reference pages take a 40px headline and legal, help and glossar
   }
   await page.goto("/docs/first-audit");
   await expect(page.locator("main .site-end").getByRole("link", { name: /Check a page/ })).toBeVisible();
-  for (const path of ["/glossary", "/glossary/canonical-tag"]) {
+  for (const [path, heading] of [
+    ["/glossary", "See these terms on your own pages."],
+    ["/glossary/canonical-tag", "See it on your own pages."]
+  ]) {
     await page.goto(path);
     const end = page.locator("main .site-end");
-    await expect(end.getByRole("heading", { name: "See what’s wrong with your site." }), path).toBeVisible();
+    await expect(end.getByRole("heading", { name: heading }), path).toBeVisible();
     await expect(end.getByRole("link", { name: /Check a page/ }), path).toBeVisible();
   }
   await page.goto("/pricing");

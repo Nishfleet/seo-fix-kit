@@ -306,6 +306,7 @@ async function getAdminSummary(request, env) {
 
   return jsonNoStore({
     ok: true,
+    admin: { actorEmail: admin.actorEmail, verifiedBy: admin.verifiedBy || "" },
     metrics: {
       waitlist,
       invites,
@@ -1108,6 +1109,7 @@ async function sendDailyOpsDigest(env) {
     .run();
   if (inserted?.meta?.changes === 0) return;
 
+  /** @type {Record<string, any> | null} */
   let snapshot = null;
   try {
     snapshot = { ...(await buildOpsSnapshot(env)), revenue: await revenueDigest(env) };

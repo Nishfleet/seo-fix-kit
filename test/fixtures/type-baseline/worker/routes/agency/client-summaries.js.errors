@@ -1,16 +1,6 @@
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?:
-TS2339: Property 'data' does not exist on type '{ data: { language: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?
-TS2339: Property 'error' does not exist on type '{ data: { language: string; headline?: string | null | undefined; wins?: string[] | null | undefined; problems?
-TS2339: Property 'error' does not exist on type '{ data: { language: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
-TS2339: Property 'error' does not exist on type '{ data: { language: string; }; } | { error: { error: string; field?: string | undefined; }; }'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
+TS18047: 'row' is possibly 'null'.
 TS2339: Property 'failed' does not exist on type '{ sent: number; reason: string; failed?: undefined; shareId?: undefined; deliveries?: undefined; summaryInclud
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'summaryIncluded' does not exist on type '{ sent: number; reason: string; failed?: undefined; shareId?: undefined; deliveries?: undefined; summ
@@ -49,5 +39,5 @@ TS7031: Binding element 'owner' implicitly has an 'any' type.
 TS7031: Binding element 'report' implicitly has an 'any' type.
 TS7031: Binding element 'row' implicitly has an 'any' type.
 TS7031: Binding element 'schedule' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ es: string; de: string; fr: string; pt: string; it:
+TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: string; de: string; fr: string; pt: string; 
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ es: string; de: string; fr: string; pt: string; 

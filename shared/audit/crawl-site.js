@@ -36,6 +36,27 @@ import { prefetchDeclaredImages, validatePageResources } from "./resources.js";
 
 import { attr, decodeEntities, extractStaticFacts, stripTags, tagsNamed } from "./static-facts.js";
 
+/** @typedef {import("./types").AuditBrowser} AuditBrowser */
+/** @typedef {import("./types").AuditClock} AuditClock */
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").PrivateDnsGuard} PrivateDnsGuard */
+/** @typedef {import("./types").RenderedPageFacts} RenderedPageFacts */
+/** @typedef {import("./types").StaticPageFacts} StaticPageFacts */
+/** @typedef {import("./types").TextFetchResult} TextFetchResult */
+/** @typedef {import("./types").UrlChecker} UrlChecker */
+/** @typedef {import("./types").UrlGuard} UrlGuard */
+/** @typedef {import("../custom-extraction.js").ExtractionRule} ExtractionRule */
+/** @typedef {import("../content-policy.js").PolicyRule} PolicyRule */
+/** @typedef {import("../crawl-checkpoint.js").LinkPool} LinkPool */
+/** @typedef {ReturnType<typeof import("./crawl.js").createCrawlPolicy>} CrawlPolicy */
+/** @typedef {ReturnType<typeof import("./fetchers.js").createFetchers>} Fetchers */
+/** @typedef {ReturnType<typeof createRenderPlan>} RenderPlan */
+/** @template T @template {keyof T} K @typedef {Omit<T, K> & Partial<Pick<T, K>>} WithOptional */
+/** @typedef {{ size: number, rawOnly?: boolean, run<T>(task: (browser: AuditBrowser) => T | Promise<T>): Promise<T> }} RenderTabs */
+/** @typedef {{ from: string, to: string, kind?: string }} ClientRedirect */
+/** @typedef {{ pages?: AuditPage[], queue?: string[], head?: number, visited?: string[], crawlOrigin?: string, validationBudget?: number, renderPlan?: { escalated?: string[], trusted?: string[] } | null, failed?: { count?: number, reason?: string, errorPages?: number } }} CrawlResume */
+
+/** @param {AuditPage} page @param {string} requested */
 export function clientRedirectKind(page, requested) {
   if (page.static?.metaRefresh || page.rendered?.metaRefresh) return "meta refresh";
   if (Object.keys(page.headers || {}).some((key) => key.toLowerCase() === "refresh")) return "Refresh header";
@@ -44,7 +65,7 @@ export function clientRedirectKind(page, requested) {
     const to = new URL(page.rendered?.finalUrl || "");
     const samePath = from.origin === to.origin && from.pathname === to.pathname;
     const loads = page.rendered?.documentLoads;
-    if (Number.isFinite(loads)) return loads > 1 ? "JavaScript" : "";
+    if (Number.isFinite(loads)) return Number(loads) > 1 ? "JavaScript" : "";
     const sameTitle = (page.static?.title || "").trim() === (page.rendered?.title || "").trim();
     return samePath && sameTitle ? "" : "JavaScript";
   } catch {
@@ -52,16 +73,23 @@ export function clientRedirectKind(page, requested) {
   }
 }
 
+/** @param {unknown} error */
 export function failedPageReason(error) {
-  if (error?.code === "BROWSER_GONE") return "the audit browser stopped responding partway through the crawl";
-  const message = String(error?.message || "")
+  const failure =
+    /** @type {{ code?: string, message?: string } | null | undefined} a thrown value of any kind is read with optional field reads */ (
+      error
+    );
+  if (failure?.code === "BROWSER_GONE") return "the audit browser stopped responding partway through the crawl";
+  const message = String(failure?.message || "")
     .replace(/\s+/g, " ")
     .trim();
   if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
   return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
 }
 
+/** @param {RenderedPageFacts} [rendered] */
 export function brokenPageAssets(rendered = {}) {
+  /** @type {Set<string>} */
   const seen = new Set();
   return (rendered.assetHeaders || [])
     .filter((asset) => ["script", "stylesheet"].includes(asset.type) && Number(asset.status) >= 400)
@@ -70,6 +98,7 @@ export function brokenPageAssets(rendered = {}) {
     .map(({ url, type, status }) => ({ url, type, status: Number(status) }));
 }
 
+/** @param {Partial<TextFetchResult>} [staticFetch] @param {{ wordCount?: number }} [staticFacts] @param {{ status?: number, title?: string } | null} [rendered] */
 export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
   const renderedStatus = Number(rendered?.status || 0);
   if (!rendered || renderedStatus < 200 || renderedStatus >= 400) return "";
@@ -84,6 +113,7 @@ export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered 
   return "";
 }
 
+/** @param {R} rendered @template {{ extraction?: unknown, schemaJson?: unknown }} R */
 export function rawStandIn(rendered) {
   const facts = { ...rendered, source: "raw-unavailable" };
   delete facts.extraction;
@@ -91,7 +121,8 @@ export function rawStandIn(rendered) {
   return facts;
 }
 
-/** @description Builds the crawler for one audit engine from its browser launcher, fetchers, guards, clock and accessibility budget. */
+/** @description Builds the crawler for one audit engine from its browser launcher, fetchers, guards, clock and accessibility budget.
+ * @param {{ launchBrowser: () => Promise<AuditBrowser & { close(): Promise<unknown> }>, fetchText: Fetchers["fetchText"], canonicalNoindex: Fetchers["canonicalNoindex"], urlGuard: UrlGuard, privateDnsGuard: PrivateDnsGuard | null, freshDnsGuard: PrivateDnsGuard | null, clock: AuditClock, axeFor: (url: string) => string | null, axeRuns: Map<string, number> }} deps */
 export function createSiteCrawler({
   launchBrowser,
   fetchText,
@@ -111,11 +142,13 @@ export function createSiteCrawler({
     }
   }
 
+  /** @param {{ tabs?: number }} [settings] */
   async function openRenderSession({ tabs: tabCount = RENDER_TABS } = {}) {
     const browser = await launchAuditBrowser();
     const tabs = createTabPool(browser, Math.min(Math.max(Math.trunc(tabCount) || 1, 1), 8));
     return {
       concurrency: tabs.size,
+      /** @param {string} inputUrl */
       async renderPage(inputUrl) {
         const page = await inspectPage(withoutHash(normalizeUrl(inputUrl)), tabs);
         if (!page.isHtml) throw new Error("No rendered page proof was returned.");
@@ -125,6 +158,7 @@ export function createSiteCrawler({
     };
   }
 
+  /** @param {string} startUrl @param {string} origin @param {number} maxPages @param {RenderTabs} tabs @param {ExtractionRule[]} [extractionRules] @param {((done: number, total: number) => void) | null} [onProgress] @param {{ resume?: CrawlResume | null, linkPool?: LinkPool, stopAt?: number, checkUrl: UrlChecker, crawlPolicy: CrawlPolicy, robotsSkipped?: Set<string>, robotsRedirects?: { from: string, to: string }[], clientRedirects?: ClientRedirect[], scope?: ReturnType<typeof crawlScope>, renderAll?: boolean, onPage?: ((page: InspectedPage, pages: AuditPage[]) => void) | null, policyRules?: PolicyRule[] }} [options] */
   async function crawlSite(
     startUrl,
     origin,
@@ -145,7 +179,7 @@ export function createSiteCrawler({
       renderAll = false,
       onPage = null,
       policyRules = []
-    } = {}
+    } = /** @type {{ checkUrl: UrlChecker, crawlPolicy: CrawlPolicy }} every caller passes checkUrl and crawlPolicy, and the crawl stops at the first use without them as before */ ({})
   ) {
     let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
@@ -162,6 +196,7 @@ export function createSiteCrawler({
     const visited = new Set(resume?.visited || []);
     const loading = new Map();
     const speculative = new Set();
+    /** @type {{ href: string }[][]} */
     const linkLists = [];
     const lookahead = tabs.size * 2;
     let inFlight = 0;
@@ -169,14 +204,18 @@ export function createSiteCrawler({
     let resourceValidationBudget = resume ? Number(resume.validationBudget || 0) : maxPages > 50 ? 10 : maxPages;
     const validateEarly = resourceValidationBudget >= maxPages - pages.length;
     const validations = [];
-    const validationFor = memoized((page) => {
-      prefetchDeclaredImages(page, checkUrl);
-      return validatePageResources(page.rendered, checkUrl, canonicalNoindex).then((resources) => {
-        page.linkChecks = resources.links;
-        page.imageChecks = resources.images;
-        page.canonicalCheck = resources.canonical;
-      });
-    });
+    const validationFor = memoized(
+      /** @param {AuditPage & { url: string, rendered: RenderedPageFacts }} page @returns {Promise<unknown>} */
+      (page) => {
+        prefetchDeclaredImages(page, checkUrl);
+        return validatePageResources(page.rendered, checkUrl, canonicalNoindex).then((resources) => {
+          page.linkChecks = resources.links;
+          page.imageChecks = resources.images;
+          page.canonicalCheck = resources.canonical;
+        });
+      }
+    );
+    /** @param {Promise<InspectedPage | null>} pending */
     const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
     let head = Number(resume?.head || 0);
     const sections = sectionSpread(pages, queue, head);
@@ -189,6 +228,7 @@ export function createSiteCrawler({
     });
     const { polite, allows: allowedByRobots, known: robotsKnown, ready: robotsReady } = crawlPolicy;
 
+    /** @param {string} url */
     const load = (url) => {
       inFlight += 1;
       const key = crawlKey(url);
@@ -281,10 +321,14 @@ export function createSiteCrawler({
         try {
           page = await pending;
         } catch (error) {
-          if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
+          const failure =
+            /** @type {{ code?: string } | null | undefined} a thrown value of any kind is read with an optional field read */ (
+              error
+            );
+          if (!pages.length || failure?.code === "BROWSER_BUSY") throw error;
           failed.count += 1;
           if (!failed.reason) failed.reason = failedPageReason(error);
-          if (error?.code === "BROWSER_GONE") {
+          if (failure?.code === "BROWSER_GONE") {
             failed.browserLost = true;
             failed.reason = failedPageReason(error);
             failed.count += Math.max(0, Math.min(queue.length - head, maxPages - pages.length - 1));
@@ -374,12 +418,15 @@ export function createSiteCrawler({
     return { pages, failed, validated: Promise.all(validations), checkpoint: null };
   }
 
+  /** @typedef {Awaited<ReturnType<typeof inspectPage>>} InspectedPage */
+  /** @param {string} url @param {RenderTabs} tabs @param {ExtractionRule[]} [extractionRules] @param {{ wanted?: () => boolean, onLinks?: ((links: import("./types").PageLink[], finalUrl: string) => void) | null, renderPlan?: RenderPlan | null, polite?: (() => Promise<void>) | null, policyRules?: PolicyRule[], robotsStop?: ((target: string) => boolean) | null }} [options] */
   async function inspectPage(
     url,
     tabs,
     extractionRules = [],
     { wanted = () => true, onLinks = null, renderPlan = null, polite = null, policyRules = [], robotsStop = null } = {}
   ) {
+    /** @param {string} target */
     const renderAt = (target) =>
       tabs.run(async (browser) => {
         if (!wanted()) throw new Error("The crawl no longer needs this page.");
@@ -413,8 +460,12 @@ export function createSiteCrawler({
     const isHtml = isHtmlResponse(staticFetch, url);
     const finalUrl = staticFetch.url || url;
     const finalUrlCheck = urlGuard(finalUrl);
-    const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
+    const staticFacts =
+      /** @type {WithOptional<ReturnType<typeof extractStaticFacts>, "schemaJson" | "inlineSchemaJson"> & StaticPageFacts} the static reader gives null where StaticPageFacts says undefined for fields it could not read, such as canonical, description and image src */ (
+        extractStaticFacts(staticFetch.body, finalUrl, staticFetch)
+      );
     if (isHtml) onLinks?.(staticFacts.internalLinks || [], finalUrl);
+    /** @type {{ render: boolean } & Partial<Awaited<ReturnType<RenderPlan["decide"]>>>} */
     const decision = tabs.rawOnly
       ? { render: false, reason: "raw-html-only" }
       : isHtml && finalUrlCheck.ok && renderPlan

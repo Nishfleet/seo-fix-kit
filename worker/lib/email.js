@@ -20,6 +20,12 @@ const INTERNAL_EMAIL_TAGS = new Set([
   "repair-sprint-payment"
 ]);
 
+/** @typedef {{ from?: string | { name: string, email: string }, brandName?: string, replyTo?: string, custom?: boolean }} EmailSender */
+/** @typedef {{ to: string | string[], subject: string, text?: string, html?: string, preheader?: string, tag?: string,
+ *   unsubscribeUrl?: string, replyTo?: string, brand?: { name: string, logoUrl?: string, color?: string, footer?: string } | null,
+ *   sender?: EmailSender | null, language?: string, layoutText?: { help?: string } | null, owner?: string }} WorkerEmail */
+
+/** @param {unknown} value @returns {string} */
 function emailDomain(value) {
   const match = String(value || "")
     .toLowerCase()
@@ -27,6 +33,7 @@ function emailDomain(value) {
   return match?.[1] || "";
 }
 
+/** @param {Partial<Env>} env @param {unknown} from @returns {Set<string>} */
 function configuredInternalDomains(env, from) {
   const domains = new Set([emailDomain(from)].filter(Boolean));
   for (const domain of String(env.INTERNAL_EMAIL_DOMAINS || "").split(",")) {
@@ -36,6 +43,7 @@ function configuredInternalDomains(env, from) {
   return domains;
 }
 
+/** @param {Partial<Env>} env @param {unknown} to @param {unknown} from @returns {boolean} */
 function allRecipientsMatchInternalDomains(env, to, from) {
   const domains = configuredInternalDomains(env, from);
   const recipients = Array.isArray(to) ? to : [to];
@@ -44,6 +52,7 @@ function allRecipientsMatchInternalDomains(env, to, from) {
   );
 }
 
+/** @param {Partial<Env>} env @returns {string} */
 const emailSender = (env) => String(env.SEOFIXKIT_EMAIL_FROM || "").trim();
 
 /** @param {string} help */
@@ -51,6 +60,7 @@ const footerText = (help) => `\n\n--\nSEO Fix Kit · https://seofixkit.com\n${he
 
 const EMAIL_FOOTER_TEXT = footerText(emailHelpLine());
 
+/** @param {Partial<Env>} env @param {{ to: unknown, tag?: unknown }} message @returns {boolean} */
 function shouldSkipOwnedInternalEmail(env, { to, tag }) {
   const from = emailSender(env);
   const internalToken = String(env.INTERNAL_EMAIL_TOKEN || "").trim();
@@ -59,6 +69,7 @@ function shouldSkipOwnedInternalEmail(env, { to, tag }) {
   );
 }
 
+/** @param {Env} env @param {WorkerEmail} message @returns {Promise<{ messageId: string }>} */
 async function sendWorkerEmail(
   env,
   {
@@ -80,6 +91,7 @@ async function sendWorkerEmail(
   const from = sender?.from || emailSender(env);
   const layoutBrand = brand || (sender?.brandName ? { name: sender.brandName } : null);
   const replyTo = normalizeEmail(sender?.replyTo || visitorReplyTo || env.SEOFIXKIT_REPLY_TO || "");
+  /** @type {Record<string, string>} */
   const headers = {};
   if (tag) headers["X-SEOFIXKIT-Tag"] = tag;
   // upstream: RFC 8058 one-click unsubscribe; Gmail and Yahoo require it for bulk senders.
@@ -129,6 +141,10 @@ const SENDER_REJECTED = new Set(["E_SENDER_NOT_VERIFIED", "E_SENDER_DOMAIN_NOT_A
 
 /** @description The same message from our own address, keeping the agency's display name, for when the provider
  * refuses an agency's own sender address. Null when the message wasn't from a custom address.
+ * @param {Partial<Env>} env
+ * @param {WorkerEmail} message
+ * @param {unknown} error
+ * @returns {WorkerEmail | null}
  */
 function ownSenderFallback(env, message, error) {
   const sender = message.sender;
@@ -140,6 +156,11 @@ function ownSenderFallback(env, message, error) {
   return { ...message, sender: { ...sender, custom: false, from: name ? { name, email: address } : address } };
 }
 
+/** @param {Env} env
+ * @param {WorkerEmail} message
+ * @param {{ delays?: number[], wait?: (ms: number) => Promise<unknown> }} [options]
+ * @returns {Promise<{ messageId: string }>}
+ */
 async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS, wait = defaultWait } = {}) {
   let lastError;
   let current = message;
@@ -167,6 +188,7 @@ async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS
   throw lastError;
 }
 
+/** @param {number} ms @returns {Promise<void>} */
 const defaultWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export {

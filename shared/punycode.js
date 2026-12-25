@@ -1,5 +1,6 @@
 const BASE = 36;
 
+/** @param {number} delta @param {number} points @param {boolean} first @returns {number} */
 function adapt(delta, points, first) {
   let value = first ? Math.floor(delta / 700) : delta >> 1;
   value += Math.floor(value / points);
@@ -11,6 +12,7 @@ function adapt(delta, points, first) {
   return k + Math.floor((36 * value) / (value + 38));
 }
 
+/** @param {number} code @returns {number} */
 function digit(code) {
   if (code >= 48 && code < 58) return code - 22;
   if (code >= 65 && code < 91) return code - 65;
@@ -18,12 +20,13 @@ function digit(code) {
   return BASE;
 }
 
+/** @param {unknown} label @returns {string} */
 export function decodePunycodeLabel(label) {
   const text = String(label || "");
   if (!/^xn--/i.test(text)) return text;
   const input = text.slice(4);
   const cut = input.lastIndexOf("-");
-  const output = cut > 0 ? [...input.slice(0, cut)].map((char) => char.codePointAt(0)) : [];
+  const output = cut > 0 ? [...input.slice(0, cut)].map((char) => /** @type {number} */ (char.codePointAt(0))) : [];
   let n = 128;
   let i = 0;
   let bias = 72;

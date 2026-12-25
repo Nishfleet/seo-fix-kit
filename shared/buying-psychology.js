@@ -14,6 +14,7 @@ const FTC_DARK_PATTERNS = "https://www.ftc.gov/reports/bringing-dark-patterns-li
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MONTH =
   "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+/** @type {{ re: RegExp, parse: (m: RegExpMatchArray) => [number | null, number, number] }[]} */
 const DATE_PATTERNS = [
   { re: /\b(20\d\d)-(\d\d)-(\d\d)\b/gi, parse: (m) => [Number(m[1]), Number(m[2]) - 1, Number(m[3])] },
   {
@@ -60,7 +61,7 @@ const AFTER_TRIAL =
 const RENEWAL =
   /\b(auto(matically)?[- ]?renew(s|al|ing)?|renews? (automatically|each|every|annually|monthly|yearly)|recurring (charge|billing|payment)s?|billed (monthly|annually|yearly|every)|until (you )?cancel)\b/i;
 const FINE_PRINT =
-  /<(small|sup)\b[^>]*>[\s\S]*?<\/\1>|<([a-z]+)\b[^>]*\bclass=["'][^"']*(?:fine-?print|disclaimer|legal|footnote|small-print|terms)[^"']*["'][^>]*>[\s\S]*?<\/\3>/gi;
+  /<(small|sup)\b[^>]*>[\s\S]*?<\/\1>|<([a-z]+)\b[^>]*\bclass=["'][^"']*(?:fine-?print|disclaimer|legal|footnote|small-print|terms)[^"']*["'][^>]*>[\s\S]*?<\/\2>/gi;
 const COUNTDOWN_MARKUP =
   /<[a-z][^>]*\b(?:class|id|data-[a-z-]+)=["'][^"']*(?:count-?down|countdown-timer|offer-timer|sale-timer|deal-timer|time-left|timeleft|offer-ends)[^"']*["'][^>]*>/gi;
 const COUNTDOWN_TEXT =
@@ -75,6 +76,7 @@ const COUNTDOWN_WINDOW = 600;
  * @param {string} raw The page markup.
  * @returns {RegExpMatchArray[]} */
 function countdownTargetAttributes(raw) {
+  /** @type {RegExpMatchArray[]} */
   const found = [];
   const shown = withoutDialogs(raw);
   for (const tag of shown.matchAll(COUNTDOWN_MARKUP))
@@ -102,7 +104,9 @@ const CONFIRMSHAME =
 const GENERIC_H1 =
   /^(welcome( to\b.*)?|home( ?page)?|hello|hi there|about us|the (future|best|ultimate|next generation|smarter way|new way|easiest way) of\b.*|(innovative|smart|powerful|complete|digital|business|tailored|custom) solutions?\b.*|solutions? (for|that)\b.*|your (trusted )?(partner|one-stop)\b.*|we (are|make|build|help)\b.{0,20}|empower(ing)?\b.*|transform(ing)? (your )?(business|future|world)\b.*|redefin(e|ing)\b.*|unleash\b.*|unlock (your )?(potential|growth)\b.*|next[- ]generation\b.*|elevate (your )?(business|brand)\b.*|built for (you|everyone)|grow your business)$/i;
 
+/** @param {string} name */
 const monthIndex = (name) => MONTHS.indexOf(String(name).slice(0, 3).toLowerCase());
+/** @param {unknown} value */
 const clean = (value) =>
   String(value || "")
     .replace(/&nbsp;|&#160;/gi, " ")
@@ -113,16 +117,19 @@ const clean = (value) =>
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
+/** @param {unknown} markup */
 const textOf = (markup) =>
   clean(
     String(markup || "")
       .replace(/<\/?(p|div|li|h[1-6]|section|article|tr|td|th|br|dd|dt|blockquote|header|main|figure)\b[^>]*>/gi, " ")
       .replace(/<[^>]*>/g, " ")
   );
+/** @param {string} tag @param {string} name */
 const attrOf = (tag, name) => {
   const match = String(tag).match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
 };
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     return new URL(url).pathname || "/";
@@ -130,12 +137,15 @@ const pathOf = (url) => {
     return String(url || "");
   }
 };
+/** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, SHOWN).join(", ");
   return unique.length > SHOWN ? `${shown} and ${unique.length - SHOWN} more` : shown;
 };
+/** @param {string} url */
 const labelOf = (url) => (pathOf(url) === "/" ? "home" : pathOf(url));
+/** @param {unknown} value @param {number} [size] */
 const quote = (value, size = 60) => `"${String(value).slice(0, size)}"`;
 
 /** @param {string} url a page URL
@@ -150,6 +160,7 @@ export function buyingPageKind(url) {
 /** @param {string} text page text
  * @returns {{ index: number, time: number | null }[]} dates written in the text, with a UTC time when the year is given */
 export function datesIn(text) {
+  /** @type {{ index: number, time: number | null }[]} */
   const found = [];
   for (const { re, parse } of DATE_PATTERNS) {
     re.lastIndex = 0;
@@ -163,6 +174,7 @@ export function datesIn(text) {
   return found.sort((a, b) => a.index - b.index);
 }
 
+/** @param {string} value */
 const parseDate = (value) => {
   const time = Date.parse(String(value || ""));
   if (Number.isFinite(time)) return time;
@@ -170,11 +182,15 @@ const parseDate = (value) => {
   return written?.time ?? null;
 };
 
+/** @param {ReturnType<typeof datesIn>} dates @param {number} index @param {number} length */
 const nearbyDate = (dates, index, length) =>
   dates.find((item) => item.index >= index - DATE_WINDOW && item.index <= index + length + DATE_WINDOW);
 
+/** @param {string} markup */
 function ctasIn(markup) {
+  /** @type {{ label: string, href: string }[]} */
   const found = [];
+  /** @param {string | null} label @param {string | null} href */
   const add = (label, href) => {
     const text = clean(label).slice(0, 80);
     if (text.length < 2 || CTA_SKIP.test(text)) return;
@@ -200,7 +216,9 @@ function ctasIn(markup) {
   });
 }
 
+/** @param {string} markup */
 function checkboxes(markup) {
+  /** @type {string[]} */
   const found = [];
   for (const match of markup.matchAll(/<input\b[^>]*>/gi)) {
     const tag = match[0];
@@ -218,6 +236,7 @@ function checkboxes(markup) {
   return found;
 }
 
+/** @param {string} markup */
 function formsIn(markup) {
   return [...markup.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)]
     .filter((match) => !/role=["']?search/i.test(match[1]) && !/type=["']?search/i.test(match[2]))
@@ -233,7 +252,7 @@ function formsIn(markup) {
 /** @param {string} html the page HTML, raw or rendered
  * @param {string} url the page URL
  * @param {{ now?: number }} [options] the audit clock
- * @returns {any} buying-psychology facts for a landing or pricing page, or null for other pages */
+ * @description Reads buying-psychology facts for a landing or pricing page, or null for other pages. */
 export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
   const kind = buyingPageKind(url);
   if (!kind || !html) return null;
@@ -245,7 +264,7 @@ export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
   const text = textOf(content).slice(0, MAX_TEXT);
   const h1Match = content.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const h1 = textOf(h1Match?.[1] || "").slice(0, 160);
-  const afterH1 = h1Match ? h1Match.index + h1Match[0].length : 0;
+  const afterH1 = h1Match ? /** @type {number} */ (h1Match.index) + h1Match[0].length : 0;
   const firstH2 = content.slice(afterH1).search(/<h2\b/i);
   const heroEnd = firstH2 >= 0 ? afterH1 + firstH2 : Math.min(content.length, afterH1 + 6000);
   const hero = content.slice(0, heroEnd);
@@ -253,6 +272,7 @@ export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
   const allCtas = ctasIn(content);
   const ctaIndex = heroCtas.length ? text.indexOf(heroCtas[0].label) : -1;
 
+  /** @type {number[]} */
   const proofAt = [];
   for (const match of content.matchAll(new RegExp(PROOF_MARKUP.source, "gi")))
     proofAt.push(textOf(content.slice(0, match.index)).length);
@@ -279,18 +299,21 @@ export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
   const included = (content.match(/<li\b/gi) || []).length + (content.match(/<td\b/gi) || []).length;
 
   const dates = datesIn(text);
-  const fixedTargets = [
-    ...countdownTargetAttributes(raw).map((match) => parseDate(match[1] || match[2])),
-    ...[...scripts.matchAll(SCRIPT_DATE)].map((match) =>
-      match[1] ? parseDate(match[1]) : Date.UTC(Number(match[2]), Number(match[3]), Number(match[4]))
-    )
-  ].filter((time) => Number.isFinite(time));
+  const fixedTargets = /** @type {number[]} */ (
+    [
+      ...countdownTargetAttributes(raw).map((match) => parseDate(match[1] || match[2])),
+      ...[...scripts.matchAll(SCRIPT_DATE)].map((match) =>
+        match[1] ? parseDate(match[1]) : Date.UTC(Number(match[2]), Number(match[3]), Number(match[4]))
+      )
+    ].filter((time) => Number.isFinite(time))
+  );
   const countdownMarkup = [...withoutDialogs(markup).matchAll(COUNTDOWN_MARKUP)].length;
   const countdownText = [...text.matchAll(COUNTDOWN_TEXT)];
   const countdown = countdownMarkup > 0 || countdownText.length > 0;
   const resets = RESET_SCRIPT.test(scripts) || RESET_SCRIPT.test(markup);
   const textDeadline = countdownText.map((match) => nearbyDate(dates, match.index, match[0].length)).find(Boolean);
   const deadline = fixedTargets.length ? Math.max(...fixedTargets) : (textDeadline?.time ?? null);
+  /** @type {{ kind: string, sample: string, reason?: string }[]} */
   const darkPatterns = [];
   if (countdown) {
     const sample = countdownText[0]?.[0] || "a countdown timer";
@@ -298,6 +321,7 @@ export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
       darkPatterns.push({ kind: "countdown", sample, reason: resets ? "resets" : "no-date" });
     else if (deadline !== null && deadline < now) darkPatterns.push({ kind: "expired", sample });
   }
+  /** @type {string[]} */
   const datedDeadlines = [];
   for (const match of text.matchAll(URGENCY)) {
     const date = nearbyDate(dates, match.index, match[0].length);
@@ -416,23 +440,24 @@ const DARK = {
   }
 };
 
-/** @param {{ pages?: any[], skipTitles?: Set<string> | string[] }} input crawled pages and base titles another check already covers
- * @returns {{ summary: any, findings: any[] }} the buying-psychology review of the landing and pricing pages */
+/** @typedef {NonNullable<ReturnType<typeof buyingPageFacts>>} BuyingFacts */
+
+/** @param {{ pages?: import("./audit/types").AuditPage[], skipTitles?: Set<string> | string[] }} input crawled pages and base titles another check already covers
+ * @description Reviews the landing and pricing pages for buying psychology: the summary per page and the findings. */
 export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
   const skip = new Set(skipTitles);
   const seen = new Set();
-  const unique = pages
-    .map((page) => page.buying)
-    .filter(Boolean)
-    .filter((item) => {
-      const key = pathOf(item.url).replace(/\/$/, "") || "/";
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+  const unique = /** @type {BuyingFacts[]} */ (pages.map((page) => page.buying).filter(Boolean)).filter((item) => {
+    const key = pathOf(item.url).replace(/\/$/, "") || "/";
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   if (!unique.length) return { summary: null, findings: [] };
   const rendered = new Set(pages.filter((page) => page.rendered?.firstScreen).map((page) => page.buying?.url));
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
+  /** @param {BuyingFacts} item @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {string} acceptance @param {Record<string, unknown>} [extra] */
   const add = (item, severity, title, why, evidence, fix, acceptance, extra = {}) => {
     if (skip.has(title) || skip.has(`${title} on ${labelOf(item.url)}`)) return;
     findings.push({
@@ -453,8 +478,10 @@ export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
       ...extra
     });
   };
+  /** @param {BuyingFacts} item */
   const generic = (item) =>
     item.kind === "home" && Boolean(item.h1) && (GENERIC_H1.test(item.h1) || item.h1.split(/\s+/).length < 3);
+  /** @param {BuyingFacts} item */
   const priced = (item) => item.kind === "pricing" || item.distinctPrices >= 2;
 
   for (const item of unique) {
@@ -630,6 +657,7 @@ export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
     }
   }
 
+  /** @type {[string, string, (item: BuyingFacts) => boolean][]} */
   const checks = [
     [
       "cta",
