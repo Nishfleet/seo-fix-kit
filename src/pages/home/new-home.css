@@ -451,6 +451,11 @@
   color: var(--accent-hover);
 }
 
+.nh .crawl-demo-fix pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .nh .crawl-demo-fix pre {
   border-top: 1px solid var(--line-2);
   font-family: var(--font-mono);
@@ -1589,6 +1594,11 @@
     overflow-wrap: normal;
     overflow-x: auto;
     white-space: pre;
+  }
+
+  /* The code scrolls instead of wrapping; its right edge fades while there is more to scroll. */
+  .nh .crawl-demo-fix pre[data-more]:not(:focus-visible) {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
   }
 }
 
