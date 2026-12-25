@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -770,11 +771,7 @@ function SitePage({ host, ...props }) {
     const wanted = String(location.hash || "").replace(/^#/, "");
     if (TABS.some(([key]) => key === wanted)) setTab(wanted);
   }
-  const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
-  const focusHeading = useRef(Boolean(location.state?.focusHeading));
-  useEffect(() => {
-    if (focusHeading.current) heading.current?.focus();
-  }, []);
+  const heading = useArrivalHeading();
   const loaded = Boolean(accountData);
   const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host) || auditedOnly(accountData, host);
   const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;
