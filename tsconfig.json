@@ -56,6 +56,8 @@
     "shared/brand-authority.js",
     "shared/cache-scroll-rules.js",
     "shared/cloudflare-insights.js",
+    "shared/competitor-benchmark.js",
+    "shared/competitor-playbook.js",
     "shared/content-refresh.js",
     "shared/crawl-depth.js",
     "shared/dodo.js",
