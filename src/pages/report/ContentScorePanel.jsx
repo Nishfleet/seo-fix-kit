@@ -9,7 +9,6 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { contentScoreQuery } from "./report-view-queries.js";
 
-
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
 

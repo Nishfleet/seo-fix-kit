@@ -19,7 +19,10 @@ export function lazyPanel(load) {
 export function panelCode(panels) {
   return Promise.allSettled(
     Children.toArray(panels).map((entry) => {
-      const panel = isValidElement(entry) && entry.type === Fragment ? entry.props.children : entry;
+      const panel =
+        isValidElement(entry) && entry.type === Fragment
+          ? /** @type {{ children?: import("react").ReactNode }} */ (entry.props).children
+          : entry;
       return isValidElement(panel) ? loaders.get(/** @type {object} */ (panel.type))?.() : undefined;
     })
   );

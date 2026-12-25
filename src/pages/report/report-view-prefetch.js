@@ -131,13 +131,13 @@ const insightsDrawable = new WeakMap();
 /** @param {import("@tanstack/react-query").QueryClient} queryClient
  * @param {Record<string, any>} report
  * @param {Marked} code the panels' code, from insightPanelCode
- * @returns {Marked} settles once every Insights panel can draw: its own data in the cache and its code in, asked for
+ * @returns {Promise<unknown>} settles once every Insights panel can draw: its own data in the cache and its code in, asked for
  *   side by side, so a cold Insights waits for the slowest request rather than for each panel's code in turn. When both
  *   are already in (after the idle warm-up), it is fulfilled from the start, so the view draws without waiting. */
 export function insightsDrawn(queryClient, report, code) {
   let drawn = insightsDrawable.get(report);
   if (!drawn) {
-    const parts = [warmInsights(queryClient, report), code];
+    const parts = /** @type {Marked[]} */ ([warmInsights(queryClient, report), code]);
     drawn = parts.every((part) => part.status === "fulfilled")
       ? Object.assign(Promise.resolve(), { status: "fulfilled", value: undefined })
       : markSettled(Promise.all(parts));
