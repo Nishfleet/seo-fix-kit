@@ -191,7 +191,7 @@ The Worker in `worker/index.js` is the only backend, locally and in production. 
 - `/api/audit/schedules` lists and creates verified-host audit monitors; `/api/audit/schedules/:id` pauses a monitor
 - `/api/developer`, `/api/developer/tokens`, and `/api/developer/webhooks` power self-serve API keys and webhook setup for audit and repair-action lifecycle events
 - `/mcp` is the MCP server and `/v1/page-check` the keyed one-page check; see [docs/mcp-and-api.md](docs/mcp-and-api.md)
-- The 19 agent skills in `plugins/seofixkit/skills` install with `npx skills add seofixkit.com` or, straight from this repo, `npx skills add Nishfleet/seo-fix-kit`
+- The 21 agent skills in `plugins/seofixkit/skills` install with `npx skills add seofixkit.com` or, straight from this repo, `npx skills add Nishfleet/seo-fix-kit`
 - `/v1/audits`, `/v1/audits/:id`, `/v1/audits/:id/issues`, `/v1/audits/:id/report`, `/v1/audits/:id/repair-actions/:actionId/implementation.md`, `/v1/audits/:id/repair-actions/:actionId/proof.md`, `/v1/large-crawls`, `/v1/large-crawls/:id`, and `/v1/projects` expose bearer-token JSON/API markdown access; audit creation accepts `max_pages`/`maxPages`, `rendered_crawl_target`/`renderedCrawlTarget`, `competitor_urls`/`competitorUrls`, `backlink_rows`/`backlinkRows`, `keyword_rows`/`keywordRows`, and `local_seo`/`localSeo`; issue and report responses include owner-scoped `repair_queue` status without proposed-change text
 - `/api/reports/:id` and `/api/reports/:id/brief.md` return saved private reports only to the report owner
 - `/api/reports/:id/repair-proposals/:proposalId` lets the report owner approve or dismiss generated repair proposals

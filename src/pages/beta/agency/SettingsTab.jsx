@@ -3,11 +3,14 @@ import { useState } from "react";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
+import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { get, send, KEYS } from "./helpers.js";
+import { IntakeLink } from "./Intake.jsx";
 
 export function SettingsTab() {
   const queryClient = useQueryClient();
   const sender = useQuery({ queryKey: KEYS.sender, queryFn: () => get("/api/agency/sender") });
+  const clients = useQuery({ queryKey: KEYS.clients, queryFn: () => get("/api/agency/clients") });
   const [form, setForm] = useState(/** @type {Record<string, string> | null} */ (null));
   const save = useMutation({
     mutationFn: () => send("PUT", "/api/agency/sender", form),
@@ -35,6 +38,21 @@ export function SettingsTab() {
   const dnsError = !current.verified && (verify.data?.error || current.lastError);
   return (
     <>
+      {clients.data?.unlocked && (
+        <section className="app-card" aria-labelledby="agency-intake-link">
+          <div className="app-card-head">
+            <div>
+              <h2 id="agency-intake-link">New client form</h2>
+              <p className="app-card-subtle">
+                If the link was shared too widely or brings in junk answers, turn it off or make a new one.
+              </p>
+            </div>
+          </div>
+          <div className="agency-actions">
+            <IntakeLink manage url={clients.data.intakeUrl} />
+          </div>
+        </section>
+      )}
       <section className="app-card" aria-labelledby="agency-sender">
         <div className="app-card-head">
           <div>
@@ -58,15 +76,17 @@ export function SettingsTab() {
               <label htmlFor="sender-reply">Replies go to</label>
               <input id="sender-reply" placeholder="you@youragency.com" type="email" {...field("replyTo")} />
             </div>
-            <div>
-              <label htmlFor="sender-address">Send from your domain (optional)</label>
-              <input
-                id="sender-address"
-                placeholder="reports@youragency.com"
-                type="email"
-                {...field("senderAddress")}
-              />
-            </div>
+            {SENDER_DOMAINS_ENABLED && (
+              <div>
+                <label htmlFor="sender-address">Send from your domain (optional)</label>
+                <input
+                  id="sender-address"
+                  placeholder="reports@youragency.com"
+                  type="email"
+                  {...field("senderAddress")}
+                />
+              </div>
+            )}
           </div>
           <div className="agency-actions">
             <button className="app-button" disabled={save.isPending || !form} type="submit">
@@ -87,8 +107,14 @@ export function SettingsTab() {
             </div>
           )}
         </dl>
+        {!SENDER_DOMAINS_ENABLED && !current.active && (
+          <p className="app-card-subtle">
+            Want client emails to come from your own domain? Email{" "}
+            <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> and we will tell you when it is ready.
+          </p>
+        )}
       </section>
-      {current.senderAddress && (
+      {SENDER_DOMAINS_ENABLED && current.senderAddress && (
         <section className="app-card" aria-labelledby="agency-sender-domain">
           <div className="app-card-head">
             <h2 id="agency-sender-domain">Your sending domain</h2>

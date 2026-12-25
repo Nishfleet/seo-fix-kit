@@ -203,7 +203,7 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
         )}
         <Section label="More" value={client.archived ? "Restore client" : "Intake link, archive"}>
           <div className="agency-actions">
-            {!client.archived && <IntakeLink host={client.host} url={client.intakeUrl} />}
+            {!client.archived && <IntakeLink host={client.host} manage url={client.intakeUrl} />}
             <button
               className="text-button"
               disabled={update.isPending}

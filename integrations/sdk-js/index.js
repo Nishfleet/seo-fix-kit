@@ -94,6 +94,10 @@ export class SeoFixKit {
     return this.request("POST", `/v1/agency/intake-links`, { body });
   }
 
+  revokeIntakeLink(params = {}) {
+    return this.request("DELETE", `/v1/agency/intake-links/${encodeURIComponent(need(params, "intake_link_id"))}`);
+  }
+
   revokeProposal(params = {}) {
     return this.request("DELETE", `/v1/agency/proposals/${encodeURIComponent(need(params, "proposal_id"))}`);
   }

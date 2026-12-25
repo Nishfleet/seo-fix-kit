@@ -5,6 +5,7 @@ import { billingExtrasQuery } from "../../lib/billing-extras-query.js";
 import { planPaymentsQuery } from "../../lib/plan-payments-query.js";
 import BillingExtras from "./BillingExtras.jsx";
 import { lazy, Suspense, useRef, useState } from "react";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
@@ -35,6 +36,7 @@ import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
+const RecoveryContactCard = lazy(() => import("./RecoveryContactCard.jsx"));
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
 const AppearanceCard = lazy(() => import("./AppearanceCard.jsx"));
 const SearchTermSharingCard = lazy(() => import("./SearchTermSharingCard.jsx"));
@@ -90,6 +92,8 @@ function SignInEmailCard({ email }) {
   });
   const typed = newEmail.trim();
   const askingCode = Boolean(codeFor) && codeFor === typed.toLowerCase();
+  const continueButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const codeField = useFocusResult(askingCode, continueButton);
   return (
     <section className="app-card" aria-labelledby="sign-in-email-title">
       <div className="app-card-head">
@@ -132,7 +136,12 @@ function SignInEmailCard({ email }) {
             value={newEmail}
           />
           {!askingCode && (
-            <button className="app-button-secondary" disabled={!typed || change.isPending} type="submit">
+            <button
+              className="app-button-secondary"
+              disabled={!typed || change.isPending}
+              ref={continueButton}
+              type="submit"
+            >
               {change.isPending ? "Sending…" : "Continue"}
             </button>
           )}
@@ -147,6 +156,7 @@ function SignInEmailCard({ email }) {
                 inputMode="numeric"
                 maxLength={7}
                 onChange={(event) => setCode(event.target.value)}
+                ref={codeField}
                 value={code}
               />
               <button className="app-button-secondary" disabled={!code.trim() || change.isPending} type="submit">
@@ -904,6 +914,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
           {tab === "security" && (
             <>
               <SecurityCard onSignedOut={onSignedOut} />
+              <RecoveryContactCard />
               <ActivityCard />
             </>
           )}

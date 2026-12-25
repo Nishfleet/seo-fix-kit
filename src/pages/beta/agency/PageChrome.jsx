@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Icon } from "../../../components/Icon.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
+import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { enc, plural } from "./helpers.js";
 import { IntakeLink } from "./Intake.jsx";
 
@@ -40,7 +41,7 @@ export function PageMenu({ data, archivedCount, onArchived, onSettings }) {
           }}
           type="button"
         >
-          Client emails and sending domain
+          {SENDER_DOMAINS_ENABLED ? "Client emails and sending domain" : "Client emails and intake form"}
         </button>
         {archivedCount > 0 && (
           <button

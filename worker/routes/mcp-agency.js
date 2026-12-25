@@ -372,14 +372,33 @@ export function registerAgencyTools(server, call) {
     "create_intake_link",
     "Get a client intake link",
     SET,
-    `Get the intake form link to send a new or existing client. Their goals, competitors, keywords and location land on the Agency page, ready for the first audit. Calling again returns the same link. Use it when onboarding a client.${AGENCY} Example: host 'acme.example', or no host for a new client.`,
-    z.object({ host: host.optional() }),
-    ({ host: client }) =>
+    `Get the intake form link to send a new or existing client. Their goals, competitors, keywords and location land on the Agency page, ready for the first audit. Calling again returns the same link; rotate true turns the old link off and returns a new one. Use it when onboarding a client.${AGENCY} Example: host 'acme.example', or no host for a new client.`,
+    z.object({
+      host: host.optional(),
+      rotate: z.boolean().optional().describe("Turn the current link off and return a new one")
+    }),
+    ({ host: client, rotate }) =>
       call(
         "/v1/agency/intake-links",
         api.apiCreateIntakeLink,
         {},
-        { method: "POST", body: client ? { host: client } : {} }
+        { method: "POST", body: { ...(client ? { host: client } : {}), ...(rotate ? { rotate: true } : {}) } }
+      )
+  );
+
+  tool(
+    server,
+    "revoke_intake_link",
+    "Turn off an intake link",
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    `Stop an intake link from taking answers, for a link that was shared too widely or gets junk. Returns the revoked link. Link ids come from create_intake_link.${AGENCY} Example: intake_link_id from create_intake_link.`,
+    z.object({ intake_link_id: z.string().max(40).describe("The id create_intake_link returned") }),
+    ({ intake_link_id }) =>
+      call(
+        `/v1/agency/intake-links/${enc(intake_link_id)}`,
+        api.apiRevokeIntakeLink,
+        { id: intake_link_id },
+        { method: "DELETE" }
       )
   );
 

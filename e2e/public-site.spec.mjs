@@ -1301,13 +1301,14 @@ test.describe("new public look", () => {
   });
 
   test("small details: one point, a tall logo link, whole help cards and an unbroken product name", async ({
-    page
+    page,
+    isMobile
   }) => {
     await page.goto("/demo?look=new");
     await expect(page.locator(".demo-issue-meta", { hasText: /−1 pts/ })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/docs?look=new");
-    expect((await page.locator(".site-header .brand").boundingBox()).height).toBeGreaterThanOrEqual(40);
+    expect((await page.locator(".site-header .brand").boundingBox()).height).toBeGreaterThanOrEqual(isMobile ? 40 : 24);
     await page.locator("main details.help-group > summary").first().click();
     const card = page.locator(".help-cards:not(.related-list) > li").first();
     const box = await card.boundingBox();
@@ -1366,16 +1367,20 @@ test.describe("new public look", () => {
     await expect(page.locator("#email-error")).toHaveText(/full email/);
   });
 
-  test("main phone links are at least 40px tall and roadmap cards are clickable as a whole", async ({ page }) => {
+  test("main links on a narrow screen are at least 40px tall on touch, 24px with a mouse, and roadmap cards are clickable as a whole", async ({
+    page,
+    isMobile
+  }) => {
+    const min = isMobile ? 40 : 24;
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/vs/semrush-site-audit?look=new");
     const short = await page
       .locator("main p.dot-links a")
-      .evaluateAll((links) => links.filter((link) => link.getBoundingClientRect().height < 40).length);
+      .evaluateAll((links, min) => links.filter((link) => link.getBoundingClientRect().height < min).length, min);
     expect(short).toBe(0);
     await page.goto("/vs?look=new");
     const compare = page.locator(".compare-block-links a").first();
-    expect((await compare.boundingBox()).height).toBeGreaterThanOrEqual(40);
+    expect((await compare.boundingBox()).height).toBeGreaterThanOrEqual(min);
     await page.goto("/roadmap?look=new");
     const card = page.locator(".roadmap-item:has(> a)").first();
     const box = await card.boundingBox();

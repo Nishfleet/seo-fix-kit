@@ -8,6 +8,7 @@ import { pollAuditJob } from "../../../lib/requests.js";
 import { useNavigate } from "../../../lib/router-hooks.js";
 import { enc, send, KEYS, ACCESS_STATUS } from "./helpers.js";
 import { Dialog } from "./Dialog.jsx";
+import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 
 export function AddClient({ data, onClose }) {
   return (
@@ -73,30 +74,70 @@ export function AccessChecklist({ host, items }) {
   );
 }
 
-export function IntakeLink({ host = "", url = "", variant = "" }) {
+export function IntakeLink({ host = "", url = "", variant = "", manage = false }) {
   const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.clients });
   const create = useMutation({
-    mutationFn: () => send("POST", "/api/agency/intake-links", { host }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.clients })
+    mutationFn: (/** @type {boolean} */ rotate) =>
+      send("POST", "/api/agency/intake-links", { host, ...(rotate ? { rotate } : {}) }),
+    onSuccess: refresh
   });
-  const link = url || create.data?.url;
+  const revoke = useMutation({
+    mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/intake-links/${enc(id)}`),
+    onSuccess: () => {
+      create.reset();
+      return refresh();
+    }
+  });
+  const link = revoke.isSuccess && !create.data ? "" : create.data?.url || url;
+  const linkId = link.split("/intake/")[1] || "";
   const className = variant === "menu" ? "agency-menu-item" : host ? "text-button" : "app-button-secondary";
   const noun = host ? "intake form link" : "new client form link";
+  const busy = create.isPending || revoke.isPending;
   const sending = useRef(false);
-  const start = () => {
+  const start = (rotate = false) => {
     if (sending.current) return;
     sending.current = true;
-    create.mutate(undefined, {
+    revoke.reset();
+    create.mutate(rotate, {
       onSettled: () => {
         sending.current = false;
       }
     });
   };
-  if (link) return <CopyButton className={className} label={`Copy ${noun}`} value={link} />;
+  const error = create.error || revoke.error;
+  if (!link) {
+    return (
+      <>
+        <button className={className} disabled={busy} onClick={() => start(false)} type="button">
+          {create.isPending ? "Creating…" : `Get ${noun}`}
+        </button>
+        {revoke.isSuccess && (
+          <StatusMessage>Link turned off. Anyone who has it now sees that it is gone.</StatusMessage>
+        )}
+        {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      </>
+    );
+  }
+  if (!manage) return <CopyButton className={className} label={`Copy ${noun}`} value={link} />;
   return (
-    <button className={className} disabled={create.isPending} onClick={start} type="button">
-      {create.isPending ? "Creating…" : `Get ${noun}`}
-    </button>
+    <>
+      <CopyButton className={className} label={`Copy ${noun}`} value={link} />
+      <ConfirmButton
+        confirmLabel="Turn off the old link and make a new one"
+        disabled={busy}
+        label={create.isPending ? "Making a new link…" : "New link"}
+        onConfirm={() => start(true)}
+      />
+      <ConfirmButton
+        confirmLabel="Turn this link off"
+        disabled={busy || !linkId}
+        label={revoke.isPending ? "Turning off…" : "Turn off link"}
+        onConfirm={() => revoke.mutate(linkId)}
+      />
+      {create.data?.rotated && <StatusMessage>New link made. The old one no longer takes answers.</StatusMessage>}
+      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+    </>
   );
 }
 

@@ -3046,7 +3046,8 @@
 }
 
 .app-page {
-  animation: sfk-enter var(--duration-slow) var(--ease-out) backwards;
+  /* No entrance on route changes: a dashboard page should be readable the moment it mounts, and a loading shell
+     swapping for the page must not replay anything. */
   display: grid;
   gap: 20px;
   margin: 0 auto;
@@ -5593,6 +5594,22 @@
   overflow: hidden;
   user-select: none;
   white-space: nowrap;
+}
+
+.teaser-title {
+  color: var(--ink);
+  flex: 1 1 200px;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.teaser-meta {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px 12px;
 }
 
 .teaser-points {

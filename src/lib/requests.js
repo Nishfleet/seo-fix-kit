@@ -401,6 +401,23 @@ export const saveIpAllowlist = async (cidrs, confirmLockout = false) =>
     "Your allowed networks weren’t saved. Try again."
   );
 
+export const fetchAccountRecovery = async () =>
+  apiFetch("/api/account/recovery", { fallbackError: "Your recovery contact didn’t load. Try again." });
+
+export const saveRecoveryContact = async ({ email, code = "" }) =>
+  send(
+    "PUT",
+    "/api/account/recovery/contact",
+    code ? { email, code } : { email },
+    "The invite didn’t send. Try again."
+  );
+
+export const removeRecoveryContact = async () =>
+  send("DELETE", "/api/account/recovery/contact", undefined, "Your recovery contact wasn’t removed. Try again.");
+
+export const cancelAccountRecovery = async () =>
+  send("POST", "/api/account/recovery/cancel", {}, "The recovery wasn’t cancelled. Try again.");
+
 export const removePasskey = async (id) =>
   send("DELETE", `/api/passkeys/${encodeURIComponent(id)}`, undefined, "That passkey wasn’t removed. Try again.");
 

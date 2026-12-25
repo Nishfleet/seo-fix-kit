@@ -1,5 +1,6 @@
 import { headerValue } from "../page-helpers.js";
 
+/** @type {{ label: string; present: (headers: Record<string, string>) => boolean; snippet: string }[]} */
 const BASIC_SECURITY_HEADERS = [
   {
     label: "X-Content-Type-Options",

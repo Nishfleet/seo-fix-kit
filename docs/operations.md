@@ -96,10 +96,13 @@ By hand, when a bad build got past the smoke:
    touches D1; migrations are expand-only (see Migrations), so the older
    Worker runs on the newer schema.
 
-Not rehearsed yet: no rollback drill has been run, so the automatic path and
-the verify step are proven only by unit tests (`test/deploy-version.test.mjs`).
-Rehearse once in a quiet hour: run steps 1 to 3 to go back one version, run
-them again to return to the newest, and log the date and timings here.
+Rehearsal: the `rollback-rehearsal` workflow (Actions tab, run by hand in a
+quiet hour) runs steps 1 to 3 against production. It sends all traffic to the
+version before the serving one, checks `/api/health` serves it, then always
+returns to the version that was serving and checks that too. It shares the
+`deploy-production` concurrency group, so it never overlaps a deploy. The
+version picking is tested in `test/rollback-target.test.mjs`. Log each run's
+date and timings here.
 
 ### Dodo outage (checkout or webhooks failing)
 
@@ -149,7 +152,11 @@ them again to return to the newest, and log the date and timings here.
 3. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS, the sender
    in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox).
 4. Hard bounces and complaints suppress the address automatically through the
-   `seofixkit-email-events` queue. Suppressed addresses get no lifecycle,
+   `seofixkit-email-events` queue (dead letters go to
+   `seofixkit-email-events-dlq`). That needs both queues to exist and an
+   Email Sending event subscription on seofixkit.com that sends
+   `message.bounced` and `message.complained` to `seofixkit-email-events`
+   (dashboard: Queues, then Subscriptions). Suppressed addresses get no lifecycle,
    alert or client mail, but sign-in and payment emails are still attempted.
    Add or lift one by hand with `POST /admin/email-suppressions`
    (`{"email": "...", "action": "suppress" | "unsuppress"}`).
