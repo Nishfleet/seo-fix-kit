@@ -1,28 +1,37 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./search-data.js").SearchConsoleRow} SearchConsoleRow */
+/** @typedef {import("./search-data.js").DateRange} DateRange */
+/** @typedef {{ pages?: AuditPage[], storeMarkup?: { status?: string } }} VisualSearchReport */
+/** @typedef {{ range?: DateRange | null, current?: SearchConsoleRow[], previous?: SearchConsoleRow[] }} VisualSearchFeed */
+
 export const IMAGE_HEAVY_PER_PAGE = 6;
 const TOP_PAGES = 8;
 
+/** @param {string} [url] */
 const pathOf = (url) => {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(String(url));
     return `${parsed.pathname}${parsed.search}` || "/";
   } catch {
     return String(url || "");
   }
 };
 
+/** @param {SearchConsoleRow[]} [rows] */
 const totals = (rows = []) =>
   rows.reduce(
     (sum, row) => ({
       clicks: sum.clicks + Number(row.clicks || 0),
       impressions: sum.impressions + Number(row.impressions || 0)
     }),
-    { clicks: 0, impressions: 0 }
+    /** @type {{ clicks: number, impressions: number }} */ ({ clicks: 0, impressions: 0 })
   );
 
+/** @param {AuditPage[]} [pages] */
 function imageStats(pages = []) {
   const html = pages.filter((page) => page?.rendered && page.isHtml !== false);
-  const images = html.reduce((sum, page) => sum + (page.rendered.images?.length || 0), 0);
-  const missingAlt = html.reduce((sum, page) => sum + (page.rendered.imagesMissingAlt?.length || 0), 0);
+  const images = html.reduce((sum, page) => sum + (page.rendered?.images?.length || 0), 0);
+  const missingAlt = html.reduce((sum, page) => sum + (page.rendered?.imagesMissingAlt?.length || 0), 0);
   return {
     pages: html.length,
     images,
@@ -31,6 +40,7 @@ function imageStats(pages = []) {
   };
 }
 
+/** @param {VisualSearchReport} [report] */
 export function visualSearchFit(report = {}) {
   const stats = imageStats(report.pages || []);
   const store = report.storeMarkup?.status === "ready";
@@ -38,6 +48,7 @@ export function visualSearchFit(report = {}) {
   return { fits: store || imageHeavy, reason: store ? "store" : imageHeavy ? "images" : "", stats };
 }
 
+/** @param {VisualSearchReport} [report] @param {VisualSearchFeed | null} [feed] */
 export function buildVisualSearch(report = {}, feed = null) {
   const fit = visualSearchFit(report);
   if (!fit.fits) return { status: "not_applicable" };

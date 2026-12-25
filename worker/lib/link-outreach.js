@@ -157,7 +157,7 @@ export async function unlinkedMentionsFor(
       const check = mentionCheck(page.html, name, site);
       return check.mentioned ? { ...row, domain: registrableDomain(row.url), ...check } : null;
     });
-    const mentions = checked.filter(Boolean);
+    const mentions = checked.filter((row) => row !== null);
     return {
       status: "ready",
       site,

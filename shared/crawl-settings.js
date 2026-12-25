@@ -202,7 +202,7 @@ const isOurAgent = (value = "") => !value || /^SEOFixKit\//.test(value);
 
 /** @typedef {(input: string | URL | Request, init?: RequestInit) => Promise<Response> | Response} RequestFetcher */
 
-/** @param {RequestFetcher} fetchImpl @param {RequestProfile | null} profile @returns {RequestFetcher} */
+/** @description Wraps a fetcher so its requests carry the profile's user agent and, on the audited origin, its sign-in. The wrapper returns whatever the fetcher returns. @template {Promise<Response> | Response} R @param {(input: string | URL | Request, init?: RequestInit) => R} fetchImpl @param {RequestProfile | null} profile @returns {(input: string | URL | Request, init?: RequestInit) => R} */
 export function profiledFetch(fetchImpl, profile) {
   if (!profile) return fetchImpl;
   const authorization = profile.auth ? `Basic ${btoa(`${profile.auth.username}:${profile.auth.password}`)}` : "";
@@ -218,9 +218,10 @@ export function profiledFetch(fetchImpl, profile) {
 }
 
 /** @template {unknown[]} A
- * @param {(...args: A) => Promise<import("./audit/types").AuditBrowser>} launchBrowser
+ * @template {import("./audit/types").AuditBrowser} B
+ * @param {(...args: A) => Promise<B>} launchBrowser
  * @param {RequestProfile | null} profile
- * @returns {(...args: A) => Promise<import("./audit/types").AuditBrowser>}
+ * @returns {(...args: A) => Promise<B>}
  */
 export function profiledBrowser(launchBrowser, profile) {
   if (!profile) return launchBrowser;

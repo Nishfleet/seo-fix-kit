@@ -2,6 +2,9 @@ import { DIRECTION, FIVE_STAR, GATING, INCENTIVE } from "./local-depth.js";
 import { cleanText } from "./text.js";
 import { sameSite } from "./google-listing-rules.js";
 
+/** @typedef {import("./audit/types").GoogleLocation & { metadata?: { newReviewUri?: string, placeId?: string } }} ReviewLocation */
+/** @typedef {ReturnType<typeof import("./local-depth.js").reviewVelocity>} ReviewTrend */
+
 const WRITE_REVIEW = "https://search.google.com/local/writereview?placeid=";
 const PLACE_ID = /^[A-Za-z0-9_-]{10,300}$/;
 const GOOGLE_REVIEW_HOSTS = new Set(["g.page", "search.google.com", "www.google.com", "maps.google.com"]);
@@ -31,6 +34,7 @@ export const REVIEW_POLICY_RULES = Object.freeze([
   }
 ]);
 
+/** @param {{ newReviewUri?: unknown, placeId?: unknown }} [input] */
 export function reviewLink({ newReviewUri = "", placeId = "" } = {}) {
   const uri = String(newReviewUri || "").trim();
   if (uri) {
@@ -52,6 +56,7 @@ export const REVIEW_SITE_NAMES = Object.freeze({
   tripadvisor: "Tripadvisor"
 });
 
+/** @type {Record<string, (id: string) => string>} */
 const SOURCE_TARGETS = {
   facebook: (id) => (/^\d{3,30}$/.test(id) ? `https://www.facebook.com/${id}/reviews` : ""),
   trustpilot: (domain) =>
@@ -59,6 +64,7 @@ const SOURCE_TARGETS = {
   tripadvisor: (id) => (/^\d{3,12}$/.test(id) ? `https://www.tripadvisor.com/UserReviewEdit-d${id}` : "")
 };
 
+/** @param {string} source @param {{ externalId?: unknown, url?: unknown }} [ids] */
 export function sourceReviewLink(source, { externalId = "", url = "" } = {}) {
   const make = SOURCE_TARGETS[source];
   if (!make) return "";
@@ -69,6 +75,7 @@ export function sourceReviewLink(source, { externalId = "", url = "" } = {}) {
   return make(String(externalId || ""));
 }
 
+/** @param {unknown} link */
 export function reviewTarget(link) {
   const google = reviewLink({ newReviewUri: link });
   if (google) return google;
@@ -87,12 +94,14 @@ export function reviewTarget(link) {
   return ok ? parsed.toString() : "";
 }
 
+/** @param {unknown} text @param {(string | null | undefined)[]} links @param {string} link @param {string} site */
 export function retargetText(text, links, link, site) {
   let out = String(text || "");
   for (const other of links) if (other && other !== link) out = out.split(other).join(link);
   return out.replace(/\bon (?:Google|Facebook|Trustpilot|Tripadvisor)\b/g, `on ${site}`);
 }
 
+/** @param {unknown} text */
 export function reviewPolicyProblems(text) {
   const value = String(text || "");
   return REVIEW_POLICY_RULES.filter((rule) => rule.patterns.some((pattern) => pattern.test(value))).map(
@@ -100,6 +109,7 @@ export function reviewPolicyProblems(text) {
   );
 }
 
+/** @param {unknown} businessName @param {string} link @param {string} [site] */
 export function reviewRequestTemplates(businessName, link, site = "Google") {
   const name = cleanText(businessName || "us", 120);
   return {
@@ -131,8 +141,8 @@ function paceWindow(now) {
   return { month: new Date(to).toISOString().slice(0, 7), from, to };
 }
 
-/** @param {{ locations?: any[], host?: string, trend?: any, now?: number }} input the owner's Business Profile locations, the site host, and local rivals' review pace
- * @returns {any} the location whose new reviews trail its benchmark the most this month, with the reason */
+/** @param {{ locations?: ReviewLocation[] | null, host?: string, trend?: ReviewTrend, now?: number }} input the owner's Business Profile locations, the site host, and local rivals' review pace
+ * @description The location whose new reviews trail its benchmark the most this month, with the reason. */
 export function reviewFocus({ locations = [], host = "", trend = null, now = Date.now() } = {}) {
   const mine = (locations || []).filter((location) => sameSite(location?.websiteUri, host));
   if (mine.length < 2) return null;
@@ -184,6 +194,7 @@ export function reviewFocus({ locations = [], host = "", trend = null, now = Dat
   };
 }
 
+/** @param {{ listing?: ReviewLocation | null, grid?: { business?: { placeId?: string, listedName?: string } | null } | null, businessName?: string, locations?: ReviewLocation[] | null, host?: string, trend?: ReviewTrend, now?: number }} [input] */
 export function reviewRequestKit({
   listing = null,
   grid = null,

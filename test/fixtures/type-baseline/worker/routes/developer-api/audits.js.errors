@@ -4,10 +4,6 @@ TS18048: 'query.severities' is possibly 'undefined'.
 TS18048: 'query.severities' is possibly 'undefined'.
 TS2322: Type '{ question: string; answer: string; }[]' is not assignable to type 'never[]'.
 TS2339: Property 'accessMode' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
-TS2339: Property 'crawlSettings' does not exist on type '{ url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; rende
-TS2339: Property 'crawl_settings' does not exist on type '{ url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; rend
-TS2339: Property 'extractionRules' does not exist on type '{ url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; ren
-TS2339: Property 'extraction_rules' does not exist on type '{ url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; re
 TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
 TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
 TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
@@ -26,7 +22,6 @@ TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; e
 TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
 TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
 TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2559: Type '{ url?: string | null | undefined; max_pages?: number | undefined; maxPages?: number | undefined; rendered_crawl_target?: number | undefined; rend
 TS7006: Parameter 'a' implicitly has an 'any' type.
 TS7006: Parameter 'b' implicitly has an 'any' type.
 TS7006: Parameter 'ctx' implicitly has an 'any' type.
