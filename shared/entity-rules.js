@@ -1,5 +1,9 @@
+/** @typedef {import("./audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {{ checked?: boolean, threats?: string[], url?: string } | null} WebRiskResult */
+
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 
+/** @param {string} [hostname] */
 export function officialSiteVariants(hostname = "") {
   const bare = String(hostname)
     .toLowerCase()
@@ -10,6 +14,7 @@ export function officialSiteVariants(hostname = "") {
   );
 }
 
+/** @param {AuditFetcher} fetchImpl @param {string} hostname */
 export async function lookupWikidataEntity(fetchImpl, hostname) {
   const variants = officialSiteVariants(hostname);
   if (!variants.length) return null;
@@ -26,6 +31,7 @@ export async function lookupWikidataEntity(fetchImpl, hostname) {
       signal: AbortSignal.timeout(5_000)
     });
     if (!response.ok) return null;
+    /** @type {{ query?: { search?: { title?: string }[] } } | null} */
     const data = await response.json();
     const hit = data?.query?.search?.[0]?.title || "";
     return { checked: true, item: /^Q\d+$/.test(hit) ? hit : "" };
@@ -34,6 +40,7 @@ export async function lookupWikidataEntity(fetchImpl, hostname) {
   }
 }
 
+/** @param {{ wikidata?: { checked?: boolean, item?: string } | null, hostname?: string }} [facts] */
 export function entityFindings({ wikidata = null, hostname = "" } = {}) {
   if (!wikidata?.checked || wikidata.item) return [];
   return [
@@ -53,12 +60,14 @@ export function entityFindings({ wikidata = null, hostname = "" } = {}) {
   ];
 }
 
+/** @type {Record<string, string>} */
 const THREAT_LABELS = {
   MALWARE: "malware",
   SOCIAL_ENGINEERING: "phishing or deceptive content",
   UNWANTED_SOFTWARE: "unwanted software"
 };
 
+/** @param {WebRiskResult} [webRisk] */
 export function webRiskFindings(webRisk = null) {
   if (!webRisk?.checked || !webRisk.threats?.length) return [];
   const labels = webRisk.threats.map((type) => THREAT_LABELS[type] || type.toLowerCase());

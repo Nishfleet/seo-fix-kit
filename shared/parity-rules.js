@@ -1,4 +1,9 @@
 import { hasNoindex } from "./robots-directives.js";
+
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
+/** @typedef {{ url: string, desktop?: StaticPageFacts, mobile?: StaticPageFacts }} ParitySampleResult */
+
 export const PARITY_AGENTS = {
   desktop:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -7,6 +12,7 @@ export const PARITY_AGENTS = {
 };
 export const PARITY_SAMPLE = 3;
 
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     const parsed = new URL(url);
@@ -16,8 +22,9 @@ const pathOf = (url) => {
   }
 };
 
+/** @param {AuditPage[]} [pages] */
 export function paritySample(pages = []) {
-  const ok = pages.filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300);
+  const ok = pages.filter((page) => page.isHtml !== false && Number(page.status) >= 200 && Number(page.status) < 300);
   const [home, ...rest] = ok;
   const top = rest.sort((a, b) => (b.linkScore || 0) - (a.linkScore || 0));
   return [home, ...top]
@@ -26,6 +33,7 @@ export function paritySample(pages = []) {
     .map((page) => page.finalUrl || page.url);
 }
 
+/** @param {StaticPageFacts} [desktop] @param {StaticPageFacts} [mobile] */
 export function parityDifferences(desktop = {}, mobile = {}) {
   const gaps = [];
   const words = [desktop.wordCount || 0, mobile.wordCount || 0];
@@ -45,6 +53,7 @@ export function parityDifferences(desktop = {}, mobile = {}) {
   return gaps;
 }
 
+/** @param {ParitySampleResult[]} [samples] */
 export function parityFindings(samples = []) {
   const differing = samples
     .map((sample) => ({ url: sample.url, gaps: parityDifferences(sample.desktop, sample.mobile) }))

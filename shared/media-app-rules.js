@@ -1,25 +1,37 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").EmailDns} EmailDns */
+/** @typedef {import("./audit/types").SiteSignals} SiteSignals */
+/** @typedef {ReturnType<typeof videoProbeTargets>[number] & { status?: number | null }} VideoProbe */
+/** @typedef {{ id: string, found: boolean | null }} AppProbe */
+/** @typedef {NonNullable<ReturnType<typeof podcastFeedFacts>> & { url?: string }} PodcastProbe */
+
 const LIST = 4;
 const MAX_VIDEOS = 20;
 const MAX_APPS = 3;
 
+/** @param {string[]} items @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+/** @param {AuditPage} page @returns {Partial<SiteSignals>} */
 const signals = (page) => page.static?.hygiene?.technical?.signals || {};
 
+/** @param {string} [src] */
 export function youtubeId(src = "") {
   return (
     String(src).match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})/i)?.[1] ||
@@ -28,7 +40,9 @@ export function youtubeId(src = "") {
   );
 }
 
+/** @param {AuditPage[]} [pages] */
 export function videoProbeTargets(pages = []) {
+  /** @type {Map<string, { id: string, pages: (string | undefined)[] }>} */
   const byId = new Map();
   for (const page of pages)
     for (const src of page.rendered?.videoEmbeds || []) {
@@ -42,19 +56,24 @@ export function videoProbeTargets(pages = []) {
   return [...byId.values()];
 }
 
+/** @param {string} id */
 export const youtubeOembedUrl = (id) =>
   `https://www.youtube.com/oembed?${new URLSearchParams({ url: `https://www.youtube.com/watch?v=${id}`, format: "json" })}`;
 
+/** @param {AuditPage[]} [pages] */
 export function appProbeTargets(pages = []) {
   return [...new Set(pages.flatMap((page) => signals(page).appIds || []))].slice(0, MAX_APPS);
 }
 
+/** @param {string} id */
 export const appLookupUrl = (id) => `https://itunes.apple.com/lookup?${new URLSearchParams({ id })}`;
 
+/** @param {AuditPage[]} [pages] */
 export function feedProbeTarget(pages = []) {
   return pages.flatMap((page) => signals(page).feeds || [])[0] || "";
 }
 
+/** @param {string} [body] */
 export function podcastFeedFacts(body = "") {
   const xml = String(body);
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [];
@@ -68,11 +87,15 @@ export function podcastFeedFacts(body = "") {
   };
 }
 
+/** @param {{ probes?: { videos?: VideoProbe[], apps?: AppProbe[], podcast?: PodcastProbe | null }, emailDns?: EmailDns | null }} [context] */
 export function mediaAppFindings({ probes = {}, emailDns = null } = {}) {
   const findings = [];
 
-  const broken = (probes.videos || []).filter((video) => [400, 401, 403, 404].includes(video.status));
+  const broken = (probes.videos || []).filter((video) =>
+    /** @type {(number | null | undefined)[]} */ ([400, 401, 403, 404]).includes(video.status)
+  );
   if (broken.length) {
+    /** @param {VideoProbe} video */
     const reason = (video) =>
       video.status === 404 || video.status === 400 ? "deleted or never existed" : "private or embedding turned off";
     findings.push(

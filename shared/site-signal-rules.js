@@ -213,7 +213,9 @@ export function siteSignalFacts(html = "", markup = "", base = "") {
           .match(/<meta\b(?=[^>]*name\s*=\s*["']?apple-itunes-app\b)[^>]*>/i)?.[0]
           .match(/app-id\s*=\s*(\d{5,12})/i)
           ?.slice(1) || []),
-        ...appStoreLinks.map((href) => href.match(/apps\.apple\.com\/.*?\/id(\d{5,12})/i)?.[1]).filter(Boolean)
+        .../** @type {string[]} filter(Boolean) drops the links with no id */ (
+          appStoreLinks.map((href) => href.match(/apps\.apple\.com\/.*?\/id(\d{5,12})/i)?.[1]).filter(Boolean)
+        )
       ])
     ].slice(0, 3),
     app: {
