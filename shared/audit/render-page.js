@@ -51,7 +51,7 @@ async function scriptMainThreadTime(page) {
 /** @description Opens a new tab, renders `url` until the network and DOM settle, and returns the page facts, timings, TLS details, script main-thread time, accessibility results and custom extraction. The tab is always closed.
  * @param {import("./types").AuditBrowser} browser The browser to open the tab in.
  * @param {string} url The page to render.
- * @param {{ clock?: { now(): number }, navigationTimeoutMs?: number, extractionRules?: import("../custom-extraction.js").ExtractionRule[], axeSource?: string, urlGuard?: import("./types").UrlGuard, privateDnsGuard?: import("./types").PrivateDnsGuard | null }} [options]
+ * @param {{ clock?: { now(): number }, navigationTimeoutMs?: number, extractionRules?: import("../custom-extraction.js").ExtractionRule[], axeSource?: string | null, urlGuard?: import("./types").UrlGuard, privateDnsGuard?: import("./types").PrivateDnsGuard | null }} [options]
  */
 export async function extractRenderedFacts(browser, url, options = {}) {
   const clock = options.clock || SYSTEM_CLOCK;

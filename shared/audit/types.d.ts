@@ -168,7 +168,7 @@ export interface AgentFormFacts {
 }
 
 export interface StaticPageFacts extends PageView {
-  schemaTypes?: string[];
+  schemaTypes?: unknown[];
   internalLinks?: PageLink[];
   links?: PageLink[];
   hygiene?: HygieneFacts;
@@ -176,7 +176,7 @@ export interface StaticPageFacts extends PageView {
   aiManipulation?: {
     hidden?: { where?: string; text?: string }[];
     promptLinks?: { host?: string; prompt?: string }[];
-  };
+  } | null;
   botRobots?: { googlebot?: string; bingbot?: string; "googlebot-news"?: string };
   pinterest?: { verify?: boolean; signals?: boolean };
   videoEmbeds?: string[];
@@ -223,6 +223,7 @@ export interface PageOverlay {
 
 export interface RenderedPageFacts extends PageView {
   finalUrl?: string;
+  documentLoads?: number;
   status?: number;
   loadDurationMs?: number;
   loadSettled?: boolean;
@@ -334,7 +335,7 @@ export interface UrlCheckResult {
   contentType: string;
   error?: string;
   finalUrl?: string;
-  redirectChain: unknown[];
+  redirectChain: RedirectStep[];
   noindex?: boolean;
 }
 
@@ -382,22 +383,22 @@ export interface AuditPage {
   redirected?: boolean;
   unanswered?: boolean;
   robotsBlocked?: boolean;
-  canonicalCheck?: ResourceCheck & { noindex?: boolean };
+  canonicalCheck?: (ResourceCheck & { noindex?: boolean }) | null;
   schemaProblems?: SchemaProblem[];
   finalUrl?: string;
   isHtml?: boolean;
-  status?: number;
+  status?: number | null;
   wordCount?: number;
   title?: string;
   renderMode?: string;
   renderTemplate?: string;
-  rawUnavailable?: boolean;
-  transferSize?: number;
+  rawUnavailable?: string;
+  transferSize?: number | null;
   headers?: Record<string, string>;
   indexability?: { indexable?: boolean; reasons: { code: string; label: string }[] };
   linkChecks?: ResourceCheck[];
   imageChecks?: ResourceCheck[];
-  responseTimeMs?: number;
+  responseTimeMs?: number | null;
   linkScore?: number;
   inlinks?: number;
   contentInlinks?: number;

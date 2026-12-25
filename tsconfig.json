@@ -50,6 +50,7 @@
     "shared/audit/site-sections.js",
     "shared/audit/fetchers.js",
     "shared/audit/report-sections.js",
+    "shared/audit/crawl-site.js",
     "shared/bot-walls.js",
     "shared/error-pages.js",
     "shared/html-scan.js",
