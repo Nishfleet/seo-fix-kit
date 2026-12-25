@@ -1,5 +1,5 @@
 import { reportServedError } from "../../../shared/served-error.js";
-import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
@@ -129,9 +129,11 @@ const LIST_EXPORT_NAMES = {
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 
-const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
+const loadCmsFixPanel = () => import("./CmsFixPanel.jsx");
+const CmsFixPanel = lazy(loadCmsFixPanel);
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
-const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
+const loadReportAssistant = () => import("./ReportAssistant.jsx");
+const ReportAssistant = lazy(loadReportAssistant);
 const ReportConnections = lazy(() => import("./ReportConnections.jsx"));
 const CallRailProofPanel = lazy(() =>
   import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
@@ -590,6 +592,11 @@ export function ReportView({
   const unlockUnknown = fixKitEnabled && fixKitQuery.isPending;
   const fixesUnlocked = Boolean(fixKit?.unlocked);
   const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
+  useEffect(() => {
+    if (!newLook || !fixesUnlocked) return;
+    loadCmsFixPanel().catch(() => {});
+    loadReportAssistant().catch(() => {});
+  }, [newLook, fixesUnlocked]);
   const filesNeedFixPack = !fixesUnlocked && !fixPackBought && !report.teaser && topFixes.length > 0;
   const proposals = report.repairProposals?.length > 0 &&
     (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
@@ -600,24 +607,20 @@ export function ReportView({
       />
     );
   const applyFixes = (
-    <>
+    <Suspense fallback={null}>
       {!newLook && <FixKitDownload reportId={report.id} />}
-      <Suspense fallback={null}>
-        <CmsFixPanel
-          agentFiles={{
-            sitemaps: report.crawlerAccess?.sitemaps || [],
-            llmsTxt: Boolean(report.llmsTxt?.ok),
-            origin: report.origin || ""
-          }}
-          onRerun={onRerun ? () => onRerun() : undefined}
-          reportId={report.id}
-        />
-      </Suspense>
+      <CmsFixPanel
+        agentFiles={{
+          sitemaps: report.crawlerAccess?.sitemaps || [],
+          llmsTxt: Boolean(report.llmsTxt?.ok),
+          origin: report.origin || ""
+        }}
+        onRerun={onRerun ? () => onRerun() : undefined}
+        reportId={report.id}
+      />
       {newLook && <FixKitCodeHosts reportId={report.id} />}
-      <Suspense fallback={null}>
-        <ReportAssistant reportId={report.id} />
-      </Suspense>
-    </>
+      <ReportAssistant reportId={report.id} />
+    </Suspense>
   );
   const rerunButton = (className, close) => (
     <button
@@ -1188,7 +1191,7 @@ export function ReportView({
       >
         {(active) => (
           <>
-            <div className="report-tab-panel" hidden={active !== "problems"} {...tabPanelProps("problems")}>
+            <TabPanel active={active} name="problems">
               <section className="findings-section" aria-label="Problems to fix">
                 {newFilters}
                 {issueFiltersOn && newLook && issueGroups.length === 0 && (
@@ -1318,9 +1321,9 @@ export function ReportView({
                   <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
                 </section>
               )}
-            </div>
+            </TabPanel>
 
-            <div className="report-tab-panel" hidden={active !== "fixed"} {...tabPanelProps("fixed")}>
+            <TabPanel active={active} name="fixed">
               <section className="fixed-section" aria-labelledby="fixed-title">
                 <div className="section-heading">
                   <h2 id="fixed-title">
@@ -1387,9 +1390,9 @@ export function ReportView({
                   )}
                 </section>
               )}
-            </div>
+            </TabPanel>
 
-            <div className="report-tab-panel" hidden={active !== "history"} {...tabPanelProps("history")}>
+            <TabPanel active={active} name="history">
               {newLook && report.id && !report.teaser && (
                 <ScoreHistory reportId={report.id} scannedAt={report.scannedAt} score={score} />
               )}
@@ -1400,9 +1403,9 @@ export function ReportView({
                   This is the first check of this site. Check again later to see what changed.
                 </p>
               )}
-            </div>
+            </TabPanel>
 
-            <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair", newLook)}>
+            <TabPanel active={active} name="repair" view={newLook}>
               {!newLook && proposals}
               <TeamRepairBoard report={report} />
               {newLook && proposals}
@@ -1415,9 +1418,9 @@ export function ReportView({
                   reportId={report.id}
                 />
               )}
-            </div>
+            </TabPanel>
 
-            <div className="report-tab-panel" hidden={active !== "pages"} {...tabPanelProps("pages")}>
+            <TabPanel active={active} name="pages">
               {newLook && mapPages.length > 1 && (
                 <div className="rnl-map">
                   <CrawlMap pages={mapPages} />
@@ -1469,15 +1472,15 @@ export function ReportView({
                   ))}
                 </section>
               )}
-            </div>
+            </TabPanel>
 
             {insightPanels.length > 0 && (
-              <div className="report-tab-panel" hidden={active !== "insights"} {...tabPanelProps("insights", newLook)}>
+              <TabPanel active={active} name="insights" view={newLook}>
                 <Suspense fallback={null}>{insightPanels}</Suspense>
-              </div>
+              </TabPanel>
             )}
 
-            <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share", newLook)}>
+            <TabPanel active={active} name="share" view={newLook}>
               {newLook ? (
                 <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
               ) : (
@@ -1489,7 +1492,7 @@ export function ReportView({
                   <ScoreBadgePanel report={report} />
                 </>
               )}
-            </div>
+            </TabPanel>
           </>
         )}
       </ReportTabs>
@@ -1532,6 +1535,16 @@ const tabPanelProps = (key, view = false) => ({
   role: view ? "region" : "tabpanel",
   "aria-labelledby": view ? `report-view-${key}` : `report-tab-${key}`
 });
+
+/** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open view draws first and a view you open next is ready and keeps its state. */
+function TabPanel({ name, active, view = false, children }) {
+  const open = active === name;
+  return (
+    <div className="report-tab-panel" hidden={!open} {...tabPanelProps(name, view)}>
+      <Activity mode={open ? "visible" : "hidden"}>{children}</Activity>
+    </div>
+  );
+}
 
 function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   const summary = delta.summary || {};

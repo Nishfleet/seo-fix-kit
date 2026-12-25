@@ -63,7 +63,10 @@ test("a bulk status change confirms in a toast without moving the list, and can 
   await expect(pills.nth(1)).toHaveText(/open/i);
 });
 
-test("bulk ignore asks first and leaves every problem when the answer is no", async ({ page, request }, testInfo) => {
+test("bulk ignore asks in the bar instead of a browser dialog, and Esc or Cancel leaves every problem", async ({
+  page,
+  request
+}, testInfo) => {
   await busyReport(page, request, testInfo, "bulk-ignore-asks");
   await reportMenu(page, "Repair board");
   const rows = board(page).locator(".issue-board-row");
@@ -76,19 +79,29 @@ test("bulk ignore asks first and leaves every problem when the answer is no", as
   page.on("request", (sentRequest) => {
     if (sentRequest.url().endsWith("/bulk")) sent += 1;
   });
-
-  const asked = [];
-  page.once("dialog", (dialog) => {
-    asked.push(dialog.message());
+  const dialogs = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
     dialog.dismiss();
   });
-  await bar.getByRole("button", { name: "Ignore", exact: true }).click();
-  await expect.poll(() => asked).toEqual(["Ignore 2 problems? They drop out of future reports."]);
+
+  const ignore = bar.getByRole("button", { name: "Ignore", exact: true });
+  const confirm = bar.getByRole("button", { name: "Ignore 2 problems" });
+  await ignore.click();
+  await expect(confirm, "focus lands on the confirm control").toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await expect(ignore, "Esc puts focus back on the opener").toBeFocused();
+
+  await ignore.click();
+  await bar.getByRole("button", { name: "Cancel" }).click();
+  await expect(ignore, "Cancel puts focus back on the opener").toBeFocused();
   await expect(bar).toBeVisible();
   expect(sent).toBe(0);
 
-  page.once("dialog", (dialog) => dialog.accept());
-  await bar.getByRole("button", { name: "Ignore", exact: true }).click();
+  await ignore.click();
+  await confirm.click();
   await expect(notices(page)).toContainText(/Ignored \d problems?\./);
   expect(sent).toBe(1);
+  expect(dialogs, "no browser dialog is shown").toEqual([]);
 });

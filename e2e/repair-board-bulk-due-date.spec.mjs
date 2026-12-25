@@ -66,6 +66,35 @@ test("a bulk due date far in the past is refused in the bar and keeps the select
   expect(sent).toEqual([]);
 });
 
+test("clearing the due date in bulk empties it on every selected fix, and Undo puts the dates back", async ({
+  page
+}, testInfo) => {
+  const { rows, bar } = await pickRows(page, testInfo, 2);
+  const sent = bulkRequests(page);
+  const notices = page.getByRole("region", { name: "Notifications" });
+  const chips = rows.locator(".due-chip");
+  await openBulkActions(bar, testInfo);
+  await bar.getByLabel("Due date").fill("2027-01-05");
+  await bar.getByRole("button", { name: "Set due" }).click();
+  await expect(notices).toContainText(/Set the due date on /);
+  const dated = chips.filter({ hasText: "Jan 5" });
+  await expect(dated).not.toHaveCount(0);
+  const datedCount = await dated.count();
+
+  for (let at = 0; at < 2; at += 1) await rows.nth(at).getByRole("checkbox").check();
+  const again = page.getByRole("toolbar", { name: "2 problems selected" });
+  await openBulkActions(again, testInfo);
+  await again.getByRole("button", { name: "Clear due date" }).click();
+  await expect(notices).toContainText(`Cleared the due date on ${datedCount} problem`);
+  await expect(chips).toHaveCount(0);
+  expect(sent.at(-1)).toMatchObject({ action: "due", dueOn: null });
+  expect(sent.at(-1).issueIds).toHaveLength(2);
+
+  await notices.getByRole("button", { name: "Undo" }).click();
+  await expect(notices).toContainText(`Put back the due date on ${datedCount} problem`);
+  await expect(dated).toHaveCount(datedCount);
+});
+
 test("the phone bulk bar is one short row and steps aside for the Invite form", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "phone layout");
   const { bar } = await pickRows(page, testInfo, 2);
