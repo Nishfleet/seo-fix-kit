@@ -7,7 +7,8 @@ import { isBrokenResource, pathLabel } from "./page-helpers.js";
 
 /** @description Sets the report's findings and everything derived from them, in one place: score, summary, page
  * summaries and the repair plan built from the findings followed by every extra repair list in the order it was added.
- * @param {any} report
+ * @template {object} R
+ * @param {R} report
  * @param {import("./types").AuditFinding[]} findings
  * A served-error report is `unscored`: its score stays 0, because the site itself never loaded.
  * @param {{ pages: import("./types").CrawledPage[], startUrl: string, maxPages: number, extraRepairs?: import("./types").RepairPlanItem[][], unscored?: boolean }} context
@@ -25,19 +26,19 @@ export function scoreReport(report, findings, { pages, startUrl, maxPages, extra
 
 /** @description Scores the report from its final findings, then adds score gains, ranks the plan by search value,
  * labels platform limits and sets the projected score. Nothing scores the report after this.
- * @param {any} report
+ * @template {{ searchPerformance?: import("../search-data.js").SearchPerformance | null, pages?: import("./types").AuditPage[] }} R
+ * @param {R} report
  * @param {import("./types").AuditFinding[]} findings
  * @param {{ pages: import("./types").CrawledPage[], startUrl: string, maxPages: number, extraRepairs?: import("./types").RepairPlanItem[][] }} context
  */
 export function finalizeReport(report, findings, context) {
-  scoreReport(report, findings, context);
-  report.repairPlan = rankRepairPlanByBuyingPages(
-    rankRepairPlanBySearchValue(withScoreGains(report.repairPlan, findings), report.searchPerformance),
-    report.searchPerformance
+  const scored = scoreReport(report, findings, context);
+  scored.repairPlan = rankRepairPlanByBuyingPages(
+    rankRepairPlanBySearchValue(withScoreGains(scored.repairPlan, findings), scored.searchPerformance),
+    scored.searchPerformance
   );
-  Object.assign(report, labelPlatformLimits(report));
-  report.projectedScore = projectedScore(report.repairPlan, report.findings, report.score);
-  return report;
+  Object.assign(scored, labelPlatformLimits(scored));
+  return Object.assign(scored, { projectedScore: projectedScore(scored.repairPlan, scored.findings, scored.score) });
 }
 
 /** @description The repair plan built from the findings: every problem, most severe first, with its effort, kind of work and how to check it is fixed.

@@ -1,6 +1,6 @@
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {{ host: string, status?: number | null, finalUrl?: string, canonical?: string, title?: string, robotsNoindex?: boolean }} PlatformHostProbe */
-/** @typedef {{ agent: string, status?: number | null } & ReturnType<typeof headMetadata>} AiHeadProbe */
+/** @typedef {{ agent: string, status: number | null } & ReturnType<typeof headMetadata>} AiHeadProbe */
 
 const LIST = 4;
 const MAX_PLATFORM_PROBES = 3;
