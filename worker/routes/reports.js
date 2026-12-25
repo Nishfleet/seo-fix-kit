@@ -765,15 +765,15 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
     if (assigneeEmail && !assignees.has(assigneeEmail)) {
       return { ok: false, error: "Pick a teammate who has joined and can see this site." };
     }
-    const dueInput = item?.dueOn ?? item?.due_on;
-    const due = cleanDueOn(dueInput);
-    if (!due.ok) return { ok: false, error: due.error };
     const existing = await env.WAITLIST_DB.prepare(
       `SELECT id, created_at, assignee_email, due_on FROM issue_collaboration WHERE report_id = ? AND issue_id = ?
         LIMIT 1`
     )
       .bind(reportId, issueId)
       .first();
+    const dueInput = item?.dueOn ?? item?.due_on;
+    const due = cleanDueOn(dueInput, { keep: existing?.due_on || "" });
+    if (!due.ok) return { ok: false, error: due.error };
     const issue = issues.find((candidate) => candidate.id === issueId);
     const row = {
       id: existing?.id || crypto.randomUUID(),

@@ -226,6 +226,14 @@ test("due dates are validated, saved, and only go to teammates who can see the s
   const { env, owner, sent } = await setup();
   assert.deepEqual(cleanDueOn("2026-02-30"), { ok: false, error: "Pick a real due date, like 2026-12-31." });
   assert.deepEqual(cleanDueOn(""), { ok: true, dueOn: "" });
+  assert.equal(cleanDueOn("0002-01-05", { today: "2026-12-25" }).ok, false);
+  assert.equal(cleanDueOn("2024-12-31", { today: "2026-12-25" }).ok, false);
+  assert.equal(cleanDueOn("2025-01-01", { today: "2026-12-25" }).ok, true);
+  assert.equal(cleanDueOn("2037-01-01", { today: "2026-12-25" }).ok, false);
+  assert.deepEqual(cleanDueOn("2024-03-01", { today: "2026-12-25", keep: "2024-03-01" }), {
+    ok: true,
+    dueOn: "2024-03-01"
+  });
 
   const bad = await call(env, `/api/reports/${REPORT_A}/collaboration`, {
     method: "PATCH",

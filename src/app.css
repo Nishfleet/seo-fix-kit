@@ -970,15 +970,48 @@
   margin-inline-start: auto;
 }
 
+.bulk-bar-due {
+  align-items: end;
+  display: flex;
+  gap: 8px;
+}
+
+.bulk-bar-toggle {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .bulk-bar {
+    align-items: center;
     bottom: 76px;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 8px 12px;
+  }
+
+  /* While a field outside the bar has focus, the bar stops floating so it never covers what is being typed. */
+  :root:has(:is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus:not(.bulk-bar *)) .bulk-bar {
+    position: static;
   }
 
   .bulk-bar-count {
+    flex: 1 1 auto;
+  }
+
+  .bulk-bar-toggle {
+    display: inline-flex;
+  }
+
+  /* Closed on the phone: one row of count, Actions and Clear; the fields open below when asked for. */
+  .bulk-bar:not([data-open]) :is(.bulk-bar-field, .bulk-bar-due, .bulk-bar-actions > :not(.text-button)) {
+    display: none;
+  }
+
+  .bulk-bar-due {
     flex: 1 1 100%;
+  }
+
+  .bulk-bar-due .bulk-bar-field {
+    flex: 1 1 auto;
   }
 
   .bulk-bar-field {
