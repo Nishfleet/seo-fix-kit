@@ -4,7 +4,7 @@ export const PROMPT_LIBRARY = [
     title: "Audit a site",
     description: "Run a full audit of a verified site and explain the problems worth fixing, worst first.",
     argument: { name: "url", description: "Site to audit, like https://example.com/" },
-    template: (url) =>
+    template: (/** @type {string} */ url) =>
       `Run an SEO Fix Kit audit of ${url}. Wait until it is complete, then list the critical problems and warnings in fix order, with the evidence for each, the fix, and which pages it affects.`,
     examples: [
       "Audit https://example.com/ and tell me the five problems that matter most.",
@@ -26,7 +26,7 @@ export const PROMPT_LIBRARY = [
     title: "Find quick wins",
     description: "Pick the fixes from the latest audit that take the least work for the biggest gain.",
     argument: { name: "url", description: "Site whose latest audit to use, like https://example.com/" },
-    template: (url) =>
+    template: (/** @type {string} */ url) =>
       `Use my latest SEO Fix Kit audit of ${url}. Pick the ten fixes that take the least work for the biggest gain, explain why each one matters, and give the exact change to make.`,
     examples: [
       "What can I fix on example.com in under an hour that will help the most?",
@@ -47,7 +47,7 @@ export const PROMPT_LIBRARY = [
     title: "Search Console opportunities",
     description: "Read the connected Search Console property and list the pages and searches to work on.",
     argument: { name: "site", description: 'Search Console property or domain, like "sc-domain:example.com"' },
-    template: (site) =>
+    template: (/** @type {string} */ site) =>
       `Use my connected Search Console data for ${site}. Find striking-distance pages, click-through leaks, comparison and question searches, and unindexed pages, then tell me what to change on each page, using the exact queries and numbers.`,
     examples: [
       "Which pages on example.com sit in positions 5 to 20 and could move up?",
@@ -68,7 +68,7 @@ export const PROMPT_LIBRARY = [
     title: "Compare with competitors",
     description: "Compare a site with its competitors on links, search results and technical health.",
     argument: { name: "url", description: "Your site, like https://example.com/" },
-    template: (url) =>
+    template: (/** @type {string} */ url) =>
       `Compare ${url} with its main competitors using SEO Fix Kit: domain authority and links, link opportunities, Google results insights and a one-page check of each competitor's home page. Tell me where they are ahead and the steps to close each gap.`,
     examples: [
       "How does example.com compare with competitor.com on links and authority?",
@@ -85,6 +85,7 @@ export const PROMPT_LIBRARY = [
   }
 ];
 
+/** @param {string} name @param {string} value */
 export function promptMessage(name, value) {
   const prompt = PROMPT_LIBRARY.find((item) => item.name === name);
   return prompt ? prompt.template(String(value || "").slice(0, 300)) : "";

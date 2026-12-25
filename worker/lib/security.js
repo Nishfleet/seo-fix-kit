@@ -5,7 +5,7 @@ const workerLargeCrawlId = (prefix = "lc") => `${prefix}_${crypto.randomUUID()}`
 
 /** @typedef {Object} QuotaCheck
  * @property {string} bucket
- * @property {Date} windowStart
+ * @property {string} windowStart the window's key or start time, stored with the count
  * @property {number} limit
  * @property {string} error
  * @property {Date} resetAt

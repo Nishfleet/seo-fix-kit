@@ -1,3 +1,8 @@
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFinding} AuditFinding */
+/** @typedef {{ url?: string, lastmod?: string }} InventoryUrl */
+/** @typedef {{ url?: string, stale?: boolean }} CacheStateRow */
+
 const LIST = 4;
 const DAY = 86_400_000;
 const BEHIND_DAYS = 2;
@@ -10,21 +15,25 @@ const PAGE_LINK =
   /<a\b[^>]*href=["'][^"']*(?:[?&](?:page|p|pg|paged)=\d+|\/page\/\d+\/?)(?:["'&#])[^>]*>|<(?:a|link)\b(?=[^>]*rel=["']?next\b)[^>]*>/gi;
 const SHOPIFY = /cdn\.shopify\.com|\bShopify\.theme\b|\bshopify-section\b/i;
 
+/** @param {string | undefined} value */
 const pathOf = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.pathname}${url.search}`;
   } catch {
     return String(value || "");
   }
 };
 
+/** @param {string[]} items
+ * @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 
+/** @param {string | undefined} value */
 const urlKey = (value) => {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "") || "/"}${url.search}`.toLowerCase();
   } catch {
     return String(value || "").toLowerCase();
@@ -41,8 +50,11 @@ export function scrollFacts(html = "") {
   };
 }
 
+/** @param {Record<string, string> | null | undefined} headers
+ * @param {string} name */
 const header = (headers = {}, name) => String(headers?.[name] ?? "").trim();
 
+/** @param {Record<string, string>} [headers] */
 export function cacheState(headers = {}) {
   const statuses = [
     ["x-nextjs-cache", header(headers, "x-nextjs-cache")],
@@ -59,27 +71,38 @@ export function cacheState(headers = {}) {
   };
 }
 
+/** @param {(AuditPage | null | undefined)[] | null} [pages] the previous audit's pages */
 export function previousCacheStates(pages = []) {
-  return (pages || [])
-    .filter((page) => page?.headers && cacheState(page.headers).stale)
+  return /** @type {AuditPage[]} */ ((pages || []).filter((page) => page?.headers && cacheState(page.headers).stale))
     .slice(0, 500)
     .map((page) => ({ url: page.finalUrl || page.url, stale: true }));
 }
 
+/** @param {number} ms */
 const days = (ms) => Math.round(ms / DAY);
 
+/** @param {{ pages?: AuditPage[], inventoryUrls?: (InventoryUrl | null)[] | null, previousCache?: (CacheStateRow | null)[] | null, now?: Date | string | number }} [input] */
 export function cacheFindings({ pages = [], inventoryUrls = [], previousCache = [], now = new Date() } = {}) {
+  /** @type {AuditFinding[]} */
   const findings = [];
   const clock = new Date(now).getTime();
   const lastmods = new Map(
-    (inventoryUrls || [])
-      .filter((item) => item?.url && item.lastmod && Number.isFinite(Date.parse(item.lastmod)))
-      .map((item) => [urlKey(item.url), Date.parse(item.lastmod)])
+    /** @type {{ url: string, lastmod: string }[]} */ (
+      (inventoryUrls || []).filter((item) => item?.url && item.lastmod && Number.isFinite(Date.parse(item.lastmod)))
+    ).map((item) => [urlKey(item.url), Date.parse(item.lastmod)])
   );
-  const wasStale = new Set((previousCache || []).filter((row) => row?.stale).map((row) => urlKey(row.url)));
-  const rows = pages
-    .filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300 && page.headers)
-    .map((page) => ({ page, url: page.finalUrl || page.url, cache: cacheState(page.headers) }));
+  const wasStale = new Set(
+    /** @type {CacheStateRow[]} */ ((previousCache || []).filter((row) => row?.stale)).map((row) => urlKey(row.url))
+  );
+  const rows = /** @type {(AuditPage & { status: number, headers: Record<string, string> })[]} */ (
+    pages.filter(
+      (page) =>
+        page.isHtml !== false &&
+        /** @type {number} */ (page.status) >= 200 &&
+        /** @type {number} */ (page.status) < 300 &&
+        page.headers
+    )
+  ).map((page) => ({ page, url: page.finalUrl || page.url, cache: cacheState(page.headers) }));
 
   const repeat = rows.filter((row) => row.cache.stale && wasStale.has(urlKey(row.url)));
   const behind = [];
@@ -128,6 +151,7 @@ export function cacheFindings({ pages = [], inventoryUrls = [], previousCache = 
   return findings;
 }
 
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function scrollPaginationFindings({ pages = [] } = {}) {
   const hit = pages.filter((page) => {
     const facts = page.static?.hygiene?.scroll;
@@ -156,6 +180,7 @@ export function scrollPaginationFindings({ pages = [] } = {}) {
   ];
 }
 
+/** @type {[string, RegExp][]} */
 const SHOPIFY_THIN = [
   [
     "tag-filtered collection",
@@ -166,16 +191,19 @@ const SHOPIFY_THIN = [
   ["blog tag page", /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?blogs\/[^/]+\/tagged\/[^/?#]+/i]
 ];
 
+/** @param {string | undefined} url */
 const shopifyKind = (url) => {
   const path = pathOf(url);
   return SHOPIFY_THIN.find(([, pattern]) => pattern.test(path))?.[0] || "";
 };
 
+/** @param {AuditPage} page */
 const isShopify = (page) =>
   Boolean(page.static?.hygiene?.scroll?.shopify) ||
   /shopify/i.test(header(page.headers, "powered-by")) ||
   Boolean(header(page.headers, "x-shopid") || header(page.headers, "x-shopify-stage"));
 
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function shopifyThinPageFindings({ pages = [] } = {}) {
   if (!pages.some(isShopify)) return [];
   const crawled = pages

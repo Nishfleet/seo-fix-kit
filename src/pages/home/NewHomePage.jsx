@@ -162,14 +162,14 @@ export function NewHomePage() {
     <div className="nh">
       <SiteHeader
         navEnd={
-          <>
-            <a className="nav-signup" href="/#get-started">
-              Start free
-            </a>
-            <a className="nav-cta" href="/check">
-              Check a page
-            </a>
-          </>
+          <a className="nav-cta" href="/check">
+            Check a page
+          </a>
+        }
+        navStart={
+          <a className="nav-signup" href="/#get-started">
+            Start free
+          </a>
         }
         signUp={{ href: "/#get-started", label: "Start free" }}
       />

@@ -3,8 +3,19 @@
 import type { siteSignalFacts } from "../site-signal-rules.js";
 import type { technicalFacts } from "../technical-rules.js";
 import type { ResourceWaterfall } from "../resource-waterfall.js";
+import type { detectFramework } from "../framework-detect.js";
+import type { brandMarkupFacts } from "../site-name-rules.js";
+import type { articleMeta } from "../aeo-signals.js";
+import type { staticContentSignals } from "../content-signals.js";
+import type { verticalFacts } from "../vertical-rules.js";
+import type { baseTagFacts, htmlHygiene } from "../hygiene-rules.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
+
+export type FrameworkFacts = ReturnType<typeof detectFramework>;
+
+/** @description The news, jobs, events, recipes, video, lodging, restaurant, image rights and health, money or legal facts verticalFacts reads from a page's structured data and HTML. */
+export type VerticalFacts = NonNullable<ReturnType<typeof verticalFacts>>;
 
 export interface HreflangTag {
   href?: string;
@@ -41,6 +52,7 @@ export interface PageImage {
 /** @description A link as the page collectors record it. */
 export interface PageLink {
   href: string;
+  rawHref?: string;
   text?: string;
   rel?: string;
   position?: string;
@@ -99,6 +111,8 @@ export interface PageView {
   source?: string;
   headTags?: HeadTags;
   metaRefresh?: string;
+  framework?: FrameworkFacts | null;
+  schemaJson?: string[];
 }
 
 /** @description Page facts the snippet builders read, plus the address and site name a caller may add. */
@@ -109,16 +123,79 @@ export interface SnippetFacts extends PageView {
 
 export type TechnicalFacts = Partial<ReturnType<typeof technicalFacts>>;
 
+/** @description The HTML hygiene facts static-facts.js gathers per page with htmlHygiene, one entry per rule module that reads them. Saved reports from before a field existed lack it, so every field is optional. */
+export interface HygieneFacts extends Partial<Omit<ReturnType<typeof htmlHygiene>, "technical">> {
+  technical?: TechnicalFacts;
+}
+
+export type BrandMarkupFacts = ReturnType<typeof brandMarkupFacts>;
+
+/** @description The WebMCP and form facts agentToolFacts reads from a page's raw HTML. */
+export interface AgentToolFacts {
+  webmcpTools: number;
+  webmcpScript: boolean;
+  webmcpNavigatorOnly: boolean;
+  riskyTools: string[];
+  callableForms: string[];
+}
+
+/** @description One form a visitor uses to buy, book, contact or sign up, as agentFormFacts reads it. */
+export interface AgentForm {
+  kind: string;
+  fields: number;
+  unnamed: string[];
+  submitNamed: boolean;
+  captcha: boolean;
+  tool: boolean;
+}
+
+/** @description The job forms, CAPTCHA and third-party booking or form widgets on a page. */
+export interface AgentFormFacts {
+  forms: AgentForm[];
+  captcha: boolean;
+  widgets: { name: string; job: string }[];
+}
+
 export interface StaticPageFacts extends PageView {
   schemaTypes?: string[];
   internalLinks?: PageLink[];
   links?: PageLink[];
-  hygiene?: { technical?: TechnicalFacts; emailProtection?: { links: number; hidden: number } };
+  hygiene?: HygieneFacts;
+  baseTag?: ReturnType<typeof baseTagFacts>;
   aiManipulation?: {
     hidden?: { where?: string; text?: string }[];
     promptLinks?: { host?: string; prompt?: string }[];
   };
   botRobots?: { googlebot?: string; bingbot?: string; "googlebot-news"?: string };
+  pinterest?: { verify?: boolean; signals?: boolean };
+  videoEmbeds?: string[];
+  videoSources?: string[];
+  externalLinks?: PageLink[];
+  images?: PageImage[];
+  agent?: { htmlTokens?: number; markdownTokens?: number; tools?: AgentToolFacts; jobs?: AgentFormFacts };
+  qualityFacts?: {
+    sentences?: [number, number][];
+    ogImageWidth?: number;
+    signals?: ReturnType<typeof staticContentSignals>;
+  };
+}
+
+/** @description How many ad slots a rendered page shows, how many sit beside the main text, and how much of the first screen they cover. */
+export interface AdDensity {
+  slots: number;
+  inMain: number;
+  mainWords: number;
+  aboveFoldShare: number;
+}
+
+/** @description What a visitor sees before scrolling: the buttons, whether the H1 and a lead sentence show, the forms and any customer proof. */
+export interface FirstScreen {
+  fold: number;
+  ctas: string[];
+  h1Above: boolean;
+  leadAbove: boolean;
+  forms: { fields: number; action: string }[];
+  proof: boolean;
 }
 
 export interface PageOverlay {
@@ -147,8 +224,16 @@ export interface RenderedPageFacts extends PageView {
   twitter?: { image?: string };
   appleTouchIcon?: string;
   videoEmbeds?: string[];
-  domHygiene?: { overlays?: PageOverlay[] };
+  domHygiene?: {
+    overlays?: PageOverlay[];
+    adDensity?: AdDensity | null;
+    domNodes?: number;
+    duplicateIds?: string[];
+    autoplaySound?: number;
+    jsErrors?: string[];
+  };
   phoneHrefs?: string[];
+  firstScreen?: FirstScreen;
 }
 
 /** @description One PerformanceResourceTiming row as the rendered-page collector copies it. */
@@ -270,8 +355,14 @@ export interface AuditPage {
   localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
   redirectChain?: RedirectStep[];
-  storeFacts?: { products?: { hasOffer?: boolean }[] };
+  storeFacts?: { products?: { hasOffer?: boolean; currency?: string; image?: string }[] };
+  verticalFacts?: VerticalFacts | null;
+  orgSameAs?: { profiles: string[]; invalid: string[] } | null;
   resourceWaterfall?: Partial<ResourceWaterfall>;
+  schemaFacts?: { brand?: BrandMarkupFacts; retired?: [string, string][] };
+  schemaArticle?: ReturnType<typeof articleMeta>;
+  qualitySchema?: QualitySchema;
+  agentSchema?: { signals?: string[] };
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
@@ -454,4 +545,31 @@ export interface MerchantProduct {
 export interface GoogleListings {
   business?: { checked?: boolean; locations?: GoogleLocation[] } | null;
   merchant?: { checked?: boolean; products?: MerchantProduct[] } | null;
+}
+
+/** @description What the site's DNS TXT records say about its email setup and claimed accounts. */
+export interface EmailDns {
+  ok?: boolean;
+  domain?: string;
+  spf?: string[];
+  dmarc?: string;
+  bimi?: string;
+  pinterest?: boolean;
+  error?: string;
+}
+
+/** @description An author named in a page's structured data, with what the markup says about them. */
+export interface QualityAuthor {
+  name: string;
+  id?: string;
+  type: string;
+  url: boolean;
+  sameAs: number;
+  image?: string;
+}
+
+/** @description The authors and organization name the quality audit reads from a page's structured data. */
+export interface QualitySchema {
+  authors: QualityAuthor[];
+  orgName: string;
 }

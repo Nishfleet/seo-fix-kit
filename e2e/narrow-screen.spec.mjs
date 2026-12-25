@@ -46,6 +46,13 @@ function offScreenElements(page) {
   });
 }
 
+/** @description waits until nothing on screen is still loading. Tab panels the person can't see may still be
+ *   fetching in the background (Share, history, repair board); those don't change the layout being measured, so a
+ *   slow request there must not fail a check about what fits on screen @param {import("@playwright/test").Page} page */
+async function expectNothingLoadingOnScreen(page) {
+  await expect(page.locator(".app-loading, [aria-busy='true']").filter({ visible: true })).toHaveCount(0);
+}
+
 async function expectFitsOnScreen(page) {
   const { screenWidth, pageWidth, offenders } = await offScreenElements(page);
   expect(pageWidth, "the page scrolls sideways").toBeLessThanOrEqual(screenWidth);
@@ -82,7 +89,7 @@ test("every signed-in section and a report fit a 320px screen", async ({ page, r
     await test.step(path, async () => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.locator(".app-loading, [aria-busy='true']")).toHaveCount(0);
+      await expectNothingLoadingOnScreen(page);
       await expectFitsOnScreen(page);
     });
   }
@@ -97,7 +104,7 @@ test("in the new look a report's filter menus stay on a 320px screen, closed and
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(`/beta/reports/${id}?look=new`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.locator(".app-loading, [aria-busy='true']")).toHaveCount(0);
+  await expectNothingLoadingOnScreen(page);
   await expectFitsOnScreen(page);
 
   for (const label of ["Severity", "Sort"]) {
@@ -127,7 +134,7 @@ test("in the new look the Sort menu opens inside a 320px screen and stays inside
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(`/beta/reports/${id}?look=new`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.locator(".app-loading, [aria-busy='true']")).toHaveCount(0);
+  await expectNothingLoadingOnScreen(page);
 
   const opened = await page.evaluate(async () => {
     const summary = [...document.querySelectorAll(".rnl-pill-summary")].find((node) =>

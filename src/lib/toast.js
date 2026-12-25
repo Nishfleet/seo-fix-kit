@@ -9,13 +9,22 @@ function emit() {
 export function toast(message, { undo = null, tone = "info" } = {}) {
   const id = nextId;
   nextId += 1;
-  toasts = [...toasts.slice(-2), { id, message: String(message), undo, tone }];
+  const path = typeof window === "undefined" ? "" : window.location.pathname;
+  toasts = [...toasts.slice(-2), { id, message: String(message), undo, tone, path }];
   emit();
   return id;
 }
 
 export function dismissToast(id) {
   toasts = toasts.filter((item) => item.id !== id);
+  emit();
+}
+
+/** @param {string} path keeps only the toasts raised on this path */
+export function clearToastsAway(path) {
+  const kept = toasts.filter((item) => item.path === path);
+  if (kept.length === toasts.length) return;
+  toasts = kept;
   emit();
 }
 

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { apiErrorMessage, apiRequest } from "../api.js";
 import { hostKey } from "./format.js";
 import { queryKeys } from "./queries.js";
@@ -21,59 +21,41 @@ function plural(count, word) {
   return `${count} ${word}`;
 }
 
-export function useConnectionStates(reportId, enabled = true) {
+/** @description What a site's or report's connection rows read, one query per status, each with whether it runs.
+ * @param {string} reportId @param {boolean} enabled */
+function connectionQueries(reportId, enabled) {
   const withReport = Boolean(enabled && reportId);
   const options = { retry: false, staleTime: 30_000 };
-  const visitors = useQuery({
-    queryKey: ["real-visitors", reportId],
-    queryFn: () => readOk(onReport(reportId, "/real-visitors")),
+  const forReport = (key, tail) => ({
+    queryKey: [key, reportId],
+    queryFn: () => readOk(onReport(reportId, tail)),
     enabled: withReport,
     ...options
   });
-  const clarity = useQuery({
-    queryKey: ["clarity", reportId],
-    queryFn: () => readOk(onReport(reportId, "/clarity")),
-    enabled: withReport,
-    ...options
-  });
-  const crawlers = useQuery({
-    queryKey: ["crawler-hits", reportId],
-    queryFn: () => readOk(onReport(reportId, "/crawler-hits")),
-    enabled: withReport,
-    ...options
-  });
-  const desk = useQuery({
-    queryKey: ["agent-desk", reportId],
-    queryFn: () => readOk(onReport(reportId, "/agent-desk")),
-    enabled: withReport,
-    ...options
-  });
-  const deploy = useQuery({
-    queryKey: ["deploy-hook", reportId],
-    queryFn: () => readOk(onReport(reportId, "/deploy-hook")),
-    enabled: withReport,
-    ...options
-  });
-  const trackers = useQuery({
-    queryKey: ["trackers"],
-    queryFn: () => readOk("/api/trackers"),
-    enabled: withReport,
-    ...options
-  });
-  const callrail = useQuery({ queryKey: ["callrail"], queryFn: () => readOk("/api/callrail"), enabled, ...options });
-  const bigquery = useQuery({
-    queryKey: ["bigquery-export"],
-    queryFn: () => readOk("/api/bigquery"),
-    enabled,
-    ...options
-  });
-  const channels = useQuery({
-    queryKey: ["channels"],
-    queryFn: () => readOk("/api/channels"),
-    enabled: withReport,
-    ...options
-  });
+  const account = (key, path, on) => ({ queryKey: [key], queryFn: () => readOk(path), enabled: on, ...options });
+  return [
+    forReport("real-visitors", "/real-visitors"),
+    forReport("clarity", "/clarity"),
+    forReport("crawler-hits", "/crawler-hits"),
+    forReport("agent-desk", "/agent-desk"),
+    forReport("deploy-hook", "/deploy-hook"),
+    account("trackers", "/api/trackers", withReport),
+    account("callrail", "/api/callrail", enabled),
+    account("bigquery-export", "/api/bigquery", enabled),
+    account("channels", "/api/channels", withReport)
+  ];
+}
 
+/** @description True while any query that runs has not answered yet, so a list can wait and draw its rows once, labels
+ * and all, instead of each label arriving on its own and moving the rows around it.
+ * @param {{ enabled?: boolean }[]} queries @param {{ isPending: boolean }[]} results */
+const anyPending = (queries, results) =>
+  results.some((result, index) => queries[index].enabled !== false && result.isPending);
+
+export function useConnectionStates(reportId, enabled = true) {
+  const queries = connectionQueries(reportId, enabled);
+  const results = useQueries({ queries });
+  const [visitors, clarity, crawlers, desk, deploy, trackers, callrail, bigquery, channels] = results;
   const v = visitors.data;
   const c = clarity.data;
   const h = crawlers.data;
@@ -86,6 +68,7 @@ export function useConnectionStates(reportId, enabled = true) {
   const trackerCount = t?.trackers?.length || 0;
   const channelCount = s ? Object.keys(s.connections || {}).length + (s.youtube?.channel ? 1 : 0) : 0;
   return {
+    pending: anyPending(queries, results),
     visitors: v ? (v.connected ? ON() : OFF()) : null,
     clarity: !c
       ? null
@@ -107,14 +90,18 @@ export function useConnectionStates(reportId, enabled = true) {
 }
 
 export function useSourceStates(host, enabled) {
-  const google = useQuery({ queryKey: queryKeys.google, queryFn: fetchGoogleStatus, enabled });
-  const history = useQuery({
-    queryKey: queryKeys.aiSearchPerformance(host),
-    queryFn: () => fetchAiSearchPerformance(host),
-    enabled,
-    retry: false
-  });
-  const analytics = useQuery({ queryKey: ["analytics-sources"], queryFn: fetchAnalyticsSources, enabled });
+  const queries = [
+    { queryKey: queryKeys.google, queryFn: fetchGoogleStatus, enabled },
+    {
+      queryKey: queryKeys.aiSearchPerformance(host),
+      queryFn: () => fetchAiSearchPerformance(host),
+      enabled,
+      retry: false
+    },
+    { queryKey: ["analytics-sources"], queryFn: fetchAnalyticsSources, enabled }
+  ];
+  const results = useQueries({ queries });
+  const [google, history, analytics] = results;
   const paid = { label: "Paid plans" };
   const off = { label: "Not connected" };
   const on = { label: "Connected", on: true };
@@ -122,6 +109,7 @@ export function useSourceStates(host, enabled) {
   const h = history.data;
   const a = analytics.data;
   return {
+    pending: anyPending(queries, results),
     google: !g
       ? null
       : !g.configured

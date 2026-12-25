@@ -193,6 +193,7 @@ export function SiteConnections({ entry, reportId }) {
   const sources = useSourceStates(host, verified);
   const states = useConnectionStates(reportId, true);
   const [open, setOpen] = useState("");
+  const loading = sources.pending || states.pending;
   const groups = connectionGroups({ host, reportId, siteList, sources, states });
   const current = groups.flatMap((group) => group.rows).find((row) => row.key === open);
   return (
@@ -207,30 +208,34 @@ export function SiteConnections({ entry, reportId }) {
           history.
         </p>
       )}
-      {groups.map((group) => (
-        <section className="site-connection-group" aria-label={group.title} key={group.title}>
-          <h2>{group.title}</h2>
-          <ul>
-            {group.rows.map((row) => (
-              <li key={row.key}>
-                <button
-                  aria-current={open === row.key ? "true" : undefined}
-                  className="site-connection-row"
-                  onClick={() => setOpen(row.key)}
-                  type="button"
-                >
-                  <strong>{row.title}</strong>
-                  <span className="site-source-detail">{row.detail}</span>
-                  {row.state && (
-                    <span className={`site-source-state${row.state.on ? " on" : ""}`}>{row.state.label}</span>
-                  )}
-                  <span aria-hidden="true" className="site-connection-chevron" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {loading ? (
+        <SkeletonRows rows={6} label="Loading connections" />
+      ) : (
+        groups.map((group) => (
+          <section className="site-connection-group" aria-label={group.title} key={group.title}>
+            <h2>{group.title}</h2>
+            <ul>
+              {group.rows.map((row) => (
+                <li key={row.key}>
+                  <button
+                    aria-current={open === row.key ? "true" : undefined}
+                    className="site-connection-row"
+                    onClick={() => setOpen(row.key)}
+                    type="button"
+                  >
+                    <strong>{row.title}</strong>
+                    <span className="site-source-detail">{row.detail}</span>
+                    {row.state && (
+                      <span className={`site-source-state${row.state.on ? " on" : ""}`}>{row.state.label}</span>
+                    )}
+                    <span aria-hidden="true" className="site-connection-chevron" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
       {current && (
         <SidePanel className="site-connection-panel" onClose={() => setOpen("")} title={current.title}>
           <p className="site-connection-blurb">{current.blurb}</p>

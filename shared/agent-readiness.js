@@ -1,6 +1,16 @@
 import { servedByCloudflare } from "./cloudflare-insights.js";
 import { collectAgentTools } from "./agent-tool-quality.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AgentToolFacts} AgentToolFacts */
+/** @typedef {{ url?: string, ok?: boolean, status?: number | null, body?: string, contentType?: string, headers?: Record<string, string> }} ProbeResponse */
+/** @typedef {{ url: string, status: number, x402: boolean, payPerCrawl: boolean, crawlerPrice?: string }} PaymentProbe */
+/** @typedef {{ protocol_version?: unknown, supported_versions?: Record<string, unknown>, organization?: { domain?: unknown, name?: unknown, logo_uri?: unknown } | null, agent?: { protocols?: unknown }, apis?: unknown, web?: { browser_session_endpoint?: unknown }, tasks?: { endpoint?: unknown }, auth?: { issuer?: unknown, disabled?: unknown }, extensions?: Record<string, unknown> }} PoppyDoc */
+/** @typedef {AuditPage & { label?: string }} ReadinessPage */
+/** @typedef {ReturnType<typeof summariseAgentProbes>} AgentProbes */
+/** @typedef {{ url: string | undefined, label: string } & Partial<AgentToolFacts>} PageToolRow */
+/** @typedef {Extract<ReturnType<typeof agentReadinessCheck>, { kind: unknown }>} AgentReadiness */
+
 export const AGENT_DISCOVERY_FILES = [
   { key: "apiCatalog", path: "/.well-known/api-catalog", label: "API catalog (RFC 9727)", tier: "saas" },
   {
@@ -45,6 +55,7 @@ export const AGENT_DISCOVERY_FILES = [
 ];
 const CHECKOUT_FILES = new Set(["ucp", "acp"]);
 
+/** @param {ProbeResponse | null} [result] */
 export function botSignatureDirectory(result = null) {
   if (!result || result.status !== 200) return { present: false, keys: 0, contentType: "" };
   const contentType = String(result.contentType || result.headers?.["content-type"] || "")
@@ -55,7 +66,10 @@ export function botSignatureDirectory(result = null) {
   try {
     const parsed = JSON.parse(String(result.body || "").trim());
     keys = Array.isArray(parsed?.keys)
-      ? parsed.keys.filter((key) => key && typeof key === "object" && key.kty && (key.x || key.n)).length
+      ? parsed.keys.filter(
+          /** @param {{ kty?: unknown, x?: unknown, n?: unknown } | null} key */
+          (key) => key && typeof key === "object" && key.kty && (key.x || key.n)
+        ).length
       : 0;
   } catch {
     if (contentType.includes("html")) return { present: false, keys: 0, contentType };
@@ -65,12 +79,14 @@ export function botSignatureDirectory(result = null) {
 
 export const POPPY_VERSIONS = ["1.0", "0.4", "0.3"];
 
+/** @param {unknown} value @param {URL | null} served */
 const sameHttpsHost = (value, served) => {
   if (!served || typeof value !== "string" || !URL.canParse(value, served.href)) return false;
   const url = new URL(value, served.href);
   return url.protocol === "https:" && url.host.toLowerCase() === served.host.toLowerCase();
 };
 
+/** @param {ProbeResponse | null | undefined} result @returns {Record<string, unknown> | null} */
 const jsonBody = (result) => {
   if (!result || result.status !== 200) return null;
   try {
@@ -81,6 +97,7 @@ const jsonBody = (result) => {
   }
 };
 
+/** @param {unknown} value */
 const httpsHref = (value) => {
   try {
     const url = new URL(String(value));
@@ -90,8 +107,10 @@ const httpsHref = (value) => {
   }
 };
 
+/** @param {ProbeResponse | null} [result] @param {ProbeResponse | null} [resourceMetadata] */
 export function poppyManifest(result = null, resourceMetadata = null) {
   if (!result || result.status !== 200) return { present: false };
+  /** @type {PoppyDoc} */
   let doc;
   try {
     doc = JSON.parse(String(result.body || "").trim());
@@ -101,7 +120,7 @@ export function poppyManifest(result = null, resourceMetadata = null) {
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { present: false };
   const problems = [];
   const version = typeof doc.protocol_version === "string" ? doc.protocol_version.slice(0, 12) : "";
-  const served = URL.canParse(result.url || "") ? new URL(result.url) : null;
+  const served = URL.canParse(result.url || "") ? new URL(String(result.url)) : null;
   const supported =
     doc.supported_versions && typeof doc.supported_versions === "object" && !Array.isArray(doc.supported_versions)
       ? doc.supported_versions
@@ -185,6 +204,7 @@ export const MARKDOWN_ACCEPT = "text/markdown, text/html;q=0.5";
 export const HEAVY_PAGE_TOKENS = 100_000;
 
 export const MARKDOWN_WORTH_TOKENS = 5_000;
+/** @param {Partial<AgentReadiness> | null | undefined} check */
 const markdownMissing = (check) =>
   Boolean(
     check?.markdown?.checked && !check.markdown.served && (check.sampleTokens?.htmlTokens || 0) >= MARKDOWN_WORTH_TOKENS
@@ -203,6 +223,7 @@ const DOCS = {
 export const estimateTokens = (text = "") => Math.ceil(String(text).length / 4);
 
 export function htmlToMarkdown(html = "", baseUrl = "") {
+  /** @param {string} value @param {RegExp} pattern */
   const removeAll = (value, pattern, by = "") => {
     let out = String(value);
     let before;
@@ -212,6 +233,7 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
     } while (out !== before);
     return out;
   };
+  /** @param {string} value @param {RegExp} pattern @param {(match: string, ...groups: string[]) => string} rewrite */
   const rewriteAll = (value, pattern, rewrite) => {
     let out = String(value);
     let before;
@@ -221,7 +243,9 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
     } while (out !== before);
     return out;
   };
+  /** @param {string} value */
   const tagless = (value, by = "") => removeAll(value, /<[^<>]*>/g, by).replace(/[<>]/g, by);
+  /** @param {string} text */
   const decode = (text) =>
     text
       .replace(/&nbsp;/gi, " ")
@@ -232,10 +256,12 @@ export function htmlToMarkdown(html = "", baseUrl = "") {
       .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
       .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
       .replace(/&amp;/gi, "&");
+  /** @param {string} tag @param {string} name */
   const attr = (tag, name) => {
     const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
     return match ? decode(match[1] ?? match[2] ?? match[3] ?? "") : "";
   };
+  /** @param {string} href */
   const absolute = (href) => {
     if (!href || /^(javascript|data):/i.test(href)) return "";
     try {
@@ -293,13 +319,16 @@ const RISKY_TOOL =
   /\b(?:delete|remove|destroy|cancel|buy|purchase|checkout|check out|pay|payment|order|place order|send|transfer|subscribe|unsubscribe|book)\b/i;
 const CONFIRM_STEP = /requestUserInteraction|\bconfirm\s*\(|userConfirm|requireConfirmation/;
 
+/** @returns {AgentToolFacts} */
 export function agentToolFacts(html = "") {
   const forms = [...String(html).matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map((match) => match[0]);
-  const declared = forms.filter((form) => /\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0])).length;
+  /** @param {string} form */
+  const openTag = (form) => /** @type {RegExpMatchArray} */ (form.match(/<form\b[^>]*>/i))[0];
+  const declared = forms.filter((form) => /\stoolname\s*=/i.test(openTag(form))).length;
   const kinds = forms
-    .filter((form) => !/\stoolname\s*=/i.test(form.match(/<form\b[^>]*>/i)[0]))
+    .filter((form) => !/\stoolname\s*=/i.test(openTag(form)))
     .map((form) => {
-      const open = form.match(/<form\b[^>]*>/i)[0];
+      const open = openTag(form);
       if (
         /type=["']?search|role=["']search|name=["'](q|s|query|search)["']/i.test(form) ||
         /role=["']search/i.test(open)
@@ -313,7 +342,7 @@ export function agentToolFacts(html = "") {
     })
     .filter(Boolean);
   const riskyForms = forms
-    .map((form) => form.match(/<form\b[^>]*>/i)[0])
+    .map((form) => openTag(form))
     .filter((open) => /\stoolname\s*=/i.test(open) && /\stoolautosubmit\b/i.test(open))
     .map((open) => ({
       name: open.match(/\stoolname\s*=\s*["']([^"']*)["']/i)?.[1] || "",
@@ -375,12 +404,14 @@ export function markdownAlternateUrl({ headLink = "", linkHeader = "", base = ""
   }
 }
 
+/** @param {ProbeResponse | null | undefined} result */
 const servesMarkdown = (result) =>
   Boolean(result?.ok) &&
   String(result?.contentType || "")
     .toLowerCase()
     .includes("text/markdown");
 
+/** @param {ProbeResponse | null | undefined} result */
 const looksLikeJson = (result) => {
   if (!result?.ok || result.status !== 200) return false;
   const type = String(result.contentType || "").toLowerCase();
@@ -394,6 +425,7 @@ const looksLikeJson = (result) => {
 };
 
 // upstream: https://docs.x402.org/ — a 402 with a PAYMENT-REQUIRED header (v2) or an x402Version body (v1) asks the agent to pay over x402; Cloudflare pay per crawl answers 402 with crawler-price instead.
+/** @param {ProbeResponse | null} [result] @returns {PaymentProbe | null} */
 export function paymentProbeFacts(result = null) {
   if (!result || result.status == null) return null;
   const headers = Object.fromEntries(
@@ -412,15 +444,17 @@ export function paymentProbeFacts(result = null) {
   };
 }
 
+/** @param {unknown} value @returns {string[]} */
 const schemaTypes = (value) => {
   const items = Array.isArray(value) ? value : [value];
   return items.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
-    const type = item["@type"];
+    const type = /** @type {Record<string, unknown>} */ (item)["@type"];
     return (Array.isArray(type) ? type : [type]).filter((entry) => typeof entry === "string" && entry);
   });
 };
 
+/** @param {ProbeResponse | null | undefined} result */
 export function nlwebAnswer(result) {
   if (!result) return { checked: false, answers: false, schemaOrg: false, results: 0, types: [] };
   if (!looksLikeJson(result)) return { checked: true, answers: false, schemaOrg: false, results: 0, types: [] };
@@ -437,7 +471,7 @@ export function nlwebAnswer(result) {
   };
 }
 
-/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, markdownAlternate?: any, files?: Record<string, any>, openapi?: any, productProbe?: any }} [input] */
+/** @param {{ homeUrl?: string, homeHeaders?: Record<string, string> & { vary?: string, link?: string }, markdown?: ProbeResponse | null, markdownAlternate?: ProbeResponse | null, files?: Record<string, ProbeResponse | null | undefined>, openapi?: unknown, productProbe?: ProbeResponse | null }} [input] */
 export function summariseAgentProbes({
   homeUrl = "",
   homeHeaders = { vary: "", link: "" },
@@ -466,6 +500,7 @@ export function summariseAgentProbes({
     homeUrl,
     cloudflare: servedByCloudflare(homeHeaders),
     markdown: {
+      url: homeUrl,
       checked: Boolean(markdown || markdownAlternate),
       served: byAccept || byAlternate,
       via: byAccept ? "accept" : byAlternate ? "alternate" : "",
@@ -491,9 +526,11 @@ export function summariseAgentProbes({
 }
 
 const SERVICE_TYPE = /^(service|professionalservice|financialservice|legalservice|offercatalog)$/i;
+/** @param {AuditPage} page */
 const typesOf = (page) => (page.static?.schemaTypes || page.rendered?.schemaTypes || []).map(String);
 
 /** @description True when a page's schema sells goods: a Product, or for `withOffers` an Offer too. A page that also declares a Service is a service page, where Product and Offer mark up a price or review stars, not something to buy and ship. */
+/** @param {AuditPage} page */
 export function sellsGoods(page, withOffers = false) {
   const types = typesOf(page);
   if (types.some((type) => SERVICE_TYPE.test(type))) return false;
@@ -502,15 +539,19 @@ export function sellsGoods(page, withOffers = false) {
   );
 }
 
+/** @param {AuditPage[]} pages */
 const isStore = (pages) => pages.some((page) => sellsGoods(page, true));
+/** @param {AuditPage[]} pages */
 const isSaas = (pages) =>
   pages.some((page) => {
     const href = (page.rendered?.links || page.static?.links || []).map((link) => link.href || "").join(" ");
     return /\/(docs|api|developers?|login|signin|sign-in|app)\b/i.test(href) && /\/pricing\b/i.test(href);
   });
 
+/** @param {AuditPage[]} pages */
 const hasProducts = (pages) => pages.some((page) => sellsGoods(page));
 
+/** @param {AuditPage[]} [pages] */
 export function siteKind(pages = []) {
   if (hasProducts(pages)) return "store";
   if (isSaas(pages)) return "saas";
@@ -518,9 +559,13 @@ export function siteKind(pages = []) {
   return "content";
 }
 
+/** @param {{ crawlerAccess?: { agents?: Partial<AgentProbes> }, pages?: ReadinessPage[] }} [report]
+ * @param {{ crawlerAccess?: { searchBlocked?: boolean, answersBlocked?: boolean, firewall?: unknown[], sections?: unknown[] }, jsDependence?: { count?: number }, discoveryFiles?: { sitemapReady?: boolean } }} [checks] */
 export function agentReadinessCheck(report = {}, checks = {}) {
   const probes = report.crawlerAccess?.agents;
-  const pages = (report.pages || []).filter((page) => page.isHtml !== false && page.status >= 200 && page.status < 300);
+  const pages = (report.pages || []).filter(
+    (page) => page.isHtml !== false && (page.status ?? 0) >= 200 && (page.status ?? 0) < 300
+  );
   if (!probes || !pages.length) return { status: "unknown" };
   const kind = siteKind(pages);
   const tokens = pages
@@ -532,15 +577,20 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     }))
     .filter((row) => row.htmlTokens);
   const heavy = tokens.filter((row) => row.htmlTokens > HEAVY_PAGE_TOKENS).sort((a, b) => b.htmlTokens - a.htmlTokens);
+  /** @type {PageToolRow[]} */
   const tools = pages.map((page) => ({
     url: page.finalUrl || page.url,
     label: page.label || pathLabel(page.finalUrl || page.url),
     ...(page.static?.agent?.tools || {})
   }));
-  const webmcp = tools.some((row) => row.webmcpTools > 0 || row.webmcpScript);
+  const webmcp = tools.some((row) => (row.webmcpTools ?? 0) > 0 || row.webmcpScript);
   const navigatorOnly = tools.filter((row) => row.webmcpNavigatorOnly);
-  const riskyTools = tools.filter((row) => row.riskyTools?.length);
-  const callable = tools.filter((row) => row.callableForms?.length && !row.webmcpTools);
+  const riskyTools = /** @type {(PageToolRow & { riskyTools: string[] })[]} */ (
+    tools.filter((row) => row.riskyTools?.length)
+  );
+  const callable = /** @type {(PageToolRow & { callableForms: string[] })[]} */ (
+    tools.filter((row) => row.callableForms?.length && !row.webmcpTools)
+  );
   const present = (probes.files || []).filter((file) => file.present);
   const access = checks.crawlerAccess || {};
   const reachable =
@@ -548,8 +598,8 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     !access.answersBlocked &&
     !(access.firewall || []).length &&
     !(access.sections || []).length;
-  const readable = !(checks.jsDependence?.count > 0) && !heavy.length;
-  const discoverable = Boolean(checks.discoveryFiles?.sitemapReady) || probes.linkHeader?.length > 0;
+  const readable = !((checks.jsDependence?.count ?? 0) > 0) && !heavy.length;
+  const discoverable = Boolean(checks.discoveryFiles?.sitemapReady) || (probes.linkHeader?.length ?? 0) > 0;
   const markdown = Boolean(probes.markdown?.served);
   const x402 = Boolean(probes.payment?.x402);
   const actionable =
@@ -621,8 +671,11 @@ function pathLabel(url = "") {
   }
 }
 
+/** @param {number} count @param {string} one */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
+/** @param {Partial<AgentReadiness> | null | undefined} check
+ * @param {(repair: Record<string, unknown>) => void} add */
 export function addAgentReadinessRepairs(check = {}, add) {
   if (!check || check.status === "unknown" || !check.steps) return;
   if (check.heavyPages?.length) {
@@ -643,15 +696,16 @@ export function addAgentReadinessRepairs(check = {}, add) {
   }
   if (markdownMissing(check)) {
     const sample = check.sampleTokens;
+    const markdown = /** @type {AgentProbes["markdown"]} */ (check.markdown);
     add({
       issueId: "agent-readiness-markdown",
       severity: "notice",
       title: "AI Answer Readiness: AI agents can't ask for Markdown",
-      affectedPages: [{ url: check.markdown.url || "", label: "home" }],
-      proof: `A request for the homepage with "Accept: text/markdown" got ${check.markdown.contentType || "no content type"} (status ${check.markdown.status ?? "none"}).${check.markdown.alternateUrl ? ` The page's Markdown link, ${check.markdown.alternateUrl}, didn't return Markdown either (status ${check.markdown.alternateStatus ?? "none"}).` : ""}${sample ? ` As Markdown the page would be about ${sample.markdownTokens.toLocaleString("en-US")} tokens instead of ${sample.htmlTokens.toLocaleString("en-US")}.` : ""} Across checked pages that is ${check.tokenSavingsPercent}% fewer tokens.`,
+      affectedPages: [{ url: markdown.url || "", label: "home" }],
+      proof: `A request for the homepage with "Accept: text/markdown" got ${markdown.contentType || "no content type"} (status ${markdown.status ?? "none"}).${markdown.alternateUrl ? ` The page's Markdown link, ${markdown.alternateUrl}, didn't return Markdown either (status ${markdown.alternateStatus ?? "none"}).` : ""}${sample ? ` As Markdown the page would be about ${sample.markdownTokens.toLocaleString("en-US")} tokens instead of ${sample.htmlTokens.toLocaleString("en-US")}.` : ""} Across checked pages that is ${check.tokenSavingsPercent}% fewer tokens.`,
       why: "AI agents increasingly ask for Markdown, which carries the same text in a fraction of the tokens, so more of your page fits in their answer. Cloudflare found about 4% of sites serve it.",
       fix: 'Turn on Markdown for Agents in Cloudflare (AI Crawl Control), or use the edge Worker in this report, which answers Accept: text/markdown with your page as Markdown and adds Vary: Accept. Or publish a Markdown copy at its own address and link it from the page with <link rel="alternate" type="text/markdown" href="...">. Keep the Markdown the same content as the page.',
-      snippet: `curl -sI -H 'Accept: text/markdown' ${check.markdown.url || check.homeUrl || "/"} | grep -i -E 'content-type|vary'`,
+      snippet: `curl -sI -H 'Accept: text/markdown' ${markdown.url || check.homeUrl || "/"} | grep -i -E 'content-type|vary'`,
       acceptance:
         'GET / with "Accept: text/markdown" returns content-type text/markdown with Vary: Accept, or the page links its own Markdown copy with <link rel="alternate" type="text/markdown"> and that URL returns content-type text/markdown.',
       estimatedEffort: "15-30 min",
@@ -810,6 +864,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
   }
 }
 
+/** @param {Partial<AgentReadiness> | null | undefined} check */
 export function agentReadinessPenalty(check = {}) {
   if (!check?.steps) return 0;
   return (check.heavyPages?.length ? 6 : 0) + (markdownMissing(check) ? 3 : 0);

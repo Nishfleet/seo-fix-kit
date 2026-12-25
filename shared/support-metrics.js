@@ -1,3 +1,4 @@
+/** @param {number[]} values */
 export function median(values) {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
   if (!sorted.length) return null;
@@ -5,8 +6,11 @@ export function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+/** @param {number} part @param {number} whole */
 export const percent = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 
+/** @param {{ medianFirstReplyHours: number | null, csat: { pct: number | null, answered: number },
+ *   deflection: { pct: number | null, sessions: number }, waitingOverDay: number } | null | undefined} stats */
 export function supportStatsLine(stats) {
   if (!stats) return "";
   const reply =

@@ -20,7 +20,10 @@ test("after creating a share link, focus is on its Copy button", async ({ page, 
   await expect(send.locator(".client-share-row").first().getByRole("button", { name: "Copy link" })).toBeFocused();
 });
 
-test("after saving language and region, focus is on the saved status", async ({ page, request }, testInfo) => {
+test("after saving language and region, focus stays on Save and the toast confirms it", async ({
+  page,
+  request
+}, testInfo) => {
   await signIn(page, request, uniqueEmail(testInfo, "regional-focus"), { look: "new" });
   await page.goto("/beta/settings");
   const form = page.locator("form.regional-form");
@@ -29,10 +32,13 @@ test("after saving language and region, focus is on the saved status", async ({ 
   const options = await format.locator("option").evaluateAll((items) => items.map((item) => item.value));
   const current = await format.inputValue();
   await format.selectOption(options.find((value) => value !== current));
-  await form.getByRole("button", { name: "Save language and region" }).focus();
+  const save = form.getByRole("button", { name: "Save language and region" });
+  await save.focus();
   await page.keyboard.press("Enter");
-  const saved = form.getByRole("status").filter({ hasText: "Saved. Scheduled emails now follow this time zone." });
-  await expect(saved).toBeFocused();
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText(
+    "Saved. Scheduled emails now follow this time zone."
+  );
+  await expect(save).toBeFocused();
 });
 
 test("after creating an API key, focus is on its Copy button and the banner says each thing once", async ({
