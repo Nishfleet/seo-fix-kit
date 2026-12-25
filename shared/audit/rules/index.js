@@ -11,7 +11,9 @@ import { pageDeliveryFindings } from "./page-delivery.js";
 import { pageResourceFindings } from "./page-resources.js";
 import { siteLinkFacts, siteLinkFindings } from "./site-links.js";
 
-/** @param {any[]} pages @param {string} startUrl @returns {(url: string, title: string) => { url: string, homeTitle: string, sharedTitle: boolean }} the site facts an H1 suggestion needs to tell the page topic from the site name */
+/** @typedef {Parameters<typeof crawlerAccessFindings>[0]} CrawlerAccessContext */
+
+/** @param {import("../types").AuditPage[]} pages @param {string} startUrl @returns {(url: string, title: string) => { url: string, homeTitle: string, sharedTitle: boolean }} the site facts an H1 suggestion needs to tell the page topic from the site name */
 export function siteHeadingContext(pages = [], startUrl = "") {
   const counts = new Map();
   let homeTitle = "";
@@ -22,7 +24,7 @@ export function siteHeadingContext(pages = [], startUrl = "") {
     if (!title) continue;
     counts.set(title, (counts.get(title) || 0) + 1);
     try {
-      if (!homeTitle && new URL(page.url).pathname === "/") homeTitle = title;
+      if (!homeTitle && new URL(String(page.url)).pathname === "/") homeTitle = title;
     } catch {
       continue;
     }
@@ -39,6 +41,20 @@ export function siteHeadingContext(pages = [], startUrl = "") {
   };
 }
 
+/** @description Every finding for a crawled site: the site-wide link checks, then each page's checks in a fixed order, then crawler access.
+ * @param {object} input
+ * @param {import("../types").CrawledPage[]} input.pages
+ * @param {string} input.startUrl
+ * @param {CrawlerAccessContext["robots"]} input.robots
+ * @param {CrawlerAccessContext["sitemap"]} input.sitemap
+ * @param {import("./page-resources.js").PerformanceResult | null | undefined} input.performance
+ * @param {import("../types").ResourceCheck[]} input.declaredImages
+ * @param {Map<string, import("./page-resources.js").PerformanceResult>} input.pagePerformance
+ * @param {CrawlerAccessContext["notFoundProbe"]} input.notFoundProbe
+ * @param {string} input.notFoundProbeUrl
+ * @param {number} [input.currentYear]
+ * @param {number} [input.now]
+ * @param {unknown} [input.siteHome] */
 export function buildFindings({
   pages,
   startUrl,
@@ -53,8 +69,11 @@ export function buildFindings({
   now = Date.now(),
   siteHome = null
 }) {
+  /** @type {import("../types").AuditFinding[]} */
   const findings = [];
+  /** @type {import("../types").CrawledPage | null} */
   let activePage = null;
+  /** @param {import("../types").AuditFinding} finding */
   const add = (finding) => {
     const pageFields = activePage
       ? {
@@ -86,7 +105,7 @@ export function buildFindings({
         severity: "good",
         title: `False positive guarded on ${label}: noindex on a sign-in page is intentional`,
         why: "Sign-in and account pages should stay out of search results, so their noindex is correct and their content is not judged for search.",
-        evidence: `Title: "${rendered.title || staticFacts.title || ""}"; ${page.indexability.reasons.map((reason) => reason.label).join("; ")}.`,
+        evidence: `Title: "${rendered.title || staticFacts.title || ""}"; ${page.indexability?.reasons.map((reason) => reason.label).join("; ")}.`,
         fix: "Nothing to fix.",
         source: DOCS.noindex
       });
@@ -94,8 +113,10 @@ export function buildFindings({
     }
     const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
     const finalUrlObject = new URL(finalUrl);
+    /** @type {import("../types").AddIssue} */
     const issue = (severity, title, why, evidence, fix, extra) =>
       add({ type: "issue", severity, title: `${title} on ${label}`, why, evidence, fix, ...extra });
+    /** @param {{ title: string, why?: string, evidence: string, fix: string, source?: string }} guard */
     const addRenderedGuard = ({
       title,
       why = "The raw HTML lacks this, but the page has it once the browser runs its JavaScript. Nothing to fix.",

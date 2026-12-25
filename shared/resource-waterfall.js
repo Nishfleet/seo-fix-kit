@@ -8,16 +8,63 @@ const HEAVY_SCRIPT_BYTES = 300 * 1024;
 const HEAVY_IMAGE_BYTES = 700 * 1024;
 const HEAVY_TOTAL_BYTES = 2 * 1024 * 1024;
 
+/** @typedef {import("./audit/types").ResourceTiming} ResourceTiming */
+/** @typedef {import("./audit/types").NavigationTiming} NavigationTiming */
+/** @typedef {NonNullable<ReturnType<typeof normalizeResource>>} WaterfallResource */
+/** @typedef {{ host: string, requests: number, transferBytes: number, slowRequests: number, transferDisplay: string }} ThirdPartyHost */
+/** @typedef {{ severity: string, title: string, why: string, evidence: string, fix: string }} WaterfallNote */
+/** @typedef {{ id: string, title: string, severity: string, proof: string, fix: string, estimatedEffort: string, workType: string }} RepairOpportunity */
+/** @typedef {object} ResourceSummary
+ * @property {number} totalRequests
+ * @property {number} capturedRows
+ * @property {number} totalRows
+ * @property {number} totalTransferBytes
+ * @property {string} totalTransferDisplay
+ * @property {number} scriptRequests
+ * @property {number} scriptBytes
+ * @property {string} [scriptBytesDisplay]
+ * @property {number} stylesheetRequests
+ * @property {number} stylesheetBytes
+ * @property {string} [stylesheetBytesDisplay]
+ * @property {number} imageRequests
+ * @property {number} imageBytes
+ * @property {string} [imageBytesDisplay]
+ * @property {number} fontRequests
+ * @property {number} fontBytes
+ * @property {string} [fontBytesDisplay]
+ * @property {number} thirdPartyRequests
+ * @property {number} slowRequests
+ * @property {number} renderBlockingCandidates
+ * @property {number} largestResourceBytes
+ * @property {number} longestDurationMs
+ * @property {string} sizeCoverage
+ */
+/** @typedef {object} ResourceWaterfall
+ * @property {string} status
+ * @property {string} source
+ * @property {string} [reason]
+ * @property {ResourceSummary} summary
+ * @property {NavigationTiming} navigation
+ * @property {WaterfallResource[]} resources
+ * @property {WaterfallResource[]} slowResources
+ * @property {WaterfallResource[]} heavyResources
+ * @property {WaterfallResource[]} renderBlockingCandidates
+ * @property {ThirdPartyHost[]} thirdPartyHosts
+ * @property {RepairOpportunity[]} repairOpportunities
+ */
+
+/** @param {import("./audit/types").AuditPage} [page]
+ * @returns {ResourceWaterfall} */
 export function buildResourceWaterfall(page = {}) {
+  /** @type {import("./audit/types").RenderedPageFacts} */
   const rendered = page.rendered || {};
   const rawResources = Array.isArray(rendered.resourceTimings) ? rendered.resourceTimings : [];
   const navigation = rendered.navigationTiming || {};
   const pageUrl = rendered.finalUrl || page.finalUrl || page.url || "";
   const pageOrigin = safeOrigin(pageUrl);
-  const resources = rawResources
-    .map((resource) => normalizeResource(resource, pageOrigin))
-    .filter(Boolean)
-    .sort((a, b) => a.startTimeMs - b.startTimeMs || b.durationMs - a.durationMs);
+  const resources = /** @type {WaterfallResource[]} */ (
+    rawResources.map((resource) => normalizeResource(resource, pageOrigin)).filter(Boolean)
+  ).sort((a, b) => a.startTimeMs - b.startTimeMs || b.durationMs - a.durationMs);
 
   if (!resources.length) {
     return {
@@ -77,6 +124,7 @@ export function buildResourceWaterfall(page = {}) {
     slowResources,
     renderBlockingCandidates
   });
+  /** @type {ResourceWaterfall} */
   const waterfall = {
     status: "ready",
     source: "browser-resource-timing",
@@ -103,10 +151,13 @@ export function buildResourceWaterfall(page = {}) {
   return waterfall;
 }
 
+/** @param {Partial<ResourceWaterfall>} [waterfall] */
 export function resourceWaterfallFindings(waterfall = {}, pageLabel = "home", source = "") {
   if (waterfall.status !== "ready") return [];
-  const summary = waterfall.summary || {};
+  const summary = /** @type {ResourceSummary} */ (waterfall.summary || {});
+  /** @type {(WaterfallNote & { type: string, source: string, confidence: string })[]} */
   const findings = [];
+  /** @param {WaterfallNote} finding */
   const add = (finding) => findings.push({ type: "performance", source, confidence: "needs-review", ...finding });
 
   if ((waterfall.renderBlockingCandidates || []).length >= 2) {
@@ -172,8 +223,9 @@ export function resourceWaterfallFindings(waterfall = {}, pageLabel = "home", so
   return findings;
 }
 
+/** @param {Partial<ResourceWaterfall> | null} [waterfall] */
 export function resourceWaterfallBriefLines(waterfall = {}) {
-  if (!waterfall || !["ready", "empty"].includes(waterfall.status)) return [];
+  if (!waterfall || !(/** @type {(string | undefined)[]} */ (["ready", "empty"]).includes(waterfall.status))) return [];
   if (waterfall.status === "empty") {
     return [
       "## Resource waterfall proof snapshot",
@@ -184,7 +236,7 @@ export function resourceWaterfallBriefLines(waterfall = {}) {
     ];
   }
 
-  const summary = waterfall.summary || {};
+  const summary = /** @type {ResourceSummary} */ (waterfall.summary || {});
   const lines = [
     "## Resource waterfall proof snapshot",
     "",
@@ -214,12 +266,14 @@ export function resourceWaterfallBriefLines(waterfall = {}) {
   return lines;
 }
 
+/** @param {Partial<ResourceWaterfall>} [waterfall] */
 export function resourceWaterfallSummaryCopy(waterfall = {}) {
   if (waterfall.status !== "ready") return waterfall.reason || "No file timing data for this page.";
-  const summary = waterfall.summary || {};
+  const summary = /** @type {ResourceSummary} */ (waterfall.summary || {});
   return `${summary.totalRequests} browser-loaded resources were captured with ${formatWaterfallBytes(summary.totalTransferBytes)} observed transfer, including ${summary.renderBlockingCandidates} render-blocking candidate${summary.renderBlockingCandidates === 1 ? "" : "s"} and ${summary.slowRequests} slow request${summary.slowRequests === 1 ? "" : "s"}.`;
 }
 
+/** @param {unknown} [bytes] */
 export function formatWaterfallBytes(bytes = 0) {
   const number = Number(bytes);
   if (!Number.isFinite(number) || number <= 0) return "0 B";
@@ -228,6 +282,7 @@ export function formatWaterfallBytes(bytes = 0) {
   return `${(number / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** @param {ResourceTiming} [resource] */
 function normalizeResource(resource = {}, pageOrigin = "") {
   const name = String(resource.name || resource.url || "").trim();
   if (!name) return null;
@@ -261,13 +316,17 @@ function normalizeResource(resource = {}, pageOrigin = "") {
   };
 }
 
+/** @param {WaterfallResource[]} resources
+ * @param {{ capturedRows?: number, totalRows?: number, slowResources?: unknown[], renderBlockingCandidates?: unknown[] }} [details] */
 function buildSummary(resources, details = {}) {
+  /** @param {string} type */
   const byType = (type) => resources.filter((resource) => resource.type === type);
   const scriptResources = byType("script");
   const stylesheetResources = byType("stylesheet");
   const imageResources = byType("image");
   const fontResources = byType("font");
   const totalTransferBytes = sum(resources.map((resource) => resource.sizeBytes));
+  /** @type {ResourceSummary} */
   const summary = {
     totalRequests: resources.length,
     capturedRows: details.capturedRows || resources.length,
@@ -296,6 +355,8 @@ function buildSummary(resources, details = {}) {
   return summary;
 }
 
+/** @param {WaterfallResource} resource
+ * @param {NavigationTiming} [navigation] */
 function isRenderBlockingCandidate(resource, navigation = {}) {
   const renderBlockingStatus = String(resource.renderBlockingStatus || "").toLowerCase();
   if (renderBlockingStatus === "blocking") return true;
@@ -305,7 +366,9 @@ function isRenderBlockingCandidate(resource, navigation = {}) {
   return resource.startTimeMs <= Math.max(1500, cutoff);
 }
 
+/** @param {WaterfallResource[]} resources */
 function summarizeThirdPartyHosts(resources) {
+  /** @type {Map<string, Omit<ThirdPartyHost, "transferDisplay">>} */
   const hosts = new Map();
   for (const resource of resources) {
     if (resource.firstParty || !resource.host) continue;
@@ -333,6 +396,7 @@ function classifyResource(initiatorType = "", pathname = "") {
   return type || "other";
 }
 
+/** @param {WaterfallResource[]} [resources] */
 const formatResourceList = (resources = [], mode = "size") =>
   resources
     .slice(0, 3)
@@ -343,23 +407,28 @@ const formatResourceList = (resources = [], mode = "size") =>
     })
     .join("; ");
 
+/** @param {ThirdPartyHost[]} [hosts] */
 const formatThirdPartyHosts = (hosts = []) =>
   hosts
     .slice(0, 3)
     .map((host) => `${host.host} (${host.requests})`)
     .join(", ") || "third-party hosts";
 
+/** @param {{ label?: string, host?: string, url?: string }} [resource] */
 const resourceLabel = (resource = {}) => resource.label || resource.host || resource.url || "resource";
 
+/** @param {URL | null | undefined} url */
 function resourceLabelFromUrl(url, fallback = "") {
   if (!url) return fallback.slice(0, 120);
   const path = url.pathname.split("/").filter(Boolean).pop() || url.hostname;
   return path.slice(0, 120);
 }
 
+/** @param {unknown} value */
 function rounded(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? Math.round(number) : 0;
 }
 
+/** @param {number[]} values */
 const sum = (values) => values.reduce((total, value) => total + (Number(value) || 0), 0);
