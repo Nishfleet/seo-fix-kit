@@ -145,6 +145,8 @@ const minifiedPages = (origin, home = {}) =>
     ])
   );
 
+const AGENCY_ABOUT_HEADS = { count: 0 };
+
 export const SITES = [
   site("clean", (origin) => ({ pages: standardPages(origin) })),
 
@@ -562,7 +564,37 @@ export const SITES = [
           : undefined
   })),
 
-  { name: "closed-port", closed: true, serve: () => undefined }
+  { name: "closed-port", closed: true, serve: () => undefined },
+
+  site("agency-wordpress", (origin, request) => {
+    const ld = (types) =>
+      `<script type="application/ld+json">${JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": types.map((type) => ({ "@type": type, name: "Harbour Lane SEO" }))
+      })}</script>`;
+    const nav =
+      '<nav><a href="/">Home</a><a href="/seo">SEO</a><a href="/ppc">PPC</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/schedule">Book a call</a></nav>';
+    return {
+      pages: {
+        "/": { raw: doc(origin, "/", { nav }) },
+        "/seo": { raw: doc(origin, "/seo", { nav, head: ld(["Service", "Offer", "UnitPriceSpecification"]) }) },
+        "/ppc": { raw: doc(origin, "/ppc", { nav, head: ld(["Product", "Service", "AggregateRating"]) }) },
+        "/schedule": { raw: doc(origin, "/schedule", { nav }) },
+        "/contact": {
+          raw: doc(origin, "/contact", {
+            nav,
+            main: '<form><label>Email <input type="email" name="email"></label><label><input type="checkbox" name="features"> Online payments</label><label>Project <textarea name="message"></textarea></label><button>Send my project</button></form>'
+          })
+        }
+      },
+      serve: (path) => {
+        if (path !== "/about") return undefined;
+        AGENCY_ABOUT_HEADS.count += request.method === "HEAD" ? 1 : 0;
+        if (request.method === "HEAD" && AGENCY_ABOUT_HEADS.count === 1) return page("<h1>Error</h1>", {}, 500);
+        return page(doc(origin, "/about", { nav }));
+      }
+    };
+  })
 ];
 
 const MISSING_H1 = { describe: "missing H1", title: /missing (?:an )?h1|no h1|h1 (?:is )?missing/i };
@@ -850,5 +882,17 @@ export const FIXTURES = [
       }
     ],
     mustNot: [{ describe: "sitemap reported missing", title: /^Sitemap not found/ }]
+  },
+  {
+    name: "agency-service-pages-call-booking-and-one-off-server-error",
+    site: "agency-wordpress",
+    path: "/",
+    maxPages: 6,
+    mustNot: [
+      { describe: "a service page's Offer or review-star Product read as a shop", title: /can't finish a purchase/ },
+      { describe: "a sales call held to a paid appointment's terms", title: /can't finish a booking/ },
+      { describe: "one 500 under load reported as a dead link", title: /^Broken (?:internal links|link repeated)/ },
+      { describe: "a quote form that asks about payments read as a checkout", title: /can't finish a purchase/ }
+    ]
   }
 ];

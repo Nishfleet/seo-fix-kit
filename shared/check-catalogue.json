@@ -1246,13 +1246,6 @@
     "issue": ""
   },
   {
-    "title": "Heading hierarchy needs cleanup",
-    "severity": "warning",
-    "area": "content",
-    "source": "audit/rules/page-basics.js",
-    "issue": "multiple-h1"
-  },
-  {
     "title": "Hidden instructions aimed at AI assistants",
     "severity": "warning",
     "area": "content",
@@ -1530,6 +1523,13 @@
     "severity": "notice",
     "area": "content",
     "source": "hygiene-rules.js",
+    "issue": "multiple-h1"
+  },
+  {
+    "title": "Heading hierarchy needs cleanup",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit/rules/page-basics.js",
     "issue": "multiple-h1"
   },
   {

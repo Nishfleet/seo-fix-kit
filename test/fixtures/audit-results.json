@@ -5288,5 +5288,409 @@
         "urls": []
       }
     ]
+  },
+  "agency-service-pages-call-booking-and-one-off-server-error": {
+    "outcome": "report",
+    "score": 71,
+    "projectedScore": {
+      "fixes": 3,
+      "from": 71,
+      "to": 86
+    },
+    "summary": {
+      "critical": 0,
+      "warnings": 9,
+      "notices": 19,
+      "guardedFalsePositives": 0,
+      "totalFindings": 28,
+      "scoring": {
+        "method": "deduped-template-penalty-v2",
+        "penalty": 28.78,
+        "repeated": [
+          {
+            "key": "rule:social-share-image-incomplete",
+            "count": 6,
+            "penalty": 10
+          },
+          {
+            "key": "rule:apple-touch-icon-missing",
+            "count": 6,
+            "penalty": 2.25
+          }
+        ]
+      }
+    },
+    "pageScores": [
+      {
+        "url": "{agency-wordpress}/",
+        "score": 87
+      },
+      {
+        "url": "{agency-wordpress}/seo",
+        "score": 93
+      },
+      {
+        "url": "{agency-wordpress}/ppc",
+        "score": 89
+      },
+      {
+        "url": "{agency-wordpress}/about",
+        "score": 94
+      },
+      {
+        "url": "{agency-wordpress}/contact",
+        "score": 93
+      },
+      {
+        "url": "{agency-wordpress}/schedule",
+        "score": 94
+      }
+    ],
+    "planGains": [
+      {
+        "title": "Social share image incomplete on /contact",
+        "scoreGain": 5,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "scoreGain": 5,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Social share image incomplete on /seo",
+        "scoreGain": 5,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Structured data missing required properties on /ppc",
+        "scoreGain": 3,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Social share image incomplete on /ppc",
+        "scoreGain": 5,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Social share image incomplete on /about",
+        "scoreGain": 5,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Social share image incomplete on /schedule",
+        "scoreGain": 5,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Template pages with little unique text",
+        "scoreGain": 3,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "scoreGain": 3,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on /contact",
+        "scoreGain": 1,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: the site names itself more than one way",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "scoreGain": 1,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Apple touch icon missing on /seo",
+        "scoreGain": 1,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Apple touch icon missing on /ppc",
+        "scoreGain": 1,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Apple touch icon missing on /about",
+        "scoreGain": 1,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "Apple touch icon missing on /schedule",
+        "scoreGain": 1,
+        "sameIssueCount": 6
+      },
+      {
+        "title": "No analytics tag found",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No accessibility statement",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pages don't preload on hover",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Indexable pages are missing from the sitemap",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Pages miss Google's helpful content signals",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Weak pages to merge, noindex or improve",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "No customer proof on home",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: the site names itself more than one way",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 0,
+        "sameIssueCount": 1
+      }
+    ],
+    "findings": [
+      {
+        "title": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/contact"]
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/"]
+      },
+      {
+        "title": "AI Answer Readiness: the site names itself more than one way",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/seo"]
+      },
+      {
+        "title": "Apple touch icon missing on /about",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/about"]
+      },
+      {
+        "title": "Apple touch icon missing on /contact",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/contact"]
+      },
+      {
+        "title": "Apple touch icon missing on /ppc",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/ppc"]
+      },
+      {
+        "title": "Apple touch icon missing on /schedule",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/schedule"]
+      },
+      {
+        "title": "Apple touch icon missing on /seo",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/seo"]
+      },
+      {
+        "title": "Apple touch icon missing on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/"]
+      },
+      {
+        "title": "Google can't confirm your site name",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Indexable pages are missing from the sitemap",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No accessibility statement",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No analytics tag found",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "No clear call to action at the top on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/"]
+      },
+      {
+        "title": "No customer proof on home",
+        "severity": "notice",
+        "count": 1,
+        "urls": ["{agency-wordpress}/"]
+      },
+      {
+        "title": "Pages don't preload on hover",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Pages miss Google's helpful content signals",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Social share image incomplete on /about",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/about"]
+      },
+      {
+        "title": "Social share image incomplete on /contact",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/contact"]
+      },
+      {
+        "title": "Social share image incomplete on /ppc",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/ppc"]
+      },
+      {
+        "title": "Social share image incomplete on /schedule",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/schedule"]
+      },
+      {
+        "title": "Social share image incomplete on /seo",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/seo"]
+      },
+      {
+        "title": "Social share image incomplete on home",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/"]
+      },
+      {
+        "title": "Structured data missing required properties on /ppc",
+        "severity": "warning",
+        "count": 1,
+        "urls": ["{agency-wordpress}/ppc"]
+      },
+      {
+        "title": "Template pages with little unique text",
+        "severity": "warning",
+        "count": 1,
+        "urls": [
+          "{agency-wordpress}/",
+          "{agency-wordpress}/about",
+          "{agency-wordpress}/contact",
+          "{agency-wordpress}/ppc",
+          "{agency-wordpress}/schedule",
+          "{agency-wordpress}/seo"
+        ]
+      },
+      {
+        "title": "The 404 page has no links back into the site",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      },
+      {
+        "title": "Weak pages to merge, noindex or improve",
+        "severity": "notice",
+        "count": 1,
+        "urls": [
+          "{agency-wordpress}/",
+          "{agency-wordpress}/about",
+          "{agency-wordpress}/contact",
+          "{agency-wordpress}/ppc",
+          "{agency-wordpress}/schedule",
+          "{agency-wordpress}/seo"
+        ]
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "severity": "notice",
+        "count": 1,
+        "urls": []
+      }
+    ]
   }
 }

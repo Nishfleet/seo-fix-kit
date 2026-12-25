@@ -871,14 +871,14 @@ test.describe("new public look", () => {
 
     await page.goto("/demo?look=new");
     const focal = page.getByRole("region", { name: "Score after the first 3 fixes" });
-    await expect(focal.getByLabel("Score 55 now, about 71 after these fixes")).toBeVisible();
-    await expect(focal).toContainText("111 open problems: 1 critical · 17 warnings · 93 notices");
+    await expect(focal.getByLabel("Score 56 now, about 73 after these fixes")).toBeVisible();
+    await expect(focal).toContainText("111 open problems: 1 critical · 16 warnings · 94 notices");
     await expect(focal).toContainText("Missing H1 +12");
     await expect(focal).toContainText(
-      "71 is the engine’s projection for these 3 fixes. After all 7 changes on the rerun list shipped, the rerun measured 75."
+      "73 is the engine’s projection for these 3 fixes. After all 7 changes on the rerun list shipped, the rerun measured 75."
     );
     await expect(focal).toContainText("the middle page scores 98");
-    await expect(focal.getByRole("img", { name: /^\/pricing: 1 page, lowest page score 81$/ })).toBeVisible();
+    await expect(focal.getByRole("img", { name: /^\/pricing: 1 page, lowest page score 85$/ })).toBeVisible();
 
     const fold = page.locator(".demo-score-fold");
     await expect(fold.getByRole("table", { name: "Points taken off, by problem" })).toBeHidden();
