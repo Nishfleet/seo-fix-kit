@@ -47,6 +47,10 @@ import { filterVisible } from "../lib/team-sites.js";
 import { resumeHostWork, stopHostWork } from "../lib/site-lifecycle.js";
 import { publishedClientSummary, SUMMARY_ITEMS } from "../lib/client-summary.js";
 import { clientEmailState, clientScheduleFor, sendReportToClients } from "../lib/client-send.js";
+import { suppressedClientEmails } from "../lib/client-reports.js";
+import { RECIPIENT_SUPPRESSED, emailErrorCode } from "../lib/email-guard.js";
+import { logServerError } from "../lib/server-errors.js";
+import { workspaceClientEmailFailures } from "../lib/client-email-health.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { ignoreRulesFor } from "../lib/ignored-issues.js";
@@ -322,6 +326,7 @@ export async function listAgencyClients(request, env) {
     intakeUrl: intakeUrl(linkByHost.get("")),
     newIntake: access.allowedHosts?.length ? [] : newIntake,
     workspace: { language: workspace.clientLanguage || "en", timeZone: workspace.timeZone || "UTC" },
+    clientEmailFailures: await workspaceClientEmailFailures(env, owner),
     clients: list.map((client) => ({
       ...Object.fromEntries(
         Object.entries(client).filter(([key]) => !["clientReports", "previousScore", "weeks"].includes(key))
@@ -553,41 +558,105 @@ export async function addPortalUser(request, env, params) {
     .run();
   const portalUrl = await portalUrlFor(env, gate.owner, new URL(request.url).origin);
   let invited = null;
+  let restored = false;
   if (Number(inserted?.meta?.changes || 0) > 0) {
     await logWork(env, gate.owner, host, "portal", `Gave ${userEmail} a portal login`);
-    if (env.EMAIL) {
-      const [branding, locale] = await Promise.all([
-        reportBrandingForOwner(env, gate.owner),
-        clientLocaleFor(env, gate.owner, host)
-      ]);
-      const t = (key, vars) => clientText(locale.language, key, vars);
-      const sender = await clientEmailSender(env, gate.owner, branding.agencyName);
-      const agency = sender.brandName || branding.agencyName;
-      const bodyLine = t("inviteBody", { agency, host });
-      const bodyHtml = escapeHtml(t("inviteBody", { agency: "{agency}", host: "{host}" }))
-        .replace("{agency}", escapeHtml(agency))
-        .replace("{host}", `<strong>${escapeHtml(host)}</strong>`);
-      const signInHtml = escapeHtml(t("inviteSignIn", { email: "{email}" })).replace(
-        "{email}",
-        () => `<strong>${escapeHtml(userEmail)}</strong>`
-      );
-      invited = await sendWorkerEmailWithRetry(env, {
-        sender,
-        brand: clientEmailBrand(branding, sender),
-        to: userEmail,
-        language: locale.language,
-        subject: t("inviteSubject", { agency }),
-        preheader: t("invitePreheader", { host }),
-        tag: "client-portal-invite",
-        text: `${bodyLine}\n\n${t("inviteSignIn", { email: userEmail })}\n${portalUrl}`,
-        html: `${emailHeading(t("inviteSubject", { agency }))}${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"), clientLayoutText(t), { accent: branding.brandColor || "" })}${emailText(signInHtml, { html: true, size: 14, tone: "muted" })}`
-      }).then(
-        () => true,
-        () => false
-      );
-    } else invited = false;
+    restored = await removedRecently(env, gate.owner, host, userEmail, id);
+    if (!restored) invited = await sendPortalInvite(env, { owner: gate.owner, host, userEmail, portalUrl });
   }
-  return jsonNoStore({ ok: true, portalUrl, ...(invited === null ? {} : { invited }) });
+  return jsonNoStore({
+    ok: true,
+    portalUrl,
+    ...(invited === null ? {} : { invited }),
+    ...(restored ? { restored } : {})
+  });
+}
+
+export const PORTAL_INVITES_PER_DAY = 50;
+export const PORTAL_INVITES_PER_ADDRESS_PER_DAY = 3;
+
+/** @description Whether this login was removed less than a day ago, so adding it back gives the access back without
+ * a second invite email.
+ */
+async function removedRecently(env, owner, host, userEmail, newId) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS found FROM client_portal_users WHERE owner_email = ? AND host = ? AND email = ? AND id != ?
+      AND revoked_at IS NOT NULL AND revoked_at > ? LIMIT 1`
+  )
+    .bind(owner, host, userEmail, newId, new Date(Date.now() - 86_400_000).toISOString())
+    .first();
+  return Boolean(row?.found);
+}
+
+/** @description Daily caps on portal invite emails, so one workspace can't spend the sending quota that sign-in links
+ * and receipts share, or mail one person over and over.
+ */
+async function portalInviteQuota(env, owner, userEmail) {
+  const day = dayWindow(new Date());
+  const ownerHash = await sha256Hex(owner);
+  return checkQuotaSet(env, [
+    {
+      bucket: `portal-invite:${day.key}:${ownerHash}`,
+      limit: PORTAL_INVITES_PER_DAY,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "Too many portal invites today."
+    },
+    {
+      bucket: `portal-invite:${day.key}:${ownerHash}:${await sha256Hex(userEmail)}`,
+      limit: PORTAL_INVITES_PER_ADDRESS_PER_DAY,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "Too many portal invites to this address today."
+    }
+  ]);
+}
+
+/** @description Emails a new portal login its invite. Returns false, with nothing sent, when email is off, the client
+ * asked to stop getting this agency's email, or a daily cap is reached; the agency then shares the portal link itself.
+ */
+async function sendPortalInvite(env, { owner, host, userEmail, portalUrl }) {
+  if (!env.EMAIL) return false;
+  if ((await suppressedClientEmails(env, owner, [userEmail])).size) return false;
+  if (!(await portalInviteQuota(env, owner, userEmail)).ok) return false;
+  const [branding, locale] = await Promise.all([reportBrandingForOwner(env, owner), clientLocaleFor(env, owner, host)]);
+  const t = (key, vars) => clientText(locale.language, key, vars);
+  const sender = await clientEmailSender(env, owner, branding.agencyName);
+  const agency = sender.brandName || branding.agencyName;
+  const bodyLine = t("inviteBody", { agency, host });
+  const bodyHtml = escapeHtml(t("inviteBody", { agency: "{agency}", host: "{host}" }))
+    .replace("{agency}", escapeHtml(agency))
+    .replace("{host}", `<strong>${escapeHtml(host)}</strong>`);
+  const signInHtml = escapeHtml(t("inviteSignIn", { email: "{email}" })).replace(
+    "{email}",
+    () => `<strong>${escapeHtml(userEmail)}</strong>`
+  );
+  return sendWorkerEmailWithRetry(env, {
+    sender,
+    brand: clientEmailBrand(branding, sender),
+    to: userEmail,
+    language: locale.language,
+    subject: t("inviteSubject", { agency }),
+    preheader: t("invitePreheader", { host }),
+    tag: "client-portal-invite",
+    owner,
+    text: `${bodyLine}\n\n${t("inviteSignIn", { email: userEmail })}\n${portalUrl}`,
+    html: `${emailHeading(t("inviteSubject", { agency }))}${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"), clientLayoutText(t), { accent: branding.brandColor || "" })}${emailText(signInHtml, { html: true, size: 14, tone: "muted" })}`
+  }).then(
+    () => true,
+    async (error) => {
+      await clientEmailFailed(env, "client-portal-invite", error);
+      return false;
+    }
+  );
+}
+
+/** @description Keeps a lasting record of a client email that didn't go out, beyond the send log, so it shows in the
+ * server errors and their alert. An address that bounced or complained before is expected, so it isn't one.
+ */
+async function clientEmailFailed(env, tag, error) {
+  if (emailErrorCode(error) === RECIPIENT_SUPPRESSED) return;
+  await logServerError(env, `client-email:${tag}`, error);
 }
 
 export async function removePortalUser(request, env, params) {
@@ -1514,9 +1583,10 @@ export async function clientPortal(request, env, _params, origin, ctx) {
         subject,
         preheader: t("loginPreheader", { minutes: LOGIN_MINUTES }),
         tag: "client-portal-login",
+        owner,
         text: `${t("loginCta")}: ${link}\n\n${note}`,
         html: `${emailHeading(subject)}${emailButton(link, t("loginCta"), clientLayoutText(t), { accent: branding.brandColor || "" })}${emailFootnote(note)}`
-      }).catch((error) => console.error("Client portal sign-in email failed", owner, error?.message || error));
+      }).catch((error) => clientEmailFailed(env, "client-portal-login", error));
     }
     return htmlResponse(login({ sent: true, email: userEmail }));
   }

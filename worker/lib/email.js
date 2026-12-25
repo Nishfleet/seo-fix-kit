@@ -2,7 +2,14 @@ import { emailLayout } from "../../shared/email-layout.js";
 import { SUPPORT_EMAIL, emailHelpLine } from "../../shared/email-layout-text.js";
 import { languageDirection } from "../../shared/report-language.js";
 import { normalizeEmail } from "./text.js";
-import { canRetryNow, logEmailSend, recordSendFailure, screenRecipients } from "./email-guard.js";
+import {
+  canRetryNow,
+  emailErrorCode,
+  logEmailSend,
+  recipientHash,
+  recordSendFailure,
+  screenRecipients
+} from "./email-guard.js";
 
 const EMAIL_PROVIDER = "cloudflare_email";
 const INTERNAL_EMAIL_TAGS = new Set([
@@ -65,7 +72,8 @@ async function sendWorkerEmail(
     brand = null,
     sender = null,
     language = "en",
-    layoutText = null
+    layoutText = null,
+    owner = ""
   }
 ) {
   const from = sender?.from || emailSender(env);
@@ -78,7 +86,8 @@ async function sendWorkerEmail(
     headers["List-Unsubscribe"] = `<${unsubscribeUrl}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
-  const screened = await screenRecipients(env, { to, tag });
+  const ownerHash = owner ? await recipientHash(owner) : "";
+  const screened = await screenRecipients(env, { to, tag, ownerHash });
   const send = env.EMAIL.send({
     from,
     to: screened.to,
@@ -99,23 +108,52 @@ async function sendWorkerEmail(
   try {
     result = await send;
   } catch (error) {
-    await recordSendFailure(env, { tag, hashes: screened.hashes, error });
+    await recordSendFailure(env, { tag, hashes: screened.hashes, error, ownerHash });
     throw error;
   }
-  await logEmailSend(env, { tag, hashes: screened.hashes, status: "sent", messageId: result?.messageId || "" });
+  await logEmailSend(env, {
+    tag,
+    hashes: screened.hashes,
+    status: "sent",
+    messageId: result?.messageId || "",
+    ownerHash
+  });
   return { messageId: result?.messageId || "" };
 }
 
 const RETRY_DELAYS_MS = [400, 1600];
 
+const SENDER_REJECTED = new Set(["E_SENDER_NOT_VERIFIED", "E_SENDER_DOMAIN_NOT_AVAILABLE"]);
+
+/** @description The same message from our own address, keeping the agency's display name, for when the provider
+ * refuses an agency's own sender address. Null when the message wasn't from a custom address.
+ */
+function ownSenderFallback(env, message, error) {
+  const sender = message.sender;
+  if (!sender?.custom || !SENDER_REJECTED.has(emailErrorCode(error))) return null;
+  const own = emailSender(env);
+  const address = own.match(/<([^>]+)>/)?.[1] || own;
+  if (!address) return null;
+  const name = sender.brandName || (typeof sender.from === "object" ? sender.from.name : "");
+  return { ...message, sender: { ...sender, custom: false, from: name ? { name, email: address } : address } };
+}
+
 async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS, wait = defaultWait } = {}) {
   let lastError;
+  let current = message;
   for (let attempt = 0; attempt <= delays.length; attempt += 1) {
     if (attempt) await wait(delays[attempt - 1]);
     try {
-      return await sendWorkerEmail(env, message);
+      return await sendWorkerEmail(env, current);
     } catch (error) {
       lastError = error;
+      const fallback = ownSenderFallback(env, current, error);
+      if (fallback) {
+        console.error("Agency sender refused, sending from our own address", current.tag || "", emailErrorCode(error));
+        current = fallback;
+        attempt -= 1;
+        continue;
+      }
       if (!canRetryNow(error)) break;
     }
   }
