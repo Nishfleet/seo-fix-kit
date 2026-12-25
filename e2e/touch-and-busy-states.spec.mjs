@@ -31,14 +31,16 @@ async function smallStandAloneTargets(page, query, min) {
   return page.evaluate(
     ([query, min]) => {
       if (!window.matchMedia(query).matches) return [`the page does not match ${query}`];
+      for (const fold of document.querySelectorAll("main details:not([open])")) fold.open = true;
       const inProse = (link) => {
         if (getComputedStyle(link).display !== "inline") return false;
         let block = link.parentElement;
         while (/^inline/.test(getComputedStyle(block).display)) block = block.parentElement;
         const walker = document.createTreeWalker(block, 4);
+        let words = "";
         for (let text = walker.nextNode(); text; text = walker.nextNode())
-          if (!text.parentElement.closest("a, button") && /[\p{L}\p{N}]/u.test(text.data)) return true;
-        return false;
+          if (!text.parentElement.closest("a, button")) words += text.data;
+        return (words.match(/[\p{L}\p{N}]+/gu) || []).length > 2;
       };
       const onPage = (box) => box.right > 0 && box.bottom > -window.scrollY && box.left < window.innerWidth;
       return [...document.querySelectorAll('body :is(a[href], button, summary, [role="tab"])')]
@@ -134,6 +136,27 @@ test("with a mouse the reference guidance link and each API error-code link are 
   expect(codes.length).toBeGreaterThan(0);
   expect(Math.min(...codes)).toBeGreaterThanOrEqual(24);
   await context.close();
+});
+
+test("the checklist's Open tool links are at least 24px tall with a mouse and 44px on touch", async ({
+  browser,
+  baseURL
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the size is set here, so one project is enough");
+  for (const [context, min] of [
+    [{ viewport: { width: 1440, height: 900 } }, 24],
+    [{ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } }, 44]
+  ]) {
+    const browserContext = await browser.newContext({ ...context, baseURL });
+    await browserContext.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
+    const page = await browserContext.newPage();
+    await page.goto("/tools/seo-checklist");
+    const links = page.locator("main .checklist-item a", { hasText: "Open tool" });
+    await expect(links.first()).toBeVisible();
+    const heights = await links.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(min);
+    await browserContext.close();
+  }
 });
 
 test("on a 320px touch phone the support email link is at least 44px tall", async ({ browser }) => {
