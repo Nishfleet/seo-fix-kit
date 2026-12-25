@@ -244,6 +244,14 @@
   height: 100%;
 }
 
+:root[data-look="new"] .rnl-areas li[data-tone="critical"] .rnl-area-bar span {
+  background: var(--bad);
+}
+
+:root[data-look="new"] .rnl-areas li[data-tone="warning"] .rnl-area-bar span {
+  background: var(--warn);
+}
+
 :root[data-look="new"] .rnl-area-count {
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -1642,7 +1650,7 @@
   :is(.keyword-rank-metrics, .performance-grid, .team-board-summary)
   strong,
 :root[data-look="new"] .report-layout .report-tab-panel .rank-period-stat strong {
-  color: var(--ink);
+  color: var(--metric-ink, var(--ink));
   font-size: 20px;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
@@ -2159,23 +2167,6 @@
   }
 }
 
-:root[data-look="new"] .rnl-history .nl-chart-line {
-  stroke: var(--ink-3);
-}
-
-:root[data-look="new"] .rnl-history .nl-chart-mark {
-  border-color: var(--ink-3);
-}
-
-:root[data-look="new"] .rnl-history .nl-chart-dot {
-  background: var(--ink-3);
-  box-shadow: 0 0 0 1px var(--ink-3);
-}
-
-:root[data-look="new"] .report-layout .fixed-section .nl-empty {
-  border: 0;
-}
-
 :root[data-look="new"] .report-layout .repair-filters .table-export-menu {
   margin: 0;
 }
@@ -2205,7 +2196,7 @@
     row-gap: 0;
   }
 
-  :root[data-look="new"] #report-panel-insights > section:first-child {
+  :root[data-look="new"] #report-panel-insights > section:first-of-type {
     border-block-start: 0;
     padding-block-start: 8px;
   }
@@ -2785,4 +2776,41 @@
   font-size: 12px;
   font-weight: 500;
   text-transform: none;
+}
+
+/* Insights: one heading for the tab and a line on how it is ordered, then the sections. The first section, the one
+   to read first, sits in a tinted well with an accent eyebrow and a larger title, so the tab is not a run of equal
+   blocks. */
+:root[data-look="new"] .nl-insights-head {
+  display: grid;
+  gap: 4px;
+  margin-block-end: 16px;
+}
+
+:root[data-look="new"] .nl-insights-head .nl-section-head {
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-insights-head .nl-caption {
+  margin: 0;
+}
+
+:root[data-look="new"] #report-panel-insights > section:first-of-type {
+  background: var(--surface-well);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+:root[data-look="new"] #report-panel-insights > section:first-of-type > .section-heading .beta-eyebrow {
+  color: var(--accent);
+}
+
+:root[data-look="new"] #report-panel-insights > section:first-of-type > .section-heading h2 {
+  font-size: 20px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] #report-panel-insights > section:first-of-type {
+    padding: 16px;
+  }
 }

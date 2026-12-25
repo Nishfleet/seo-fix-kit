@@ -122,7 +122,7 @@ test("AI visibility: Competitors keeps each figure whole and says when nobody is
 test("AI visibility: the resting page draws no empty bars or rows", async ({ page, request, isMobile }, testInfo) => {
   await unnamedSite(page, request, testInfo, "aiv-r5-rest");
   const main = page.locator(".aiv-nl .nl-cols-main .nl-card").first();
-  await expect(main.getByText("No brand was named in these answers yet")).toBeVisible();
+  await expect(main.getByText("No brand named yet")).toBeVisible();
   await expect(main.locator(".aiv-nl-bar")).toHaveCount(0);
   const side = page.getByRole("complementary", { name: "Citations and next step" }).locator(".nl-card");
   const spare = await side.evaluate((card) => {

@@ -1685,6 +1685,17 @@
   margin-top: 8px;
 }
 
+/* A ghost of the client list the workspace fills in, in the accent, above the title. */
+:root[data-look="new"] .agency-page .agency-locked-visual {
+  --empty-ink: var(--tone-good);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  display: block;
+  height: 52px;
+  margin-bottom: 8px;
+  width: 88px;
+}
+
 @media (max-width: 720px) {
   :root[data-look="new"] .agency-page > .app-page-header:first-child {
     margin-top: 0;

@@ -54,14 +54,42 @@ export function Badge({ tone = "neutral", children }) {
   return <span className={`app-badge ${tone}`}>{children}</span>;
 }
 
-export function EmptyState({ icon = "sparkle", children }) {
+/** @param {{ icon?: string, visual?: import("react").ReactNode, tone?: "empty" | "good" | "warning" | "bad",
+ *   title?: import("react").ReactNode, text?: import("react").ReactNode, action?: import("react").ReactNode,
+ *   minHeight?: number, children?: import("react").ReactNode }} props
+ * The one empty state in the app. visual is a small picture of the product (see EmptyVisual) shown in place of the
+ * icon; tone colours that picture: empty (nothing yet), good (nothing left to do), warning or bad.
+ */
+export function EmptyState({ icon = "sparkle", visual, tone = "empty", title, text, action, minHeight, children }) {
+  const body = children ?? text;
   return (
-    <div className="app-empty-state">
-      <span aria-hidden="true" className="app-empty-icon">
-        <Icon name={icon} size={18} />
+    <div className="app-empty-state" data-tone={tone} style={minHeight ? { minHeight } : undefined}>
+      <span aria-hidden="true" className={visual ? "app-empty-icon app-empty-visual" : "app-empty-icon"}>
+        {visual || <Icon name={icon} size={18} />}
       </span>
-      <p className="app-empty">{children}</p>
+      {title || action ? (
+        <div className="app-empty-body">
+          {title && <p className="app-empty-title">{title}</p>}
+          {body && <p className="app-empty">{body}</p>}
+          {action && <div className="app-empty-action">{action}</div>}
+        </div>
+      ) : (
+        <p className="app-empty">{body}</p>
+      )}
     </div>
+  );
+}
+
+/** @param {{ kind?: "rows" | "bars" | "chart" | "people" }} props
+ * A ghost of what the space fills with: list rows, share bars, a score line or teammates.
+ */
+export function EmptyVisual({ kind = "rows" }) {
+  return (
+    <span className="app-empty-ghost" data-kind={kind}>
+      <i />
+      <i />
+      <i />
+    </span>
   );
 }
 

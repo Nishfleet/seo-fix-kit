@@ -78,7 +78,7 @@ test("in the new look Prospects keeps one main button and checks a list from a s
     /^app-button$/
   );
   await expect(page.locator(".agency-page .app-button:not(.app-button-secondary)")).toHaveCount(1);
-  await expect(page.locator(".agency-page .nl-empty"), "no dashed empty box").toHaveCount(0);
+  await expect(page.locator(".agency-page .app-empty-state"), "no second empty box").toHaveCount(0);
   await expect(page.locator(".agency-nl-empty")).toContainText("No prospects yet.");
 
   await page.getByRole("button", { name: "Check a list" }).click();
