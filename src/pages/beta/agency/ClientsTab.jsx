@@ -1,4 +1,5 @@
-import { Badge, EmptyVisual } from "../../../components/AppStates.jsx";
+import { Badge } from "../../../components/AppStates.jsx";
+import EmptyArt from "../../../components/look/EmptyArt.jsx";
 import { Icon } from "../../../components/Icon.jsx";
 import { formatShortDate } from "../../../lib/format.js";
 import { scoreClass } from "../../../lib/score-tone.js";
@@ -38,7 +39,7 @@ export function ClientsTab({
       <div className="agency-empty">
         {look && (
           <span aria-hidden="true" className="agency-empty-visual">
-            <EmptyVisual kind="client" />
+            <EmptyArt kind="client" />
           </span>
         )}
         <h2>No clients yet</h2>

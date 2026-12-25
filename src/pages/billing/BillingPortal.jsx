@@ -12,7 +12,7 @@ import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
-import { EmailUpdatesCard } from "../beta/CustomerDashboard.jsx";
+import { EmailUpdatesCard } from "../beta/EmailUpdatesCard.jsx";
 import "./settings.css";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";

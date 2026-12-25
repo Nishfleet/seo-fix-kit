@@ -61,8 +61,12 @@ const ART = {
   )
 };
 
-/** @param {{ kind: "report" | "site" | "client" | "key" }} props */
-export default function EmptyArtNew({ kind }) {
+/** @param {{ kind: "report" | "site" | "client" | "key" }} props
+ * A small picture of the product surface an empty list fills with, in the app's own shapes: a report card with its
+ * score ring and ranked problems, a site row with its status dot and trend, a client card with its portal badge, an
+ * API key with its endpoint. Shown as an EmptyState visual in place of the plain ghost (EmptyVisual).
+ */
+export default function EmptyArt({ kind }) {
   return (
     <svg className="app-empty-art" data-kind={kind} focusable="false" viewBox="0 0 88 60">
       {ART[kind]}

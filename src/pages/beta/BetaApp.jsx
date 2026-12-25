@@ -623,19 +623,20 @@ export function BetaApp() {
     }
   }
 
+  /** @param {string} text confirms a removal: in a toast in the new look, inline in the old one */
+  function developerDone(text) {
+    const inToast = newLookOn();
+    setDeveloperStatus(inToast ? "idle" : "success");
+    setDeveloperMessage(inToast ? "" : text);
+    if (inToast) toast(text);
+  }
+
   async function revokeApiToken(tokenId) {
     setDeveloperStatus("loading");
     setDeveloperMessage("Revoking API key…");
     try {
       await deleteDeveloperToken(tokenId);
-      if (newLookOn()) {
-        setDeveloperStatus("idle");
-        setDeveloperMessage("");
-        toast("API key revoked.");
-      } else {
-        setDeveloperStatus("success");
-        setDeveloperMessage("API key revoked.");
-      }
+      developerDone("API key revoked.");
       await refreshDeveloper();
     } catch (error) {
       setDeveloperStatus("error");
@@ -700,14 +701,7 @@ export function BetaApp() {
     setDeveloperMessage("Removing endpoint…");
     try {
       await deleteDeveloperWebhook(webhookId);
-      if (newLookOn()) {
-        setDeveloperStatus("idle");
-        setDeveloperMessage("");
-        toast("Endpoint removed.");
-      } else {
-        setDeveloperStatus("success");
-        setDeveloperMessage("Endpoint removed.");
-      }
+      developerDone("Endpoint removed.");
       await refreshDeveloper();
     } catch (error) {
       setDeveloperStatus("error");

@@ -2,16 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
-import {
-  Card,
-  Columns,
-  EmptyState,
-  EmptyVisual,
-  Figure,
-  LoadingState,
-  NoMatches,
-  Panel
-} from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -244,7 +236,7 @@ export function SitesListNew({
               minHeight={addPanel ? undefined : 200}
               text="Add your first site above. Its first check runs straight away."
               title="No sites yet"
-              visual={<EmptyVisual kind="site" />}
+              visual={<EmptyArt kind="site" />}
             />
           </Card>
         </Panel>
