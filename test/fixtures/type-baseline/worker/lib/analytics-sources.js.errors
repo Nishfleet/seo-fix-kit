@@ -1,5 +1,0 @@
-TS2345: Argument of type 'string | RegExp | undefined' is not assignable to parameter of type 'string | undefined'.
-TS2345: Argument of type 'string | RegExp | undefined' is not assignable to parameter of type 'string | undefined'.
-TS2345: Argument of type 'string | RegExp | undefined' is not assignable to parameter of type 'string | undefined'.
-TS2345: Argument of type 'string | RegExp | undefined' is not assignable to parameter of type 'string | undefined'.
-TS2345: Argument of type 'string | RegExp | undefined' is not assignable to parameter of type 'string | undefined'.

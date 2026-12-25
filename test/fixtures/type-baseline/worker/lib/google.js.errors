@@ -18,7 +18,6 @@ TS2339: Property 'sessions' does not exist on type 'never'.
 TS2339: Property 'sessions' does not exist on type 'never'.
 TS2339: Property 'sources' does not exist on type '{ sessions: number; keyEvents: number; pages: never[]; }'.
 TS2339: Property 'startDate' does not exist on type '{ pages?: never[] | undefined; }'.
-TS2339: Property 'test' does not exist on type 'string | RegExp'.
 TS2339: Property 'trafficAlert' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources:
 TS2339: Property 'updateClicks' does not exist on type '{ status: string; windowDays: number; range: DateRange | null; previousRange: DateRange | null; sources:
 TS2345: Argument of type '{ pages: { path: any; sessions: any; keyEvents: any; revenue: any; }[]; currencyCode: string; }' is not assignable to parameter of typ

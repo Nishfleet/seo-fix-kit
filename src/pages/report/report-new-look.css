@@ -1456,6 +1456,34 @@
   padding-inline-start: 24px;
 }
 
+/* History's Date column opens with one caret slot: the caret of a check that opens sits in it, and the Date heading,
+   every date and its note start right after it, so all the dates line up whether their row opens or not. */
+:root[data-look="new"] .rnl-checks {
+  --rnl-check-slot: 24px;
+}
+
+:root[data-look="new"] .rnl-checks thead th:first-child,
+:root[data-look="new"] .rnl-checks .rnl-check-date {
+  padding-inline-start: var(--rnl-check-slot);
+}
+
+:root[data-look="new"] .rnl-checks .rnl-check-toggle {
+  display: inline-grid;
+  gap: 0;
+  grid-template-columns: var(--rnl-check-slot) auto;
+  padding-inline-start: 0;
+}
+
+:root[data-look="new"] .rnl-checks .rnl-check-caret {
+  justify-self: center;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-checks {
+    --rnl-check-slot: 16px;
+  }
+}
+
 :root[data-look="new"] .rnl-fixed-table .rnl-check-toggle {
   font-weight: 500;
 }
