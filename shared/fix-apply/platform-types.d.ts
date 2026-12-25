@@ -591,6 +591,7 @@ export type EditResult = { source: string; reason?: undefined } | { reason: stri
 /** @description The file being edited and a way to read the other repository files the edit depends on. */
 export interface TemplateContext {
   path?: string;
+  paths?: Set<string>;
   read?: (path: string) => string | undefined;
 }
 
