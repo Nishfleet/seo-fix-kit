@@ -24,7 +24,6 @@ import {
   issueRows,
   visibleIssueList
 } from "../../../shared/issue-list.js";
-import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { findingAnchor, formatCount, hostKey, safeHostnameLabel } from "../../lib/format.js";
@@ -72,6 +71,7 @@ import { ScoreHistory } from "./ScoreHistory.jsx";
 import { IssueTable } from "./IssueTable.jsx";
 import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
 import { fetchClientTools } from "./client-tools.js";
+import ShareTabNew from "./ShareTabNew.jsx";
 
 /** @param {{ reportId: string }} props */
 function ShareViewActions({ reportId }) {
@@ -106,7 +106,6 @@ const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
-const ShareTabNew = lazy(() => import("./ShareTabNew.jsx"));
 const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const ReportConnections = lazy(() => import("./ReportConnections.jsx"));
 const CallRailProofPanel = lazy(() =>
@@ -1455,9 +1454,7 @@ export function ReportView({
 
             <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share", newLook)}>
               {newLook ? (
-                <Suspense fallback={<ShareViewShape label="Loading sharing options" />}>
-                  <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
-                </Suspense>
+                <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
               ) : (
                 <>
                   <ClientReportPanel focusCreateLink={clientLinkFocus} report={report} />

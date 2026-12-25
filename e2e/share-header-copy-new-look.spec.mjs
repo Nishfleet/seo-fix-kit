@@ -28,7 +28,7 @@ test("Share header offers no copy before a link exists, then copies the newest c
   await expect(head.getByRole("button"), "nothing to copy while there are no client links").toHaveCount(0);
 
   await send.getByRole("button", { name: "Create link" }).click();
-  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Client link created.");
   const shareUrl = await send.locator(".client-share-row code").first().textContent();
   const copy = head.getByRole("button", { name: "Copy client link" });
   await expect(copy).toBeVisible();

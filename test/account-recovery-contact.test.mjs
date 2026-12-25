@@ -735,3 +735,45 @@ test("a retry after a dead finish that then fails turns the earlier stopped rene
     dodo.restore();
   }
 });
+
+test("asking again on a waiting recovery emails the contact at most once every 10 minutes and 3 times a day", async () => {
+  const w = world();
+  await withActiveContact(w);
+  await startedRecovery(w);
+  w.db.exec(`UPDATE account_recovery_requests SET created_at = '2000-01-01T00:00:00.000Z' WHERE status = 'waiting'`);
+  const toContact = () => w.sent.filter((message) => message.to === CONTACT).length;
+  const before = toContact();
+  const ask = () => call(w.env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: CONTACT } });
+  const first = await ask();
+  assert.equal(first.status, 200);
+  assert.equal(toContact(), before + 1, "the first ask after a day sends a fresh link");
+  const link = tokenIn(lastTo(w, CONTACT), "/account/recovery/continue");
+  for (let i = 0; i < 4; i += 1) assert.equal((await ask()).status, 200, "the page doesn't change");
+  assert.equal(toContact(), before + 1, "asks in the same 10 minutes send nothing");
+  const waiting = await call(w.env, `/account/recovery/continue?token=${link}`);
+  assert.match(waiting.text, /The recovery is waiting/, "and the link already sent keeps working");
+  const day = new Date().toISOString().slice(0, 10);
+  const [dayBucket] = w.db.rows(`SELECT count FROM audit_usage WHERE bucket LIKE 'recovery-resend-day:%:${day}'`);
+  assert.equal(dayBucket.count, 1);
+  w.db.exec(`UPDATE audit_usage SET count = 3 WHERE bucket LIKE 'recovery-resend-day:%'`);
+  w.db.exec(`DELETE FROM audit_usage WHERE bucket LIKE 'recovery-resend:%'`);
+  await ask();
+  assert.equal(toContact(), before + 1, "past 3 a day, a new slot sends nothing either");
+});
+
+test("one network can ask to recover 10 times an hour", async () => {
+  const w = world();
+  for (let i = 0; i < 10; i += 1) {
+    const asked = await call(w.env, "/account/recovery", {
+      method: "POST",
+      form: { account: `someone${i}@acme.dev`, contact: CONTACT }
+    });
+    assert.equal(asked.status, 200);
+  }
+  const blocked = await call(w.env, "/account/recovery", {
+    method: "POST",
+    form: { account: OWNER, contact: CONTACT }
+  });
+  assert.equal(blocked.status, 429);
+  assert.match(blocked.text, /Too many recovery requests from this network/);
+});

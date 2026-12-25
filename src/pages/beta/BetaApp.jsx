@@ -67,6 +67,8 @@ import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
+const warmRepairBoard = (queryClient, reportId) =>
+  import("../report/repair-board-data.js").then((module) => module.warmRepairBoard(queryClient, reportId));
 const loadAuditRun = () => import("./AuditRunNew.jsx");
 const AuditRunNew = lazyRetry(loadAuditRun);
 const AuditForm = lazyRetry(() => import("./AuditForm.jsx"));
@@ -295,10 +297,12 @@ export function BetaApp() {
       loadReportView().catch(() => {});
       try {
         const loaded = await fetchReport(reportId);
-        if (!loaded?.teaser)
+        if (loaded && !loaded.teaser) {
           queryClient
             .ensureQueryData({ queryKey: queryKeys.fixKit(reportId), queryFn: () => loadFixKit(reportId) })
             .catch(() => {});
+          warmRepairBoard(queryClient, reportId).catch(() => {});
+        }
         const returned = ["return", "repair-sprint-return"].includes(
           new URLSearchParams(window.location.search).get("checkout")
         );

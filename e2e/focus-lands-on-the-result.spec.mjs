@@ -16,7 +16,7 @@ test("after creating a share link, focus is on its Copy button", async ({ page, 
   await expect(create).toBeEnabled();
   await create.focus();
   await page.keyboard.press("Enter");
-  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText("Client link created.");
   await expect(send.locator(".client-share-row").first().getByRole("button", { name: "Copy link" })).toBeFocused();
 });
 
@@ -41,7 +41,9 @@ test("after creating an API key, focus is on its Copy button and the banner says
 }, testInfo) => {
   await signIn(page, request, uniqueEmail(testInfo, "key-focus"), { look: "new" });
   await page.goto("/beta/developers");
-  await page.getByRole("button", { name: "Create API key" }).focus();
+  const open = page.getByRole("button", { name: "Create API key" });
+  await expect(open).toBeEnabled();
+  await open.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Name (optional)")).toBeFocused();
   await page.getByRole("button", { name: "Create API key" }).focus();
