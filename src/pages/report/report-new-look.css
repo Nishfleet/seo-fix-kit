@@ -2563,6 +2563,56 @@
   text-transform: none;
 }
 
+/* The CMS preview reads as a before/after diff: the value there now is muted and struck through, the new value is the
+   editable field in the new look's own field style (white, hairline, ink text; the shape comes from the shared field
+   rule in new-look.css), labelled in the accent. A row left unticked fades back so it plainly won't be applied, and
+   Apply is the view's one accent button. */
+:root[data-look="new"] .report-layout .cms-preview .cms-old {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--bad) 70%, transparent);
+}
+
+:root[data-look="new"] .report-layout :is(.cms-after textarea, .cms-connect-option input) {
+  background: var(--surface-field);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  padding: 6px 10px;
+}
+
+:root[data-look="new"] .report-layout .cms-connect-option input {
+  padding-block: 0;
+}
+
+:root[data-look="new"] .report-layout .cms-preview .cms-after > span {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .report-layout .cms-rows li.cms-row-off {
+  opacity: 0.5;
+}
+
+:root[data-look="new"] .report-layout .cms-rows li.cms-row-off .cms-after > span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .report-layout .cms-rows li.cms-row-off .cms-after textarea {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .app-shell .report-layout .cms-fix-panel .cms-apply-row .app-button {
+  background: var(--accent-button);
+  border: 0;
+  color: var(--accent-ink);
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .report-layout .cms-fix-panel .cms-apply-row .app-button:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+}
+
 /* Repair board: the queue takes the full width and Teammates sits under it, folded behind its Invite button. */
 :root[data-look="new"] .report-layout .team-repair-panel .team-collab-grid {
   grid-template-columns: minmax(0, 1fr);
