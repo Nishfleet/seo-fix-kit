@@ -131,8 +131,9 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
   }
 
   const anchorRisks = anchorTextRisks(rows, targetHost);
+  const mix = anchorMix(rows, targetHost, options.keywords || []);
   const spamUpdate = options.spamUpdate?.name ? options.spamUpdate : null;
-  const repairOpportunities = backlinkRepairOpportunities(rows, anchorRisks, spamUpdate);
+  const repairOpportunities = backlinkRepairOpportunities(rows, anchorRisks, spamUpdate, mix);
   const summary = {
     imported: rows.length,
     assetLinksFiltered: parsed.assetLinks,
@@ -143,6 +144,7 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
     brokenTargets: rows.filter((row) => !row.targetOk).length,
     nofollow: rows.filter((row) => row.nofollow).length,
     sponsored: rows.filter((row) => row.sponsored).length,
+    ugc: rows.filter((row) => row.ugc).length,
     anchorRiskCount: anchorRisks.length,
     repairOpportunityCount: repairOpportunities.length
   };
@@ -154,6 +156,7 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
     summary,
     rows,
     anchorRisks,
+    anchorMix: mix,
     repairOpportunities,
     ...(spamUpdate ? { spamUpdate } : {})
   };
@@ -285,6 +288,7 @@ async function inspectBacklinkRow(row, context) {
     rel,
     nofollow: /\bnofollow\b/i.test(rel),
     sponsored: /\bsponsored\b/i.test(rel),
+    ugc: /\bugc\b/i.test(rel),
     riskySignals,
     sellsPosts,
     proof: backlinkProof({ row, source, matchingLinks, targetStatus, riskySignals })
@@ -485,7 +489,50 @@ function anchorTextRisks(rows = [], targetHost = "") {
     .slice(0, 5);
 }
 
-function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = null) {
+export const EXACT_ANCHOR_SHARE = 0.3;
+const ANCHOR_GROUPS = ["brand", "url", "exact", "other"];
+const words = (text) => text.split(/\s+/).filter(Boolean).length;
+
+/** @param {string} anchor a link's anchor text
+ * @param {string} targetHost the audited site's host
+ * @param {string[]} keywords the keywords the site wants to rank for, lower case
+ * @returns {"brand" | "url" | "exact" | "other"} which of the four anchor groups the text falls in */
+export function anchorGroup(anchor = "", targetHost = "", keywords = []) {
+  const text = cleanText(anchor, 160).toLowerCase();
+  const host = String(targetHost || "").replace(/^www\./, "");
+  if (!text || /^(https?:\/\/|www\.)/.test(text) || (host && text.includes(host))) return "url";
+  const brand = host.split(".")[0] || "";
+  const squashed = text.replace(/[^a-z0-9]/g, "");
+  if (brand.length > 2 && squashed.includes(brand.replace(/[^a-z0-9]/g, ""))) return "brand";
+  const exact = keywords.some((keyword) => keyword && text.includes(keyword) && words(text) <= words(keyword) + 2);
+  return exact ? "exact" : "other";
+}
+
+/** @param {any[]} rows audited backlink rows
+ * @param {string} targetHost the audited site's host
+ * @param {string[]} keywords the keywords the site tracks
+ * @returns {{ total: number, counts: Record<string, number>, shares: Record<string, number>, exactLinks: { sourceUrl: string, anchor: string }[], keywordsKnown: boolean }} the anchor text mix in four groups */
+export function anchorMix(rows = [], targetHost = "", keywords = []) {
+  const wanted = [
+    ...new Set(keywords.map((keyword) => cleanText(String(keyword || ""), 120).toLowerCase()).filter(Boolean))
+  ];
+  const counts = Object.fromEntries(ANCHOR_GROUPS.map((group) => [group, 0]));
+  const exactLinks = [];
+  const live = rows.filter((row) => row.live);
+  for (const row of live) {
+    const anchor = row.discoveredAnchorText || row.anchorText || "";
+    const group = anchorGroup(anchor, targetHost, wanted);
+    counts[group] += 1;
+    if (group === "exact") exactLinks.push({ sourceUrl: row.sourceUrl, anchor: cleanText(anchor, 120) });
+  }
+  const total = live.length;
+  const shares = Object.fromEntries(
+    ANCHOR_GROUPS.map((group) => [group, total ? Math.round((counts[group] / total) * 100) : 0])
+  );
+  return { total, counts, shares, exactLinks, keywordsKnown: wanted.length > 0 };
+}
+
+function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = null, mix = null) {
   const items = [];
   const selling = rows.filter((row) => row.live && row.sellsPosts?.length);
   if (spamUpdate && selling.length) {
@@ -548,6 +595,20 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = n
     });
   }
 
+  if (mix && mix.counts.exact >= 3 && mix.counts.exact / mix.total >= EXACT_ANCHOR_SHARE) {
+    items.push({
+      severity: "notice",
+      title: `${mix.shares.exact}% of your live backlinks use one of your target keywords as the link text`,
+      proof: `Live links by anchor: brand ${mix.shares.brand}%, URL ${mix.shares.url}%, keyword ${mix.shares.exact}%, other ${mix.shares.other}%. Keyword anchors: ${mix.exactLinks
+        .slice(0, 5)
+        .map((link) => `"${link.anchor}" on ${link.sourceUrl}`)
+        .join("; ")}${mix.exactLinks.length > 5 ? ` and ${mix.exactLinks.length - 5} more` : ""}.`,
+      fix: "Links people give on their own mostly use your name, your address or their own words. Where you placed or asked for these links, ask the site to change the link text to your brand name or the page's title, and use the same for any link you ask for next.",
+      acceptance: `On the next import, fewer than ${Math.round(EXACT_ANCHOR_SHARE * 100)}% of live links use a target keyword as the link text.`,
+      estimatedEffort: "30-90 min",
+      workType: "outreach"
+    });
+  }
   for (const risk of anchorRisks) {
     items.push({
       severity: "notice",
