@@ -10,18 +10,7 @@ TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'context.access' is possibly 'undefined'.
 TS18048: 'owned.access' is possibly 'undefined'.
 TS18048: 'owned.access' is possibly 'undefined'.
-TS18048: 'result.changes' is possibly 'undefined'.
-TS18048: 'result.changes' is possibly 'undefined'.
-TS2322: Type 'FixChange<FixTarget>[] | null' is not assignable to type 'null | undefined'.
-TS2322: Type 'FixChange<FixTarget>[] | undefined' is not assignable to type 'null | undefined'.
-TS2322: Type 'string' is not assignable to type 'null | undefined'.
-TS2322: Type 'string' is not assignable to type 'null | undefined'.
-TS2322: Type 'string' is not assignable to type 'null | undefined'.
-TS2322: Type '{ afterApply: unknown; indexNow: { sent: number; state: string; status?: undefined; } | { sent: number; state: string; status: number; } | null; }
 TS2322: Type '{ issueId: any; title: any; fixed: boolean; }[]' is not assignable to type 'never[]'.
-TS2322: Type '{ restoreErrors: { pageUrl: string; error: string; }[]; }' is not assignable to type 'null | undefined'.
-TS2322: Type '{ restored: number; alreadyRestored: number; changedSince: { pageUrl: string; key: string; current: FieldValue; }[]; failed: { pageUrl: string; ke
-TS2322: Type '{ restored: number; changedSince: number; failed: number; publishHeld?: string | undefined; }' is not assignable to type 'null | undefined'.
 TS2339: Property 'applied_at' does not exist on type '{}'.
 TS2339: Property 'body' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; r
 TS2339: Property 'body' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any; r
@@ -110,7 +99,6 @@ TS2339: Property 'status' does not exist on type '{}'.
 TS2339: Property 'verified_at' does not exist on type '{}'.
 TS2339: Property 'verify_json' does not exist on type '{}'.
 TS2345: Argument of type 'object | undefined' is not assignable to parameter of type 'ReportAccess'.
-TS2698: Spread types may only be created from object types.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'adapter' implicitly has an 'any' type.
 TS7006: Parameter 'application' implicitly has an 'any' type.
@@ -170,9 +158,7 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'error' implicitly has an 'any' type.
-TS7006: Parameter 'id' implicitly has an 'any' type.
 TS7006: Parameter 'id' implicitly has an 'any' type.
 TS7006: Parameter 'issueIds' implicitly has an 'any' type.
 TS7006: Parameter 'item' implicitly has an 'any' type.
@@ -224,7 +210,6 @@ TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'state' implicitly has an 'any' type.
 TS7006: Parameter 'state' implicitly has an 'any' type.
 TS7006: Parameter 'state' implicitly has an 'any' type.
-TS7006: Parameter 'status' implicitly has an 'any' type.
 TS7006: Parameter 'status' implicitly has an 'any' type.
 TS7031: Binding element 'adapter' implicitly has an 'any' type.
 TS7031: Binding element 'connection' implicitly has an 'any' type.
