@@ -4,23 +4,33 @@ export const CONTENT_POLICY_TEXT_CHARS = 200_000;
 const PHRASE_CHARS = 200;
 const SHOWN = 4;
 const REGEX_LITERAL = /^\/(.+)\/([a-z]*)$/s;
+/** @typedef {"ban" | "require" | "brand"} PolicyKind */
+/** @typedef {{ kind: "brand", scope: string, phrase: string } | { kind: "ban" | "require", scope: string, phrase: string, pattern: string, flags: string }} PolicyRule */
+/** @typedef {{ rule: number, found: string[] }} PolicyHit */
+
+/** @type {Record<string, PolicyKind>} */
 const KINDS = { ban: "ban", banned: "ban", forbid: "ban", require: "require", required: "require", brand: "brand" };
 
+/** @param {string} value */
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** @param {number} count @param {string} one @param {string} [many] */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** @param {string | undefined} url */
 const pathOf = (url) => {
   try {
-    return new URL(url).pathname || "/";
+    return new URL(String(url)).pathname || "/";
   } catch {
     return String(url || "");
   }
 };
+/** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, SHOWN).join(", ");
   return unique.length > SHOWN ? `${shown} and ${unique.length - SHOWN} more` : shown;
 };
 
+/** @param {string} phrase @param {number} position */
 function phrasePattern(phrase, position) {
   const literal = phrase.match(REGEX_LITERAL);
   if (literal) {
@@ -37,14 +47,17 @@ function phrasePattern(phrase, position) {
   return { pattern: `(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, flags: "iu" };
 }
 
+/** @param {string} brand */
 export function brandVariantPattern(brand) {
   const letters = [...brand.replace(/[^\p{L}\p{N}]/gu, "")];
   if (letters.length < 3) return "";
   return `(?<![\\p{L}\\p{N}/@.-])${letters.map(escapeRegex).join("[\\s\\-_.]?")}(?![\\p{L}\\p{N}]|\\.[a-z]{2,})`;
 }
 
+/** @param {unknown} [input] */
 export function parseContentPolicy(input = "") {
   const lines = String(input ?? "").split(/\r?\n/);
+  /** @type {PolicyRule[]} */
   const rules = [];
   for (const [index, line] of lines.entries()) {
     const raw = line.trim();
@@ -52,7 +65,7 @@ export function parseContentPolicy(input = "") {
     const position = index + 1;
     const match = raw.match(/^([a-z]+)(?:\s+(\/\S*))?\s*:\s*(.+)$/i);
     const kind = match ? KINDS[match[1].toLowerCase()] : "";
-    if (!kind)
+    if (!match || !kind)
       return {
         ok: false,
         rules: [],
@@ -69,7 +82,7 @@ export function parseContentPolicy(input = "") {
     } else {
       const parsed = phrasePattern(phrase, position);
       if (parsed.error) return { ok: false, rules: [], error: parsed.error };
-      rules.push({ kind, scope, phrase, ...parsed });
+      rules.push({ kind, scope, phrase, .../** @type {{ pattern: string, flags: string }} */ (parsed) });
     }
     if (rules.length > CONTENT_POLICY_RULE_LIMIT)
       return { ok: false, rules: [], error: `Add up to ${CONTENT_POLICY_RULE_LIMIT} policy rules per site.` };
@@ -77,25 +90,30 @@ export function parseContentPolicy(input = "") {
   return { ok: true, rules };
 }
 
+/** @param {PolicyRule[]} [rules] */
 export function contentPolicyText(rules = []) {
   return rules
     .map((rule) => `${rule.kind}${rule.scope && rule.scope !== "/" ? ` ${rule.scope}` : ""}: ${rule.phrase}`)
     .join("\n");
 }
 
+/** @param {string} text @param {number} index @param {number} length */
 const snippet = (text, index, length) =>
   text
     .slice(Math.max(0, index - 40), index + length + 40)
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {PolicyRule[]} [rules] @param {unknown} [text] @param {string} [url] */
 export function matchContentPolicy(rules = [], text = "", url = "") {
   const value = String(text || "").slice(0, CONTENT_POLICY_TEXT_CHARS);
   const path = pathOf(url);
+  /** @type {PolicyHit[]} */
   const hits = [];
   rules.forEach((rule, index) => {
     if (!path.startsWith(rule.scope || "/")) return;
     if (rule.kind === "brand") {
+      /** @type {Set<string>} */
       const found = new Set();
       for (const match of value.matchAll(new RegExp(brandVariantPattern(rule.phrase), "giu")))
         if (match[0] !== rule.phrase) found.add(match[0]);
@@ -109,13 +127,16 @@ export function matchContentPolicy(rules = [], text = "", url = "") {
   return hits;
 }
 
+/** @type {Record<PolicyKind, string>} */
 const TITLES = {
   ban: "Content policy: banned phrase on pages",
   require: "Content policy: required text missing",
   brand: "Content policy: brand name written wrong"
 };
 
+/** @param {PolicyRule[]} [rules] @param {{ url?: string, finalUrl?: string, policyHits?: PolicyHit[] }[]} [pages] */
 export function contentPolicyFindings(rules = [], pages = []) {
+  /** @type {{ url: string | undefined, found: string[] }[][]} */
   const byRule = rules.map(() => []);
   let checked = 0;
   for (const page of pages) {
@@ -123,6 +144,7 @@ export function contentPolicyFindings(rules = [], pages = []) {
     checked += 1;
     for (const hit of page.policyHits) byRule[hit.rule]?.push({ url: page.finalUrl || page.url, found: hit.found });
   }
+  /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
   rules.forEach((rule, index) => {
     const hits = byRule[index];

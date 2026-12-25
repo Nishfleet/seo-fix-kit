@@ -9,6 +9,10 @@ import type { articleMeta } from "../aeo-signals.js";
 import type { staticContentSignals } from "../content-signals.js";
 import type { verticalFacts } from "../vertical-rules.js";
 import type { baseTagFacts, htmlHygiene } from "../hygiene-rules.js";
+import type { buyingPageFacts } from "../buying-psychology.js";
+import type { agentHeadLinks } from "../agent-tool-quality.js";
+import type { PolicyHit } from "../content-policy.js";
+import type { ExtractionResult } from "../custom-extraction.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -111,6 +115,7 @@ export interface PageView {
   source?: string;
   headTags?: HeadTags;
   metaRefresh?: string;
+  viewport?: string;
   framework?: FrameworkFacts | null;
   schemaJson?: string[];
 }
@@ -172,7 +177,13 @@ export interface StaticPageFacts extends PageView {
   videoSources?: string[];
   externalLinks?: PageLink[];
   images?: PageImage[];
-  agent?: { htmlTokens?: number; markdownTokens?: number; tools?: AgentToolFacts; jobs?: AgentFormFacts };
+  agent?: {
+    htmlTokens?: number;
+    markdownTokens?: number;
+    tools?: AgentToolFacts;
+    jobs?: AgentFormFacts;
+    head?: ReturnType<typeof agentHeadLinks>;
+  };
   qualityFacts?: {
     sentences?: [number, number][];
     ogImageWidth?: number;
@@ -355,6 +366,7 @@ export interface AuditPage {
   wordCount?: number;
   title?: string;
   renderMode?: string;
+  renderTemplate?: string;
   rawUnavailable?: boolean;
   transferSize?: number;
   headers?: Record<string, string>;
@@ -379,6 +391,9 @@ export interface AuditPage {
   schemaArticle?: ReturnType<typeof articleMeta>;
   qualitySchema?: QualitySchema;
   agentSchema?: { signals?: string[] };
+  buying?: ReturnType<typeof buyingPageFacts>;
+  policyHits?: PolicyHit[];
+  extraction?: Partial<ExtractionResult>[];
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
@@ -473,11 +488,14 @@ export interface BrowserTab {
   route?(pattern: string, handler: (route: BrowserRoute) => unknown): Promise<void>;
   setRequestInterception?(enabled: boolean): Promise<void>;
   waitForNetworkIdle?(options: { idleTime: number; timeout: number }): Promise<void>;
+  setUserAgent?(userAgent: string): Promise<void>;
+  authenticate?(credentials: { username: string; password: string }): Promise<void>;
 }
 
 /** @description A browser that can open tabs. */
 export interface AuditBrowser {
-  newPage(): Promise<BrowserTab>;
+  /** @description Opens a tab. The crawl passes its request profile, for adapters that set the user agent and sign-in per tab. */
+  newPage(profile?: unknown): Promise<BrowserTab>;
 }
 
 /** @description Checks whether the audit may fetch a URL. */
