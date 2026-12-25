@@ -96,6 +96,31 @@ function reportHost(url) {
   }
 }
 
+const ANCHOR_TABS = { "fix-pack": "problems", "client-summary": "share" };
+
+/** @description waits for an in-panel anchor such as #client-summary to render, since its panel loads lazily, then
+ *   brings it to the top and moves focus to it; returns a cleanup that stops waiting @param {string} id */
+function revealAnchor(id) {
+  let done = false;
+  const show = () => {
+    const target = document.getElementById(id);
+    if (done || !target || !target.getClientRects().length) return;
+    done = true;
+    watcher.disconnect();
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    focusInPlace(target, { block: "start" });
+  };
+  const watcher = new MutationObserver(show);
+  watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  const stop = window.setTimeout(() => watcher.disconnect(), 10000);
+  show();
+  return () => {
+    done = true;
+    watcher.disconnect();
+    window.clearTimeout(stop);
+  };
+}
+
 const LIST_EXPORT_NAMES = {
   csv: "Download this list (CSV)",
   excel: "Download this list (Excel)",
@@ -182,7 +207,8 @@ export function ReportView({
   onSchedule,
   scheduled = false,
   scheduleStatus = "idle",
-  scheduleMessage = ""
+  scheduleMessage = "",
+  loading = null
 }) {
   const newLook = useNewLook();
   const [translation, setTranslation] = useState({ language: "en", dictionary: null });
@@ -556,13 +582,14 @@ export function ReportView({
   const maxPages = report.summary?.maxPages || DEFAULT_CRAWL_PAGES;
   const morePages = CRAWL_DEPTH_TIERS.find((tier) => tier.pages > maxPages)?.pages || 0;
   const score = Number(report.score);
+  const fixKitEnabled = Boolean(report.id && !report.teaser);
   const fixKitQuery = useQuery({
     queryKey: queryKeys.fixKit(report.id),
     queryFn: () => loadFixKit(report.id),
-    enabled: Boolean(report.id && !report.teaser)
+    enabled: fixKitEnabled
   });
   const fixKit = fixKitQuery.data;
-  const fixKitDue = newLook && fixPackBought && fixKitQuery.isPending;
+  const unlockUnknown = fixKitEnabled && fixKitQuery.isPending;
   const fixesUnlocked = Boolean(fixKit?.unlocked);
   const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
   useEffect(() => {
@@ -814,6 +841,8 @@ export function ReportView({
     const next = listedGroups[openIndex + step];
     if (next) setOpenProblem(next.key);
   };
+
+  if (unlockUnknown) return loading;
 
   return (
     <div
@@ -1107,7 +1136,7 @@ export function ReportView({
       {(checkoutReturned || (report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt))) && !subView && (
         <FixRequestStatusPanel
           action={
-            newLook && (fixesUnlocked || fixKitDue) ? (
+            newLook && fixesUnlocked ? (
               <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
                 Open the Repair board <span aria-hidden="true">→</span>
               </button>
@@ -1148,10 +1177,6 @@ export function ReportView({
               <DownloadLink className="app-button-secondary" href={fixKitDownloadUrl(report.id)}>
                 Download fix files
               </DownloadLink>
-            </div>
-          ) : key === "repair" && fixKitDue ? (
-            <div aria-hidden="true" className="rr5-view-actions rb-loading-text">
-              <span className="app-button-secondary">Download fix files</span>
             </div>
           ) : key === "share" ? (
             <ShareViewActions reportId={report.id} />
@@ -1585,8 +1610,15 @@ function ReportTabs({
   const [lastTab, setLastTab] = useState(keys[0]);
   const [backTo, setBackTo] = useState(keys[0]);
   const fromHash = location.hash.replace("#", "");
+  const anchorTab = ANCHOR_TABS[fromHash];
   const active =
-    fromHash === "fix-pack" ? "problems" : keys.includes(fromHash) ? fromHash : fromHash ? lastTab : keys[0];
+    anchorTab && keys.includes(anchorTab)
+      ? anchorTab
+      : keys.includes(fromHash)
+        ? fromHash
+        : fromHash
+          ? lastTab
+          : keys[0];
   const isView = (key) => newLook && Boolean(tabs.find((tab) => tab.key === key)?.extra);
   if (active !== lastTab) setLastTab(active);
   if (!isView(active) && active !== backTo) setBackTo(active);
@@ -1632,6 +1664,11 @@ function ReportTabs({
   useEffect(() => {
     if (landedOnView.current) focusInPlace(viewRef.current, { reveal: false });
   }, []);
+
+  useEffect(() => {
+    if (!anchorTab) return undefined;
+    return revealAnchor(fromHash);
+  }, [anchorTab, fromHash]);
 
   const openedFirst = useRef(false);
   useEffect(() => {

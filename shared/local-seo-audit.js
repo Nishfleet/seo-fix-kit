@@ -9,9 +9,26 @@ const MAX_LOCAL_KEYWORDS = 30;
 const FETCH_TIMEOUT_MS = 7000;
 const MAX_CITATION_TEXT_BYTES = 250_000;
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {import("./audit/types").PrivateDnsGuard} PrivateDnsGuard */
+/** @typedef {import("./audit/types").SchemaAddress} SchemaAddress */
+/** @typedef {import("./audit/types").SchemaNap} SchemaNap */
+/** @typedef {import("./audit/types").SchemaNapEntry} SchemaNapEntry */
+/** @typedef {import("./audit/types").LocalBusinessSchema} LocalBusinessSchema */
+/** @typedef {{ id: string, sourceUrl: string, expectedName: string, expectedPhone: string, expectedAddress: string }} CitationRow */
+/** @typedef {{ businessName: string, phone: string, address: string, googleBusinessProfileUrl: string, localKeywords: string[], citationRows: CitationRow[], gridSize?: number, gridSpacingKm?: number, enabled?: boolean }} LocalSeoFields */
+/** @typedef {{ url?: string, pages?: AuditPage[] }} LocalSeoReport */
+/** @typedef {SchemaNapEntry & { unit?: boolean, list?: boolean, besideHead: boolean, franchise: boolean }} NapEntry */
+
+/** @param {Record<string, unknown>} [input] the request body or audit options that carry the local SEO details
+ * @param {string} [targetUrl]
+ * @param {{ allowPrivate?: boolean, limit?: number }} [options]
+ * @returns {{ ok: false, error: string, input?: undefined } | { ok: true, input: LocalSeoFields }} */
 export function parseLocalSeoInput(input = {}, targetUrl, options = {}) {
   const raw = input.localSeo || input.localSEO || input.local_seo || input.localSeoInput || input.location || {};
-  const source = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  const source =
+    typeof raw === "object" && raw !== null && !Array.isArray(raw) ? /** @type {Record<string, unknown>} */ (raw) : {};
   const merged = {
     ...source,
     businessName:
@@ -43,6 +60,7 @@ export function parseLocalSeoInput(input = {}, targetUrl, options = {}) {
     gridSpacingKm: source.gridSpacingKm ?? source.grid_spacing_km ?? input.gridSpacingKm ?? input.grid_spacing_km
   };
 
+  /** @type {LocalSeoFields} */
   const normalized = {
     businessName: cleanText(merged.businessName || "", 160),
     phone: cleanText(merged.phone || "", 80),
@@ -102,6 +120,7 @@ export function parseLocalSeoInput(input = {}, targetUrl, options = {}) {
   return { ok: true, input: normalized };
 }
 
+/** @param {Partial<LocalSeoFields>} [input] */
 export function localSeoInputKey(input = {}) {
   return [
     input.businessName || "",
@@ -119,6 +138,7 @@ export function localSeoInputKey(input = {}) {
   ].join("\n");
 }
 
+/** @param {Partial<LocalSeoFields>} [input] */
 export function localSeoInputSummary(input = {}) {
   return {
     enabled: Boolean(input.enabled),
@@ -131,6 +151,9 @@ export function localSeoInputSummary(input = {}) {
   };
 }
 
+/** @param {LocalSeoReport} [report] the audit report so far
+ * @param {unknown} [input] the local SEO details the user entered
+ * @param {{ allowPrivate?: boolean, limit?: number, fetcher?: AuditFetcher, privateAddressResolver?: PrivateDnsGuard | null }} [options] */
 export async function buildLocalSeoAudit(report = {}, input = {}, options = {}) {
   const parsed = parseLocalSeoInput({ localSeo: input }, report.url || "", {
     allowPrivate: options.allowPrivate,
@@ -189,6 +212,7 @@ export async function buildLocalSeoAudit(report = {}, input = {}, options = {}) 
   };
 }
 
+/** @param {{ status?: string, summary?: { napFieldsSupplied?: number, napFieldsFoundOnSite?: number, localSchemaFound?: boolean, googleBusinessProfileLinked?: boolean, citationRowsChecked?: number, citationIssues?: number, localKeywordsCovered?: number, localKeywordsChecked?: number }, repairOpportunities?: { priority?: number, severity?: string, title?: string, proof?: string, fix?: string, acceptance?: string }[] }} [audit] */
 export function localSeoAuditBriefLines(audit = {}) {
   if (audit.status !== "ready") return [];
   const lines = [
@@ -222,9 +246,13 @@ export function localSeoAuditBriefLines(audit = {}) {
   return lines;
 }
 
+/** @param {LocalSeoReport} report
+ * @param {LocalSeoFields} input */
 function buildSiteChecks(report, input) {
   const pages = report.pages || [];
   const ownLocations = ownLocationsFor(pages, input, report.url);
+  /** @param {string} expected
+   * @param {string} mode */
   const napCheck = (expected, mode) => {
     const matches = expected ? pagesMatchingText(pages, expected, mode) : [];
     return { expected, found: !expected || matches.length > 0, pages: matches.map(pageMatchSummary) };
@@ -251,6 +279,7 @@ function buildSiteChecks(report, input) {
   };
 }
 
+/** @param {string} value */
 const lastDigits = (value) => digits(value).slice(-9);
 
 function bareBrand(name = "") {
@@ -263,6 +292,8 @@ function bareBrand(name = "") {
   return !bare.includes(" ") && words.slice(bare.length).includes(" and ") ? words : bare;
 }
 
+/** @param {string} url
+ * @param {string} [base] */
 const siteHost = (url, base) => {
   try {
     return new URL(url, base).hostname.replace(/^www\./, "");
@@ -271,11 +302,18 @@ const siteHost = (url, base) => {
   }
 };
 
+/** @param {AuditPage[]} pages
+ * @param {LocalSeoFields} input
+ * @param {string | undefined} baseUrl
+ * @returns {(schema: LocalBusinessSchema | undefined) => SchemaNapEntry[]} the listed partner locations that are this business's own */
 function ownLocationsFor(pages, input, baseUrl) {
   const brands = brandsFor(input.businessName || "", input.address || "");
   const host = siteHost(baseUrl || pages[0]?.url || "");
+  /** @type {{ text: string, digits: string, squashed: string }[]} */
   let texts;
+  /** @type {string} */
   let phones;
+  /** @param {SchemaNapEntry} entry */
   const shown = (entry) => {
     texts ||= pages.map((page) => {
       const text = pageSearchText(page);
@@ -294,6 +332,7 @@ function ownLocationsFor(pages, input, baseUrl) {
       )
     );
   };
+  /** @type {Map<string, SchemaNapEntry[]>} */
   const seen = new Map();
   return (schema) => {
     if (!brands.length || !schema?.partnersOnly) return [];
@@ -304,7 +343,7 @@ function ownLocationsFor(pages, input, baseUrl) {
       );
       seen.set(key, entries.some(shown) ? entries : []);
     }
-    return seen.get(key);
+    return /** @type {SchemaNapEntry[]} */ (seen.get(key));
   };
 }
 
@@ -313,6 +352,7 @@ export function schemaPhoneDiffers(schemaPhone = "", expectedPhone = "") {
   return found.length >= 7 && expected.length >= 7 && found !== expected;
 }
 
+/** @param {string | undefined} value */
 const compact = (value) => normalizeSearchText(value).replace(/\s+/g, "");
 
 const POSTCODE_SHAPE =
@@ -348,6 +388,8 @@ const zipPlusFour = (postal = "", expectedAddress = "") => {
   return Boolean(zip) && new RegExp(`(^|\\D)${zip}(?![\\d-])`).test(String(expectedAddress));
 };
 
+/** @param {SchemaAddress} [schemaAddress]
+ * @param {string} [expectedAddress] */
 export function schemaAddressDiffers(schemaAddress = {}, expectedAddress = "") {
   const expected = normalizeSearchText(expectedAddress);
   if (!expected) return false;
@@ -361,12 +403,17 @@ export function schemaAddressDiffers(schemaAddress = {}, expectedAddress = "") {
   )
     return true;
   const number = normalizeSearchText(schemaAddress.streetAddress || "").match(/\b\d+[a-z]?\b/)?.[0];
+  /** @type {string[]} */
   const expectedNumbers = expected.match(/\b\d+[a-z]?\b/g) || [];
   return Boolean(number && expectedNumbers.length && !expectedNumbers.includes(number));
 }
 
+/** @param {SchemaAddress} [address] */
 const addressLabel = (address = {}) => [address.streetAddress, address.postalCode].filter(Boolean).join(", ");
 
+/** @param {string} text
+ * @param {SchemaAddress} [address]
+ * @param {string} [squashed] */
 function schemaAddressInText(text, address = {}, squashed = text.replace(/\s+/g, "")) {
   const postal = compact(address.postalCode || "");
   const street = address.streetAddress || "";
@@ -395,6 +442,7 @@ const foldText = (value = "") =>
 
 function enteredTowns(address = "") {
   const parts = String(address).split(",");
+  /** @param {string} part */
   const placeWords = (part) =>
     part
       .trim()
@@ -402,6 +450,7 @@ function enteredTowns(address = "") {
       .filter((word) => word && !/\d/.test(word) && !REGION_CODE.test(word))
       .map(foldText)
       .filter(Boolean);
+  /** @param {string[]} words */
   const endings = (words) => words.map((_, index) => words.slice(index).join(" "));
   if (parts.length > 1)
     return new Set(
@@ -411,9 +460,10 @@ function enteredTowns(address = "") {
       })
     );
   const words = String(address).trim().split(/\s+/);
-  while (words.length && (/\d/.test(words.at(-1)) || REGION_CODE.test(words.at(-1)))) words.pop();
+  while (words.length && (/\d/.test(words.at(-1) ?? "") || REGION_CODE.test(words.at(-1) ?? ""))) words.pop();
+  /** @type {(string | undefined)[]} */
   const tail = [];
-  while (words.length && !/\d/.test(words.at(-1)) && tail.length < 3) tail.unshift(words.pop());
+  while (words.length && !/\d/.test(words.at(-1) ?? "") && tail.length < 3) tail.unshift(words.pop());
   return new Set(endings(placeWords(tail.join(" "))));
 }
 
@@ -426,12 +476,18 @@ function brandsFor(businessName = "", address = "") {
   return full ? [full] : [];
 }
 
+/** @param {SchemaAddress} [address] */
 const napKey = (address = {}) =>
   compact(address.postalCode || "").length >= 3 ? compact(address.postalCode) : foldText(address.streetAddress || "");
 
+/** @param {AuditPage[]} pages
+ * @param {LocalSeoFields} input
+ * @param {ReturnType<typeof ownLocationsFor>} ownLocations */
 function schemaNapMismatches(pages, input, ownLocations) {
   const brands = brandsFor(input.businessName || "", input.address || "");
   const towns = enteredTowns(input.address || "");
+  /** @param {string | undefined} name
+   * @returns {string | null} */
   const placeOf = (name) => {
     const bare = bareBrand(name || "");
     if (!bare) return null;
@@ -442,11 +498,13 @@ function schemaNapMismatches(pages, input, ownLocations) {
     }
     return null;
   };
+  /** @param {string | undefined} name */
   const namedHead = (name) => {
     const place = placeOf(name);
     const rest = place && place.replace(/^((ltd|limited|llc|inc|plc|gmbh|co|company)\s+)+/, "");
-    return place === "" || (place !== null && (HEAD_OFFICE.test(rest) || /^and \S+$/.test(place)));
+    return place === "" || (place !== null && (HEAD_OFFICE.test(rest ?? "") || /^and \S+$/.test(place)));
   };
+  /** @param {SchemaNap} [nap] */
   const isBusiness = (nap = {}) => {
     const phones = (nap.telephones || []).filter((value) => lastDigits(value).length >= 7);
     const addresses = nap.addresses || [];
@@ -456,11 +514,15 @@ function schemaNapMismatches(pages, input, ownLocations) {
       addresses.every((value) => !schemaAddressDiffers(value, input.address))
     );
   };
+  /** @param {LocalBusinessSchema} schema */
   const unitNap = (schema) => {
     const units = schema.units || [];
     if (!units.length || isBusiness(schema.organization) || units.some(isBusiness)) return [];
     return units;
   };
+  /** @param {SchemaNapEntry[]} list
+   * @param {{ unit?: boolean, list?: boolean }} [extra]
+   * @returns {NapEntry[]} */
   const group = (list, extra = {}) => {
     const branded = list.map((entry) => placeOf(entry.name) !== null);
     const business = list.map((entry, index) => branded[index] && isBusiness(entry));
@@ -473,20 +535,26 @@ function schemaNapMismatches(pages, input, ownLocations) {
       franchise: besideBusiness && branded[index] && !business[index]
     }));
   };
+  /** @param {LocalBusinessSchema} schema
+   * @returns {SchemaNapEntry[]} */
   const ownNodes = (schema) =>
     schema.nodes ||
     (schema.telephones || schema.addresses
       ? [
           {
-            name: (schema.names || []).length === 1 ? schema.names[0] : "",
+            name: (schema.names || []).length === 1 ? schema.names?.[0] : "",
             telephones: schema.telephones,
             addresses: schema.addresses
           }
         ]
       : []);
+  /** @type {Map<AuditPage, NapEntry[]>} */
   const entries = new Map(
     pages
-      .filter((page) => page.localSchema)
+      .filter(
+        /** @returns {page is AuditPage & { localSchema: LocalBusinessSchema }} */
+        (page) => Boolean(page.localSchema)
+      )
       .map((page) => [
         page,
         [
@@ -518,10 +586,13 @@ function schemaNapMismatches(pages, input, ownLocations) {
       return false;
     }
   });
+  /** @type {Map<string, boolean>} */
   const siteWideSeen = new Map();
+  /** @param {SchemaAddress} value */
   const siteWide = (value) => {
     const key = JSON.stringify(value);
     if (!siteWideSeen.has(key)) {
+      /** @param {number} index */
       const shown = (index) => schemaAddressInText(texts[index], value, squashed[index]);
       const needed = Math.max(2, Math.ceil(withText.length / 2));
       let count = 0;
@@ -531,13 +602,18 @@ function schemaNapMismatches(pages, input, ownLocations) {
     }
     return siteWideSeen.get(key);
   };
+  /** @param {NapEntry} entry
+   * @param {number} index */
   const ownPage = (entry, index) =>
     (entry.addresses || []).some((value) => schemaAddressInText(texts[index], value, squashed[index])) ||
     (entry.telephones || []).some((value) =>
       phoneAppearsInText([texts[index], ...(pages[index].rendered?.phoneHrefs || [])].join(" "), value)
     );
+  /** @param {string} place */
   const townNamed = (place) =>
     towns.has(place) || (/ \S{2,3}$/.test(place) && towns.has(place.replace(/ \S{2,3}$/, "")));
+  /** @param {NapEntry} entry
+   * @param {number} index */
   const printedTown = (entry, index) =>
     (entry.addresses || []).flatMap((value) => {
       const street = foldText(value.streetAddress || "");
@@ -568,6 +644,9 @@ function schemaNapMismatches(pages, input, ownLocations) {
     })
   );
   const homeNames = new Set((entries.get(pages[homeIndex]) || []).map((entry) => bareBrand(entry.name || "")));
+  /** @param {NapEntry} entry
+   * @param {string} place
+   * @param {number} index */
   const namedForItsTown = (entry, place, index) => {
     if (homeNames.has(bareBrand(entry.name || "")) && !ownPage(entry, index)) return false;
     if (
@@ -579,15 +658,20 @@ function schemaNapMismatches(pages, input, ownLocations) {
       (word) =>
         (word.length >= 3 || UNSPACED.test(word)) && !/\d/.test(word) && !towns.has(word) && !TOWN_FILLER.test(word)
     );
+    /** @param {string} part
+     * @param {string} word */
     const sameTown = (part, word) =>
       part === word ||
       (word.length >= 4 && part.startsWith(word)) ||
       (UNSPACED.test(word) && word.length >= 2 && part.slice(0, 2) === word.slice(0, 2));
     return place.split(" ").some((part) => !towns.has(part) && words.some((word) => sameTown(part, word)));
   };
+  /** @type {Map<NapEntry, string>} */
   const kinds = new Map();
+  /** @param {NapEntry} entry
+   * @param {number} index */
   const kind = (entry, index) => {
-    if (kinds.has(entry)) return kinds.get(entry);
+    if (kinds.has(entry)) return /** @type {string} */ (kinds.get(entry));
     const place = placeOf(entry.name);
     let result;
     if (place === null) {
@@ -607,7 +691,11 @@ function schemaNapMismatches(pages, input, ownLocations) {
   for (const [page, list] of entries) {
     const index = pages.indexOf(page);
     const checked = list.filter((entry) => ["head", "other"].includes(kind(entry, index)));
-    const differs = (key, test) => checked.flatMap((entry) => entry[key] || []).find(test);
+    /** @template {"telephones" | "addresses"} K
+     * @param {K} key
+     * @param {(value: NonNullable<SchemaNap[K]>[number]) => boolean} test */
+    const differs = (key, test) =>
+      checked.flatMap((entry) => /** @type {NonNullable<SchemaNap[K]>[number][]} */ (entry[key] || [])).find(test);
     const phone = input.phone && differs("telephones", (value) => schemaPhoneDiffers(value, input.phone));
     const address = input.address && differs("addresses", (value) => schemaAddressDiffers(value, input.address));
     if (phone || address)
@@ -621,12 +709,16 @@ function schemaNapMismatches(pages, input, ownLocations) {
   return rows.slice(0, 20);
 }
 
+/** @param {LocalSeoReport} report
+ * @param {string[]} [keywords] */
 const buildKeywordChecks = (report, keywords = []) =>
   keywords.map((keyword) => {
     const pages = pagesMatchingText(report.pages || [], keyword, "phrase");
     return { keyword, found: pages.length > 0, pages: pages.map(pageMatchSummary) };
   });
 
+/** @param {LocalSeoReport} report
+ * @param {string} [url] */
 function buildGoogleBusinessProfileCheck(report, url = "") {
   if (!url) return { provided: false, linkedFromSite: false, url: "" };
   const links = (report.pages || []).flatMap((page) =>
@@ -641,9 +733,14 @@ function buildGoogleBusinessProfileCheck(report, url = "") {
   };
 }
 
+/** @param {CitationRow} row
+ * @param {AuditFetcher | undefined} fetcher
+ * @param {PrivateDnsGuard | null | undefined} privateAddressResolver */
 async function inspectCitationRow(row, fetcher, privateAddressResolver) {
   const source = await fetchCitation(row.sourceUrl, fetcher, privateAddressResolver);
   const text = normalizeSearchText(source.text || "");
+  /** @param {string} expected
+   * @param {(text: string, expected: string) => boolean} appears */
   const check = (expected, appears) =>
     expected ? { expected, found: appears(text, expected) } : { expected: "", found: true };
   const checks = {
@@ -666,6 +763,9 @@ async function inspectCitationRow(row, fetcher, privateAddressResolver) {
   };
 }
 
+/** @param {string} url
+ * @param {AuditFetcher | undefined} fetcher
+ * @param {PrivateDnsGuard | null | undefined} privateAddressResolver */
 async function fetchCitation(url, fetcher, privateAddressResolver) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -689,12 +789,20 @@ async function fetchCitation(url, fetcher, privateAddressResolver) {
         : "";
     return { ok: response.ok, status: response.status, text: stripTags(body) };
   } catch (error) {
-    return { ok: false, status: 0, text: "", error: error?.message || "Could not fetch citation page." };
+    return {
+      ok: false,
+      status: 0,
+      text: "",
+      error: /** @type {{ message?: string } | null | undefined} */ (error)?.message || "Could not fetch citation page."
+    };
   } finally {
     clearTimeout(timeout);
   }
 }
 
+/** @typedef {{ localInput: LocalSeoFields, siteChecks: ReturnType<typeof buildSiteChecks>, citationRows: Awaited<ReturnType<typeof inspectCitationRow>>[], keywordChecks: ReturnType<typeof buildKeywordChecks>, googleBusinessProfile: ReturnType<typeof buildGoogleBusinessProfileCheck> }} LocalSeoChecks */
+
+/** @param {LocalSeoChecks} checks */
 function localSeoRepairOpportunities({ localInput, siteChecks, citationRows, keywordChecks, googleBusinessProfile }) {
   const items = [];
   const missingNap = [];
@@ -815,6 +923,7 @@ function localSeoRepairOpportunities({ localInput, siteChecks, citationRows, key
   }));
 }
 
+/** @param {LocalSeoChecks & { repairOpportunities: unknown[] }} checks */
 function localSeoSummary({
   localInput,
   siteChecks,
@@ -841,6 +950,7 @@ function localSeoSummary({
   };
 }
 
+/** @param {AuditPage[]} [pages] */
 function pagesMatchingText(pages = [], expected = "", mode = "phrase") {
   if (!expected) return [];
   return pages
@@ -852,6 +962,7 @@ function pagesMatchingText(pages = [], expected = "", mode = "phrase") {
     });
 }
 
+/** @param {AuditPage} [page] */
 function pageSearchText(page = {}) {
   const rendered = page.rendered || {};
   return normalizeSearchText(
@@ -869,6 +980,7 @@ function pageSearchText(page = {}) {
   );
 }
 
+/** @param {{ page: AuditPage }} match */
 const pageMatchSummary = ({ page }) => ({ url: page.url || "", label: pageLabel(page.url || "") });
 
 function textIncludesPhrase(normalizedText = "", expected = "") {
@@ -898,12 +1010,16 @@ function addressAppearsInText(normalizedText = "", expectedAddress = "") {
   return matched.length >= Math.min(tokens.length, 5);
 }
 
+/** @param {CitationRow} row
+ * @param {Awaited<ReturnType<typeof fetchCitation>>} source
+ * @param {string[]} mismatches */
 function citationProof(row, source, mismatches) {
   if (!source.ok) return `${row.sourceUrl} returned ${source.status || source.error || "no response"}.`;
   if (mismatches.length) return `${row.sourceUrl} returned ${source.status}, but missing ${mismatches.join(", ")}.`;
   return `${row.sourceUrl} returned ${source.status} and included the supplied NAP fields.`;
 }
 
+/** @param {unknown} [input] */
 function parseKeywordInput(input = "") {
   if (Array.isArray(input)) return uniqueClean(input.map((item) => cleanText(item, 120)).filter(Boolean));
   return uniqueClean(
@@ -914,6 +1030,8 @@ function parseKeywordInput(input = "") {
   );
 }
 
+/** @param {unknown} [input]
+ * @returns {Record<string, unknown>[]} */
 function parseCitationRows(input = "") {
   if (Array.isArray(input)) {
     return input.map((row) => (typeof row === "string" ? { sourceUrl: row } : row)).filter(Boolean);
@@ -936,7 +1054,7 @@ function parseCitationRows(input = "") {
     return headers.reduce((row, header, index) => {
       row[header] = cells[index] || "";
       return row;
-    }, {});
+    }, /** @type {Record<string, string>} */ ({}));
   });
 }
 
@@ -946,6 +1064,7 @@ function normalizeHeader(value = "") {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+  /** @type {Record<string, string>} */
   const aliases = {
     url: "sourceUrl",
     source: "sourceUrl",
@@ -999,6 +1118,7 @@ const stripTags = (value = "") =>
     .replace(/\s+/g, " ")
     .slice(0, MAX_CITATION_TEXT_BYTES);
 
+/** @param {string[]} [values] */
 const uniqueClean = (values = []) => [...new Set(values.map((item) => cleanText(item, 200)).filter(Boolean))];
 
 const digits = (value = "") => String(value || "").replace(/\D+/g, "");

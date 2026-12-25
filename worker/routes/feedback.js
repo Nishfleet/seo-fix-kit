@@ -145,7 +145,7 @@ const page = (origin, { title, body, status = 200 }) =>
       .check input { margin-top: 6px; }
     </style>
   </head>
-  <body>
+  <body data-site-header>
     ${siteHeader(origin)}
     <main class="hero-light" id="main">
       <h1>${escapeHtml(title)}</h1>

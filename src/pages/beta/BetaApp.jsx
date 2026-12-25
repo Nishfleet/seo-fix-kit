@@ -43,6 +43,7 @@ import {
   rotateDeveloperWebhookSecret,
   checkFixPackPayment,
   fetchReport,
+  loadFixKit,
   pollAuditJob,
   delay,
   loadAdmin
@@ -296,7 +297,12 @@ export function BetaApp() {
       loadReportView().catch(() => {});
       try {
         const loaded = await fetchReport(reportId);
-        if (loaded && !loaded.teaser) warmRepairBoard(queryClient, reportId).catch(() => {});
+        if (loaded && !loaded.teaser) {
+          queryClient
+            .ensureQueryData({ queryKey: queryKeys.fixKit(reportId), queryFn: () => loadFixKit(reportId) })
+            .catch(() => {});
+          warmRepairBoard(queryClient, reportId).catch(() => {});
+        }
         const returned = ["return", "repair-sprint-return"].includes(
           new URLSearchParams(window.location.search).get("checkout")
         );
@@ -970,6 +976,7 @@ export function BetaApp() {
             {report && !report.teaser && (
               <Suspense fallback={reportLoading}>
                 <ReportView
+                  loading={reportLoading}
                   onRerun={(morePages) => rerunReport(report, morePages)}
                   onSchedule={() => createSchedule(report.url)}
                   report={report}

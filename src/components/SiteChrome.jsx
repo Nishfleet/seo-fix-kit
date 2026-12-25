@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 
@@ -12,6 +12,11 @@ export function SiteHeader({ navEnd = null, signUp = null }) {
   useEffect(() => {
     state.current = { open, group };
   });
+
+  useLayoutEffect(() => {
+    document.body.setAttribute("data-site-header", "");
+    return () => document.body.removeAttribute("data-site-header");
+  }, []);
 
   useEffect(() => {
     let unwire = null;

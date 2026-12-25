@@ -13,6 +13,8 @@ export const GRID_SPACINGS_KM = Object.freeze([0.25, 0.5, 1, 2, 3, 5, 10]);
 export const NOT_FOUND_RANK = 21;
 const KM_PER_DEGREE = 111.32;
 
+/** @param {number} lat
+ * @param {number} lng */
 export function gridPoints(lat, lng, size = GRID_SIZE, spacingKm = GRID_SPACING_KM) {
   const half = (size - 1) / 2;
   const latStep = spacingKm / KM_PER_DEGREE;
@@ -31,8 +33,11 @@ export function gridPoints(lat, lng, size = GRID_SIZE, spacingKm = GRID_SPACING_
   return points;
 }
 
+/** @param {unknown} value */
 const numberOf = (value) => (typeof value === "number" || typeof value === "string" ? Number(value) : NaN);
 
+/** @param {unknown} size
+ * @param {unknown} spacingKm */
 export function gridSetting(size, spacingKm) {
   const wantedSize = numberOf(size);
   const wantedSpacing = numberOf(spacingKm);
@@ -42,16 +47,24 @@ export function gridSetting(size, spacingKm) {
   };
 }
 
+/** @param {number} size
+ * @param {number} keywords
+ * @param {number} costPerCall */
 export function gridCostUsd(size, keywords, costPerCall) {
   return Number((size * size * Math.max(0, keywords) * costPerCall + costPerCall).toFixed(4));
 }
 
+/** @param {number} cap
+ * @param {number} size
+ * @param {unknown} leftUsd
+ * @param {number} costPerCall */
 export function affordableKeywords(cap, size, leftUsd, costPerCall) {
   const perKeyword = size * size * costPerCall;
   const fits = Math.floor(Math.max(0, Number(leftUsd) - costPerCall + 1e-9) / perKeyword);
   return Math.max(0, Math.min(cap, fits || (Number(leftUsd) >= costPerCall * 2 ? 1 : 0)));
 }
 
+/** @param {unknown} value */
 export function normalizeName(value) {
   return String(value || "")
     .toLowerCase()
@@ -63,10 +76,15 @@ export function normalizeName(value) {
     .trim();
 }
 
+/** @typedef {{ name?: string, cid?: unknown, placeId?: unknown }} GridBusiness */
+
+/** @param {{ cid?: unknown, placeId?: unknown } | null | undefined} row */
 function listingIds(row) {
   return [row?.cid, row?.placeId].map((value) => String(value || "")).filter(Boolean);
 }
 
+/** @param {{ title?: string, cid?: unknown, placeId?: unknown } | null | undefined} place
+ * @param {GridBusiness} business */
 export function sameBusiness(place, business) {
   if (!place) return false;
   const theirs = listingIds(place);
@@ -77,6 +95,7 @@ export function sameBusiness(place, business) {
   return Boolean(a && b && (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)));
 }
 
+/** @param {{ places?: Record<string, unknown>[] } | null | undefined} payload the Maps search answer */
 export function parsePlaces(payload) {
   const rows = Array.isArray(payload?.places) ? payload.places : [];
   return rows
@@ -99,29 +118,41 @@ export function parsePlaces(payload) {
     .slice(0, 20);
 }
 
+/** @typedef {ReturnType<typeof parsePlaces>[number]} GridPlace */
+
+/** @param {unknown} value */
 function phoneDigits(value) {
   return String(value || "")
     .replace(/\D/g, "")
     .slice(-9);
 }
 
+/** @param {GridPlace[]} places
+ * @param {{ name?: string, phone?: string, address?: string }} business */
 export function pickPin(places, { name, phone, address }) {
   const digits = phoneDigits(phone);
   const named = places.filter((place) => sameBusiness(place, { name }));
   const byPhone = digits.length === 9 ? places.filter((place) => phoneDigits(place.phone) === digits) : [];
   const pool = byPhone.length ? byPhone : named;
   const street = normalizeName(String(address || "").split(",")[0]);
+  /** @param {GridPlace} place */
   const onStreet = (place) => street && normalizeName(place.address).includes(street);
   return pool.find(onStreet) || named.find(onStreet) || pool[0] || (address ? places[0] : null) || null;
 }
 
+/** @param {GridPlace[]} places
+ * @param {GridBusiness} business */
 export function rankAt(places, business) {
   const hit = places.find((place) => sameBusiness(place, business));
   return hit ? hit.position : 0;
 }
 
+/** @param {{ rank: number | null }[]} cells */
 export function keywordGridSummary(cells) {
-  const known = cells.filter((cell) => cell.rank !== null);
+  const known = cells.filter(
+    /** @returns {cell is { rank: number }} */
+    (cell) => cell.rank !== null
+  );
   const found = known.filter((cell) => cell.rank > 0);
   const average = known.length
     ? Number(
@@ -136,12 +167,16 @@ export function keywordGridSummary(cells) {
   };
 }
 
+/** @param {{ rank?: unknown } | null | undefined} cell */
 export function ownTopSpot(cell) {
   const rank = Number(cell?.rank);
   return rank >= 1 && rank <= 3 ? rank - 1 : -1;
 }
 
+/** @param {{ rank?: number | null, top3?: string[] }[]} cells
+ * @param {GridBusiness} business */
 export function topRivals(cells, business, limit = 5) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const cell of cells) {
     const own = ownTopSpot(cell);
@@ -156,7 +191,10 @@ export function topRivals(cells, business, limit = 5) {
     .map(([name, points]) => ({ name, points }));
 }
 
+/** @param {GridPlace[][]} answers
+ * @param {GridBusiness} business */
 export function rivalProfiles(answers, business, limit = 5) {
+  /** @type {Map<string, GridPlace & { points: number }>} */
   const rivals = new Map();
   for (const places of answers) {
     for (const place of places.slice(0, 3)) {
@@ -183,6 +221,7 @@ export function rivalProfiles(answers, business, limit = 5) {
     }));
 }
 
+/** @param {{ status?: string, keywords: { summary: { points: number, top3: number } }[] } | null | undefined} grid */
 export function localRankGridTeaser(grid) {
   if (grid?.status !== "ready") return null;
   const points = grid.keywords.reduce((sum, row) => sum + row.summary.points, 0);
