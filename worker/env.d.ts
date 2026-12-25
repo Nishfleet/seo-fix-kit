@@ -161,6 +161,8 @@ interface EnvSecrets {
   MSADS_TENANT?: string;
   KEYWORD_VOLUME_COUNTRY?: string;
   KEYWORD_PLANNER_ENABLED?: string;
+  /** "false" stops DataForSEO search volumes even when its login is set. */
+  KEYWORD_VOLUME_DATAFORSEO?: string;
   /** "true" turns on facts from YouTube videos for outreach (needs AI_VISIBILITY_GEMINI_API_KEY with credit). */
   VIDEO_FACTS_ENABLED?: string;
   VIDEO_FACTS_GEMINI_MODEL?: string;
@@ -193,6 +195,10 @@ interface EnvSecrets {
   SEOFIXKIT_REPLY_TO?: string;
   INTERNAL_EMAIL_TOKEN?: string;
   SEOFIXKIT_APP_ORIGIN?: string;
+  // Web Push alerts (worker/lib/web-push.js). Push stays off until both keys are set.
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 interface Env extends EnvVars, EnvSecrets {

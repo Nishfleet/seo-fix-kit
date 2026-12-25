@@ -1,6 +1,0 @@
-TS7006: Parameter 'entry' implicitly has an 'any' type.
-TS7006: Parameter 'index' implicitly has an 'any' type.
-TS7006: Parameter 'origin' implicitly has an 'any' type.
-TS7006: Parameter 'slug' implicitly has an 'any' type.
-TS7006: Parameter 'step' implicitly has an 'any' type.
-TS7006: Parameter 'title' implicitly has an 'any' type.

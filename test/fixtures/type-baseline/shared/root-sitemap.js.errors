@@ -1,2 +1,0 @@
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ "/": string; "/demo": string; "/check": string; 
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ "/": string; "/demo": string; "/check": string; 
