@@ -158,15 +158,21 @@ async function suppressedHashes(db, hashes) {
   return new Set(results.map((row) => String(row.recipient_hash)));
 }
 
-export async function logEmailSend(env, { tag, hashes, status, error = "", messageId = "", now = new Date() }) {
+/** @description Writes one send-log row per recipient. `ownerHash` is the hashed account the email was sent for, such as
+ * the agency behind a client email, so a workspace's failed client emails can be found and counted.
+ */
+export async function logEmailSend(
+  env,
+  { tag, hashes, status, error = "", messageId = "", ownerHash = "", now = new Date() }
+) {
   const db = env?.WAITLIST_DB;
   if (!db || !hashes.length) return;
   const at = now.toISOString();
   try {
     await db
       .prepare(
-        `INSERT INTO email_sends (day, tag, bulk, recipient_hash, status, error, message_id, created_at) VALUES
-          ${hashes.map(() => "(?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`
+        `INSERT INTO email_sends (day, tag, bulk, recipient_hash, status, error, message_id, owner_hash, created_at)
+          VALUES ${hashes.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`
       )
       .bind(
         ...hashes.flatMap((hash) => [
@@ -177,6 +183,7 @@ export async function logEmailSend(env, { tag, hashes, status, error = "", messa
           status,
           error,
           messageId,
+          ownerHash,
           at
         ])
       )
@@ -206,7 +213,7 @@ export async function unsuppressRecipient(env, email) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
-export async function screenRecipients(env, { to, tag, now = new Date() }) {
+export async function screenRecipients(env, { to, tag, ownerHash = "", now = new Date() }) {
   const list = (Array.isArray(to) ? to : [to]).map((item) => String(item || "")).filter(Boolean);
   const entries = await Promise.all(list.map(async (address) => ({ address, hash: await recipientHash(address) })));
   const db = env?.WAITLIST_DB;
@@ -217,6 +224,7 @@ export async function screenRecipients(env, { to, tag, now = new Date() }) {
       hashes: entries.map((entry) => entry.hash),
       status: "deferred",
       error: BULK_QUOTA_RESERVED,
+      ownerHash,
       now
     });
     throw guardError(
@@ -237,6 +245,7 @@ export async function screenRecipients(env, { to, tag, now = new Date() }) {
       hashes: dropped.map((entry) => entry.hash),
       status: "suppressed",
       error: RECIPIENT_SUPPRESSED,
+      ownerHash,
       now
     });
   }
@@ -248,9 +257,9 @@ export async function screenRecipients(env, { to, tag, now = new Date() }) {
   };
 }
 
-export async function recordSendFailure(env, { tag, hashes, error, now = new Date() }) {
+export async function recordSendFailure(env, { tag, hashes, error, ownerHash = "", now = new Date() }) {
   const code = emailErrorCode(error);
-  await logEmailSend(env, { tag, hashes, status: "failed", error: code || "error", now });
+  await logEmailSend(env, { tag, hashes, status: "failed", error: code || "error", ownerHash, now });
   if (code === RECIPIENT_SUPPRESSED && hashes.length === 1) {
     await suppressRecipient(env, { hash: hashes[0], reason: "provider_suppressed", source: "send", now }).catch(
       () => false

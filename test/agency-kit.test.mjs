@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import fs from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import {
@@ -41,6 +42,7 @@ const ctx = {
   passThroughOnException() {}
 };
 
+const FULL_REPORT = JSON.parse(fs.readFileSync(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8"));
 const REPORT = {
   url: "https://client.example/",
   score: 62,
@@ -803,6 +805,71 @@ test("review mode holds the client email until the agency approves and sends it,
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 0, sent: 0 });
 });
 
+for (const [label, served] of [
+  ["the summary draft fails", false],
+  ["the site was unreachable", true]
+]) {
+  test(`review mode still holds the client email when ${label}, and tells the agency why`, async () => {
+    const { db, env, sent } = world();
+    const { mergeRecipients } = await import("../worker/lib/client-reports.js");
+    const { processAuditJob } = await import("../worker/routes/audits.js");
+    const scheduleId = crypto.randomUUID();
+    db.insert("audit_schedules", {
+      id: scheduleId,
+      owner_email: OWNER,
+      target_url: REPORT.url,
+      target_host: "client.example",
+      status: "active",
+      interval_days: 7,
+      max_pages: 10,
+      next_run_at: now(),
+      client_emails_json: JSON.stringify(mergeRecipients([], ["owner@client.example"])),
+      client_name: "Client Co",
+      client_summary_mode: "review",
+      client_summary_fallback: "skip",
+      created_at: now(),
+      updated_at: now()
+    });
+    const jobId = crypto.randomUUID();
+    db.insert("audit_jobs", {
+      id: jobId,
+      owner_email: OWNER,
+      owner_session_hash: "s",
+      access_mode: "self-serve",
+      target_url: REPORT.url,
+      target_host: "client.example",
+      status: "queued",
+      max_pages: 1,
+      schedule_id: scheduleId,
+      created_at: now(),
+      updated_at: now(),
+      expires_at: later(30)
+    });
+    const report = { ...structuredClone(FULL_REPORT), url: REPORT.url };
+    if (served) report.servedError = { code: "blocked", kind: "bot-wall", status: 403, title: "Blocked" };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "overloaded" } }), { status: 529 });
+    try {
+      await processAuditJob(env, jobId, { runAudit: async () => report, privateAddressResolver: async () => false });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", jobId)[0].status, "completed");
+    assert.deepEqual(
+      sent.filter((message) => [message.to].flat().includes("owner@client.example")),
+      [],
+      "the client gets nothing before the agency approves"
+    );
+    const [schedule] = db.rows("SELECT pending_client_report_id FROM audit_schedules WHERE id = ?", scheduleId);
+    assert.ok(schedule.pending_client_report_id, "the report is held for approval");
+    const review = sent.find((message) => [message.to].flat().includes(OWNER));
+    assert.ok(review, "the agency is asked to approve");
+    assert.match(review.subject, /Approve the report for Client Co/);
+    assert.match(review.text, served ? /couldn’t reach the site/ : /summary for your client didn’t finish/);
+    assert.match(review.text, /we won’t send this one/);
+  });
+}
+
 test("agency clients carry a 12-week score line from every scored audit, like Sites, and none from a single audit", async () => {
   const { db, call } = world();
   const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -1443,6 +1510,101 @@ test("two overlapping releases of a held report email the client once", async ()
     sent.map((message) => message.to),
     ["owner@client.example"]
   );
+});
+
+test("portal invites are capped a day, skip clients who opted out, and a quick re-add sends no new invite", async () => {
+  const { db, call, sent } = world();
+  const { PORTAL_INVITES_PER_ADDRESS_PER_DAY, PORTAL_INVITES_PER_DAY } = await import("../worker/routes/agency.js");
+  const invitesTo = (email) => sent.filter((message) => message.to === email).length;
+  const add = async (email) =>
+    (await call("POST", "/api/agency/clients/client.example/portal-users", { email })).json();
+  const removeAll = () => db.rows("UPDATE client_portal_users SET revoked_at = ? WHERE revoked_at IS NULL", now());
+
+  const first = await add("boss@client.example");
+  assert.equal(first.invited, true);
+  assert.equal(invitesTo("boss@client.example"), 1);
+  for (let cycle = 0; cycle < 5; cycle += 1) {
+    removeAll();
+    const again = await add("boss@client.example");
+    assert.equal(again.restored, true, "a login removed less than a day ago comes back without an email");
+    assert.equal(again.invited, undefined);
+  }
+  assert.equal(invitesTo("boss@client.example"), 1, "add and remove cycles don't mail the same person again");
+
+  db.rows("UPDATE client_portal_users SET revoked_at = ?", new Date(Date.now() - 2 * 86_400_000).toISOString());
+  for (let cycle = 0; cycle < 5; cycle += 1) {
+    await add("boss@client.example");
+    db.rows("UPDATE client_portal_users SET revoked_at = ?", new Date(Date.now() - 2 * 86_400_000).toISOString());
+  }
+  assert.equal(
+    invitesTo("boss@client.example"),
+    PORTAL_INVITES_PER_ADDRESS_PER_DAY,
+    "one address gets 3 invites a day"
+  );
+
+  db.insert("client_report_suppressions", { owner_email: OWNER, email: "gone@client.example", created_at: now() });
+  const opted = await add("gone@client.example");
+  assert.equal(opted.invited, false, "a client who unsubscribed from this agency gets no invite");
+  assert.equal(invitesTo("gone@client.example"), 0);
+
+  sent.length = 0;
+  let refused = 0;
+  for (let index = 0; index < PORTAL_INVITES_PER_DAY + 5; index += 1) {
+    const result = await add(`person${index}@client.example`);
+    if (result.invited === false) refused += 1;
+  }
+  assert.ok(sent.length < PORTAL_INVITES_PER_DAY, `the workspace's daily cap holds (${sent.length} sent)`);
+  assert.ok(refused >= 5);
+  assert.equal(db.rows("SELECT COUNT(*) AS n FROM client_portal_users WHERE revoked_at IS NULL")[0].n > 50, true);
+});
+
+test("failed client emails are recorded with their workspace and show in admin alerts and the agency page", async () => {
+  const { db, env, call } = world();
+  const { clientEmailAlerts, clientEmailHealth } = await import("../worker/lib/client-email-health.js");
+  env.EMAIL = {
+    send: async () => {
+      throw Object.assign(new Error("Sender domain not onboarded"), { code: "E_SENDER_DOMAIN_NOT_AVAILABLE" });
+    }
+  };
+  const added = await (
+    await call("POST", "/api/agency/clients/client.example/portal-users", { email: "boss@client.example" })
+  ).json();
+  assert.equal(added.invited, false);
+  const base = new URL(added.portalUrl).pathname;
+  const login = await app.fetch(
+    new Request(`${ORIGIN}${base}/login`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ email: "boss@client.example" }).toString()
+    }),
+    env,
+    ctx
+  );
+  assert.equal(login.status, 200);
+
+  const failed = db.rows("SELECT tag, status, error, owner_hash FROM email_sends WHERE status = 'failed'");
+  assert.deepEqual(failed.map((row) => row.tag).sort(), ["client-portal-invite", "client-portal-login"]);
+  assert.ok(failed.every((row) => row.error === "E_SENDER_DOMAIN_NOT_AVAILABLE"));
+  assert.ok(failed.every((row) => row.owner_hash === createHash("sha256").update(OWNER).digest("hex")));
+  assert.equal(failed.length, 2, "a permanent error is not retried");
+  const logged = db.rows("SELECT path FROM server_errors").map((row) => row.path);
+  assert.ok(logged.includes("client-email:client-portal-login"));
+  assert.ok(logged.includes("client-email:client-portal-invite"));
+
+  const health = await clientEmailHealth(env);
+  assert.equal(health.failed24h, 2);
+  assert.equal(health.failedWorkspaces24h, 1);
+  assert.equal(health.loginFailed24h, 1);
+  const alerts = await clientEmailAlerts(env);
+  assert.deepEqual(
+    alerts.map((alert) => alert.key),
+    ["client-email-failures"]
+  );
+
+  const clients = await (await call("GET", "/api/agency/clients")).json();
+  assert.equal(clients.clientEmailFailures.count, 2);
+  assert.equal(clients.clientEmailFailures.signIns, 1);
+  assert.equal(clients.clientEmailFailures.invites, 1);
 });
 
 test("a shared report counts as opened only on a real visit by someone other than the agency", async () => {
