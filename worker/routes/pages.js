@@ -49,7 +49,7 @@ const llmsText = (origin, env = {}) => `# SEO Fix Kit
 
 SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a real browser, shows the evidence for each problem, and ships the fixes as ready-to-ship files or, where the owner connects them, as a GitHub pull request or a previewed WordPress, Shopify or Webflow change that can be undone. A rerun confirms what got fixed.
 
-How buying works: the audit is free and shows a site's score and how many problems it found by area and severity. A one-time Fix Pack unlocks one report with every problem, its evidence and fix files. Pro (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly; yearly billing is coming soon"}) unlocks every report you run, weekly re-audits and one-click CMS fixes. Data features such as Search Console, AI visibility tracking, keyword volumes and rank tracking are listed on /pricing only while they are switched on, so check there for what is live. Agency Workspace (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
+How buying works: the audit is free and shows a site's score and names every problem it found, by area and severity. A one-time Fix Pack unlocks one report with the pages, evidence and fix files for every problem. Pro (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly; yearly billing is coming soon"}) unlocks every report you run, weekly re-audits and one-click CMS fixes. Data features such as Search Console, AI visibility tracking, keyword volumes and rank tracking are listed on /pricing only while they are switched on, so check there for what is live. Agency Workspace (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
 
 ## Pages
 - [${origin}/](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
@@ -1049,12 +1049,12 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
     ],
     title: "Pricing: free audit, Fix Pack and plans",
     description: teaser
-      ? "A free SEO audit shows your score and how many problems it found. Unlock one report with a Fix Pack, or every report with a plan."
+      ? "A free SEO audit shows your score and names every problem it found. Unlock one report with a Fix Pack, or every report with a plan."
       : "Free page checks and free site audits. The Fix Pack is offered only when a report finds real problems.",
     eyebrow: "Pricing",
     heading: teaser ? "See what’s wrong for free. Pay to see how to fix it." : `Audits are free. ${fixPackLine}`.trim(),
     lead: teaser
-      ? "The free audit loads up to 1,000 pages in a real browser and shows your score and how many problems it found, by severity and area. Unlock a report to see every problem, the evidence and the fix."
+      ? "The free audit loads up to 1,000 pages in a real browser and shows your score and names every problem it found, by severity and area. Unlock a report to see the pages, the evidence and the fix for each one."
       : "Check a page or audit up to 1,000 pages free. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
@@ -1096,7 +1096,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
       {
         q: "When do I pay?",
         a: teaser
-          ? "Only when you want the details. The audit is free and shows your score and how many problems it found. To see each problem and its fix, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
+          ? "Only when you want the details. The audit is free and shows your score and names every problem it found. To see the pages, evidence and fix for each one, unlock that report with a Fix Pack, or choose a plan that unlocks every report. Either way, the final price including any local tax is shown at checkout before you pay."
           : "Only if you buy a Fix Pack or a plan. Page checks and site audits are free. For a Fix Pack or a plan, the final price including any local tax is shown at checkout before you pay."
       },
       {

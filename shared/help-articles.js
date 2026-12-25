@@ -48,7 +48,7 @@ export const HELP_ARTICLES = [
       `${TIER.site.label}s (${TIER.site.pages} pages) and ${TIER.deep.label.toLowerCase()}s (${pages(TIER.deep.pages)} pages), competitor comparisons, keywords, custom extraction and password-protected staging sites need a site you have verified. See [Verify that you own a site](/docs/verify-site).`,
       "Audits are rate limited per account and per site. If you hit a limit, the app tells you when you can start the next one.",
       { heading: "What you see without a plan" },
-      "The free audit shows the site's score and how many problems it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks every problem with its evidence and fix. See [Plans and what they unlock](/docs/plans)."
+      "The free audit shows the site's score and names every problem it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks the pages, evidence and fix for each one. See [Plans and what they unlock](/docs/plans)."
     ],
     related: ["verify-site", "read-report", "plans"]
   },
@@ -1249,7 +1249,7 @@ export const HELP_ARTICLES = [
     body: [
       {
         list: [
-          "**Free audit**: the score and how many problems were found, by area and severity.",
+          "**Free audit**: the score and the name of every problem found, by area and severity.",
           "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun. Paid search data covers that site for 30 days.",
           `**Pro** (billed monthly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites and backlinks, plus AI visibility on 3 sites, rankings and keywords while the pricing page lists them.`,
           `**Agency Workspace** (billed monthly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
