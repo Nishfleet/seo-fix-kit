@@ -2,6 +2,7 @@
 
 import type { siteSignalFacts } from "../site-signal-rules.js";
 import type { technicalFacts } from "../technical-rules.js";
+import type { ResourceWaterfall } from "../resource-waterfall.js";
 
 export type SiteSignals = ReturnType<typeof siteSignalFacts>;
 
@@ -24,6 +25,7 @@ export interface PageHeading {
 /** @description One <img> as the rendered-page collector records it. */
 export interface PageImage {
   src?: string;
+  naturalWidth?: number;
   alt?: string;
   hasAlt?: boolean;
   role?: string;
@@ -137,6 +139,9 @@ export interface RenderedPageFacts extends PageView {
   imagesMissingAlt?: PageImage[];
   tableCount?: number;
   googlebotRobots?: string;
+  resourceTimings?: ResourceTiming[];
+  resourceTimingsTotal?: number;
+  navigationTiming?: NavigationTiming;
   accessibility?: AccessibilityReport;
   links?: { href?: string; text?: string; rawHref?: string; position?: string }[];
   twitter?: { image?: string };
@@ -146,10 +151,36 @@ export interface RenderedPageFacts extends PageView {
   phoneHrefs?: string[];
 }
 
-export interface WaterfallSummary {
-  totalTransferBytes: number;
-  scriptBytes: number;
-  imageBytes: number;
+/** @description One PerformanceResourceTiming row as the rendered-page collector copies it. */
+export interface ResourceTiming {
+  name?: string;
+  url?: string;
+  initiatorType?: string;
+  transferSize?: number;
+  encodedBodySize?: number;
+  decodedBodySize?: number;
+  startTime?: number;
+  startTimeMs?: number;
+  duration?: number;
+  durationMs?: number;
+  responseEnd?: number;
+  renderBlockingStatus?: string;
+  nextHopProtocol?: string;
+  protocol?: string;
+}
+
+/** @description Navigation milestones from the rendered page, in milliseconds. */
+export interface NavigationTiming {
+  domContentLoadedMs?: number;
+  loadEventMs?: number;
+  [field: string]: unknown;
+}
+
+/** @description One hop of a redirect chain. */
+export interface RedirectStep {
+  status?: number;
+  from?: string;
+  to?: string;
 }
 
 /** @description One checked link, image, script or other resource. */
@@ -166,6 +197,7 @@ export interface ResourceCheck {
   finalUrl?: string;
   contentLength?: number;
   guarded?: boolean;
+  redirectChain?: RedirectStep[];
 }
 
 /** @description A script or stylesheet the rendered page asked for that answered with an error. */
@@ -220,6 +252,7 @@ export interface AuditPage {
   isHtml?: boolean;
   status?: number;
   wordCount?: number;
+  title?: string;
   renderMode?: string;
   rawUnavailable?: boolean;
   transferSize?: number;
@@ -236,12 +269,9 @@ export interface AuditPage {
   plainWall?: string;
   localSchema?: LocalBusinessSchema;
   brokenAssets?: BrokenAsset[];
+  redirectChain?: RedirectStep[];
   storeFacts?: { products?: { hasOffer?: boolean }[] };
-  resourceWaterfall?: {
-    summary?: WaterfallSummary;
-    resources?: { url?: string }[];
-    renderBlockingCandidates?: { url?: string }[];
-  };
+  resourceWaterfall?: Partial<ResourceWaterfall>;
 }
 
 /** @description Why a finding is out of the site owner's hands on a hosted platform. */
@@ -290,7 +320,11 @@ export interface RepairPlanItem {
 
 /** @description A page the crawl finished: fetched raw and rendered, with its links and images checked. */
 export type CrawledPage = AuditPage &
-  Required<Pick<AuditPage, "url" | "static" | "rendered" | "linkChecks" | "imageChecks">>;
+  Required<Pick<AuditPage, "url" | "static" | "linkChecks" | "imageChecks">> & { rendered: CompleteRenderedFacts };
+
+/** @description Rendered facts of a crawled page. Both the browser collector and the static fallback always fill these. */
+export type CompleteRenderedFacts = RenderedPageFacts &
+  Required<Pick<RenderedPageFacts, "openGraph" | "twitter" | "images" | "imagesMissingAlt" | "schemaTypes">>;
 
 /** @description One request a browser tab makes, as Playwright or Puppeteer hands it over. Each driver has a different
  * subset of these methods, so the render code checks for each before calling it. */
