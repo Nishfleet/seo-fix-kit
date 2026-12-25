@@ -227,6 +227,7 @@ test("a tap anywhere on a check row opens that check's issue page", async ({ bro
   const row = page.locator("main .check-list li:has(> a)").first();
   await row.evaluate((node) => node.closest("details")?.setAttribute("open", ""));
   const href = await row.locator("a").getAttribute("href");
+  await row.scrollIntoViewIfNeeded();
   const box = await row.boundingBox();
   await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2);
   await expect(page).toHaveURL(href);
