@@ -3536,8 +3536,7 @@
   width: 140px;
 }
 
-:root[data-look="new"] .integrations-loading .integrations-text,
-:root[data-look="new"] .integrations-loading .integrations-list-end {
+:root[data-look="new"] .integrations-shape :is(.integrations-text, .integrations-list-end) {
   visibility: hidden;
 }
 
@@ -4154,11 +4153,11 @@
 
 /* Integrations: each row leads with the partner's mark (its initials on a tile in its brand colour, ringed so a dark
    tile still reads on a dark page). Once connected, a green dot sits on the mark's corner (amber when it needs attention), matching the status. */
-:root[data-look="new"] .integrations-list li {
+:root[data-look="new"] :is(.integrations-list, .integrations-shape) li {
   justify-content: flex-start;
 }
 
-:root[data-look="new"] .integrations-list .integrations-text {
+:root[data-look="new"] :is(.integrations-list, .integrations-shape) .integrations-text {
   flex: 1;
 }
 

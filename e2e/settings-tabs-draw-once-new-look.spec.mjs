@@ -11,7 +11,9 @@ const watchPanel = (page, panel) =>
     const frames = [];
     Object.defineProperty(window, "panelFrames", { value: frames });
     const frame = () => {
-      const drawn = [...document.querySelectorAll(`${selector} :is(h2, h3, .integrations-list strong)`)]
+      const drawn = [
+        ...document.querySelectorAll(`${selector} :is(h2, h3, .integrations-list strong):not([role=status] *)`)
+      ]
         .filter((node) => node.getBoundingClientRect().height > 0)
         .map((node) => node.textContent.trim());
       const last = frames.at(-1);

@@ -294,7 +294,9 @@ test("in the new look Integrations loads as its own rows, mark and text where th
   await expect(rows.first()).toBeVisible();
   const loaded = [await box(rows.nth(0)), await box(rows.nth(1)), await box(rows.nth(2))];
   const release = await hold(page, "**/api/gohighlevel");
+  const asked = page.waitForRequest("**/api/gohighlevel");
   await page.reload();
+  await asked;
   const loading = page.getByRole("status", { name: "Loading integrations" });
   await expect(loading).toBeVisible();
   for (const [index, drawn] of loaded.entries())

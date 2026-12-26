@@ -36,7 +36,10 @@ export function IntegrationsCard({ children, label }) {
           </p>
         </div>
       </div>
-      <ul aria-hidden={label ? true : undefined} className="settings-list integrations-list">
+      <ul
+        aria-hidden={label ? true : undefined}
+        className={`settings-list ${label ? "integrations-shape" : "integrations-list"}`}
+      >
         {children}
       </ul>
     </section>
@@ -48,10 +51,10 @@ export function IntegrationsShape({ label }) {
   return (
     <IntegrationsCard label={label}>
       {INTEGRATION_ROWS.map((row) => (
-        <li className="integrations-loading" key={row.mark}>
+        <li key={row.mark}>
           <span className="integrations-mark nl-loading-bar" />
           <span className="integrations-text">
-            <strong>{row.name}</strong>
+            <b>{row.name}</b>
             <span className="app-card-subtle">{row.text}</span>
           </span>
           <span className="integrations-list-end">
