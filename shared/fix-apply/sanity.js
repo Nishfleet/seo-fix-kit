@@ -1,4 +1,4 @@
-import { lastPathSegment, nullable } from "./head-html.js";
+import { lastPathSegment, storedText } from "./head-html.js";
 import { languageName, localeCandidate, matchLocale, siteLocales, translatedRefusal } from "./locale.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
@@ -40,12 +40,16 @@ export function sanityFieldPaths(doc = {}) {
   /** @type {Record<string, string>} */
   const map = {};
   for (const [key, paths] of Object.entries(PATHS)) {
-    const found = paths.find((path) => typeof at(doc, path) === "string");
+    const found = paths.find((path) => {
+      const value = at(doc, path);
+      return typeof value === "string" || (key === "jsonLd" && Boolean(value) && typeof value === "object");
+    });
     const parent = paths.find(
       (path) => path.includes(".") && at(doc, path.split(".")[0]) && typeof at(doc, path.split(".")[0]) === "object"
     );
     const path = found || parent;
-    if (path) map[key] = path;
+    /** @description A localized or structured value can't be written as one string without destroying it. */
+    if (path && (key === "jsonLd" || typeof at(doc, path) !== "object" || at(doc, path) === null)) map[key] = path;
   }
   return map;
 }
@@ -177,12 +181,13 @@ export function createSanityAdapter({ request, fetchPage }) {
     },
     async read(connection, target, keys) {
       const doc = await load(connection, target.id);
+      if (!doc) throw new Error("Sanity has no published document with that ID any more.");
       return Object.fromEntries(
         keys.map((key) => {
           const value = at(doc, target.paths[key]);
           return [
             key,
-            key === "jsonLd" && value && typeof value === "object" ? JSON.stringify(value) : nullable(value)
+            key === "jsonLd" && value && typeof value === "object" ? JSON.stringify(value) : storedText(value)
           ];
         })
       );
