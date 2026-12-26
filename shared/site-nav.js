@@ -16,7 +16,7 @@ export const SITE_NAV = [
       {
         href: "/features",
         label: "All features",
-        text: "AI answer tracking, Autopilot and link outreach, with their limits."
+        text: "What each part of the product does, with its limits."
       }
     ]
   },
