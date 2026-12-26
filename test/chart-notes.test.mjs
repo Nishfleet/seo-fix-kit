@@ -420,13 +420,13 @@ test("the daily refresh stores the dashboard feed once a day and keeps the old l
   assert.equal(stored.updates.length, 2);
 });
 
-test("the December 2026 spam update is open until the dashboard posts its end, and named on drops in its window", async () => {
+test("the December 2026 spam update ended on 9 December and is still named on drops in the week after", async () => {
   const { updateDuring } = await import("../shared/google-updates.js");
   const spam = GOOGLE_UPDATES.find((entry) => entry.id === "december-2026-spam-update");
   assert.ok(spam);
   assert.equal(spam.kind, "spam");
   assert.equal(spam.start, "2026-12-08");
-  assert.equal(spam.end, "");
+  assert.equal(spam.end, "2026-12-09");
   assert.match(spam.url, /^https:\/\/status\.search\.google\.com\/incidents\/[A-Za-z0-9]+$/);
   for (const day of ["2026-12-08", "2026-12-11", "2026-12-15"]) {
     assert.equal(updateDuring(GOOGLE_UPDATES, "2026-12-01", day)?.name, "December 2026 spam update", day);
