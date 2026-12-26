@@ -29,9 +29,12 @@ export function workedIfFor(keys = []) {
   return { metric: "clicks", text: "Worked if these pages get more clicks from Google." };
 }
 
+/** @typedef {{ impressions: number, clicks: number }} Totals */
+
+/** @param {Totals} totals */
 const rate = (totals) => (totals.impressions ? totals.clicks / totals.impressions : 0);
 
-/** @param {{ metric: string }} test @param {{ status: string, before?: any, after?: any }} row
+/** @param {{ metric: string }} test @param {{ status: string, before?: any, after?: any, daysAfter?: unknown }} row
  * @returns {"met" | "not_met" | "early_met" | "early_not_met" | "too_little_data" | "waiting"} */
 export function workedIfResult(test, row) {
   const result = judged(test, row);

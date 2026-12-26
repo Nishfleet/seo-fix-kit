@@ -1,5 +1,6 @@
 const MAX_URL_LENGTH = 2000;
 
+/** @param {unknown} value */
 export function checkedPageUrl(value) {
   const raw = String(value || "").trim();
   if (!raw || raw.length > MAX_URL_LENGTH) return "";
@@ -14,17 +15,20 @@ export function checkedPageUrl(value) {
   return parsed.href;
 }
 
+/** @param {unknown} value */
 export function checkHandoffHref(value) {
   const url = checkedPageUrl(value);
   return url ? `/beta?url=${encodeURIComponent(url)}` : "/beta";
 }
 
+/** @param {unknown} search @param {unknown} stored */
 export function handoffPageUrl(search, stored) {
   return checkedPageUrl(new URLSearchParams(String(search || "")).get("url")) || checkedPageUrl(stored);
 }
 
 const BETA_PATH = /^\/beta(\/[A-Za-z0-9._/-]*)?$/;
 
+/** @param {unknown} value */
 function safeBetaPath(value) {
   const path = String(value || "");
   if (path.length > 200 || !BETA_PATH.test(path) || path.includes("..") || path.includes("//")) return "/beta";
@@ -34,6 +38,7 @@ function safeBetaPath(value) {
 const CHOSEN_PLANS = new Set(["proof_monitoring", "agency_workspace"]);
 const CHOSEN_INTERVALS = new Set(["month", "year"]);
 
+/** @param {unknown} search */
 export function chosenPlan(search) {
   const params = new URLSearchParams(String(search || ""));
   const plans = params.getAll("plan");
@@ -45,6 +50,7 @@ export function chosenPlan(search) {
   };
 }
 
+/** @param {unknown} pathname @param {unknown} [checkedUrl] @param {unknown} [search] */
 export function betaReturnPath(pathname, checkedUrl = "", search = "") {
   const url = checkedPageUrl(checkedUrl);
   const path = safeBetaPath(pathname);
@@ -58,6 +64,7 @@ export function betaReturnPath(pathname, checkedUrl = "", search = "") {
 
 const RETURN_KEYS = ["url", "plan", "interval"];
 
+/** @param {unknown} value */
 export function safeBetaReturnPath(value) {
   const raw = String(value || "").trim();
   const mark = raw.indexOf("?");
