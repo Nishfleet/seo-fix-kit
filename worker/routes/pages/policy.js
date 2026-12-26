@@ -14,6 +14,7 @@ import {
   brandedTitle,
   fitDescription,
   legalContents,
+  longDate,
   pageSocialHead,
   siteFooter,
   siteHeader,
@@ -326,12 +327,36 @@ export const termsHtml = (origin, env = {}, { newLook = false } = {}) =>
 
 const LAST_UPDATED = /\n\s*<p>(Last updated: [^<]*)<\/p>/;
 
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+];
+
+/** @param {string} line */
+export const updatedByline = (line) => {
+  const [, month, day, year] = /^Last updated: (\w+) (\d{1,2}), (\d{4})\.?$/.exec(line) || [];
+  const index = MONTH_NAMES.indexOf(month);
+  if (index < 0) return line;
+  const iso = `${year}-${String(index + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
+  return `Last updated: <time datetime="${iso}">${longDate(iso)}</time>`;
+};
+
 /** @param {PolicyPreview & { title: string, body: string }} page */
 const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = true, aside = false, end = "" }) => {
   const updated = LAST_UPDATED.exec(body)?.[1];
   const rest = body.replace(LAST_UPDATED, "");
   const heading = `<p class="eyebrow">${eyebrow}</p>
-      <h1>${escapeHtml(title)}</h1>${updated ? `<p class="byline">${updated}</p>` : ""}`;
+      <h1>${escapeHtml(title)}</h1>${updated ? `<p class="byline">${updatedByline(updated)}</p>` : ""}`;
   if (aside)
     return `<main class="hero-light nl-prose aside-page" id="main"><div class="aside-page-head">
       ${heading}

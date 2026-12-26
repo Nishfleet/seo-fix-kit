@@ -74,8 +74,10 @@ test.describe("without scripts", () => {
       await expect(params).toBeVisible();
       await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
       const response = page.locator("#getAudit details.api-response");
-      await expect(response.locator("pre.api-code")).toBeHidden();
-      await response.locator("> summary").click();
+      if (page.viewportSize().width < 1200) {
+        await expect(response.locator("pre.api-code")).toBeHidden();
+        await response.locator("> summary").click();
+      }
       await expect(response.locator("pre.api-code")).toBeVisible();
     });
   }
@@ -136,7 +138,7 @@ for (const look of ["", "?look=new"]) {
       await expect(response).not.toHaveAttribute("open", "");
       if (width >= 1200) {
         await expect(page.locator("#getAudit details.api-examples pre.api-code").first()).toBeVisible();
-        await response.locator("> summary").click();
+        await expect(response.locator("> summary")).toBeHidden();
         await expect(response.locator("pre.api-code")).toBeVisible();
       }
     });

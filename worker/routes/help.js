@@ -3,6 +3,7 @@ import { HELP_ARTICLES, HELP_CATEGORIES, helpArticle, helpArticleMarkdown } from
 import { ISSUE_AREAS, ISSUE_LIBRARY } from "../../shared/issue-library.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { llmsText, publicProductPageHtml } from "./pages.js";
+import { legalContents, longDate } from "./pages/layout.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import { referralsOn } from "../lib/referrals.js";
 import { ssoProviders } from "../lib/sso.js";
@@ -467,6 +468,12 @@ const helpJumpNav = (origin, current, installs) => {
   return `<details class="help-jump"><summary>All help articles${category ? `<span>In ${escapeHtml(category.title)}</span>` : ""}</summary><nav aria-label="Help center"><ul><li><a href="${origin}/docs">Help center home</a></li>${groups}</ul></nav></details>`;
 };
 
+/** @param {string} body */
+const onThisPage = (body) => {
+  const contents = legalContents(body);
+  return `${contents.body}${contents.toc}`;
+};
+
 export function helpArticleHtml(origin, slug, installs = {}, { newLook = false } = {}) {
   const article = helpArticle(slug);
   if (!article) return null;
@@ -519,7 +526,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
         ${(newLook ? withEventGrid : (blocks) => blocks)(
           article.body.map((block) => blockHtml(block, origin, installs, newLook)).filter(Boolean)
         ).join("\n        ")}
-        <p class="help-meta">Updated ${escapeHtml(article.updated)} · <a href="${url}.md">Markdown</a></p>
+        <p class="help-meta">Updated ${newLook ? `<time datetime="${escapeHtml(article.updated)}">${longDate(String(article.updated))}</time>` : escapeHtml(article.updated)} · <a href="${url}.md">Markdown</a></p>
       </article>`;
   const relatedBand = (listClass) =>
     related.length
@@ -546,7 +553,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       ? `
       <div class="side-layout">
         ${helpSideNav(origin, article, installs)}
-        <div class="side-body">${helpJumpNav(origin, article, installs)}${articleBody(false)}${relatedBand("help-cards related-list")}
+        <div class="side-body">${helpJumpNav(origin, article, installs)}${onThisPage(`${articleBody(false)}${relatedBand("help-cards related-list")}`)}
         </div>
       </div>`
       : `${articleBody(true)}${relatedBand("help-cards")}`
