@@ -5,12 +5,15 @@ import { busyReport, seed, signIn } from "./support/report-session.mjs";
  * @returns {Promise<boolean>} whether presses across that height, around its middle, still reach it */
 const takesHeight = async (control, side) => {
   await control.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  return control.evaluate((element, reach) => {
-    const box = element.getBoundingClientRect();
-    const x = box.left + Math.min(box.width, 60) / 2;
-    const y = box.top + box.height / 2;
-    return [y - reach, y + reach].every((top) => element.contains(document.elementFromPoint(x, top)));
-  }, side / 2 - 1.5);
+  return control.evaluate(
+    (element, reach) => {
+      const box = element.getBoundingClientRect();
+      const x = box.left + Math.min(box.width, 60) / 2;
+      const y = box.top + box.height / 2;
+      return [y - reach, y + reach].every((top) => element.contains(document.elementFromPoint(x, top)));
+    },
+    side / 2 - 1.5
+  );
 };
 
 test("the Fix Pack fold and the problem drawer's guide link take a press at full target height", async ({
