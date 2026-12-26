@@ -2,6 +2,25 @@ import { classifyPage } from "./competitor-playbook.js";
 import { registrableDomain } from "./link-graph.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").VerticalFacts} VerticalFacts */
+/** @typedef {"stats-page" | "price-index" | "benchmark-report" | "calculator" | "map" | "dataset" | "annual-survey"} DataAssetType */
+/** @typedef {keyof typeof LINKERS} LinkerKey */
+/** @typedef {{ label: string, weight: number, linkers: LinkerKey[], title: (topic: string, year: number) => string }} DataAssetTypeSpec */
+/** @typedef {string | { name?: string, city?: string } | null | undefined} CityInput */
+/** @typedef {{ query?: string, impressions?: unknown, clicks?: unknown, position?: unknown, pageUrl?: string, page?: string, searchVolume?: unknown, volume?: unknown }} KeywordInputRow */
+/** @typedef {{ url?: string, title?: string, refDomains?: unknown }} CompetitorPageInput */
+/** @typedef {{ query: string, impressions: number, clicks: number, position: number | null, page: string, volume: number }} DemandRow */
+/** @typedef {{ source: string, label: string, evidence: string[] }} DataFeed */
+/** @typedef {{ type: DataAssetType, topic: string, title?: string, own: number, feeds: DataFeed[], linkers?: LinkerKey[], outline: string[] }} AssetSeed */
+/** @typedef {AssetSeed & { rows: DemandRow[] }} AssetIdea */
+/** @typedef {{ url: string, title: string, domain: string, refDomains: number, type: DataAssetType }} CompetitorAssetRow */
+/** @typedef {{ name: string, price: number, currency: string, category: string, url: string }} PricePoint */
+/** @typedef {ReturnType<typeof siteDataFacts>} SiteDataFacts */
+/** @typedef {{ site?: string, pages?: AuditPage[], keywordRows?: KeywordInputRow[], competitorPages?: CompetitorPageInput[], cities?: CityInput[], now?: number }} DataAssetInput */
+/** @typedef {{ url?: string, origin?: string, pages?: AuditPage[], keywordRankAudit?: { rows?: KeywordInputRow[] } | null, serviceCity?: { cities?: CityInput[] } | null }} DataAssetReport */
+/** @typedef {{ status?: string, competitors?: { topPages?: CompetitorPageInput[] }[], gaps?: { references?: string[], workingTitle?: string, topic?: string, refDomains?: number | null }[] }} DataAssetPlaybook */
+
 export const DATA_ASSETS_SHOWN = 12;
 export const MIN_PRICE_POINTS = 5;
 export const MIN_QUERY_IMPRESSIONS = 20;
@@ -24,6 +43,7 @@ const LINKERS = {
   tools: "Resource lists and 'best free tools' roundups"
 };
 
+/** @type {Readonly<Record<DataAssetType, DataAssetTypeSpec>>} */
 export const DATA_ASSET_TYPES = Object.freeze({
   "stats-page": {
     label: "Stats page",
@@ -69,6 +89,7 @@ export const DATA_ASSET_TYPES = Object.freeze({
   }
 });
 
+/** @type {[DataAssetType, RegExp][]} */
 const INTENT_RULES = [
   ["calculator", /\b(?:cost of|costs? to|how much (?:does|do|is|are|to)|calculator|estimator?|estimate)\b/],
   ["price-index", /\b(?:prices?|pricing|price index|cheapest|most expensive)\b/],
@@ -95,14 +116,20 @@ const INTENT_WORDS = new Set(
 const ASSET_PAGE =
   /\b(?:statistics|stats|report|survey|index|benchmarks?|calculator|map|dataset|data|trends|study|research)\b/i;
 
+/** @param {unknown} value */
 const num = (value) => {
   const number = Number(String(value ?? "").replace(/[^0-9.]/g, ""));
   return Number.isFinite(number) && number > 0 ? number : 0;
 };
+/** @param {number} value */
 const round = (value) => (value >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
+/** @param {number | null | undefined} value */
 const count = (value) => new Intl.NumberFormat("en-US").format(Math.round(value || 0));
+/** @param {number} value @param {string} one @param {string} many */
 const plural = (value, one, many) => `${count(value)} ${value === 1 ? one : many}`;
+/** @param {unknown} text */
 const capital = (text) => String(text || "").replace(/^\w/, (letter) => letter.toUpperCase());
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     return new URL(url).pathname || "/";
@@ -111,12 +138,15 @@ const pathOf = (url) => {
   }
 };
 
+/** @param {unknown} query
+ * @returns {DataAssetType | ""} */
 export function dataIntent(query) {
   const text = String(query || "").toLowerCase();
   if (LINK_SCHEME.test(text)) return "";
   return INTENT_RULES.find(([, rule]) => rule.test(text))?.[0] || "";
 }
 
+/** @param {unknown} query @param {string} [brand] */
 export function queryTopic(query, brand = "") {
   return String(query || "")
     .toLowerCase()
@@ -126,6 +156,7 @@ export function queryTopic(query, brand = "") {
     .join(" ");
 }
 
+/** @param {unknown} text */
 const tokens = (text) =>
   new Set(
     String(text || "")
@@ -134,21 +165,30 @@ const tokens = (text) =>
       .filter((word) => word.length > 2 && !INTENT_WORDS.has(word))
       .map((word) => word.replace(/(?:ies)$/, "y").replace(/s$/, ""))
   );
+/** @param {unknown} a @param {unknown} b */
 const overlaps = (a, b) => [...tokens(a)].some((word) => tokens(b).has(word));
 
+/** @param {number[]} values */
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+/** @param {AuditPage[] | null} [pages] @param {CityInput[] | null} [cities] */
 export function siteDataFacts(pages = [], cities = []) {
   const seen = new Set();
+  /** @type {PricePoint[]} */
   const products = [];
+  /** @type {VerticalFacts["jobs"]} */
   const jobs = [];
+  /** @type {VerticalFacts["recipes"]} */
   const recipes = [];
+  /** @type {VerticalFacts["events"]} */
   const events = [];
+  /** @type {Set<string>} */
   const places = new Set();
+  /** @type {Record<string, number>} */
   const pageTypes = {};
   for (const page of pages || []) {
     const url = page.finalUrl || page.url || "";
@@ -169,6 +209,7 @@ export function siteDataFacts(pages = [], cities = []) {
         url: product.url || url
       });
     }
+    /** @type {Partial<VerticalFacts>} */
     const facts = page.verticalFacts || {};
     jobs.push(...(facts.jobs || []).filter((job) => job.title));
     recipes.push(...(facts.recipes || []).filter((recipe) => recipe.name));
@@ -184,18 +225,22 @@ export function siteDataFacts(pages = [], cities = []) {
   return { products, jobs, recipes, events, places: [...places].filter(Boolean), pageTypes };
 }
 
+/** @param {PricePoint[]} products */
 function priceGroups(products) {
+  /** @type {Map<string, PricePoint[]>} */
   const groups = new Map();
   for (const product of products) {
     const key = product.category || "";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(product);
+    const group = groups.get(key) || [];
+    if (!groups.has(key)) groups.set(key, group);
+    group.push(product);
   }
   const named = [...groups.entries()].filter(([key, rows]) => key && rows.length >= MIN_PRICE_POINTS);
   if (named.length) return named.map(([category, rows]) => ({ category, rows }));
   return products.length >= MIN_PRICE_POINTS ? [{ category: "", rows: products }] : [];
 }
 
+/** @param {PricePoint[]} rows */
 function priceEvidence(rows) {
   const currency = rows.find((row) => row.currency)?.currency || "";
   const same = rows.filter((row) => (row.currency || "") === currency);
@@ -210,7 +255,9 @@ function priceEvidence(rows) {
   ];
 }
 
+/** @param {SiteDataFacts} facts @param {string} siteName */
 function crawlSeeds(facts, siteName) {
+  /** @type {AssetSeed[]} */
   const seeds = [];
   for (const group of priceGroups(facts.products)) {
     seeds.push({
@@ -329,7 +376,9 @@ function crawlSeeds(facts, siteName) {
   return seeds;
 }
 
+/** @param {KeywordInputRow[] | null} rows @param {string} brand */
 function querySeeds(rows, brand) {
+  /** @type {Map<string, { type: DataAssetType, topic: string, rows: DemandRow[] }>} */
   const clusters = new Map();
   for (const row of rows || []) {
     const query = String(row.query || "").trim();
@@ -359,9 +408,14 @@ function querySeeds(rows, brand) {
     .filter((cluster) => cluster.impressions >= MIN_QUERY_IMPRESSIONS || cluster.volume >= 50);
 }
 
+/** @param {CompetitorPageInput[] | null} [pages]
+ * @returns {CompetitorAssetRow[]} */
 function competitorRows(pages = []) {
   return (pages || [])
-    .filter((page) => page?.url && num(page.refDomains) >= MIN_COMPETITOR_REF_DOMAINS)
+    .filter(
+      /** @returns {page is CompetitorPageInput & { url: string }} */
+      (page) => Boolean(page?.url) && num(page.refDomains) >= MIN_COMPETITOR_REF_DOMAINS
+    )
     .filter((page) => ASSET_PAGE.test(`${pathOf(page.url).replace(/[-/_]/g, " ")} ${page.title || ""}`))
     .filter((page) => !LINK_SCHEME.test(`${page.url} ${page.title || ""}`))
     .map((page) => ({
@@ -373,14 +427,17 @@ function competitorRows(pages = []) {
     }));
 }
 
+/** @param {DataAssetType} type @param {LinkerKey[]} [extra] */
 const linkersFor = (type, extra = []) =>
   [...new Set([...extra, ...DATA_ASSET_TYPES[type].linkers])].map((key) => LINKERS[key]);
 
+/** @param {DataAssetType} type @param {{ rows: { query: string }[] }} cluster */
 function queryOutline(type, cluster) {
   const asked = cluster.rows
     .slice(0, 3)
     .map((row) => `"${row.query}"`)
     .join(", ");
+  /** @type {Record<DataAssetType, string[]>} */
   const base = {
     "stats-page": [
       `The 10 numbers people search for, each a sentence a writer can quote: ${asked}`,
@@ -416,6 +473,7 @@ function queryOutline(type, cluster) {
   return [...base[type], "Update it every year at the same URL and say when it was last updated"];
 }
 
+/** @param {DemandRow[]} rows */
 function demandOf(rows) {
   return {
     impressions: rows.reduce((sum, row) => sum + row.impressions, 0),
@@ -425,6 +483,8 @@ function demandOf(rows) {
   };
 }
 
+/** @param {{ type: DataAssetType, demand: { impressions: number, volume: number }, competitorProof: { refDomains: number }[] }} idea
+ * @param {number} ownPoints */
 function scoreIdea(idea, ownPoints) {
   const demand = idea.demand.impressions ? Math.min(30, Math.round(Math.log10(idea.demand.impressions + 1) * 9)) : 0;
   const volume = idea.demand.volume ? Math.min(10, Math.round(Math.log10(idea.demand.volume + 1) * 3)) : 0;
@@ -433,6 +493,7 @@ function scoreIdea(idea, ownPoints) {
   return Math.min(100, ownPoints + demand + volume + competitor + DATA_ASSET_TYPES[idea.type].weight);
 }
 
+/** @param {DataAssetInput} [input] */
 export function buildDataAssetIdeas({
   site = "",
   pages = [],
@@ -448,6 +509,7 @@ export function buildDataAssetIdeas({
   const facts = siteDataFacts(pages, cities);
   const queries = querySeeds(keywordRows, brand);
   const rivals = competitorRows(competitorPages);
+  /** @type {AssetIdea[]} */
   const ideas = crawlSeeds(facts, siteName).map((seed) => ({ ...seed, rows: [] }));
 
   for (const cluster of queries) {
@@ -471,14 +533,16 @@ export function buildDataAssetIdeas({
   }
 
   const ownQueries = (keywordRows || []).map((row) => String(row.query || "")).filter(Boolean);
+  /** @type {Map<AssetIdea, CompetitorAssetRow[]>} */
   const proofFor = new Map();
   for (const rival of rivals) {
     const host =
       ideas.find((idea) => idea.type === rival.type && overlaps(idea.topic, rival.title || pathOf(rival.url))) ||
       ideas.find((idea) => overlaps(idea.topic, rival.title || pathOf(rival.url)));
     if (host) {
-      if (!proofFor.has(host)) proofFor.set(host, []);
-      proofFor.get(host).push(rival);
+      const proof = proofFor.get(host) || [];
+      if (!proofFor.has(host)) proofFor.set(host, proof);
+      proof.push(rival);
       continue;
     }
     const related = ownQueries.filter(
@@ -490,6 +554,7 @@ export function buildDataAssetIdeas({
       registrableDomain(rival.url).split(".")[0]
     );
     if (!topic) continue;
+    /** @type {AssetIdea} */
     const seed = {
       type: rival.type,
       topic,
@@ -499,7 +564,7 @@ export function buildDataAssetIdeas({
       rows: (keywordRows || [])
         .filter((row) => related.includes(String(row.query || "")))
         .map((row) => ({
-          query: row.query,
+          query: String(row.query || ""),
           impressions: num(row.impressions),
           clicks: num(row.clicks),
           position: Number(row.position) || null,
@@ -602,6 +667,7 @@ export function buildDataAssetIdeas({
   };
 }
 
+/** @param {{ status?: string, ideas?: unknown[] } | null} [result] */
 export function dataAssetsTeaser(result) {
   return {
     status: result?.status === "ready" ? "locked" : result?.status || "empty",
@@ -610,6 +676,7 @@ export function dataAssetsTeaser(result) {
   };
 }
 
+/** @param {DataAssetReport} [report] @param {CompetitorPageInput[]} [competitorPages] @param {number} [now] */
 export function reportDataAssetInput(report = {}, competitorPages = [], now = Date.now()) {
   return {
     site: report.url || report.origin || "",
@@ -621,6 +688,8 @@ export function reportDataAssetInput(report = {}, competitorPages = [], now = Da
   };
 }
 
+/** @param {DataAssetPlaybook | null} [playbook]
+ * @returns {CompetitorPageInput[]} */
 export function playbookAssetPages(playbook) {
   if (playbook?.status !== "ready") return [];
   return [

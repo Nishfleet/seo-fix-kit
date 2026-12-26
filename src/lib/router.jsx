@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LocationStoreContext, RouterContext, locationStore, useNavigate } from "./router-hooks.js";
 
-function currentLocation(type) {
+/** @param {string} type @param {{ pathname: string, arrival: number } | null} [previous] @returns the browser's
+ *   location; arrival counts the navigations that opened another page by a link, Back or Forward, and stays 0 on the
+ *   first page load, so the new page's heading can take focus without the first page stealing it */
+function currentLocation(type, previous = null) {
   const { pathname, search, hash } = window.location;
-  return { pathname, search, hash, state: window.history.state?.usr ?? null, type };
+  const arrived = previous && type !== "REPLACE" && pathname !== previous.pathname;
+  const arrival = (previous?.arrival || 0) + (arrived ? 1 : 0);
+  return { pathname, search, hash, state: window.history.state?.usr ?? null, type, arrival };
 }
 
 export function BrowserRouter({ children }) {
@@ -17,10 +22,10 @@ export function BrowserRouter({ children }) {
     [store]
   );
   useEffect(() => {
-    const onPop = () => setLocation(currentLocation("POP"));
+    const onPop = () => setLocation(currentLocation("POP", store.location()));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [setLocation]);
+  }, [store, setLocation]);
   const navigate = useCallback(
     (to, { replace = false, state = null } = {}) => {
       const target = new URL(String(to), window.location.href);
@@ -28,9 +33,9 @@ export function BrowserRouter({ children }) {
       const same = href === `${window.location.pathname}${window.location.search}${window.location.hash}`;
       const method = replace || same ? "replaceState" : "pushState";
       window.history[method]({ usr: state }, "", href);
-      setLocation(currentLocation(method === "pushState" ? "PUSH" : "REPLACE"));
+      setLocation(currentLocation(method === "pushState" ? "PUSH" : "REPLACE", store.location()));
     },
-    [setLocation]
+    [store, setLocation]
   );
   const value = useMemo(() => ({ location, navigate }), [location, navigate]);
   const routing = useMemo(() => ({ ...store, navigate }), [store, navigate]);
@@ -45,7 +50,14 @@ export function StaticRouter({ location: url = "/", children }) {
   const value = useMemo(() => {
     const parsed = new URL(url, "https://static.invalid");
     return {
-      location: { pathname: parsed.pathname, search: parsed.search, hash: parsed.hash, state: null, type: "POP" },
+      location: {
+        pathname: parsed.pathname,
+        search: parsed.search,
+        hash: parsed.hash,
+        state: null,
+        type: "POP",
+        arrival: 0
+      },
       navigate: () => {}
     };
   }, [url]);

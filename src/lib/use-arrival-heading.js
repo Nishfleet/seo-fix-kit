@@ -1,18 +1,21 @@
-import { useEffect, useRef } from "react";
+import { useRef, useState } from "react";
 import { focusInPlace } from "./focus-in-place.js";
-import { useLocation } from "./router-hooks.js";
+import { useLocationSelector } from "./router-hooks.js";
+import { useFocusRequest } from "./use-focus-result.js";
 
-/** @returns {import("react").MutableRefObject<any>} a ref for the page's h1 (tabIndex -1), focused once without
- *   scrolling when the page was opened by a navigation whose state asks for focusHeading, such as signing in or
- *   adding a site. A page whose content arrives late doesn't take focus from something the person has since moved
- *   it to, such as a menu they opened while it loaded. */
+/** @returns {import("react").MutableRefObject<any>} a ref for the page's h1 (tabIndex -1). The heading takes focus,
+ *   without scrolling, once for each navigation that opened the page by a link, Back or Forward, and when the page
+ *   was opened by a navigation whose state asks for focusHeading, such as signing in. It never takes focus on the
+ *   first page load, and it leaves focus alone when the person has it somewhere in the page, such as the nav link
+ *   they clicked or a menu they opened while the page loaded. */
 export function useArrivalHeading() {
-  const location = useLocation();
   const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
-  const wanted = useRef(Boolean(location.state?.focusHeading));
-  useEffect(() => {
-    if (wanted.current && !focusMoved()) focusInPlace(heading.current, { reveal: false });
-  }, []);
+  const arrival = useLocationSelector((location) => location.arrival || 0);
+  const askedOnOpen = useLocationSelector((location) => Boolean(location.state?.focusHeading));
+  const [asked] = useState(() => askedOnOpen && "asked");
+  useFocusRequest(arrival || asked, () => {
+    if (!focusMoved()) focusInPlace(heading.current, { reveal: false });
+  });
   return heading;
 }
 

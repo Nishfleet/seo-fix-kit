@@ -9,6 +9,8 @@ import { LEAD_CATEGORIES, leadRows } from "../../../../shared/agency-leads.js";
 import { LoadingState, NoMatches } from "../../../components/look/Look.jsx";
 import { enc, get, send, KEYS, PAGE_SIZE, plural, firstOnPage } from "./helpers.js";
 import { ListSearch, ListPager } from "./ListControls.jsx";
+import { useUrlState } from "../../../lib/use-url-state.js";
+import { useUrlPage } from "../../../lib/use-url-list.js";
 import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
 
 function LeadFinder({ onUse, quiet = false }) {
@@ -275,8 +277,8 @@ export function ProspectsNew() {
   });
   const rows = prospects.data?.prospects || [];
   const done = rows.filter((row) => row.status === "done").length;
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const [page, setPage] = useUrlPage();
   const words = query.trim().toLowerCase();
   const found = rows.filter(
     (row) =>
@@ -286,10 +288,6 @@ export function ProspectsNew() {
         .includes(words)
   );
   const first = firstOnPage(page, found.length);
-  const onQuery = (value) => {
-    setQuery(value);
-    setPage(0);
-  };
   const checkButton = (
     <button className="app-button-secondary" onClick={() => setChecking(true)} type="button">
       Check a list

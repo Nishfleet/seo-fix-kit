@@ -57,9 +57,15 @@ const IN_USE_SQL = [
     LIMIT 1`
 ];
 
+/** @typedef {{ open: (env: Env, sealed: unknown, context: string) => Promise<unknown>, seal: (env: Env, value: unknown, context: string) => Promise<unknown> }} SecretBox */
+/** @typedef {{ table: string, column: string, box: SecretBox, context: (row: Record<string, unknown>, email: string) => string }} ResealSpec A column sealed with the owner's address in its associated data */
+/** @typedef {{ token_hash: string, user_email: string, new_email: string, expires_at: string, used_at: string | null, cancelled_at: string | null }} PendingEmailChangeRow */
+/** @typedef {{ ok: boolean, status?: number, error?: string }} CheckResult */
+
 const secret = { open: openSecret, seal: sealSecret };
 const json = { open: openJson, seal: sealJson };
 
+/** @type {ResealSpec[]} */
 const RESEAL = [
   {
     table: "google_connections",
@@ -120,7 +126,8 @@ const RESEAL = [
     table: "analytics_sources",
     column: "config_sealed",
     box: json,
-    context: (row, email) => analyticsSealContext(email, row.target_host)
+    context: (row, email) =>
+      analyticsSealContext(email, /** @type {string} analytics_sources.target_host is NOT NULL */ (row.target_host))
   },
   {
     table: "ghl_connections",
@@ -144,11 +151,13 @@ const RESEAL = [
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** @param {unknown} value */
 export function cleanNewEmail(value) {
   const email = normalizeEmail(value);
   return email && email.length <= 254 && EMAIL_SHAPE.test(email) ? email : "";
 }
 
+/** @param {Env} env @param {string} email */
 export async function emailInUse(env, email) {
   for (const sql of IN_USE_SQL) {
     if (await env.WAITLIST_DB.prepare(sql).bind(email).first()) return true;
@@ -156,14 +165,16 @@ export async function emailInUse(env, email) {
   return false;
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {unknown} email */
 export async function currentAccountEmail(env, email) {
   let current = normalizeEmail(email);
   if (!current || !env?.WAITLIST_DB) return current;
   for (let hop = 0; hop < 5; hop += 1) {
-    const row = await env.WAITLIST_DB.prepare("SELECT new_email FROM account_email_moves WHERE old_email = ? LIMIT 1")
-      .bind(current)
-      .first()
-      .catch(() => null);
+    const row = await /** @type {Promise<{ new_email: string | null } | null>} */ (
+      env.WAITLIST_DB.prepare("SELECT new_email FROM account_email_moves WHERE old_email = ? LIMIT 1")
+        .bind(current)
+        .first()
+    ).catch(() => null);
     if (!row?.new_email) return current;
     current = row.new_email;
   }
@@ -183,7 +194,7 @@ async function send(env, to, build, tag, language) {
     await sendWorkerEmail(env, { to, ...message, tag });
     return true;
   } catch (error) {
-    console.error("Email change message failed", error?.message || "");
+    console.error("Email change message failed", /** @type {Error | undefined} */ (error)?.message || "");
     return false;
   }
 }
@@ -199,8 +210,10 @@ function randomSixDigits() {
   return String(values[0] % 1_000_000).padStart(6, "0");
 }
 
+/** @param {string} id @param {string} code */
 const codeHash = (id, code) => sha256Hex(`email-change-code:${id}:${code}`);
 
+/** @param {Env} env @param {string} from @param {string} to @returns {Promise<CheckResult>} */
 async function checkNewEmail(env, from, to) {
   if (!to) return { ok: false, status: 400, error: "Enter a valid email address." };
   if (to === from) return { ok: false, status: 400, error: "That's already your sign-in email." };
@@ -266,9 +279,11 @@ export async function sendEmailChangeCode(env, { userEmail, newEmail, sessionHas
   return { ok: true, newEmail: to };
 }
 
+/** @param {Env} env @param {{ from: string, to: string, sessionHash: string, code: string, now: Date }} attempt @returns {Promise<CheckResult>} */
 async function spendEmailChangeCode(env, { from, to, sessionHash, code, now }) {
   const wrong = { ok: false, status: 401, error: "That code isn't right, or it expired. Ask for a new one." };
   if (!/^\d{6}$/.test(String(code || ""))) return wrong;
+  /** @type {{ id: string, code_hash: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, code_hash FROM email_change_codes WHERE user_email = ? AND new_email = ? AND session_hash = ? AND
       used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1`
@@ -424,24 +439,30 @@ export async function emailChangeForCancel(env, token, now = new Date()) {
   return row;
 }
 
+/** @param {Env} env @param {unknown} token @param {Date} [now] */
 export async function pendingEmailChange(env, token, now = new Date()) {
   if (!/^[a-f0-9]{64}$/.test(String(token || ""))) return null;
+  /** @type {PendingEmailChangeRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     "SELECT token_hash, user_email, new_email, expires_at, used_at, cancelled_at FROM email_change_requests WHERE token_hash = ? LIMIT 1"
   )
-    .bind(await sha256Hex(token))
+    .bind(await sha256Hex(/** @type {string} the regex just matched it */ (token)))
     .first();
   if (!row || row.used_at || row.cancelled_at || row.expires_at <= now.toISOString()) return null;
   return row;
 }
 
+/** @param {Env} env @param {string} oldEmail @param {string} newEmail */
 async function identityStatements(env, oldEmail, newEmail) {
+  /** @type {D1Result<{ name: string }>} */
   const { results: tables = [] } = await env.WAITLIST_DB.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
   ).all();
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
   for (const { name } of tables) {
     if (SKIP_TABLES.has(name) || !/^[A-Za-z0-9_]+$/.test(name)) continue;
+    /** @type {D1Result<{ name: string }>} */
     const { results: columns = [] } = await env.WAITLIST_DB.prepare(`PRAGMA table_info("${name}")`).all();
     for (const { name: column } of columns) {
       if (!IDENTITY_COLUMNS.includes(column)) continue;
@@ -453,7 +474,9 @@ async function identityStatements(env, oldEmail, newEmail) {
   return statements;
 }
 
+/** @param {Env} env @param {string} oldEmail @param {string} newEmail */
 async function resealStatements(env, oldEmail, newEmail) {
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
   let failed = 0;
   for (const spec of RESEAL) {
@@ -481,6 +504,7 @@ async function resealStatements(env, oldEmail, newEmail) {
   return { statements, failed };
 }
 
+/** @param {string} key @param {ArrayBuffer} bytes @returns {string[]} */
 function shareTokens(key, bytes) {
   if (!key.endsWith(".entry.json") && !key.endsWith("/index.json")) return [];
   let parsed;
@@ -490,9 +514,12 @@ function shareTokens(key, bytes) {
     return [];
   }
   const entries = Array.isArray(parsed?.briefs) ? parsed.briefs : [parsed];
-  return entries.map((entry) => String(entry?.share?.token || "")).filter((token) => /^[a-f0-9]{40}$/.test(token));
+  return entries
+    .map((/** @type {any} a stored brief entry (JSON) */ entry) => String(entry?.share?.token || ""))
+    .filter((/** @type {string} */ token) => /^[a-f0-9]{40}$/.test(token));
 }
 
+/** @param {Env} env @param {string} token @param {string} newEmail */
 async function moveBriefShare(env, token, newEmail) {
   const key = `content-briefs/shares/${await sha256Hex(token)}.json`;
   const object = await env.REPORTS.get(key);
@@ -503,13 +530,18 @@ async function moveBriefShare(env, token, newEmail) {
   });
 }
 
+/** @param {Env} env @param {string} oldEmail @param {string} newEmail */
 async function moveBriefs(env, oldEmail, newEmail) {
   if (!env.REPORTS?.list) return;
+  /** @param {string} email */
   const folder = async (email) => `content-briefs/${(await sha256Hex(email)).slice(0, 32)}/`;
   const [from, to] = await Promise.all([folder(oldEmail), folder(newEmail)]);
+  /** @type {Set<string>} */
   const tokens = new Set();
+  /** @type {string | undefined} */
   let cursor;
   do {
+    /** @type {R2Objects} */
     const page = await env.REPORTS.list({ prefix: from, cursor });
     for (const object of page.objects || []) {
       const body = await env.REPORTS.get(object.key);
@@ -570,11 +602,16 @@ export async function moveAccountEmail(
     ...alsoRun
   ]);
   await moveBriefs(env, oldEmail, newEmail).catch((error) =>
-    console.error("Moving content briefs after an email change failed", error?.message || "")
+    console.error(
+      "Moving content briefs after an email change failed",
+      /** @type {Error | undefined} */ (error)?.message || ""
+    )
   );
   return { tables: identity.length, resealed: reseal.statements.length, resealFailed: reseal.failed };
 }
 
+/** @param {Env} env @param {unknown} token @param {Date} [now]
+ * @returns {Promise<{ ok: false, error: string } | ({ ok: true, oldEmail: string, newEmail: string } & Awaited<ReturnType<typeof moveAccountEmail>>)>} */
 export async function confirmEmailChange(env, token, now = new Date()) {
   const pending = await pendingEmailChange(env, token, now);
   if (!pending)

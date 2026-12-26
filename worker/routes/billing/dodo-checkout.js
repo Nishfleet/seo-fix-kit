@@ -21,6 +21,11 @@ import {
 import { dodoProviderError, fetchDodoJson, parseDodoPricingPreview, safeDodoCheckoutUrl } from "./dodo-client.js";
 import { nonprofitCheckoutCodes } from "../../lib/discount-requests.js";
 
+/** @typedef {{ id: string, url: string, target_host?: string | null }} CheckoutReport The audit_reports columns a checkout names */
+/** @typedef {{ issueId?: string, queueItemId?: string, title?: string, status?: string }} CheckoutRepair The Repair queue item a Fix Pack checkout is for */
+/** @typedef {{ productId: string, tier?: string, returnPath: string, returnParams: Record<string, string>, email: string, metadata: Record<string, string>, discountCodes?: string[], subscriptionData?: Record<string, unknown> | null, label?: string }} CheckoutInput label is accepted and ignored */
+
+/** @param {Request} request @param {Env} env @param {{ ownerEmail?: string } | null} [access] */
 export async function previewDodoFixPackPricing(request, env, access) {
   const product = fixPackProductFor(request, env);
   const country = dodoCountryFromRequest(request);
@@ -64,6 +69,7 @@ export async function previewDodoFixPackPricing(request, env, access) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {CheckoutInput} input */
 export async function createDodoCheckout(
   request,
   env,
@@ -88,6 +94,7 @@ export async function createDodoCheckout(
     request,
     { tier }
   );
+  /** @param {Record<string, unknown>} checkoutBody */
   const postCheckout = (checkoutBody) =>
     fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
       method: "POST",
@@ -129,6 +136,7 @@ export async function createDodoCheckout(
   };
 }
 
+/** @param {Request} request @param {Env} env @param {CheckoutReport} reportRow @param {{ id: string, is_test?: number | boolean | null }} fixRequest @param {{ ownerEmail: string }} access @param {CheckoutRepair | null} [selectedRepair] */
 export async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, access, selectedRepair = null) {
   const product = fixPackProductFor(request, env);
   return createDodoCheckout(request, env, {
@@ -152,6 +160,7 @@ export async function createDodoFixPackCheckout(request, env, reportRow, fixRequ
   });
 }
 
+/** @param {Request} request @param {Env} env @param {CheckoutReport} reportRow @param {{ id: string }} fixRequest @param {{ ownerEmail: string }} access @param {{ approved?: number, executable?: number }} [sprintTarget] */
 export function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, access, sprintTarget = {}) {
   return createDodoCheckout(request, env, {
     productId: dodoRepairSprintProductId(env),
@@ -171,11 +180,13 @@ export function createDodoRepairSprintCheckout(request, env, reportRow, fixReque
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} productId @returns {Promise<string[]>} */
 async function monitoringDiscountCodes(env, ownerEmail, productId) {
   const nonprofit = await nonprofitCheckoutCodes(env, ownerEmail);
   return nonprofit.length ? nonprofit : checkoutDiscountCodes(env, ownerEmail, productId);
 }
 
+/** @param {Request} request @param {Env} env @param {{ ownerEmail: string }} access @param {{ targetHost?: string, siteClaimId?: string, auditScheduleId?: string }} context @param {string} [interval] @param {number} [trialDays] */
 export async function createDodoMonitoringCheckout(request, env, access, context, interval = "month", trialDays = 0) {
   const { productId, tier } = planProductFor(request, env, MONITORING_PLAN, interval);
   return createDodoCheckout(request, env, {

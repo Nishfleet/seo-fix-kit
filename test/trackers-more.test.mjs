@@ -184,3 +184,12 @@ test("HubSpot gets a task with a safe HTML body, a due date and an owner", async
     "HubSpot: Authentication credentials not found."
   );
 });
+
+test("an Asana error shows Asana's message, not [object Object]", () => {
+  const payload = { errors: [{ message: "project: Not a recognized ID: 123", help: "For more information" }] };
+  assert.equal(trackerResult("asana", 400, payload).error, "Asana: project: Not a recognized ID: 123");
+  assert.equal(
+    trackerResult("jira", 400, { errorMessages: [], errors: { summary: "Field 'summary' is required." } }).error,
+    "Jira: Field 'summary' is required."
+  );
+});

@@ -1292,3 +1292,16 @@ test("AI search history shows the AI share of Search Console impressions and cli
   assert.deepEqual([history.google.share.aiCtr, history.google.share.searchCtr], [1.2, 5]);
   assert.equal(history.bing.share, null);
 });
+
+test("a Search Console AI week across New Year with its year written once counts, not dropped", async () => {
+  const { analyzeGscAiPerformance } = await import("../shared/ai-search-performance.js");
+  const result = await analyzeGscAiPerformance(
+    'Week,Impressions,Clicks\n"Dec 28 – Jan 3, 2027",70,7\n"Jan 4 – Jan 10, 2027",140,14\n',
+    { today: "2027-02-01" }
+  );
+  assert.equal(result.status, "ready");
+  assert.equal(result.impressions, 210);
+  assert.equal(result.clicks, 21);
+  assert.deepEqual(result.range, { start: "2026-12-28", end: "2027-01-10" });
+  assert.equal(result.daily.length, 14);
+});

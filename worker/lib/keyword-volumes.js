@@ -40,7 +40,7 @@ const GOOGLE_ADS_VERSION = "v26";
 const GOOGLE_ADS_BATCH = 1000;
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live";
 const DATAFORSEO_BATCH = 1000;
-export const DATAFORSEO_VOLUME_COST_USD = 0.075;
+export const DATAFORSEO_VOLUME_COST_USD = 0.09;
 const MONTH_ENUM = [
   "JANUARY",
   "FEBRUARY",

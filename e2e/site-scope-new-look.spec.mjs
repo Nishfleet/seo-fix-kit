@@ -7,11 +7,20 @@ test.describe("the new look's site rules hook in the markup", () => {
   });
 
   test("a server page with the site header marks its body and gets the site rules", async ({ page }) => {
-    await page.goto("/docs/api");
+    await page.goto("/security");
     await expect(page.locator("html")).toHaveAttribute("data-look-final", "");
     await expect(page.locator("body")).toHaveAttribute("data-site-header", "");
     expect(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--container"))).toContain(
       "1136px"
+    );
+  });
+
+  test("the API reference marks its body and runs wider than the other pages on a wide screen", async ({ page }) => {
+    await page.goto("/docs/api");
+    await expect(page.locator("body")).toHaveAttribute("data-site-header", "");
+    await expect(page.locator("body")).toHaveAttribute("data-wide", "");
+    expect(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--container"))).toContain(
+      "1360px"
     );
   });
 

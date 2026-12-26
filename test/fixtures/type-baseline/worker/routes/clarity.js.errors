@@ -6,7 +6,6 @@ TS2339: Property 'now' does not exist on type '{}'.
 TS2339: Property 'now' does not exist on type '{}'.
 TS2339: Property 'now' does not exist on type '{}'.
 TS2339: Property 'now' does not exist on type '{}'.
-TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
 TS2339: Property 'pages' does not exist on type '{ ok: boolean; error: string; limited?: undefined; auth?: undefined; } | { ok: boolean; error: string; limited:
 TS2339: Property 'warning' does not exist on type '{ ok: boolean; error: string; limited?: undefined; auth?: undefined; } | { ok: boolean; error: string; limite
 TS2339: Property 'warning' does not exist on type '{ ok: boolean; error: string; limited?: undefined; auth?: undefined; } | { ok: boolean; error: string; limite
