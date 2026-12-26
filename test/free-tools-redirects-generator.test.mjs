@@ -62,8 +62,9 @@ test("a move to another domain that keeps the path is written, on every platform
       "/shoes https://newshop.example/shoes\nhttps://old.example/g https://new.example/g 302"
     );
     assert.equal(errorText(output), "", platform);
-    assert.ok(output.code.includes("https://newshop.example/shoes"), platform);
-    assert.ok(output.code.includes("https://new.example/g"), platform);
+    const words = new Set(output.code.split(/["'\s;,$]+/));
+    assert.ok(words.has("https://newshop.example/shoes"), platform);
+    assert.ok(words.has("https://new.example/g"), platform);
     assert.ok(has(output, "info", /put them on the old domain/), platform);
   }
   const sameHost = run("apache", "http://shop.example/a https://shop.example/a");
