@@ -170,10 +170,23 @@ function remixRoutes(paths, routesConfig) {
       const path = `app/${file.replace(/^\.\//, "")}`;
       if (paths.has(path)) routes.set(route, [...(routes.get(route) || []), path]);
     };
-    for (const match of routesConfig.matchAll(/\bindex\(\s*["']([^"']+)["']/g)) add("/", match[1]);
-    for (const match of routesConfig.matchAll(/\broute\(\s*["']([^"']*)["']\s*,\s*["']([^"']+)["']/g)) {
-      const parts = match[1].split("/").filter(Boolean);
-      if (!parts.some((part) => /^[:*]/.test(part))) add(routeKey(parts), match[2]);
+    const masked = maskJs(routesConfig);
+    /** @type {{ open: number, close: number, parts: string[] | null }[]} */
+    const parents = [];
+    for (const call of masked.matchAll(/\b(index|route|layout|prefix)\s*\(/g)) {
+      const open = call.index + call[0].length - 1;
+      const close = matchClose(masked, open);
+      if (close === -1) return new Map();
+      const args = /^\s*["']([^"']*)["'](?:\s*,\s*["']([^"']*)["'])?/.exec(routesConfig.slice(open + 1, close));
+      const kind = call[1];
+      const own = kind === "route" || kind === "prefix" ? (args ? args[1].split("/").filter(Boolean) : null) : [];
+      const inherited = parents.filter((parent) => parent.open < open && close < parent.close);
+      parents.push({ open, close, parts: own });
+      if (kind !== "index" && kind !== "route") continue;
+      const file = kind === "index" ? args?.[1] : args?.[2];
+      if (!file || own === null || inherited.some((parent) => parent.parts === null)) continue;
+      const parts = [...inherited.flatMap((parent) => parent.parts || []), ...own];
+      if (!parts.some((part) => /^[:*]/.test(part))) add(routeKey(parts), file);
     }
     return routes;
   }

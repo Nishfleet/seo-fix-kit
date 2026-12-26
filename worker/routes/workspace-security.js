@@ -17,6 +17,7 @@ const HeldPasskeyBody = body({ decision: z.enum(["approve", "block"]) });
 const ACTIVE_TEAMMATES = `SELECT member_email FROM team_members WHERE owner_email = ?1 AND status = 'active' AND
   (revoked_at IS NULL OR revoked_at = '')`;
 
+/** @param {Env} env @param {string} ownerEmail */
 async function teamSignInResponse(env, ownerEmail) {
   const now = new Date().toISOString();
   const [on, rows, held] = await Promise.all([
@@ -57,12 +58,14 @@ async function teamSignInResponse(env, ownerEmail) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function getTeamSignIn(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return teamSignInResponse(env, access.ownerEmail);
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveTeamSignIn(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -72,6 +75,7 @@ async function saveTeamSignIn(request, env) {
   return teamSignInResponse(env, access.ownerEmail);
 }
 
+/** @param {Request} request @param {Env} env */
 async function decideHeldPasskey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -81,6 +85,7 @@ async function decideHeldPasskey(request, env) {
     return jsonNoStore({ error: "Turn on Require a passkey for teammates first." }, 409);
   const id = decodeURIComponent(new URL(request.url).pathname.split("/").at(-1) || "");
   const now = new Date().toISOString();
+  /** @type {{ credential_id: string, owner_email: string, name: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT p.credential_id, p.owner_email, p.name FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.credential_id = ?3 AND
       m.id IS NOT NULL AND ${HELD_FOR_OWNER} AND NOT EXISTS (SELECT 1 FROM passkey_approvals a

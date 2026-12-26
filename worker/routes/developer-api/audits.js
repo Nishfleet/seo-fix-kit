@@ -37,6 +37,8 @@ import { body, number, parseJsonBody, z } from "../../lib/validation.js";
 import { aiPausedResponse, isAiBudgetError } from "../../lib/ai-spend-guard.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, apiRepairQueueOverlay, teaserLock } from "./common.js";
 
+/** @typedef {import("../../lib/serializers.js").ReportFinding} ReportFinding */
+
 const ApiAskBody = body({
   question: z.string().trim().min(3).max(500),
   history: z
@@ -58,6 +60,7 @@ const ApiAuditBody = body(
   { targetUrl: "url" }
 );
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx */
 export async function apiCreateAudit(request, env, ctx) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -166,6 +169,7 @@ export async function apiCreateAudit(request, env, ctx) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiListAudits(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -178,6 +182,7 @@ export async function apiListAudits(request, env) {
   return jsonNoStore({ ok: true, audits: rows.results.map(apiAuditResponse) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetAudit(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -190,6 +195,7 @@ export async function apiGetAudit(request, env) {
   return jsonNoStore({ ok: true, audit: apiAuditResponse(row) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetAuditIssues(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -214,19 +220,24 @@ export async function apiGetAuditIssues(request, env) {
   }
   const query = issueQuery(new URL(request.url).searchParams);
   if (query.error) return jsonNoStore({ error: query.error, code: "invalid_request" }, 400);
+  const filter = /** @type {IssueFilter} issueQuery's error messages are never empty */ (query);
   const findings = (resolved.report.findings || [])
     .filter(
-      (finding) =>
+      (/** @type {ReportFinding} */ finding) =>
         finding.severity !== "good" &&
-        (!query.severities.size || query.severities.has(finding.severity)) &&
-        (!query.pageUrl || samePage(finding.pageUrl, query.pageUrl))
+        (!filter.severities.size ||
+          filter.severities.has(/** @type {string} a finding with no severity matches none */ (finding.severity))) &&
+        (!filter.pageUrl || samePage(finding.pageUrl, filter.pageUrl))
     )
-    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
+    .sort(
+      (/** @type {ReportFinding} */ a, /** @type {ReportFinding} */ b) =>
+        severityRank(a.severity) - severityRank(b.severity)
+    );
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
   const context = issueFixContext(resolved.report);
-  const limit = query.limit ?? Math.max(findings.length, 1);
-  const shown = findings.slice(query.offset, query.offset + limit);
-  const next = query.offset + limit;
+  const limit = filter.limit ?? Math.max(findings.length, 1);
+  const shown = findings.slice(filter.offset, filter.offset + limit);
+  const next = filter.offset + limit;
   return jsonNoStore({
     ok: true,
     auditId: resolved.job?.id || "",
@@ -235,13 +246,17 @@ export async function apiGetAuditIssues(request, env) {
     framework: context.framework?.name || "",
     issues: shown.map((finding) => apiIssueResponse(finding, queue.byIssue.get(finding.id), context)),
     total: findings.length,
-    offset: query.offset,
+    offset: filter.offset,
     next_offset: next < findings.length ? next : null
   });
 }
 
 const ISSUE_SEVERITIES = new Set(["critical", "warning", "notice"]);
 
+/** @typedef {{ severities: Set<string>, limit: number | null, offset: number, pageUrl: string }} IssueFilter */
+
+/** @param {URLSearchParams} params
+ * @returns {{ error: string } | ({ error?: undefined } & IssueFilter)} */
 function issueQuery(params) {
   const severities = new Set(
     String(params.get("severity") || "")
@@ -251,6 +266,7 @@ function issueQuery(params) {
   );
   const unknown = [...severities].find((value) => !ISSUE_SEVERITIES.has(value));
   if (unknown) return { error: `Unknown severity "${unknown.slice(0, 40)}". Use critical, warning or notice.` };
+  /** @param {string} name @param {number} min @param {number} max */
   const whole = (name, min, max) => {
     if (!params.has(name)) return null;
     const value = Number(params.get(name));
@@ -263,7 +279,9 @@ function issueQuery(params) {
   return { severities, limit, offset: offset ?? 0, pageUrl: String(params.get("page_url") || "").slice(0, 2048) };
 }
 
+/** @param {string} [a] @param {string} [b] */
 function samePage(a = "", b = "") {
+  /** @param {string} value */
   const clean = (value) =>
     String(value || "")
       .replace(/#.*$/, "")
@@ -272,6 +290,7 @@ function samePage(a = "", b = "") {
   return clean(a) === clean(b);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetAuditReport(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -287,6 +306,7 @@ export async function apiGetAuditReport(request, env) {
   return jsonNoStore({ ok: true, report: apiReportResponse(resolved.report, { repairQueueItems: queue.items }) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiCompareAudits(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -326,6 +346,7 @@ export async function apiCompareAudits(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiAskAudit(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -354,6 +375,7 @@ export async function apiAskAudit(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiDeleteAudit(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

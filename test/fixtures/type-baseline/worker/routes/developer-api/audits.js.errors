@@ -1,34 +1,3 @@
-TS18048: 'query.offset' is possibly 'undefined'.
-TS18048: 'query.offset' is possibly 'undefined'.
-TS18048: 'query.severities' is possibly 'undefined'.
-TS18048: 'query.severities' is possibly 'undefined'.
 TS2322: Type '{ question: string; answer: string; }[]' is not assignable to type 'never[]'.
 TS2345: Argument of type '{ include: string[]; exclude: string[]; stripParams: any; paramNames: string[]; userAgent: any; urlList: string[]; followLinks: boolea
-TS7006: Parameter 'a' implicitly has an 'any' type.
-TS7006: Parameter 'b' implicitly has an 'any' type.
-TS7006: Parameter 'ctx' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'finding' implicitly has an 'any' type.
-TS7006: Parameter 'finding' implicitly has an 'any' type.
-TS7006: Parameter 'max' implicitly has an 'any' type.
-TS7006: Parameter 'min' implicitly has an 'any' type.
-TS7006: Parameter 'name' implicitly has an 'any' type.
-TS7006: Parameter 'option' implicitly has an 'any' type.
-TS7006: Parameter 'params' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'value' implicitly has an 'any' type.
