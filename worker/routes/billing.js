@@ -102,6 +102,11 @@ import {
   monitoringCheckoutErrorResponse
 } from "./billing/account-billing.js";
 
+/** @typedef {import("./billing/catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {{ id: string, url: string, target_host: string | null, owner_email: string, owner_invite_id: string | null, score: number | null, summary_json: string | null, report_json: string | null, expires_at: string | null }} CheckoutReportRow The audit_reports columns a checkout reads */
+/** @typedef {{ checkout_url: string | null, checkout_created_at: string | null, billing_interval: string | null, target_host?: string | null }} CheckoutSessionRow A plan_checkout_sessions or monitoring_checkout_sessions row */
+/** @typedef {{ status?: string | null, checkout_url?: string | null, checkout_session_id?: string | null, checkout_created_at?: string | null, checkout_repair_json?: string | null }} CheckoutColumns */
+
 const ReportCheckoutBody = body({
   reportId: text(140),
   note: text(1000),
@@ -132,6 +137,7 @@ const CHECKOUT_LOCK_SECONDS = 30;
 
 const CHECKOUT_HOURLY_LIMIT = 10;
 
+/** @param {Env} env @param {{ ownerEmail: string }} access @param {string} kind */
 async function checkoutQuotaResponse(env, access, kind) {
   const hour = hourWindow(new Date());
   const quota = await checkQuotaSet(env, [
@@ -147,6 +153,7 @@ async function checkoutQuotaResponse(env, access, kind) {
   return jsonNoStore({ error: quota.error, code: "CHECKOUT_RATE_LIMITED", resetAt: quota.resetAt }, 429);
 }
 
+/** @param {Env} env @param {string} fixRequestId */
 async function claimFixRequestCheckoutLock(env, fixRequestId) {
   const result = await env.WAITLIST_DB.prepare(
     `UPDATE fix_requests
@@ -159,6 +166,7 @@ async function claimFixRequestCheckoutLock(env, fixRequestId) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
+/** @param {Env} env @param {string} fixRequestId @param {object} offer @param {string} now */
 async function paidDuringCheckoutResponse(env, fixRequestId, offer, now) {
   await releaseFixRequestCheckoutLock(env, fixRequestId);
   const current = await fixRequestById(env, fixRequestId);
@@ -172,12 +180,14 @@ async function paidDuringCheckoutResponse(env, fixRequestId, offer, now) {
   });
 }
 
+/** @param {Env} env @param {string} fixRequestId */
 async function releaseFixRequestCheckoutLock(env, fixRequestId) {
   await env.WAITLIST_DB.prepare("UPDATE fix_requests SET checkout_lock_until = NULL WHERE id = ?")
     .bind(fixRequestId)
     .run();
 }
 
+/** @param {CheckoutColumns} [fixRequest] */
 function isFreshCheckout(fixRequest = {}) {
   return Boolean(
     fixRequest.status === "checkout_created" &&
@@ -188,6 +198,7 @@ function isFreshCheckout(fixRequest = {}) {
   );
 }
 
+/** @param {Record<string, unknown>} [extra] */
 function checkoutInProgressResponse(extra = {}) {
   return jsonNoStore(
     {
@@ -201,11 +212,15 @@ function checkoutInProgressResponse(extra = {}) {
   );
 }
 
+/** @param {Request} request @param {Env} env @param {{ ownerEmail?: string }} access */
 async function expectedFixPackPrice(request, env, access) {
   try {
     const pricing = await previewDodoFixPackPricing(request, env, access);
     return {
-      amount: Number.isFinite(pricing.amountMinor) && pricing.amountMinor > 0 ? pricing.amountMinor : null,
+      amount:
+        Number.isFinite(pricing.amountMinor) && /** @type {number} finite, so not null */ (pricing.amountMinor) > 0
+          ? pricing.amountMinor
+          : null,
       currency: pricing.currency || null
     };
   } catch {
@@ -213,6 +228,7 @@ async function expectedFixPackPrice(request, env, access) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 async function requestFixPack(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -225,6 +241,7 @@ async function requestFixPack(request, env) {
   const reportId = body.reportId;
   if (!isSafeReportId(reportId)) return json({ error: "Report not found." }, 404);
 
+  /** @type {CheckoutReportRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, owner_email, owner_invite_id, score, summary_json, report_json, expires_at
      FROM audit_reports
@@ -263,25 +280,29 @@ async function requestFixPack(request, env) {
     });
   }
 
-  if (REBUY_BLOCKED_FIX_REQUEST_STATUSES.has(existingFixRequest?.status)) {
+  if (REBUY_BLOCKED_FIX_REQUEST_STATUSES.has(/** @type {string} */ (existingFixRequest?.status))) {
     return jsonNoStore({
       ok: true,
-      mode: existingFixRequest.status,
+      mode: /** @type {FixRequestRecord} its status is in the set, so the row exists */ (existingFixRequest).status,
       checkoutAvailable: false,
       message:
         "This Fix Pack was refunded or disputed, so checkout is closed for this report. Email support@seofixkit.com to start a new repair.",
-      request: fixRequestWithProposalSummary(existingFixRequest, skippedProposalSeed, now),
+      request: fixRequestWithProposalSummary(
+        /** @type {FixRequestRecord} */ (existingFixRequest),
+        skippedProposalSeed,
+        now
+      ),
       offer: FIX_PACK_OFFER,
       selectedRepair: null
     });
   }
 
-  if (PAID_LIKE_FIX_REQUEST_STATUSES.has(existingFixRequest?.status)) {
+  if (PAID_LIKE_FIX_REQUEST_STATUSES.has(/** @type {string} */ (existingFixRequest?.status))) {
     const proposalSeed = await seedRepairProposalsForFixRequest(env, report, existingFixRequest, row, access, now);
     return jsonNoStore({
       ok: true,
-      mode: existingFixRequest.status,
-      request: fixRequestWithProposalSummary(existingFixRequest, proposalSeed, now),
+      mode: /** @type {FixRequestRecord} its status is in the set, so the row exists */ (existingFixRequest).status,
+      request: fixRequestWithProposalSummary(/** @type {FixRequestRecord} */ (existingFixRequest), proposalSeed, now),
       offer: FIX_PACK_OFFER,
       selectedRepair: null
     });
@@ -325,6 +346,7 @@ async function requestFixPack(request, env) {
       selectedRepair: repairContext.selectedRepair
     }));
 
+  /** @param {Parameters<typeof fixRequestWithProposalSummary>[0] & CheckoutColumns} current */
   const cachedFixPackCheckout = (current) =>
     isFreshCheckout(current) && checkoutRepairTargetMatches(current, repairContext.selectedRepair)
       ? jsonNoStore({
@@ -386,6 +408,7 @@ async function requestFixPack(request, env) {
   }
 
   let expectedPrice;
+  /** @type {{ checkoutSessionId: string, checkoutUrl: string, productId?: string }} Shopify charges carry no product id */
   let checkout;
   try {
     if (shopifyConnection) {
@@ -408,8 +431,8 @@ async function requestFixPack(request, env) {
     await releaseFixRequestCheckoutLock(env, fixRequest.id);
     return jsonNoStore(
       {
-        error: error?.message || "Dodo checkout could not be created.",
-        code: error?.code || "DODO_CHECKOUT_ERROR",
+        error: /** @type {Error | undefined} */ (error)?.message || "Dodo checkout could not be created.",
+        code: /** @type {{ code?: string } | undefined} */ (error)?.code || "DODO_CHECKOUT_ERROR",
         request: fixRequestWithProposalSummary(fixRequest, skippedProposalSeed, now),
         offer: FIX_PACK_OFFER,
         selectedRepair: shownRepair
@@ -462,6 +485,7 @@ async function requestFixPack(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function requestRepairSprintCheckout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -475,6 +499,7 @@ async function requestRepairSprintCheckout(request, env) {
   const reportId = body.reportId;
   if (!isSafeReportId(reportId)) return json({ error: "Report not found." }, 404);
 
+  /** @type {CheckoutReportRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, owner_email, owner_invite_id, score, summary_json, report_json, expires_at
      FROM audit_reports
@@ -497,7 +522,7 @@ async function requestRepairSprintCheckout(request, env) {
 
   const now = new Date().toISOString();
   const existingFixRequest = await latestFixRequestForReport(env, row.id, access.ownerEmail);
-  if (REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES.has(existingFixRequest?.status)) {
+  if (REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES.has(/** @type {string} */ (existingFixRequest?.status))) {
     const blockedEligibility = repairSprintEligibilityFromProposals([], existingFixRequest, {
       checkoutReady: false
     });
@@ -513,7 +538,11 @@ async function requestRepairSprintCheckout(request, env) {
           "A payment for this report was refunded or disputed. Email support@seofixkit.com to start a new Repair Sprint."
       },
       proposalSummary: repairSprintProposalSummary([]),
-      request: fixRequestWithProposalSummary(existingFixRequest, repairSprintProposalSummary([]), now)
+      request: fixRequestWithProposalSummary(
+        /** @type {FixRequestRecord} its status is in the set, so the row exists */ (existingFixRequest),
+        repairSprintProposalSummary([]),
+        now
+      )
     });
   }
   let proposals;
@@ -627,8 +656,8 @@ async function requestRepairSprintCheckout(request, env) {
     await releaseFixRequestCheckoutLock(env, fixRequest.id);
     return repairSprintCheckoutErrorResponse({
       status: 503,
-      code: error?.code || "DODO_REPAIR_SPRINT_CHECKOUT_ERROR",
-      error: error?.message || "Dodo Repair Sprint checkout could not be created.",
+      code: /** @type {{ code?: string } | undefined} */ (error)?.code || "DODO_REPAIR_SPRINT_CHECKOUT_ERROR",
+      error: /** @type {Error | undefined} */ (error)?.message || "Dodo Repair Sprint checkout could not be created.",
       repairSprint: eligibility,
       proposalSummary,
       request: fixRequestWithProposalSummary(fixRequest, proposalSummary, now)
@@ -682,6 +711,7 @@ async function requestRepairSprintCheckout(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function requestMonitoringCheckout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -759,6 +789,7 @@ async function requestMonitoringCheckout(request, env) {
   }
 
   const trialDays = (await proTrialEligible(env, access.ownerEmail)) ? proTrialDays(env) : 0;
+  /** @param {string} checkoutUrl */
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
@@ -812,8 +843,8 @@ async function requestMonitoringCheckout(request, env) {
     await releaseMonitoringCheckoutLock(env, access.ownerEmail);
     return monitoringCheckoutErrorResponse({
       status: 503,
-      code: error?.code || "DODO_MONITORING_CHECKOUT_ERROR",
-      error: error?.message || "Dodo monitoring checkout could not be created.",
+      code: /** @type {{ code?: string } | undefined} */ (error)?.code || "DODO_MONITORING_CHECKOUT_ERROR",
+      error: /** @type {Error | undefined} */ (error)?.message || "Dodo monitoring checkout could not be created.",
       monitoring,
       target: monitoringCheckoutTargetResponse(context)
     });
@@ -839,6 +870,7 @@ async function requestMonitoringCheckout(request, env) {
   return checkoutResponse(checkout.checkoutUrl);
 }
 
+/** @param {Request} request @param {Env} env */
 async function requestAgencyCheckout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -890,6 +922,7 @@ async function requestAgencyCheckout(request, env) {
   }
   const trialEndsAt = shopifyConnection ? await proTrialEndsAt(env, access.ownerEmail) : "";
   const trialDays = trialDaysLeft(trialEndsAt);
+  /** @param {string} checkoutUrl */
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
@@ -925,8 +958,8 @@ async function requestAgencyCheckout(request, env) {
       .run();
     return jsonNoStore(
       {
-        error: error?.message || "Dodo checkout could not be created.",
-        code: error?.code || "DODO_PLAN_CHECKOUT_ERROR",
+        error: /** @type {Error | undefined} */ (error)?.message || "Dodo checkout could not be created.",
+        code: /** @type {{ code?: string } | undefined} */ (error)?.code || "DODO_PLAN_CHECKOUT_ERROR",
         offer: AGENCY_OFFER
       },
       503
@@ -952,7 +985,9 @@ async function requestAgencyCheckout(request, env) {
   return checkoutResponse(checkout.checkoutUrl);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {"month" | "year"} interval @param {boolean} confirm */
 async function upgradeProToAgency(env, ownerEmail, interval, confirm) {
+  /** @type {{ id: string, subscription_id: string, product_id: string | null, trial_ends_at: string | null } | null} */
   const pro = await env.WAITLIST_DB.prepare(
     `SELECT id, subscription_id, product_id, trial_ends_at FROM offer_entitlements
       WHERE owner_email = ? AND offer_key = ? AND provider = 'dodo' AND status = 'active' AND revoked_at IS NULL
@@ -974,7 +1009,7 @@ async function upgradeProToAgency(env, ownerEmail, interval, confirm) {
   try {
     await changeDodoPlan(env, pro.subscription_id, change);
   } catch (error) {
-    console.error("Dodo Pro to Agency plan change failed", error?.message);
+    console.error("Dodo Pro to Agency plan change failed", /** @type {Error | undefined} */ (error)?.message);
     return jsonNoStore(
       {
         error:
@@ -1005,12 +1040,13 @@ async function upgradeProToAgency(env, ownerEmail, interval, confirm) {
   });
 }
 
+/** @param {Env} env @param {string} subscriptionId @param {Parameters<typeof previewDodoPlanChange>[2]} change @param {string} trialEndsAt */
 async function previewAgencyUpgrade(env, subscriptionId, change, trialEndsAt) {
   let preview;
   try {
     preview = await previewDodoPlanChange(env, subscriptionId, change);
   } catch (error) {
-    console.error("Dodo Pro to Agency preview failed", error?.message);
+    console.error("Dodo Pro to Agency preview failed", /** @type {Error | undefined} */ (error)?.message);
     return jsonNoStore(
       {
         error: "We couldn't price the upgrade with Dodo Payments. Nothing changed. Try again in a minute.",
@@ -1035,7 +1071,9 @@ async function previewAgencyUpgrade(env, subscriptionId, change, trialEndsAt) {
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} offerKey @param {string} [interval] */
 async function claimPlanCheckout(env, ownerEmail, offerKey, interval = "month") {
+  /** @type {CheckoutSessionRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     "SELECT * FROM plan_checkout_sessions WHERE owner_email = ? AND offer_key = ? LIMIT 1"
   )
@@ -1063,6 +1101,7 @@ async function claimPlanCheckout(env, ownerEmail, offerKey, interval = "month") 
   return { claimed: Number(result?.meta?.changes || 0) === 1, cachedUrl: "" };
 }
 
+/** @param {Request} request @param {Env} env @param {{ ownerEmail: string }} access @param {typeof MONITORING_PLAN} plan @param {string} [interval] */
 async function createDodoPlanCheckout(request, env, access, plan, interval = "month") {
   const returnUrl = new URL(request.url);
   returnUrl.pathname = "/beta/billing";
@@ -1097,24 +1136,28 @@ async function createDodoPlanCheckout(request, env, access, plan, interval = "mo
   return { checkoutUrl, checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || "" };
 }
 
+/** @param {CheckoutSessionRow | null} row @param {string} targetHost @param {string} [interval] */
 function freshMonitoringCheckoutUrl(row, targetHost, interval = "month") {
   if (!row?.checkout_url || row.target_host !== targetHost || !row.checkout_created_at) return "";
   if ((row.billing_interval || "month") !== interval) return "";
   return row.checkout_created_at > isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60) ? row.checkout_url : "";
 }
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<CheckoutSessionRow | null>} */
 async function monitoringCheckoutRow(env, ownerEmail) {
   return env.WAITLIST_DB.prepare("SELECT * FROM monitoring_checkout_sessions WHERE owner_email = ? LIMIT 1")
     .bind(ownerEmail)
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function releaseMonitoringCheckoutLock(env, ownerEmail) {
   await env.WAITLIST_DB.prepare("UPDATE monitoring_checkout_sessions SET lock_until = NULL WHERE owner_email = ?")
     .bind(ownerEmail)
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} targetHost @param {string} [interval] */
 async function claimMonitoringCheckout(env, ownerEmail, targetHost, interval = "month") {
   const cachedUrl = freshMonitoringCheckoutUrl(await monitoringCheckoutRow(env, ownerEmail), targetHost, interval);
   if (cachedUrl) return { claimed: false, cachedUrl };
@@ -1146,6 +1189,7 @@ export {
   requestRepairSprintCheckout
 };
 
+/** @param {{ queueItemId?: string, issueId?: string, severity?: string, priority?: unknown } | null} [selectedRepair] */
 function lockedRepairSummary(selectedRepair = null) {
   if (!selectedRepair) return null;
   return {

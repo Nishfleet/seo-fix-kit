@@ -2,8 +2,6 @@ TS2322: Type 'RegisteredTool | undefined' is not assignable to type 'RegisteredT
 TS2322: Type 'RegisteredTool | undefined' is not assignable to type 'RegisteredTool'.
 TS2322: Type 'RegisteredTool | undefined' is not assignable to type 'RegisteredTool'.
 TS2322: Type 'RegisteredTool | undefined' is not assignable to type 'RegisteredTool'.
-TS2339: Property 'cms' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: 
-TS2339: Property 'readOnly' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; c
 TS7006: Parameter 'body' implicitly has an 'any' type.
 TS7006: Parameter 'config' implicitly has an 'any' type.
 TS7006: Parameter 'config' implicitly has an 'any' type.

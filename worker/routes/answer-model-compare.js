@@ -171,7 +171,7 @@ export function compareSummary(rows, models) {
 }
 
 /** @param {Request} request
- * @param {Record<string, any>} env
+ * @param {Env} env
  * @param {any} [fetcher]
  */
 export async function compareModelsAdmin(request, env, fetcher = safeFetch) {

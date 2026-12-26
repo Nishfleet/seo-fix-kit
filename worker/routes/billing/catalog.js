@@ -15,6 +15,10 @@ import { OFFER_KEYS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../../sha
 import { jsonNoStore } from "../../lib/http.js";
 import { planProductIds, regionalProduct } from "../../../shared/regional-pricing.js";
 
+/** @typedef {{ id: string, report_id: string, owner_email: string, target_url: string, target_host: string, status: string, created_at: string, updated_at: string, is_test: number, score: number | null, issue_count: number | null, payment_amount: number | null, refund_amount: number | null, expected_amount: number | null, checkout_session_id: string | null, checkout_url: string | null, checkout_created_at: string | null, product_id: string | null, payment_id: string | null, paid_at: string | null, assigned_to: string | null, admin_note: string | null, customer_note: string | null, delivery_url: string | null, final_report_id: string | null, in_progress_at: string | null, delivered_at: string | null, last_notification_at: string | null, notification_error: string | null, due_at: string | null, next_update_at: string | null, status_reason: string | null, payment_currency: string | null, payment_customer_email: string | null, dodo_business_id: string | null, dodo_brand_id: string | null, refund_id: string | null, refund_currency: string | null, refunded_at: string | null, dispute_event: string | null, disputed_at: string | null, delivery_notified_at: string | null, delivery_notification_error: string | null, before_after_summary_json: string | null, checkout_repair_json: string | null, checkout_lock_until: string | null, expected_currency: string | null, refund_reason: string | null, pre_dispute_status: string | null, note: string | null }} FixRequestRecord A fix_requests row, as SELECT * reads it */
+/** @typedef {{ payment_id: string, fix_request_id: string, role: string, status: string, checkout_session_id: string | null, amount: number | null, currency: string | null, refund_id: string | null, refund_amount: number | null, refund_currency: string | null, refunded_at: string | null, dispute_event: string | null, webhook_id: string | null, created_at: string, updated_at: string }} FixRequestPaymentRow A fix_request_payments row */
+/** @typedef {{ id: string, owner_email: string, offer_key: string, status: string, source: string, provider: string | null, product_id: string | null, subscription_id: string | null, limits_json: string | null, current_period_start: string | null, current_period_end: string | null, created_at: string, updated_at: string, revoked_at: string | null, trial_ends_at?: string | null }} OfferEntitlementRecord An offer_entitlements row, as SELECT * reads it */
+
 export const FIX_PACK_OFFER = {
   name: "SEO Fix Pack",
   productKey: "seofixkit_fix_pack",
@@ -92,7 +96,7 @@ export function withCheckoutCountry(body, request, product) {
   };
 }
 
-/** @param {string} offer @param {string} [reason] */
+/** @param {{ name: string, productKey: string, description: string, offerKey?: string }} offer the offer the answer echoes @param {string} [reason] */
 export function annualUnavailableResponse(offer, reason) {
   return jsonNoStore(
     {
