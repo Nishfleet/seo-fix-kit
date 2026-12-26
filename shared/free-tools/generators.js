@@ -903,7 +903,9 @@ export function hreflang(values) {
   if (xDefault) entries.push(hreflangEntry("x-default", xDefault));
   const notes = [];
   const seen = new Set();
+  const kept = [];
   for (const { typed, code, valid, url } of entries) {
+    const before = notes.length;
     const problem = valid && code !== "x-default" ? unknownSubtag(code, typed) : "";
     if (!valid)
       notes.push(
@@ -916,28 +918,33 @@ export function hreflang(values) {
       );
     if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${typed} must be a full address.`));
     if (seen.has(code)) notes.push(error(`${typed} is listed twice. Each language needs exactly one URL.`));
+    if (notes.length > before) continue;
     seen.add(code);
+    kept.push({ code, url });
   }
-  if (entries.length && !seen.has("x-default"))
+  const left = entries.length - kept.length;
+  if (left)
+    notes.push(warn(`${left} language version${left === 1 ? "" : "s"} left out, so the code holds only valid tags.`));
+  if (entries.length && !entries.some(({ code }) => code === "x-default"))
     notes.push(info("Add an x-default URL for visitors whose language you don't serve."));
   if (!entries.length) notes.push(info("Add one language version per line, like en-GB | https://example.com/uk/."));
-  else if (entries.length < 2) notes.push(warn("hreflang needs at least two language versions."));
+  else if (kept.length < 2) notes.push(warn("hreflang needs at least two language versions."));
   notes.push(info("Every version must list all the others and itself. Paste the same block on each page."));
   const format = values.format || "html";
   let code;
   if (format === "header") {
-    code = `Link: ${entries.map(({ code: lang, url }) => `<${url}>; rel="alternate"; hreflang="${lang}"`).join(",\n      ")}`;
+    code = `Link: ${kept.map(({ code: lang, url }) => `<${url}>; rel="alternate"; hreflang="${lang}"`).join(",\n      ")}`;
   } else if (format === "sitemap") {
-    const links = entries.map(
+    const links = kept.map(
       ({ code: lang, url }) =>
         `    <xhtml:link rel="alternate" hreflang="${escapeXml(lang)}" href="${escapeXml(url)}" />`
     );
-    const urls = entries
+    const urls = kept
       .filter(({ code: lang }) => lang !== "x-default")
       .map(({ url }) => `  <url>\n    <loc>${escapeXml(url)}</loc>\n${links.join("\n")}\n  </url>`);
     code = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>`;
   } else {
-    code = entries
+    code = kept
       .map(({ code: lang, url }) => `<link rel="alternate" hreflang="${escapeAttr(lang)}" href="${escapeAttr(url)}" />`)
       .join("\n");
   }
@@ -945,7 +952,7 @@ export function hreflang(values) {
     format === "sitemap" ? "sitemap-hreflang.xml" : format === "header" ? "hreflang-header.txt" : "hreflang.html";
   return result({
     empty: !entries.length,
-    code,
+    code: kept.length ? code : "",
     language: format === "header" ? "text" : format === "sitemap" ? "xml" : "html",
     filename,
     notes
@@ -1008,7 +1015,9 @@ export function redirects(values) {
   if (!rules.length) notes.push(info("Add one redirect per line: /old-page /new-page"));
   if (valid.length < rules.length)
     notes.push(
-      warn(`Left out ${rules.length - valid.length} line(s) with errors, so the file holds only working rules.`)
+      warn(
+        `Left out ${rules.length - valid.length} line${rules.length - valid.length === 1 ? "" : "s"} with errors, so the file holds only working rules.`
+      )
     );
   let code;
   let filename;
@@ -1057,7 +1066,14 @@ export function redirects(values) {
         .join("\n")}`;
       filename = ".htaccess";
   }
-  return result({ code, language, filename, notes, empty: !rules.length });
+  return result({
+    code,
+    language,
+    filename,
+    notes,
+    empty: !rules.length,
+    unusable: Boolean(rules.length) && !valid.length
+  });
 }
 
 const UNSAFE_IN_LOC = /[^\x21-\x7e]|[\\^`{|}"<>]/;
@@ -1078,7 +1094,10 @@ export function sitemapXml(values) {
   const skipped = urls.filter((url) => !sitemapLoc(url));
   const locs = urls.map(sitemapLoc).filter(Boolean);
   const unique = [...new Set(locs)];
-  if (unique.length < locs.length) notes.push(warn(`Removed ${locs.length - unique.length} duplicate URL(s).`));
+  if (unique.length < locs.length)
+    notes.push(
+      warn(`Removed ${locs.length - unique.length} duplicate URL${locs.length - unique.length === 1 ? "" : "s"}.`)
+    );
   for (const url of skipped.slice(0, 5)) notes.push(error(`"${url}" must be a full URL, so it was left out.`));
   if (skipped.length)
     notes.push(
@@ -1335,6 +1354,7 @@ export function disavow(values) {
     language: "text",
     filename: "disavow.txt",
     notes,
-    empty
+    empty,
+    unusable: !empty && !out.length
   });
 }

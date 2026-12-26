@@ -64,7 +64,8 @@ const TOOLS_STYLE = `
       .note-info .note-tag { background: var(--info-surface); color: var(--info); }
       .note-fail .note-tag { background: var(--surface-sunken); color: var(--ink); }
       .note-fail { flex-wrap: wrap; }
-      .note-fail .note-text { flex: 1 1 12ch; min-width: 0; }
+      .note-text { min-width: 0; overflow-wrap: anywhere; }
+      .note-fail .note-text { flex: 1 1 12ch; }
       .note-fail [data-tool-retry] { align-self: flex-start; flex: none; }
       .tool-ok { color: var(--ink-soft); font-size: 14px; margin: 0; }
       .tool-ok span { color: var(--accent-strong); font-weight: 700; }
