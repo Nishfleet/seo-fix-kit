@@ -15,10 +15,15 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {import("../lib/bigquery.js").ExportRow} ExportRow */
+/** @typedef {{ fetcher?: import("../lib/bigquery.js").BigQueryFetcher, now?: number }} ExportRouteOptions */
+/** @typedef {{ key?: unknown, host?: unknown, allSites?: unknown, projectId?: unknown, datasetId?: unknown, location?: unknown }} SaveBody */
+
 const PLAN_MESSAGE = "BigQuery export comes with the Pro and Agency Workspace plans.";
 const OFF_MESSAGE = "BigQuery export is switching on soon.";
 const EXPORT_NOW_COOLDOWN_MS = 10 * 60_000;
 
+/** @param {Request} request @param {Env} env */
 async function signedIn(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -27,6 +32,7 @@ async function signedIn(request, env) {
 
 const planLocked = () => json({ error: PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
 
+/** @param {ExportRow | null} row */
 function connectionView(row) {
   if (!row) return null;
   return {
@@ -42,9 +48,13 @@ function connectionView(row) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 const loadRow = (env, ownerEmail) =>
-  env.WAITLIST_DB.prepare(`SELECT * FROM bigquery_exports WHERE owner_email = ? LIMIT 1`).bind(ownerEmail).first();
+  /** @type {Promise<ExportRow | null>} */ (
+    env.WAITLIST_DB.prepare(`SELECT * FROM bigquery_exports WHERE owner_email = ? LIMIT 1`).bind(ownerEmail).first()
+  );
 
+/** @param {Request} request @param {Env} env */
 export async function getBigQueryExport(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -57,15 +67,19 @@ export async function getBigQueryExport(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {unknown} _params @param {ExportRouteOptions} [options] */
 export async function saveBigQueryExport(request, env, _params, options = {}) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
   if (!secretBoxConfigured(env)) return jsonNoStore({ error: OFF_MESSAGE }, 503);
   if (!(await bigQueryIncluded(env, access))) return planLocked();
-  const body = await request.json().catch(() => ({}));
+  const body = /** @type {SaveBody | null} */ (await request.json().catch(() => ({})));
   const parsed = parseServiceAccountKey(body?.key);
   if (parsed.error) return jsonNoStore({ error: parsed.error }, 400);
-  const cleaned = cleanDestination(body, parsed.key.projectId);
+  const cleaned = cleanDestination(
+    /** @type {SaveBody} a null body has no key, so it was turned down above */ (body),
+    parsed.key.projectId
+  );
   if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
   const host = body?.allSites
     ? ""
@@ -111,6 +125,7 @@ export async function saveBigQueryExport(request, env, _params, options = {}) {
   return jsonNoStore({ ok: true, connection: connectionView(await loadRow(env, access.ownerEmail)) });
 }
 
+/** @param {Request} request @param {Env} env @param {unknown} _params @param {ExportRouteOptions} [options] */
 export async function exportBigQueryNow(request, env, _params, options = {}) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -127,6 +142,7 @@ export async function exportBigQueryNow(request, env, _params, options = {}) {
   return jsonNoStore({ ok: true, rows: result.rows, more: result.more, connection });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function deleteBigQueryExport(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;

@@ -84,6 +84,8 @@ const firstCell = (line) =>
     .replace(/^["']|["']$/g, "")
     .trim();
 
+const HEADER_CELL = /^(domain|url|website|site|host)s?([ _-]?(name|url|address)s?)?$/i;
+
 /** @param {unknown} text
  * @param {unknown} [hosts]
  * @returns {string[]}
@@ -91,7 +93,7 @@ const firstCell = (line) =>
 function parseSiteList(text, hosts) {
   const lines = Array.isArray(hosts) ? hosts.map((value) => String(value ?? "")) : String(text || "").split(/\r?\n/);
   const cells = lines.map(firstCell).filter(Boolean);
-  if (cells.length && !cells[0].includes(".") && /^[a-z][a-z _-]*$/i.test(cells[0])) cells.shift();
+  if (cells.length && HEADER_CELL.test(cells[0])) cells.shift();
   return cells;
 }
 

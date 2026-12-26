@@ -152,6 +152,16 @@ test("an unverified site shows only the tabs it can use", async ({ page, request
   await page.goto("/beta/sites/newshop.example?look=new");
   await expect(page.getByRole("tab")).toHaveText(["Overview", "Settings"]);
   await expect(page.getByText("Reports, pages and connections open here once you verify the site.")).toBeVisible();
+  const art = page.locator(".nl-site-verify-art .app-empty-art");
+  await expect(page.getByRole("heading", { name: "Verify that you own it" })).toBeVisible();
+  await expect(art, "a drawing of a site row").toHaveAttribute("data-kind", "site");
+  if ((page.viewportSize()?.width || 0) > 720) {
+    const [drawing, records] = await Promise.all([
+      art.boundingBox(),
+      page.locator(".verification-records").boundingBox()
+    ]);
+    expect(drawing.x + drawing.width, "the drawing stays clear of the values to copy").toBeLessThanOrEqual(records.x);
+  } else await expect(art).toBeHidden();
 
   await page.goto("/beta/sites?look=new");
   const row = page.getByRole("row").filter({ hasText: "newshop.example" });
@@ -209,4 +219,43 @@ test("a site's score line in the new look marks each dated note, and a marker sh
   expect(middle).toBeLessThan((plot?.x || 0) + (plot?.width || 0) * 0.95);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize()?.width || 0);
+});
+
+test("on a phone the Sites list shows ordinary hostnames whole and keeps its figure headings", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(!isMobile, "the narrow figure columns are a phone layout");
+  const email = await signIn(page, request, testInfo, "sites-phone-hosts");
+  const hosts = ["fernway-supply.example", "harborandpine.example", "client20-store.example"];
+  for (const host of hosts) await request.post("/__e2e/site", { data: { ownerEmail: email, host } });
+  await page.goto("/beta/sites?look=new");
+  const table = page.locator(".nl-sites-table");
+  await expect(table.locator("tbody tr")).toHaveCount(hosts.length);
+  for (const width of [375, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const host of hosts) {
+      const name = table.locator("tbody .nl-host-cell", { hasText: host });
+      await expect
+        .poll(() => name.evaluate((node) => node.scrollWidth - node.clientWidth), {
+          message: `${host} is whole at ${width}px`
+        })
+        .toBeLessThanOrEqual(0);
+    }
+    const headings = await table.locator("thead th.nl-num:visible").evaluateAll((cells) =>
+      cells.map((cell) => {
+        const words = document.createRange();
+        words.selectNodeContents(cell);
+        const text = words.getBoundingClientRect();
+        const box = cell.getBoundingClientRect();
+        return { label: cell.textContent, left: box.left - text.left, right: text.right - box.right };
+      })
+    );
+    expect(headings).toHaveLength(3);
+    for (const { label, left, right } of headings) {
+      expect(left, `${label} starts inside its column at ${width}px`).toBeLessThanOrEqual(0.5);
+      expect(right, `${label} ends inside its column at ${width}px`).toBeLessThanOrEqual(0.5);
+    }
+  }
 });

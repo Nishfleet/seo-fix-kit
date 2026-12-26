@@ -1,7 +1,7 @@
 import { escapeHtml } from "../../../shared/html.js";
 import { publicPlans } from "../../lib/plan-pricing.js";
 import { VAT_INVOICE_LINE } from "../../../shared/pricing-flags.js";
-import { OFFER_KEYS, PAID_AGENCY_LIMITS } from "../../../shared/offers.js";
+import { FIX_PACK_RERUN_SENTENCE, OFFER_KEYS, PAID_AGENCY_LIMITS } from "../../../shared/offers.js";
 import { trialTimeline } from "../../../shared/trial-timeline.js";
 import { SUPPORT_REPLY_PROMISE } from "../../../shared/support-promise.js";
 import { agencyBookingForm } from "../../../shared/agency-booking.js";
@@ -395,7 +395,8 @@ export function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newL
       {
         q: "Is monitoring included?",
         a: teaser
-          ? "With Pro or Agency Workspace. Verified sites get a weekly rerun, with a list of what got fixed, what is still open and what is new, and a check every 15 minutes that emails you if a site goes down. A Fix Pack reruns its report every few days for 30 days to confirm the fixes."
+          ? "With Pro or Agency Workspace. Verified sites get a weekly rerun, with a list of what got fixed, what is still open and what is new, and a check every 15 minutes that emails you if a site goes down. With a Fix Pack: " +
+            FIX_PACK_RERUN_SENTENCE
           : "Yes. Every account gets a weekly rerun on up to 5 verified sites, with a list of what got fixed, what is still open and what is new."
       },
       {

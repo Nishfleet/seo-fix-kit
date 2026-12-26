@@ -1,23 +1,16 @@
 TS2339: Property 'searchPerformance' does not exist on type '{}'.
-TS7006: Parameter 'engine' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'found' implicitly has an 'any' type.
-TS7006: Parameter 'host' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
 TS7006: Parameter 'hosts' implicitly has an 'any' type.
 TS7006: Parameter 'hosts' implicitly has an 'any' type.
 TS7006: Parameter 'key' implicitly has an 'any' type.
-TS7006: Parameter 'list' implicitly has an 'any' type.
 TS7006: Parameter 'ms' implicitly has an 'any' type.
 TS7006: Parameter 'now' implicitly has an 'any' type.
 TS7006: Parameter 'owner' implicitly has an 'any' type.
 TS7006: Parameter 'owner' implicitly has an 'any' type.
 TS7006: Parameter 'owner' implicitly has an 'any' type.
-TS7006: Parameter 'owner' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
@@ -28,12 +21,5 @@ TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'search' implicitly has an 'any' type.
 TS7006: Parameter 'since' implicitly has an 'any' type.
-TS7006: Parameter 'sql' implicitly has an 'any' type.
 TS7006: Parameter 'total' implicitly has an 'any' type.
-TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7006: Parameter 'values' implicitly has an 'any' type.
-TS7031: Binding element 'hosts' implicitly has an 'any[]' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ GPTBot: "ChatGPT"; "OAI-SearchBot": "ChatG
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google AI Overviews"; bing: "Copi
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google AI Overviews"; bing: "Copi
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

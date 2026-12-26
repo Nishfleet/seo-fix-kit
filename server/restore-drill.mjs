@@ -5,6 +5,7 @@ export const BACKUP_PREFIX = "d1/";
 export const DEFAULT_MAX_AGE_HOURS = 36;
 export const MIGRATION_LAG_LIMIT = 5;
 export const IMPORT_POLL_LIMIT = 60;
+export const COUNT_BATCH = 40;
 
 /** @param {{ accountId: string, token: string, fetcher?: typeof fetch }} options */
 export function cloudflareApi({ accountId, token, fetcher = fetch }) {
@@ -74,6 +75,45 @@ export function newestBackup(objects) {
   );
 }
 
+/** @param {string} sql
+ * @returns {Map<string, number>} rows each table has in the dump */
+export function dumpRowCounts(sql) {
+  const counts = new Map();
+  const tokens = /'[^']*'|"[^"]*"|--[^\n]*|\/\*[\s\S]*?\*\/|;/g;
+  const read = (start, end) => {
+    const statement = sql.slice(start, Math.min(end, start + 2000)).replace(/^(\s|--[^\n]*|\/\*[\s\S]*?\*\/)+/, "");
+    const [, verb, name] = /^(CREATE TABLE(?: IF NOT EXISTS)?|INSERT INTO)\s+["`[]?(\w+)/i.exec(statement) || [];
+    if (!name || /^(sqlite_|_cf_)/i.test(name)) return;
+    counts.set(name, (counts.get(name) || 0) + (verb.toUpperCase() === "INSERT INTO" ? 1 : 0));
+  };
+  let start = 0;
+  for (let token = tokens.exec(sql); token; token = tokens.exec(sql)) {
+    if (token[0] !== ";") continue;
+    read(start, token.index);
+    start = tokens.lastIndex;
+  }
+  read(start, sql.length);
+  return counts;
+}
+
+/** @param {ReturnType<typeof cloudflareApi>} api
+ * @param {string} id
+ * @param {Map<string, number>} expected
+ * @returns {Promise<string[]>} tables whose restored row count differs */
+async function tablesThatDiffer(api, id, expected) {
+  const tables = [...expected.keys()];
+  const differing = [];
+  for (let from = 0; from < tables.length; from += COUNT_BATCH) {
+    const batch = tables.slice(from, from + COUNT_BATCH);
+    const [restored = {}] = await api.query(
+      id,
+      `SELECT ${batch.map((table) => `(SELECT COUNT(*) FROM "${table}") AS "${table}"`).join(", ")}`
+    );
+    differing.push(...batch.filter((table) => Number(restored[table]) !== expected.get(table)));
+  }
+  return differing;
+}
+
 /** @param {ReturnType<typeof cloudflareApi>} api
  * @param {string} id
  * @param {Buffer} dump
@@ -130,21 +170,19 @@ export async function runRestoreDrill({
     const [integrity] = await api.query(scratch, "PRAGMA quick_check");
     const integrityResult = String(Object.values(integrity || {})[0] || "");
     if (integrityResult !== "ok") return fail(`quick_check: ${integrityResult || "no answer"}`);
-    const tables = await api.query(
-      scratch,
-      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
-    );
     const [restored] = await api.query(scratch, "SELECT COUNT(*) AS n FROM d1_migrations");
     const [live] = await api.query(liveDatabaseId, "SELECT COUNT(*) AS n FROM d1_migrations");
     const [orders] = await api.query(scratch, "SELECT COUNT(*) AS n FROM fix_requests");
-    steps.push(
-      `quick_check ok, ${tables[0]?.n ?? 0} tables, ${restored?.n ?? 0} of ${live?.n ?? 0} migrations, ${orders?.n ?? 0} orders`
-    );
+    steps.push(`quick_check ok, ${restored?.n ?? 0} of ${live?.n ?? 0} migrations`);
     const lag = Number(live?.n || 0) - Number(restored?.n || 0);
     if (!Number(restored?.n) || lag < 0 || lag > MIGRATION_LAG_LIMIT) {
       return fail(`the restored schema is ${lag} migrations behind production`);
     }
     if (!Number(orders?.n)) return fail("the restored database has no orders");
+    const expected = dumpRowCounts(dump.toString("utf8"));
+    const differing = await tablesThatDiffer(api, scratch, expected);
+    if (differing.length) return fail(`row counts differ from the backup in: ${differing.join(", ")}`);
+    steps.push(`all ${expected.size} tables hold as many rows as the backup`);
     return { ok: true, steps };
   } finally {
     await api

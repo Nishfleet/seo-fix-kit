@@ -12,13 +12,20 @@ const PAUSE_RETRY_MS = 86_400_000;
 const PAUSED_NOTE =
   "Paused: Google has this Business Profile suspended or disabled. It goes out once the profile is back.";
 
+/** @typedef {{ id: string, owner_email: string, site: string, summary: string, action: string, action_url: string, image_url: string, topic_json: string, publish_at: string, status: string, repeat: string, repeat_until: string, google_name: string, google_url: string, error: string, attempts: number, created_at?: string, updated_at?: string, scheduled?: boolean }} GbpPostRow A gbp_posts row (every column is NOT NULL); scheduled marks a row the cron claimed */
+/** @typedef {{ ok: boolean, error?: string, name?: string, url?: string }} GbpPublishResult */
+/** @typedef {Extract<ReturnType<typeof cleanPostInput>, { post: object }>["post"]} CleanPostResult */
+/** @typedef {CleanPostResult & { topic: NonNullable<CleanPostResult["topic"]> }} CleanPost cleanPostInput returns early on a topic error, so a returned post always has its topic */
+
 export class GbpPostError extends Error {
+  /** @param {string} message @param {number} [status] */
   constructor(message, status = 400) {
     super(message);
     this.status = status;
   }
 }
 
+/** @param {GbpPostRow} row */
 function rowOut(row) {
   return {
     id: row.id,
@@ -36,7 +43,9 @@ function rowOut(row) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site */
 export async function listGbpPosts(env, ownerEmail, site) {
+  /** @type {D1Result<GbpPostRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM gbp_posts WHERE owner_email = ? AND site = ? ORDER BY publish_at DESC LIMIT ?`
   )
@@ -45,6 +54,7 @@ export async function listGbpPosts(env, ownerEmail, site) {
   return (rows.results || []).map(rowOut);
 }
 
+/** @param {Env} env @param {GbpPostRow} row @param {string} stamp */
 async function insertRow(env, row, stamp) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO gbp_posts (id, owner_email, site, summary, action, action_url, image_url, topic_json, publish_at,
@@ -69,6 +79,7 @@ async function insertRow(env, row, stamp) {
     .run();
 }
 
+/** @param {Env} env @param {GbpPostRow} row @param {number} now */
 async function queueRepeat(env, row, now) {
   const next = nextRepeat(
     {
@@ -91,6 +102,7 @@ async function queueRepeat(env, row, now) {
   return copy;
 }
 
+/** @param {Env} env @param {GbpPostRow} row @param {number} now @returns {Promise<GbpPostRow>} */
 async function publishRow(env, row, now) {
   const post = {
     summary: row.summary,
@@ -99,6 +111,7 @@ async function publishRow(env, row, now) {
     imageUrl: row.image_url,
     topic: parseJson(row.topic_json, null)
   };
+  /** @type {GbpPublishResult} */
   const result = await publishBusinessPost(env, row.owner_email, row.site, localPostBody(post)).catch((error) => ({
     ok: false,
     error: String(error?.message || "Google didn't answer.")
@@ -122,11 +135,15 @@ async function publishRow(env, row, now) {
   return { ...row, status, google_url: result.url || "", error: result.ok ? "" : cleanText(result.error || "", 300) };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {Parameters<typeof cleanPostInput>[0]} input @param {number} [now] */
 export async function createGbpPost(env, ownerEmail, site, input, now = Date.now()) {
   const cleaned = cleanPostInput(input, now);
   if (cleaned.error) throw new GbpPostError(cleaned.error);
-  const { post } = cleaned;
+  const { post } = /** @type {{ post: CleanPost }} cleanPostInput returns post on every path that sets no error */ (
+    cleaned
+  );
   const stamp = new Date(now).toISOString();
+  /** @type {GbpPostRow} */
   const row = {
     id: crypto.randomUUID(),
     owner_email: ownerEmail,
@@ -156,6 +173,7 @@ export async function createGbpPost(env, ownerEmail, site, input, now = Date.now
   return rowOut(await publishRow(env, row, now));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {string} id @param {number} [now] */
 export async function cancelGbpPost(env, ownerEmail, site, id, now = Date.now()) {
   const result = await env.WAITLIST_DB.prepare(
     `UPDATE gbp_posts SET status = 'cancelled', updated_at = ? WHERE id = ? AND owner_email = ? AND site = ? AND status = 'scheduled'`
@@ -165,6 +183,7 @@ export async function cancelGbpPost(env, ownerEmail, site, id, now = Date.now())
   return Number(result?.meta?.changes || 0) > 0;
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function publishDueGbpPosts(env, now = Date.now()) {
   await env.WAITLIST_DB.prepare(
     `UPDATE gbp_posts SET status = 'scheduled' WHERE status = 'publishing' AND updated_at < ?`
@@ -172,6 +191,7 @@ export async function publishDueGbpPosts(env, now = Date.now()) {
     .bind(new Date(now - STUCK_MS).toISOString())
     .run();
   if (await pausedWriteHold(env, BUSINESS_PROFILE.provider, BUSINESS_PROFILE.label)) return { due: 0, posted: 0 };
+  /** @type {D1Result<GbpPostRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM gbp_posts WHERE status = 'scheduled' AND publish_at <= ? ORDER BY publish_at LIMIT ?`
   )

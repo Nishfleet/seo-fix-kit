@@ -18,8 +18,18 @@ import { parseJson } from "./text.js";
 const SITES_PER_TICK = 3;
 const HISTORY_POINTS = 12;
 
-export const amazonKeywordLimit = (tier) => AMAZON_SEARCH_KEYWORD_LIMITS[tier] || 0;
+/** @typedef {import("./paid-research.js").ResearchWho} ResearchWho */
+/** @typedef {import("./paid-research.js").ResearchOptions} ResearchOptions */
+/** @typedef {Parameters<typeof storeProducts>[0] | null} AmazonReport */
+/** @typedef {{ owner_email: string, site: string, report_id: string | null, marketplace: string, keywords_json: string, asins_json: string, brands_json: string, weekly: number, due_at: string | null, checked_at: string | null, updated_at: string }} TrackingRow */
+/** @typedef {{ keyword: string, checked_at: string, organic_rank: number | null, sponsored_rank: number | null, result_json: string }} CheckRow */
+/** @typedef {{ marketplace: string, keywords: string[], asins: string[], brands: string[], weekly: boolean }} TrackingSettings */
 
+/** @param {string} tier */
+export const amazonKeywordLimit = (tier) =>
+  /** @type {Record<string, number | undefined>} */ (AMAZON_SEARCH_KEYWORD_LIMITS)[tier] || 0;
+
+/** @param {AmazonReport} report @param {TrackingRow | null | undefined} tracking */
 export function storeTargets(report, tracking) {
   const products = report ? storeProducts(report) : [];
   return {
@@ -29,8 +39,10 @@ export function storeTargets(report, tracking) {
   };
 }
 
+/** @param {AmazonReport} report */
 export function suggestedBrands(report) {
   const products = report ? storeProducts(report) : [];
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const product of products) {
     const brand = String(product.brand || "").trim();
@@ -39,12 +51,16 @@ export function suggestedBrands(report) {
   return cleanBrands([...counts].sort((a, b) => b[1] - a[1]).map(([brand]) => brand));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @returns {Promise<TrackingRow | null>} */
 export async function readTracking(env, ownerEmail, site) {
-  return env.WAITLIST_DB.prepare(`SELECT * FROM amazon_search_tracking WHERE owner_email = ? AND site = ? LIMIT 1`)
-    .bind(ownerEmail, site)
-    .first();
+  return /** @type {Promise<TrackingRow | null>} */ (
+    env.WAITLIST_DB.prepare(`SELECT * FROM amazon_search_tracking WHERE owner_email = ? AND site = ? LIMIT 1`)
+      .bind(ownerEmail, site)
+      .first()
+  );
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {string} reportId @param {TrackingSettings} settings @param {number} [now] */
 export async function saveTracking(env, ownerEmail, site, reportId, settings, now = Date.now()) {
   const stamp = new Date(now).toISOString();
   await env.WAITLIST_DB.prepare(
@@ -71,13 +87,17 @@ export async function saveTracking(env, ownerEmail, site, reportId, settings, no
   return readTracking(env, ownerEmail, site);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {string} marketplace @param {string} keyword @param {string} checkedAt
+ * @param {{ organicRank: unknown, sponsoredRank: unknown, [key: string]: unknown }} result */
 async function storeCheck(env, ownerEmail, site, marketplace, keyword, checkedAt, result) {
-  const seen = await env.WAITLIST_DB.prepare(
-    `SELECT id FROM amazon_search_checks WHERE owner_email = ? AND site = ? AND keyword = ? AND marketplace = ? AND
+  const seen = /** @type {{ id: string } | null} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT id FROM amazon_search_checks WHERE owner_email = ? AND site = ? AND keyword = ? AND marketplace = ? AND
       checked_at = ? LIMIT 1`
-  )
-    .bind(ownerEmail, site, keyword.toLowerCase(), marketplace, checkedAt)
-    .first();
+    )
+      .bind(ownerEmail, site, keyword.toLowerCase(), marketplace, checkedAt)
+      .first()
+  );
   const values = [result.organicRank, result.sponsoredRank, JSON.stringify(result)];
   if (seen) {
     await env.WAITLIST_DB.prepare(
@@ -95,6 +115,7 @@ async function storeCheck(env, ownerEmail, site, marketplace, keyword, checkedAt
     .run();
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {TrackingRow} tracking @param {AmazonReport} report @param {string[]} keywords @param {ResearchOptions} [options] */
 export async function runAmazonChecks(env, who, tracking, report, keywords, options = {}) {
   const now = options.now ?? Date.now();
   const marketplace = amazonMarket(tracking.marketplace);
@@ -110,7 +131,11 @@ export async function runAmazonChecks(env, who, tracking, report, keywords, opti
     await storeCheck(env, tracking.owner_email, tracking.site, marketplace, answer.keyword, answer.search.checkedAt, {
       ...match,
       checkUrl: answer.search.checkUrl,
-      domain: answer.search.domain || AMAZON_SEARCH_MARKETS[marketplace].domain
+      domain:
+        answer.search.domain ||
+        /** @type {Record<string, { domain: string }>} amazonMarket only returns a listed market */ (
+          AMAZON_SEARCH_MARKETS
+        )[marketplace].domain
     });
   }
   await env.WAITLIST_DB.prepare(
@@ -126,6 +151,7 @@ export async function runAmazonChecks(env, who, tracking, report, keywords, opti
   return errors;
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, site: string, report: AmazonReport, tier: string, tracking: TrackingRow | null }} input */
 export async function amazonSearchView(env, { ownerEmail, site, report, tier, tracking }) {
   const keywords = parseJson(tracking?.keywords_json, []);
   const marketplace = amazonMarket(tracking?.marketplace);
@@ -137,13 +163,14 @@ export async function amazonSearchView(env, { ownerEmail, site, report, tier, tr
         .bind(ownerEmail, site, marketplace)
         .all()
     : { results: [] };
+  /** @type {Map<string, CheckRow[]>} */
   const byKeyword = new Map();
-  for (const row of checks.results || []) {
+  for (const row of /** @type {CheckRow[]} */ (checks.results || [])) {
     const list = byKeyword.get(row.keyword) || [];
     if (list.length < HISTORY_POINTS) list.push(row);
     byKeyword.set(row.keyword, list);
   }
-  const results = keywords.map((keyword) => {
+  const results = keywords.map((/** @type {string} */ keyword) => {
     const rows = byKeyword.get(keyword.toLowerCase()) || [];
     const latest = rows[0] ? { checkedAt: rows[0].checked_at, ...parseJson(rows[0].result_json, {}) } : null;
     const previous = rows[1] ? parseJson(rows[1].result_json, null) : null;
@@ -176,6 +203,7 @@ export async function amazonSearchView(env, { ownerEmail, site, report, tier, tr
   };
 }
 
+/** @param {Env} env @param {ResearchOptions} [options] */
 export async function runAmazonSearchTracking(env, { now = Date.now(), fetcher } = {}) {
   if (!env?.WAITLIST_DB || !researchOn(env)) return { checked: 0 };
   const stamp = new Date(now).toISOString();
@@ -186,7 +214,7 @@ export async function runAmazonSearchTracking(env, { now = Date.now(), fetcher }
     .bind(stamp, SITES_PER_TICK)
     .all();
   let checked = 0;
-  for (const tracking of rows.results || []) {
+  for (const tracking of /** @type {TrackingRow[]} */ (rows.results || [])) {
     const who = { ownerEmail: tracking.owner_email, accessMode: "", scope: { host: tracking.site } };
     const tier = await paidPlanKey(env, who.ownerEmail, "", who.scope).catch(() => "");
     if (!tier) {
@@ -201,7 +229,11 @@ export async function runAmazonSearchTracking(env, { now = Date.now(), fetcher }
       await runAmazonChecks(env, who, tracking, report, keywords, { now, fetcher });
       checked += 1;
     } catch (error) {
-      console.error("Amazon search check failed", tracking.site, error?.message || error);
+      console.error(
+        "Amazon search check failed",
+        tracking.site,
+        /** @type {Error | null | undefined} */ (error)?.message || error
+      );
       await env.WAITLIST_DB.prepare(`UPDATE amazon_search_tracking SET due_at = ? WHERE owner_email = ? AND site = ?`)
         .bind(new Date(now + 86_400_000).toISOString(), tracking.owner_email, tracking.site)
         .run();

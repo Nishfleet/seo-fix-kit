@@ -10,6 +10,11 @@ const AUTO_SETS_PER_RUN = 20;
 const AUTO_OPS = 100;
 const AUTO_OPS_PER_TICK = 300;
 
+/** @typedef {{ owner_email: string, site_host: string, report_id: string, templates_json: string, shop: string, brand: string, auto_apply: number, connection_id: string, last_auto_run_at: string | null, last_auto_result_json: string | null, created_at: string, updated_at: string }} TemplateSetRow A meta_template_sets row */
+/** @typedef {{ unlocked: typeof import("../routes/fix-kit.js").reportFixesUnlocked, apply: typeof import("../routes/cms-fixes.js").recordedApply }} TemplateRunHooks */
+/** @typedef {{ status: string, error?: string, reason?: string, connectionGone?: boolean, changed?: number, applicationId?: string | null, reportId?: unknown }} TemplateRunOutcome */
+
+/** @param {TemplateSetRow | null | undefined} row */
 export function publicTemplateSet(row) {
   return {
     templates: normalizeTemplates(parseJson(row?.templates_json, [])),
@@ -22,12 +27,14 @@ export function publicTemplateSet(row) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteHost @returns {Promise<TemplateSetRow | null>} */
 export async function loadTemplateSet(env, ownerEmail, siteHost) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM meta_template_sets WHERE owner_email = ? AND site_host = ? LIMIT 1`)
     .bind(ownerEmail, siteHost)
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteHost @param {object} report */
 export async function templateOpsFor(env, ownerEmail, siteHost, report) {
   const row = await loadTemplateSet(env, ownerEmail, siteHost);
   if (!row) return [];
@@ -35,6 +42,8 @@ export async function templateOpsFor(env, ownerEmail, siteHost, report) {
   return templateOps(report, set.templates, set).ops;
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, siteHost: string, reportId: string, templates: unknown[], shop: string, brand: string, autoApply: boolean, connectionId: string }} set */
 export async function saveTemplateSet(
   env,
   { ownerEmail, siteHost, reportId, templates, shop, brand, autoApply, connectionId }
@@ -63,14 +72,17 @@ export async function saveTemplateSet(
   return loadTemplateSet(env, ownerEmail, siteHost);
 }
 
+/** @param {Env} env @param {{ now?: number } & Partial<TemplateRunHooks>} [options] */
 export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply } = {}) {
   const cutoff = new Date(now - WEEK_MS).toISOString();
+  /** @type {D1Result<TemplateSetRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM meta_template_sets WHERE auto_apply = 1 AND connection_id != ''
       AND (last_auto_run_at IS NULL OR last_auto_run_at < ?) ORDER BY last_auto_run_at LIMIT ?`
   )
     .bind(cutoff, AUTO_SETS_PER_RUN)
     .all();
+  /** @type {(TemplateRunOutcome & { siteHost: string })[]} */
   const outcomes = [];
   let opsLeft = AUTO_OPS_PER_TICK;
   for (const row of rows.results || []) {
@@ -83,7 +95,12 @@ export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply 
       .run();
     if (Number(claimed?.meta?.changes || 0) !== 1) continue;
     const budget = { maxOps: Math.min(AUTO_OPS, opsLeft), used: 0 };
-    const outcome = await runOne(env, row, { unlocked, apply, budget }).catch((error) => ({
+    /** @type {TemplateRunOutcome} */
+    const outcome = await runOne(env, row, {
+      unlocked: /** @type {TemplateRunHooks["unlocked"]} the scheduler passes both hooks */ (unlocked),
+      apply: /** @type {TemplateRunHooks["apply"]} */ (apply),
+      budget
+    }).catch((error) => ({
       status: "failed",
       error: String(error?.message || error).slice(0, 300)
     }));
@@ -106,6 +123,7 @@ export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply 
   return outcomes;
 }
 
+/** @param {Env} env @param {TemplateSetRow} row @param {TemplateRunHooks & { budget?: { maxOps: number, used: number } }} hooks @returns {Promise<TemplateRunOutcome>} */
 async function runOne(env, row, { unlocked, apply, budget = { maxOps: AUTO_OPS, used: 0 } }) {
   const latest = await latestReportForHost(env, row.owner_email, row.site_host);
   if (!latest) return { status: "skipped", reason: "No audit of this site yet." };
@@ -124,18 +142,23 @@ async function runOne(env, row, { unlocked, apply, budget = { maxOps: AUTO_OPS, 
   const ops = templateOps(latest.report, set.templates, set).ops.slice(0, budget.maxOps);
   budget.used = ops.length;
   if (!ops.length) return { status: "applied", changed: 0, reportId: latest.id };
-  const { result, applicationId } = await apply(env, {
-    ownerEmail: row.owner_email,
-    reportId: latest.id,
-    connection,
-    adapter,
-    ops,
-    publish: true
-  });
+  const { result, applicationId } = await apply(
+    env,
+    /** @type {Parameters<TemplateRunHooks["apply"]>[1]} recordedApply reads a missing expectedBefore as undefined */ ({
+      ownerEmail: row.owner_email,
+      reportId: latest.id,
+      connection,
+      adapter,
+      ops,
+      publish: true
+    })
+  );
   if (!result.ok) return { status: "failed", error: String(result.error || "").slice(0, 300), reportId: latest.id };
   return {
     status: "applied",
-    changed: result.noop ? 0 : result.changes.length,
+    changed: result.noop
+      ? 0
+      : /** @type {unknown[]} an applied result that is not a noop lists its changes */ (result.changes).length,
     applicationId: result.noop ? "" : applicationId,
     reportId: latest.id
   };

@@ -11,9 +11,11 @@ import { paidPlanKey } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
+/** @param {string} rawUrl */
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
+/** @param {{ keyword: string }[]} saved @param {string[]} add @param {string[]} remove @param {number} cap */
 export function planKeywordChange(saved, add, remove, cap) {
   const removeSet = new Set(remove);
   const current = saved.filter((row) => !removeSet.has(row.keyword));
@@ -27,26 +29,29 @@ export function planKeywordChange(saved, add, remove, cap) {
   return { fresh };
 }
 
+/** @param {unknown} add @returns {{ keyword: string, tags: unknown[] }[]} */
 export function taggedKeywords(add) {
   if (!Array.isArray(add)) return [];
   return add
     .filter((item) => item && typeof item === "object" && Array.isArray(item.tags) && item.tags.length)
     .map((item) => ({ keyword: normalizeKeyword(item.keyword), tags: item.tags }))
-    .filter((item) => item.keyword);
+    .filter((/** @type {{ keyword: string }} */ item) => item.keyword);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {number} cap */
 async function listFor(env, ownerEmail, site, cap) {
   const keywords = await savedRankKeywords(env, ownerEmail, site);
   return { site, keywords, cap, searchConsoleFill: Math.max(0, cap - keywords.length) };
 }
 
+/** @param {Request} request @param {Env} env @param {string} ownerEmail @param {string | undefined} accessMode @param {{ id?: string, url?: string } | null | undefined} report */
 async function respond(request, env, ownerEmail, accessMode, report) {
   const site = registrableDomain(report?.url || "");
   if (!site) return jsonNoStore({ error: "This audit has no site." }, 400);
-  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report.id, host: site });
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id, host: site });
   const cap = (await rankPlanFor(env, ownerEmail, plan)).keywords;
   if (request.method === "PUT") {
-    const input = await request.json().catch(() => null);
+    const input = /** @type {{ add?: unknown, remove?: unknown } | null} */ (await request.json().catch(() => null));
     const add = cleanKeywordList(input?.add ?? []);
     const remove = cleanKeywordList(input?.remove ?? []);
     if (!add.length && !remove.length)
@@ -62,6 +67,7 @@ async function respond(request, env, ownerEmail, accessMode, report) {
   return jsonNoStore({ ok: true, rankKeywords: await listFor(env, ownerEmail, site, cap) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function reportRankKeywords(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -78,6 +84,7 @@ export async function reportRankKeywords(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiRankKeywords(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

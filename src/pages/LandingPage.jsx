@@ -10,6 +10,7 @@ import { queryKeys } from "../lib/queries.js";
 import { fetchPublicPlans, postAccessRequest } from "../lib/public-requests.js";
 import { Link } from "../lib/router.jsx";
 import "./landing.css";
+import { FIX_PACK_RERUN_SENTENCE } from "../../shared/offers.js";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
 
@@ -86,7 +87,7 @@ const FAQ = [
   },
   {
     q: "What does the Fix Pack include?",
-    a: "Every fix on a saved report as ready-to-ship files, a guided repair pass, and a rerun after your fixes ship to confirm them. It is paid once per report, and you only see the offer when a report finds real problems. The pricing page shows today’s price."
+    a: `Every fix on a saved report as ready-to-ship files and a guided repair pass. ${FIX_PACK_RERUN_SENTENCE} It is paid once per report, and you only see the offer when a report finds real problems. The pricing page shows today’s price.`
   },
   {
     q: "Do you check AI search?",

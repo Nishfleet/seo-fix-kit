@@ -12,10 +12,17 @@ import { clearConnectionBroken, markConnectionBroken } from "./connection-alerts
 import { openJson, sealJson } from "./secret-box.js";
 import { refreshVendorToken, vendorConfigured } from "./vendor-oauth.js";
 
+/** @typedef {(url: string, init?: RequestInit) => Promise<Response>} GitLabFetcher */
+/** @typedef {{ site?: string, project: string | number, token: string, refreshToken?: string, expiresAt?: number }} GitLabConfig A sealed tracker_connections config for GitLab */
+/** @typedef {{ fetcher?: GitLabFetcher, privateAddressResolver?: (host: string) => Promise<boolean> }} GitLabFetchOptions */
+/** @typedef {ReturnType<typeof gitlabClient>} GitLabClient */
+/** @typedef {Awaited<ReturnType<typeof readGitLabRepo>>} GitLabRepo */
+
 const TIMEOUT_MS = 20_000;
 const READS_AT_ONCE = 6;
 
 export class GitLabError extends Error {
+  /** @param {string} message @param {number} [status] */
   constructor(message, status = 0) {
     super(message);
     this.name = "GitLabError";
@@ -23,11 +30,14 @@ export class GitLabError extends Error {
   }
 }
 
+/** @param {string} ownerEmail @param {string} provider */
 export const trackerSealContext = (ownerEmail, provider) => `tracker:${ownerEmail}:${provider}`;
 
+/** @param {string | undefined} site @param {GitLabFetchOptions} [options] @returns {GitLabFetcher} */
 export function guardedGitLabFetcher(site, options = {}) {
   const fetcher = options.fetcher || safeFetch;
-  const resolver = options.privateAddressResolver || ((host) => resolvesToPrivateAddress(host, safeFetch));
+  const resolver =
+    options.privateAddressResolver || ((/** @type {string} */ host) => resolvesToPrivateAddress(host, safeFetch));
   let checked = site === GITLAB_DEFAULT_SITE;
   return async (url, init = {}) => {
     const host = new URL(url).hostname;
@@ -48,11 +58,14 @@ export function guardedGitLabFetcher(site, options = {}) {
   };
 }
 
+/** @param {{ status?: unknown, code?: unknown } | null | undefined} error a thrown value, read for a VendorError's status and code */
 export const gitlabSignInRevoked = (error) =>
   [400, 401].includes(Number(error?.status)) && String(error?.code || "") === "invalid_grant";
 
+/** @type {Map<string, Promise<GitLabConfig>>} */
 const refreshing = new Map();
 
+/** @param {Env} env @param {Request} request @param {string} ownerEmail @param {GitLabConfig} config @param {GitLabFetcher} [fetcher] @returns {Promise<GitLabConfig>} */
 export function freshGitLabConfig(env, request, ownerEmail, config, fetcher) {
   if (!config.refreshToken || Number(config.expiresAt || 0) - 60_000 > Date.now()) return Promise.resolve(config);
   const key = `${ownerEmail}\n${config.refreshToken}`;
@@ -62,17 +75,24 @@ export function freshGitLabConfig(env, request, ownerEmail, config, fetcher) {
       refreshGitLabConfig(env, request, ownerEmail, config, fetcher).finally(() => refreshing.delete(key))
     );
   }
-  return refreshing.get(key);
+  return /** @type {Promise<GitLabConfig>} set just above when missing */ (refreshing.get(key));
 }
 
+/** @param {Env} env @param {Request} request @param {string} ownerEmail @param {GitLabConfig} config @param {GitLabFetcher} [fetcher] @returns {Promise<GitLabConfig>} */
 async function refreshGitLabConfig(env, request, ownerEmail, config, fetcher) {
   if (!vendorConfigured(env, "gitlab")) throw new GitLabError("Reconnect GitLab with a personal access token.", 401);
   const redirectUri = `${new URL(request.url).origin}/api/connect/gitlab/callback`;
   let fresh;
   try {
-    fresh = await refreshVendorToken(env, "gitlab", config.refreshToken, redirectUri, fetcher);
+    fresh = await refreshVendorToken(
+      env,
+      "gitlab",
+      /** @type {string} freshGitLabConfig only refreshes when there is one */ (config.refreshToken),
+      redirectUri,
+      fetcher
+    );
   } catch (error) {
-    if (gitlabSignInRevoked(error)) {
+    if (gitlabSignInRevoked(/** @type {{ status?: unknown, code?: unknown } | null | undefined} */ (error))) {
       const saved = await loadGitLabConfig(env, ownerEmail).catch(() => null);
       if (saved?.refreshToken && saved.refreshToken !== config.refreshToken) return saved;
       await markConnectionBroken(env, ownerEmail, "gitlab", "gitlab", {
@@ -93,7 +113,9 @@ async function refreshGitLabConfig(env, request, ownerEmail, config, fetcher) {
   return next;
 }
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<GitLabConfig | null>} */
 export async function loadGitLabConfig(env, ownerEmail) {
+  /** @type {{ config_sealed: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT config_sealed FROM tracker_connections WHERE owner_email = ? AND provider = 'gitlab' LIMIT 1`
   )
@@ -107,9 +129,11 @@ export async function loadGitLabConfig(env, ownerEmail) {
   }
 }
 
+/** @param {GitLabConfig} config @param {GitLabFetcher} fetcher */
 export function gitlabClient(config, fetcher) {
   const site = config.site || GITLAB_DEFAULT_SITE;
   const project = `/projects/${gitlabProjectPath(config.project)}`;
+  /** @param {string} path @param {{ method?: string, body?: unknown, raw?: boolean }} [options] @returns {Promise<any>} GitLab's vendor JSON answer, or its text when raw */
   async function call(path, { method = "GET", body, raw = false } = {}) {
     const response = await fetcher(gitlabApi(site, `${project}${path}`), {
       method,
@@ -130,11 +154,13 @@ export function gitlabClient(config, fetcher) {
   return { call };
 }
 
+/** @param {GitLabClient} client */
 export async function readGitLabRepo(client) {
   const project = await client.call("");
   if (project.archived) throw new GitLabError("This project is archived.", 409);
   const base = String(project.default_branch || "");
   if (!base) throw new GitLabError("This project is empty.", 409);
+  /** @type {string[]} */
   const paths = [];
   const modes = new Map();
   let truncated = false;
@@ -153,6 +179,7 @@ export async function readGitLabRepo(client) {
     }
     if (!batch || batch.length < 100) break;
   }
+  /** @type {unknown} */
   let packageJson = null;
   if (paths.includes("package.json")) {
     try {
@@ -174,7 +201,9 @@ export async function readGitLabRepo(client) {
   };
 }
 
+/** @param {GitLabClient} client @param {{ base: string, modes?: Map<string, string> }} repo @param {string[]} paths @param {number} maxBytes */
 export async function readGitLabFiles(client, repo, paths, maxBytes) {
+  /** @type {Map<string, string>} */
   const files = new Map();
   const readable = paths.filter((/** @type {string} */ path) =>
     /^100(644|755)$/.test(repo.modes?.get(path) || "100644")
@@ -197,6 +226,7 @@ export async function readGitLabFiles(client, repo, paths, maxBytes) {
   return files;
 }
 
+/** @param {GitLabClient} client @param {{ base: string, paths: string[] }} repo @param {{ commitMessage: string, title: string, body: string, files: Array<{ path: string, content: string, mode?: string }> }} plan @param {string} branch */
 export async function openGitLabMergeRequest(client, repo, plan, branch) {
   await client.call("/repository/commits", {
     method: "POST",

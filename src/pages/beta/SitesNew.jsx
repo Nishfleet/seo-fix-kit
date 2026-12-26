@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { ClickRow } from "../../components/look/ClickRow.jsx";
 import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
@@ -279,7 +280,7 @@ export function SitesListNew({
                       </Link>
                     ) : null;
                     return (
-                      <tr className="nl-click-row" key={entry.host} onClick={() => navigate(sitePath(entry.host))}>
+                      <ClickRow key={entry.host} onOpen={() => navigate(sitePath(entry.host))}>
                         <td className="nl-sites-name">
                           <Link
                             className="nl-home-site nl-host-cell"
@@ -314,7 +315,7 @@ export function SitesListNew({
                           {verify && " · "}
                           {verify}
                         </td>
-                      </tr>
+                      </ClickRow>
                     );
                   })}
                 </tbody>

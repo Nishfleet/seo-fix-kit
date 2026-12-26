@@ -8,6 +8,7 @@ import { postAdminInvite } from "../../lib/requests.js";
 import { FixPackQueue } from "./FixPackQueue.jsx";
 import { AlertDelivery } from "./AlertDelivery.jsx";
 import { ScheduledJobs } from "./ScheduledJobs.jsx";
+import { FIX_PACK_RERUN_SENTENCE } from "../../../shared/offers.js";
 
 const SupportOps = lazy(() => import("./SupportOps.jsx").then((module) => ({ default: module.SupportOps })));
 const RevenueProductPanel = lazy(() =>
@@ -270,7 +271,7 @@ export function AdminDashboard({
           <strong>
             {adminData?.paymentHealth?.dodo?.checkoutReady ? "Dodo checkout ready" : "Dodo checkout paused"}
           </strong>
-          <p>{adminData?.offer?.description || "One proof-backed repair pass plus one rerun after fixes."}</p>
+          <p>{adminData?.offer?.description || `One proof-backed repair pass. ${FIX_PACK_RERUN_SENTENCE}`}</p>
           {adminData?.paymentHealth?.dodo?.missing?.length > 0 && (
             <p className="quiet-note">Missing: {adminData.paymentHealth.dodo.missing.join(", ")}</p>
           )}

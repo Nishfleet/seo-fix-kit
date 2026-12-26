@@ -24,6 +24,13 @@ import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
+/** @typedef {{ owner_email: string, target_host: string, gsc_site_url: string, status: string | null, last_day: string | null, episode_day: string | null, alert_json: string | null }} TrafficSite A linked Search Console site and its traffic_alerts state */
+/** @typedef {{ checkedOn: string, status?: string, lastDay?: string, episodeDay?: string | null, alertedAt?: string, alert?: object | null }} TrafficState */
+/** @typedef {{ title: string, reportId: string }} PageChange */
+/** @typedef {{ key: string, before: number, after: number, lost?: number }} Loser */
+/** @typedef {NonNullable<ReturnType<typeof updateSummary>>} UpdateSummary */
+/** @typedef {{ site: string, siteUrl: string, startDay: string, day: string, clicks: number, baselineClicks: number, impressions: number, baselineImpressions: number, drop: number, impressionsDrop: number, pageChanges?: PageChange[], downtime?: string, googleUpdate?: UpdateSummary | null, googleUpdates?: UpdateSummary[], topPages?: Loser[], topQueries?: Loser[] }} TrafficAlert */
+
 const SITES_PER_TICK = 60;
 const PARALLEL_SITES = 4;
 const TICK_BUDGET_MS = 120_000;
@@ -37,7 +44,9 @@ const INK = "#0b0f0d";
 const MUTED = "#6b6f6c";
 const BAD = "#b42318";
 
+/** @param {Env} env @param {string} today @returns {Promise<TrafficSite[]>} */
 async function dueSites(env, today) {
+  /** @type {D1Result<TrafficSite>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT l.owner_email, l.target_host, l.gsc_site_url, t.status, t.last_day, t.episode_day, t.alert_json
       FROM google_site_links l JOIN google_connections c ON c.owner_email = l.owner_email AND c.status = 'active'
@@ -59,6 +68,7 @@ async function dueSites(env, today) {
     .slice(0, SITES_PER_TICK);
 }
 
+/** @param {Env} env @param {TrafficSite} site @param {TrafficState} values */
 async function saveState(env, site, values) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
@@ -84,6 +94,8 @@ async function saveState(env, site, values) {
     .run();
 }
 
+/** @param {string} accessToken @param {string} siteUrl @param {string} startDate @param {string} endDate @param {string[]} dimensions @param {number} [rowLimit]
+ * @returns {Promise<import("../../shared/search-data.js").SearchConsoleRow[]>} */
 function finalRows(accessToken, siteUrl, startDate, endDate, dimensions, rowLimit = BREAKDOWN_ROWS) {
   return querySearchAnalytics(accessToken, siteUrl, {
     startDate,
@@ -95,18 +107,22 @@ function finalRows(accessToken, siteUrl, startDate, endDate, dimensions, rowLimi
   });
 }
 
+/** @param {unknown} host */
 const hostVariants = (host) => {
   const bare = hostKey(host);
   return [bare, `www.${bare}`];
 };
 
+/** @param {Env} env @param {TrafficSite} site @param {string} sinceDay */
 async function recentPageChanges(env, site, sinceDay) {
+  /** @type {D1Result<{ id: string, report_json: string | null, created_at: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json, created_at FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) AND
       created_at >= ? ORDER BY created_at DESC LIMIT 3`
   )
     .bind(site.owner_email, ...hostVariants(site.target_host), `${sinceDay}T00:00:00.000Z`)
     .all();
+  /** @type {PageChange[]} */
   const changes = [];
   for (const row of rows.results || []) {
     const hydrated = await hydrateReportRow(env, { ...row }).catch(() => null);
@@ -119,7 +135,9 @@ async function recentPageChanges(env, site, sinceDay) {
   return changes.slice(0, 3);
 }
 
+/** @param {Env} env @param {TrafficSite} site @param {string} sinceDay */
 async function recentDowntime(env, site, sinceDay) {
+  /** @type {{ uptime_status: string | null, uptime_last_down_at: string | null, uptime_last_error: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT uptime_status, uptime_last_down_at, uptime_last_error FROM audit_schedules WHERE owner_email = ? AND
       target_host IN (?, ?) AND status = 'active' ORDER BY uptime_last_down_at DESC LIMIT 1`
@@ -135,6 +153,7 @@ async function recentDowntime(env, site, sinceDay) {
   return "";
 }
 
+/** @param {string} url */
 const pagePath = (url) => {
   try {
     const parsed = new URL(url);
@@ -144,6 +163,7 @@ const pagePath = (url) => {
   }
 };
 
+/** @param {string} accessToken @param {string} siteUrl @param {{ startDay: string, day: string }} metrics */
 async function losers(accessToken, siteUrl, metrics) {
   const before = { start: addDays(metrics.startDay, -7), end: addDays(metrics.day, -7) };
   const [pagesNow, pagesBefore, queriesNow, queriesBefore] = await Promise.all([
@@ -158,6 +178,7 @@ async function losers(accessToken, siteUrl, metrics) {
   };
 }
 
+/** @param {TrafficAlert} alert @param {string} origin */
 function webhookPayload(alert, origin) {
   return {
     traffic_drop: {
@@ -189,12 +210,14 @@ function webhookPayload(alert, origin) {
   };
 }
 
+/** @param {TrafficAlert} alert @param {{ appOrigin: string, unsubscribeUrl: string }} links */
 export function buildTrafficDropEmail(alert, { appOrigin, unsubscribeUrl }) {
   const subject = trafficAlertHeadline(alert);
   const summary = trafficAlertSummary(alert);
   const causes = trafficAlertCauseLines(alert);
   const lost = trafficAlertLoserLines(alert);
   const why = "You get this because Search Console is connected for this site.";
+  /** @param {string} title @param {string[]} lines */
   const list = (title, lines) =>
     lines.length
       ? `<p style="color:${INK};font-size:14px;font-weight:650;margin:16px 0 4px">${escapeHtml(title)}</p>` +
@@ -231,6 +254,7 @@ export function buildTrafficDropEmail(alert, { appOrigin, unsubscribeUrl }) {
   return { subject, html, text, preheader: summary, tag: "traffic-drop" };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {TrafficAlert} alert @param {string} appOrigin */
 async function sendTrafficDropEmail(env, ownerEmail, alert, appOrigin) {
   if (!env.EMAIL || !emailSender(env)) return "skipped";
   try {
@@ -246,6 +270,7 @@ async function sendTrafficDropEmail(env, ownerEmail, alert, appOrigin) {
   }
 }
 
+/** @param {Env} env @param {TrafficSite} site @param {string} accessToken @param {number} now @param {string} appOrigin */
 async function checkSite(env, site, accessToken, now, appOrigin) {
   const checkedOn = pacificDate(now);
   const fresh = await finalRows(
@@ -256,10 +281,11 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     ["date"],
     FETCH_DAYS + 5
   );
-  const newestDay = fresh
-    .map((row) => String(row?.keys?.[0] || ""))
-    .sort()
-    .pop();
+  const newestDay =
+    fresh
+      .map((row) => String(row?.keys?.[0] || ""))
+      .sort()
+      .pop() || "";
   const expectedDay = pacificDate(now, EXPECTED_LAG_DAYS);
   const delayed = newestDay < expectedDay && newestDay >= addDays(expectedDay, -MAX_DELAY_DAYS);
   const lastDay = !newestDay || delayed ? "" : newestDay > expectedDay ? newestDay : expectedDay;
@@ -271,9 +297,9 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
   const history = await saveSearchHistory(env, site.owner_email, site.gsc_site_url, stored, fresh, {
     daily: { startDate: pacificDate(now, FETCH_DAYS), endDate: lastDay }
   });
-  const metrics = trafficDropMetrics(history, lastDay);
+  const found = trafficDropMetrics(history, lastDay);
   const previous = { status: site.status, episodeDay: site.episode_day };
-  const next = nextTrafficAlertState(previous, metrics);
+  const next = nextTrafficAlertState(previous, found);
   if (!next.alert) {
     const recovered = site.status === "dropped" && next.status === "ok";
     const stale = recovered ? parseJson(site.alert_json, null) : null;
@@ -286,13 +312,18 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     });
     return recovered ? "recovered" : next.status;
   }
+  const metrics = /** @type {NonNullable<typeof found>} an alert needs a drop, and a drop needs metrics */ (found);
   const [pageChanges, downtime, lost, updates] = await Promise.all([
     recentPageChanges(env, site, addDays(metrics.startDay, -PAGE_CHANGE_LOOKBACK_DAYS)).catch(() => []),
     recentDowntime(env, site, addDays(metrics.startDay, -DOWNTIME_LOOKBACK_DAYS)).catch(() => ""),
     losers(accessToken, site.gsc_site_url, metrics),
     loadGoogleUpdates(env).catch(() => [])
   ]);
-  const googleUpdates = updatesDuring(updates, metrics.startDay, metrics.day).slice(0, 3).map(updateSummary);
+  const googleUpdates =
+    /** @type {UpdateSummary[]} updatesDuring returns only real entries, and updateSummary is null only for a missing one */ (
+      updatesDuring(updates, metrics.startDay, metrics.day).slice(0, 3).map(updateSummary)
+    );
+  /** @type {TrafficAlert} */
   const alert = {
     site: hostKey(site.target_host),
     siteUrl: site.gsc_site_url,
@@ -326,8 +357,10 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
   return "alerted";
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function searchSyncBehind(env, now = Date.now()) {
   const yesterday = pacificDate(now - 24 * 60 * 60 * 1000);
+  /** @type {{ behind: number } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(DISTINCT l.owner_email || char(10) || l.gsc_site_url) AS behind
       FROM google_site_links l JOIN google_connections c ON c.owner_email = l.owner_email AND c.status = 'active'
@@ -340,7 +373,7 @@ export async function searchSyncBehind(env, now = Date.now()) {
   return Number(row?.behind || 0);
 }
 
-/** @param {any} env @param {number} [now] @param {{ budgetMs?: number }} [options] @returns {Promise<string[]>} one
+/** @param {Env} env @param {number} [now] @param {{ budgetMs?: number }} [options] @returns {Promise<string[]>} one
  * outcome per site checked. Up to 60 due sites a tick, 4 at a time, and no new site starts once the tick has run
  * for two minutes, so a slow Google day leaves the rest for the next tick instead of overrunning it */
 export async function runTrafficAlerts(env, now = Date.now(), { budgetMs = TICK_BUDGET_MS } = {}) {
@@ -348,9 +381,12 @@ export async function runTrafficAlerts(env, now = Date.now(), { budgetMs = TICK_
   const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
   const today = pacificDate(now);
   const sites = await dueSites(env, today);
+  /** @type {Map<string, Promise<string | null>>} */
   const owners = new Map();
+  /** @type {string[]} */
   const outcomes = [];
   const startedAt = Date.now();
+  /** @param {string} ownerEmail */
   const tokenFor = (ownerEmail) => {
     if (!owners.has(ownerEmail)) {
       owners.set(
@@ -369,6 +405,7 @@ export async function runTrafficAlerts(env, now = Date.now(), { budgetMs = TICK_
     }
     return owners.get(ownerEmail);
   };
+  /** @param {TrafficSite} site */
   const checkOne = async (site) => {
     const accessToken = await tokenFor(site.owner_email);
     if (!accessToken) {

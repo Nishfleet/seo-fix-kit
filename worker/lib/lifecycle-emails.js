@@ -1124,7 +1124,7 @@ function withManageLink(message, manageUrl, t) {
  * @returns {Promise<{ status: import("./email-claims.js").DeliveryStatus | "waiting", error?: string }>}
  */
 /** @param {Env} env
- * @param {{ ownerEmail: string, kind: string, now: Date, build: EmailBuild, appOrigin: string, marketing?: boolean, teamDue?: boolean, settings?: SendSettings, dictionaries?: Map<string, unknown> }} options */
+ * @param {{ ownerEmail: string, kind: string, now: Date, build: EmailBuild, appOrigin: string, marketing?: boolean, teamDue?: boolean, settings?: SendSettings, dictionaries?: import("./email-language.js").DictionaryCache }} options */
 async function claimAndSend(
   env,
   {

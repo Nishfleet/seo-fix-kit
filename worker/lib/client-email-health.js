@@ -9,20 +9,24 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const HELD_OVERDUE_HOURS = 75;
 const tagList = CLIENT_EMAIL_TAGS.map(() => "?").join(", ");
+/** @param {number} ms */
 const iso = (ms) => new Date(ms).toISOString();
 
+/** @param {Env} env @param {string} sql @param {unknown[]} binds */
 async function number(env, sql, binds) {
-  const row = await env.WAITLIST_DB.prepare(sql)
-    .bind(...binds)
-    .first()
-    .catch(() => null);
+  const row = /** @type {{ n: number } | null} */ (
+    await env.WAITLIST_DB.prepare(sql)
+      .bind(...binds)
+      .first()
+      .catch(() => null)
+  );
   return Number(row?.n || 0);
 }
 
 /** @description Counts of client email outcomes: sends, and failed sends counted once per kind and address however many
  * times they were tried, and the workspaces they came from in the last day,
  * client sign-ins in the last week, and held client reports the 3-day rule should have released by now.
- * @param {any} env
+ * @param {Env} env
  * @param {number} [now]
  */
 export async function clientEmailHealth(env, now = Date.now()) {
@@ -76,11 +80,12 @@ export function clientEmailDigestLines(health) {
 
 /** @description Urgent alerts for client email: any failed client email in the last day, or a held client report the
  * 3-day rule didn't release.
- * @param {any} env
+ * @param {Env} env
  * @param {number} [now]
  */
 export async function clientEmailAlerts(env, now = Date.now()) {
   const health = await clientEmailHealth(env, now);
+  /** @type {{ key: string, line: string }[]} */
   const alerts = [];
   if (health.failed24h > 0) {
     alerts.push({
@@ -99,28 +104,31 @@ export async function clientEmailAlerts(env, now = Date.now()) {
 
 /** @description One workspace's failed client emails in the last 7 days, for its agency page: how many, the newest,
  * and which kinds. Client report sends that gave up are counted from their own store too.
- * @param {any} env
+ * @param {Env} env
  * @param {string} owner
  * @param {number} [now]
  */
 export async function workspaceClientEmailFailures(env, owner, now = Date.now()) {
   const since = iso(now - 7 * DAY_MS);
-  const [logged, reports] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT tag, COUNT(DISTINCT recipient_hash) AS n, MAX(created_at) AS last_at FROM email_sends WHERE owner_hash = ? AND tag IN
+  const [logged, reports] =
+    /** @type {[{ results?: { tag: string, n: number, last_at: string | null }[] }, { n: number, last_at: string | null } | null]} */ (
+      await Promise.all([
+        env.WAITLIST_DB.prepare(
+          `SELECT tag, COUNT(DISTINCT recipient_hash) AS n, MAX(created_at) AS last_at FROM email_sends WHERE owner_hash = ? AND tag IN
         (${tagList}) AND status = 'failed' AND created_at >= ? GROUP BY tag`
-    )
-      .bind(await recipientHash(owner), ...CLIENT_EMAIL_TAGS, since)
-      .all()
-      .catch(() => ({ results: [] })),
-    env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS n, MAX(updated_at) AS last_at FROM client_report_sends WHERE owner_email = ? AND status = 'failed'
+        )
+          .bind(await recipientHash(owner), ...CLIENT_EMAIL_TAGS, since)
+          .all()
+          .catch(() => ({ results: [] })),
+        env.WAITLIST_DB.prepare(
+          `SELECT COUNT(*) AS n, MAX(updated_at) AS last_at FROM client_report_sends WHERE owner_email = ? AND status = 'failed'
         AND updated_at >= ?`
-    )
-      .bind(owner, since)
-      .first()
-      .catch(() => null)
-  ]);
+        )
+          .bind(owner, since)
+          .first()
+          .catch(() => null)
+      ])
+    );
   const kinds = new Map((logged.results || []).map((row) => [String(row.tag), row]));
   const reportFailed = Math.max(Number(kinds.get("client-report")?.n || 0), Number(reports?.n || 0));
   const byKind = {

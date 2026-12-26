@@ -28,6 +28,15 @@ import { registerRankSettingsTools } from "./mcp/rank-settings-tools.js";
 import { registerRankAlertTools } from "./mcp/rank-alert-tools.js";
 import { registerContentTools } from "./mcp/content-tools.js";
 
+/** @typedef {McpServer["registerTool"]} RegisterTool */
+/** @typedef {Parameters<RegisterTool>} RegisterToolArgs The raw-shape overload's arguments, which every wrapper below passes through unchanged */
+/** @typedef {{ method?: string, body?: unknown }} CallOptions */
+/** @typedef {Awaited<ReturnType<typeof toolResult>>} ToolAnswer */
+/** @typedef {(request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>} ToolHandler */
+/** @typedef {(request: Request, env: Env, params: Record<string, string>, ctx: ExecutionContext) => Promise<Response>} ToolHandlerWithParams */
+/** @typedef {(request: Request, env: Env, params: Record<string, string>, origin: string, ctx: ExecutionContext) => Promise<Response>} AgencyToolHandler */
+/** @typedef {{ name: string, title?: string, description?: string, inputSchema?: unknown, annotations?: unknown }} ListedTool A tool as tools/list describes it */
+
 export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes, plus the user's own Google Search Console data (read-only).
 
 Toolsets: connect to /mcp?toolsets=core for audits, fixes and sites only (about 25 tools). Add search_console, rankings, content, links, ai, local, ads or agency, comma separated, for more. With no toolsets parameter every tool is listed; tools named below that are missing were left out by the connection's toolsets.
@@ -52,6 +61,7 @@ Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes a
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link, revoke_intake_link and revoke_share.
 Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx @param {boolean} [readOnly] @param {{ read: boolean, write: boolean }} [cms] */
 function createServer(request, env, ctx, readOnly = false, cms = { read: true, write: true }) {
   const server = new McpServer(
     { name: "seofixkit", title: "SEO Fix Kit", version: VERSION },
@@ -59,31 +69,61 @@ function createServer(request, env, ctx, readOnly = false, cms = { read: true, w
   );
   if (readOnly) {
     const register = server.registerTool.bind(server);
-    server.registerTool = (name, config, run) =>
-      readOnlyKeyKeepsTool(name, config) ? register(name, readOnlyVariant(name, config), run) : undefined;
+    server.registerTool =
+      /** @type {RegisterTool} a tool left out registers nothing and returns undefined, which no caller reads */ (
+        (
+          /** @type {RegisterToolArgs[0]} */ name,
+          /** @type {RegisterToolArgs[1]} */ config,
+          /** @type {RegisterToolArgs[2]} */ run
+        ) => (readOnlyKeyKeepsTool(name, config) ? register(name, readOnlyVariant(name, config), run) : undefined)
+      );
   }
   if (!cms.read || !cms.write) {
     const register = server.registerTool.bind(server);
-    server.registerTool = (name, config, run) =>
-      (!cms.write && CMS_WRITE_TOOLS.has(name)) || (!cms.read && CMS_READ_TOOLS.has(name))
-        ? undefined
-        : register(name, config, run);
+    server.registerTool =
+      /** @type {RegisterTool} a tool left out registers nothing and returns undefined, which no caller reads */ (
+        (
+          /** @type {RegisterToolArgs[0]} */ name,
+          /** @type {RegisterToolArgs[1]} */ config,
+          /** @type {RegisterToolArgs[2]} */ run
+        ) =>
+          (!cms.write && CMS_WRITE_TOOLS.has(name)) || (!cms.read && CMS_READ_TOOLS.has(name))
+            ? undefined
+            : register(name, config, run)
+      );
   }
   if (!SOCIAL_LEADS_ENABLED) {
     const register = server.registerTool.bind(server);
-    server.registerTool = (name, config, run) =>
-      SOCIAL_LEAD_TOOLS.includes(name) ? undefined : register(name, config, run);
+    server.registerTool =
+      /** @type {RegisterTool} a tool left out registers nothing and returns undefined, which no caller reads */ (
+        (
+          /** @type {RegisterToolArgs[0]} */ name,
+          /** @type {RegisterToolArgs[1]} */ config,
+          /** @type {RegisterToolArgs[2]} */ run
+        ) => (SOCIAL_LEAD_TOOLS.includes(name) ? undefined : register(name, config, run))
+      );
   }
   const toolsets = selectedToolsets(new URL(request.url).searchParams.get("toolsets"));
   if (toolsets) {
     const register = server.registerTool.bind(server);
-    server.registerTool = (name, config, run) => (keepsTool(toolsets, name) ? register(name, config, run) : undefined);
+    server.registerTool =
+      /** @type {RegisterTool} a tool left out registers nothing and returns undefined, which no caller reads */ (
+        (
+          /** @type {RegisterToolArgs[0]} */ name,
+          /** @type {RegisterToolArgs[1]} */ config,
+          /** @type {RegisterToolArgs[2]} */ run
+        ) => (keepsTool(toolsets, name) ? register(name, config, run) : undefined)
+      );
   }
-  const cover = (path, options) => (body) => withCoverage(env, request, path, body, options?.method || "GET");
+  /** @param {string} path @param {CallOptions} [options] */
+  const cover = (path, options) => (/** @type {unknown} */ body) =>
+    withCoverage(env, request, path, body, options?.method || "GET");
+  /** @param {string} path @param {ToolHandler} handler @param {CallOptions} [options] */
   const call = (path, handler, options) =>
     handler(forwardedRequest(request, path, options), env, ctx).then((response) =>
       toolResult(response, cover(path, options))
     );
+  /** @param {string} path @param {ToolHandlerWithParams} handler @param {Record<string, string>} params @param {CallOptions} [options] */
   const callWith = (path, handler, params, options) =>
     handler(forwardedRequest(request, path, options), env, params, ctx).then((response) =>
       toolResult(response, cover(path, options))
@@ -105,19 +145,27 @@ function createServer(request, env, ctx, readOnly = false, cms = { read: true, w
   registerSearchConsoleTools(server, call, env);
   registerBingTools(server, call);
   registerAiVisibilityTools(server, call);
-  registerAgencyTools(server, (path, handler, params, options) =>
-    handler(forwardedRequest(request, path, options), env, params, new URL(request.url).origin, ctx).then((response) =>
-      toolResult(response, cover(path, options))
-    )
+  registerAgencyTools(
+    server,
+    (
+      /** @type {string} */ path,
+      /** @type {AgencyToolHandler} */ handler,
+      /** @type {Record<string, string>} */ params,
+      /** @type {CallOptions | undefined} */ options
+    ) =>
+      handler(forwardedRequest(request, path, options), env, params, new URL(request.url).origin, ctx).then(
+        (response) => toolResult(response, cover(path, options))
+      )
   );
   registerPrompts(server);
   return server;
 }
 
-/** @param {{ read: boolean, write: boolean }} [cms] the API key's CMS scopes */
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx @param {boolean} [readOnly] @param {{ read: boolean, write: boolean }} [cms] the API key's CMS scopes */
 const serve = (request, env, ctx, readOnly = false, cms = undefined) =>
   createMcpHandler(() => createServer(request, env, ctx, readOnly, cms)).fetch(request);
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx */
 export async function mcpEndpoint(request, env, ctx) {
   if (request.method === "OPTIONS") return serve(request, env, ctx);
   if (!/^bearer\s+\S/i.test(request.headers.get("authorization") || "")) return mcpUnauthorized(request);
@@ -131,6 +179,7 @@ export async function mcpEndpoint(request, env, ctx) {
   return serve(request, env, ctx, Boolean(access.readOnly), access.cms);
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx @returns {Promise<ListedTool[]>} */
 async function listedTools(request, env, ctx) {
   const listRequest = new Request(new URL("/mcp", request.url), {
     method: "POST",
@@ -146,6 +195,7 @@ async function listedTools(request, env, ctx) {
   return JSON.parse(data || text).result.tools;
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx */
 export async function mcpServerCard(request, env, ctx) {
   const tools = await listedTools(request, env, ctx);
   const response = json({

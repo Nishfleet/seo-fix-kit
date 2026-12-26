@@ -6,6 +6,13 @@ import { constantTimeEqual, randomToken } from "./security.js";
 import { cleanText } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {Record<string, unknown>} VendorExtra Provider-specific connect options, such as Amazon's marketplace */
+/** @typedef {{ label: string, env: Array<keyof EnvSecrets>, clientId: (env: Env) => string | undefined, clientSecret: (env: Env) => string | undefined, authorize: (extra?: VendorExtra) => string, token: string, scope?: string, basicAuth?: boolean, pkce?: boolean, codeParam?: string, sendRedirectOnRefresh?: boolean }} VendorSpec */
+/** @typedef {{ accessToken: string, refreshToken: string, expiresAt: number }} VendorTokens */
+/** @typedef {typeof vendorFetch} VendorFetcher */
+/** @typedef {{ provider: string, state: string, verifier: string, ownerEmail: string, accessMode: string, reportId: string, extra: VendorExtra, expiresAt: number }} VendorPendingState The sealed state cookie set by startVendorOAuth */
+/** @typedef {{ error: "expired" | "denied", pending?: VendorPendingState, code?: undefined, params?: undefined } | { error?: undefined, pending: VendorPendingState, code: string, params: URLSearchParams }} VendorStateResult */
+
 export const VENDOR_STATE_COOKIE = "sfk_vendor_oauth";
 export const VENDOR_CALLBACK_PREFIX = "/api/connect";
 const STATE_TTL_SECONDS = 600;
@@ -23,6 +30,10 @@ export const VENDOR_HOSTS = new Set([
   "gitlab.com"
 ]);
 
+/** @type {Record<string, { sellerCentral: string }>} */
+const MARKETPLACES_BY_ID = AMAZON_MARKETPLACES;
+
+/** @type {Record<string, VendorSpec>} */
 export const VENDORS = {
   pinterest: {
     label: "Pinterest",
@@ -50,7 +61,12 @@ export const VENDORS = {
     clientId: (env) => env.AMAZON_SPAPI_CLIENT_ID,
     clientSecret: (env) => env.AMAZON_SPAPI_CLIENT_SECRET,
     authorize: (extra) =>
-      `https://${(AMAZON_MARKETPLACES[extra?.marketplace] || AMAZON_MARKETPLACES.US).sellerCentral}/apps/authorize/consent`,
+      `https://${
+        (
+          MARKETPLACES_BY_ID[/** @type {string} a missing marketplace falls back to US */ (extra?.marketplace)] ||
+          AMAZON_MARKETPLACES.US
+        ).sellerCentral
+      }/apps/authorize/consent`,
     token: "https://api.amazon.com/auth/o2/token",
     codeParam: "spapi_oauth_code"
   },
@@ -68,6 +84,7 @@ export const VENDORS = {
 };
 
 export class VendorError extends Error {
+  /** @param {string} message @param {number} [status] @param {string} [code] */
   constructor(message, status = 0, code = "") {
     super(message);
     this.name = "VendorError";
@@ -76,11 +93,13 @@ export class VendorError extends Error {
   }
 }
 
+/** @param {Env} env @param {string} provider */
 export function vendorConfigured(env, provider) {
   const spec = VENDORS[provider];
   return Boolean(spec && secretBoxConfigured(env) && spec.env.every((key) => String(env[key] || "").trim()));
 }
 
+/** @param {string} url @param {RequestInit} [init] */
 export function vendorFetch(url, init = {}) {
   const host = new URL(url).hostname;
   if (!VENDOR_HOSTS.has(host)) return Promise.reject(new VendorError(`Refusing to call ${host}.`));
@@ -91,9 +110,11 @@ export function vendorFetch(url, init = {}) {
   });
 }
 
+/** @param {Request} request @param {string} provider */
 export const callbackUrl = (request, provider) =>
   `${new URL(request.url).origin}${VENDOR_CALLBACK_PREFIX}/${provider}/callback`;
 
+/** @param {Request} request @param {string} value @param {number} maxAge */
 const cookieFor = (request, value, maxAge) =>
   stringifySetCookie({
     name: VENDOR_STATE_COOKIE,
@@ -105,8 +126,10 @@ const cookieFor = (request, value, maxAge) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request */
 export const clearStateCookie = (request) => cookieFor(request, "", 0);
 
+/** @param {ArrayBuffer | Uint8Array} bytes */
 const base64Url = (bytes) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
     .replace(/\+/g, "-")
@@ -119,6 +142,8 @@ async function pkce() {
   return { verifier, challenge: base64Url(digest) };
 }
 
+/** @param {Env} env @param {Request} request @param {string} provider
+ * @param {{ ownerEmail: string, accessMode: string, reportId?: string, extra?: VendorExtra }} options */
 export async function startVendorOAuth(env, request, provider, { ownerEmail, accessMode, reportId = "", extra = {} }) {
   const spec = VENDORS[provider];
   const state = randomToken();
@@ -150,7 +175,7 @@ export async function startVendorOAuth(env, request, provider, { ownerEmail, acc
           client_id: String(spec.clientId(env) || ""),
           redirect_uri: callbackUrl(request, provider),
           response_type: "code",
-          scope: spec.scope,
+          scope: /** @type {string} every vendor but Amazon, handled above, sets a scope */ (spec.scope),
           state,
           ...(spec.pkce ? { code_challenge: challenge, code_challenge_method: "S256" } : {})
         };
@@ -158,8 +183,10 @@ export async function startVendorOAuth(env, request, provider, { ownerEmail, acc
   return { url: url.toString(), cookie: cookieFor(request, sealed, STATE_TTL_SECONDS) };
 }
 
+/** @param {Env} env @param {Request} request @param {string} provider @returns {Promise<VendorStateResult>} */
 export async function readVendorState(env, request, provider) {
   const params = new URL(request.url).searchParams;
+  /** @type {VendorPendingState | null} */
   let pending;
   try {
     pending = await openJson(env, cookieValue(request, VENDOR_STATE_COOKIE), "vendor-oauth-state");
@@ -179,8 +206,11 @@ export async function readVendorState(env, request, provider) {
   return { pending, code, params };
 }
 
+/** @param {Env} env @param {string} provider @param {Record<string, string>} form @param {VendorFetcher} [fetcher]
+ * @returns {Promise<VendorTokens>} */
 async function tokenCall(env, provider, form, fetcher = vendorFetch) {
   const spec = VENDORS[provider];
+  /** @type {Record<string, string>} */
   const headers = { "content-type": "application/x-www-form-urlencoded", accept: "application/json" };
   const body = new URLSearchParams(form);
   if (spec.basicAuth) headers.authorization = `Basic ${btoa(`${spec.clientId(env)}:${spec.clientSecret(env)}`)}`;
@@ -194,6 +224,7 @@ async function tokenCall(env, provider, form, fetcher = vendorFetch) {
   } catch {
     throw new VendorError(`${spec.label} didn’t answer in time. Try again.`, 0, "network");
   }
+  /** @type {any} the vendor's token response (vendor JSON) */
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.access_token) {
     const code = String(payload.error || payload.code || "");
@@ -210,21 +241,27 @@ async function tokenCall(env, provider, form, fetcher = vendorFetch) {
   };
 }
 
+/** @param {Env} env @param {Request} request @param {string} provider @param {{ code: string, verifier: string }} grant @param {VendorFetcher} [fetcher] */
 export function exchangeVendorCode(env, request, provider, { code, verifier }, fetcher = vendorFetch) {
+  /** @type {Record<string, string>} */
   const form = { grant_type: "authorization_code", code };
   if (provider !== "amazon") form.redirect_uri = callbackUrl(request, provider);
   if (VENDORS[provider].pkce) form.code_verifier = verifier;
   return tokenCall(env, provider, form, fetcher);
 }
 
+/** @param {Env} env @param {string} provider @param {string} refreshToken @param {string} [redirectUri] @param {VendorFetcher} [fetcher] */
 export function refreshVendorToken(env, provider, refreshToken, redirectUri = "", fetcher = vendorFetch) {
+  /** @type {Record<string, string>} */
   const form = { grant_type: "refresh_token", refresh_token: refreshToken };
   if (VENDORS[provider].sendRedirectOnRefresh && redirectUri) form.redirect_uri = redirectUri;
   return tokenCall(env, provider, form, fetcher);
 }
 
+/** @param {unknown} ownerEmail @param {unknown} provider */
 export const sealContext = (ownerEmail, provider) => `vendor:${ownerEmail}:${provider}`;
 
+/** @param {Env} env @param {string} ownerEmail @param {string} provider @param {unknown} config @param {string} [label] */
 export async function saveVendorConnection(env, ownerEmail, provider, config, label = "") {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
@@ -243,7 +280,9 @@ export async function saveVendorConnection(env, ownerEmail, provider, config, la
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function listVendorConnections(env, ownerEmail) {
+  /** @type {D1Result<{ provider: string, label: string, created_at: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT provider, label, created_at FROM vendor_connections WHERE owner_email = ? ORDER BY provider`
   )
@@ -254,13 +293,17 @@ export async function listVendorConnections(env, ownerEmail) {
   );
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} provider */
 export async function deleteVendorConnection(env, ownerEmail, provider) {
   await env.WAITLIST_DB.prepare(`DELETE FROM vendor_connections WHERE owner_email = ? AND provider = ?`)
     .bind(ownerEmail, provider)
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} provider @param {VendorFetcher} [fetcher]
+ * @returns {Promise<any>} the sealed vendor config: tokens plus whatever the provider's connect step stored */
 export async function vendorSession(env, ownerEmail, provider, fetcher = vendorFetch) {
+  /** @type {{ config_sealed: string, label: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT config_sealed, label FROM vendor_connections WHERE owner_email = ? AND provider = ? LIMIT 1`
   )

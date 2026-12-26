@@ -1,5 +1,3 @@
-TS18048: 'emails.emails' is possibly 'undefined'.
-TS18048: 'emails.emails' is possibly 'undefined'.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

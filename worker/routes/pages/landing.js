@@ -2,6 +2,7 @@ import { SHOPIFY_AUDIT_SAMPLE } from "../../../shared/shopify-audit-sample.js";
 import { escapeHtml } from "../../../shared/html.js";
 import { trackedEnginesText } from "../../lib/ai-answer-engines.js";
 import { longDate, previewFold, publicProductPageHtml } from "./layout.js";
+import { FIX_PACK_RERUN_SENTENCE } from "../../../shared/offers.js";
 
 /** @param {string} attrs @param {string} label @returns {string} */
 const nextLinkItem = (attrs, label) =>
@@ -106,7 +107,7 @@ export const smallBusinessSeoAuditHtml = (origin, { newLook = false } = {}) =>
       <section class="grid three" aria-label="How to start">
         <article class="panel proof"><strong>Free one-page check</strong><p>Paste a public URL into the <a href="/check">free page check</a>. You get the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored.</p></article>
         <article class="panel"><strong>Audit your whole site</strong><p>Sign in with an emailed link to run audits. Once you verify the site, each audit can cover up to 1,000 pages.</p></article>
-        <article class="panel"><strong>Fix Pack when you need it</strong><p>One repair pass on one report, plus one rerun after the fixes ship. You see the price at checkout before you pay.</p></article>
+        <article class="panel"><strong>Fix Pack when you need it</strong><p>One repair pass on one report. ${FIX_PACK_RERUN_SENTENCE} You see the price at checkout before you pay.</p></article>
       </section>
       <section class="band">
         <h2>Why evidence beats a checklist</h2>
@@ -124,7 +125,7 @@ export const smallBusinessSeoAuditHtml = (origin, { newLook = false } = {}) =>
       },
       {
         q: "What does the Fix Pack include?",
-        a: "One repair pass on one saved report, plus one rerun after your fixes ship. You see the price at checkout before you pay. No ranking, traffic or revenue promise is made."
+        a: `One repair pass on one saved report. ${FIX_PACK_RERUN_SENTENCE} You see the price at checkout before you pay. No ranking, traffic or revenue promise is made.`
       },
       {
         q: "Do I need to verify my site first?",
@@ -441,7 +442,7 @@ export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
       <section class="grid three" aria-label="How to start">
         <article class="panel proof"><strong>Free one-page check</strong><p>Paste a product, collection or home page into the <a href="${origin}/check">free page check</a>. You get the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored.</p></article>
         <article class="panel"><strong>Audit the whole store</strong><p>Sign in with an emailed link to run audits. Once you verify the site, each audit can cover up to 1,000 pages — every product, collection and content page.</p></article>
-        <article class="panel"><strong>Fix Pack when you need it</strong><p>One repair pass on one report, plus one rerun after the fixes ship. You see the price at checkout before you pay.</p></article>
+        <article class="panel"><strong>Fix Pack when you need it</strong><p>One repair pass on one report. ${FIX_PACK_RERUN_SENTENCE} You see the price at checkout before you pay.</p></article>
       </section>
       <section class="band">
         <h2>How the sample was built</h2>

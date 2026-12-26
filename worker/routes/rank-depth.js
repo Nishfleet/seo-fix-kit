@@ -12,13 +12,20 @@ import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
+/** @typedef {{ keyword: string, gsc?: { position?: unknown } | null }} TrackedKeywordRow */
+/** @typedef {{ status?: string, market: string, keywords: TrackedKeywordRow[], queuedKeywords?: TrackedKeywordRow[] | null }} RankTrackingSummary */
+/** @typedef {{ url?: string, rankTracking?: RankTrackingSummary | null, rank_tracking?: RankTrackingSummary | null } | null | undefined} RankDepthReport */
+/** @typedef {{ ownerEmail: string, accessMode?: string }} RankDepthWho */
+
 const HISTORY_DAYS = 35;
 
+/** @param {RankDepthReport} report */
 function tracked(report) {
   const tracking = report?.rankTracking || report?.rank_tracking;
   return tracking?.status === "ready" ? tracking : null;
 }
 
+/** @param {{ position?: number, url?: string | null, checkedAt?: string } | undefined} row @param {unknown[]} points @param {string} today */
 function mobileRow(row, points, today) {
   if (!row) return null;
   const previous = previousPosition(points, today) ?? previousPosition(points);
@@ -30,6 +37,7 @@ function mobileRow(row, points, today) {
   };
 }
 
+/** @param {Env} env @param {RankDepthWho} who @param {RankDepthReport} report @param {number} [now] */
 export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now = Date.now()) {
   const tracking = tracked(report);
   const domain = registrableDomain(report?.url || "");
@@ -51,13 +59,17 @@ export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now 
       dailyDepth: DAILY_DEPTH
     },
     daily: { enabled: daily.enabled, keywords: daily.keywords.slice(0, devices.keywords), devices: dailyDevices },
-    rows: []
+    rows: /** @type {unknown[]} */ ([])
   };
   if (!tracking || !domain) return base;
   const gsc = new Map(
     [...tracking.keywords, ...(tracking.queuedKeywords || [])].map((row) => [
       String(row.keyword).toLowerCase(),
-      Number(row.gsc?.position) > 0 ? Math.round(Number(row.gsc.position) * 10) / 10 : null
+      Number(row.gsc?.position) > 0
+        ? Math.round(
+            Number(/** @type {{ position?: unknown }} a position above 0 means gsc is set */ (row.gsc).position) * 10
+          ) / 10
+        : null
     ])
   );
   const keywords = [...tracking.keywords, ...(tracking.queuedKeywords || [])].map((row) => row.keyword);
@@ -105,6 +117,7 @@ export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now 
   return base;
 }
 
+/** @param {Request} request @param {Env} env */
 async function ownedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -118,8 +131,9 @@ async function ownedReport(request, env) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {RankDepthWho} who @param {RankDepthReport} report */
 async function writeDaily(request, env, who, report) {
-  const input = await request.json().catch(() => null);
+  const input = /** @type {{ daily?: unknown } | null} */ (await request.json().catch(() => null));
   if (!input || typeof input.daily !== "boolean") return jsonNoStore({ error: 'Send {"daily": true} or false.' }, 400);
   const tracking = tracked(report);
   const domain = registrableDomain(report?.url || "");
@@ -147,18 +161,21 @@ async function writeDaily(request, env, who, report) {
   return jsonNoStore({ ok: true, rankDepth: await rankDepthFor(env, who, report) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getReportRankDepth(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
   return jsonNoStore({ ok: true, rankDepth: await rankDepthFor(env, loaded.who, loaded.report) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function saveReportRankDepth(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
   return writeDaily(request, env, loaded.who, loaded.report);
 }
 
+/** @param {Request} request @param {Env} env @param {boolean} allowTeaser */
 async function apiResolved(request, env, allowTeaser) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
@@ -171,12 +188,14 @@ async function apiResolved(request, env, allowTeaser) {
   return { who: { ownerEmail: access.ownerEmail, accessMode: access.accessMode }, report: resolved.report };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetRankDepth(request, env) {
   const loaded = await apiResolved(request, env, false);
   if (loaded.response) return loaded.response;
   return jsonNoStore({ ok: true, rankDepth: await rankDepthFor(env, loaded.who, loaded.report) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiSaveRankDepth(request, env) {
   const loaded = await apiResolved(request, env, false);
   if (loaded.response) return loaded.response;

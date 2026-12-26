@@ -1,5 +1,3 @@
-TS2339: Property 'action' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
-TS2339: Property 'events' does not exist on type '{ ok: boolean; status: number; action: { id: string; report_id: any; owner_email: any; queue_item_id: any; iss
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

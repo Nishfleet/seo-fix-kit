@@ -22,9 +22,14 @@ import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
+/** @typedef {{ url?: string, pages?: { static?: { lang?: unknown } | null }[] | null } | null | undefined} DevicesReport */
+/** @typedef {Record<string, unknown>} MarketTable */
+
+/** @param {string} rawUrl */
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {DevicesReport} report */
 async function settings(env, ownerEmail, site, report) {
   const chosen = await chosenMarket(env, ownerEmail, site);
   const fromDomain = domainMarket(env, site);
@@ -49,6 +54,8 @@ async function settings(env, ownerEmail, site, report) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {unknown} value
+ * @returns {Promise<{ place: { code: number, name: string } | null, error?: undefined, suggestions?: undefined, status?: undefined } | { error: string, status: number, suggestions?: unknown[], place?: undefined }>} */
 async function placeFromInput(env, ownerEmail, site, value) {
   const query = cleanPlaceQuery(value);
   if (!query) return { place: null };
@@ -65,17 +72,20 @@ async function placeFromInput(env, ownerEmail, site, value) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {string} ownerEmail @param {DevicesReport} report */
 async function respond(request, env, ownerEmail, report) {
   const site = registrableDomain(report?.url || "");
   if (!site) return jsonNoStore({ error: "This audit has no site." }, 400);
   if (request.method === "PUT") {
-    const input = await request.json().catch(() => null);
+    const input = /** @type {{ devices?: unknown, engines?: unknown, place?: unknown, market?: unknown } | null} */ (
+      await request.json().catch(() => null)
+    );
     const hasDevices = input?.devices !== undefined;
     const hasEngines = input?.engines !== undefined;
     const hasPlace = input?.place !== undefined;
     const hasMarket = input?.market !== undefined;
     const market = String(input?.market ?? "").toUpperCase();
-    if (hasMarket && market && !KEYWORD_MARKETS[market]) {
+    if (hasMarket && market && !(/** @type {MarketTable} */ (KEYWORD_MARKETS)[market])) {
       return jsonNoStore(
         {
           error: `Send market as one of ${Object.keys(KEYWORD_MARKETS).join(", ")}, or an empty string for the domain's own.`
@@ -83,12 +93,12 @@ async function respond(request, env, ownerEmail, report) {
         400
       );
     }
-    if (hasPlace && input.place !== null && typeof input.place !== "string") {
+    if (hasPlace && input?.place !== null && typeof input?.place !== "string") {
       return jsonNoStore({ error: "Send place as a city or ZIP code, or an empty string to stop." }, 400);
     }
     if (
       (!hasDevices && !hasEngines && !hasPlace && !hasMarket) ||
-      (hasDevices && !RANK_DEVICES.includes(input.devices))
+      (hasDevices && !RANK_DEVICES.includes(/** @type {string} */ (input?.devices)))
     ) {
       return jsonNoStore(
         { error: `Send devices as one of ${RANK_DEVICES.join(", ")}, engines, place or market.` },
@@ -109,13 +119,14 @@ async function respond(request, env, ownerEmail, report) {
     if (placed?.error) {
       return jsonNoStore({ error: placed.error, suggestions: placed.suggestions || [] }, placed.status);
     }
-    if (hasPlace) await saveRankPlace(env, ownerEmail, site, placed.place);
+    if (hasPlace) await saveRankPlace(env, ownerEmail, site, placed?.place);
     if (hasDevices) await saveRankDevices(env, ownerEmail, site, input.devices);
     if (hasEngines) await saveRankEngines(env, ownerEmail, site, input.engines);
   }
   return jsonNoStore({ ok: true, rankDevices: await settings(env, ownerEmail, site, report) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function reportRankDevices(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -126,6 +137,7 @@ export async function reportRankDevices(request, env) {
   return respond(request, env, row.owner_email || access.ownerEmail, reportWithAuditRow(parsed, row, reportId));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiRankDevices(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

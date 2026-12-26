@@ -24,6 +24,11 @@ function summaryText(summary = {}, limit = {}) {
   return `${parts.join(", ")}.${next}`;
 }
 
+function summaryTone(summary = {}) {
+  if (!summary.invalid && !summary.overLimit) return summary.added ? "success" : "";
+  return summary.added ? "" : "error";
+}
+
 export function BulkSites() {
   const checks = useFieldErrors();
   const queryClient = useQueryClient();
@@ -87,7 +92,9 @@ export function BulkSites() {
       {addAll.isError && <StatusMessage tone="error">{addAll.error.message}</StatusMessage>}
       {addAll.isSuccess && (
         <div aria-live="polite">
-          <StatusMessage tone="success">{summaryText(addAll.data.summary, addAll.data.limit)}</StatusMessage>
+          <StatusMessage tone={summaryTone(addAll.data.summary)}>
+            {summaryText(addAll.data.summary, addAll.data.limit)}
+          </StatusMessage>
           <ul className="bulk-sites-results" aria-label="Results">
             {results.map((result, index) => {
               const [label, tone] = RESULT_LABELS[result.status] || RESULT_LABELS.invalid;

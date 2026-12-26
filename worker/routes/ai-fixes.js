@@ -11,6 +11,9 @@ import { schemaFromUrl } from "../lib/schema-from-url.js";
 import { goldenFromReport, goldenPagesStatus, saveGoldenBaselines } from "../lib/golden-pages.js";
 import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof import("../lib/auth.js").betaAccessStatus>>, { ok: true }> | import("../lib/auth.js").ApiAccess} FixAccess */
+/** @typedef {{ response: Response } | { response?: undefined, access: FixAccess, report: Record<string, unknown>, row: import("../lib/report-data.js").ReportRow, reportId: string, siteHost: string }} FixContext What reportContext and unlockedReportContext in cms-fixes.js return */
+
 const GenerateBody = body({
   kinds: z
     .array(z.enum(["meta", "alt"]))
@@ -27,8 +30,9 @@ const ReviewBody = body({
   value: z.string().max(16000).optional()
 });
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function getAiFixes(request, env, params) {
-  const context = await reportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await reportContext(request, env, params.id));
   if (context.response) return context.response;
   const unlocked = await reportFixesUnlocked(env, context.access, params.id);
   const report = reportWithAuditRow(context.report, context.row, params.id);
@@ -42,16 +46,17 @@ export async function getAiFixes(request, env, params) {
     drafts: unlocked ? await loadAiDrafts(env, context.access.ownerEmail, params.id) : [],
     pages: unlocked
       ? (report.pages || [])
-          .filter((page) => page.ok !== false)
-          .map((page) => page.finalUrl || page.url)
+          .filter((/** @type {{ ok?: boolean }} */ page) => page.ok !== false)
+          .map((/** @type {{ finalUrl?: string, url?: string }} */ page) => page.finalUrl || page.url)
           .filter(Boolean)
           .slice(0, 200)
       : []
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function generateAiFixes(request, env, params) {
-  const context = await unlockedReportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await unlockedReportContext(request, env, params.id));
   if (context.response) return context.response;
   const parsed = await parseJsonBody(request, GenerateBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -113,8 +118,9 @@ export async function generateAiFixes(request, env, params) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function reviewAiFixes(request, env, params) {
-  const context = await unlockedReportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await unlockedReportContext(request, env, params.id));
   if (context.response) return context.response;
   const parsed = await parseJsonBody(request, ReviewBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -141,8 +147,9 @@ const AskBody = body({
     .optional()
 });
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function askReportAssistant(request, env, params) {
-  const context = await unlockedReportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await unlockedReportContext(request, env, params.id));
   if (context.response) return context.response;
   const parsed = await parseJsonBody(request, AskBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -162,13 +169,16 @@ export async function askReportAssistant(request, env, params) {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function startSchemaFromUrl(request, env, params) {
-  const context = await unlockedReportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await unlockedReportContext(request, env, params.id));
   if (context.response) return context.response;
   const parsed = await parseJsonBody(request, SchemaFromUrlBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const report = reportWithAuditRow(context.report, context.row, params.id);
-  const page = (report.pages || []).find((item) => (item.finalUrl || item.url) === parsed.data.pageUrl);
+  const page = (report.pages || []).find(
+    (/** @type {{ finalUrl?: string, url?: string }} */ item) => (item.finalUrl || item.url) === parsed.data.pageUrl
+  );
   if (!page) return jsonNoStore({ error: "Pick a page from this report." }, 400);
   let sourceUrl;
   try {
@@ -209,8 +219,9 @@ export async function startSchemaFromUrl(request, env, params) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function getGoldenPages(request, env, params) {
-  const context = await reportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await reportContext(request, env, params.id));
   if (context.response) return context.response;
   const unlocked = await reportFixesUnlocked(env, context.access, params.id);
   const golden = goldenFromReport(context.report);
@@ -220,7 +231,10 @@ export async function getGoldenPages(request, env, params) {
       unlocked,
       ready: Boolean(golden),
       count: golden?.pages.length || 0,
-      missedClicks: (golden?.pages || []).reduce((sum, page) => sum + page.missedClicks, 0)
+      missedClicks: (golden?.pages || []).reduce(
+        (/** @type {number} */ sum, /** @type {{ missedClicks: number }} */ page) => sum + page.missedClicks,
+        0
+      )
     });
   const status = await goldenPagesStatus(env, { ownerEmail: context.access.ownerEmail, siteHost: context.siteHost });
   return jsonNoStore({ ok: true, unlocked, ready: Boolean(golden), golden, ...status });

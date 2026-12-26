@@ -23,6 +23,17 @@ import {
 import { cleanText } from "../../shared/text.js";
 import { parseJson } from "./text.js";
 
+/** @typedef {import("../../shared/serp-insights.js").SerpSnapshot} SerpSnapshot */
+/** @typedef {import("../../shared/rank-tag-rules.js").TagRule} TagRule */
+/** @typedef {{ keyword: string, checkedAt: string, position?: number | null, url?: string | null, organic?: { position: number, url: string }[] | null, aiSources?: unknown[] | null, features?: unknown, depth?: number | null }} SnapshotInput A fresh SERP check to save */
+/** @typedef {{ keyword: unknown, market?: unknown, checked_at: unknown, position?: unknown, depth?: unknown, url?: unknown, results_json?: string | null, ai_sources_json?: string | null, features_json?: string | null }} SnapshotDbRow */
+/** @typedef {{ keyword: string, tag: string }} TagDbRow */
+/** @typedef {{ dropBy?: unknown, notifyGains?: unknown, notifyPageChanges?: unknown, bands?: unknown }} AlertRulesInput */
+/** @typedef {{ keyword?: unknown, tags?: unknown, keywords?: unknown[], add?: unknown, remove?: unknown }} TagsInput */
+/** @typedef {{ deleteRule?: unknown, addRule?: TagRule | null }} TagRuleInput */
+/** @typedef {{ id: number, tag: string, match: string, value: string, createdAt: string }} StoredTagRule */
+/** @typedef {{ url?: string, keywordVolumes?: { keywords?: import("../../shared/serp-insights.js").VolumeRows } | null, serpInsights?: { questions?: { missing: unknown[] }[], wrongPages?: unknown[] } | null, rankTracking?: { status?: string, domain?: string, market?: string, competitors?: string[], checkedAt?: string, keywords?: any[], drops?: { rows?: unknown[], moves?: unknown } | null } | null }} SerpReport The audit report parts SERP insights read; rankTracking.keywords are the tracked rows saved in the report */
+
 const DAY_MS = 86_400_000;
 const HISTORY_DAYS = 180;
 const LATEST_DAYS = 90;
@@ -33,24 +44,30 @@ const TURBULENCE_MIN_KEYWORDS = 5;
 const INSERT_SNAPSHOT = `INSERT OR IGNORE INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at,
   position, url, results_json, ai_sources_json, features_json, depth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain @param {string} market @param {SnapshotInput[] | null | undefined} snapshots */
 export async function recordSerpSnapshots(env, ownerEmail, siteDomain, market, snapshots) {
-  if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain || !snapshots?.length) return;
+  const db = env?.WAITLIST_DB;
+  if (!db || !ownerEmail || !siteDomain || !snapshots?.length) return;
   try {
-    await env.WAITLIST_DB.batch(
+    await db.batch(
       snapshots.map((row) =>
-        env.WAITLIST_DB.prepare(INSERT_SNAPSHOT).bind(
-          ownerEmail,
-          siteDomain,
-          cleanText(row.keyword, 200),
-          market,
-          row.checkedAt,
-          Number(row.position) || 0,
-          String(row.url || "").slice(0, 500),
-          JSON.stringify((row.organic || []).slice(0, 20).map((hit) => [hit.position, String(hit.url).slice(0, 500)])),
-          Array.isArray(row.aiSources) ? JSON.stringify(row.aiSources.slice(0, 20)) : null,
-          row.features ? JSON.stringify(row.features) : null,
-          Number(row.depth) || 10
-        )
+        db
+          .prepare(INSERT_SNAPSHOT)
+          .bind(
+            ownerEmail,
+            siteDomain,
+            cleanText(row.keyword, 200),
+            market,
+            row.checkedAt,
+            Number(row.position) || 0,
+            String(row.url || "").slice(0, 500),
+            JSON.stringify(
+              (row.organic || []).slice(0, 20).map((hit) => [hit.position, String(hit.url).slice(0, 500)])
+            ),
+            Array.isArray(row.aiSources) ? JSON.stringify(row.aiSources.slice(0, 20)) : null,
+            row.features ? JSON.stringify(row.features) : null,
+            Number(row.depth) || 10
+          )
       )
     );
   } catch (error) {
@@ -58,6 +75,7 @@ export async function recordSerpSnapshots(env, ownerEmail, siteDomain, market, s
   }
 }
 
+/** @param {SnapshotDbRow} row */
 export function snapshotRow(row) {
   return {
     keyword: String(row.keyword),
@@ -66,10 +84,10 @@ export function snapshotRow(row) {
     position: Number(row.position) || 0,
     depth: Number(row.depth) || 10,
     url: String(row.url || ""),
-    results: parseJson(row.results_json, []).map(([position, url]) => ({
+    results: /** @type {[unknown, unknown][]} */ (parseJson(row.results_json, [])).map(([position, url]) => ({
       position: Number(position),
       url: String(url),
-      domain: registrableDomain(url)
+      domain: registrableDomain(/** @type {string} */ (url))
     })),
     aiSources:
       row.ai_sources_json === null || row.ai_sources_json === undefined ? null : parseJson(row.ai_sources_json, []),
@@ -77,6 +95,7 @@ export function snapshotRow(row) {
   };
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain @param {{ days?: number, now?: number, market?: string }} [options] */
 export async function readSerpSnapshots(
   env,
   ownerEmail,
@@ -92,15 +111,19 @@ export async function readSerpSnapshots(
   )
     .bind(ownerEmail, siteDomain, since, market, market)
     .all();
-  return (rows.results || []).map(snapshotRow);
+  return /** @type {SnapshotDbRow[]} */ (rows.results || []).map(snapshotRow);
 }
 
+/** @template {{ keyword: string, checkedAt: string }} T
+ * @param {T[]} history @param {{ keyword: string, checkedAt: string }[]} current @returns {T[]} */
 export function previousFor(history, current) {
+  /** @type {T[]} */
   const out = [];
+  /** @type {Map<string, T[]>} */
   const byKeyword = new Map();
   for (const row of history) {
     if (!byKeyword.has(row.keyword)) byKeyword.set(row.keyword, []);
-    byKeyword.get(row.keyword).push(row);
+    byKeyword.get(row.keyword)?.push(row);
   }
   for (const row of current) {
     const older = (byKeyword.get(row.keyword) || [])
@@ -111,6 +134,7 @@ export function previousFor(history, current) {
   return out;
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain */
 export async function alertRules(env, ownerEmail, siteDomain) {
   const row = await env?.WAITLIST_DB?.prepare(
     `SELECT drop_by, notify_gains, bands, notify_pages FROM rank_alert_rules WHERE owner_email = ? AND site_domain = ? LIMIT 1`
@@ -128,10 +152,12 @@ export async function alertRules(env, ownerEmail, siteDomain) {
   };
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain */
 export async function dropThreshold(env, ownerEmail, siteDomain) {
   return (await alertRules(env, ownerEmail, siteDomain)).dropBy;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {AlertRulesInput} input @param {string} [now] */
 export async function saveAlertRules(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
   const current = await alertRules(env, ownerEmail, siteDomain);
   const next = { ...current };
@@ -166,6 +192,7 @@ export async function saveAlertRules(env, ownerEmail, siteDomain, input, now = n
   return { ok: true, dropBy: next.dropBy, rules: { ...next, gainBy: next.dropBy } };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {unknown} value @param {string} [now] */
 export async function saveDropThreshold(env, ownerEmail, siteDomain, value, now = new Date().toISOString()) {
   return saveAlertRules(env, ownerEmail, siteDomain, { dropBy: value }, now);
 }
@@ -173,7 +200,9 @@ export async function saveDropThreshold(env, ownerEmail, siteDomain, value, now 
 const TAG_PAGE = 2000;
 const TAG_PAGES_MAX = 25;
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @returns {Promise<TagDbRow[]>} */
 export async function readTags(env, ownerEmail, siteDomain) {
+  /** @type {TagDbRow[]} */
   const out = [];
   let after = { tag: "", keyword: "" };
   for (let page = 0; page < TAG_PAGES_MAX; page += 1) {
@@ -183,15 +212,17 @@ export async function readTags(env, ownerEmail, siteDomain) {
     )
       .bind(ownerEmail, siteDomain, after.tag, after.tag, after.keyword)
       .all();
-    const found = rows.results || [];
+    const found = /** @type {TagDbRow[]} */ (rows.results || []);
     out.push(...found);
     if (found.length < TAG_PAGE) break;
-    after = found.at(-1);
+    after = /** @type {TagDbRow} */ (found.at(-1));
   }
   return out;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {string[]} keywords */
 async function tagsForKeywords(env, ownerEmail, siteDomain, keywords) {
+  /** @type {Map<string, Set<string>>} */
   const existing = new Map();
   for (let start = 0; start < keywords.length; start += 40) {
     const chunk = keywords.slice(start, start + 40);
@@ -201,9 +232,9 @@ async function tagsForKeywords(env, ownerEmail, siteDomain, keywords) {
     )
       .bind(ownerEmail, siteDomain, ...chunk)
       .all();
-    for (const row of rows.results || []) {
+    for (const row of /** @type {TagDbRow[]} */ (rows.results || [])) {
       if (!existing.has(row.keyword)) existing.set(row.keyword, new Set());
-      existing.get(row.keyword).add(row.tag);
+      existing.get(row.keyword)?.add(row.tag);
     }
   }
   return existing;
@@ -211,7 +242,9 @@ async function tagsForKeywords(env, ownerEmail, siteDomain, keywords) {
 
 const MAX_BULK_KEYWORDS = 1000;
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {string[]} keywords */
 async function knownKeywords(env, ownerEmail, siteDomain, keywords) {
+  /** @type {Set<unknown>} */
   const known = new Set();
   for (let start = 0; start < keywords.length; start += 40) {
     const chunk = keywords.slice(start, start + 40);
@@ -227,8 +260,11 @@ async function knownKeywords(env, ownerEmail, siteDomain, keywords) {
   return known;
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain @param {({ keyword?: unknown, tags?: unknown } | null | undefined)[] | null | undefined} pairs @param {string} [now] */
 export async function addKeywordTags(env, ownerEmail, siteDomain, pairs, now = new Date().toISOString()) {
-  if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain) return 0;
+  const db = env?.WAITLIST_DB;
+  if (!db || !ownerEmail || !siteDomain) return 0;
+  /** @type {Map<string, string[]>} */
   const wanted = new Map();
   for (const pair of pairs || []) {
     const keyword = cleanText(pair?.keyword, 200);
@@ -237,7 +273,8 @@ export async function addKeywordTags(env, ownerEmail, siteDomain, pairs, now = n
     wanted.set(keyword, cleanTags([...(wanted.get(keyword) || []), ...tags]));
   }
   if (!wanted.size) return 0;
-  const existing = await tagsForKeywords(env, ownerEmail, siteDomain, [...wanted.keys()]);
+  const existing = await tagsForKeywords(/** @type {Env} */ (env), ownerEmail, siteDomain, [...wanted.keys()]);
+  /** @type {[string, string][]} */
   const inserts = [];
   for (const [keyword, tags] of wanted) {
     const have = existing.get(keyword) || new Set();
@@ -249,19 +286,22 @@ export async function addKeywordTags(env, ownerEmail, siteDomain, pairs, now = n
     }
   }
   for (let start = 0; start < inserts.length; start += 400) {
-    await env.WAITLIST_DB.batch(
+    await db.batch(
       inserts
         .slice(start, start + 400)
         .map(([keyword, tag]) =>
-          env.WAITLIST_DB.prepare(
-            `INSERT OR IGNORE INTO serp_keyword_tags (owner_email, site_domain, keyword, tag, created_at) VALUES (?, ?, ?, ?, ?)`
-          ).bind(ownerEmail, siteDomain, keyword, tag, now)
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO serp_keyword_tags (owner_email, site_domain, keyword, tag, created_at) VALUES (?, ?, ?, ?, ?)`
+            )
+            .bind(ownerEmail, siteDomain, keyword, tag, now)
         )
     );
   }
   return inserts.length;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {TagsInput & { keywords: unknown[] }} input @param {string} now */
 async function saveBulkTags(env, ownerEmail, siteDomain, input, now) {
   const keywords = [...new Set(input.keywords.map((value) => cleanText(value, 200)).filter(Boolean))];
   if (!keywords.length) return { ok: false, error: "Pick at least one keyword." };
@@ -294,8 +334,10 @@ async function saveBulkTags(env, ownerEmail, siteDomain, input, now) {
   return { ok: true, keywords: picked.length, skipped: keywords.length - picked.length, added, removed: remove };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {TagsInput | null | undefined} input @param {string} [now] */
 export async function saveTags(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
-  if (Array.isArray(input?.keywords)) return saveBulkTags(env, ownerEmail, siteDomain, input, now);
+  if (Array.isArray(input?.keywords))
+    return saveBulkTags(env, ownerEmail, siteDomain, /** @type {TagsInput & { keywords: unknown[] }} */ (input), now);
   const keyword = cleanText(input?.keyword, 200);
   if (!keyword) return { ok: false, error: "Name the keyword to group." };
   const tags = cleanTags(input?.tags);
@@ -318,6 +360,7 @@ export async function saveTags(env, ownerEmail, siteDomain, input, now = new Dat
   return { ok: true, keyword, tags };
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain @returns {Promise<StoredTagRule[]>} */
 export async function readTagRules(env, ownerEmail, siteDomain) {
   if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain) return [];
   const rows = await env.WAITLIST_DB.prepare(
@@ -326,11 +369,13 @@ export async function readTagRules(env, ownerEmail, siteDomain) {
   )
     .bind(ownerEmail, siteDomain)
     .all()
-    .catch((error) => {
+    .catch((/** @type {unknown} */ error) => {
       console.error("Keyword group rules could not be read", error);
       return { results: [] };
     });
-  return (rows.results || []).map((row) => ({
+  return /** @type {{ id: unknown, tag: string, match_type: string, value: string, created_at: string }[]} */ (
+    rows.results || []
+  ).map((row) => ({
     id: Number(row.id),
     tag: row.tag,
     match: row.match_type,
@@ -339,9 +384,10 @@ export async function readTagRules(env, ownerEmail, siteDomain) {
   }));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {TagRuleInput | null | undefined} input @param {string} [now] */
 export async function saveTagRule(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
   if (input?.deleteRule !== undefined) {
-    const id = Math.round(Number(input.deleteRule));
+    const id = Math.round(Number(input?.deleteRule));
     if (!Number.isFinite(id) || id < 1) return { ok: false, error: "Name the rule to delete by its id." };
     await env.WAITLIST_DB.prepare(`DELETE FROM rank_tag_rules WHERE id = ? AND owner_email = ? AND site_domain = ?`)
       .bind(id, ownerEmail, siteDomain)
@@ -351,7 +397,7 @@ export async function saveTagRule(env, ownerEmail, siteDomain, input, now = new 
   const checked = cleanTagRule(input?.addRule);
   if (!checked.ok) return checked;
   const rules = await readTagRules(env, ownerEmail, siteDomain);
-  const { tag, match, value } = checked.rule;
+  const { tag, match, value } = /** @type {{ tag: string, match: string, value: string }} */ (checked.rule);
   if (rules.some((rule) => rule.tag === tag && rule.match === match && rule.value === value)) {
     return { ok: true, rule: checked.rule };
   }
@@ -364,10 +410,13 @@ export async function saveTagRule(env, ownerEmail, siteDomain, input, now = new 
   return { ok: true, rule: checked.rule };
 }
 
+/** @template {TagRule} R
+ * @param {R[]} rules @param {import("../../shared/rank-tag-rules.js").TagRow[]} latest @param {Parameters<typeof tagRuleRows>[2]} volumes */
 export function tagRulesWithCounts(rules, latest, volumes) {
   return rules.map((rule) => ({ ...rule, keywords: tagRuleRows(latest, [rule], volumes).length }));
 }
 
+/** @param {Env} env @param {string} market @param {number} now */
 async function turbulenceDays(env, market, now) {
   const since = new Date(now - TURBULENCE_DAYS * DAY_MS).toISOString().slice(0, 10);
   const rows = await env.WAITLIST_DB.prepare(
@@ -376,18 +425,20 @@ async function turbulenceDays(env, market, now) {
     .bind(market, since, TURBULENCE_MIN_KEYWORDS)
     .all()
     .catch(() => ({ results: [] }));
-  return (rows.results || []).map((row) => ({
+  return /** @type {{ day: string, score: unknown, keywords: unknown }[]} */ (rows.results || []).map((row) => ({
     day: row.day,
     score: Number(row.score),
     keywords: Number(row.keywords)
   }));
 }
 
+/** @param {SerpSnapshot[]} history */
 function siteTurbulence(history) {
+  /** @type {Map<string, SerpSnapshot[]>} */
   const byKeyword = new Map();
   for (const row of history) {
     if (!byKeyword.has(row.keyword)) byKeyword.set(row.keyword, []);
-    const list = byKeyword.get(row.keyword);
+    const list = /** @type {SerpSnapshot[]} */ (byKeyword.get(row.keyword));
     if (list.length < 2 && !list.some((item) => item.checkedAt === row.checkedAt)) list.push(row);
   }
   const pairs = [...byKeyword.values()]
@@ -396,6 +447,7 @@ function siteTurbulence(history) {
   return dailyTurbulence(pairs);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {SerpReport | null | undefined} report @param {number} [now] */
 export async function serpInsightsFor(env, ownerEmail, report, now = Date.now()) {
   const tracking = report?.rankTracking?.status === "ready" ? report.rankTracking : null;
   const site = registrableDomain(report?.url || tracking?.domain || "");
@@ -410,19 +462,21 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
   ]);
   const since = new Date(now - LATEST_DAYS * DAY_MS).toISOString();
   const latest = latestByKeyword(history.filter((row) => row.checkedAt >= since));
-  const volumes = report.keywordVolumes?.keywords || [];
+  const volumes = report?.keywordVolumes?.keywords || [];
   const competitors = tracking.competitors || [];
+  /** @type {Map<string, string[]>} */
   const tags = new Map();
   for (const row of tagRows) {
     if (!tags.has(row.keyword)) tags.set(row.keyword, []);
-    tags.get(row.keyword).push(row.tag);
+    tags.get(row.keyword)?.push(row.tag);
   }
+  /** @type {Map<string, unknown[]>} */
   const autoTags = new Map();
   for (const row of tagRuleRows(latest, tagRuleList, volumes)) {
     if (!autoTags.has(row.keyword)) autoTags.set(row.keyword, []);
-    if (!autoTags.get(row.keyword).includes(row.tag)) autoTags.get(row.keyword).push(row.tag);
+    if (!autoTags.get(row.keyword)?.includes(row.tag)) autoTags.get(row.keyword)?.push(row.tag);
   }
-  const page = report.serpInsights || {};
+  const page = report?.serpInsights || {};
   return {
     site,
     market,
@@ -465,6 +519,7 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
   };
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function recordSerpTurbulence(env, now = Date.now()) {
   if (!env?.WAITLIST_DB) return null;
   const start = new Date(now - DAY_MS).toISOString().slice(0, 10);
@@ -479,8 +534,11 @@ export async function recordSerpTurbulence(env, now = Date.now()) {
   )
     .bind(start, end, TURBULENCE_KEYWORDS)
     .all();
-  const today = rows.results || [];
+  const today = /** @type {{ keyword: string, market: string, checked_at: string, results_json: string | null }[]} */ (
+    rows.results || []
+  );
   const windowStart = new Date(Date.parse(`${start}T00:00:00Z`) - TURBULENCE_DAYS * DAY_MS).toISOString();
+  /** @type {unknown[]} */
   const previous = [];
   for (let index = 0; index < today.length; index += 50) {
     const chunk = today.slice(index, index + 50);
@@ -492,15 +550,18 @@ export async function recordSerpTurbulence(env, now = Date.now()) {
         ).bind(row.keyword, row.market, start, windowStart)
       )
     );
-    answers.forEach((answer) => previous.push(answer?.results?.[0]?.results_json ?? null));
+    answers.forEach((answer) =>
+      previous.push(/** @type {{ results_json?: unknown } | undefined} */ (answer?.results?.[0])?.results_json ?? null)
+    );
   }
+  /** @type {Map<string, ReturnType<typeof toResults>[][]>} */
   const byMarket = new Map();
   today.forEach((row, index) => {
     if (!previous[index]) return;
     const pair = [toResults(previous[index]), toResults(row.results_json)];
     for (const market of [row.market, "ALL"]) {
       if (!byMarket.has(market)) byMarket.set(market, []);
-      byMarket.get(market).push(pair);
+      byMarket.get(market)?.push(pair);
     }
   });
   if (!byMarket.size) byMarket.set("ALL", []);
@@ -519,6 +580,10 @@ export async function recordSerpTurbulence(env, now = Date.now()) {
   return { day: start, scores };
 }
 
+/** @param {unknown} json */
 function toResults(json) {
-  return parseJson(json, []).map(([position, url]) => ({ position: Number(position), url: String(url) }));
+  return /** @type {[unknown, unknown][]} */ (parseJson(json, [])).map(([position, url]) => ({
+    position: Number(position),
+    url: String(url)
+  }));
 }

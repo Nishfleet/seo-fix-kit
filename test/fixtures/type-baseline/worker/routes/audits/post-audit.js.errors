@@ -1,7 +1,4 @@
-TS2322: Type '{ headline: string; wins: string[]; problems: string[]; nextSteps: string[]; labels: { eyebrow: string; wins: string; problems: string; nextSteps:
 TS2345: Argument of type '((string | (() => Promise<void>))[] | (string | (() => Promise<({ status: string; reason?: undefined; proof?: undefined; } | { status:
-TS2353: Object literal may only specify known properties, and 'checked' does not exist in type '{ now?: number | undefined; }'.
-TS2353: Object literal may only specify known properties, and 'checked' does not exist in type '{ now?: number | undefined; }'.
 TS7005: Variable 'autoSchedule' implicitly has an 'any' type.
 TS7005: Variable 'deploy' implicitly has an 'any' type.
 TS7005: Variable 'schedule' implicitly has an 'any' type.

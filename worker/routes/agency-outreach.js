@@ -29,19 +29,25 @@ const LIST_LIMIT = 200;
 const FUNNEL_DAYS = 30;
 const DAY_MS = 86_400_000;
 
+/** @typedef {{ id: string, agency_site: string, contact: string, channel: string, sent_at: string, note: string, logged_by: string, created_at: string, outcome?: string | null, pass_reason?: string | null, uses_instead?: string | null, outcome_at?: string | null }} OutreachRow An agency_outreach row */
+/** @typedef {Readonly<Record<string, string | undefined>>} LabelMap */
+
+/** @param {OutreachRow} row */
 function outreachView(row) {
   return {
     id: row.id,
     agencySite: row.agency_site,
     contact: row.contact,
     channel: row.channel,
-    channelLabel: OUTREACH_CHANNELS[row.channel] || row.channel,
+    channelLabel: /** @type {LabelMap} */ (OUTREACH_CHANNELS)[row.channel] || row.channel,
     sentAt: row.sent_at,
     note: row.note,
     loggedBy: row.logged_by,
     outcome: row.outcome || "",
     passReason: row.pass_reason || "",
-    passReasonLabel: PASS_REASONS[row.pass_reason] || "",
+    passReasonLabel:
+      /** @type {LabelMap} */ (PASS_REASONS)[/** @type {string} a missing key reads undefined */ (row.pass_reason)] ||
+      "",
     usesInstead: row.uses_instead || "",
     outcomeAt: row.outcome_at || ""
   };
@@ -51,6 +57,7 @@ function outreachView(row) {
 const AHEAD_OF_UTC_MS = 14 * 3_600_000;
 
 /** @description A day picked on the form is stored at noon UTC so it shows as that day; today, before noon, is stored as now. */
+/** @param {unknown} value @param {string} now */
 function sentAtFrom(value, now) {
   if (!value) return now;
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
@@ -64,9 +71,11 @@ function sentAtFrom(value, now) {
   return new Date(time).toISOString();
 }
 
+/** @param {Request} request @param {Env} env */
 export async function listAgencyOutreach(request, env) {
   const admin = await adminAccessStatus(request, env, "list-agency-outreach");
   if (!admin.ok) return adminDeniedJson(admin);
+  /** @type {D1Result<OutreachRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM agency_outreach ORDER BY sent_at DESC, created_at DESC LIMIT ?`
   )
@@ -86,6 +95,7 @@ export async function listAgencyOutreach(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function logAgencyOutreach(request, env) {
   const admin = await adminAccessStatus(request, env, "log-agency-outreach");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -93,7 +103,8 @@ export async function logAgencyOutreach(request, env) {
   const site = registrableDomain(String(body?.agencySite || "").trim());
   if (!site) return jsonNoStore({ error: "Enter the agency's site, like agency.com." }, 400);
   const channel = String(body?.channel || "");
-  if (!OUTREACH_CHANNELS[channel]) return jsonNoStore({ error: "Pick how the message was sent." }, 400);
+  if (!(/** @type {LabelMap} */ (OUTREACH_CHANNELS)[channel]))
+    return jsonNoStore({ error: "Pick how the message was sent." }, 400);
   const now = new Date().toISOString();
   const sentAt = sentAtFrom(body?.sentAt, now);
   if (!sentAt) return jsonNoStore({ error: "Enter when it was sent, not a time in the future." }, 400);
@@ -120,6 +131,7 @@ export async function logAgencyOutreach(request, env) {
   return jsonNoStore({ ok: true, outreach: outreachView(row) });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id?: string }} params */
 export async function deleteAgencyOutreach(request, env, params) {
   const admin = await adminAccessStatus(request, env, "delete-agency-outreach");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -130,17 +142,19 @@ export async function deleteAgencyOutreach(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
-/** @param {Request} request PATCH /admin/agency-outreach/:id with outcome ("", "replied" or "passed"), and for a pass the reason and what the agency uses instead. */
+/** @param {Request} request PATCH /admin/agency-outreach/:id with outcome ("", "replied" or "passed"), and for a pass the reason and what the agency uses instead.
+ * @param {Env} env @param {{ id?: string }} params */
 export async function updateAgencyOutreach(request, env, params) {
   const admin = await adminAccessStatus(request, env, "update-agency-outreach");
   if (!admin.ok) return adminDeniedJson(admin);
   const body = await request.json().catch(() => ({}));
   const outcome = String(body?.outcome || "");
-  if (outcome && !OUTREACH_OUTCOMES[outcome])
+  if (outcome && !(/** @type {LabelMap} */ (OUTREACH_OUTCOMES)[outcome]))
     return jsonNoStore({ error: "Pick replied, passed or no answer yet." }, 400);
   const passed = outcome === "passed";
   const reason = passed ? String(body?.passReason || "") : "";
-  if (passed && !PASS_REASONS[reason]) return jsonNoStore({ error: "Pick why the agency passed." }, 400);
+  if (passed && !(/** @type {LabelMap} */ (PASS_REASONS)[reason]))
+    return jsonNoStore({ error: "Pick why the agency passed." }, 400);
   const usesInstead = passed ? cleanText(body?.usesInstead || "", 120) : "";
   const id = String(params?.id || "");
   const now = new Date().toISOString();
@@ -154,5 +168,5 @@ export async function updateAgencyOutreach(request, env, params) {
   await logAdminAction(request, env, "update-agency-outreach", true, admin.actorEmail, `${id} ${outcome || "none"}`);
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_outreach WHERE id = ?`).bind(id).first();
   if (!row) return notFound();
-  return jsonNoStore({ ok: true, outreach: outreachView(row) });
+  return jsonNoStore({ ok: true, outreach: outreachView(/** @type {OutreachRow} read back after the update */ (row)) });
 }

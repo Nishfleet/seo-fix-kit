@@ -49,7 +49,6 @@ import { withProgressNotes } from "../lib/site-notes.js";
 /** @typedef {any} SavedReportJson A saved report, as fix-order and fix-patterns read it */
 /** @typedef {{ row: ReportListRow, report: SavedReportJson, response: ReturnType<typeof reportListItem> }} ReportContext */
 
-const SITE_PROGRESS_LIMIT = 25;
 const HISTORY_PER_SITE = 120;
 const HISTORY_LIMIT = 3000;
 
@@ -97,7 +96,7 @@ async function getAccountSummary(request, env, ctx = null) {
       audit_reports r WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM
       ( SELECT *, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS site_rank FROM score_history
       WHERE owner_email = ? AND served_error IS NULL ) h WHERE h.site_rank <= ${HISTORY_PER_SITE} ORDER BY
-      h.created_at DESC LIMIT ${HISTORY_LIMIT}`
+      h.site_rank, h.created_at DESC LIMIT ${HISTORY_LIMIT}`
   )
     .bind(new Date().toISOString(), access.ownerEmail)
     .all();
@@ -168,8 +167,7 @@ async function getAccountSummary(request, env, ctx = null) {
           createdAt: row.created_at,
           reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
         })),
-        schedules,
-        { limit: SITE_PROGRESS_LIMIT }
+        schedules
       )
     ),
     glance
@@ -281,11 +279,12 @@ async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false, previous
   return summaries;
 }
 
-/** @template {{ reportId: string, title: string }} Item @param {Item[]} [items] @param {ReportListRow[]} [reportRows] */
+/** @template {{ reportId?: string, title: string }} Item @param {Item[]} [items] @param {ReportListRow[]} [reportRows] */
 function withFixPoints(items = [], reportRows = []) {
   const gains = new Map(reportRows.map((row) => [row.id, parseJson(row.summary_json, {}).home?.gains || {}]));
   return items.map((item) => {
-    const points = Number(gains.get(item.reportId)?.[item.title]);
+    const reportId = /** @type {string} @description an item with no report finds no gain */ (item.reportId);
+    const points = Number(gains.get(reportId)?.[item.title]);
     return { ...item, points: points > 0 ? points : null };
   });
 }
@@ -295,9 +294,9 @@ async function reportSummaries(env, ownerEmail, ids) {
   if (!ids.length) return [];
   return /** @type {Promise<D1Result<ReportSummaryRow>>} */ (
     env.WAITLIST_DB.prepare(
-      `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+      `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (SELECT value FROM json_each(?))`
     )
-      .bind(ownerEmail, ...ids)
+      .bind(ownerEmail, JSON.stringify(ids))
       .all()
   )
     .then((result) => result.results || [])
@@ -402,7 +401,7 @@ async function accountFallbackRepairReports(env, access, reports = [], queueRows
 
 /** @param {ReturnType<typeof reportListItem>[]} reports @param {ReturnType<typeof billingFixRequestResponse>[]} requests
  * @param {ReturnType<typeof siteClaimResponse>[]} [sites] @param {ReturnType<typeof auditJobResponse>[]} [jobs]
- * @param {{ nextItems?: { nextActionId: string, nextActionLabel: string, nextActionDetail: string, reportPath: string }[] }} [repairAgent] */
+ * @param {{ nextItems?: { nextActionId: string, nextActionLabel: string, nextActionDetail: string, reportPath?: string }[] }} [repairAgent] */
 function accountNextActions(reports, requests, sites = [], jobs = [], repairAgent = {}) {
   if (jobs.some((job) => ["queued", "running"].includes(job.status))) {
     return [

@@ -27,6 +27,7 @@ const APP_SOURCE = "shopify-app";
 
 const clearState = `${STATE_COOKIE}=; Path=${CALLBACK_PATH}; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 
+/** @param {string} title @param {string} body @param {{ status?: number, cookies?: string[], refresh?: string }} [options] */
 function page(title, body, { status = 200, cookies = [], refresh = "" } = {}) {
   const headers = secureHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   headers.set("referrer-policy", "no-referrer");
@@ -38,6 +39,7 @@ function page(title, body, { status = 200, cookies = [], refresh = "" } = {}) {
   });
 }
 
+/** @param {string} message @param {number} [status] */
 const failure = (message, status = 400) =>
   page(
     "Shopify install didn't finish",
@@ -48,6 +50,7 @@ const failure = (message, status = 400) =>
     }
   );
 
+/** @param {Env} env @param {URL} url */
 async function validShopifyQuery(env, url) {
   const shop = normalizeShopDomain(url.searchParams.get("shop") || "");
   const hmac = url.searchParams.get("hmac") || "";
@@ -56,6 +59,7 @@ async function validShopifyQuery(env, url) {
   return timingSafeEqualText(expected, hmac) ? shop : "";
 }
 
+/** @param {Request} request @param {Env} env */
 export async function launchShopifyApp(request, env) {
   const url = new URL(request.url);
   if (!url.searchParams.get("shop")) return Response.redirect(`${url.origin}/shopify-seo-audit`, 302);
@@ -69,7 +73,10 @@ export async function launchShopifyApp(request, env) {
   const nonce = crypto.randomUUID();
   const state = await signState(env, { p: APP_SOURCE, shop, n: nonce });
   const authorize = new URL(`https://${shop}/admin/oauth/authorize`);
-  authorize.searchParams.set("client_id", env.SHOPIFY_API_KEY);
+  authorize.searchParams.set(
+    "client_id",
+    /** @type {string} providerAvailability above requires SHOPIFY_API_KEY */ (env.SHOPIFY_API_KEY)
+  );
   authorize.searchParams.set("scope", SHOPIFY_SCOPES.join(","));
   authorize.searchParams.set("redirect_uri", `${url.origin}${CALLBACK_PATH}`);
   authorize.searchParams.set("state", state);
@@ -82,7 +89,9 @@ export async function launchShopifyApp(request, env) {
   return new Response(null, { status: 302, headers });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} shop */
 async function accountStatus(env, ownerEmail, shop) {
+  /** @type {{ ours: number, used: number } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT EXISTS (SELECT 1 FROM waitlist_leads WHERE email = ?1 AND source = ?2 AND utm_content = ?3) AS ours,
       EXISTS (SELECT 1 FROM waitlist_leads WHERE email = ?1) OR EXISTS (SELECT 1 FROM beta_sessions WHERE owner_email =
@@ -95,6 +104,7 @@ async function accountStatus(env, ownerEmail, shop) {
   return row?.used ? "existing" : "new";
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} shop @param {string} now */
 async function recordInstall(env, ownerEmail, shop, now) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO waitlist_leads (email, source, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
@@ -105,6 +115,7 @@ async function recordInstall(env, ownerEmail, shop, now) {
     .run();
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishShopifyInstall(request, env) {
   const url = new URL(request.url);
   if (!providerAvailability(env).shopify) return failure("The Shopify app isn't available right now.", 503);

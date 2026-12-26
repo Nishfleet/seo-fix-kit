@@ -12,6 +12,7 @@ export const CLIENT_DARK = Object.freeze({
   soft: "#0f1825"
 });
 
+/** @param {string} hex a #rrggbb colour @param {number} amount 0 keeps it, 1 is white */
 const mixWhite = (hex, amount) =>
   `#${[1, 3, 5]
     .map((start) => parseInt(hex.slice(start, start + 2), 16))

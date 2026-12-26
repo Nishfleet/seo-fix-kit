@@ -2573,3 +2573,10 @@ test("holiday hours refuse dates that do not exist instead of sending them to Go
   const leap = cleanGbpEdit({ field: "specialHours", value: [{ date: "2028-01-01", closed: true }] }, now);
   assert.equal(leap.error, undefined);
 });
+
+test("an empty entry in Google's review list doesn't stop the new-review check", async () => {
+  const { sortNewReviews } = await import("../shared/review-watch.js");
+  const sorted = sortNewReviews([null, { id: "r-9", starRating: "ONE" }], []);
+  assert.deepEqual(sorted.ids, ["r-9"]);
+  assert.equal(sorted.low.length, 1);
+});

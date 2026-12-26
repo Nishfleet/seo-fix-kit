@@ -20,7 +20,15 @@ import { safeFetch } from "../../shared/url-safety.js";
 
 const AGENCY_LOCATION_LIMIT = 50;
 
+/** @typedef {typeof safeFetch} GhlFetcher */
+/** @typedef {NonNullable<ReturnType<typeof ghlTokenRecord>>} GhlRecord */
+/** @typedef {{ owner_email: string, location_id: string, company_id: string, location_name: string, location_website: string, token_sealed: string, target_host: string, pipeline_id: string, stage_id: string, widget_leads: number, status: string, last_error: string, last_pushed_at: string | null, created_at: string, updated_at: string, installed_at: string | null }} GhlRow */
+/** @typedef {{ email?: unknown, url?: unknown, score?: unknown, problems?: unknown }} GhlLead */
+/** @typedef {{ score: unknown, critical: unknown, reportUrl: unknown, auditedAt: unknown }} GhlSummary */
+/** @typedef {{ [key: string]: unknown, timestamp?: unknown, dateAdded?: unknown, webhookId?: unknown, eventId?: unknown, id?: unknown, appId?: unknown }} GhlEvent */
+
 export class HighLevelError extends Error {
+  /** @param {string} message @param {number} [status] @param {string} [code] */
   constructor(message, status = 0, code = "") {
     super(message);
     this.status = status;
@@ -28,13 +36,19 @@ export class HighLevelError extends Error {
   }
 }
 
+/** @param {Partial<Env>} env */
 export function ghlConfigured(env) {
   return Boolean(env.GHL_CLIENT_ID && env.GHL_CLIENT_SECRET && env.GHL_APP_ID && secretBoxConfigured(env));
 }
 
+/** @param {string} ownerEmail @param {string} locationId */
 export const sealContext = (ownerEmail, locationId) => `ghl:${ownerEmail}:${locationId}`;
 
+/** @param {string} path
+ * @param {{ method?: string, token?: string, body?: unknown, form?: URLSearchParams, fetcher?: GhlFetcher }} [options]
+ * @returns {Promise<any>} HighLevel's JSON answer (vendor JSON) */
 export async function ghlCall(path, { method = "GET", token = "", body, form, fetcher = safeFetch } = {}) {
+  /** @type {Record<string, string>} */
   const headers = { accept: "application/json", version: GHL_API_VERSION };
   if (token) headers.authorization = `Bearer ${token}`;
   let payload;
@@ -63,18 +77,22 @@ export async function ghlCall(path, { method = "GET", token = "", body, form, fe
   return data;
 }
 
+/** @param {Partial<Env>} env @param {{ code: string, redirectUri: string }} input @param {GhlFetcher} [fetcher] @param {number} [now] */
 export async function exchangeGhlCode(env, { code, redirectUri }, fetcher, now = Date.now()) {
-  const form = ghlTokenForm({
-    clientId: env.GHL_CLIENT_ID,
-    clientSecret: env.GHL_CLIENT_SECRET,
-    code,
-    redirectUri
-  });
+  const form = ghlTokenForm(
+    /** @type {Parameters<typeof ghlTokenForm>[0]} shared/gohighlevel.js has no JSDoc, so every field reads as required */ ({
+      clientId: env.GHL_CLIENT_ID,
+      clientSecret: env.GHL_CLIENT_SECRET,
+      code,
+      redirectUri
+    })
+  );
   const record = ghlTokenRecord(await ghlCall("/oauth/token", { method: "POST", form, fetcher }), now);
   if (!record) throw new HighLevelError("HighLevel sent no access token.");
   return record;
 }
 
+/** @param {string} token @param {string} locationId @param {GhlFetcher} fetcher */
 async function locationName(token, locationId, fetcher) {
   try {
     const data = await ghlCall(`/locations/${encodeURIComponent(locationId)}`, { token, fetcher });
@@ -84,6 +102,7 @@ async function locationName(token, locationId, fetcher) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {GhlRecord} record @param {GhlFetcher} fetcher @param {number} now */
 async function storeLocation(env, ownerEmail, record, fetcher, now) {
   const { name, website } = await locationName(record.accessToken, record.locationId, fetcher);
   const stamp = new Date(now).toISOString();
@@ -111,13 +130,19 @@ async function storeLocation(env, ownerEmail, record, fetcher, now) {
   return { locationId: record.locationId, name };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {GhlRecord} record @param {GhlFetcher} [fetcher] @param {number} [now] */
 export async function saveGhlInstall(env, ownerEmail, record, fetcher = safeFetch, now = Date.now()) {
   if (record.userType === "Location") {
     if (!record.locationId) throw new HighLevelError("HighLevel did not say which sub-account was connected.");
     return [await storeLocation(env, ownerEmail, record, fetcher, now)];
   }
-  const query = new URLSearchParams({ companyId: record.companyId, appId: env.GHL_APP_ID, isInstalled: "true" });
+  const query = new URLSearchParams({
+    companyId: record.companyId,
+    appId: /** @type {string} ghlConfigured is checked before an install is saved */ (env.GHL_APP_ID),
+    isInstalled: "true"
+  });
   const installed = await ghlCall(`/oauth/installedLocations?${query}`, { token: record.accessToken, fetcher });
+  /** @type {{ locationId: string, name: string }[]} */
   const saved = [];
   for (const location of (installed?.locations || []).slice(0, AGENCY_LOCATION_LIMIT)) {
     const locationId = String(location?._id || location?.id || "");
@@ -145,8 +170,10 @@ export async function saveGhlInstall(env, ownerEmail, record, fetcher = safeFetc
   return saved;
 }
 
+/** @type {Map<string, Promise<string>>} */
 const refreshesInFlight = new Map();
 
+/** @param {Env} env @param {GhlRow} row @param {GhlFetcher} [fetcher] @param {number} [now] @returns {Promise<string>} */
 export async function ghlAccessToken(env, row, fetcher = safeFetch, now = Date.now()) {
   const context = sealContext(row.owner_email, row.location_id);
   let record;
@@ -165,9 +192,10 @@ export async function ghlAccessToken(env, row, fetcher = safeFetch, now = Date.n
         (await tokenSavedMeanwhile(env, row, context, now)) ||
         refreshGhlToken(env, row, record, context, fetcher, now))().finally(() => refreshesInFlight.delete(key))
     );
-  return refreshesInFlight.get(key);
+  return /** @type {Promise<string>} set just above */ (refreshesInFlight.get(key));
 }
 
+/** @param {Env} env @param {GhlRow} row @param {string} context @param {number} now @returns {Promise<string>} */
 async function tokenSavedMeanwhile(env, row, context, now) {
   const latest = await ghlConnection(env, row.owner_email, row.location_id).catch(() => null);
   if (!latest || latest.token_sealed === row.token_sealed) return "";
@@ -175,14 +203,18 @@ async function tokenSavedMeanwhile(env, row, context, now) {
   return record && ghlTokenFresh(record, now) ? record.accessToken : "";
 }
 
+/** @param {Env} env @param {GhlRow} row @param {GhlRecord} record @param {string} context @param {GhlFetcher} fetcher @param {number} now
+ * @returns {Promise<string>} */
 async function refreshGhlToken(env, row, record, context, fetcher, now) {
   try {
-    const form = ghlTokenForm({
-      clientId: env.GHL_CLIENT_ID,
-      clientSecret: env.GHL_CLIENT_SECRET,
-      refreshToken: record.refreshToken,
-      userType: "Location"
-    });
+    const form = ghlTokenForm(
+      /** @type {Parameters<typeof ghlTokenForm>[0]} shared/gohighlevel.js has no JSDoc, so every field reads as required */ ({
+        clientId: env.GHL_CLIENT_ID,
+        clientSecret: env.GHL_CLIENT_SECRET,
+        refreshToken: record.refreshToken,
+        userType: "Location"
+      })
+    );
     const fresh = ghlTokenRecord(await ghlCall("/oauth/token", { method: "POST", form, fetcher }), now);
     if (!fresh) throw new HighLevelError("HighLevel sent no access token.");
     const next = {
@@ -214,6 +246,7 @@ async function refreshGhlToken(env, row, record, context, fetcher, now) {
   }
 }
 
+/** @param {Env} env @param {{ owner_email: string, location_id: string }} row @param {unknown} message @param {string} [status] */
 export async function markGhlError(env, row, message, status = "active") {
   await env.WAITLIST_DB.prepare(
     `UPDATE ghl_connections SET status = ?, last_error = ?, updated_at = ? WHERE owner_email = ? AND location_id = ?`
@@ -222,19 +255,25 @@ export async function markGhlError(env, row, message, status = "active") {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} locationId @returns {Promise<GhlRow | null>} */
 export async function ghlConnection(env, ownerEmail, locationId) {
-  return env.WAITLIST_DB.prepare(`SELECT * FROM ghl_connections WHERE owner_email = ? AND location_id = ? LIMIT 1`)
-    .bind(ownerEmail, String(locationId || ""))
-    .first();
+  return /** @type {Promise<GhlRow | null>} */ (
+    env.WAITLIST_DB.prepare(`SELECT * FROM ghl_connections WHERE owner_email = ? AND location_id = ? LIMIT 1`)
+      .bind(ownerEmail, String(locationId || ""))
+      .first()
+  );
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {GhlLead} lead @param {{ title?: unknown }[]} [problems] @param {string} [origin] @param {GhlFetcher} [fetcher] */
 export async function pushGhlLead(env, ownerEmail, lead, problems = [], origin = "", fetcher = safeFetch) {
   if (!ghlConfigured(env) || !(await hasAgencyWorkspace(env, ownerEmail))) return null;
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM ghl_connections WHERE owner_email = ? AND widget_leads = 1 AND status = 'active' LIMIT 1`
-  )
-    .bind(ownerEmail)
-    .first();
+  const row = /** @type {GhlRow | null} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT * FROM ghl_connections WHERE owner_email = ? AND widget_leads = 1 AND status = 'active' LIMIT 1`
+    )
+      .bind(ownerEmail)
+      .first()
+  );
   if (!row) return null;
   try {
     const token = await ghlAccessToken(env, row, fetcher);
@@ -274,18 +313,25 @@ export async function pushGhlLead(env, ownerEmail, lead, problems = [], origin =
     return { contactId, opportunityId };
   } catch (error) {
     if (!(error instanceof HighLevelError) || error.code !== "needs_reconnect")
-      await markGhlError(env, row, `A lead didn’t reach HighLevel: ${error?.message || "no answer"}`);
+      await markGhlError(
+        env,
+        row,
+        `A lead didn’t reach HighLevel: ${/** @type {Error | null | undefined} */ (error)?.message || "no answer"}`
+      );
     return null;
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {string} origin */
 export async function latestSummaryFor(env, ownerEmail, host, origin) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, score, summary_json, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? AND
+  const row = /** @type {{ id: string, score: number, summary_json: string | null, created_at: string } | null} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT id, score, summary_json, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? AND
       served_error IS NULL ORDER BY created_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail, host)
-    .first();
+    )
+      .bind(ownerEmail, host)
+      .first()
+  );
   if (!row || !(await hasFullReportAccess(env, { ownerEmail }, row.id))) return null;
   const summary = parseJson(row.summary_json, {});
   return {
@@ -296,12 +342,16 @@ export async function latestSummaryFor(env, ownerEmail, host, origin) {
   };
 }
 
+/** @param {Env} env @param {GhlRow} row @param {GhlSummary} summary @param {GhlFetcher} [fetcher] */
 export async function pushGhlSummary(env, row, summary, fetcher = safeFetch) {
   const token = await ghlAccessToken(env, row, fetcher);
   const base = `/locations/${encodeURIComponent(row.location_id)}/customValues`;
   const listed = await ghlCall(base, { token, fetcher });
   const existing = new Map(
-    (listed?.customValues || []).map((value) => [String(value?.name || "").toLowerCase(), value?.id])
+    (listed?.customValues || []).map((/** @type {any} HighLevel custom value (vendor JSON) */ value) => [
+      String(value?.name || "").toLowerCase(),
+      value?.id
+    ])
   );
   for (const value of ghlSummaryValues(summary)) {
     const id = existing.get(value.name.toLowerCase());
@@ -320,6 +370,7 @@ export async function pushGhlSummary(env, row, summary, fetcher = safeFetch) {
   return Object.keys(GHL_SUMMARY_FIELDS).length;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {string} origin @param {GhlFetcher} [fetcher] */
 export async function pushGhlSummaryForHost(env, ownerEmail, host, origin, fetcher = safeFetch) {
   if (!ghlConfigured(env) || !host || !(await hasAgencyWorkspace(env, ownerEmail))) return 0;
   const rows = await env.WAITLIST_DB.prepare(
@@ -331,18 +382,23 @@ export async function pushGhlSummaryForHost(env, ownerEmail, host, origin, fetch
   const summary = await latestSummaryFor(env, ownerEmail, host, origin);
   if (!summary) return 0;
   let sent = 0;
-  for (const row of rows.results) {
+  for (const row of /** @type {GhlRow[]} */ (rows.results)) {
     try {
       await pushGhlSummary(env, row, summary, fetcher);
       sent += 1;
     } catch (error) {
       if (!(error instanceof HighLevelError) || error.code !== "needs_reconnect")
-        await markGhlError(env, row, `The latest score didn’t reach HighLevel: ${error?.message || "no answer"}`);
+        await markGhlError(
+          env,
+          row,
+          `The latest score didn’t reach HighLevel: ${/** @type {Error | null | undefined} */ (error)?.message || "no answer"}`
+        );
     }
   }
   return sent;
 }
 
+/** @param {unknown} pem */
 function pemBytes(pem) {
   const base64 = String(pem || "")
     .replace(/\\n/g, "\n")
@@ -351,6 +407,7 @@ function pemBytes(pem) {
   return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
 }
 
+/** @param {Partial<Env>} env @param {string} rawBody @param {string | null | undefined} signature */
 export async function verifyGhlSignature(env, rawBody, signature) {
   if (!env.GHL_WEBHOOK_PUBLIC_KEY || !signature) return false;
   try {
@@ -374,6 +431,7 @@ export async function verifyGhlSignature(env, rawBody, signature) {
 
 const WEBHOOK_MAX_AGE_MS = 15 * 60_000;
 
+/** @param {GhlEvent | undefined} event */
 export function ghlEventTime(event) {
   const value = event?.timestamp ?? event?.dateAdded;
   if (value === undefined || value === null || value === "") return null;
@@ -382,6 +440,7 @@ export function ghlEventTime(event) {
   return Number.isFinite(ms) ? ms : NaN;
 }
 
+/** @param {Env} env @param {GhlEvent | undefined} event @param {number} [now] */
 export async function claimGhlWebhook(env, event, now = Date.now()) {
   const at = ghlEventTime(event);
   if (Number.isNaN(at)) return "The event timestamp can't be read.";
@@ -399,8 +458,15 @@ export async function claimGhlWebhook(env, event, now = Date.now()) {
   return claimed.meta?.changes ? "" : "This event was already handled.";
 }
 
+/** @param {Env} env @param {GhlEvent | undefined} event */
 export async function removeGhlInstall(env, event) {
-  const target = ghlUninstallTarget(event);
+  const target = /** @type {{ locationId?: string, companyId?: string } | null} one of the two is set */ (
+    ghlUninstallTarget(
+      /** @type {Parameters<typeof ghlUninstallTarget>[0]} the webhook body, read only through its optional fields */ (
+        event
+      )
+    )
+  );
   if (!target) return 0;
   if (event?.appId && env.GHL_APP_ID && String(event.appId) !== String(env.GHL_APP_ID)) return 0;
   const at = ghlEventTime(event);

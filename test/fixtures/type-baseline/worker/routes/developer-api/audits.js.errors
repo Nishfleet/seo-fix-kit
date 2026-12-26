@@ -1,3 +1,2 @@
-TS2322: Type '{ question: string; answer: string; }[]' is not assignable to type 'never[]'.
 TS2345: Argument of type '{ include: string[]; exclude: string[]; stripParams: any; paramNames: string[]; userAgent: any; urlList: string[]; followLinks: boolea
 TS7006: Parameter 'finding' implicitly has an 'any' type.

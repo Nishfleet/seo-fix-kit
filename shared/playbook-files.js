@@ -9,7 +9,7 @@ import { preambleOpener, staleTitleYear, vagueHeadings } from "./page-content-ru
 /** @typedef {{ title?: string, pageUrl?: string | null, severity?: string }} PlaybookRepairItem */
 /** @typedef {{ title?: string, pageUrl?: string | null, affectedPages?: ({ url?: string, lastDate?: string } | null)[] }} PlaybookFinding */
 /** @typedef {{ sourceUrl?: string, targetUrl?: string }} PlaybookBacklink */
-/** @typedef {{ url?: string, origin?: string, scannedAt?: string, pages?: AuditPage[], keywordRankAudit?: { rows?: (PlaybookKeywordInput | null)[] } | null, repairPlan?: PlaybookRepairItem[], findings?: PlaybookFinding[], competitorBenchmark?: { competitors?: { host?: string, url?: string }[] } | null, crawlIntelligence?: { checks?: { lowInboundPages?: { url?: string }[] } } | null, backlinkAudit?: { rows?: PlaybookBacklink[] } | null }} PlaybookReport */
+/** @typedef {{ url?: string, origin?: string, scannedAt?: string, pages?: AuditPage[], keywordRankAudit?: { rows?: (PlaybookKeywordInput | null)[] } | null, repairPlan?: PlaybookRepairItem[], findings?: PlaybookFinding[], competitorBenchmark?: { competitors?: { host?: string, url?: string }[] } | null, crawlIntelligence?: { checks?: { lowInboundPages?: { url?: string }[] } } | null, backlinkAudit?: { rows?: PlaybookBacklink[] } | null, serviceCity?: { status?: string, pages?: { url: string, service: string, city: string, gaps: string[] }[], missing?: { service: string, city: string, questions: string[] }[] } | null }} PlaybookReport */
 /** @typedef {ReturnType<typeof playbookPages>[number]} PlaybookPage */
 /** @typedef {ReturnType<typeof keywordRows>[number]} PlaybookKeyword */
 /** @typedef {{ id: string, title: string, skills: string[] }} PlaybookSpec */
@@ -43,6 +43,7 @@ const SEPARATOR = /\s+[|\-–—·:•»]\s+|\s*[|·•»]\s*/;
 
 /** @type {readonly PlaybookSpec[]} */
 export const PLAYBOOKS = Object.freeze([
+  { id: "brand-voice", title: "Brand voice profile", skills: ["brand-voice"] },
   { id: "intro-rewrites", title: "Opening paragraph rewrites", skills: ["intro"] },
   { id: "homepage-copy", title: "Homepage hero copy brief", skills: ["blitz-copy"] },
   { id: "customer-research", title: "Customer research brief", skills: ["understand-customers"] },
@@ -53,6 +54,7 @@ export const PLAYBOOKS = Object.freeze([
   { id: "one-topic", title: "One-topic plan", skills: ["blitz-seo"] },
   { id: "30-day-sprint", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
   { id: "local-90-day", title: "90-day local plan", skills: ["seo-autopilot"] },
+  { id: "town-pages", title: "Town pages that each say something true", skills: ["service-area-pages"] },
   { id: "link-outreach", title: "Link outreach batch", skills: ["honest-link-outreach", "linkdr"] },
   { id: "reddit-threads", title: "Reddit threads to answer", skills: ["reddit-serp"] },
   {
@@ -256,6 +258,86 @@ const header = (report, title, skills, intro) => [
   intro,
   ""
 ];
+
+const VOICE_STOP = new Set(
+  "about after also been before being both can could each from have here into just like more most much only other our over such than that their them then there these they this those through very what when where which while will with your yours you we us".split(
+    " "
+  )
+);
+
+/** @description What the site's own copy sounds like, measured from the text of its first pages: who it talks to, how long its sentences run and which words it repeats.
+ * @param {PlaybookPage[]} pages */
+export function voiceProfile(pages) {
+  const text = pages
+    .slice(0, 12)
+    .map((page) => String(page.bodyText || ""))
+    .join(" ")
+    .slice(0, 60000);
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.split(/\s+/).length >= 4 && sentence.length <= 220);
+  if (sentences.length < 8) return null;
+  const words =
+    sentences
+      .join(" ")
+      .toLowerCase()
+      .match(/[a-z][a-z'’-]+/g) || [];
+  /** @param {RegExp} pattern */
+  const share = (pattern) => words.filter((word) => pattern.test(word)).length / Math.max(1, words.length);
+  /** @type {Map<string, number>} */
+  const counts = new Map();
+  for (const word of words)
+    if (word.length > 3 && !VOICE_STOP.has(word) && !/['’]/.test(word)) counts.set(word, (counts.get(word) || 0) + 1);
+  return {
+    sentenceWords: Math.round(words.length / sentences.length),
+    you: share(/^(you|your|yours|you['’](re|ll|ve))$/),
+    we: share(/^(we|our|us|we['’](re|ll|ve))$/),
+    contractions: share(/['’](re|ll|ve|t|s|m|d)$/) > 0.004,
+    exclamations: sentences.filter((sentence) => sentence.endsWith("!")).length,
+    words: [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12)
+      .map(([word]) => word),
+    samples: sentences.filter((sentence) => sentence.split(/\s+/).length <= 24).slice(0, 5)
+  };
+}
+
+/** @type {PlaybookGenerator} */
+function brandVoiceProfile(report, pages, spec) {
+  const voice = voiceProfile(pages);
+  if (!voice) return null;
+  const who =
+    voice.you >= voice.we
+      ? "talks to the reader (“you”) more than about itself"
+      : "talks about itself (“we”) more than to the reader";
+  const lines = header(
+    report,
+    spec.title,
+    spec.skills,
+    "Paste this above any writing request, to a person or an assistant, so new copy sounds like the site instead of like a template."
+  );
+  lines.push(
+    "## How the site writes",
+    "",
+    `- It ${who}.`,
+    `- Sentences average ${voice.sentenceWords} words.`,
+    `- ${voice.contractions ? "It uses contractions" : "It avoids contractions"}.`,
+    `- ${voice.exclamations ? "It uses exclamation marks sometimes" : "It doesn't use exclamation marks"}.`,
+    `- Words it keeps using: ${voice.words.join(", ")}.`,
+    "",
+    "## Lines to match",
+    "",
+    ...voice.samples.map((sample) => `> ${clean(sample, 200)}`).flatMap((line) => [line, ""]),
+    "## Rules",
+    "",
+    `- Keep sentences near ${voice.sentenceWords} words.`,
+    `- Speak to ${voice.you >= voice.we ? "the reader" : "what you do"} the same way the lines above do.`,
+    `- Never invent a claim the site doesn't make: ${NEEDS("proof or number")} instead.`,
+    ""
+  );
+  return lines.join("\n");
+}
 
 /** @type {PlaybookGenerator} */
 function introRewrites(report, pages, spec) {
@@ -796,6 +878,58 @@ function localNinetyDays(report, pages, spec) {
     "Twelve weeks for a local business: measure first, fix the profile, wait out Google updates, build pages for each service in each town, route reviews, earn local links, then compare to where you started."
   );
   lines.push(localPlanMarkdown(report), "");
+  return lines.join("\n");
+}
+
+/** @type {PlaybookGenerator} */
+function townPages(report, pages, spec) {
+  const area = report.serviceCity;
+  if (area?.status !== "ready") return null;
+  const missing = (area.missing || []).slice(0, 12);
+  const unproven = (area.pages || []).filter((page) => page.gaps.some((gap) => gap.startsWith("no review from")));
+  if (!missing.length && !unproven.length) return null;
+  const lines = header(
+    report,
+    spec.title,
+    spec.skills,
+    "A town page earns its place only when it says something true about that town. Copies with the town name swapped are doorway pages and can get the whole site demoted, so write one only where you have something real, and merge the rest."
+  );
+  lines.push(
+    "## Before you write one",
+    "",
+    "Collect at least two of these for the town. With none, don't publish a page for it: name the town on the nearest area page instead.",
+    "",
+    "- A job you did there: what was wrong, what you did, how long it took.",
+    "- A review from a customer who lives there.",
+    "- A real price range and time range for work in that town.",
+    "- A local detail that changes the job (housing age, water hardness, permit office, parking).",
+    ""
+  );
+  if (missing.length) {
+    lines.push(
+      "## Missing service and town pages",
+      "",
+      table([
+        ["Page", "Questions to answer", "True thing about the town (required)"],
+        ...missing.map((row) => [
+          `${row.service} in ${row.city}`,
+          (row.questions || []).slice(0, 3).join(" "),
+          NEEDS("job, review, price or local detail")
+        ])
+      ]),
+      ""
+    );
+  }
+  if (unproven.length) {
+    lines.push(
+      "## Town pages with no proof from the town",
+      "",
+      "Add a review or a job from that town. If you have none, redirect the page to the nearest area page and merge what is worth keeping.",
+      "",
+      ...unproven.slice(0, 12).map((page) => `- [ ] ${page.url} (${page.service} in ${page.city})`),
+      ""
+    );
+  }
   return lines.join("\n");
 }
 
@@ -1391,6 +1525,7 @@ function scraperProtection(report, pages, spec) {
 
 /** @type {Record<string, PlaybookGenerator>} */
 const GENERATORS = {
+  "brand-voice": brandVoiceProfile,
   "intro-rewrites": introRewrites,
   "homepage-copy": homepageCopy,
   "customer-research": customerResearch,
@@ -1401,6 +1536,7 @@ const GENERATORS = {
   "one-topic": oneTopicPlan,
   "30-day-sprint": sprint,
   "local-90-day": localNinetyDays,
+  "town-pages": townPages,
   "link-outreach": linkOutreach,
   "reddit-threads": redditThreads,
   "directory-submissions": directorySubmissions,

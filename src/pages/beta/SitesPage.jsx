@@ -31,6 +31,7 @@ import "./sites.css";
 import "./sites-new.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
 
+const EmptyArt = lazy(() => import("../../components/look/EmptyArt.jsx"));
 const SiteConnections = lazy(() =>
   import("./SiteConnections.jsx").then((module) => ({ default: module.SiteConnections }))
 );
@@ -932,6 +933,13 @@ function SitePage({ host, ...props }) {
               (unverified ? (
                 <section className="site-setting" aria-labelledby="verify-first-title">
                   <h2 id="verify-first-title">Verify that you own it</h2>
+                  {newLook && (
+                    <span aria-hidden="true" className="nl-site-verify-art">
+                      <Suspense fallback={null}>
+                        <EmptyArt kind="site" />
+                      </Suspense>
+                    </span>
+                  )}
                   <p>Add one of these to your site, then click Verify. Most people use the homepage tag.</p>
                   <Verification site={entry.site} />
                   <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>

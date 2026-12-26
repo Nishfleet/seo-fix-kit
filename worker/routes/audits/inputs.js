@@ -75,7 +75,9 @@ export async function gatherAuditInputs(env, row, { competitorUrls, importedBack
     () => null
   );
   if (citationGap) {
-    localCitations.gap = citationGap.status === "ready" ? citationGap : null;
+    /** @type {NonNullable<typeof localCitations> & { gap?: unknown }} citationGap is only set when localCitations is ready */ (
+      localCitations
+    ).gap = citationGap.status === "ready" ? citationGap : null;
     localCitations.warnings = [...(localCitations.warnings || []), ...(citationGap.warnings || [])];
   }
   const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);

@@ -140,7 +140,8 @@ function InsightSection({ id, tool, state, open, hidden, summaryRef, onToggle, o
 
 /** @param {{ report: Record<string, any>, panels: import("react").ReactElement[] }} props
  * @description Insights in the new look: an overview of every tool and where it stands (one state per tool, shared by
- *   its tile and its folded row), each linking to its section; arriving at one tool's link opens it and focuses it,
+ *   its tile and its folded row), each linking to its section, drawn only when there are two groups to tell apart
+ *   (one group would repeat the rows right under it); arriving at one tool's link opens it and focuses it,
  *   then the tools that read this audit, open, and the tools to set up, folded. Each section opens and closes on its
  *   own, and the choice is kept for this report. */
 export default function InsightsOverviewNew({ report, panels }) {
@@ -221,27 +222,29 @@ export default function InsightsOverviewNew({ report, panels }) {
 
   return (
     <div className="nl-insights">
-      <nav aria-label="Insights overview" className="nl-insights-overview">
-        {groups
-          .filter((group) => group.shown.length)
-          .map((group) => (
-            <div className="nl-insights-overview-group" key={group.name}>
-              {groups.length > 1 && <p className="nl-insights-group-name">{group.name}</p>}
-              <ul>
-                {group.shown.map((item) => (
-                  <li data-tier={item.tool.setup ? "setup" : "primary"} key={item.key}>
-                    <a href={`#${item.id}`} onClick={(event) => jump(event, item)}>
-                      <span className="nl-insight-label">{item.tool.label}</span>
-                      <StatusLabel className="nl-insight-state" tone={item.state.tone}>
-                        {item.state.text}
-                      </StatusLabel>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-      </nav>
+      {groups.filter((group) => group.shown.length).length > 1 && (
+        <nav aria-label="Insights overview" className="nl-insights-overview">
+          {groups
+            .filter((group) => group.shown.length)
+            .map((group) => (
+              <div className="nl-insights-overview-group" key={group.name}>
+                <p className="nl-insights-group-name">{group.name}</p>
+                <ul>
+                  {group.shown.map((item) => (
+                    <li data-tier={item.tool.setup ? "setup" : "primary"} key={item.key}>
+                      <a href={`#${item.id}`} onClick={(event) => jump(event, item)}>
+                        <span className="nl-insight-label">{item.tool.label}</span>
+                        <StatusLabel className="nl-insight-state" tone={item.state.tone}>
+                          {item.state.text}
+                        </StatusLabel>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+        </nav>
+      )}
       {groups.map((group) => (
         <section aria-label={group.name} className="nl-insights-group" hidden={!group.shown.length} key={group.name}>
           <p className="nl-insights-group-name">{group.name}</p>

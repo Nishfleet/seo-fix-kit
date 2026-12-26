@@ -8,11 +8,10 @@ import {
   emailText
 } from "./email-layout.js";
 import { normalizeFixRequestStatus } from "./fulfillment.js";
-import { OFFER_KEYS } from "./offers.js";
+import { FIX_PACK_RERUN_SENTENCE, OFFER_KEYS } from "./offers.js";
 import { hostname } from "./url.js";
 
-const FIX_PACK_SCOPE =
-  "This covers one guided repair pass on the problems in this report, plus one rerun to check the fixes. We don't promise rankings.";
+const FIX_PACK_SCOPE = `This covers one guided repair pass on the problems in this report. ${FIX_PACK_RERUN_SENTENCE} We don't promise rankings.`;
 
 /** @param {string} text */
 const same = (text) => text;

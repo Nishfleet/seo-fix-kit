@@ -1,7 +1,17 @@
 import { cleanQueueStatus } from "./repair-queue.js";
 import { cleanText } from "./text.js";
 
-export function selectFixPackRepair(items, body) {
+/** @typedef {{ id?: string, issueId?: string, title?: string | null, severity?: string | null, status?: string | null, actionMode?: string | null, proof?: string | null, acceptance?: string | null, priority?: number | string | null }} SelectableRepair */
+/** @typedef {{ issueId?: unknown, issue_id?: unknown, queueItemId?: unknown, queue_item_id?: unknown, selectedRepair?: { issueId?: unknown, queueItemId?: unknown } | null, selected_repair?: { issue_id?: unknown, queue_item_id?: unknown } | null }} SelectionBody */
+
+/** @param {SelectableRepair[]} items
+ * @param {unknown} rawBody
+ */
+export function selectFixPackRepair(items, rawBody) {
+  const body =
+    /** @type {SelectionBody} @description the caller passes the parsed JSON request body, which is always an object */ (
+      rawBody
+    );
   const activeItems = items.filter((item) => item.id && !["fixed", "ignored"].includes(cleanQueueStatus(item.status)));
   const requestedIssueId = cleanText(
     body.issueId || body.issue_id || body.selectedRepair?.issueId || body.selected_repair?.issue_id || "",
@@ -15,6 +25,7 @@ export function selectFixPackRepair(items, body) {
       "",
     160
   );
+  /** @type {SelectableRepair | undefined} */
   let selected = activeItems[0];
   if (requestedQueueItemId || requestedIssueId) {
     selected = activeItems.find(

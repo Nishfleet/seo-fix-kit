@@ -15,13 +15,16 @@ const URL_HEADERS = /^(url|urls|landing|landing page|ranking url|ranking page|pa
 const TAG_HEADERS = /^(tags?|groups?|labels?|keyword tags?|keyword groups?|keyword labels?|folder|folders)$/;
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 
+/** @param {number} value @returns {string} */
 const pad = (value) => String(value).padStart(2, "0");
+/** @param {unknown} header @returns {string} */
 const normal = (header) =>
   String(header || "")
     .toLowerCase()
     .replace(/[_\s]+/g, " ")
     .trim();
 
+/** @param {string | number} year @param {string | number} month @param {string | number} day @returns {string} */
 function isoDay(year, month, day) {
   const y = Number(year);
   const m = Number(month);
@@ -69,6 +72,7 @@ export function parseRankDate(value, { dayFirst = false } = {}) {
   return "";
 }
 
+/** @param {unknown} value @returns {number | null} 1 to 100, 0 for not ranking, null when unreadable */
 export function parseRankValue(value) {
   const text = String(value ?? "")
     .trim()
@@ -81,12 +85,15 @@ export function parseRankValue(value) {
   return rank >= 1 && rank <= 100 ? rank : rank > 100 ? 0 : null;
 }
 
+/** @param {string[][]} rows @returns {number} */
 function headerRow(rows) {
   const at = rows.slice(0, 15).findIndex((row) => row.some((cell) => KEYWORD_HEADERS.test(normal(cell))));
   return at;
 }
 
+/** @param {string[]} header @returns {[string, { rank: number, url: number }][]} */
 function wideColumns(header) {
+  /** @type {Map<string, { rank: number, url: number }>} */
   const dates = new Map();
   const dayFirst = slashDatesDayFirst(header);
   header.forEach((cell, index) => {
@@ -115,7 +122,9 @@ export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
   const rankAt = header.findIndex((name) => RANK_HEADERS.test(name));
   const urlAt = header.findIndex((name) => URL_HEADERS.test(name));
   const tagAt = header.findIndex((name) => TAG_HEADERS.test(name));
+  /** @type {Map<string, string[]>} */
   const tagsByKeyword = new Map();
+  /** @param {string | undefined} rawKeyword @param {string | undefined} rawTags */
   const keepTags = (rawKeyword, rawTags) => {
     if (tagAt < 0) return;
     const keyword = cleanText(rawKeyword, 200).toLowerCase();
@@ -126,9 +135,13 @@ export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
   };
   const latest = new Date(now).toISOString().slice(0, 10);
   const earliest = new Date(now - RANK_IMPORT_MAX_YEARS * 366 * 86_400_000).toISOString().slice(0, 10);
+  /** @type {Map<string, { keyword: string, date: string, position: number, url: string }>} */
   const seen = new Map();
+  /** @type {Set<string>} */
   const keywords = new Set();
   let skipped = 0;
+  /** @param {string | undefined} rawKeyword @param {string} date @param {string | undefined} rawRank
+   * @param {string | undefined} rawUrl */
   const add = (rawKeyword, date, rawRank, rawUrl) => {
     const keyword = cleanText(rawKeyword, 200).toLowerCase();
     const position = parseRankValue(rawRank);
