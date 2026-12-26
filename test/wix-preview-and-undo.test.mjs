@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
+import { applyFixes, checkUndo, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createWixAdapter } from "../shared/fix-apply/wix.js";
 
 const SITE = "https://acme.example";
@@ -38,6 +38,7 @@ function fakeWix(state) {
       if (pathname === "/stores/v3/products/query") return Response.json({ products: [state.product] });
       if (pathname === "/stores/v3/products/p1") {
         if (method === "PATCH") {
+          state.beforePatch?.();
           if (body.product.revision !== state.product.revision)
             return Response.json({ message: "stale revision" }, { status: 409 });
           state.product.seoData = body.product.seoData;
@@ -46,6 +47,10 @@ function fakeWix(state) {
         return Response.json({ product: state.product });
       }
       if (pathname.startsWith("/blog/v3/posts/slugs/")) return Response.json({ post: { id: "b1", title: "Post" } });
+      if (pathname === "/blog/v3/posts/b1")
+        return state.live
+          ? Response.json({ post: state.live })
+          : Response.json({ message: "Not found" }, { status: 404 });
       if (pathname === "/blog/v3/draft-posts/b1") {
         if (method === "PATCH") {
           state.draft.seoData = body.draftPost.seoData;
@@ -91,8 +96,37 @@ test("Wix: undo does not publish edits the customer made after the fix", async (
   Object.assign(state.draft, { content: "Half-written paragraph", hasUnpublishedChanges: true });
   const undone = await rollbackFixes(adapter, CONNECTION, applied.changes);
   assert.equal(undone.ok, false);
-  assert.match(undone.failed[0].error, /unpublished/);
+  assert.match(undone.stillLive[0].reason, /still live.*publish/);
   assert.equal(state.live.content, "Published text");
+  assert.equal(state.live.seoData.tags[0].children, "New");
+  assert.equal(state.draft.seoData.tags[0].children, "Old");
+  assert.equal(state.draft.content, "Half-written paragraph");
+  assert.equal((await checkUndo(adapter, CONNECTION, applied.changes)).limits.length, 1);
+  state.live = structuredClone({ seoData: state.draft.seoData, content: state.draft.content });
+  assert.deepEqual((await checkUndo(adapter, CONNECTION, applied.changes)).limits, []);
+});
+
+test("Wix: undo does not republish a post the customer has since unpublished", async () => {
+  const state = blog([title("Old")]);
+  const { adapter } = fakeWix(state);
+  const applied = await applyFixes(adapter, CONNECTION, [{ pageUrl: POST, key: "title", value: "New" }]);
+  state.draft.status = "UNPUBLISHED";
+  state.live = null;
+  const undone = await rollbackFixes(adapter, CONNECTION, applied.changes);
+  assert.equal(undone.ok, true, JSON.stringify(undone));
+  assert.equal(state.live, null);
+  assert.equal(state.draft.seoData.tags[0].children, "Old");
+});
+
+test("Wix: a product changed between the read and the write is left as it is", async () => {
+  const state = { product: { id: "p1", name: "Widget", revision: "1", seoData: { tags: [title("Old")] } } };
+  state.beforePatch = () => (state.product.revision = "2");
+  const { adapter } = fakeWix(state);
+  const applied = await applyFixes(adapter, CONNECTION, [
+    { pageUrl: `${SITE}/product-page/widget`, key: "title", value: "New" }
+  ]);
+  assert.equal(applied.code, "CMS_CHANGED_SINCE_PREVIEW", applied.error);
+  assert.equal(state.product.seoData.tags[0].children, "Old");
 });
 
 test("Wix: when publishing a post fails, the draft gets its old SEO back", async () => {
