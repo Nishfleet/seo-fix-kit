@@ -8,6 +8,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { contentScoreQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
@@ -174,9 +175,9 @@ export default function ContentScorePanel({ reportId, siteUrl }) {
           Competing pages, one per line{saved.data?.serpAvailable ? " (optional)" : ""}
           <textarea onChange={update("competitorUrls")} rows={4} value={form.competitorUrls} />
         </label>
-        <button className="app-button-secondary" disabled={state.status === "loading"} type="submit">
+        <BusyButton className="app-button-secondary" disabled={state.status === "loading"} type="submit">
           {state.status === "loading" ? "Reading the pages…" : "Score my page"}
-        </button>
+        </BusyButton>
       </form>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       <ContentEditor reportId={reportId} serpAvailable={Boolean(saved.data?.serpAvailable)} />

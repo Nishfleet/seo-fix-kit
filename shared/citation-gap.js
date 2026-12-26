@@ -28,8 +28,13 @@ export const SKIP_DOMAINS = new Set([
   "wikipedia.org",
   "wikidata.org"
 ]);
+/** @param {unknown} value */
 const digits = (value) => String(value || "").replace(/\D/g, "");
 
+/** @typedef {{ name?: string, phone?: string, address?: string, website?: string }} Business
+ * @typedef {{ url?: string, title?: string, snippet?: string }} OrganicResult */
+
+/** @param {Business | null | undefined} business */
 export function rivalCitationQuery(business) {
   const name = String(business?.name || "").trim();
   if (!name) return "";
@@ -39,6 +44,8 @@ export function rivalCitationQuery(business) {
   return city ? `"${name}" ${city}` : "";
 }
 
+/** @param {OrganicResult} row
+ * @param {Business} business */
 function mentions(row, business) {
   const text = `${row.title || ""} ${row.snippet || ""}`;
   const name = normalizeName(business.name);
@@ -46,19 +53,25 @@ function mentions(row, business) {
   return Boolean((name && normalizeName(text).includes(name)) || (phone && digits(text).includes(phone)));
 }
 
+/** @param {OrganicResult[] | null | undefined} organic
+ * @param {Business | null | undefined} business */
 export function citationDomains(organic, business) {
   const own = registrableDomain(business?.website || "");
+  /** @type {Map<string, string>} */
   const found = new Map();
   for (const row of organic || []) {
     if (!/^https?:\/\//i.test(String(row?.url || ""))) continue;
     const domain = registrableDomain(row.url);
     if (!domain || domain === own || SKIP_DOMAINS.has(domain) || found.has(domain)) continue;
-    if (!mentions(row, business)) continue;
+    if (!mentions(row, /** @type {Business} @description results are only read for a named business */ (business)))
+      continue;
     found.set(domain, String(row.url).slice(0, 500));
   }
   return found;
 }
 
+/** @param {{ rivals?: (Business & { name: string })[], rivalResults?: OrganicResult[][], ownResults?: OrganicResult[],
+ *   business?: Business, listed?: { domain: string }[], host?: string }} input */
 export function citationGap({
   rivals = [],
   rivalResults = [],
@@ -75,6 +88,7 @@ export function citationGap({
   ]);
   const rivalOwn = new Set(rivals.map((rival) => registrableDomain(rival.website || "")).filter(Boolean));
   const known = new Map(CITATION_DIRECTORIES.map((row) => [row.domain, row]));
+  /** @type {Map<string, { domain: string, rivals: string[], example: string }>} */
   const sources = new Map();
   rivals.forEach((rival, index) => {
     for (const [domain, url] of citationDomains(rivalResults[index], rival)) {

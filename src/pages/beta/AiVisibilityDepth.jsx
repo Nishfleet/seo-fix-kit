@@ -1,4 +1,5 @@
 import { listOwnerText } from "../../../shared/list-page-owner.js";
+import { Revealed } from "../../components/Revealed.jsx";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -15,6 +16,7 @@ import {
 import "./ai-visibility-depth.css";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { listStanding } from "../../../shared/ai-visibility-depth.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const engineName = (key) => CITATION_SOURCE_LABELS[key] || PROVIDER_LABELS[key] || key;
 const engineList = (keys = []) => keys.map(engineName).join(", ");
@@ -498,10 +500,23 @@ function BrandedIdeas({ ideas, onAdd }) {
 
 export function PromptIdeas({ id, onAdd, chosen }) {
   const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <button className="text-button" onClick={() => setOpen(true)} type="button">
+        Suggest questions
+      </button>
+    );
+  return (
+    <Revealed label="Suggested questions">
+      <IdeaList chosen={chosen} id={id} onAdd={onAdd} />
+    </Revealed>
+  );
+}
+
+function IdeaList({ id, onAdd, chosen }) {
   const query = useQuery({
     queryKey: queryKeys.aiVisibilityIdeas(id),
-    queryFn: () => fetchAiVisibilityIdeas(id),
-    enabled: open
+    queryFn: () => fetchAiVisibilityIdeas(id)
   });
   const ideaTexts = (query.data?.ideas || [])
     .filter((idea) => !chosen.has(idea.text.toLowerCase()))
@@ -509,12 +524,6 @@ export function PromptIdeas({ id, onAdd, chosen }) {
     .map((idea) => idea.text);
   const volumes = useMutation({ mutationFn: () => fetchAiPromptVolumes(id, ideaTexts) });
   const volumeOf = new Map((volumes.data?.volumes || []).map((row) => [row.prompt.toLowerCase(), row.aiSearchVolume]));
-  if (!open)
-    return (
-      <button className="text-button" onClick={() => setOpen(true)} type="button">
-        Suggest questions
-      </button>
-    );
   if (query.isPending) return <SkeletonRows rows={2} label="Finding questions" />;
   if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const ideas = query.data.ideas.filter((idea) => !chosen.has(idea.text.toLowerCase()));
@@ -528,9 +537,9 @@ export function PromptIdeas({ id, onAdd, chosen }) {
     <>
       <BrandedIdeas ideas={branded} onAdd={onAdd} />
       {shown.length > 0 && !volumes.data && (
-        <button className="text-button" disabled={volumes.isPending} onClick={() => volumes.mutate()} type="button">
+        <BusyButton className="text-button" disabled={volumes.isPending} onClick={() => volumes.mutate()} type="button">
           {volumes.isPending ? "Loading…" : "Show how often people ask AI (about a cent each)"}
-        </button>
+        </BusyButton>
       )}
       {volumes.error && <LoadError error={volumes.error} onRetry={() => volumes.mutate()} />}
       {shown.length > 0 && branded.length > 0 && <h4>Questions people ask</h4>}
@@ -627,17 +636,24 @@ const VERDICTS = {
 
 export function TopicCompare({ id }) {
   const [open, setOpen] = useState(false);
-  const query = useQuery({
-    queryKey: queryKeys.aiVisibilityTopics(id),
-    queryFn: () => fetchAiVisibilityTopics(id),
-    enabled: open
-  });
   if (!open)
     return (
       <button className="text-button" onClick={() => setOpen(true)} type="button">
         Compare with Google rank by topic
       </button>
     );
+  return (
+    <Revealed label="Google rank and AI answers, by topic">
+      <TopicResults id={id} />
+    </Revealed>
+  );
+}
+
+function TopicResults({ id }) {
+  const query = useQuery({
+    queryKey: queryKeys.aiVisibilityTopics(id),
+    queryFn: () => fetchAiVisibilityTopics(id)
+  });
   if (query.isPending) return <SkeletonRows rows={3} label="Comparing topics" />;
   if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const data = query.data;
@@ -767,17 +783,24 @@ function ConsensusClaim({ claim }) {
 
 export function ConsensusCheck({ id }) {
   const [open, setOpen] = useState(false);
-  const query = useQuery({
-    queryKey: queryKeys.aiConsensus(id),
-    queryFn: () => fetchAiConsensus(id),
-    enabled: open
-  });
   if (!open)
     return (
       <button className="text-button" onClick={() => setOpen(true)} type="button">
         Do other sites back up what you say?
       </button>
     );
+  return (
+    <Revealed label="Do other sites back up what you say?">
+      <ConsensusResults id={id} />
+    </Revealed>
+  );
+}
+
+function ConsensusResults({ id }) {
+  const query = useQuery({
+    queryKey: queryKeys.aiConsensus(id),
+    queryFn: () => fetchAiConsensus(id)
+  });
   if (query.isPending) return <SkeletonRows rows={3} label="Checking your claims" />;
   if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const data = query.data;

@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { loadUninstallCheck, revertAllCmsFixes } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export default function UninstallCheck({ connectionId, onReverted }) {
   const [open, setOpen] = useState(false);
@@ -36,9 +37,14 @@ export default function UninstallCheck({ connectionId, onReverted }) {
                   </li>
                 ))}
               </ul>
-              <button className="app-button" disabled={revert.isPending} onClick={() => revert.mutate()} type="button">
+              <BusyButton
+                className="app-button"
+                disabled={revert.isPending}
+                onClick={() => revert.mutate()}
+                type="button"
+              >
                 {revert.isPending ? "Undoing…" : "Undo every change"}
-              </button>
+              </BusyButton>
             </>
           ) : (
             <p>Nothing to undo. You can uninstall cleanly.</p>

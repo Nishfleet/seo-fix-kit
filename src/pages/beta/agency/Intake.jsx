@@ -10,6 +10,8 @@ import { enc, send, KEYS, ACCESS_STATUS } from "./helpers.js";
 import { Dialog } from "./Dialog.jsx";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { Link } from "../../../lib/router.jsx";
+import { BusyButton } from "../../../components/BusyButton.jsx";
+import { busyControl } from "../../../lib/busy-control.js";
 
 export function AddClient({ data, onClose }) {
   return (
@@ -57,7 +59,7 @@ export function AccessChecklist({ host, items }) {
             </span>
             <select
               aria-label={`${row.label} access`}
-              disabled={save.isPending}
+              {...busyControl(save.isPending)}
               onChange={(event) => save.mutate({ item: row.item, status: event.target.value })}
               value={row.status}
             >
@@ -110,9 +112,9 @@ export function IntakeLink({ host = "", url = "", variant = "", manage = false }
   if (!link) {
     return (
       <>
-        <button className={className} disabled={busy} onClick={() => start(false)} type="button">
+        <BusyButton className={className} disabled={busy} onClick={() => start(false)} type="button">
           {create.isPending ? "Creating…" : `Get ${noun}`}
-        </button>
+        </BusyButton>
         {revoke.isSuccess && (
           <StatusMessage>Link turned off. Anyone who has it now sees that it is gone.</StatusMessage>
         )}
@@ -198,12 +200,12 @@ export function IntakeAnswers({ submission }) {
         ))}
       </dl>
       <div className="agency-actions">
-        <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
+        <BusyButton className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
           {start.isPending ? "Auditing…" : "Start first audit with these answers"}
-        </button>
-        <button className="text-button" disabled={dismiss.isPending} onClick={() => dismiss.mutate()} type="button">
+        </BusyButton>
+        <BusyButton className="text-button" disabled={dismiss.isPending} onClick={() => dismiss.mutate()} type="button">
           Dismiss
-        </button>
+        </BusyButton>
       </div>
       {progress && (
         <p className="app-card-subtle" role="status">

@@ -3,6 +3,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { decodeCsvBytes } from "../../../shared/competitor-playbook.js";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 export default function RankImport({ reportId }) {
   const [state, setState] = useState({ status: "idle", error: "", result: null });
@@ -38,7 +39,12 @@ export default function RankImport({ reportId }) {
       </p>
       <label className="app-button-secondary rank-import-button">
         {state.status === "loading" ? "Importing…" : "Upload a CSV export"}
-        <input accept=".csv,.tsv,.txt,text/csv" disabled={state.status === "loading"} onChange={upload} type="file" />
+        <input
+          accept=".csv,.tsv,.txt,text/csv"
+          {...busyControl(state.status === "loading")}
+          onChange={upload}
+          type="file"
+        />
       </label>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {result && (

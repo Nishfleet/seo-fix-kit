@@ -5,18 +5,26 @@ const TITLE_WORDS_MAX = 15;
 const FRONT_CHARS = 40;
 const PENALTY = { critical: 25, warning: 10, notice: 4 };
 
+/** @description An Etsy Open API listing; no field is guaranteed.
+ * @typedef {{ listing_id?: unknown, title?: unknown, url?: unknown, tags?: unknown, images?: unknown, image_count?: unknown, videos?: unknown, description?: unknown }} EtsyListing
+ */
+
+/** @param {unknown} text */
 const words = (text) =>
   String(text || "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}']+/u)
     .filter(Boolean);
 
+/** @param {EtsyListing} [listing] @param {{ properties?: number | null }} [options] */
 export function auditEtsyListing(listing = {}, { properties = null } = {}) {
   const title = String(listing.title || "").trim();
   const tags = (Array.isArray(listing.tags) ? listing.tags : []).map((tag) => String(tag).trim()).filter(Boolean);
   const photos = Array.isArray(listing.images) ? listing.images.length : Number(listing.image_count || 0);
   const videos = Array.isArray(listing.videos) ? listing.videos.length : 0;
+  /** @type {{ severity: keyof typeof PENALTY, title: string, detail: string }[]} */
   const findings = [];
+  /** @param {keyof typeof PENALTY} severity @param {string} heading @param {string} detail */
   const add = (severity, heading, detail) => findings.push({ severity, title: heading, detail });
 
   const titleWords = words(title);
@@ -112,6 +120,7 @@ export function auditEtsyListing(listing = {}, { properties = null } = {}) {
   };
 }
 
+/** @param {ReturnType<typeof auditEtsyListing>[]} [listings] */
 export function summarizeEtsyAudit(listings = []) {
   const count = listings.length;
   return {

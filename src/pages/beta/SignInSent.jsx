@@ -3,6 +3,7 @@ import { inboxFor } from "../../lib/inbox.js";
 import { verifyAccessCode } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useNewLook } from "../../lib/new-look.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const RESEND_WAIT_SECONDS = 30;
 
@@ -101,9 +102,9 @@ export function SignInSent({
           value={code}
         />
         {checks.errorFor("signin-code")}
-        <button className="signin-submit" disabled={codeState.status === "working"} type="submit">
+        <BusyButton className="signin-submit" disabled={codeState.status === "working"} type="submit">
           {codeState.status === "working" ? "Signing in…" : "Sign in with code"}
-        </button>
+        </BusyButton>
         {codeState.status === "error" && (
           <p className="form-message error" role="alert">
             {codeState.message}
@@ -128,7 +129,7 @@ export function SignInSent({
             : "Not there? Check spam, or send it again."}
       </p>
       <div className="signin-sent-actions">
-        <button className="text-button accent-text" disabled={busy || waiting} onClick={resend} type="button">
+        <BusyButton className="text-button accent-text" disabled={busy || waiting} onClick={resend} type="button">
           {busy ? (
             "Sending…"
           ) : waiting ? (
@@ -138,7 +139,7 @@ export function SignInSent({
           ) : (
             "Resend link"
           )}
-        </button>
+        </BusyButton>
         <button className="text-button" onClick={onBack} type="button">
           Use a different email
         </button>

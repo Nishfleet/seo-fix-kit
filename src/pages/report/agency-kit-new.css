@@ -191,7 +191,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .akit-nl .app-button:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .akit-nl .app-button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--accent-hover);
   }
 }
@@ -217,13 +217,13 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .akit-nl .app-button-secondary:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .akit-nl .app-button-secondary:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
     border-color: var(--line-hover);
   }
 }
 
-:root[data-look="new"] .app-shell .akit-nl .app-button-secondary:disabled {
+:root[data-look="new"] .app-shell .akit-nl .app-button-secondary:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -232,7 +232,7 @@
   transform: none;
 }
 
-:root[data-look="new"] .app-shell .akit-nl .app-button:disabled {
+:root[data-look="new"] .app-shell .akit-nl .app-button:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -255,14 +255,14 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .akit-nl :is(.akit-nl-link, .text-button):hover:not(:disabled) {
+  :root[data-look="new"] .akit-nl :is(.akit-nl-link, .text-button):hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--accent-hover);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
 }
 
-:root[data-look="new"] .akit-nl :is(.akit-nl-link, .text-button):disabled {
+:root[data-look="new"] .akit-nl :is(.akit-nl-link, .text-button):is(:disabled, [aria-disabled="true"]) {
   color: var(--ink-3);
   cursor: default;
 }

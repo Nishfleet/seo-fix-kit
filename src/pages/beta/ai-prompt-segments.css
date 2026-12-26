@@ -23,7 +23,7 @@
   white-space: nowrap;
 }
 
-.aiv-segment-controls button:disabled {
+.aiv-segment-controls button:is(:disabled, [aria-disabled="true"]) {
   cursor: default;
   opacity: 0.45;
 }

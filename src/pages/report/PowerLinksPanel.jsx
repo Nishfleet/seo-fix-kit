@@ -6,6 +6,7 @@ import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { powerLinksQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const SPOT_LABELS = {
   mention: "Links the words where the page already says them",
@@ -74,9 +75,14 @@ function AppliedLinks({ reportId, application, onUndone }) {
       </StatusMessage>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       {state !== "rolled_back" && (
-        <button className="app-button-secondary" disabled={undo.isPending} onClick={() => undo.mutate()} type="button">
+        <BusyButton
+          className="app-button-secondary"
+          disabled={undo.isPending}
+          onClick={() => undo.mutate()}
+          type="button"
+        >
           {undo.isPending ? "Undoing…" : "Undo"}
-        </button>
+        </BusyButton>
       )}
     </div>
   );
@@ -220,14 +226,14 @@ export default function PowerLinksPanel({ reportId }) {
                 </p>
               )}
               <div className="power-link-actions">
-                <button
+                <BusyButton
                   className="app-button"
                   disabled={!changedRows.length || apply.isPending}
                   onClick={() => apply.mutate()}
                   type="button"
                 >
                   {apply.isPending ? "Adding…" : `Add ${changedRows.length} link${changedRows.length === 1 ? "" : "s"}`}
-                </button>
+                </BusyButton>
                 <button className="app-button-secondary" onClick={() => setPreview(null)} type="button">
                   Cancel
                 </button>
@@ -235,7 +241,7 @@ export default function PowerLinksPanel({ reportId }) {
             </div>
           ) : (
             <div className="power-link-actions">
-              <button
+              <BusyButton
                 className="app-button"
                 disabled={!ops.length || invalid || loadPreview.isPending}
                 onClick={() => loadPreview.mutate()}
@@ -244,7 +250,7 @@ export default function PowerLinksPanel({ reportId }) {
                 {loadPreview.isPending
                   ? "Checking your CMS…"
                   : `Preview ${ops.length} link${ops.length === 1 ? "" : "s"}`}
-              </button>
+              </BusyButton>
             </div>
           )}
         </>

@@ -6,6 +6,7 @@ import { formatCount } from "../../lib/format.js";
 import { runLinkOutreach } from "../../lib/requests.js";
 import { dataAssetsQuery } from "./report-view-queries.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 /** @param {{ reportId: string, rival: { url: string, title?: string, domain: string } }} props */
 function RivalPageGap({ reportId, rival }) {
@@ -30,9 +31,9 @@ function RivalPageGap({ reportId, rival }) {
   return (
     <div>
       {!gap && (
-        <button className="app-button-secondary" disabled={state.busy} onClick={compare} type="button">
+        <BusyButton className="app-button-secondary" disabled={state.busy} onClick={compare} type="button">
           {state.busy ? "Comparing…" : `What my page lacks next to ${rival.domain}'s`}
-        </button>
+        </BusyButton>
       )}
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {gap && (

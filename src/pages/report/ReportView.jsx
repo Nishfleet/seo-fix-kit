@@ -94,6 +94,7 @@ import { IssueTable } from "./IssueTable.jsx";
 import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
 import ShareTabNew from "./ShareTabNew.jsx";
 import { InsightsViewShape } from "../../components/AuditStates.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 /** @param {{ reportId: string }} props */
 function ShareViewActions({ reportId }) {
@@ -684,7 +685,7 @@ function ReportPage({
     </Suspense>
   );
   const rerunButton = (className, close) => (
-    <button
+    <BusyButton
       className={className}
       data-menu-close={close || undefined}
       disabled={rerunStatus === "loading"}
@@ -692,7 +693,7 @@ function ReportPage({
       type="button"
     >
       {rerunStatus === "loading" ? "Checking…" : "Check again"}
-    </button>
+    </BusyButton>
   );
   const planFor = (finding) =>
     topFixes.find((fix) => fix.title === finding.title) ||
@@ -1103,14 +1104,14 @@ function ReportPage({
                       onSchedule && (
                         <p>
                           Hear when something breaks.{" "}
-                          <button
+                          <BusyButton
                             className="rnl-link"
                             disabled={scheduleStatus === "loading"}
                             onClick={onSchedule}
                             type="button"
                           >
                             Turn on weekly checks
-                          </button>
+                          </BusyButton>
                         </p>
                       )
                     )}
@@ -1118,12 +1119,12 @@ function ReportPage({
                     {report.summary?.crawlLimitHit && morePages && onRerun && (
                       <p>
                         {`This check stopped at the ${formatCount(maxPages)}-page limit.`}{" "}
-                        <button
+                        <BusyButton
                           className="rnl-link"
                           disabled={rerunStatus === "loading"}
                           onClick={() => onRerun(morePages)}
                           type="button"
-                        >{`Check up to ${formatCount(morePages)} pages`}</button>
+                        >{`Check up to ${formatCount(morePages)} pages`}</BusyButton>
                       </p>
                     )}
                   </div>
@@ -1350,23 +1351,23 @@ function ReportPage({
                       !newLook &&
                       listedGroups.length > 1 && (
                         <>
-                          <button
+                          <BusyButton
                             className="app-button-secondary"
                             disabled={openIndex <= 0}
                             onClick={() => stepProblem(-1)}
                             type="button"
                           >
                             Previous
-                          </button>
+                          </BusyButton>
                           <span className="problem-panel-position">{`${openIndex + 1} of ${listedGroups.length}`}</span>
-                          <button
+                          <BusyButton
                             className="app-button-secondary"
                             disabled={openIndex >= listedGroups.length - 1}
                             onClick={() => stepProblem(1)}
                             type="button"
                           >
                             Next
-                          </button>
+                          </BusyButton>
                         </>
                       )
                     }

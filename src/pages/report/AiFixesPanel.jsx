@@ -16,6 +16,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { aiFixesQuery } from "./report-view-queries.js";
 import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const Golden = lazyWithPreload(() => import("./GoldenPages.jsx"));
 const GoldenPages = Golden.Component;
@@ -90,23 +91,23 @@ function Draft({ draft, onReview, busy }) {
         </>
       )}
       <div className="ai-fix-actions">
-        <button
+        <BusyButton
           className="app-button"
           disabled={busy || (draft.status === "approved" && !edited)}
           onClick={() => onReview([draft.id], "approved", edited ? value : undefined)}
           type="button"
         >
           {edited ? "Save and approve" : "Approve"}
-        </button>
+        </BusyButton>
         {draft.status !== "rejected" && (
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={busy}
             onClick={() => onReview([draft.id], "rejected")}
             type="button"
           >
             Skip
-          </button>
+          </BusyButton>
         )}
         {draft.kind === "opening" && draft.status === "approved" && (
           <CopyButton className="app-button-secondary" value={draft.value} />
@@ -157,9 +158,9 @@ function SchemaFromUrl({ pages, busy, onStart }) {
           />
         </label>
         {checks.errorFor("schema-source-url")}
-        <button className="app-button-secondary" disabled={busy || !pageUrl} type="submit">
+        <BusyButton className="app-button-secondary" disabled={busy || !pageUrl} type="submit">
           {busy ? "Adapting…" : "Adapt it for my page"}
-        </button>
+        </BusyButton>
       </form>
     </details>
   );
@@ -262,14 +263,14 @@ export default function AiFixesPanel({ reportId }) {
           descriptions and alt text for these pages.
         </p>
       ) : (
-        <button
+        <BusyButton
           className={drafts.length ? "app-button-secondary" : "app-button"}
           disabled={generate.isPending}
           onClick={() => generate.mutate(undefined)}
           type="button"
         >
           {generate.isPending ? "Writing… this takes a minute" : drafts.length ? "Write again" : "Write fixes with AI"}
-        </button>
+        </BusyButton>
       )}
       {data.configured && (
         <GoldenPages
@@ -308,7 +309,7 @@ export default function AiFixesPanel({ reportId }) {
             </p>
           )}
           {waiting.length > 1 && (
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={review.isPending}
               onClick={() =>
@@ -320,7 +321,7 @@ export default function AiFixesPanel({ reportId }) {
               type="button"
             >
               Approve all {waiting.length}
-            </button>
+            </BusyButton>
           )}
           {shown.length ? (
             <ul className="ai-fix-list">

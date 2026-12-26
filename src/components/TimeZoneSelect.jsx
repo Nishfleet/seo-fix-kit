@@ -1,10 +1,11 @@
 import { useMemo } from "react";
+import { busyControl } from "../lib/busy-control.js";
 import { timeZoneGroups } from "../lib/regional.js";
 
-export function TimeZoneSelect({ id, value, onChange, defaultLabel = "", disabled = false }) {
+export function TimeZoneSelect({ id, value, onChange, defaultLabel = "", busy = false }) {
   const groups = useMemo(() => timeZoneGroups([value]), [value]);
   return (
-    <select disabled={disabled} id={id} onChange={(event) => onChange(event.target.value)} value={value}>
+    <select {...busyControl(busy)} id={id} onChange={(event) => onChange(event.target.value)} value={value}>
       {defaultLabel && <option value="">{defaultLabel}</option>}
       <option value="UTC">UTC</option>
       {groups.map((group) => (

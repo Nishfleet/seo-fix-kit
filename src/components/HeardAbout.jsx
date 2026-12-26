@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../api.js";
 import StatusMessage from "../StatusMessage.jsx";
 import { heardAboutQuery } from "../lib/heard-about-query.js";
 import "./heard-about.css";
+import { BusyButton } from "./BusyButton.jsx";
 
 const QUERY_KEY = heardAboutQuery.queryKey;
 
@@ -62,17 +63,17 @@ export default function HeardAbout({ on }) {
           value={other}
         />
       )}
-      <button className="app-button-secondary" disabled={!source || save.isPending} type="submit">
+      <BusyButton className="app-button-secondary" disabled={!source || save.isPending} type="submit">
         Save
-      </button>
-      <button
+      </BusyButton>
+      <BusyButton
         className="text-button"
         disabled={save.isPending}
         onClick={() => save.mutate({ source: "skipped", on })}
         type="button"
       >
         Skip
-      </button>
+      </BusyButton>
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </form>
   );

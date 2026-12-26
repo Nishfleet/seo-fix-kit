@@ -5,6 +5,7 @@ import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ipAllowed, normalizeAllowlist } from "../../../shared/ip-allowlist.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchIpAllowlist, saveIpAllowlist } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const lines = (text) =>
   text
@@ -93,26 +94,26 @@ export default function IpAllowlistPanel() {
                 Add {currentIp} and keep editing
               </button>
             )}
-            <button
+            <BusyButton
               className="text-button danger-text"
               disabled={save.isPending}
               onClick={() => save.mutate(true)}
               type="button"
             >
               Save anyway and lock this device out
-            </button>
+            </BusyButton>
           </div>
         </div>
       ) : (
         <div className="app-card-actions">
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={!dirty || errors.length > 0 || save.isPending}
             onClick={() => save.mutate(false)}
             type="button"
           >
             {save.isPending ? "Saving…" : "Save allowed networks"}
-          </button>
+          </BusyButton>
         </div>
       )}
     </div>

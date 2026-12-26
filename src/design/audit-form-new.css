@@ -69,7 +69,7 @@
   }
 }
 
-:root[data-look="new"] .audit-row button:disabled {
+:root[data-look="new"] .audit-row button:is(:disabled, [aria-disabled="true"]) {
   filter: none;
   opacity: 0.45;
 }

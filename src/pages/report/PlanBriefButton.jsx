@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export const BRIEF_PLANNED_EVENT = "seofixkit:brief-planned";
 
@@ -26,7 +27,7 @@ export function PlanBriefButton({ reportId, keyword, from }) {
       </small>
     );
   return (
-    <button
+    <BusyButton
       className="app-button-secondary plan-brief-button"
       disabled={state.status === "saving"}
       onClick={plan}
@@ -34,6 +35,6 @@ export function PlanBriefButton({ reportId, keyword, from }) {
       type="button"
     >
       {state.status === "saving" ? "Planning…" : state.status === "error" ? "Retry plan" : "Plan a brief"}
-    </button>
+    </BusyButton>
   );
 }

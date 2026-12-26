@@ -3,6 +3,7 @@ import { REPORT_LANGUAGES } from "../../../shared/report-language.js";
 import { fetchReportTranslation, runReportTranslation } from "../../lib/requests.js";
 import { currentUiLanguage } from "../../lib/ui-language.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const BUSY = { busy: true, message: "Translating the problems and fixes…", tone: "" };
 
@@ -60,7 +61,7 @@ export function ReportLanguagePicker({ reportId, onChange }) {
     <div className="report-language">
       <label htmlFor="report-language">Report language</label>
       <select
-        disabled={state.busy}
+        {...busyControl(state.busy)}
         id="report-language"
         onChange={(event) => choose(event.target.value)}
         value={language}

@@ -2,6 +2,7 @@ export const BING_WINDOW_DAYS = 28;
 export const BING_TOP_ROWS = 10;
 export const BING_ISSUE_ROWS = 20;
 
+/** @type {[number, string, string][]} */
 export const BING_CRAWL_ISSUES = [
   [1, "Code301", "Permanent redirect (301)"],
   [2, "Code302", "Temporary redirect (302)"],
@@ -14,14 +15,32 @@ export const BING_CRAWL_ISSUES = [
   [256, "TimeOutErrors", "Timed out"]
 ];
 
+/** @description A Bing Webmaster API row; which fields arrive depends on the report.
+ * @typedef {{
+ *   Date?: unknown, Clicks?: unknown, Impressions?: unknown, Query?: unknown, AvgImpressionPosition?: unknown,
+ *   AvgClickPosition?: unknown, Url?: unknown, Issues?: unknown, HttpCode?: unknown, InLinks?: unknown,
+ *   InIndex?: unknown, CrawledPages?: unknown, CrawlErrors?: unknown, BlockedByRobotsTxt?: unknown,
+ *   Code4xx?: unknown, Code5xx?: unknown
+ * }} BingRow
+ */
+/** @typedef {{ day: string, clicks: number, impressions: number }} DailyRow */
+/** @typedef {{ day?: unknown, clicks?: unknown, impressions?: unknown }} HistoryRow */
+
 const DAY_MS = 86_400_000;
+/** @param {unknown} value */
 const number = (value) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 };
+/** @param {number} value @param {number} places */
 const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
+/** @param {unknown} value @returns {unknown[]} */
 const list = (value) => (Array.isArray(value) ? value : []);
+/** @param {unknown} value */
+const bingRows = (value) =>
+  /** @type {(BingRow | null)[]} @description provider rows, every field optional */ (list(value));
 
+/** @param {unknown} value */
 export function parseBingDate(value) {
   const text = String(value ?? "");
   const wrapped = /\/Date\((-?\d+)(?:[+-]\d{4})?\)\//.exec(text);
@@ -30,12 +49,16 @@ export function parseBingDate(value) {
   return new Date(time).toISOString().slice(0, 10);
 }
 
+/** @param {string} day */
 const dayNumber = (day) => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+/** @param {number} value */
 const dayString = (value) => new Date(value * DAY_MS).toISOString().slice(0, 10);
 
+/** @param {unknown} rows */
 export function bingDailyRows(rows) {
+  /** @type {Map<string, DailyRow>} */
   const byDay = new Map();
-  for (const row of list(rows)) {
+  for (const row of bingRows(rows)) {
     const day = parseBingDate(row?.Date);
     if (!day) continue;
     const entry = byDay.get(day) || { day, clicks: 0, impressions: 0 };
@@ -46,6 +69,7 @@ export function bingDailyRows(rows) {
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
+/** @param {DailyRow[]} daily @param {string} startDay @param {string} endDay */
 function windowTotals(daily, startDay, endDay) {
   let clicks = 0;
   let impressions = 0;
@@ -59,6 +83,7 @@ function windowTotals(daily, startDay, endDay) {
   return { clicks, impressions, days };
 }
 
+/** @param {BingRow | null} row */
 const rowPosition = (row) => {
   const impression = number(row?.AvgImpressionPosition);
   if (impression > 0) return impression;
@@ -66,9 +91,11 @@ const rowPosition = (row) => {
   return click > 0 ? click : 0;
 };
 
+/** @param {unknown} rows @param {{ startDay?: string, endDay?: string, limit?: number }} [options] */
 export function bingKeyRows(rows, { startDay = "", endDay = "", limit = BING_TOP_ROWS } = {}) {
+  /** @type {Map<string, { key: string, clicks: number, impressions: number, weighted: number, weight: number }>} */
   const byKey = new Map();
-  for (const row of list(rows)) {
+  for (const row of bingRows(rows)) {
     const key = String(row?.Query ?? "").trim();
     if (!key) continue;
     const day = parseBingDate(row?.Date);
@@ -96,6 +123,7 @@ export function bingKeyRows(rows, { startDay = "", endDay = "", limit = BING_TOP
     .slice(0, limit);
 }
 
+/** @param {{ position: number, impressions: number }[]} rows */
 function weightedPosition(rows) {
   let weighted = 0;
   let weight = 0;
@@ -107,6 +135,7 @@ function weightedPosition(rows) {
   return weight ? round(weighted / weight, 1) : 0;
 }
 
+/** @param {unknown} value */
 export function bingIssueLabels(value) {
   if (typeof value === "string" && !/^\d+$/.test(value.trim())) {
     const names = value.split(/[,\s|]+/).filter(Boolean);
@@ -116,17 +145,26 @@ export function bingIssueLabels(value) {
   return BING_CRAWL_ISSUES.filter(([bit]) => (flags & bit) === bit).map(([, , label]) => label);
 }
 
+/** @param {unknown} rows @param {number} [limit] */
 export function bingCrawlIssues(rows, limit = BING_ISSUE_ROWS) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
+  /** @type {{ url: string, httpCode: number, inLinks: number, issues: string[] }[]} */
   const urls = [];
-  for (const row of list(rows)) {
+  for (const row of bingRows(rows)) {
     const url = String(row?.Url ?? "").trim();
     if (!/^https?:\/\//i.test(url)) continue;
     const issues = bingIssueLabels(row?.Issues);
     if (!issues.length) continue;
     for (const label of issues) counts.set(label, (counts.get(label) || 0) + 1);
-    urls.push({ url, httpCode: number(row?.HttpCode), inLinks: number(row?.InLinks), issues });
+    urls.push({
+      url,
+      httpCode: number(row?.HttpCode),
+      inLinks: number(row?.InLinks),
+      issues
+    });
   }
+  /** @param {{ issues: string[] }} entry */
   const rank = (entry) => Math.min(...entry.issues.map((label) => ISSUE_RANK.get(label) ?? 99));
   urls.sort((a, b) => rank(a) - rank(b) || b.inLinks - a.inLinks || a.url.localeCompare(b.url));
   return {
@@ -144,19 +182,21 @@ const ISSUE_RANK = new Map(
     .map((label, index) => [label, index])
 );
 
+/** @param {unknown} rows */
 export function bingCrawlSummary(rows) {
-  const days = list(rows)
+  const days = bingRows(rows)
     .map((row) => ({ day: parseBingDate(row?.Date), row }))
     .filter((entry) => entry.day)
     .sort((a, b) => a.day.localeCompare(b.day));
   const latest = days.at(-1);
   if (!latest) return null;
   const recent = days.slice(-7);
+  /** @param {keyof BingRow} field */
   const sum = (field) => recent.reduce((total, entry) => total + number(entry.row?.[field]), 0);
   return {
     day: latest.day,
-    inIndex: number(latest.row.InIndex),
-    inLinks: number(latest.row.InLinks),
+    inIndex: number(latest.row?.InIndex),
+    inLinks: number(latest.row?.InLinks),
     lastWeek: {
       crawledPages: sum("CrawledPages"),
       crawlErrors: sum("CrawlErrors"),
@@ -167,18 +207,28 @@ export function bingCrawlSummary(rows) {
   };
 }
 
+/** @param {unknown} history */
 export function historySummary(history) {
-  const rows = list(history).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(String(row?.day || "")));
+  const rows = /** @type {HistoryRow[]} @description only rows with a dated day are kept */ (
+    list(history).filter((row) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(String(/** @type {HistoryRow | null} @description stored row */ (row)?.day || ""))
+    )
+  );
   if (!rows.length) return null;
   return {
     firstDay: rows[0].day,
-    lastDay: rows.at(-1).day,
+    lastDay: /** @type {HistoryRow} @description rows is not empty */ (rows.at(-1)).day,
     days: rows.length,
     clicks: rows.reduce((total, row) => total + number(row.clicks), 0),
     impressions: rows.reduce((total, row) => total + number(row.impressions), 0)
   };
 }
 
+/** @param {{
+ *   siteUrl?: string, traffic?: unknown, queries?: unknown, pages?: unknown, crawlStats?: unknown,
+ *   crawlIssues?: unknown, history?: unknown, windowDays?: number, checkedAt?: string
+ * }} [input]
+ */
 export function buildBingOrganic({
   siteUrl = "",
   traffic = null,
@@ -205,6 +255,7 @@ export function buildBingOrganic({
   const current = range ? windowTotals(daily, range.startDate, range.endDate) : { clicks: 0, impressions: 0 };
   const previous = previousRange ? windowTotals(daily, previousRange.startDate, previousRange.endDate) : null;
   const filter = range ? { startDay: range.startDate, endDay: range.endDate } : {};
+  /** @param {unknown} rows */
   const keyRows = (rows) => {
     const inWindow = bingKeyRows(rows, { ...filter, limit: Infinity });
     return inWindow.length ? inWindow : bingKeyRows(rows, { limit: Infinity });

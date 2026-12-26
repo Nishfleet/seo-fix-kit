@@ -5,6 +5,7 @@ import { fetchAiPromptVolumes, lookupAiMentions } from "../../lib/requests.js";
 import { countryName } from "../../lib/countries.js";
 import { LLM_PLATFORMS } from "../../../shared/ai-prompt-demand.js";
 import "./ai-prompt-demand.css";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const number = (value) => (value == null ? "–" : Number(value).toLocaleString("en"));
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
@@ -21,14 +22,14 @@ function PromptVolumes({ siteId }) {
             Monthly AI search volume for each question you track. About a cent from your data allowance, then free for
             30 days.
           </p>
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={load.isPending}
             onClick={() => load.mutate()}
             type="button"
           >
             {load.isPending ? "Loading…" : "Show AI search volume"}
-          </button>
+          </BusyButton>
         </>
       )}
       {load.error && <StatusMessage tone="error">{load.error.message}</StatusMessage>}
@@ -157,9 +158,9 @@ function MentionsLookup({ host }) {
           <option value="google">Google AI Overviews</option>
           <option value="chat_gpt">ChatGPT (US only)</option>
         </select>
-        <button className="app-button-secondary" disabled={estimate.isPending} type="submit">
+        <BusyButton className="app-button-secondary" disabled={estimate.isPending} type="submit">
           {estimate.isPending ? "Checking…" : "Check the cost"}
-        </button>
+        </BusyButton>
       </form>
       {quote && !run.data && (
         <div className="aiv-demand-quote">
@@ -168,9 +169,9 @@ function MentionsLookup({ host }) {
             {quote.allowanceLeftUsd != null ? ` (${money(quote.allowanceLeftUsd)} left this month)` : ""}, asked from{" "}
             {countryName(quote.askedFrom)}. Repeats are free for 7 days.
           </p>
-          <button className="app-button" disabled={run.isPending} onClick={() => run.mutate()} type="button">
+          <BusyButton className="app-button" disabled={run.isPending} onClick={() => run.mutate()} type="button">
             {run.isPending ? "Looking up…" : "Look it up"}
-          </button>
+          </BusyButton>
         </div>
       )}
       {(estimate.error || run.error) && (

@@ -1,8 +1,13 @@
 import { clickShare } from "./serp-insights.js";
 
 const DAY_MS = 86_400_000;
+/** @param {number} value */
 const round = (value) => Math.round(value * 10) / 10;
 
+/** @typedef {import("./rank-history.js").HistoryPoint} HistoryPoint */
+
+/** @param {Array<{ history?: HistoryPoint[] }>} [keywords]
+ * @param {{ depth?: number | string }} [options] */
 export function rankTrend(keywords = [], { depth = 10 } = {}) {
   const histories = keywords
     .map((row) => (row?.history || []).filter(([day]) => /^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))))
@@ -36,6 +41,10 @@ export function rankTrend(keywords = [], { depth = 10 } = {}) {
   });
 }
 
+/** @template {{ day: string }} T
+ * @param {T[]} [points]
+ * @param {number} [days]
+ * @param {number} [now] */
 export function trendWithin(points = [], days = 30, now = Date.now()) {
   const from = new Date(now - days * DAY_MS).toISOString().slice(0, 10);
   const inside = points.filter((point) => point.day >= from);

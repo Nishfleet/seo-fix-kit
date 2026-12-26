@@ -8,6 +8,8 @@ const STUDY =
 const UPDATED =
   /\b(?:updated|last reviewed|as of)\b[^.]{0,20}\b(?:20\d\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
 
+/** @param {unknown} html
+ * @param {RegExp} pattern */
 const count = (html, pattern) => (String(html).match(pattern) || []).length;
 
 /** @param {string} html a page
@@ -47,6 +49,7 @@ export function pageLinkAssets(html, pageUrl) {
   };
 }
 
+/** @type {[string, (n: number) => string][]} */
 const ASSETS = [
   ["study", () => "its own study or data, with how it was gathered"],
   ["tool", () => "a calculator or tool readers can use on the page"],
@@ -60,6 +63,9 @@ const ASSETS = [
   ["updated", () => "a date showing when it was last updated"]
 ];
 
+/** @param {string} key
+ * @param {number} rival
+ * @param {number} ours */
 function lacks(key, rival, ours) {
   if (!rival) return false;
   if (["figures", "images", "sources"].includes(key)) return rival >= 3 && ours * 2 < rival;
@@ -88,7 +94,7 @@ export function rivalPageGap(rival, ours) {
  * @param {{ url: string, title?: string }[]} pages the owner's crawled pages
  * @returns {string} the owner's page on the same subject, or "" when none shares enough words with it */
 export function matchingPage(rivalTitle, pages = []) {
-  const words = (value) =>
+  const words = (/** @type {unknown} */ value) =>
     new Set(
       String(value || "")
         .toLowerCase()

@@ -3,6 +3,7 @@ import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { Badge, LoadError } from "../../components/AppStates.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const KEY = ["microsoft-ads"];
 const OUTCOMES = {
@@ -56,9 +57,14 @@ export function MicrosoftAdsCard() {
         )}
         {data?.eligible && (!connection || connection.status !== "active") && (
           <div className="app-card-actions">
-            <button className="app-button" disabled={connect.isPending} onClick={() => connect.mutate()} type="button">
+            <BusyButton
+              className="app-button"
+              disabled={connect.isPending}
+              onClick={() => connect.mutate()}
+              type="button"
+            >
               {connect.isPending ? "Opening Microsoft…" : connection ? "Reconnect" : "Connect Microsoft Advertising"}
-            </button>
+            </BusyButton>
           </div>
         )}
       </div>
@@ -73,14 +79,14 @@ export function MicrosoftAdsCard() {
             <Badge tone="bad">Needs reconnecting</Badge>
           )}{" "}
           {connection.email || "Microsoft account"}{" "}
-          <button
+          <BusyButton
             className="action-link"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate()}
             type="button"
           >
             Disconnect
-          </button>
+          </BusyButton>
         </p>
       )}
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
