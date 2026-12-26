@@ -776,7 +776,7 @@ function NewOverview({ site, summary, onOpen }) {
             {brands.length > 1 && (
               <div className="aiv-nl-named">
                 <div className="nl-card-head">
-                  <h3 className="nl-card-title">Who gets named</h3>
+                  <h2 className="nl-card-title">Who gets named</h2>
                   <button className="text-button aiv-nl-link" onClick={() => onOpen("competitors")} type="button">
                     Competitors
                   </button>
@@ -821,14 +821,14 @@ function NewOverview({ site, summary, onOpen }) {
       side={
         <Card className="aiv-nl-side-card">
           <div className="aiv-nl-side-part">
-            <h3 className="nl-card-title">Cited as a source</h3>
+            <h2 className="nl-card-title">Cited as a source</h2>
             <p className="aiv-nl-side-text">
               {`${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
             </p>
           </div>
           {next && (
             <div className="aiv-nl-side-part">
-              <h3 className="nl-card-title">Next step</h3>
+              <h2 className="nl-card-title">Next step</h2>
               <p className="aiv-nl-side-text">{next.title}</p>
               <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
                 See what to do

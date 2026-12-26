@@ -50,7 +50,6 @@ function SectionBands({ pages, section, onSection, onAll, card = false }) {
           return (
             <li className={index >= PHONE_SECTIONS ? "rnl-band-extra" : undefined} key={item.label}>
               <BusyButton
-                aria-label={`${item.label} ${formatCount(count)} ${count === 1 ? "page" : "pages"}, ${formatCount(item.losing)} losing ${item.losing === 1 ? "point" : "points"}`}
                 aria-pressed={pressed}
                 className="rnl-band-row"
                 disabled={!onSection}
@@ -63,6 +62,9 @@ function SectionBands({ pages, section, onSection, onAll, card = false }) {
                 <CrawlBand cells={bandCells(item.tones, per)} />
                 <span className="rnl-band-meta">
                   {formatCount(count)} {count === 1 ? "page" : "pages"}
+                  <span className="nl-visually-hidden">
+                    , {formatCount(item.losing)} losing {item.losing === 1 ? "point" : "points"}
+                  </span>
                 </span>
               </BusyButton>
             </li>

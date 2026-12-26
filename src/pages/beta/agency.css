@@ -1514,9 +1514,10 @@
   padding: 24px 0;
 }
 
-:root[data-look="new"] .agency-nl-setting h3 {
+:root[data-look="new"] .agency-nl-setting h2 {
   font-size: 15px;
   font-weight: 600;
+  letter-spacing: var(--tracking-tight);
   margin: 0 0 4px;
 }
 
