@@ -48,6 +48,7 @@ import { noindexPaths } from "../shared/root-sitemap.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
+import { reportHostResponse } from "./lib/report-host.js";
 import {
   isSignedOutShell,
   wantsDrawnSignIn,
@@ -243,6 +244,8 @@ app.use("*", async (c, next) => {
   }
   return next();
 });
+
+app.use("*", async (c, next) => (await reportHostResponse(c.req.raw, c.env)) || next());
 
 /** @type {import("./lib/error-pages.js").MaintenanceRoutes} */
 const MAINTENANCE_ROUTES = {

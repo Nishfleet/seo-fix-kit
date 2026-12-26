@@ -58,7 +58,7 @@ function workerAppHost(host = "", env = {}) {
       .map((value) => cleanReportDomain(value))
       .filter(Boolean)
   ]);
-  return appHosts.has(clean) || clean.endsWith(".workers.dev");
+  return appHosts.has(clean) || clean.endsWith(".seofixkit.com") || clean.endsWith(".workers.dev");
 }
 
 /** @param {unknown} input

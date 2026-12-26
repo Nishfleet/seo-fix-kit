@@ -490,9 +490,16 @@ export function createDudaAdapter({ request }) {
         (item) => String(item.path || "").replace(/^\/+|\/+$/g, "") === path || (path === "" && item.path === "home")
       );
       if (!page) return { ok: false, reason: `Duda has no page at "/${path}".` };
+      const site = await dudaJson(request, connection, "GET", "");
       return {
         ok: true,
-        target: { id: String(page.uuid), kind: "page", label: String(page.title || path).slice(0, 200), adminUrl: "" }
+        target: {
+          id: String(page.uuid),
+          kind: "page",
+          label: String(page.title || path).slice(0, 200),
+          adminUrl: "",
+          sitePublishedAt: String(site?.last_published_date || "")
+        }
       };
     },
     /** @param {DudaConnection} connection
@@ -539,6 +546,16 @@ export function createDudaAdapter({ request }) {
         };
       }
       return { ok: true };
+    },
+    /** @param {DudaConnection} connection
+     * @param {DudaTarget} target
+     * @param {unknown} _changes
+     * @param {{ publish: boolean }} [options] */
+    async undoLimit(connection, target, _changes, options) {
+      if (options?.publish) return null;
+      const site = await dudaJson(request, connection, "GET", "");
+      if (target.sitePublishedAt === String(site?.last_published_date || "")) return null;
+      return "Undo changes this page in the Duda editor but doesn't publish, and the site may have been published with our change. If the live page still shows it, publish the site in Duda to finish.";
     },
     /** @param {DudaConnection} connection
      * @param {unknown[]} targets

@@ -30,7 +30,13 @@ import { reportJsonForRow } from "../lib/report-data.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
-import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
+import {
+  buildSiteProgress,
+  homeSiteFields,
+  markOverLimit,
+  removedHosts,
+  withoutPausedDates
+} from "../../shared/site-progress.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 /** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
@@ -82,6 +88,10 @@ async function getAccountSummary(request, env) {
   )
     .bind(access.ownerEmail)
     .all();
+  /** @type {Promise<D1Result<{ host: string, revoked_at: string | null }>>} */
+  const claimHistoryQuery = env.WAITLIST_DB.prepare(`SELECT host, revoked_at FROM site_claims WHERE owner_email = ?`)
+    .bind(access.ownerEmail)
+    .all();
   /** @type {Promise<D1Result<AuditScheduleRow>>} */
   const auditSchedulesQuery = env.WAITLIST_DB.prepare(
     `SELECT * FROM audit_schedules WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 50`
@@ -98,14 +108,16 @@ async function getAccountSummary(request, env) {
   )
     .bind(new Date().toISOString(), access.ownerEmail)
     .all();
-  const [reports, fixRequests, auditJobs, siteClaims, auditSchedules, progressReports] = await Promise.all([
-    reportsQuery,
-    fixRequestsQuery,
-    auditJobsQuery,
-    siteClaimsQuery,
-    auditSchedulesQuery,
-    progressQuery
-  ]);
+  const [reports, fixRequests, auditJobs, siteClaims, auditSchedules, progressReports, claimHistory] =
+    await Promise.all([
+      reportsQuery,
+      fixRequestsQuery,
+      auditJobsQuery,
+      siteClaimsQuery,
+      auditSchedulesQuery,
+      progressQuery,
+      claimHistoryQuery
+    ]);
   const reportRows = reports.results;
   const schedules = auditSchedules.results.map(auditScheduleResponse);
   const repairRows = Promise.all([
@@ -129,6 +141,18 @@ async function getAccountSummary(request, env) {
       )
     );
   });
+  const audited = buildSiteProgress(
+    progressReports.results.map((row) => ({
+      url: row.url,
+      score: row.score,
+      totalFindings: row.total_findings,
+      pagesScanned: row.pages_scanned,
+      createdAt: row.created_at,
+      reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
+    })),
+    schedules
+  );
+  const removed = removedHosts(audited, claimHistory.results);
   const [
     [repairQueueRows, repairActionRows],
     fallbackById,
@@ -154,21 +178,12 @@ async function getAccountSummary(request, env) {
     siteProgressForHome(
       env,
       access.ownerEmail,
-      buildSiteProgress(
-        progressReports.results.map((row) => ({
-          url: row.url,
-          score: row.score,
-          totalFindings: row.total_findings,
-          pagesScanned: row.pages_scanned,
-          createdAt: row.created_at,
-          reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
-        })),
-        schedules
-      )
+      audited.filter((site) => !removed.has(site.host))
     ),
     glance
   ]);
-
+  const checks =
+    access.accessMode === "founder-override" ? schedules : markOverLimit(schedules, Number(monitoring.limit || 0));
   /** @type {ReportContext[]} */
   const reportContexts = reportRows.map((row) => ({
     row,
@@ -187,7 +202,9 @@ async function getAccountSummary(request, env) {
     repairActionRows.results,
     schedules
   );
-  repairAgent.nextItems = withFixPoints(repairAgent.nextItems, reportRows);
+  repairAgent.nextItems = withFixPoints(repairAgent.nextItems, reportRows).filter(
+    (item) => !removed.has(String(item.targetHost || "").replace(/^www\./, ""))
+  );
   const uptimeAlerts = { included: uptimeIncluded };
   const keyPagePlan = keyPageWatchPlan(entitlements);
   const keyPageWatch = {
@@ -214,10 +231,10 @@ async function getAccountSummary(request, env) {
       regressedRepairs: repairAgent.counts.regressed + repairAgent.counts.monitorRegressions
     },
     recentReports,
-    progress,
+    progress: withoutPausedDates(progress, checks),
     recentAuditJobs,
     sites,
-    schedules,
+    schedules: checks,
     fixRequests: requests,
     repairAgent,
     offers,
