@@ -21,6 +21,7 @@
     "format:check": "prettier --check .",
     "routes": "node --import ./test/cloudflare-workers-hooks.mjs server/generate-route-table.js",
     "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-concurrency=8 --test-reporter=spec \"**/*.test.{js,mjs}\"",
+    "test:shard": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-concurrency=8 --test-reporter=spec",
     "page-facts-snapshot": "node --import ./test/cloudflare-workers-hooks.mjs test/support/write-page-facts-snapshot.mjs && prettier --write test/fixtures/page-facts.json",
     "test:budget": "node --test test/build-budget.mjs",
     "audit-snapshot": "node --import ./test/cloudflare-workers-hooks.mjs test/support/write-audit-snapshot.mjs && prettier --write test/fixtures/audit-results.json",
