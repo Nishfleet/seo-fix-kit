@@ -7,6 +7,8 @@ import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthlyLimit, apiKeyUsage } from "../.
 import { isSafeUuid, parseJson, randomHex } from "../../lib/text.js";
 import { body, parseJsonBody, text, z } from "../../lib/validation.js";
 
+/** @typedef {{ id?: string, monthly_limit?: number | null, label?: string, token_prefix?: string, scopes_json?: string, status?: string, created_at?: string, updated_at?: string, last_used_at?: string | null, refresh_expires_at?: string | null, expires_at?: string | null, revoked_at?: string | null }} ApiTokenView The api_tokens columns a key response shows */
+
 export const API_KEY_EXPIRY_DAYS = [30, 90, 365];
 
 const DeveloperApiTokenBody = body({
@@ -37,6 +39,8 @@ const API_TOKEN_SCOPES = [
 
 const READ_ONLY_TOKEN_SCOPES = [...API_TOKEN_SCOPES.filter((scope) => scope.endsWith(":read")), READ_ONLY_SCOPE];
 
+/** @param {Env} env @param {string} ownerEmail @param {string} label @param {string[]} [extraScopes]
+ * @param {{ only?: boolean, expiresInDays?: number | null, expiresInSeconds?: number | null, viaSso?: boolean }} [options] only keeps just extraScopes */
 export async function insertApiToken(
   env,
   ownerEmail,
@@ -85,6 +89,7 @@ export async function insertApiToken(
   return { row, tokenSecret };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function createDeveloperApiToken(request, env) {
   const parsed = await parseJsonBody(request, DeveloperApiTokenBody);
   const access = await betaAccessStatus(request, env);
@@ -125,6 +130,7 @@ export async function createDeveloperApiToken(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function updateDeveloperApiToken(request, env) {
   const parsed = await parseJsonBody(request, DeveloperApiTokenCapBody);
   const access = await betaAccessStatus(request, env);
@@ -140,12 +146,13 @@ export async function updateDeveloperApiToken(request, env) {
     .bind(limit || null, now, id, access.ownerEmail)
     .run();
   if (!Number(result?.meta?.changes || 0)) return jsonNoStore({ error: "API key not found." }, 404);
+  /** @type {ApiTokenView | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM api_tokens WHERE id = ?`).bind(id).first();
   if (!row) return jsonNoStore({ error: "API key not found." }, 404);
   const usage = await apiKeyUsage(env, [id]);
   return jsonNoStore({
     ok: true,
-    token: apiTokenResponse(row, usage[id] || 0),
+    token: apiTokenResponse(/** @type {ApiTokenView} the update above just matched this id */ (row), usage[id] || 0),
     message: limit
       ? `This key is capped at ${limit.toLocaleString("en-US")} API units a month.`
       : "This key has no monthly cap."
@@ -154,6 +161,7 @@ export async function updateDeveloperApiToken(request, env) {
 
 export const revokeDeveloperApiToken = revokeOwnedRoute("/api/developer/tokens/", "api_tokens", "API key not found.");
 
+/** @param {ApiTokenView} [row] @param {number} [unitsThisMonth] */
 export const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   id: row.id || "",
   monthlyLimit: apiKeyMonthlyLimit(row.monthly_limit) || null,

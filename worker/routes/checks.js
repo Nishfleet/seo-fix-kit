@@ -39,6 +39,10 @@ export function checksIndexHtml(origin, { newLook = false } = {}) {
     heading: `${summary.total} checks, counted and listed`,
     lead: "Every problem an audit can report, grouped by area with its severity. The list is generated from the audit code, so the count is the real count. Checks with an explanation link to the issue library.",
     extraStyle: STYLE,
+    heroEnd: newLook
+      ? `
+        ${filterBoxHtml("Find a check")}`
+      : "",
     body: `
       <section class="band">
         <ul class="check-totals">
@@ -48,12 +52,7 @@ export function checksIndexHtml(origin, { newLook = false } = {}) {
           <li><strong>${summary.notice}</strong><span>Notices</span></li>
         </ul>
         <p><a href="${origin}/checks.json">Download as JSON</a> · <a href="${origin}/checks.md">Markdown</a> · <a href="${origin}/issues">Issue library</a> · <a href="${origin}/seo-myths">SEO myths we don't flag</a></p>
-      </section>${
-        newLook
-          ? `
-      ${filterBoxHtml("Find a check")}`
-          : ""
-      }
+      </section>
       <section class="band">${summary.areas
         .map(
           (area) => `

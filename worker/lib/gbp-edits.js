@@ -17,7 +17,7 @@ import { BUSINESS_PROFILE, pausedWriteHold } from "./fix-apply-controls.js";
 
 /** @typedef {any} GbpLocation A Business Profile location as Google's Business Information API sends it (vendor JSON) */
 /** @typedef {{ hours?: number, minutes?: number }} GbpTime */
-/** @typedef {{ field: string, value?: unknown }} GbpEdit A cleaned edit from cleanGbpEdit */
+/** @typedef {import("../../shared/gbp-edits").GbpEdit} GbpEdit A cleaned edit from cleanGbpEdit */
 /** @typedef {{ error: string, edit?: undefined } | { error?: undefined, edit: GbpEdit }} CleanedGbpEdit */
 /** @typedef {{ mask?: string, before?: any, after?: any }} GbpEditPlan A plan from shared/gbp-edits.js: before and after are partial Google location bodies */
 /** @typedef {any} GbpJson Part of a Google Business Profile payload (vendor JSON) */

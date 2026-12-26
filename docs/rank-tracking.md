@@ -42,6 +42,15 @@ Queued checks use DataForSEO's standard queue (`task_post`, then
 `task_get/advanced`) at $0.0006 per 10 results, a fifth of the live price.
 Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
 
+Google checks (live, queued and the key check) send
+`resolve_poisoned_results: false`. DataForSEO otherwise re-fetches a results
+page it marks as poisoned and bills one extra page for it. The re-fetch is off
+so the plan costs in `shared/rank-plan.js` stay true. Once DataForSEO keys are
+set, compare a sample of keywords with it on and off before customers rely on
+the ranks. If positions differ, turn it on and add the extra page to
+`queuedCost` and the live price in `shared/rank-plan.js`, which roughly
+doubles the rank cost per plan.
+
 - **Live**: the busiest keywords (`live`) are checked during the audit, with
   top results, difficulty, competitors and AI Overviews.
 - **Weekly**: the other tracked keywords are posted to the queue after each
@@ -238,7 +247,7 @@ Overview for that keyword: whether Google shows one, which sites it cites,
 and whether it cites this site or a competitor. The report gets an "AI
 Overviews" panel and the teaser says how many keywords show one and how many
 cite the site. DataForSEO is pay per call with no monthly plan (live SERP
-about $0.002 plus $0.0006 to load the overview); we count $0.003 a keyword.
+about $0.002 plus $0.002 to load the overview); we count $0.004 a keyword.
 When both keys are set, DataForSEO answers rank checks too, so a keyword costs
 one call, not two. With only `SERPER_API_KEY`, overviews show only if Serper's
 answer includes one.

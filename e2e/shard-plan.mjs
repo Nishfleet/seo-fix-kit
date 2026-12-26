@@ -105,6 +105,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.stderr.write(
       `Shard ${shard}/${total}: ${plan[shard - 1].ids.length} of ${ids.length} tests, about ${Math.round(plan[shard - 1].ms / 1000)} s of test time (shards: ${plan.map((item) => Math.round(item.ms / 1000)).join(", ")} s); ${unknown} with no recorded time\n`
     );
+    if (unknown > ids.length / 10)
+      process.stderr.write(
+        `::warning title=Stale e2e test times::${unknown} of ${ids.length} tests have no recorded time, so shards are uneven. Refresh e2e/test-times.json from a merge queue run's e2e-times artifacts with --record.\n`
+      );
     process.stdout.write(`${plan[shard - 1].ids.join("\n")}\n`);
   }
 }

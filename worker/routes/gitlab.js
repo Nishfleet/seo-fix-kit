@@ -49,7 +49,9 @@ export async function createGitLabMergeRequest(request, env, params, options = {
   try {
     config = await loadGitLabConfig(env, access.ownerEmail);
   } catch (error) {
-    return jsonNoStore({ error: error.message, code: "GITLAB_RECONNECT" }, 409);
+    if (!(error instanceof GitLabError)) console.error("GitLab settings didn't load", error);
+    const message = error instanceof GitLabError ? error.message : "Reconnect GitLab. Its saved details can’t be read.";
+    return jsonNoStore({ error: message, code: "GITLAB_RECONNECT" }, 409);
   }
   if (!config)
     return jsonNoStore(

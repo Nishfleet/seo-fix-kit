@@ -21,8 +21,12 @@ const BRIEF_EXPORT_BYTES = 5_000_000;
 const BRIEF_EXPORT_READS = 6000;
 const DRAFT_UNREADABLE = "We couldn't read this brief's saved text just now. Try again later.";
 
+/** @typedef {{ shared: string | null, draft: unknown, history: any[], customisations?: unknown, error?: string, [field: string]: unknown }} ExportedBrief A brief as the export lists it; history holds scrubbed draft versions (JSON) */
+
+/** @param {unknown} name */
 const quoted = (name) => `"${String(name).replaceAll('"', '""')}"`;
 
+/** @param {unknown} value @returns {any} the same JSON value with secret-named keys dropped */
 const scrub = (value) =>
   Array.isArray(value)
     ? value.map(scrub)
@@ -34,17 +38,21 @@ const scrub = (value) =>
         )
       : value;
 
+/** @param {Env} env @param {string} email @param {{ maxBytes: number, maxReads: number }} limits */
 async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
+  /** @type {ExportedBrief[]} */
   const briefs = [];
   let bytes = 0;
   let reads = 0;
   let truncated = false;
+  /** @param {unknown} value */
   const fits = (value) => {
     const size = value ? JSON.stringify(value).length : 0;
     if (truncated || bytes + size > maxBytes) return !(truncated = true);
     bytes += size;
     return true;
   };
+  /** @template T @param {() => Promise<T>} load @returns {Promise<T> | null} */
   const read = (load) => {
     if (truncated || reads >= maxReads) {
       truncated = true;
@@ -60,6 +68,7 @@ async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
     return { truncated, briefs, error: "Your content briefs couldn't be read just now. Try again later." };
   }
   for (const { share, ...entry } of index || []) {
+    /** @type {ExportedBrief} */
     const brief = { ...scrub(entry), shared: share?.mode || null, draft: null, history: [] };
     briefs.push(brief);
     if (truncated) continue;
@@ -67,7 +76,11 @@ async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
       const unflagged = !entry.draftAt && Boolean(entry.checkedAt);
       if (entry.customised || unflagged) {
         const key = await contentBriefKey(email, entry.id);
-        const overrides = (await read(() => readJson(env, key, { strict: true })))?.overrides;
+        const overrides = (
+          await read(
+            () => /** @type {Promise<{ overrides?: unknown } | null>} */ (readJson(env, key, { strict: true }))
+          )
+        )?.overrides;
         if (truncated) continue;
         if ((overrides || entry.customised) && fits(overrides))
           brief.customisations = overrides ? scrub(overrides) : null;
@@ -81,7 +94,10 @@ async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
       brief.draft = draft && scrub(draft);
       const history = await read(() => readDraftHistory(env, email, entry.id));
       if (truncated) continue;
-      brief.history = history.map(scrub);
+      brief.history =
+        /** @type {Awaited<ReturnType<typeof readDraftHistory>>} read gives null only once truncated, checked above */ (
+          history
+        ).map(scrub);
       for (const version of brief.history.slice(0, BRIEF_VERSION_BODIES)) {
         const body = await read(() => readDraftVersionBody(env, email, entry.id, version.at));
         if (!fits(body)) break;
@@ -94,6 +110,7 @@ async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
   return { truncated, briefs };
 }
 
+/** @param {Env} env @param {unknown} ownerEmail @param {string} [now] @param {{ briefBytes?: number, briefReads?: number }} [limits] */
 export async function exportAccountData(
   env,
   ownerEmail,
@@ -102,19 +119,24 @@ export async function exportAccountData(
 ) {
   const email = normalizeEmail(ownerEmail);
   const db = env.WAITLIST_DB;
+  /** @type {D1Result<{ name: string }>} */
   const tables = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
+  /** @type {Record<string, Record<string, unknown>[]>} */
   const data = {};
+  /** @type {string[]} */
   const truncated = [];
   for (const { name } of tables.results || []) {
     if (SKIP_TABLE.test(name)) continue;
+    /** @type {D1Result<{ name: string }>} */
     const info = await db.prepare(`PRAGMA table_info(${quoted(name)})`).all();
     const columns = (info.results || []).map((column) => column.name);
     const ownerColumns = OWNER_COLUMNS.filter((column) => columns.includes(column));
     const where = ownerColumns.length
       ? ownerColumns.map((column) => `lower(${quoted(column)}) = ?`).join(" OR ")
-      : CHILD_TABLES[name];
+      : CHILD_TABLES[/** @type {keyof typeof CHILD_TABLES} other tables find no entry, as before */ (name)];
     if (!where) continue;
     const bindings = ownerColumns.length ? ownerColumns.map(() => email) : [email];
+    /** @type {D1Result<Record<string, unknown>>} */
     const rows = await db
       .prepare(`SELECT * FROM ${quoted(name)} WHERE ${where} LIMIT ?`)
       .bind(...bindings, ROW_LIMIT + 1)

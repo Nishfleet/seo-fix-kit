@@ -12,13 +12,20 @@ const ERASE_WITHOUT_ACCOUNT = [
   ["referral_discounts", "referred_email"]
 ];
 
+/** @typedef {Awaited<ReturnType<typeof deleteAccount>>} AccountDeletion */
+
+/** @param {unknown} name */
 const quoted = (name) => `"${String(name).replaceAll('"', '""')}"`;
 
+/** @param {D1Database} db */
 async function emailColumnsByTable(db) {
+  /** @type {D1Result<{ name: string }>} */
   const tables = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
+  /** @type {{ name: string, columns: string[] }[]} */
   const found = [];
   for (const { name } of tables.results || []) {
     if (SKIP_TABLE.test(name)) continue;
+    /** @type {D1Result<{ name: string }>} */
     const info = await db.prepare(`PRAGMA table_info(${quoted(name)})`).all();
     const columns = (info.results || []).map((column) => column.name).filter((column) => EMAIL_COLUMN.test(column));
     if (columns.length) found.push({ name, columns });
@@ -26,14 +33,18 @@ async function emailColumnsByTable(db) {
   return found;
 }
 
+/** @param {Env} env @param {unknown} rawEmail @param {string} [now] */
 async function exportSubjectData(env, rawEmail, now = new Date().toISOString()) {
   const email = normalizeEmail(rawEmail);
   if (!email) return null;
   const db = env.WAITLIST_DB;
+  /** @type {Record<string, Record<string, unknown>[]>} */
   const tables = {};
+  /** @type {string[]} */
   const truncated = [];
   for (const { name, columns } of await emailColumnsByTable(db)) {
     const where = columns.map((column) => `lower(${quoted(column)}) = ?`).join(" OR ");
+    /** @type {D1Result<Record<string, unknown>>} */
     const rows = await db
       .prepare(`SELECT * FROM ${quoted(name)} WHERE ${where} LIMIT ?`)
       .bind(...columns.map(() => email), ROW_LIMIT + 1)
@@ -58,6 +69,7 @@ async function exportSubjectData(env, rawEmail, now = new Date().toISOString()) 
   };
 }
 
+/** @param {D1Database} db @param {string} email */
 async function hasAccount(db, email) {
   const row = await db
     .prepare(
@@ -70,6 +82,8 @@ async function hasAccount(db, email) {
   return Number(row?.count || 0) > 0;
 }
 
+/** @param {Env} env @param {unknown} rawEmail @param {{ actor?: string }} [options]
+ * @returns {Promise<Extract<AccountDeletion, { ok: false }> | { ok: true, account: boolean, deletionId: string, removed: Record<string, number> }>} */
 async function eraseSubjectData(env, rawEmail, { actor = "admin" } = {}) {
   const email = normalizeEmail(rawEmail);
   if (!email) return { ok: false, blockers: ["invalid_email"] };
@@ -79,6 +93,7 @@ async function eraseSubjectData(env, rawEmail, { actor = "admin" } = {}) {
     account = await deleteAccount(env, email, { actor });
     if (!account.ok) return account;
   }
+  /** @type {Record<string, number>} */
   const removed = {};
   for (const [table, column] of ERASE_WITHOUT_ACCOUNT) {
     const result = await db

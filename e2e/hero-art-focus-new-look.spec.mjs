@@ -80,9 +80,9 @@ const FOCAL_FIRST = [
   ["/checks", "main .check-totals"],
   ["/methodology", "main .loop-band"],
   ["/docs", "main .help-search"],
-  ["/seo-myths", "main .band"],
+  ["/seo-myths", "main .hero-panel"],
   ["/vs", "main .compare-blocks"],
-  ["/templates/technical-seo-checklist", "main .growth-actions"]
+  ["/templates/technical-seo-checklist", "main .hero-panel"]
 ];
 
 test("pages whose focal block sits right under the hero open with that block, not a picture of it", async ({
