@@ -9,7 +9,8 @@ import {
   microsoftAdsStatusQuery,
   openaiAdsStatusQuery
 } from "../../lib/integration-status-queries.js";
-import { INTEGRATION_ROWS, IntegrationsCard, rememberIntegrationRows } from "./IntegrationsCard.jsx";
+import { rememberIntegrationRows } from "../../lib/report-shape.js";
+import { INTEGRATION_ROWS, IntegrationsCard } from "./IntegrationsCard.jsx";
 
 const TONES = /** @type {const} */ ({ good: "good", warn: "warning", muted: "neutral" });
 

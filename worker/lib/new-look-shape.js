@@ -2,6 +2,7 @@ import { escapeHtml as esc } from "../../shared/html.js";
 import { GLOSSARY_BY_SLUG } from "../../shared/glossary.js";
 import { ISSUE_LIBRARY } from "../../shared/issue-library.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
+import { CHECKLIST_SIZE } from "../../shared/templates.js";
 import { LIVE_TOOL_SLUGS, heroArtFor } from "./new-look-art.js";
 
 const sectionEnd = (html, from) => {
@@ -183,7 +184,7 @@ const endFor = (path, html) => {
       title: "Rather have the audit fill it in?",
       text: "A free audit runs these checks across your site and marks what passes and what to fix.",
       primary: SIGN_UP,
-      secondary: { href: "/tools/seo-checklist", label: "Use the interactive checklist" }
+      secondary: { href: "/tools/seo-checklist", label: `Open the ${CHECKLIST_SIZE}-item SEO checklist` }
     };
   if (path === "/docs")
     return {

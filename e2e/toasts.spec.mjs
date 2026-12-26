@@ -22,6 +22,8 @@ test("adding and removing a teammate each confirm with a short notice that goes 
   const mate = uniqueEmail(testInfo, "toast-mate");
   await page.locator("#settings-team-email").fill(mate);
   await page.getByRole("button", { name: "Send invite" }).click();
+  /** On a phone the notice lands under the pointer that just pressed, and a hovered notice stays. */
+  await page.mouse.move(0, 0);
   const notices = page.getByRole("region", { name: "Notifications" });
   await expect(notices.getByText("Invite sent.")).toBeVisible();
   await page.clock.runFor(6000);

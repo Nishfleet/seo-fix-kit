@@ -1,21 +1,51 @@
 import { storageGet, storageSet } from "../storage.js";
+import { BETA_EMAIL_KEY } from "./constants.js";
 
 /** @typedef {{ rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, insights: number[], insightsHeight: number }} ReportShape */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
 
-/** @param {string} id a report id
- * @returns {Partial<ReportShape>} the blocks this browser last drew for the report, so its loading shape can hold
- *   their places; empty for a report not opened here before */
-export function rememberedReportShape(id) {
+/** @param {string} key a storage key
+ * @returns {any} the blocks remembered under it, an empty object when there are none */
+function remembered(key) {
   try {
-    return JSON.parse(storageGet(shapeKey(id), "local") || "{}") || {};
+    return JSON.parse(storageGet(key, "local") || "{}") || {};
   } catch {
     return {};
   }
 }
 
+/** @param {string} id a report id
+ * @returns {Partial<ReportShape>} the blocks this browser last drew for the report, so its loading shape can hold
+ *   their places; empty for a report not opened or listed here before */
+export const rememberedReportShape = (id) => remembered(shapeKey(id));
+
 /** @param {string} id a report id @param {Partial<ReportShape>} shape the blocks to remember, the rest are kept */
 export function rememberReportShape(id, shape) {
   storageSet(shapeKey(id), JSON.stringify({ ...rememberedReportShape(id), ...shape }), "local");
+}
+
+const listKey = (/** @type {string} */ list) => `sfk-list-shape:${storageGet(BETA_EMAIL_KEY) || ""}:${list}`;
+
+/** @param {string} list a list of the signed-in account
+ * @returns {boolean} false when it last loaded with something in it, so its loading shape can draw the rows; one never
+ *   seen here draws as its empty state, which is what a new account gets */
+export const rememberedEmptyList = (list) => remembered(listKey(list)).empty !== false;
+
+/** @param {string} list a list of the signed-in account @param {boolean} empty */
+export function rememberEmptyList(list, empty) {
+  storageSet(listKey(list), JSON.stringify({ empty }), "local");
+}
+
+const INTEGRATIONS_KEY = "sfk-integrations-rows";
+
+/** @param {string[]} marks the integration rows this server offers, so their loading shape draws those and no others */
+export function rememberIntegrationRows(marks) {
+  storageSet(INTEGRATIONS_KEY, JSON.stringify(marks), "local");
+}
+
+/** @returns {string[] | null} null when not known yet */
+export function rememberedIntegrationRows() {
+  const marks = remembered(INTEGRATIONS_KEY);
+  return Array.isArray(marks) ? marks : null;
 }

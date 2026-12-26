@@ -1,3 +1,7 @@
+import { SEO_CHECKLIST } from "./free-tools/checklist.js";
+
+export const CHECKLIST_SIZE = SEO_CHECKLIST.reduce((total, group) => total + group.items.length, 0);
+
 /** @param {...string} rows */
 const lines = (...rows) => `${rows.join("\n")}\n`;
 /** @param {string[][]} rows */
@@ -120,6 +124,7 @@ export const TEMPLATES = [
       "You want a shared tracker with an owner and status for each check. Open it in Google Sheets or Excel."
     ],
     interactive: "/tools/seo-checklist",
+    interactiveLabel: `Try the shorter ${CHECKLIST_SIZE}-item checklist`,
     content: csv([
       ["Area", "Check", "Status", "Owner", "Notes"],
       ...[

@@ -1,3 +1,4 @@
+import { rememberIntegrationRows, rememberReportShape } from "./report-shape.js";
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { ApiError, apiFetch, apiRequest, downloadFile, isAbortError } from "../api.js";
 import { storageRemove, storageSet } from "../storage.js";
@@ -30,6 +31,7 @@ export async function fetchSession() {
   }
   storageSet(BETA_SESSION_KEY, "1");
   storageSet(BETA_EMAIL_KEY, payload.ownerEmail || "");
+  if (payload.integrations) rememberIntegrationRows(payload.integrations);
   return { ownerEmail: payload.ownerEmail || "", userEmail: payload.userEmail || payload.ownerEmail || "" };
 }
 
@@ -74,7 +76,9 @@ function startupSignal() {
 export async function fetchReportsPage(cursor, host = "") {
   const params = [cursor ? `cursor=${enc(cursor)}` : "", host ? `host=${enc(host)}` : ""].filter(Boolean);
   const query = params.length ? `?${params.join("&")}` : "";
-  return apiFetch(`/api/reports${query}`, { fallbackError: "Your reports didn’t load." });
+  const page = await apiFetch(`/api/reports${query}`, { fallbackError: "Your reports didn’t load." });
+  for (const report of page?.reports || []) if (report.paid) rememberReportShape(report.id, { strip: "paid" });
+  return page;
 }
 
 export const fetchDeveloperSummary = async () =>

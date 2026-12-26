@@ -1,3 +1,8 @@
+import { bingConfigured } from "../../lib/bing-webmaster.js";
+import { ghlConfigured } from "../../lib/gohighlevel.js";
+import { googleConfigured } from "../../lib/google-config.js";
+import { microsoftAdsConfigured } from "../../lib/microsoft-ads.js";
+import { openaiAdsConfigured } from "../../lib/openai-ads.js";
 import {
   betaAccessResponse,
   betaAccessStatus,
@@ -67,6 +72,18 @@ export async function betaLogin(request, env) {
   return response;
 }
 
+/** @param {Env} env @returns {string[]} the Developers, Integrations rows this server can offer */
+const offeredIntegrations = (env) =>
+  [
+    googleConfigured(env) ? "google" : "",
+    bingConfigured(env) ? "bing" : "",
+    microsoftAdsConfigured(env) ? "microsoft" : "",
+    openaiAdsConfigured(env) ? "openai" : "",
+    ghlConfigured(env) ? "highlevel" : "",
+    "cms",
+    "github"
+  ].filter(Boolean);
+
 /** @param {Request} request @param {Env} env */
 export async function betaSession(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -79,7 +96,8 @@ export async function betaSession(request, env) {
     workspace: access.memberEmail ? { owner: access.ownerEmail, role: access.teamRole } : null,
     inviteId: access.inviteId,
     accessMode: access.accessMode,
-    expiresAt: access.expiresAt
+    expiresAt: access.expiresAt,
+    integrations: offeredIntegrations(env)
   });
 }
 
