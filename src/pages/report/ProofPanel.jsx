@@ -201,19 +201,35 @@ function GoalForm({ reportId, onSaved }) {
   );
 }
 
-function SplitTestStart({ reportId, onStarted }) {
+/** @param {{ candidates?: Array<{ key: string, value: unknown, pageUrl: string }> }} [fixes] */
+const splitTestOps = (fixes) =>
+  (fixes?.candidates || []).filter((op) => op.value !== null && /^(title|description)$/.test(op.key));
+
+function SplitTestStart({ reportId, connected, onStarted }) {
   const [script, setScript] = useState("");
+  const fixes = useQuery({ queryKey: queryKeys.cmsFixes(reportId), queryFn: () => loadCmsFixes(reportId) });
+  const ops = splitTestOps(fixes.data);
+  const enough = new Set(ops.map((op) => op.pageUrl)).size >= 2;
   const start = useMutation({
-    mutationFn: async () => {
-      const fixes = await loadCmsFixes(reportId);
-      const ops = (fixes.candidates || []).filter((op) => op.value !== null && /^(title|description)$/.test(op.key));
-      return startSplitTest(reportId, { name: `Titles and descriptions, ${formatDay(Date.now())}`, ops });
-    },
+    mutationFn: () => startSplitTest(reportId, { name: `Titles and descriptions, ${formatDay(Date.now())}`, ops }),
     onSuccess: (data) => {
       setScript(data.script);
       onStarted();
     }
   });
+  if (!connected)
+    return (
+      <p className="quiet-note">
+        A split test is measured with Google Search Console data. Connect Search Console to start one.
+      </p>
+    );
+  if (fixes.isPending) return null;
+  if (fixes.data && !enough && !script)
+    return (
+      <p className="quiet-note">
+        A split test needs title or description fixes on at least two pages. This report has none to test yet.
+      </p>
+    );
   return (
     <div className="split-test-start">
       <p className="quiet-note">
@@ -223,9 +239,9 @@ function SplitTestStart({ reportId, onStarted }) {
       <BusyButton className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
         Start a split test
       </BusyButton>
-      {start.error && (
+      {(start.error || fixes.error) && (
         <p className="cms-note cms-error" role="alert">
-          {start.error.message}
+          {(start.error || fixes.error).message}
         </p>
       )}
       {script && (
@@ -406,7 +422,7 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
               tone={test.status === "measured" ? VERDICTS[test.verdict][1] : ""}
             />
           ))}
-          <SplitTestStart onStarted={refresh} reportId={reportId} />
+          <SplitTestStart connected={data.connected} onStarted={refresh} reportId={reportId} />
         </>
       )}
     </section>

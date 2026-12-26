@@ -14,6 +14,7 @@ import {
   createReportShare,
   revokeReportShare
 } from "../../lib/requests.js";
+import { EmptyState } from "../../components/AppStates.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
@@ -404,7 +405,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           </div>
         </article>
       ))}
-      {!shares.length && <p className="quiet-note">No client links yet. Create one above.</p>}
+      {!shares.length && <EmptyState art="report">No client links yet. Create one above.</EmptyState>}
     </div>
   );
   const sendForm = (

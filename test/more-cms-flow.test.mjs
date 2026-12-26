@@ -139,6 +139,7 @@ test("Ghost: connect with an Admin API key, apply a title and JSON-LD into code 
     adminKey: "nope"
   });
   assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).field, "adminKey", "the refusal names the field it is about");
   const key = `${"a".repeat(24)}:${"b".repeat(64)}`;
   const connected = await call("/api/fix-connections/ghost/token", {
     reportId: REPORT,

@@ -9,7 +9,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { toast } from "../../lib/toast.js";
-import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { EdgeFixes } from "./EdgeFixes.jsx";
 import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
@@ -125,7 +125,6 @@ const RERUN_WAITING = {
  *   focusRequest moves focus to the form's first control each time it changes, as after a disconnect */
 function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0 }) {
   const [shop, setShop] = useState("");
-  const [error, setError] = useState("");
   const fields = useFieldErrors();
   const first = useRef(/** @type {any} */ (null));
   useFocusRequest(focusRequest, () => focusInPlace(first.current));
@@ -133,8 +132,19 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
     mutationFn: (/** @type {{ provider: string, body: Record<string, string> }} */ { provider, body }) =>
       startCmsConnection(provider, { reportId, ...body }),
     onSuccess: (data) => window.location.assign(data.authorizeUrl),
-    onError: (caught) => setError(caught.message)
+    onError: (caught, { provider }) => {
+      if (provider === "shopify" && isFieldError(caught)) fields.setError("cms-shop", caught.message);
+    }
   });
+  /** @param {string} provider */
+  const refusalFor = (provider) =>
+    start.error &&
+    start.variables?.provider === provider &&
+    !(provider === "shopify" && isFieldError(start.error)) && (
+      <p className="cms-note cms-error" role="alert">
+        {start.error.message}
+      </p>
+    );
   const available = Object.keys(PROVIDERS).filter((provider) => providers?.[provider]);
   if (!available.length) return <p className="cms-note">One-click fixes in your CMS are switching on soon.</p>;
   const detected = available.includes(platform) ? platform : "";
@@ -159,6 +169,7 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
       >
         Connect WordPress
       </BusyButton>
+      {refusalFor("wordpress")}
     </div>
   );
   const shopifyCard = available.includes("shopify") && (
@@ -184,6 +195,7 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
       <BusyButton className="app-button" disabled={start.isPending} type="submit">
         Connect Shopify
       </BusyButton>
+      {refusalFor("shopify")}
     </form>
   );
   const webflowCard = available.includes("webflow") && (
@@ -209,6 +221,7 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
           Connect a site on Webflow EU hosting
         </BusyButton>
       )}
+      {refusalFor("webflow")}
     </div>
   );
   /** @param {(provider: string) => boolean} pick */
@@ -228,11 +241,6 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
         <summary ref={primary ? undefined : first}>Other CMS</summary>
         <div className="cms-connect">{cards((provider) => provider !== primary)}</div>
       </details>
-      {error && (
-        <p className="cms-note cms-error" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
