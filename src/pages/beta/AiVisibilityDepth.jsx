@@ -260,6 +260,13 @@ export function DepthSections({ summary, host }) {
             {standing.averageSpot !== null ? <> · average spot #{standing.averageSpot}</> : ""}. Lists with the most of
             your questions behind them come first.
           </p>
+          {standing.firstPick && (
+            <p className="aiv-list-standing">
+              {standing.firstPick.you
+                ? `You are first on ${standing.firstPick.lists} of the ${standing.firstPick.of} lists that name a first pick.`
+                : `${standing.firstPick.name} is first on ${standing.firstPick.lists} of the ${standing.firstPick.of} lists that name a first pick. AI answers tend to side with what most lists say, so moving up these lists matters more than any one of them.`}
+            </p>
+          )}
           <ul>
             {lists.map((page) => (
               <li key={page.url}>
