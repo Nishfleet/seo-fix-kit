@@ -2,8 +2,8 @@ import { updateFeedbackLine } from "../../shared/google-updates.js";
 import { hasRankMoves } from "../../shared/serp-insights.js";
 import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
+import { emailSender } from "./email.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {import("../../shared/serp-insights.js").RankDrop} RankDrop */
 /** @typedef {Partial<ReturnType<typeof import("../../shared/serp-insights.js").rankMoves>>} RankMoves */
@@ -155,16 +155,8 @@ export function buildRankDropEmail(
 /** @param {Env} env @param {string} ownerEmail @param {RankAlert} alert */
 export async function sendRankDropEmail(env, ownerEmail, alert) {
   if (!(alert?.drops?.length || hasRankMoves(alert?.moves)) || !env.EMAIL || !emailSender(env)) return "skipped";
-  try {
-    const preferences = await emailPreferencesFor(env, ownerEmail);
-    if (!preferences?.auditEmails) return "skipped";
-    const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildRankDropEmail(alert, { unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    return "sent";
-  } catch (error) {
-    console.error("Rank drop email failed", error);
-    return "failed";
-  }
+  return deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => buildRankDropEmail(alert, { unsubscribeUrl })
+  });
 }

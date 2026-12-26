@@ -3,7 +3,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { ownerReportRow } from "../lib/report-data.js";
-import { sendTeamEmail, teamMentionMessage } from "../lib/team-emails.js";
+import { teamMentionMessage, sendTeamAlertEmail } from "../lib/team-emails.js";
 import { parseJson } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
@@ -161,7 +161,7 @@ export async function addComment(request, env) {
   const origin = String(env.SEOFIXKIT_APP_ORIGIN || new URL(request.url).origin).replace(/\/+$/, "");
   const link = `${origin}/beta/reports/${encodeURIComponent(reportId)}#repair`;
   for (const email of mentions) {
-    await sendTeamEmail(
+    await sendTeamAlertEmail(
       env,
       email,
       (t) => teamMentionMessage({ authorEmail: actor, issueTitle: title, body: text, link, t }),
