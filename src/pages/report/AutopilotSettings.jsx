@@ -12,6 +12,7 @@ const RUN_LABELS = {
   left_changed: "Couldn’t finish, some pages changed",
   waiting: "Waiting for the next audit",
   publish_held: "Held back: your site has unpublished changes",
+  paused: "Paused: site changes are on hold, trying again next run",
   awaiting_approval: "Fixes ready for your approval",
   approved: "You approved these fixes",
   dismissed: "You dismissed these fixes",
