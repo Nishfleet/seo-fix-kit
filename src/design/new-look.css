@@ -980,7 +980,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled),
+  :root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled, [aria-disabled="true"]),
   :root[data-look="new"] .app-shell .action-link:not(.paid-action):hover:not(:disabled) {
     background: var(--surface-well);
   }

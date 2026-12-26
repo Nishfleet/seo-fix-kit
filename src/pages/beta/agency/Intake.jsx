@@ -9,6 +9,7 @@ import { useNavigate } from "../../../lib/router-hooks.js";
 import { enc, send, KEYS, ACCESS_STATUS } from "./helpers.js";
 import { Dialog } from "./Dialog.jsx";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
+import { Link } from "../../../lib/router.jsx";
 
 export function AddClient({ data, onClose }) {
   return (
@@ -19,9 +20,9 @@ export function AddClient({ data, onClose }) {
         <div>
           <strong>Audit their site now</strong>
           <span className="agency-muted">Run an audit from Home. The report becomes their first one.</span>
-          <a className="app-button" href="/beta#new-audit">
+          <Link className="app-button" to="/beta#new-audit">
             Start an audit
-          </a>
+          </Link>
         </div>
         <div>
           <strong>Send them the new client form</strong>

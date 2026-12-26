@@ -12,6 +12,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { EdgeFixes } from "./EdgeFixes.jsx";
 import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
+import { Link } from "../../lib/router.jsx";
 
 const AiFixes = lazyWithPreload(() => import("./AiFixesPanel.jsx"));
 const MoreConnect = lazyWithPreload(() => import("./MoreCmsConnect.jsx"));
@@ -490,7 +491,7 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
           {application.rerun.reportId && (
             <>
               {" "}
-              <a href={`/beta/reports/${encodeURIComponent(application.rerun.reportId)}`}>Open the new report</a>
+              <Link to={`/beta/reports/${encodeURIComponent(application.rerun.reportId)}`}>Open the new report</Link>
             </>
           )}
         </p>

@@ -23,6 +23,7 @@ import { useRepairBoard } from "./repair-board-data.js";
 import { queryKeys } from "../../lib/queries.js";
 import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from "../../lib/requests.js";
 import Sentence from "../../components/Sentence.jsx";
+import { Link } from "../../lib/router.jsx";
 
 /** @param {{ fixRequest?: Record<string, any> | null, checkoutReturned?: boolean, action?: import("react").ReactNode }} props */
 export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = null }) {
@@ -74,7 +75,7 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = n
             <div>
               <dt>Final rerun</dt>
               <dd>
-                <a href={fixRequest.finalReportPath}>Open rerun report</a>
+                <Link to={fixRequest.finalReportPath}>Open rerun report</Link>
               </dd>
             </div>
           )}

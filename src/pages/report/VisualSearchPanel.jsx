@@ -1,5 +1,6 @@
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { Link } from "../../lib/router.jsx";
 
 function changeText(change) {
   if (change === null || change === undefined) return "";
@@ -76,9 +77,9 @@ export default function VisualSearchPanel({ audit }) {
       ) : (
         <div className="app-card-actions">
           <p>Connect Search Console to see how many visits these searches bring and which pages they land on.</p>
-          <a className="action-link" href="/beta/sites">
+          <Link className="action-link" to="/beta/sites">
             Connect Search Console
-          </a>
+          </Link>
         </div>
       )}
       <ul className="visual-search-tips">
