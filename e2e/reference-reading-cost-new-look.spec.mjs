@@ -79,7 +79,6 @@ const codeBlocks = (page) =>
   );
 
 for (const [width, path, overflowing, fold] of [
-  [1440, "/docs/api#createAudit", "#createAudit pre.api-code"],
   [390, "/docs/api#createAudit", "#createAudit pre.api-code", "#createAudit .api-examples > summary"]
 ]) {
   test(`at ${width}px a code line wider than its block shows a scroll shadow and scrolls from the keyboard`, async ({

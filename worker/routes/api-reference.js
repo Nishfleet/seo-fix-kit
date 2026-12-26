@@ -347,7 +347,7 @@ const foldedOperationHtml = (operation, origin, common) => {
     rest ? `<p>${prose(rest)}</p>` : ""
   }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request)}${
     response
-      ? `<details class="api-fold api-response"><summary><span>Response <code>${response.status}</code></span></summary>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}</details>`
+      ? `<h4 class="api-response-title">Response <code>${response.status}</code></h4><details class="api-fold api-response"><summary><span>Response <code>${response.status}</code></span></summary>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}</details>`
       : ""
   }</details></article>`;
 };
@@ -460,7 +460,7 @@ pip install seofixkit           # Python, standard library only`
     heading: "API reference",
     lead: `${operations.length} endpoints, generated from the OpenAPI spec that also builds the SDKs, so this page and the clients never drift from the API.`,
     extraStyle: STYLE,
-    ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
+    ...(newLook ? { mainClass: "nl-reading", closing: "light", wide: true } : {}),
     scripts: `\n    <script type="module" src="/api-reference.js"></script>`,
     body: newLook
       ? `

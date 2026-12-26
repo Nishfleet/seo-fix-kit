@@ -4826,7 +4826,14 @@
   }
 }
 
+/* API reference on a wide screen, as in Stripe's: the page runs wider than the marketing pages (header, footer and
+   all) with a slimmer side margin, so the code column takes the larger share of each endpoint. */
 @media (min-width: 1200px) {
+  :root[data-look="new"] body[data-site-header][data-wide] {
+    --gutter: 40px;
+    --container: calc(1360px + 2 * var(--gutter));
+  }
+
   :root[data-look="new"] body[data-site-header] main .side-layout:has(> .side-api) {
     column-gap: 40px;
     grid-template-columns: 200px minmax(0, 1fr);
@@ -4840,10 +4847,8 @@
   }
 }
 
-@media (min-width: 1440px) {
-  :root[data-look="new"] body[data-site-header] main .side-layout:has(> .side-api) {
-    grid-template-columns: 320px minmax(0, 1fr);
-  }
+:root[data-look="new"] body[data-site-header] main .api-response-title {
+  display: none;
 }
 
 @media (min-width: 1200px) {
@@ -4851,7 +4856,7 @@
     align-items: start;
     column-gap: 32px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     grid-template-rows: auto auto 1fr;
     padding-block: 20px;
   }
@@ -4899,7 +4904,28 @@
 
   :root[data-look="new"] body[data-site-header] main .api-examples pre.api-code {
     margin: 0 0 4px;
-    max-height: min(264px, calc(100vh - var(--header-height) - 240px));
+    max-height: min(264px, calc((100vh - var(--header-height) - 160px) / 2));
+  }
+
+  /* Long lines wrap inside the code column instead of hiding past its right edge, and each endpoint's response shows
+     under its request with no toggle. Phones keep the response in its fold. */
+  :root[data-look="new"] body[data-site-header] main pre.api-code {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .api-examples .api-response-title {
+    display: block;
+    margin: 12px 0 4px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .api-examples details.api-response > summary {
+    display: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .api-examples details.api-response::details-content {
+    content-visibility: visible;
+    display: contents;
   }
 }
 
@@ -7271,6 +7297,21 @@
   max-width: none;
 }
 
+/* A plain list on a tinted band is one white card with hairlines between its rows, not a white slab per row. */
+:root[data-look="new"] body[data-site-header] main [data-band] .check-list:not(.post-grid) {
+  background: var(--surface-card);
+  width: fit-content;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .check-list:not(.post-grid) > li {
+  background: none;
+  border-top-color: var(--line-2);
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .check-list:not(.post-grid) > li:first-child {
+  border-top: 0;
+}
+
 /* 404, 500 and maintenance: the drawn result card keeps to the 13px text floor. */
 :root[data-look="new"] .lost :is(.result-bar, .chip) {
   font-size: 13px;
@@ -7399,7 +7440,7 @@
     align-items: start;
     column-gap: 32px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
 
   :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > * {
@@ -7519,7 +7560,7 @@
     align-items: start;
     column-gap: 32px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
 
   :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > * {
@@ -7843,4 +7884,82 @@
 
 :root[data-look="new"] main .art-tally .art-more > span:empty {
   display: none;
+}
+
+/* Long reading pages (security, methodology): FAQ answers and panel prose read like the running text around them,
+   17px in the page's ink, since buyers read every word of these. */
+:root[data-look="new"] body[data-site-header] main.nl-long-read :is(.faq details > p, .panel > p) {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+/* Help articles on a wide screen: the article and its related articles share one column, with the same sticky "On
+   this page" list as blog posts and legal pages, built from the article's own headings, on the right. */
+:root[data-look="new"] body[data-site-header] main .side-help + .side-body > .legal-toc {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  :root[data-look="new"] body[data-site-header] main .side-help + .side-body {
+    align-items: start;
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-help + .side-body > * {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-help + .side-body > .legal-toc {
+    display: block;
+    grid-column: 2;
+    grid-row: 1 / span 9;
+    padding-top: 8px;
+  }
+}
+
+/* Press kit colours: the logo's colours and the website's, each a labelled swatch with its hex value. */
+:root[data-look="new"] body[data-site-header] main .press-colours {
+  display: grid;
+  gap: 24px 40px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-bottom: 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main .press-colours h3 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body[data-site-header] main .swatch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .swatch-list li {
+  align-items: center;
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 8px 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .swatch-list i {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(15, 27, 45, 0.12);
+  height: 28px;
+}
+
+:root[data-look="new"] body[data-site-header] main .swatch-list span {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+:root[data-look="new"] body[data-site-header] main .swatch-list code {
+  color: var(--ink-2);
+  font-size: 13px;
 }
