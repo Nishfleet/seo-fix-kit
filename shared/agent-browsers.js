@@ -1,3 +1,4 @@
+/** @type {[RegExp, string][]} */
 const AGENT_HOSTS = [
   [/(^|\.)(chatgpt\.com|openai\.com)$/, "ChatGPT agent"],
   [/(^|\.)perplexity\.ai$/, "Perplexity Comet"],
@@ -9,6 +10,7 @@ const AGENT_HOSTS = [
   [/(^|\.)(muse\.ai|meta\.ai|meta\.com)$/, "Meta Muse"]
 ];
 
+/** @type {[RegExp, string][]} */
 const AGENT_TOKENS = [
   [/ChatGPT[- ]?(Agent|Atlas)|OAI-Operator|Operator\//i, "ChatGPT agent"],
   [/Comet/i, "Perplexity Comet"],
@@ -17,6 +19,7 @@ const AGENT_TOKENS = [
   [/Project ?Mariner|Google-Agent/i, "Google agent"]
 ];
 
+/** @type {[string, RegExp][]} */
 const STEPS = [
   ["checkout", /\/(checkout|checkouts|payment|pay|order(s)?\/(new|confirm))(\/|$|\?)/i],
   ["cart", /\/(cart|basket|bag)(\/|$|\?)|[?&]add-to-cart=/i],
@@ -50,6 +53,7 @@ export function shoppingStep(path = "") {
 export function createAgentBrowserTally() {
   const agents = new Map();
   return {
+    /** @param {{ userAgent?: string, signatureAgent?: string, status?: number, path?: string }} entry */
     add(entry) {
       const agent = agentBrowserName(entry);
       if (!agent) return false;

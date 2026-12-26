@@ -1,2 +1,0 @@
-TS2339: Property 'daysAfter' does not exist on type '{ status: string; before?: any; after?: any; }'.
-TS7006: Parameter 'totals' implicitly has an 'any' type.

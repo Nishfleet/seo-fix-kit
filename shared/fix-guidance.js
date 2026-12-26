@@ -22,6 +22,9 @@ export function fixTopic(title = "") {
 
 const HEAD_TOPICS = new Set(["title", "description", "canonical", "robots-meta", "hreflang", "social", "lang"]);
 
+/** @typedef {{ head: string, schema: string, body: string, jsContent: string, files: Record<string, string> }} Guide */
+
+/** @type {Record<string, Guide>} */
 const GUIDES = {
   "next-app": {
     head: "Set it in the route's `export const metadata` (or `generateMetadata` when it depends on data) in app/**/page.tsx; site-wide defaults go in app/layout.tsx. Use `alternates.canonical`, `alternates.languages`, `openGraph` and `robots`, not hand-written <meta> tags.",
@@ -143,8 +146,10 @@ const GUIDES = {
   }
 };
 
+/** @type {Record<string, string>} */
 const FAMILY_GUIDE = { next: "next-app", remix: "remix", "static-site": "html" };
 
+/** @param {{ id: string, name?: string, family: string } | null | undefined} framework */
 export function frameworkGuide(framework) {
   if (!framework) return null;
   const id = GUIDES[framework.id]
@@ -156,6 +161,7 @@ export function frameworkGuide(framework) {
   return guide ? { id, name: framework.name || id, ...guide } : null;
 }
 
+/** @param {string} topic @param {Guide | null | undefined} guide */
 export function whereToFix(topic, guide) {
   if (!guide || !topic) return "";
   if (HEAD_TOPICS.has(topic)) return guide.head;
@@ -166,8 +172,10 @@ export function whereToFix(topic, guide) {
   return "";
 }
 
+/** @param {unknown} value */
 const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
 
+/** @type {Record<string, string>} */
 const GREP = {
   title: "<title[^<]*",
   description: "<meta[^>]*name=[\"']?description[^>]*>",
@@ -181,6 +189,7 @@ const GREP = {
   "js-content": "<h1[^<]*|<p[^<]{20,}"
 };
 
+/** @param {string} topic @param {string | null | undefined} pageUrl */
 export function verifyCommand(topic, pageUrl) {
   if (!pageUrl) return "";
   let url;

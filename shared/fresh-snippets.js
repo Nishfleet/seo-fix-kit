@@ -48,6 +48,11 @@ const headingSnippetFits = (snippet, facts = {}, context = {}) => {
   return Boolean(text) && !isBrandHeading(text, facts, context);
 };
 
+/** @typedef {import("./audit/types").SnippetFacts} SnippetFacts */
+/** @typedef {ReturnType<ReturnType<typeof siteHeadingContext>>} HeadingContext */
+/** @typedef {{ build: (facts?: SnippetFacts, context?: HeadingContext) => string, fromSummary?: boolean, check?: (snippet: string, facts?: SnippetFacts, context?: HeadingContext) => boolean }} Builder */
+
+/** @type {Record<string, Builder>} */
 const BUILDERS = {
   "Missing H1": { build: headingSnippet, fromSummary: true, check: headingSnippetFits },
   "Missing meta description": { build: descriptionSnippet, check: descriptionSnippetFits },
@@ -55,6 +60,7 @@ const BUILDERS = {
   "Missing or weak title": { build: titleSnippet }
 };
 
+/** @param {{ url?: string, pages?: { url?: string, finalUrl?: string, rendered?: unknown }[], pageSummaries?: { url?: string, title?: string }[] }} report */
 function pageFacts(report = {}) {
   const facts = new Map();
   for (const page of report.pages || []) {
@@ -75,7 +81,7 @@ function pageFacts(report = {}) {
 function freshSnippet(item, known) {
   const stored = String(item?.snippet || "");
   if (!stored) return stored;
-  const rule = BUILDERS[/** @type {keyof typeof BUILDERS} */ (issuePatternKey(item.title))];
+  const rule = BUILDERS[issuePatternKey(item.title)];
   if (!rule) return stored;
   const page = item.pageUrl || "";
   const facts = known.facts.get(page) || (rule.fromSummary ? known.titles.get(page) : null);
