@@ -66,6 +66,13 @@ test("a pasted CSV keeps the first column and drops a header row", () => {
   assert.deepEqual(parseSiteList("", ["a.example.com", " "]), ["a.example.com"]);
 });
 
+test("a first line without a dot is kept and reported unless it is a header word", () => {
+  for (const header of ["domain", "URL", "Website", "site", "Host", "Domains", "Website URL", "domain_name"])
+    assert.deepEqual(parseSiteList(`${header}\nexample.com`), ["example.com"], header);
+  for (const typo of ["acme", "not a domain", "localhost"])
+    assert.deepEqual(parseSiteList(`${typo}\nexample.com`), [typo, "example.com"], typo);
+});
+
 test("bulk add validates like a single add, dedupes, and stops at the plan's site limit", async () => {
   const w = world();
   const session = signIn(w);

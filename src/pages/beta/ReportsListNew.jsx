@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { ClickRow } from "../../components/look/ClickRow.jsx";
 import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
@@ -182,7 +183,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
             const { host, path } = siteParts(item);
             const change = Number(item.scoreChange);
             return (
-              <tr className="rl-row nl-click-row" key={item.id} onClick={() => navigate(item.reportPath)}>
+              <ClickRow className="rl-row" key={item.id} onOpen={() => navigate(item.reportPath)}>
                 <td className="rl-site">
                   <Link className="rl-link nl-host-line" data-row-link="" title={`${host}${path}`} to={item.reportPath}>
                     <span className="rl-host nl-host-cell">{host}</span>
@@ -202,7 +203,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 <td className="rl-date">
                   <ReportDate value={item.createdAt || item.savedAt || item.generatedAt} />
                 </td>
-              </tr>
+              </ClickRow>
             );
           })}
           {jobsLast && jobRows}

@@ -971,9 +971,10 @@
   }
 }
 
-/* On the narrowest desktop widths the count drops its word (the toolbar's name still says it) to keep one row. */
+/* On the narrowest desktop widths the old look's count drops its word (the toolbar's name still says it) to keep one
+   row. */
 @media (min-width: 721px) and (max-width: 1023px) {
-  .bulk-bar-count-word {
+  :root:not([data-look="new"]) .bulk-bar-count-word {
     block-size: 1px;
     clip-path: inset(50%);
     inline-size: 1px;

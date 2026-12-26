@@ -229,6 +229,30 @@ test("in the new look an agency pastes a list of client sites and gets a result 
   ).toBeVisible();
 });
 
+test("in the new look adding many sites says how it went in the colour of the result", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "bulk-tone");
+  await signIn(page, request, email, { look: "new" });
+
+  await page.goto("/beta/sites");
+  await page.getByRole("radio", { name: "Add many sites at once" }).check();
+  const domains = page.getByLabel("Domains, one per line");
+  const add = page.getByRole("button", { name: "Add all" });
+  await domains.fill("not a domain\nalso bad");
+  await add.click();
+  await expect(page.getByRole("alert").filter({ hasText: "0 added, 2 not valid." })).toHaveClass(/\berror\b/);
+  await domains.fill("acme\ntone-one.example.com");
+  await add.click();
+  const mixed = page.getByRole("status").filter({ hasText: "1 added, 1 not valid." });
+  await expect(mixed).toBeVisible();
+  await expect(mixed).not.toHaveClass(/\b(success|error)\b/);
+  await domains.fill("tone-two.example.com");
+  await add.click();
+  await expect(page.getByRole("status").filter({ hasText: "1 added." })).toHaveClass(/\bsuccess\b/);
+});
+
 test("in the new look Home shows each site's progress and the Alerts page switches audit emails", async ({
   page,
   request

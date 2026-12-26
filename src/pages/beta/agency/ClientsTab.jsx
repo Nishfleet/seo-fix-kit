@@ -1,4 +1,5 @@
 import { Badge } from "../../../components/AppStates.jsx";
+import { ClickRow } from "../../../components/look/ClickRow.jsx";
 import EmptyArt from "../../../components/look/EmptyArt.jsx";
 import { Icon } from "../../../components/Icon.jsx";
 import { formatShortDate } from "../../../lib/format.js";
@@ -249,11 +250,11 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
             const history = (client.scoreHistory || []).map((point) => point.score);
             const change = typeof client.scoreChange === "number" ? client.scoreChange : null;
             return (
-              <tr
+              <ClickRow
                 aria-current={client.host === openHost ? "true" : undefined}
-                className="agency-nl-row nl-click-row"
+                className="agency-nl-row"
                 key={client.host}
-                onClick={() => onOpen(client.host)}
+                onOpen={() => onOpen(client.host)}
               >
                 <td className="agency-nl-client">
                   <button
@@ -292,7 +293,7 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
                 <td className="agency-nl-portal">
                   {client.portalUsers.length ? plural(client.portalUsers.length, "login") : "Not invited"}
                 </td>
-              </tr>
+              </ClickRow>
             );
           })}
         </tbody>
