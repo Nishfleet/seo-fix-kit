@@ -333,7 +333,11 @@ export async function recordPost(env, ownerEmail, report, stackId, input, { now 
   if (!POST_STATUSES.includes(status)) throw new PostStackError("Unknown status.", 400, "BAD_STATUS");
   const rawUrl = String(input?.postUrl ?? input?.post_url ?? "").trim();
   if (rawUrl && !postUrlFits(channel, rawUrl))
-    throw new PostStackError(`That link isn't a ${channelById(channel).label} address.`, 400, "BAD_POST_URL");
+    throw new PostStackError(
+      `That link isn't a ${channelById(channel)?.label || channel} address.`,
+      400,
+      "BAD_POST_URL"
+    );
   const postUrl = rawUrl || existing.post_url;
   const body = typeof input?.body === "string" && input.body.trim() ? input.body.slice(0, 8000) : existing.body;
   const stamp = new Date(now).toISOString();
