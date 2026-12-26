@@ -12,11 +12,12 @@ const REFRESH_DAYS = 7;
 const SETTLED_LAG_DAYS = 3;
 const BATCH = 50;
 
-const shift = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+const shift = (/** @type {string} */ day, /** @type {number} */ days) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
 /** @param {{ owner_email: string, target_host?: string, gsc_site_url: string }} site a linked Search Console property
  * @param {string} accessToken the owner's Google access token
- * @param {object} env worker env
+ * @param {Env} env worker env
  * @param {number} [now] the time of the run
  * @returns {Promise<{ days: number, from: string, to: string } | null>} the days written. Pulls Search Console's
  *   generative AI scope (AI Overviews and AI Mode, web search) one row per day, from 18 May 2026 on the first run and
@@ -37,9 +38,11 @@ export async function syncGenerativeAiDays(env, site, accessToken, now = Date.no
     .bind(...scope)
     .first();
   const yesterday = pacificDate(now, 1);
-  const from = newest?.day
-    ? [shift(newest.day, -REFRESH_DAYS), GENERATIVE_AI_FIRST_DAY].sort().at(-1)
-    : GENERATIVE_AI_FIRST_DAY;
+  const from = /** @type {string} */ (
+    newest?.day
+      ? [shift(/** @type {string} */ (newest.day), -REFRESH_DAYS), GENERATIVE_AI_FIRST_DAY].sort().at(-1)
+      : GENERATIVE_AI_FIRST_DAY
+  );
   if (from > yesterday) return null;
   const rows = await querySearchAnalytics(accessToken, site.gsc_site_url, {
     startDate: from,
@@ -59,7 +62,7 @@ export async function syncGenerativeAiDays(env, site, accessToken, now = Date.no
       clicks: Math.round(Number(row.clicks) || 0)
     });
   }
-  const settled = [pacificDate(now, SETTLED_LAG_DAYS), ...values.keys()].sort().at(-1);
+  const settled = /** @type {string} */ ([pacificDate(now, SETTLED_LAG_DAYS), ...values.keys()].sort().at(-1));
   const to = settled > yesterday ? yesterday : settled;
   if (from > to) return null;
   const syncedAt = new Date(now).toISOString();

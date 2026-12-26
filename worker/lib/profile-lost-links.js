@@ -311,7 +311,7 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
     "lost_link_alerts",
     ownerEmail,
     host,
-    profileLostLinks(linkProfile).links,
+    profileLostLinks(/** @type {import("../../shared/profile-lost-links.js").LinkProfile} */ (linkProfile)).links,
     LOST_LINK_WEEKLY_CAP,
     now,
     state
@@ -357,10 +357,16 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
     env,
     ownerEmail,
     host,
-    profileNewLinks(linkProfile, { all }).links,
+    profileNewLinks(/** @type {import("../../shared/profile-lost-links.js").LinkProfile} */ (linkProfile), { all })
+      .links,
     now,
     state.liveLinks,
-    new Set([...profileLostLinks(linkProfile).links.map((link) => linkKey(link.source)), ...(state.removed || [])])
+    new Set([
+      ...profileLostLinks(
+        /** @type {import("../../shared/profile-lost-links.js").LinkProfile} */ (linkProfile)
+      ).links.map((link) => linkKey(link.source)),
+      ...(state.removed || [])
+    ])
   );
   if (!picked.length) return [];
   const gained = picked.map((link) => ({

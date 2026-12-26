@@ -10,7 +10,7 @@ import { rateChange, rateRange } from "./rate-range.js";
 /** @typedef {{ aspect: string, label: string, negativeRate: number, negative: number, mentions: number, rival?: string | null, rivalNegativeRate?: number | null, examples?: string[] }} AiDriver */
 /** @typedef {{ drivers?: AiDriver[] | null }} AiAspects */
 /** @typedef {{ answers?: number, segments?: { cells?: Record<string, AiSegmentCell | undefined> | null } | null, sentiment?: AiSentiment | null, aspects?: AiAspects | null, lostCount?: number | null, lostCitations?: { withinNoise?: boolean }[] | null, market?: string, [field: string]: unknown }} AiSummary @description the parts of a stored AI visibility run summary this report reads */
-/** @typedef {{ status?: string, summary?: AiSummary | null, startedAt?: string, finishedAt?: string }} AiRun */
+/** @typedef {{ status?: string, summary?: AiSummary | null, startedAt?: string, finishedAt?: string | null }} AiRun */
 /** @typedef {{ host: string, brand?: { name?: string } | null }} AiSite */
 /** @typedef {"mentionRate" | "citationRate" | "share"} AiMetric */
 /** @typedef {ReturnType<typeof clientAiVisibility>} ClientAiVisibility */

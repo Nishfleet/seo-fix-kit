@@ -480,7 +480,7 @@ export function apiReferenceHtml(origin, { newLook = false } = {}) {
     slug: slug(tag.name),
     operations: operations
       .filter((operation) => operation.tags?.[0] === tag.name)
-      .sort((a, b) => /\/looker\//.test(a.path) - /\/looker\//.test(b.path))
+      .sort((a, b) => Number(/\/looker\//.test(a.path)) - Number(/\/looker\//.test(b.path)))
   }));
   const renderOperation = newLook ? foldedOperationHtml : operationHtml;
   const start = `

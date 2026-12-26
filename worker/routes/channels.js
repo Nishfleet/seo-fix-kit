@@ -34,6 +34,11 @@ const CHANNELS = ["pinterest", "etsy", "amazon"];
 const SOON = "This connection is switching on soon.";
 const lockedResponse = () => jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
 
+/** @typedef {typeof import("../../shared/url-safety.js").safeFetch} Fetcher */
+/** @typedef {{ fetcher?: Fetcher, accessTokenFor?: typeof accessTokenFor }} ChannelOptions Stand-ins the tests pass */
+
+/** @param {Request} request
+ * @param {Env} env */
 async function paidAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -41,6 +46,8 @@ async function paidAccess(request, env) {
   return { access };
 }
 
+/** @param {unknown} error
+ * @param {string} provider */
 function vendorErrorResponse(error, provider) {
   if (error instanceof VendorError && (error.code === "reconnect" || error.status === 401))
     return jsonNoStore({ error: error.message || "Connect again.", code: "RECONNECT" }, 409);
@@ -54,6 +61,8 @@ function vendorErrorResponse(error, provider) {
   return jsonNoStore({ error: "That didn’t load. Try again in a minute." }, 502);
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getChannels(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -76,6 +85,9 @@ export async function getChannels(request, env) {
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function startChannelConnect(request, env, params) {
   const provider = String(params.provider || "");
   if (!VENDORS[provider]) return jsonNoStore({ error: "Unknown connection." }, 404);
@@ -84,7 +96,10 @@ export async function startChannelConnect(request, env, params) {
   if (!vendorConfigured(env, provider)) return jsonNoStore({ error: SOON, code: "NOT_CONFIGURED" }, 503);
   const body = await request.json().catch(() => ({}));
   const extra = {};
-  if (provider === "amazon") extra.marketplace = AMAZON_MARKETPLACES[body?.marketplace] ? body.marketplace : "US";
+  if (provider === "amazon")
+    extra.marketplace = AMAZON_MARKETPLACES[/** @type {keyof typeof AMAZON_MARKETPLACES} */ (body?.marketplace)]
+      ? body.marketplace
+      : "US";
   if (provider === "gitlab") {
     const project = cleanGitLabProject(body?.project);
     if (project.error) return jsonNoStore({ error: project.error }, 400);
@@ -101,6 +116,10 @@ export async function startChannelConnect(request, env, params) {
   return response;
 }
 
+/** @param {Request} request
+ * @param {string} reportId
+ * @param {string} provider
+ * @param {string} outcome */
 function backTo(request, reportId, provider, outcome) {
   const path = reportId ? `/beta/reports/${encodeURIComponent(reportId)}` : "/beta/reports";
   const location = `${new URL(request.url).origin}${path}?channel=${encodeURIComponent(`${provider}-${outcome}`)}`;
@@ -109,6 +128,10 @@ function backTo(request, reportId, provider, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @param {ChannelOptions} [options] */
 export async function finishChannelConnect(request, env, params, options = {}) {
   const provider = String(params.provider || "");
   if (!VENDORS[provider] || !vendorConfigured(env, provider))
@@ -154,7 +177,8 @@ export async function finishChannelConnect(request, env, params, options = {}) {
     let label = VENDORS[provider].label;
     if (provider === "etsy") {
       Object.assign(config, await etsyShopId(env, grant.accessToken, { fetcher: options.fetcher }));
-      label = config.shopId ? `shop ${config.shopId}` : "no shop yet";
+      const { shopId } = /** @type {{ shopId?: unknown }} */ (config);
+      label = shopId ? `shop ${shopId}` : "no shop yet";
     }
     if (provider === "amazon") {
       const market =
@@ -179,6 +203,9 @@ export async function finishChannelConnect(request, env, params, options = {}) {
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function disconnectChannel(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -188,6 +215,10 @@ export async function disconnectChannel(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Env} env
+ * @param {import("../lib/report-data.js").ReportAccess} access
+ * @param {string} provider
+ * @param {ChannelOptions} options */
 async function sessionFor(env, access, provider, options) {
   if (!vendorConfigured(env, provider)) return { response: jsonNoStore({ error: SOON, code: "NOT_CONFIGURED" }, 503) };
   const config = await vendorSession(env, access.ownerEmail, provider, options.fetcher);
@@ -198,12 +229,20 @@ async function sessionFor(env, access, provider, options) {
   return { config };
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {string} reportId
+ * @param {import("../lib/report-data.js").ReportAccess} access */
 async function reportFor(request, env, access, reportId) {
   const row = await ownerReportRow(env, reportId, access);
   const report = row ? parseJson(row.report_json, null) : null;
   return row && report && row.target_host ? { report, host: row.target_host } : null;
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} _params
+ * @param {ChannelOptions} [options] */
 export async function getEtsyAudit(request, env, _params, options = {}) {
   const gate = await paidAccess(request, env);
   if (gate.response) return gate.response;
@@ -216,6 +255,10 @@ export async function getEtsyAudit(request, env, _params, options = {}) {
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} _params
+ * @param {ChannelOptions} [options] */
 export async function getAmazonAudit(request, env, _params, options = {}) {
   const gate = await paidAccess(request, env);
   if (gate.response) return gate.response;
@@ -228,6 +271,10 @@ export async function getAmazonAudit(request, env, _params, options = {}) {
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @param {ChannelOptions} [options] */
 export async function getPinterestPages(request, env, params, options = {}) {
   const gate = await paidAccess(request, env);
   if (gate.response) return gate.response;
@@ -245,6 +292,10 @@ export async function getPinterestPages(request, env, params, options = {}) {
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @param {ChannelOptions} [options] */
 export async function getYouTubeChannel(request, env, params, options = {}) {
   const gate = await paidAccess(request, env);
   if (gate.response) return gate.response;
@@ -263,7 +314,7 @@ export async function getYouTubeChannel(request, env, params, options = {}) {
     });
     return jsonNoStore({ ok: true, ...data });
   } catch (error) {
-    if (error?.code === "needs_reconnect")
+    if (/** @type {{ code?: unknown }} */ (error)?.code === "needs_reconnect")
       return jsonNoStore({ error: "Reconnect Google to keep reading YouTube.", code: "RECONNECT" }, 409);
     return vendorErrorResponse(error, "youtube");
   }

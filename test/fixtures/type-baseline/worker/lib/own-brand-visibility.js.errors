@@ -1,4 +1,0 @@
-TS2339: Property 'OWN_BRAND_OWNER_EMAIL' does not exist on type 'object'.
-TS2339: Property 'SEOFIXKIT_APP_ORIGIN' does not exist on type 'object'.
-TS2339: Property 'WAITLIST_DB' does not exist on type 'object'.
-TS7006: Parameter 'env' implicitly has an 'any' type.

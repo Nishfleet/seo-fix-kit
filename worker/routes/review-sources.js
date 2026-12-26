@@ -34,6 +34,9 @@ import { parseJson } from "../lib/text.js";
 const LOCKED = "Reviews from other sites come with the Pro and Agency Workspace plans.";
 const STATE_TTL_SECONDS = 600;
 
+/** @param {Request} request
+ * @param {Env} env
+ * @returns {Promise<{ response: Response, locked?: boolean, ownerEmail?: undefined, site?: undefined } | { response?: undefined, ownerEmail: string, site: string }>} */
 async function loadSite(request, env) {
   const loaded = await ownedLocalReport(request, env);
   if (loaded.response) return loaded;
@@ -42,6 +45,9 @@ async function loadSite(request, env) {
   return { ownerEmail: loaded.ownerEmail, site: loaded.host.replace(/^www\./, "") };
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} site */
 async function state(env, ownerEmail, site) {
   const pages = await facebookPages(env, ownerEmail);
   return {
@@ -52,12 +58,17 @@ async function state(env, ownerEmail, site) {
   };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getReportReviewSources(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.locked ? jsonNoStore({ ok: true, locked: true }) : loaded.response;
   return jsonNoStore({ ok: true, ...(await state(env, loaded.ownerEmail, loaded.site)) });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ fetcher?: typeof import("../../shared/url-safety.js").safeFetch }} [options] */
 export async function putReportReviewSource(request, env, { fetcher } = {}) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -78,6 +89,8 @@ export async function putReportReviewSource(request, env, { fetcher } = {}) {
   return jsonNoStore({ ok: true, ...(await state(env, loaded.ownerEmail, loaded.site)) });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function deleteReportReviewSource(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -90,11 +103,15 @@ const PROVIDERS = {
     path: FACEBOOK_CALLBACK_PATH,
     cookie: FACEBOOK_STATE_COOKIE,
     context: facebookStateContext,
-    on: (env) => reviewSourcesOn(env).facebook,
+    on: (/** @type {Env} */ env) => reviewSourcesOn(env).facebook,
     off: "Facebook reviews aren't switched on yet.",
     url: facebookAuthorizationUrl,
-    finish: async (env, ownerEmail, input, fetcher) =>
-      (await connectFacebook(env, ownerEmail, input, ...(fetcher ? [fetcher] : []))) ? "connected" : "no-pages"
+    finish: async (
+      /** @type {Env} */ env,
+      /** @type {string} */ ownerEmail,
+      /** @type {{ code: string, redirectUri: string }} */ input,
+      /** @type {typeof import("../../shared/url-safety.js").safeFetch | undefined} */ fetcher
+    ) => ((await connectFacebook(env, ownerEmail, input, ...(fetcher ? [fetcher] : []))) ? "connected" : "no-pages")
   },
   trustpilot: {
     path: TRUSTPILOT_CALLBACK_PATH,
@@ -103,13 +120,22 @@ const PROVIDERS = {
     on: trustpilotRepliesOn,
     off: "Trustpilot replies aren't switched on yet.",
     url: trustpilotAuthorizationUrl,
-    finish: async (env, ownerEmail, input, fetcher) => {
+    finish: async (
+      /** @type {Env} */ env,
+      /** @type {string} */ ownerEmail,
+      /** @type {{ code: string, redirectUri: string }} */ input,
+      /** @type {typeof import("../../shared/url-safety.js").safeFetch | undefined} */ fetcher
+    ) => {
       await connectTrustpilot(env, ownerEmail, input, fetcher ? { fetcher } : {});
       return "connected";
     }
   }
 };
 
+/** @param {Request} request
+ * @param {typeof PROVIDERS.facebook | typeof PROVIDERS.trustpilot} provider
+ * @param {string} value
+ * @param {number} maxAge */
 const stateCookie = (provider, request, value, maxAge) =>
   stringifySetCookie({
     name: provider.cookie,
@@ -120,8 +146,13 @@ const stateCookie = (provider, request, value, maxAge) =>
     maxAge,
     secure: new URL(request.url).protocol === "https:"
   });
+/** @param {Request} request
+ * @param {typeof PROVIDERS.facebook | typeof PROVIDERS.trustpilot} provider */
 const redirectUri = (provider, request) => `${new URL(request.url).origin}${provider.path}`;
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {keyof typeof PROVIDERS} name */
 async function startConnect(name, request, env) {
   const provider = PROVIDERS[name];
   const access = await betaAccessStatus(request, env);
@@ -149,6 +180,10 @@ async function startConnect(name, request, env) {
   return response;
 }
 
+/** @param {Request} request
+ * @param {keyof typeof PROVIDERS} name
+ * @param {string} path
+ * @param {string} outcome */
 function backTo(name, request, path, outcome) {
   const url = new URL(path || "/beta", new URL(request.url).origin);
   url.searchParams.set(name, outcome);
@@ -161,6 +196,10 @@ function backTo(name, request, path, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {typeof import("../../shared/url-safety.js").safeFetch | undefined} fetcher
+ * @param {keyof typeof PROVIDERS} name */
 async function finishConnect(name, request, env, fetcher) {
   const provider = PROVIDERS[name];
   const params = new URL(request.url).searchParams;
@@ -177,7 +216,7 @@ async function finishConnect(name, request, env, fetcher) {
     const outcome = await provider.finish(
       env,
       pending.ownerEmail,
-      { code: params.get("code"), redirectUri: redirectUri(provider, request) },
+      { code: /** @type {string} checked above */ (params.get("code")), redirectUri: redirectUri(provider, request) },
       fetcher
     );
     return backTo(name, request, pending.back, outcome);
@@ -186,13 +225,25 @@ async function finishConnect(name, request, env, fetcher) {
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export const startFacebookConnect = (request, env) => startConnect("facebook", request, env);
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ fetcher?: typeof import("../../shared/url-safety.js").safeFetch }} [options] */
 export const finishFacebookConnect = (request, env, { fetcher } = {}) =>
   finishConnect("facebook", request, env, fetcher);
+/** @param {Request} request
+ * @param {Env} env */
 export const startTrustpilotConnect = (request, env) => startConnect("trustpilot", request, env);
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ fetcher?: typeof import("../../shared/url-safety.js").safeFetch }} [options] */
 export const finishTrustpilotConnect = (request, env, { fetcher } = {}) =>
   finishConnect("trustpilot", request, env, fetcher);
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function removeTrustpilot(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -200,6 +251,9 @@ export async function removeTrustpilot(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ fetcher?: typeof import("../../shared/url-safety.js").safeFetch }} [options] */
 export async function replyReportSourceReview(request, env, { fetcher } = {}) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -213,6 +267,8 @@ export async function replyReportSourceReview(request, env, { fetcher } = {}) {
   return jsonNoStore({ ok: true, ...(await state(env, loaded.ownerEmail, loaded.site)) });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function removeFacebook(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

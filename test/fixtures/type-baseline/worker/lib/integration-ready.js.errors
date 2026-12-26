@@ -1,7 +1,0 @@
-TS2769: No overload matches this call.
-TS7006: Parameter 'list' implicitly has an 'any' type.
-TS7006: Parameter 'names' implicitly has an 'any' type.
-TS7006: Parameter 'off' implicitly has an 'any' type.
-TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7006: Parameter 'word' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ google: boolean; "google-ads": boolean; "microso

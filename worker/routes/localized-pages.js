@@ -14,8 +14,10 @@ import { PAGE_STRINGS_KEY, readOverlay, readStatic } from "./ui-translation.js";
 
 const READY_KEY = "ui-translations/ready-pages.json";
 const READY_TTL_MS = 10 * 60_000;
+/** @type {{ at: number, map: Record<string, string[]> }} */
 let readyCache = { at: 0, map: {} };
 
+/** @param {Env} env @returns {Promise<Record<string, string[]>>} */
 export async function readyMap(env, now = Date.now()) {
   if (!env?.REPORTS) return {};
   if (now - readyCache.at < READY_TTL_MS) return readyCache.map;
@@ -29,14 +31,20 @@ export function resetReadyCache() {
   readyCache = { at: 0, map: {} };
 }
 
-async function dictionaryFor(env, lang) {
+async function dictionaryFor(/** @type {Env} */ env, /** @type {string} */ lang) {
   const [base, overlay] = await Promise.all([readStatic(env, lang), readOverlay(env, lang)]);
   return { ...overlay, ...base };
 }
 
-const isHtml = (response) => response.ok && (response.headers.get("content-type") || "").includes("text/html");
+const isHtml = (/** @type {Response} */ response) =>
+  response.ok && (response.headers.get("content-type") || "").includes("text/html");
 
-export async function withPageHreflang(response, env, origin, path) {
+export async function withPageHreflang(
+  /** @type {Response} */ response,
+  /** @type {Env} */ env,
+  /** @type {string} */ origin,
+  /** @type {string} */ path
+) {
   if (!isHtml(response)) return response;
   const langs = (await readyMap(env))[path] || [];
   if (!langs.length) return response;
@@ -48,10 +56,15 @@ export async function withPageHreflang(response, env, origin, path) {
   });
 }
 
-export async function isLocalizedPageReady(env, lang, path) {
+export async function isLocalizedPageReady(
+  /** @type {Env} */ env,
+  /** @type {string} */ lang,
+  /** @type {string} */ path
+) {
   return ((await readyMap(env))[path] || []).includes(lang);
 }
 
+/** @param {{ env: Env, origin: string, lang: string, path: string, renderEnglish: (path: string) => Response | Promise<Response> }} page */
 export async function localizedPageResponse({ env, origin, lang, path, renderEnglish }) {
   if (!(await isLocalizedPageReady(env, lang, path))) return null;
   const ready = await readyMap(env);
@@ -66,7 +79,10 @@ export async function localizedPageResponse({ env, origin, lang, path, renderEng
   return new Response(localizeHtml(html, { lang, path, origin, dictionary, ready }), { status: 200, headers });
 }
 
-export async function refreshLocalizedPages(env, renderEnglish) {
+export async function refreshLocalizedPages(
+  /** @type {Env} */ env,
+  /** @type {(path: string) => Response | Promise<Response>} */ renderEnglish
+) {
   if (!env?.REPORTS) return { ready: {} };
   const strings = new Map();
   for (const path of LOCALIZED_PATHS) {
@@ -75,6 +91,7 @@ export async function refreshLocalizedPages(env, renderEnglish) {
   }
   const all = [...new Set([MACHINE_NOTE, ...[...strings.values()].flat()])];
   await env.REPORTS.put(PAGE_STRINGS_KEY, JSON.stringify(all), { httpMetadata: { contentType: "application/json" } });
+  /** @type {Record<string, string[]>} */
   const ready = {};
   for (const lang of LOCALES) {
     const dictionary = await dictionaryFor(env, lang);
@@ -88,7 +105,7 @@ export async function refreshLocalizedPages(env, renderEnglish) {
   return { ready };
 }
 
-/** @param {object} env worker env
+/** @param {Env} env worker env
  * @param {string} origin site origin
  * @param {string} xml the English sitemap
  * @returns {Promise<string>} the sitemap with each translated page listed, and every page that has translations,

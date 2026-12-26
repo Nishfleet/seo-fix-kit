@@ -8,6 +8,8 @@ const emptyRepairProposalSummary = (status = "ready") => ({
   delivered: 0
 });
 
+/** @param {Env} env
+ * @param {Array<string | null | undefined>} [fixRequestIds] */
 async function repairProposalSummariesForFixRequests(env, fixRequestIds = [], ownerEmail = "") {
   const ids = [...new Set((fixRequestIds || []).filter(Boolean))];
   const summaries = new Map(ids.map((id) => [id, emptyRepairProposalSummary("ready")]));
@@ -16,6 +18,7 @@ async function repairProposalSummariesForFixRequests(env, fixRequestIds = [], ow
   try {
     const placeholders = ids.map(() => "?").join(", ");
     const ownerClause = ownerEmail ? " AND owner_email = ?" : "";
+    /** @type {D1Result<Record<string, unknown> & { fix_request_id: string }>} */
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT fix_request_id, COUNT(*) AS total, SUM(CASE WHEN approval_status = 'approved' THEN 1 ELSE 0 END) AS
         approved, SUM(CASE WHEN approval_status = 'approved' AND execution_mode != 'unsupported' THEN 1 ELSE 0 END) AS
@@ -43,6 +46,8 @@ async function repairProposalSummariesForFixRequests(env, fixRequestIds = [], ow
   return summaries;
 }
 
+/** @param {Env} env
+ * @param {string} fixRequestId */
 async function repairProposalSummaryForFixRequest(env, fixRequestId, ownerEmail = "") {
   if (!fixRequestId) return emptyRepairProposalSummary("skipped");
   const summaries = await repairProposalSummariesForFixRequests(env, [fixRequestId], ownerEmail);

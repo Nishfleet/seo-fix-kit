@@ -21,6 +21,7 @@ const EMAILED_MESSAGES_PER_DAY = 200;
 export const MIN_SUBMIT_MS = 1500;
 export const TOO_QUICK = "That was quick. Check your message, then press Send again.";
 
+/** @param {unknown} input */
 export function cleanMessageText(input, maxLength = 4000) {
   return String(input ?? "")
     .replace(/\r\n?/g, "\n")
@@ -52,16 +53,22 @@ const TicketUpdateBody = body({
 });
 const DAY_MS = 86_400_000;
 
+/** @typedef {{ id: string, email: string, owner_email: string | null, message: string, created_at: string, replied_at: string | null, page_path: string, status: string, closed_at: string | null, csat_answer: string | null }} TicketRow A support_messages row */
+
+/** @param {Request} request */
 export function getSupportAnswers(request, env = {}) {
   const features = { referrals: referralsOn(env) };
   const answers = SUPPORT_ANSWERS.map(({ whenOff, ...entry }) =>
-    whenOff && !features[whenOff.feature] ? { ...entry, answer: whenOff.answer } : entry
+    whenOff && !features[/** @type {keyof typeof features} */ (whenOff.feature)]
+      ? { ...entry, answer: whenOff.answer }
+      : entry
   );
   const response = json({ ok: true, answers, replyPromise: SUPPORT_REPLY_PROMISE.general });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;
 }
 
+/** @param {{ message: string, context: string[] }} input */
 export function buildSupportChatEmail({ message, context }) {
   return {
     text: `${message}\n\n${context.join("\n")}`,
@@ -69,7 +76,7 @@ export function buildSupportChatEmail({ message, context }) {
       emailEyebrow("Support chat"),
       emailText(escapeHtml(message).replaceAll("\n", "<br />"), { html: true }),
       emailDetails(
-        context.map((line) => {
+        context.map((/** @type {string} */ line) => {
           const [label, ...rest] = line.split(": ");
           return rest.length ? [label, rest.join(": ")] : ["Account", line];
         })
@@ -79,16 +86,22 @@ export function buildSupportChatEmail({ message, context }) {
   };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function postSupportMessage(request, env) {
   const parsed = await parseJsonBody(request, SupportMessageBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
   if (input.company) return jsonNoStore({ ok: true });
-  if (!(input.timeToSubmitMs >= MIN_SUBMIT_MS)) return jsonNoStore({ error: TOO_QUICK, code: "too_quick" }, 400);
+  if (!(/** @type {number} */ (input.timeToSubmitMs) >= MIN_SUBMIT_MS))
+    return jsonNoStore({ error: TOO_QUICK, code: "too_quick" }, 400);
   const saved = await saveSupportMessage(request, env, input);
   return saved.ok ? jsonNoStore({ ok: true, replyTo: saved.replyTo }) : jsonNoStore(saved.body, saved.status);
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ email: unknown, message: string, pagePath?: string, chatSession?: string, subject?: string }} input2 */
 export async function saveSupportMessage(
   request,
   env,
@@ -147,6 +160,8 @@ export async function saveSupportMessage(
   return { ok: true, replyTo: from };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function withinDailyEmailCap(request, env) {
   const day = dayWindow(new Date());
   const daily = await checkQuotaSet(env, [
@@ -172,6 +187,9 @@ async function withinDailyEmailCap(request, env) {
   return false;
 }
 
+/** @param {Env} env
+ * @param {string} appOrigin
+ * @param {string} dayKey */
 async function alertSupportFlood(env, appOrigin, dayKey) {
   const line = `Support chat flood: more than ${EMAILED_MESSAGES_PER_DAY} messages on ${dayKey}. New messages are saved in the admin queue without an email until 00:00 UTC.`;
   console.error(line);
@@ -183,6 +201,8 @@ async function alertSupportFlood(env, appOrigin, dayKey) {
   );
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function postAnswersShown(request, env) {
   const parsed = await parseJsonBody(request, AnswersShownBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -261,7 +281,11 @@ export async function supportStats(env, now = new Date()) {
       .first()
   ]);
   const hours = (replies.results || [])
-    .map((row) => (Date.parse(row.replied_at) - Date.parse(row.created_at)) / 3_600_000)
+    .map(
+      (row) =>
+        (Date.parse(/** @type {string} */ (row.replied_at)) - Date.parse(/** @type {string} */ (row.created_at))) /
+        3_600_000
+    )
     .filter((value) => value >= 0);
   const firstReply = median(hours);
   const sessions = Number(deflection?.sessions || 0);
@@ -278,6 +302,8 @@ export async function supportStats(env, now = new Date()) {
   };
 }
 
+/** @param {TicketRow} row
+ * @param {number} now */
 const ticketResponse = (row, now) => ({
   id: row.id,
   email: row.email,
@@ -292,6 +318,8 @@ const ticketResponse = (row, now) => ({
   csatAnswer: row.csat_answer || ""
 });
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function listSupportTickets(request, env) {
   const admin = await adminAccessStatus(request, env, "view-support");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -304,7 +332,7 @@ export async function listSupportTickets(request, env) {
   const now = Date.now();
   return jsonNoStore({
     ok: true,
-    tickets: results.map((row) => ticketResponse(row, now)),
+    tickets: /** @type {TicketRow[]} */ (results).map((row) => ticketResponse(row, now)),
     stats: await supportStats(env)
   });
 }
@@ -316,6 +344,9 @@ const TICKET_UPDATES = {
   reopen: `UPDATE support_messages SET status = 'open', closed_at = NULL WHERE id = ?`
 };
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function updateSupportTicket(request, env, params) {
   const admin = await adminAccessStatus(request, env, "update-support");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -337,6 +368,8 @@ export async function updateSupportTicket(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {string} origin
+ * @param {{ heading: string, lead: string, body?: string, status?: number }} input1 */
 function csatPage(origin, { heading, lead, body = "", status = 200 }) {
   return new Response(
     publicProductPageHtml({
@@ -362,6 +395,8 @@ function csatPage(origin, { heading, lead, body = "", status = 200 }) {
   );
 }
 
+/** @param {Env} env
+ * @param {string | null | undefined} token */
 async function csatRow(env, token) {
   if (!/^[a-f0-9]{48}$/.test(token || "")) return null;
   return env.WAITLIST_DB.prepare(`SELECT id, csat_answer FROM support_messages WHERE csat_token = ?`)
@@ -369,6 +404,7 @@ async function csatRow(env, token) {
     .first();
 }
 
+/** @param {string} origin */
 const csatGone = (origin) =>
   csatPage(origin, {
     heading: "This link doesn’t work.",
@@ -376,7 +412,11 @@ const csatGone = (origin) =>
     status: 404
   });
 
+/** @param {string} action
+ * @param {string | null | undefined} answer */
 function csatForm(action, answer) {
+  /** @param {string} value
+   * @param {string} label */
   const button = (value, label) =>
     `<button class="btn ${value === answer ? "btn-primary" : "btn-secondary"}" type="submit" name="answer" value="${value}">${label}</button>`;
   return `
@@ -385,6 +425,8 @@ function csatForm(action, answer) {
       </form>`;
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function showSupportCsat(request, env) {
   const url = new URL(request.url);
   const row = await csatRow(env, url.pathname.split("/").pop());
@@ -397,10 +439,12 @@ export async function showSupportCsat(request, env) {
       answer && !row.csat_answer
         ? "Tap your answer below to send it. No sign-in needed."
         : "One tap tells us. No sign-in needed.",
-    body: csatForm(url.pathname, answer || row.csat_answer || "")
+    body: csatForm(url.pathname, answer || /** @type {string | null} */ (row.csat_answer) || "")
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function saveSupportCsat(request, env) {
   const url = new URL(request.url);
   const row = await csatRow(env, url.pathname.split("/").pop());

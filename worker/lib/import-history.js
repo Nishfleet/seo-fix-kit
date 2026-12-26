@@ -1,6 +1,8 @@
 import { compareBacklinkImports, compareKeywordImports } from "../../shared/import-history.js";
 import { hostname } from "../../shared/url.js";
 
+/** @typedef {{ owner_email?: string, target_url?: string, created_at?: string }} ImportJob */
+
 const SLACK_MS = 5 * 60_000;
 const ROW_LIMIT = 5000;
 
@@ -72,8 +74,10 @@ export async function importHistoryForAudit(env, job, { backlinks = false, keywo
       const batches = await lastTwoBatches(env, "keyword_import_batches", ownerEmail, host, before);
       if (batches) {
         const sql = `SELECT query, normalized_query, clicks, position FROM keyword_rank_observations WHERE import_batch_id = ? LIMIT ?`;
-        const [current, previous] = await Promise.all(batches.map((batch) => rows(env, sql, batch.id)));
-        const compared = compareKeywordImports(previous, current, batches[1].imported_at);
+        const [current, previous] = await Promise.all(
+          batches.map((batch) => rows(env, sql, /** @type {string} */ (batch.id)))
+        );
+        const compared = compareKeywordImports(previous, current, /** @type {string} */ (batches[1].imported_at));
         if (compared) history.keywords = compared;
       }
     }

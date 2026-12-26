@@ -1,11 +1,7 @@
 TS18047: 'view.latest' is possibly 'null'.
 TS2322: Type '{ full: any[]; daily: any[]; } | undefined' is not assignable to type 'null | undefined'.
-TS2339: Property 'answers' does not exist on type '{ id: any; host: any; brand: { name: any; aliases: any; host: any; }; competitors: any; personas: any; places
-TS2339: Property 'answers' does not exist on type '{ id: any; host: any; brand: { name: any; aliases: any; host: any; }; competitors: any; personas: any; places
 TS2339: Property 'daily' does not exist on type '{ full: any[]; daily: any[]; } | undefined'.
 TS2339: Property 'full' does not exist on type '{ full: any[]; daily: any[]; } | undefined'.
-TS2339: Property 'moves' does not exist on type '{ id: any; host: any; brand: { name: any; aliases: any; host: any; }; competitors: any; personas: any; places: 
-TS2339: Property 'moves' does not exist on type '{ id: any; host: any; brand: { name: any; aliases: any; host: any; }; competitors: any; personas: any; places: 
 TS7006: Parameter 'entry' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

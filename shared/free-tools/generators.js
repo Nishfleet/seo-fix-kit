@@ -940,6 +940,7 @@ export function llmsTxt(values) {
     if (line.startsWith("#")) {
       const heading = line.replace(/^#+\s*/, "");
       if (!heading) continue;
+      if (section && out[out.length - 1] !== "") out.push("");
       section = heading;
       out.push(`## ${section}`, "");
       continue;
@@ -1079,98 +1080,322 @@ export function hreflang(values) {
   });
 }
 
-/** @param {string} value */
-function redirectPath(value) {
-  if (isAbsoluteUrl(value)) {
-    const url = new URL(value);
-    return `${url.pathname}${url.search}`;
-  }
-  return value;
-}
-
 const UNSAFE_REDIRECT_CHARS = /[\s;{}"'<>`\\]/;
 /** @param {string} to */
-const safeRedirectTarget = (to) => (to.startsWith("/") || isAbsoluteUrl(to)) && !UNSAFE_REDIRECT_CHARS.test(to);
+const safeRedirectTarget = (to) =>
+  (to.startsWith("/") || isAbsoluteUrl(to)) && !to.startsWith("//") && !UNSAFE_REDIRECT_CHARS.test(to);
+
+const PLACEHOLDER_ORIGIN = "http://site.invalid";
+const PLATFORM_NAMES = { netlify: "Netlify", vercel: "Vercel", nextjs: "Next.js" };
+
+/** @param {string} value */
+const encodeNonAscii = (value) => value.replace(/[^\x00-\x7f]+/g, (run) => encodeURIComponent(run));
+/** @param {string} value */
+const upperEscapes = (value) => value.replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase());
+/** @param {string} value */
+const encodedPart = (value) => upperEscapes(encodeNonAscii(value));
+/** @param {string} value */
+const decodedPart = (value) =>
+  value.replace(/(%(?!2f)[0-9a-f]{2})+/gi, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+/** @param {string} value */
+const regexEscape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** @param {string} value */
+const routePattern = (value) => value.replace(/[\\()[\]{}:*+?!]/g, "\\$&");
+
+/** @param {string} value */
+function splitQuery(value) {
+  const at = value.indexOf("?");
+  return at === -1 ? [value, ""] : [value.slice(0, at), value.slice(at + 1)];
+}
+
+/** @param {string} url @param {string} query */
+function withQuery(url, query) {
+  const hash = url.indexOf("#");
+  return hash === -1 ? `${url}${query}` : `${url.slice(0, hash)}${query}${url.slice(hash)}`;
+}
 
 /** @param {unknown} text @param {unknown} [defaultStatus] */
 export function parseRedirects(text, defaultStatus = "301") {
   return lines(text).map((line) => {
-    const parts = line.split(/\s+|,|\t/).filter(Boolean);
-    const status = parts[2] && /^30[1278]$/.test(parts[2]) ? parts[2] : defaultStatus;
-    return { from: redirectPath(parts[0] || ""), to: parts[1] || "", status };
+    let parts = line.split(/\s+/);
+    if (parts.length === 1) parts = line.split(",");
+    parts = parts.map((part) => part.replace(/^,+|,+$/g, "")).filter(Boolean);
+    const [from = "", to = "", typed, ...more] = parts;
+    const known = /^30[1278]$/.test(typed ?? "");
+    const extra = [...(typed && !known ? [typed] : []), ...more].join(" ");
+    return { from, to, status: known ? typed : String(defaultStatus), extra };
   });
+}
+
+/** @param {string} platform @param {{ from: string, to: string, status: string, extra?: string }} rule */
+function redirectRule(platform, rule) {
+  const full = isAbsoluteUrl(rule.from) ? new URL(rule.from) : null;
+  const from = full ? `${full.pathname}${full.search}` : rule.from;
+  const [path, query] = splitQuery(from);
+  let key = decodedPart(new URL(`${PLACEHOLDER_ORIGIN}${path.startsWith("/") ? path : "/"}`).pathname);
+  if (platform === "nginx" || platform === "apache") key = key.replace(/\/{2,}/g, "/");
+  if (platform === "netlify" || platform === "nextjs") key = key.replace(/(.)\/+$/, "$1");
+  if (platform === "nextjs") key = key.toLowerCase();
+  return {
+    ...rule,
+    from,
+    host: full?.host ?? "",
+    path,
+    query: encodedPart(query),
+    params: [...new URLSearchParams(query)],
+    key
+  };
+}
+
+/** @param {string} to @param {string} siteHost */
+function localTarget(to, siteHost) {
+  const absolute = isAbsoluteUrl(to);
+  const url = new URL(absolute ? to : `${PLACEHOLDER_ORIGIN}${to}`, PLACEHOLDER_ORIGIN);
+  const external = absolute && url.host !== siteHost;
+  return { external, host: absolute ? url.host : "", path: url.pathname, query: url.search.slice(1) };
+}
+
+/** @param {string} platform @param {ReturnType<typeof redirectRule>} rule */
+function unmatchable(platform, rule) {
+  if (rule.path.includes("*"))
+    return `"${rule.from}" uses a wildcard. This tool writes exact paths only, so list each old URL on its own line.`;
+  if (platform === "netlify" && /\/:/.test(rule.path))
+    return `"${rule.from}" has a part starting with ":", which Netlify reads as a placeholder.`;
+  if (!rule.query || !(platform in PLATFORM_NAMES)) return "";
+  const keys = rule.params.map(([name]) => name);
+  if (new Set(keys).size < keys.length || rule.params.some(([name, value]) => !name || !value))
+    return `"${rule.from}" can't be matched on ${PLATFORM_NAMES[/** @type {keyof typeof PLATFORM_NAMES} */ (platform)]}: each query parameter needs one name and one value.`;
+  return "";
 }
 
 /** @param {ToolValues} values */
 export function redirects(values) {
-  const rules = parseRedirects(values.rules, values.status || "301");
-  const platform = values.platform || "apache";
+  const platform = String(values.platform || "apache");
+  const parsed = parseRedirects(values.rules, values.status || "301");
+  const rules = parsed.map((rule) => redirectRule(platform, rule));
+  const siteHosts = [...new Set(rules.map((rule) => rule.host).filter(Boolean))];
+  const siteHost = siteHosts.length === 1 ? siteHosts[0] : "";
+  const keepsQuery = platform in PLATFORM_NAMES;
   const notes = [];
-  const sources = new Map(rules.map((rule) => [rule.from, rule.to]));
-  const seen = new Set();
-  const valid = [];
+  /** @type {Map<string, ReturnType<typeof redirectRule>>} */
+  const bySource = new Map();
+  const extraSpellings = [];
+  let rejected = 0;
   for (const rule of rules) {
+    const found = [];
     const badTarget = !rule.to || !safeRedirectTarget(rule.to);
-    const badSource = !rule.from.startsWith("/") || UNSAFE_REDIRECT_CHARS.test(rule.from);
-    const repeated = seen.has(rule.from);
-    if (!rule.to) notes.push(error(`"${rule.from}" has no destination. Write: /old-page /new-page`));
-    else if (badTarget) notes.push(error(`"${rule.to}" must be a path like /new-page or a full https:// address.`));
-    if (badSource) notes.push(error(`"${rule.from}" must be a path like /old-page.`));
-    if (repeated) notes.push(error(`${rule.from} is redirected twice. Only the first rule will run.`));
-    seen.add(rule.from);
-    const target = redirectPath(rule.to);
-    if (target === rule.from) notes.push(error(`${rule.from} redirects to itself.`));
-    else if (sources.has(target)) {
-      const hops = [rule.from];
-      let next = target;
-      while (sources.has(next) && !hops.includes(next) && hops.length < 20) {
-        hops.push(next);
-        next = redirectPath(/** @type {string} the loop test checked sources has next */ (sources.get(next)));
-      }
-      if (hops.includes(next)) notes.push(error(`Redirect loop: ${[...hops, next].join(" → ")}.`));
-      else notes.push(warn(`Chain: ${[...hops, next].join(" → ")}. Point ${rule.from} straight at ${next}.`));
+    if (!rule.to) found.push(`"${rule.from}" has no destination. Write: /old-page /new-page`);
+    else if (badTarget) found.push(`"${rule.to}" must be a path like /new-page or a full https:// address.`);
+    if (rule.extra)
+      found.push(
+        `"${rule.from} ${rule.to}" has extra text: "${rule.extra}". Write spaces in a URL as %20, and use 301, 302, 307 or 308 as the type.`
+      );
+    const badSource =
+      !rule.from.startsWith("/") ||
+      rule.from.startsWith("//") ||
+      UNSAFE_REDIRECT_CHARS.test(rule.from) ||
+      rule.from.includes("#");
+    if (badSource) found.push(`"${rule.from}" must be a path like /old-page.`);
+    else {
+      const problem = unmatchable(platform, rule);
+      if (problem) found.push(problem);
     }
-    if (!badTarget && !badSource && !repeated && target !== rule.from) valid.push(rule);
+    const id = `${rule.key}?${rule.query}`;
+    const first = bySource.get(id);
+    const respelled =
+      first && first.path !== rule.path && first.to === rule.to && first.status === rule.status && !found.length;
+    if (first && !respelled) found.push(`${rule.from} is redirected twice. Only the first rule will run.`);
+    notes.push(...found.map(error));
+    if (found.length) rejected += 1;
+    else if (respelled) extraSpellings.push(rule);
+    else bySource.set(id, rule);
   }
-  if (!rules.length) notes.push(info("Add one redirect per line: /old-page /new-page"));
-  if (valid.length < rules.length)
-    notes.push(
-      warn(
-        `Left out ${rules.length - valid.length} line${rules.length - valid.length === 1 ? "" : "s"} with errors, so the file holds only working rules.`
-      )
+  const usable = [...bySource.values()];
+
+  /** @typedef {ReturnType<typeof redirectRule>} Rule */
+  /** @param {Set<Rule>} dropped @param {Rule} rule @param {string} requested */
+  const follow = (dropped, rule, requested) => {
+    const target = localTarget(rule.to, rule.host || siteHost);
+    if (target.external) return undefined;
+    let query = target.query || requested;
+    if (rule.query && !keepsQuery) query = target.query;
+    else if (target.query && (platform === "vercel" || platform === "nextjs")) {
+      const merged = new URLSearchParams(requested);
+      for (const [name, value] of new URLSearchParams(target.query)) merged.set(name, value);
+      query = merged.toString();
+    }
+    const key = redirectRule(platform, { from: target.path, to: "", status: "" }).key;
+    const params = new URLSearchParams(query);
+    const withSameQuery = usable.filter(
+      (other) =>
+        !dropped.has(other) &&
+        other.key === key &&
+        other.query &&
+        (keepsQuery ? other.params.every(([name, value]) => params.get(name) === value) : other.query === query)
     );
+    const plain = bySource.get(`${key}?`);
+    const match =
+      withSameQuery.sort((a, b) => b.params.length - a.params.length)[0] ??
+      (plain && !dropped.has(plain) ? plain : undefined);
+    if (!match) return undefined;
+    if (keepsQuery) params.sort();
+    return { rule: match, query: keepsQuery ? params.toString() : query };
+  };
+  /** @param {Set<Rule>} dropped @param {Rule} start */
+  const walk = (dropped, start) => {
+    const path = [start];
+    const states = new Map([[`${usable.indexOf(start)}?${start.query}`, 0]]);
+    let step = follow(dropped, start, start.query);
+    while (step && path.length <= usable.length * 4) {
+      const state = `${usable.indexOf(step.rule)}?${step.query}`;
+      const seenAt = states.get(state);
+      if (seenAt !== undefined) return { path, cycle: path.slice(seenAt) };
+      states.set(state, path.length);
+      path.push(step.rule);
+      step = follow(dropped, step.rule, step.query);
+    }
+    return { path, cycle: step ? path : null };
+  };
+  /** @type {Set<Rule>} */
+  const looping = new Set();
+  /** @type {Set<Rule>} */
+  const leadsToLoop = new Set();
+  const dropped = () => new Set([...looping, ...leadsToLoop]);
+  for (let found = true; found;) {
+    found = false;
+    const gone = dropped();
+    const stuck = [];
+    for (const start of usable.filter((rule) => !gone.has(rule))) {
+      const { cycle } = walk(gone, start);
+      if (!cycle) continue;
+      stuck.push(start);
+      if (cycle.some((rule) => looping.has(rule))) continue;
+      found = true;
+      const members = [...new Set(cycle)];
+      members.forEach((member) => looping.add(member));
+      const [first] = members;
+      if (members.length === 1) {
+        const why =
+          keepsQuery && first.query
+            ? " The platform keeps the query string, so the new address matches again."
+            : /^(https?:)?\/\//.test(first.to)
+              ? " These rules match the path only, so they can't change http to https."
+              : "";
+        notes.push(error(`${first.from} redirects to itself.${why}`));
+      } else
+        notes.push(
+          error(`Redirect loop: ${[...members, first].map((rule) => rule.from).join(" → ")}. Those rules are left out.`)
+        );
+    }
+    for (const rule of stuck) if (!looping.has(rule)) leadsToLoop.add(rule);
+  }
+  const gone = dropped();
+  for (const rule of usable) {
+    if (looping.has(rule)) continue;
+    if (leadsToLoop.has(rule)) {
+      notes.push(error(`${rule.from} leads into a redirect loop, so it is left out.`));
+      continue;
+    }
+    const { path: hops } = walk(gone, rule);
+    const end = hops[hops.length - 1].to;
+    if (hops.length > 1)
+      notes.push(
+        warn(`Chain: ${[...hops.map((hop) => hop.from), end].join(" → ")}. Point ${rule.from} straight at ${end}.`)
+      );
+  }
+  const broken = (/** @type {Rule} */ rule) => gone.has(rule);
+  const valid = [...usable, ...(platform === "netlify" ? extraSpellings : [])]
+    .filter((rule) => !broken(bySource.get(`${rule.key}?${rule.query}`) ?? rule))
+    .sort((a, b) => Number(!a.query) - Number(!b.query) || b.params.length - a.params.length);
+  const left = rejected + looping.size + leadsToLoop.size;
+  if (!rules.length) notes.push(info("Add one redirect per line: /old-page /new-page"));
+  if (left)
+    notes.push(
+      warn(`Left out ${left} line${left === 1 ? "" : "s"} with errors, so the file holds only working rules.`)
+    );
+  if (platform === "netlify") {
+    if (valid.some((rule) => rule.query))
+      notes.push(
+        warn("Query string rules work on Netlify only. Cloudflare Pages can't match them and skips those lines.")
+      );
+    if (valid.some((rule) => rule.to.startsWith("http://")))
+      notes.push(warn("Cloudflare Pages skips http:// destinations. Use https:// there."));
+  }
+  const moved = valid.some((rule) => {
+    const target = localTarget(rule.to, rule.host || siteHost);
+    return target.external && usable.some((other) => other.path === target.path);
+  });
+  if (moved)
+    notes.push(info("These rules match the path only, so put them on the old domain. On the new one they would loop."));
+  else if (siteHosts.length)
+    notes.push(info("These rules match the path only, so they apply to every domain the server answers."));
+
   let code;
   let filename;
   let language = "text";
-  /** @param {string} path */
-  const regexEscape = (path) => path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  /** @param {ReturnType<typeof redirectRule>} rule */
+  const routeRedirect = (rule) => {
+    let path = encodedPart(rule.path);
+    if (platform === "nextjs") path = path.replace(/(.)\/+$/, "$1");
+    let destination = encodeNonAscii(rule.to).replace(/\$/g, "%24");
+    const [, origin = "", rest] = /** @type {RegExpMatchArray} */ (
+      destination.match(/^((?:https?:)?\/\/[^/?#]+)?(.*)$/)
+    );
+    destination =
+      origin +
+      rest.replace(/^[^?#]*|#.*$/g, (part) =>
+        part.replace(/[:()*+]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+      );
+    return {
+      source: routePattern(path),
+      ...(rule.query && {
+        has: rule.params.map(([name, value]) => ({ type: "query", key: name, value: regexEscape(value) }))
+      }),
+      destination,
+      statusCode: Number(rule.status)
+    };
+  };
   switch (platform) {
     case "nginx":
-      code = valid.map((r) => `location = ${r.from} { return ${r.status} ${r.to}; }`).join("\n");
+      code = valid
+        .map((rule) => {
+          let to = encodeNonAscii(rule.to).replace(/\$/g, "%24");
+          if (rule.query) {
+            const uri = `${encodedPart(rule.path)}?${rule.query}`;
+            const test = uri.includes("$") ? `~ "^${regexEscape(uri)}$"` : `= "${uri}"`;
+            return `if ($request_uri ${test}) { return ${rule.status} ${to}; }`;
+          }
+          if (!to.includes("?")) to = withQuery(to, "$is_args$args");
+          let path = decodedPart(rule.path).replace(/\/{2,}/g, "/");
+          if (/[\s"'{};\\]/.test(path)) path = `"${path.replace(/["\\]/g, "\\$&")}"`;
+          return `location = ${path} { return ${rule.status} ${to}; }`;
+        })
+        .join("\n");
       filename = "redirects.nginx.conf";
       break;
     case "netlify":
-      code = valid.map((r) => `${r.from}  ${r.to}  ${r.status}`).join("\n");
+      code = valid
+        .map((rule) => {
+          const [path, query] = splitQuery(rule.from);
+          return [path, ...(query ? query.split("&") : []), rule.to, rule.status].join("  ");
+        })
+        .join("\n");
       filename = "_redirects";
       break;
     case "vercel":
-      code = JSON.stringify(
-        {
-          redirects: valid.map((r) => ({
-            source: r.from,
-            destination: r.to,
-            permanent: r.status === "301" || r.status === "308"
-          }))
-        },
-        null,
-        2
-      );
+      code = JSON.stringify({ redirects: valid.map(routeRedirect) }, null, 2);
       filename = "vercel.json";
       language = "json";
       break;
     case "nextjs":
       code = `// next.config.js\nmodule.exports = {\n  async redirects() {\n    return ${JSON.stringify(
-        valid.map((r) => ({ source: r.from, destination: r.to, permanent: r.status === "301" || r.status === "308" })),
+        valid.map(routeRedirect),
         null,
         2
       ).replace(/\n/g, "\n    ")};\n  }\n};`;
@@ -1179,9 +1404,18 @@ export function redirects(values) {
       break;
     default:
       code = `RewriteEngine On\n${valid
-        .map((r) => {
-          const [path, query] = r.from.split("?");
-          return `${query ? `RewriteCond %{QUERY_STRING} ^${regexEscape(query)}$\n` : ""}RewriteRule ^${regexEscape(path.replace(/^\//, ""))}$ ${r.to}${query ? "?" : ""} [R=${r.status},L]`;
+        .map((rule) => {
+          const pattern = regexEscape(
+            decodedPart(rule.path)
+              .replace(/\/{2,}/g, "/")
+              .replace(/^\//, "")
+          ).replace(/[\s"]/g, (char) => `\\x{${char.charCodeAt(0).toString(16)}}`);
+          let to = encodeNonAscii(rule.to);
+          const flags = /[%#]/.test(to) ? ",NE" : "";
+          to = to.replace(/[\\%$]/g, "\\$&");
+          if (rule.query && !to.includes("?")) to = withQuery(to, "?");
+          const condition = rule.query ? `RewriteCond %{QUERY_STRING} ^${regexEscape(rule.query)}$\n` : "";
+          return `${condition}RewriteRule ^${pattern}$ ${to} [R=${rule.status},L${flags}]`;
         })
         .join("\n")}`;
       filename = ".htaccess";

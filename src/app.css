@@ -931,6 +931,10 @@
   --bulk-bar-bottom: 76px;
 }
 
+:root:has(.bulk-bar) {
+  scroll-padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
+}
+
 /* Wherever the phone tab bar shows, the bar floats a fixed gap above it, measured from the tab bar's own height. */
 @media (max-width: 860px) {
   :root {

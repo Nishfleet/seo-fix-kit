@@ -6,7 +6,7 @@ import { ownedLocalReport } from "./local-report.js";
 
 const LOCKED = "Saving a local baseline comes with a paid plan.";
 
-async function loadSite(request, env) {
+async function loadSite(/** @type {Request} */ request, /** @type {Env} */ env) {
   const loaded = await ownedLocalReport(request, env);
   if (loaded.response) return loaded;
   return {
@@ -16,7 +16,7 @@ async function loadSite(request, env) {
   };
 }
 
-async function readBaseline(env, ownerEmail, site) {
+async function readBaseline(/** @type {Env} */ env, /** @type {string} */ ownerEmail, /** @type {string} */ site) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT baseline_json FROM local_baselines WHERE owner_email = ? AND site = ? LIMIT 1`
   )
@@ -25,7 +25,7 @@ async function readBaseline(env, ownerEmail, site) {
   return parseJson(row?.baseline_json, null);
 }
 
-export async function getLocalBaseline(request, env) {
+export async function getLocalBaseline(/** @type {Request} */ request, /** @type {Env} */ env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
   if (!loaded.allowed) return jsonNoStore({ ok: true, locked: true });
@@ -39,7 +39,7 @@ export async function getLocalBaseline(request, env) {
   });
 }
 
-export async function saveLocalBaseline(request, env) {
+export async function saveLocalBaseline(/** @type {Request} */ request, /** @type {Env} */ env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
   if (!loaded.allowed) return jsonNoStore({ error: LOCKED, code: "PAID_FEATURE_LOCKED" }, 402);

@@ -195,16 +195,33 @@ test("other over-long fields name the limit instead of saying too long or too la
     parseJsonBody(new Request("https://x.example/", { method: "POST", body: JSON.stringify(value) }), z.object(shape));
   assert.equal(
     (await parse({ note: z.string().max(5) }, { note: "abcdefg" })).error.error,
-    "note is too long. Use 5 characters or fewer."
+    "That’s too long. Use 5 characters or fewer."
   );
   assert.equal(
     (await parse({ ids: z.array(z.number()).max(1) }, { ids: [1, 2] })).error.error,
-    "ids has too many items. Use 1 or fewer."
+    "That’s too many. Use 1 or fewer."
   );
   assert.equal(
     (await parse({ pageUrl: z.string().max(10) }, { pageUrl: "https://a.example/b" })).error.error,
     "That address is too long. Use a URL of 10 characters or fewer."
   );
+});
+
+test("a refused value is described without its internal key, which is returned as the field", async () => {
+  const parse = (shape, value) =>
+    parseJsonBody(new Request("https://x.example/", { method: "POST", body: JSON.stringify(value) }), z.object(shape));
+  for (const [shape, value] of /** @type {const} */ ([
+    [{ ops: z.array(z.number()).min(2) }, { ops: [] }],
+    [{ windowDays: z.number() }, { windowDays: "soon" }],
+    [{ nickName: z.string().min(2) }, { nickName: "a" }],
+    [{ targetValue: z.number().max(5) }, { targetValue: 9 }],
+    [{ metricKind: z.enum(["a"]) }, { metricKind: "b" }]
+  ])) {
+    const [key] = Object.keys(shape);
+    const { error } = await parse(shape, value);
+    assert.equal(error.field, key);
+    assert.ok(!error.error.includes(key), error.error);
+  }
 });
 
 test("repeated Example runs never use up the example site's shared live-check quota, while each visitor's own limit still applies", async () => {

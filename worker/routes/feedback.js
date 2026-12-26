@@ -18,11 +18,13 @@ import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 import { supportStats } from "./support.js";
 import { workspaceSettings } from "../lib/workspace-settings.js";
 
+/** @typedef {{ owner_email: string, target_host: string, first_score: number, latest_score: number }} FeedbackDueRow */
+
 const ASK_KIND = FEEDBACK_ASK_KIND;
 const MIN_GAIN = 5;
 const RECENT_DAYS = 3;
 
-async function dueFeedbackAsks(env, now) {
+async function dueFeedbackAsks(/** @type {Env} */ env, /** @type {Date} */ now) {
   const since = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT * FROM (
@@ -42,7 +44,7 @@ async function dueFeedbackAsks(env, now) {
     .bind(since, ASK_KIND, MIN_GAIN)
     .all();
   const seen = new Set();
-  return results.filter((row) => {
+  return /** @type {FeedbackDueRow[]} */ (results).filter((row) => {
     if (seen.has(row.owner_email) || !isNudgeableEmail(row.owner_email)) return false;
     if (!(Number(row.latest_score) - Number(row.first_score) >= MIN_GAIN)) return false;
     seen.add(row.owner_email);
@@ -50,7 +52,10 @@ async function dueFeedbackAsks(env, now) {
   });
 }
 
-async function sendFeedbackAsks(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
+async function sendFeedbackAsks(
+  /** @type {Env} */ env,
+  { now = new Date(), appOrigin = "https://seofixkit.com" } = {}
+) {
   const dictionaries = new Map();
   if (!env.EMAIL || !emailSender(env)) return [];
   const report = deliveryReport("Feedback asks");
@@ -119,7 +124,10 @@ async function feedbackTokenFor(env, row, now) {
   return token;
 }
 
-const page = (origin, { title, body, status = 200 }) =>
+const page = (
+  /** @type {string} */ origin,
+  /** @type {{ title: string, body: string, status?: number }} */ { title, body, status = 200 }
+) =>
   new Response(
     `<!doctype html>
 <html lang="en" data-theme="light">
@@ -164,25 +172,25 @@ const page = (origin, { title, body, status = 200 }) =>
     }
   );
 
-async function feedbackRow(env, token) {
+async function feedbackRow(/** @type {Env} */ env, /** @type {string | undefined} */ token) {
   if (!/^[a-f0-9]{48}$/.test(token || "")) return null;
   return env.WAITLIST_DB.prepare(`SELECT * FROM customer_feedback WHERE token = ?`).bind(token).first();
 }
 
-const gone = (origin) =>
+const gone = (/** @type {string} */ origin) =>
   page(origin, {
     title: "This link doesn't work",
     body: `<p>It may have been copied incompletely. You can always email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> (support@seofixkit.com) instead.</p>`,
     status: 404
   });
 
-const thanks = (origin) =>
+const thanks = (/** @type {string} */ origin) =>
   page(origin, {
     title: "Thank you",
     body: `<p>That really helps. If you said yes to a quote, I'll check the wording with you before it goes anywhere.</p><p><a class="btn btn-secondary" href="${origin}/beta">Back to your dashboard</a></p>`
   });
 
-async function showFeedback(request, env) {
+async function showFeedback(/** @type {Request} */ request, /** @type {Env} */ env) {
   const url = new URL(request.url);
   const row = await feedbackRow(env, url.pathname.split("/").pop());
   if (!row) return gone(url.origin);
@@ -206,7 +214,7 @@ async function showFeedback(request, env) {
   });
 }
 
-async function saveFeedback(request, env) {
+async function saveFeedback(/** @type {Request} */ request, /** @type {Env} */ env) {
   const url = new URL(request.url);
   const row = await feedbackRow(env, url.pathname.split("/").pop());
   if (!row) return gone(url.origin);
@@ -222,23 +230,25 @@ async function saveFeedback(request, env) {
     .bind(
       new Date().toISOString(),
       score,
-      cleanText(String(form.get("quote") || ""), 600),
-      form.get("publish") === "yes" ? 1 : 0,
-      cleanText(String(form.get("name") || ""), 120),
+      cleanText(String(/** @type {FormData} */ (form).get("quote") || ""), 600),
+      /** @type {FormData} */ (form).get("publish") === "yes" ? 1 : 0,
+      cleanText(String(/** @type {FormData} */ (form).get("name") || ""), 120),
       row.token
     )
     .run();
   return thanks(url.origin);
 }
 
-async function listFeedback(request, env) {
+async function listFeedback(/** @type {Request} */ request, /** @type {Env} */ env) {
   const admin = await adminAccessStatus(request, env, "view-feedback");
   if (!admin.ok) return adminDeniedJson(admin);
   await logAdminAction(request, env, "view-feedback", true, admin.actorEmail);
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT token, owner_email, target_host, first_score, latest_score, asked_at, answered_at, recommend_score, quote,
+  const { results = [] } = /** @type {{ results?: { answered_at: string | null, recommend_score: number }[] }} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT token, owner_email, target_host, first_score, latest_score, asked_at, answered_at, recommend_score, quote,
        publish_ok, display_name, approved_at FROM customer_feedback ORDER BY asked_at DESC LIMIT 200`
-  ).all();
+    ).all()
+  );
   const answered = results.filter((row) => row.answered_at);
   const promoters = answered.filter((row) => row.recommend_score >= 9).length;
   const detractors = answered.filter((row) => row.recommend_score <= 6).length;
@@ -257,7 +267,11 @@ async function listFeedback(request, env) {
   });
 }
 
-async function approveFeedback(request, env, params) {
+async function approveFeedback(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ token?: string }} */ params
+) {
   const admin = await adminAccessStatus(request, env, "approve-feedback");
   if (!admin.ok) return adminDeniedJson(admin);
   const result = await env.WAITLIST_DB.prepare(
@@ -272,7 +286,7 @@ async function approveFeedback(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
-async function cancelEvent(env, eventId) {
+async function cancelEvent(/** @type {Env} */ env, /** @type {string | undefined} */ eventId) {
   if (!/^[0-9a-f-]{36}$/.test(eventId || "")) return null;
   return env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key FROM offer_entitlement_events
@@ -282,7 +296,7 @@ async function cancelEvent(env, eventId) {
     .first();
 }
 
-async function showCancelFeedback(request, env) {
+async function showCancelFeedback(/** @type {Request} */ request, /** @type {Env} */ env) {
   const url = new URL(request.url);
   const event = await cancelEvent(env, url.pathname.split("/").pop());
   if (!event) return gone(url.origin);
@@ -306,20 +320,20 @@ async function showCancelFeedback(request, env) {
   });
 }
 
-const cancelThanks = (origin) =>
+const cancelThanks = (/** @type {string} */ origin) =>
   page(origin, {
     title: "Thank you",
     body: `<p>Got it. If something we change would bring you back, I'll tell you once, and only once.</p><p><a class="btn btn-secondary" href="${origin}/beta">Your reports stay here</a></p>`
   });
 
-async function saveCancelFeedback(request, env) {
+async function saveCancelFeedback(/** @type {Request} */ request, /** @type {Env} */ env) {
   const url = new URL(request.url);
   const event = await cancelEvent(env, url.pathname.split("/").pop());
   if (!event) return gone(url.origin);
   const form = await request.formData().catch(() => null);
   const reason = String(form?.get("reason") || "");
   if (!Object.hasOwn(CANCEL_REASON_CATEGORY, reason)) return showCancelFeedback(request, env);
-  const detail = cleanText(String(form.get("detail") || ""), 600);
+  const detail = cleanText(String(/** @type {FormData} */ (form).get("detail") || ""), 600);
   await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO cancel_feedback (event_id, owner_email, offer_key, reason, reason_category, detail, answered_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -337,7 +351,7 @@ async function saveCancelFeedback(request, env) {
   return cancelThanks(url.origin);
 }
 
-async function cancelReasonCounts(env, sinceIso) {
+async function cancelReasonCounts(/** @type {Env} */ env, /** @type {string} */ sinceIso) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT reason, COUNT(*) AS n FROM cancel_feedback WHERE answered_at >= ? GROUP BY reason ORDER BY n DESC`
   )

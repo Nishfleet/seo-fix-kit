@@ -1,2 +1,0 @@
-TS7006: Parameter 'outcomes' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.

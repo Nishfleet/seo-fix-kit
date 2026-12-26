@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 import { BusyButton } from "./BusyButton.jsx";
 import { Icon } from "./Icon.jsx";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
+import { afterOverlayLeaves, holdHistoryEntry } from "../lib/overlay-history.js";
 import "./side-panel.css";
 
 const CLOSE_ANIMATION = "side-panel-out";
@@ -113,6 +114,7 @@ export function SidePanel({
   const closeRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const closing = useRef(/** @type {null | true | (() => void)} */ (null));
   const closedHere = useRef(false);
+  const leaveEntry = useRef(/** @type {() => void} */ (() => {}));
   const onCloseRef = useRef(onClose);
   const titleId = useId();
   const titleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
@@ -121,6 +123,7 @@ export function SidePanel({
     const dialog = ref.current;
     if (!dialog?.open || closing.current) return;
     closing.current = true;
+    leaveEntry.current();
     const stop = slideOut(dialog, () => {
       closing.current = null;
       dialog.removeAttribute("data-closing");
@@ -128,7 +131,8 @@ export function SidePanel({
         closedHere.current = true;
         dialog.close();
       }
-      onCloseRef.current();
+      const tell = () => onCloseRef.current();
+      if (!afterOverlayLeaves(tell)) tell();
     });
     if (stop && closing.current) closing.current = stop;
   }, []);
@@ -151,6 +155,11 @@ export function SidePanel({
   }, [requestClose, focusSelf]);
 
   useEffect(() => {
+    leaveEntry.current = holdHistoryEntry(requestClose);
+    return () => queueMicrotask(leaveEntry.current);
+  }, [requestClose]);
+
+  useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
@@ -161,6 +170,7 @@ export function SidePanel({
       closing.current = null;
       if (typeof stop === "function") stop();
       dialog.removeAttribute("data-closing");
+      leaveEntry.current = holdHistoryEntry(requestClose);
       if (dialog.open && !dialog.matches(":modal")) {
         dialog.close();
         dialog.showModal();
@@ -179,7 +189,7 @@ export function SidePanel({
       if (active instanceof HTMLElement && active !== body && body.contains(active))
         active.scrollIntoView({ block: "nearest" });
     }
-  }, [title, focusSelf]);
+  }, [title, focusSelf, requestClose]);
 
   return (
     <dialog

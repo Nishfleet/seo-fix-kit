@@ -5,6 +5,7 @@ import { OFFER_KEYS, PLAN_LIST_PRICES } from "../../shared/offers.js";
 
 const MAX_SOURCES = 8;
 
+/** @param {{ utm_source?: unknown, referrer?: string | null, owner?: unknown }} [row] `owner` lets lead rows that carry neither field pass */
 export function channelFor(row = {}) {
   const tag = String(row.utm_source || "")
     .trim()
@@ -19,7 +20,7 @@ export function channelFor(row = {}) {
   return "direct";
 }
 
-export async function salesBySource(env, sinceIso) {
+export async function salesBySource(/** @type {Env} */ env, /** @type {string} */ sinceIso) {
   const db = env.WAITLIST_DB;
   const [leads, fixPacks, plans] = await Promise.all([
     db.prepare(`SELECT email, utm_source, referrer FROM waitlist_leads WHERE created_at >= ?`).bind(sinceIso).all(),
@@ -56,7 +57,7 @@ export async function salesBySource(env, sinceIso) {
   }
 
   const table = new Map();
-  const bucket = (channel) => {
+  const bucket = (/** @type {string} */ channel) => {
     if (!table.has(channel)) table.set(channel, { source: channel, signIns: 0, buyers: new Set(), revenue: {} });
     return table.get(channel);
   };
@@ -84,7 +85,7 @@ export async function salesBySource(env, sinceIso) {
     .slice(0, MAX_SOURCES);
 }
 
-const monthlyPriceMinor = (offerKey) => PLAN_LIST_PRICES[offerKey]?.amountMinor || 0;
+const monthlyPriceMinor = (/** @type {string} */ offerKey) => PLAN_LIST_PRICES[offerKey]?.amountMinor || 0;
 
 const PLAN_ENV = {
   [OFFER_KEYS.MONITORING]: ["DODO_SEOFIXKIT_PRODUCT_MONITORING_ID", "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"],
@@ -93,17 +94,21 @@ const PLAN_ENV = {
 const PLAN_OFFERS = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE];
 const ENDING_EVENTS = new Set(["subscription_inactive", "subscription_product_identity_rejected"]);
 
-export function listPriceMinor(env, offerKey, productId = "") {
+export function listPriceMinor(/** @type {Env} */ env, /** @type {string} */ offerKey, productId = "") {
   const tier = Object.entries(PRICE_TIERS).find(([name]) =>
     (PLAN_ENV[offerKey] || []).some(
-      (base) => productId && String(env?.[regionalEnvName(base, name)] || "") === productId
+      (base) =>
+        productId &&
+        String(
+          /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (env))?.[regionalEnvName(base, name)] || ""
+        ) === productId
     )
   );
   const discount = tier ? tier[1].discountPercent : 0;
   return Math.round(monthlyPriceMinor(offerKey) * (1 - discount / 100));
 }
 
-const parse = (text) => {
+const parse = (/** @type {string | null | undefined} */ text) => {
   try {
     return JSON.parse(text || "{}") || {};
   } catch {
@@ -111,7 +116,10 @@ const parse = (text) => {
   }
 };
 
-export async function revenueTimeline(env) {
+/** @typedef {{ owner: string, offer_key: string, event: string, to_status: string, created_at: string, detail_json: string | null, amount: number, currency: string | null, cadence: string | null, cadence_count: number | null }} RevenueEventRow */
+/** @typedef {{ owner: string, offer_key: string, product_id: string, created_at: string }} ActivePlanRow */
+
+export async function revenueTimeline(/** @type {Env} */ env) {
   const db = env.WAITLIST_DB;
   const [events, entitlements] = await Promise.all([
     db
@@ -138,11 +146,12 @@ export async function revenueTimeline(env) {
       .bind(...PLAN_OFFERS)
       .all()
   ]);
+  /** @type {Parameters<typeof buildTimeline>[0]} */
   const changes = [];
   const started = new Set();
   let estimated = 0;
   let priced = 0;
-  for (const row of events.results || []) {
+  for (const row of /** @type {RevenueEventRow[]} */ (events.results || [])) {
     const detail = parse(row.detail_json);
     if (detail.test === true) continue;
     const at = Date.parse(row.created_at);
@@ -164,7 +173,7 @@ export async function revenueTimeline(env) {
       changes.push({ owner: row.owner, offer: row.offer_key, at, mrrMinor: 0 });
     }
   }
-  for (const row of entitlements.results || []) {
+  for (const row of /** @type {ActivePlanRow[]} */ (entitlements.results || [])) {
     if (started.has(`${row.owner}|${row.offer_key}`)) continue;
     estimated += 1;
     changes.push({
@@ -177,16 +186,25 @@ export async function revenueTimeline(env) {
   return { timeline: buildTimeline(changes), priced, estimated };
 }
 
-export function currentMrrMinor(timeline, now = Date.now()) {
+export function currentMrrMinor(
+  /** @type {import("../../shared/revenue-metrics.js").Timeline} */ timeline,
+  now = Date.now()
+) {
   let total = 0;
   for (const entry of timeline.values()) total += mrrAt(entry, now + 1);
   return total;
 }
 
-export async function subscriptionSummary(env, sinceIso) {
+export async function subscriptionSummary(/** @type {Env} */ env, /** @type {string} */ sinceIso) {
   const annualIds = [
-    ...planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"),
-    ...planProductIds(env, "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID")
+    ...planProductIds(
+      /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (env)),
+      "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"
+    ),
+    ...planProductIds(
+      /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (env)),
+      "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID"
+    )
   ];
   const yearlyIds = annualIds.length ? annualIds : ["-"];
   const [active, ended, { timeline }] = await Promise.all([
@@ -207,7 +225,7 @@ export async function subscriptionSummary(env, sinceIso) {
       .first(),
     revenueTimeline(env)
   ]);
-  const row = (key) => (active.results || []).find((entry) => entry.offer_key === key) || {};
+  const row = (/** @type {string} */ key) => (active.results || []).find((entry) => entry.offer_key === key) || {};
   const pro = Number(row(OFFER_KEYS.MONITORING).n || 0);
   const agency = Number(row(OFFER_KEYS.AGENCY_WORKSPACE).n || 0);
   const proYearly = Number(row(OFFER_KEYS.MONITORING).yearly || 0);
@@ -222,11 +240,11 @@ export async function subscriptionSummary(env, sinceIso) {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+const pct = (/** @type {number} */ part, /** @type {number} */ whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
-export async function accountHealth(env, now = Date.now()) {
+export async function accountHealth(/** @type {Env} */ env, now = Date.now()) {
   const db = env.WAITLIST_DB;
-  const iso = (days) => new Date(now - days * DAY_MS).toISOString();
+  const iso = (/** @type {number} */ days) => new Date(now - days * DAY_MS).toISOString();
   const [activation, retention, heavy] = await Promise.all([
     db
       .prepare(
@@ -276,7 +294,7 @@ export async function accountHealth(env, now = Date.now()) {
   };
 }
 
-export async function aiEngineHealth(env, sinceIso) {
+export async function aiEngineHealth(/** @type {Env} */ env, /** @type {string} */ sinceIso) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT provider, model,
             SUM(CASE WHEN error IS NULL OR error = '' THEN 1 ELSE 0 END) AS answered,

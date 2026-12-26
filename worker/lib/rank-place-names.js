@@ -1,6 +1,10 @@
 import { placeCodeOfMarket } from "../../shared/rank-places.js";
 
-export async function rankPlaceNames(env, ownerEmail, rows) {
+export async function rankPlaceNames(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {{ market: string }[]} */ rows
+) {
   const codes = [...new Set(rows.map((row) => placeCodeOfMarket(row.market)).filter(Boolean))].slice(0, 90);
   if (!codes.length || !env?.WAITLIST_DB) return new Map();
   const found = await env.WAITLIST_DB.prepare(

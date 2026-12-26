@@ -10,7 +10,7 @@ export const EMAIL_DOMAIN_TOO_LONG =
 
 const FIELDS = ["agencySite", "clientSite", "email", "note", "company", "started"];
 
-const site = (missing) =>
+const site = (/** @type {string} */ missing) =>
   z.unknown().transform((value, ctx) => {
     const raw = String(value ?? "")
       .trim()
@@ -40,18 +40,20 @@ const FreeFixBody = body({
   started: text(20)
 });
 
-export function freeFixMessage({ agencySite, clientSite, note }) {
+export function freeFixMessage(
+  /** @type {{ agencySite: string, clientSite: string, note: string }} */ { agencySite, clientSite, note }
+) {
   return ["Free fix request", `Agency site: ${agencySite}`, `Client site: ${clientSite}`, note ? `Note: ${note}` : ""]
     .filter(Boolean)
     .join("\n");
 }
 
-export async function freeFixRequest(request, env, now = Date.now()) {
+export async function freeFixRequest(/** @type {Request} */ request, /** @type {Env} */ env, now = Date.now()) {
   const form = await request.formData().catch(() => null);
   const values = Object.fromEntries(FIELDS.map((key) => [key, String(form?.get(key) ?? "")]));
   const parsed = FreeFixBody.safeParse(values);
   if (!parsed.success) {
-    const errors = {};
+    const errors = /** @type {Record<string, string>} */ ({});
     for (const issue of parsed.error.issues) {
       const key = String(issue.path[0] || "");
       if (key && !errors[key]) errors[key] = issue.message;
@@ -68,6 +70,7 @@ export async function freeFixRequest(request, env, now = Date.now()) {
     pagePath: "/agencies",
     subject: `Free fix request: ${new URL(input.clientSite).hostname}`
   });
-  if (!saved.ok) return { status: saved.status, values, errors: {}, error: saved.body.error };
+  if (!saved.ok)
+    return { status: saved.status, values, errors: {}, error: /** @type {{ error: string }} */ (saved.body).error };
   return { status: 303, sent: true };
 }

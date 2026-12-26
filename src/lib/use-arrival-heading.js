@@ -27,11 +27,18 @@ export function useArrivalHeading() {
   const request = arrival || asked;
   const handled = useRef(/** @type {unknown} */ (undefined));
   const arrivedAt = useLocationSelector((location) => location.arrivedAt || 0);
+  const byShortcut = useLocationSelector((location) => location.type === "PUSH" && Boolean(location.state?.shortcut));
   useEffect(() => {
     if (Object.is(handled.current, request)) return;
     if (request && !heading.current) return;
     handled.current = request;
-    if (request && !focusMovedSince(arrival ? arrivedAt : 0)) focusInPlace(heading.current, { reveal: false });
+    if (!request || focusMovedSince(arrival ? arrivedAt : 0)) return;
+    const target = heading.current;
+    if (byShortcut) {
+      target.dataset.shortcutFocus = "";
+      target.addEventListener("blur", () => delete target.dataset.shortcutFocus, { once: true });
+    }
+    focusInPlace(target, { reveal: false, focusVisible: byShortcut });
   });
   return heading;
 }

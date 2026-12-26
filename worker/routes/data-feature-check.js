@@ -50,16 +50,17 @@ export const DATAFORSEO_CHECKS = Object.freeze([
   }
 ]);
 
-const round = (value) => Number((Number(value) || 0).toFixed(4));
+const round = (/** @type {unknown} */ value) => Number((Number(value) || 0).toFixed(4));
 
-function dataForSeoAuth(env) {
+function dataForSeoAuth(/** @type {Env} */ env) {
   return `Basic ${btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`)}`;
 }
 
+/** @param {{ items?: unknown, items_count?: number } | null | undefined} result */
 function countOf(result) {
   if (!result) return 0;
   if (Array.isArray(result.items)) return result.items.length;
-  if (Number.isFinite(result.items_count)) return result.items_count;
+  if (Number.isFinite(result.items_count)) return /** @type {number} */ (result.items_count);
   return 1;
 }
 
@@ -100,7 +101,7 @@ async function runDataForSeoCheck(env, check, fetcher) {
     return {
       ...base,
       ok: false,
-      detail: String(error?.message || error).slice(0, 300),
+      detail: String(/** @type {{ message?: string }} */ (error)?.message || error).slice(0, 300),
       usd: 0,
       ms: Date.now() - started
     };
@@ -126,7 +127,7 @@ async function runEngineCheck(env, engine, fetcher) {
     return {
       ...base,
       ok: false,
-      detail: String(error?.message || error).slice(0, 300),
+      detail: String(/** @type {{ message?: string }} */ (error)?.message || error).slice(0, 300),
       usd: null,
       ms: Date.now() - started
     };
@@ -162,7 +163,11 @@ export async function runDataFeatureChecks(env, fetcher = safeFetch) {
   };
 }
 
-export async function dataFeatureCheckAdmin(request, env, fetcher = safeFetch) {
+export async function dataFeatureCheckAdmin(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  fetcher = safeFetch
+) {
   const admin = await adminAccessStatus(request, env, "data-feature-check");
   if (!admin.ok) return adminDeniedJson(admin);
   const day = dayWindow(new Date());

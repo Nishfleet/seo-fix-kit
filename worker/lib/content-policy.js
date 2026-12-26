@@ -1,6 +1,10 @@
 import { normalizeEmail } from "./text.js";
 
-export async function contentPolicyFor(env, ownerEmail, targetHost) {
+export async function contentPolicyFor(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ targetHost
+) {
   const owner = normalizeEmail(ownerEmail || "");
   const host = String(targetHost || "").toLowerCase();
   if (!owner || !host) return "";
@@ -16,7 +20,15 @@ export async function contentPolicyFor(env, ownerEmail, targetHost) {
   }
 }
 
-export async function saveContentPolicy(env, { ownerEmail, targetHost, rulesText, byEmail }) {
+export async function saveContentPolicy(
+  /** @type {Env} */ env,
+  /** @type {{ ownerEmail: string, targetHost: string, rulesText: string, byEmail?: string }} */ {
+    ownerEmail,
+    targetHost,
+    rulesText,
+    byEmail
+  }
+) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO content_policies (owner_email, target_host, rules_text, updated_by_email, updated_at) VALUES
       (?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host) DO UPDATE SET rules_text = excluded.rules_text,

@@ -80,6 +80,27 @@ function BetaRoute() {
 /** @description Owns the page's scroll across navigations, so the browser never restores an offset by itself before
  *   the page it belongs to has drawn. A link opens a page at the top; Back or Forward to another page returns it to
  *   where it was left. A page's own views, such as a report's Repair board, place their own scroll. */
+const READER_MOVES = ["wheel", "touchstart", "pointerdown", "keydown"];
+
+/** @param {number} top where the reader left the page @returns {(() => void) | undefined} stops waiting
+ * @description Scrolls back there. The arriving page can still be shorter than that while the page being left, or its
+ *   own loading shape, is drawn, so the scroll is made again as the page grows, until the reader moves it. */
+function scrollBackTo(top) {
+  window.scrollTo(0, top);
+  if (window.scrollY >= top - 1) return undefined;
+  const stop = () => {
+    sizes.disconnect();
+    for (const type of READER_MOVES) window.removeEventListener(type, stop);
+  };
+  const sizes = new ResizeObserver(() => {
+    window.scrollTo(0, top);
+    if (window.scrollY >= top - 1) stop();
+  });
+  sizes.observe(document.body);
+  for (const type of READER_MOVES) window.addEventListener(type, stop, { passive: true });
+  return stop;
+}
+
 function PageScroll() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
@@ -94,7 +115,8 @@ function PageScroll() {
   useLayoutEffect(() => {
     const moved = lastPath.current !== pathname;
     lastPath.current = pathname;
-    if (moved && navigationType === "POP") window.scrollTo(0, offsets.current.get(pathname) ?? 0);
+    if (moved && navigationType === "POP") return scrollBackTo(offsets.current.get(pathname) ?? 0);
+    return undefined;
   }, [pathname, navigationType]);
   useEffect(() => {
     if (navigationType === "PUSH" && !window.history.state?.usr?.keepScroll) window.scrollTo(0, 0);

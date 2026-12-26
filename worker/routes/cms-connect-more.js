@@ -96,26 +96,32 @@ async function connectContext(request, env, provider, schema) {
   return { ...context, body: parsed.data };
 }
 
-const refused = (message) => jsonNoStore({ error: message }, 400);
+/** @param {string} message @param {string} [field] the form field the refusal is about */
+const refused = (message, field) => jsonNoStore({ error: message, ...(field ? { field } : {}) }, 400);
 
 async function tokenConnection(provider, data, siteHost) {
   if (provider === "ghost") {
     const adminUrl = normalizeGhostUrl(data.adminUrl);
     if (!adminUrl || !parseGhostAdminKey(data.adminKey))
       return {
+        field: adminUrl ? "adminKey" : "adminUrl",
         error: "Enter your Ghost admin address and an Admin API key (Settings, Integrations, Add custom integration)."
       };
     const connection = { meta: { adminUrl }, credentials: { adminKey: data.adminKey.trim() } };
     const site = (await ghostJson(customerSiteRequest, connection, "GET", "/site/"))?.site;
     if (comparableHost(site?.url || "") !== siteHost)
       return {
+        field: "adminUrl",
         error: `That Ghost site is published at ${comparableHost(site?.url || "") || "another address"}, not ${siteHost}.`
       };
     return { ...connection, accountLabel: site?.title || siteHost };
   }
   if (provider === "contentful") {
     if (!CONTENTFUL_ID.test(data.spaceId) || !data.token)
-      return { error: "Enter your Contentful space ID and a personal access token (Settings, CMA tokens)." };
+      return {
+        field: CONTENTFUL_ID.test(data.spaceId) ? "token" : "spaceId",
+        error: "Enter your Contentful space ID and a personal access token (Settings, CMA tokens)."
+      };
     const connection = {
       id: `check-${data.spaceId}`,
       meta: {
@@ -131,6 +137,7 @@ async function tokenConnection(provider, data, siteHost) {
     const dataset = data.dataset || "production";
     if (!SANITY_PROJECT.test(data.projectId) || !SANITY_DATASET.test(dataset) || !data.token)
       return {
+        field: !SANITY_PROJECT.test(data.projectId) ? "projectId" : !SANITY_DATASET.test(dataset) ? "dataset" : "token",
         error: "Enter your Sanity project ID, dataset and an Editor API token (manage.sanity.io, API, Tokens)."
       };
     const connection = { meta: { projectId: data.projectId, dataset }, credentials: { token: data.token } };
@@ -148,24 +155,31 @@ async function tokenConnection(provider, data, siteHost) {
       .toLowerCase();
     if (!BIGCOMMERCE_HASH.test(storeHash) || !data.token)
       return {
+        field: BIGCOMMERCE_HASH.test(storeHash) ? "token" : "storeHash",
         error: "Enter your BigCommerce store hash and an API account access token (Settings, Store-level API accounts)."
       };
     const connection = { meta: { storeHash }, credentials: { token: data.token.trim() } };
     const host = await bigcommerceStoreHost(vendorRequest, connection);
     if (host !== siteHost)
-      return { error: `That BigCommerce store is published at ${host || "another address"}, not ${siteHost}.` };
+      return {
+        field: "storeHash",
+        error: `That BigCommerce store is published at ${host || "another address"}, not ${siteHost}.`
+      };
     return { ...connection, accountLabel: host };
   }
   if (provider === "magento") {
     const baseUrl = httpsBase(data.baseUrl);
     if (!baseUrl || !data.token)
-      return { error: "Enter your Magento store address and an integration access token (System, Integrations)." };
+      return {
+        field: baseUrl ? "token" : "baseUrl",
+        error: "Enter your Magento store address and an integration access token (System, Integrations)."
+      };
     const connection = { meta: { baseUrl }, credentials: { token: data.token.trim() } };
     const configs = await magentoJson(customerSiteRequest, connection, "GET", "/store/storeConfigs");
-    const hosts = (configs || [])
+    const hosts = /** @type {Array<{ secure_base_url?: string, base_url?: string }>} */ (configs || [])
       .flatMap((item) => [item.secure_base_url, item.base_url])
       .map((url) => comparableHost(url || ""));
-    if (!hosts.includes(siteHost)) return { error: `That Magento store does not serve ${siteHost}.` };
+    if (!hosts.includes(siteHost)) return { field: "baseUrl", error: `That Magento store does not serve ${siteHost}.` };
     return { ...connection, accountLabel: siteHost };
   }
   if (provider === "strapi") {
@@ -173,6 +187,7 @@ async function tokenConnection(provider, data, siteHost) {
     const collections = collectionList(data.collections);
     if (!baseUrl || !collections.length || !data.token)
       return {
+        field: !baseUrl ? "baseUrl" : !collections.length ? "collections" : "token",
         error:
           "Enter your Strapi address, the collections that hold pages (for example articles, pages) and an API token with update access."
       };
@@ -185,6 +200,7 @@ async function tokenConnection(provider, data, siteHost) {
     const region = STORYBLOK_HOSTS[data.region] ? data.region : "eu";
     if (!/^\d{1,12}$/.test(spaceId) || !data.token)
       return {
+        field: /^\d{1,12}$/.test(spaceId) ? "token" : "spaceId",
         error: "Enter your Storyblok space ID and a personal access token (My account, Personal access tokens)."
       };
     const connection = { meta: { spaceId, region }, credentials: { token: data.token.trim() } };
@@ -194,12 +210,18 @@ async function tokenConnection(provider, data, siteHost) {
   if (provider === "duda") {
     const siteName = String(data.siteName || "").trim();
     if (!/^[\w-]{3,60}$/.test(siteName) || !data.user || !data.password)
-      return { error: "Enter your Duda site ID and your API user and password (Duda partner API)." };
+      return {
+        field: !/^[\w-]{3,60}$/.test(siteName) ? "siteName" : !data.user ? "user" : "password",
+        error: "Enter your Duda site ID and your API user and password (Duda partner API)."
+      };
     const connection = { meta: { siteName }, credentials: { user: data.user.trim(), password: data.password } };
     const site = await dudaJson(vendorRequest, connection, "GET", "");
     const host = comparableHost(site?.site_domain ? `https://${site.site_domain}` : "");
     if (host !== siteHost)
-      return { error: `That Duda site is published at ${host || "another address"}, not ${siteHost}.` };
+      return {
+        field: "siteName",
+        error: `That Duda site is published at ${host || "another address"}, not ${siteHost}.`
+      };
     return { ...connection, accountLabel: host };
   }
   if (provider === "payload") {
@@ -208,6 +230,7 @@ async function tokenConnection(provider, data, siteHost) {
     const authCollection = String(data.authCollection || "users").trim();
     if (!baseUrl || !collections.length || !data.token || !/^[a-z][a-z0-9-]{0,60}$/.test(authCollection))
       return {
+        field: !baseUrl ? "baseUrl" : !collections.length ? "collections" : !data.token ? "token" : "authCollection",
         error:
           "Enter your Payload address, the collections that hold pages (for example posts, pages) and an API key from a user with update access."
       };
@@ -244,7 +267,7 @@ export async function connectWithToken(request, env, params) {
       `${PROVIDER_LABELS[provider]} refused those details: ${String(error?.message || error).slice(0, 200)}`
     );
   }
-  if (checked.error) return refused(checked.error);
+  if (checked.error) return refused(checked.error, checked.field);
   const id = await saveConnection(env, {
     ownerEmail: context.access.ownerEmail,
     provider,

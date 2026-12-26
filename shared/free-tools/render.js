@@ -1,6 +1,21 @@
 import { SERP_LIMITS, estimateTextWidth, truncateToWidth } from "./generators.js";
 import { isFieldVisible } from "./catalog.js";
 
+/** @typedef {{ label?: unknown, value?: unknown, plain?: boolean }} Detail */
+/** @typedef {{ label?: unknown, value?: unknown, tone?: string, wide?: boolean }} StatRow */
+/** @typedef {Record<string, unknown>} TableRow */
+/** @typedef {{ key: string, label: string }} Column */
+/** @typedef {{ level: "fail" | "error" | "warn" | "info", text?: unknown, href?: string, retry?: boolean }} Note */
+/** @typedef {{ kind: string, title?: string, description?: string, url?: string, image?: string, large?: boolean,
+ *   badImage?: boolean, measurements?: Detail[], ok?: boolean, headline?: string, details?: Detail[], rows?: StatRow[],
+ *   summary?: string | null, tables?: { title?: string, rows: TableRow[] }[] }} Preview */
+/** @typedef {import("./catalog.js").ToolField} Field */
+/** @typedef {{ slug: string, title: string, description: string, live?: unknown, fields: Field[] }} Tool */
+/** @typedef {{ empty?: boolean, unusable?: boolean, notes: Note[], code?: string, filename?: string, language?: string,
+ *   countsTips?: boolean, checked?: boolean, unreached?: boolean, preview?: Preview | null }} ToolResult */
+/** @typedef {import("./generators.js").TextMeasure} Measure */
+
+/** @param {unknown} value */
 export function esc(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -10,6 +25,7 @@ export function esc(value) {
     .replace(/'/g, "&#39;");
 }
 
+/** @param {Field} field @param {unknown} value @param {string} id */
 function fieldControl(field, value, id) {
   const about = [
     field.help ? field.label : `The ${String(field.label).toLowerCase()} to use`,
@@ -25,7 +41,7 @@ function fieldControl(field, value, id) {
     return `<textarea class="field tool-textarea${prose}${lines}"${lines ? ' wrap="off"' : ""} ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
   }
   if (field.type === "select") {
-    const options = field.options
+    const options = /** @type {NonNullable<Field["options"]>} */ (field.options)
       .map(
         (option) =>
           `<option value="${esc(option.value)}"${option.value === value ? " selected" : ""}>${esc(option.label)}</option>`
@@ -39,6 +55,7 @@ function fieldControl(field, value, id) {
   return `<input class="field" type="${type}" ${common} value="${esc(value)}"${extra} />`;
 }
 
+/** @param {Tool} tool */
 export function webmcpFormAttributes(tool) {
   const name = tool.slug.replace(/[^a-z0-9]+/gi, "_");
   const field = tool.fields.find((item) =>
@@ -49,6 +66,7 @@ export function webmcpFormAttributes(tool) {
   return `toolname="${esc(name)}" tooldescription="${esc(description)}"`;
 }
 
+/** @param {Tool} tool @param {Record<string, unknown>} values */
 export function renderFields(tool, values) {
   return tool.fields
     .map((field) => {
@@ -65,9 +83,10 @@ export function renderFields(tool, values) {
     .join("\n        ");
 }
 
+/** @param {string | undefined} url */
 function hostAndPath(url) {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(/** @type {string} */ (url));
     const crumbs = parsed.pathname.split("/").filter(Boolean);
     return { host: parsed.hostname.replace(/^www\./, ""), crumbs };
   } catch {
@@ -75,6 +94,8 @@ function hostAndPath(url) {
   }
 }
 
+/** @param {Preview} preview
+ * @param {{ measure: Measure, descriptionPx: number, variant: "desktop" | "mobile" }} options */
 function serpCard(preview, { measure, descriptionPx, variant }) {
   const title = truncateToWidth(preview.title || "Untitled page", SERP_LIMITS.titlePx, SERP_LIMITS.titleFont, measure);
   const description = truncateToWidth(preview.description || "", descriptionPx, SERP_LIMITS.descriptionFont, measure);
@@ -88,6 +109,7 @@ function serpCard(preview, { measure, descriptionPx, variant }) {
           </figure>`;
 }
 
+/** @param {Preview} preview */
 function socialCard(preview) {
   const { host } = hostAndPath(preview.url);
   const image = preview.image
@@ -103,6 +125,7 @@ function socialCard(preview) {
           </figure>`;
 }
 
+/** @param {TableRow[]} rows @param {Column[]} columns */
 function rowsTable(rows, columns) {
   if (!rows.length) return `<p class="tool-empty">Nothing repeats yet.</p>`;
   return `<table class="tool-table">
@@ -111,6 +134,7 @@ function rowsTable(rows, columns) {
           </table>`;
 }
 
+/** @param {Preview | null | undefined} preview @param {Measure} measure */
 function renderPreview(preview, measure) {
   if (!preview) return "";
   switch (preview.kind) {
@@ -128,22 +152,24 @@ function renderPreview(preview, measure) {
     case "verdict":
       return `<div class="tool-preview verdict ${preview.ok ? "verdict-ok" : "verdict-blocked"}" role="status">
           <p class="verdict-headline"><span aria-hidden="true">${preview.ok ? "✓" : "✕"}</span> ${esc(preview.headline)}</p>
-          <dl class="tool-measure">${preview.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${breakable(d.value)}</code>`}</dd></div>`).join("")}</dl>
+          <dl class="tool-measure">${/** @type {Detail[]} */ (preview.details).map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${breakable(d.value)}</code>`}</dd></div>`).join("")}</dl>
         </div>`;
     case "stats":
-      return `<dl class="tool-stats">${preview.rows.map(statTile).join("")}</dl>`;
+      return `<dl class="tool-stats">${/** @type {StatRow[]} */ (preview.rows).map(statTile).join("")}</dl>`;
     case "tables":
       return `${preview.summary ? `<p class="tool-summary">${esc(preview.summary)}</p>` : ""}
-        <div class="tool-tables">${preview.tables
-          .map(
-            (table) =>
-              `<section><h3>${esc(table.title)}</h3>${rowsTable(table.rows, [
-                { key: "phrase", label: "Phrase" },
-                { key: "count", label: "Times" },
-                { key: "density", label: "Share" }
-              ])}</section>`
-          )
-          .join("")}</div>`;
+        <div class="tool-tables">${
+          /** @type {NonNullable<Preview["tables"]>} */ (preview.tables)
+            .map(
+              (table) =>
+                `<section><h3>${esc(table.title)}</h3>${rowsTable(table.rows, [
+                  { key: "phrase", label: "Phrase" },
+                  { key: "count", label: "Times" },
+                  { key: "density", label: "Share" }
+                ])}</section>`
+            )
+            .join("")
+        }</div>`;
     default:
       return "";
   }
@@ -151,12 +177,14 @@ function renderPreview(preview, measure) {
 
 const NOTE_LABELS = { fail: "Didn’t run", error: "Fix", warn: "Check", info: "Tip" };
 
+/** @param {unknown} text */
 function breakable(text) {
   return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
 }
 
 const QUOTE_SHOWN_MAX = 60;
 
+/** @param {unknown} text */
 function clipQuotes(text) {
   return String(text ?? "")
     .split(/("[^"]*")/)
@@ -168,6 +196,7 @@ function clipQuotes(text) {
     .join("");
 }
 
+/** @param {StatRow} row */
 function statTile(row) {
   const value = String(row.value ?? "");
   const classes = [row.tone && `stat-${row.tone}`, row.wide && "stat-text"].filter(Boolean).join(" ");
@@ -175,6 +204,7 @@ function statTile(row) {
   return `<div${classes ? ` class="${esc(classes)}"` : ""}><dt>${esc(row.label)}</dt><dd${title}>${esc(value)}</dd></div>`;
 }
 
+/** @param {Note} note */
 function noteBody(note) {
   const text = note.href ? `<a href="${note.href}">${clipQuotes(note.text)}</a>` : clipQuotes(note.text);
   const retry =
@@ -184,6 +214,7 @@ function noteBody(note) {
   return `<span class="note-text">${text}</span>${retry}`;
 }
 
+/** @param {Note[]} notes @param {boolean} empty */
 function renderNotes(notes, empty) {
   if (!notes.length) return empty ? "" : `<p class="tool-ok"><span aria-hidden="true">✓</span> No problems found.</p>`;
   const order = { fail: -1, error: 0, warn: 1, info: 2 };
@@ -196,6 +227,8 @@ function renderNotes(notes, empty) {
     .join("")}</ul>`;
 }
 
+/** @param {ToolResult} result
+ * @param {{ measure?: Measure, countTips?: boolean }} [options] */
 export function renderOutput(result, { measure = estimateTextWidth, countTips = false } = {}) {
   const empty = Boolean(result.empty);
   const off = empty || result.unusable ? " disabled" : "";
@@ -243,6 +276,8 @@ export function renderOutput(result, { measure = estimateTextWidth, countTips = 
         ${lead ? "" : notes}`;
 }
 
+/** @param {{ id: string, title: string,
+ *   items: { id: string, text: string, auto?: unknown, tool?: string }[] }[]} checklist */
 export function renderChecklist(checklist) {
   const total = checklist.reduce((sum, group) => sum + group.items.length, 0);
   const groups = checklist

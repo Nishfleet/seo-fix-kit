@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
-import { Badge } from "../../components/AppStates.jsx";
+import { Badge, LoadError } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { apiFetch } from "../../api.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
@@ -28,6 +28,16 @@ export function SsoCard() {
     onSuccess: (data) => queryClient.setQueryData(SSO_SETTINGS_KEY, data)
   });
   const data = settings.data;
+  if (!data && settings.errorUpdatedAt) {
+    return (
+      <section className="app-card" aria-labelledby="sso-title">
+        <div className="app-card-head">
+          <h2 id="sso-title">Require single sign-on</h2>
+        </div>
+        <LoadError error={settings.error} what="your single sign-on settings" onRetry={() => settings.refetch()} />
+      </section>
+    );
+  }
   if (!data?.providers?.length) return null;
   const ready = data.unlocked && data.eligible && !data.claimedByOther;
   const enabled = save.isPending ? save.variables : Boolean(data.requireSso);

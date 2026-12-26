@@ -10,12 +10,14 @@ const OPEN_STATUSES = ["paid", "in_progress"];
 const RERUN_AFTER_DAYS = 3;
 const RERUN_FOR_DAYS = 30;
 
+/** @param {{ beforeScore: number, afterScore: number, beforeFindings: number, afterFindings: number } | null | undefined} proof */
 function improved(proof) {
   if (!proof) return false;
   if (proof.afterScore < proof.beforeScore) return false;
   return proof.afterScore > proof.beforeScore || proof.afterFindings < proof.beforeFindings;
 }
 
+/** @param {{ beforeScore: number, afterScore: number, beforeFindings: number, afterFindings: number }} proof */
 function deliveryNote(proof) {
   const fixed = Math.max(0, proof.beforeFindings - proof.afterFindings);
   return `Your re-audit scored ${proof.afterScore}, up from ${proof.beforeScore}, with ${fixed} finding${
@@ -23,6 +25,10 @@ function deliveryNote(proof) {
   } fixed and ${proof.afterFindings} left. The before-and-after report is at the link.`;
 }
 
+/** @param {Env} env
+ * @param {string} reportId
+ * @param {string} appOrigin
+ * @param {import("../routes/billing/fix-requests.js").FixRequestRecord} fixRequest */
 async function deliverFixPackFromReport(env, fixRequest, reportId, appOrigin, now = new Date().toISOString()) {
   if (!OPEN_STATUSES.includes(fixRequest?.status) || !fixRequest.paid_at) return { status: "skipped" };
   const final = await validateFinalReportForFixRequest(env, fixRequest, reportId);
@@ -35,7 +41,7 @@ async function deliverFixPackFromReport(env, fixRequest, reportId, appOrigin, no
     return { status: "waiting", reason: "No repair proposal approved yet." };
   }
   const deliveryUrl = `${appOrigin.replace(/\/+$/, "")}/beta/reports/${encodeURIComponent(reportId)}`;
-  const customerNote = deliveryNote(proof);
+  const customerNote = deliveryNote(/** @type {NonNullable<typeof proof>} improved() is false without it */ (proof));
   const updated = await env.WAITLIST_DB.prepare(
     `UPDATE fix_requests SET status = 'delivered', customer_note = ?, delivery_url = ?, final_report_id = ?,
       before_after_summary_json = ?, delivered_at = COALESCE(delivered_at, ?), updated_at = ? WHERE id = ? AND status
@@ -64,20 +70,36 @@ async function deliverFixPackFromReport(env, fixRequest, reportId, appOrigin, no
     .bind(fixRequest.id)
     .first();
   await preserveFixRequestReports(env, row);
-  await notifyFixRequestStatus(env, row, "delivered");
+  await notifyFixRequestStatus(
+    env,
+    /** @type {import("../routes/billing/fix-requests.js").FixRequestRecord} */ (row),
+    "delivered"
+  );
   return { status: "delivered", proof };
 }
 
+/** @param {Env} env
+ * @param {string} appOrigin
+ * @param {{ id?: string, owner_email?: string, target_host?: string | null, url?: string } | null | undefined} report */
 async function deliverFixPacksForReport(env, report, appOrigin) {
   const host = report?.target_host || safeHostname(report?.url || "");
   if (!report?.id || !report.owner_email || !host) return [];
   const results = [];
   for (const fixRequest of await fixPacksAwaitingDelivery(env, report.owner_email, host)) {
-    results.push(await deliverFixPackFromReport(env, fixRequest, report.id, appOrigin));
+    results.push(
+      await deliverFixPackFromReport(
+        env,
+        /** @type {import("../routes/billing/fix-requests.js").FixRequestRecord} */ (fixRequest),
+        report.id,
+        appOrigin
+      )
+    );
   }
   return results;
 }
 
+/** @param {Env} env
+ * @param {{ now?: string, limit?: number, startAudit?: (fixRequest: import("../routes/billing/fix-requests.js").FixRequestRecord) => Promise<{ id?: string } | null | undefined> }} [options] */
 async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 10, startAudit } = {}) {
   if (!startAudit) return [];
   const rerunBefore = isoDaysFromDate(now, -RERUN_AFTER_DAYS);
@@ -87,7 +109,7 @@ async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 
     limit
   });
   const started = [];
-  for (const fixRequest of due) {
+  for (const fixRequest of /** @type {import("../routes/billing/fix-requests.js").FixRequestRecord[]} */ (due)) {
     try {
       const job = await startAudit(fixRequest);
       started.push({ fixRequestId: fixRequest.id, jobId: job?.id || "" });

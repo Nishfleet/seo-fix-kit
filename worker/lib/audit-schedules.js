@@ -6,7 +6,10 @@ import { isoDaysFromDate, safeHostname } from "./text.js";
 import { nextScheduledRun } from "./workspace-settings.js";
 import { trustedAccessMode } from "./founder-access.js";
 
-async function insertAuditSchedule(env, schedule) {
+/** @typedef {{ id: string, owner_email: string, owner_session_hash: string | null, owner_invite_id?: string | null, access_mode: string, target_url: string, target_host: string, max_pages: number, interval_days: number, status: string, next_run_at: string, created_at: string, updated_at: string }} AuditScheduleDraft */
+/** @typedef {{ schedule_id?: string | null, access_mode?: string, owner_email?: string, target_host?: string, target_url?: string, owner_session_hash?: string, owner_invite_id?: string | null, max_pages?: number }} AutoEnableJob */
+
+async function insertAuditSchedule(/** @type {Env} */ env, /** @type {AuditScheduleDraft} */ schedule) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_schedules (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url,
       target_host, max_pages, interval_days, status, next_run_at, last_run_at, last_job_id, last_report_id,
@@ -35,7 +38,11 @@ async function insertAuditSchedule(env, schedule) {
     .run();
 }
 
-async function autoEnableWeeklyCheck(env, job, completedAt) {
+async function autoEnableWeeklyCheck(
+  /** @type {Env} */ env,
+  /** @type {AutoEnableJob} */ job,
+  /** @type {string} */ completedAt
+) {
   if (job.schedule_id || job.access_mode === "api" || !job.owner_email) return null;
   try {
     const host = job.target_host || safeHostname(job.target_url);
@@ -61,7 +68,9 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
       inviteId: job.owner_invite_id || "",
       accessMode: await trustedAccessMode(env, job.owner_email, job.access_mode || "invite")
     };
-    const authorization = await auditAuthorizationStatus(env, access, job.target_url, { allowLite: true });
+    const authorization = await auditAuthorizationStatus(env, access, /** @type {string} */ (job.target_url), {
+      allowLite: true
+    });
     if (!authorization.ok || (anySchedule?.id && authorization.lite)) return null;
     const monitoring = await monitoringAccessForOwner(env, job.owner_email, activeCount);
     if (Number(monitoring.limit || 0) <= activeCount) return null;
@@ -72,7 +81,7 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
       owner_session_hash: access.sessionHash,
       owner_invite_id: access.inviteId,
       access_mode: access.accessMode,
-      target_url: job.target_url,
+      target_url: /** @type {string} */ (job.target_url),
       target_host: host,
       max_pages: authorization.lite
         ? Math.min(DEFAULT_CRAWL_PAGES, clampPageLimit(job.max_pages || 10))

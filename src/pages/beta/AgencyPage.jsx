@@ -41,19 +41,13 @@ export default function AgencyPage() {
     values: TAB_KEYS
   });
   const tabList = useSelectedTabFocus(tab);
-  const [askedClient] = useUrlState("client");
-  const [openHost, setOpenHost] = useState(askedClient);
-  const [seenClient, setSeenClient] = useState(askedClient);
+  const [openHost, setOpenHost] = useUrlState("client");
   const followUps =
     useQuery({
       queryKey: KEYS.proposals,
       queryFn: () => get("/api/agency/proposals"),
       enabled: Boolean(clients.data?.unlocked)
     }).data?.followUps || 0;
-  if (askedClient !== seenClient) {
-    setSeenClient(askedClient);
-    if (askedClient) setOpenHost(askedClient);
-  }
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [clientSort, setClientSort] = useUrlSort(
@@ -186,7 +180,6 @@ export default function AgencyPage() {
           {openClient && (
             <ClientPanel
               client={openClient}
-              key={openClient.host}
               look={look}
               onClose={() => {
                 setOpenHost((host) => (host === openClient.host ? "" : host));

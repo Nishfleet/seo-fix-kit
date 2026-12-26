@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { askReportAssistant } from "../../lib/requests.js";
 import { tidySpokenQuestion } from "../../lib/spoken-question.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { focusIfLost } from "../../lib/focus-revealed.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 
@@ -65,7 +66,7 @@ export default function ReportAssistant({ reportId }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState(/** @type {Array<{question: string, answer: string, findings: string[]}>} */ ([]));
   const [error, setError] = useState("");
-  const field = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
+  const checks = useFieldErrors();
   const ask = useMutation({
     mutationFn: (/** @type {string} */ text) =>
       askReportAssistant(reportId, {
@@ -81,18 +82,25 @@ export default function ReportAssistant({ reportId }) {
   const voice = useVoiceInput({
     onText: (text) => {
       setError("");
+      checks.clear();
       setQuestion(text);
     },
     onError: setError
   });
-  const submit = (text) => {
+  /** @param {string} text @param {HTMLElement} [box] where to send focus when there is nothing to ask */
+  const submit = (text, box) => {
     const clean = text.trim();
     if (ask.isPending) return;
     if (clean.length < 3) {
-      field.current?.focus();
+      box?.focus();
+      checks.setError(
+        "assistant-question",
+        clean ? "Ask a longer question, at least 3 letters." : "Ask a question first."
+      );
       return;
     }
     setError("");
+    checks.clear();
     ask.mutate(clean);
   };
   return (
@@ -125,21 +133,22 @@ export default function ReportAssistant({ reportId }) {
         </div>
       )}
       <form
-        onSubmit={(event) => {
+        {...checks.formProps}
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
-          submit(question);
-        }}
+          submit(question, /** @type {HTMLElement} */ (event.currentTarget.elements.namedItem("assistant-question")));
+        })}
       >
         <label htmlFor="assistant-question">Your question</label>
         <textarea
-          id="assistant-question"
+          {...checks.fieldProps("assistant-question", "Your question")}
           maxLength={MAX_QUESTION}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder="For example: how do I fix the duplicate titles?"
-          ref={field}
           rows={2}
           value={question}
         />
+        {checks.errorFor("assistant-question")}
         <div className="cms-edge-actions">
           <BusyButton className="app-button" disabled={ask.isPending} type="submit">
             {ask.isPending ? "Thinking…" : "Ask"}

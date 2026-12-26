@@ -17,20 +17,24 @@ import { accessTokenFor, loadGoogleConnection } from "./google-connection.js";
 import { googleApi } from "./google-http.js";
 import { grantedScopes } from "./google-oauth.js";
 
+/** @typedef {any} GoogleJson A Merchant API record (vendor JSON) */
+
+/** @typedef {{ owner_email?: string, access_mode?: string, target_url?: string }} ListingsJob */
+
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const MERCHANT_PAGE_SIZE = 1000;
 
-async function merchantProducts(accessToken) {
+async function merchantProducts(/** @type {string} */ accessToken) {
   const accounts = await googleApi(accessToken, `${MERCHANT_API}/accounts/v1/accounts?pageSize=50`);
   const names = (accounts?.accounts || [])
-    .map((account) => String(account?.name || ""))
-    .filter((name) => /^accounts\/\d+$/.test(name))
+    .map((/** @type {GoogleJson} */ account) => String(account?.name || ""))
+    .filter((/** @type {string} */ name) => /^accounts\/\d+$/.test(name))
     .slice(0, MAX_LISTING_ACCOUNTS);
   const pages = await Promise.all(
-    names.map((name) =>
+    names.map((/** @type {string} */ name) =>
       googleApi(accessToken, `${MERCHANT_API}/products/v1/${name}/products?pageSize=${MERCHANT_PAGE_SIZE}`).then(
         (payload) =>
-          (payload?.products || []).map((product) => ({
+          (payload?.products || []).map((/** @type {GoogleJson} */ product) => ({
             name: String(product?.name || ""),
             offerId: String(product?.offerId || "").slice(0, 150),
             productAttributes: {
@@ -58,8 +62,12 @@ export const FREE_LISTING_DAYS = 28;
 const FREE_LISTING_ROWS = 1000;
 
 // upstream: https://developers.google.com/merchant/api/guides/reports/performance-reports — product_performance_view needs a date filter; marketing_method ORGANIC is free listings, ADS is Shopping ads. Needs the Performance and insights role.
-async function merchantFreeListingClicks(accessToken, names, now = Date.now()) {
-  const day = (offset) => new Date(now - offset * 86_400_000).toISOString().slice(0, 10);
+async function merchantFreeListingClicks(
+  /** @type {string} */ accessToken,
+  /** @type {string[]} */ names,
+  now = Date.now()
+) {
+  const day = (/** @type {number} */ offset) => new Date(now - offset * 86_400_000).toISOString().slice(0, 10);
   const query = `SELECT offer_id, title, marketing_method, clicks, impressions FROM product_performance_view WHERE date BETWEEN '${day(FREE_LISTING_DAYS)}' AND '${day(1)}'`;
   const byOffer = new Map();
   let reached = false;
@@ -89,7 +97,7 @@ async function merchantFreeListingClicks(accessToken, names, now = Date.now()) {
   };
 }
 
-export async function googleListingsForAudit(env, job) {
+export async function googleListingsForAudit(/** @type {Env} */ env, /** @type {ListingsJob} */ job) {
   const ownerEmail = String(job.owner_email || "");
   if (!googleConfigured(env) || !ownerEmail) return null;
   const connection = await loadGoogleConnection(env, ownerEmail);

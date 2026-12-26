@@ -1,5 +1,10 @@
 import { safeFetch } from "../../shared/url-safety.js";
-async function dnsRecordCheck(name, type, matches) {
+/** @returns {Promise<{ ok: boolean, error?: string }>} */
+async function dnsRecordCheck(
+  /** @type {string} */ name,
+  /** @type {string} */ type,
+  /** @type {(data: string) => boolean} */ matches
+) {
   const [lookup, record] = type === "TXT" ? ["DNS", "DNS TXT"] : ["CNAME", "CNAME"];
   const failed = () => ({ ok: false, error: `The ${lookup} lookup failed. Wait a minute and check again.` });
   try {
@@ -12,7 +17,7 @@ async function dnsRecordCheck(name, type, matches) {
     if (!response.ok) return failed();
     const payload = await response.json().catch(() => ({}));
     const answers = Array.isArray(payload.Answer) ? payload.Answer : [];
-    return answers.some((answer) => matches(answer.data))
+    return answers.some((/** @type {{ data: string }} */ answer) => matches(answer.data))
       ? { ok: true }
       : {
           ok: false,

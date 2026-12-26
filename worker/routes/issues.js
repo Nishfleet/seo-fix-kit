@@ -15,7 +15,7 @@ const STYLE = `
       .issue-crumb { font-size: 14px; }
       @media (max-width: 760px) { .issue-cards { grid-template-columns: 1fr; } }`;
 
-const cardLine = (why) => {
+const cardLine = (/** @type {string} */ why) => {
   const sentences = why.split(/(?<=\.) /);
   let line = sentences[0];
   for (const next of sentences.slice(1)) {
@@ -25,6 +25,8 @@ const cardLine = (why) => {
   return line.replace(/\.$/, "");
 };
 
+/** @param {NonNullable<ReturnType<typeof issueEntry>>} entry
+ * @param {string} origin */
 const card = (entry, origin) => `
           <li>
             <a href="${origin}/issues/${entry.slug}"><strong>${escapeHtml(entry.name)}</strong></a>
@@ -100,8 +102,11 @@ const SUBJECTS = {
   "security-headers": "security header, HTTPS and cookie problems"
 };
 
-const subjectOf = (entry) => SUBJECTS[entry.slug] || lowerFirst(entry.name);
+const subjectOf = (/** @type {NonNullable<ReturnType<typeof issueEntry>>} */ entry) =>
+  SUBJECTS[/** @type {keyof typeof SUBJECTS} */ (entry.slug)] || lowerFirst(entry.name);
 
+/** @param {string} origin
+ * @param {string} slug */
 export function issueHtml(origin, slug, { newLook = false } = {}) {
   const entry = issueEntry(slug);
   if (!entry) return null;
@@ -165,6 +170,8 @@ export function issueHtml(origin, slug, { newLook = false } = {}) {
   });
 }
 
+/** @param {string} origin
+ * @param {string} slug */
 export function issueMarkdownText(origin, slug) {
   const entry = issueEntry(slug);
   return entry ? issueMarkdown(entry, origin) : null;
