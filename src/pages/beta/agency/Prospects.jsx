@@ -172,10 +172,13 @@ export function ProspectsTab() {
         <form
           {...checks.formProps}
           className="aiv-form agency-wide"
-          onSubmit={checks.guard((event) => {
-            event.preventDefault();
-            start.mutate();
-          })}
+          onSubmit={checks.guard(
+            (event) => {
+              event.preventDefault();
+              start.mutate();
+            },
+            () => start.reset()
+          )}
         >
           <label htmlFor="prospect-list">Websites, one per line</label>
           <textarea
@@ -447,10 +450,13 @@ export function ProspectsNew({ ghost = false }) {
           <form
             {...checks.formProps}
             className="aiv-form agency-wide agency-nl-form"
-            onSubmit={checks.guard((event) => {
-              event.preventDefault();
-              start.mutate();
-            })}
+            onSubmit={checks.guard(
+              (event) => {
+                event.preventDefault();
+                start.mutate();
+              },
+              () => start.reset()
+            )}
           >
             <label htmlFor="prospect-list">Websites, one per line</label>
             <textarea

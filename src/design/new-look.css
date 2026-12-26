@@ -240,6 +240,8 @@
     .agency-nl-sort,
     .agency-nl-open,
     .nl-home-site,
+    .nl-home-more,
+    .nl-home-next a,
     .payment-receipt,
     .passkey-line-dismiss,
     .spark-notes-details > summary,
@@ -293,6 +295,17 @@
     min-height: 40px !important;
   }
 
+  /* A sort header's reach stays inside its head row: a scrolling table clips anything that reaches above it. */
+  :root[data-look="new"] .app-shell th:has(> .rl-sort) {
+    height: 40px;
+  }
+
+  /* The first column's short label reaches on into its own cell, so the column is no wider for it. */
+  :root[data-look="new"] .app-shell th:first-child > .rl-sort {
+    margin-inline-end: -6px !important;
+    padding-inline-end: 6px !important;
+  }
+
   :root[data-look="new"] .app-shell .client-report-card input[type="color"] {
     min-height: 40px;
   }
@@ -308,6 +321,7 @@
       .rnl-pill-summary,
       .code-block-bar button,
       .page-table-pager button,
+      .nl-list-pager button,
       .table-export-summary,
       .agency-nl-rowactions summary,
       .nl-help-all,
@@ -328,6 +342,7 @@
       .rnl-pill-summary,
       .code-block-bar button,
       .page-table-pager button,
+      .nl-list-pager button,
       .table-export-summary,
       .agency-nl-rowactions summary,
       .nl-help-all,
@@ -3699,6 +3714,22 @@
 
 :root[data-look="new"] .nl-skel-board-count {
   height: 49px;
+}
+
+/* A phone keeps the board's filters, and its five counts, to one row each. */
+@media (max-width: 560px) {
+  :root[data-look="new"] .nl-skel-board-filters {
+    flex-wrap: nowrap;
+  }
+
+  :root[data-look="new"] .nl-skel-board-filter:not(:nth-child(3)) {
+    flex: 1 1 0;
+  }
+
+  :root[data-look="new"] .nl-skel-board-counts {
+    column-gap: 8px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 :root[data-look="new"] .nl-skel-board-line {

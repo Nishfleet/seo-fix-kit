@@ -56,7 +56,11 @@ export default function TrackedKeywords({ reportId }) {
           ))}
         </ul>
       )}
-      <form {...checks.formProps} className="tracked-keyword-form" onSubmit={checks.guard(add)}>
+      <form
+        {...checks.formProps}
+        className="tracked-keyword-form"
+        onSubmit={checks.guard(add, () => setState({ busy: false, error: "", saved: false }))}
+      >
         <label className="visually-hidden" htmlFor="tracked-keyword-input">
           Keywords to track
         </label>
