@@ -7,7 +7,8 @@ export const WORDPRESS_UNINSTALLED_META = [
   "_seofixkit_og_title",
   "_seofixkit_og_description",
   "_seofixkit_og_image",
-  "_seofixkit_json_ld"
+  "_seofixkit_json_ld",
+  "_seofixkit_robots"
 ];
 
 export const WORDPRESS_PLUGIN_UNINSTALL_PHP = String.raw`<?php
