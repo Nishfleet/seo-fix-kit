@@ -1,5 +1,5 @@
 import { clampPageLimit } from "../../../shared/audit-engine.js";
-import { rollbackFixes, verifyLive } from "../../../shared/fix-apply/engine.js";
+import { checkUndo, rollbackFixes, verifyLive } from "../../../shared/fix-apply/engine.js";
 import { customerSiteRequest, siteRedirectTarget } from "../../lib/fix-connections.js";
 import { jsonNoStore } from "../../lib/http.js";
 import { parseJson } from "../../lib/text.js";
@@ -18,6 +18,16 @@ export async function rollbackCmsFix(request, env, params) {
   if (row.status === "rolled_back") return jsonNoStore({ ok: true, application: publicApplication(row) });
   const resolved = await connectionForReport(env, context, row.connection_id);
   if (resolved.response) return resolved.response;
+  if (new URL(request.url).searchParams.get("check") === "1") {
+    try {
+      return jsonNoStore({
+        ok: true,
+        ...(await checkUndo(resolved.adapter, resolved.connection, parseJson(row.changes_json, [])))
+      });
+    } catch (error) {
+      return cmsError(error);
+    }
+  }
   let result;
   try {
     result = await rollbackFixes(resolved.adapter, resolved.connection, parseJson(row.changes_json, []), {
@@ -30,14 +40,19 @@ export async function rollbackCmsFix(request, env, params) {
   await finishApplication(env, row.id, status, {
     error: result.rateLimited
       ? result.error
-      : result.changedSince.length
-        ? `${result.changedSince.length} field(s) were edited in your CMS after we applied them, so we left those as they are.`
-        : result.failed[0]?.error || "",
+      : result.stillLive?.length
+        ? result.stillLive[0].reason
+        : result.changedSince.length
+          ? `${result.changedSince.length} field(s) were edited in your CMS after we applied them, so we left those as they are.`
+          : result.failed[0]?.error || "",
     result: {
       restored: result.restored.length,
       alreadyRestored: result.alreadyRestored.length,
       changedSince: result.changedSince.map(({ pageUrl, key, current }) => ({ pageUrl, key, current })),
       failed: result.failed.map(({ pageUrl, key, error }) => ({ pageUrl, key, error })),
+      ...(result.stillLive && {
+        stillLive: result.stillLive.map(({ pageUrl, key, reason }) => ({ pageUrl, key, reason }))
+      }),
       ...(result.publishHeld && { publishHeld: result.publishHeld })
     },
     rolledBackAt: new Date().toISOString()

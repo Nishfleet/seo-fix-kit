@@ -15,7 +15,8 @@ import {
   sameFieldValue,
   SITE_KEYS,
   robotsContentSignal,
-  validateOp
+  validateOp,
+  isVersionConflict
 } from "./ops.js";
 
 /** @typedef {import("./types").FixAdapter} FixAdapter */
@@ -336,6 +337,18 @@ async function applyBatch(adapter, connection, ops, options) {
         }
       }
     } catch (error) {
+      if (isVersionConflict(error)) {
+        const restore = await restorePages(adapter, connection, written.slice(0, -1));
+        return {
+          ok: false,
+          status: 409,
+          code: "CMS_CHANGED_SINCE_PREVIEW",
+          error: `${page.changes[0].pageUrl} was changed in ${adapter.label} while we were applying. ${restore.ok ? "Nothing of ours was kept." : "Some pages still have the new values; use Undo on this change to put them back."} Preview again before applying.`,
+          changes,
+          rolledBack: restore.ok,
+          restoreErrors: restore.errors
+        };
+      }
       const limited = isRateLimited(error);
       if (limited) await (options.sleep || sleepFor)(restoreWait(adapter));
       const restore = await restorePages(adapter, connection, written, page);
@@ -407,6 +420,34 @@ async function restorePages(adapter, connection, pages, unfinished = null) {
 
 /** @param {FixAdapter} adapter
  * @param {FixConnection} connection
+ * @param {FixChange[]} pageChanges
+ * @returns {Promise<string | null>} why undoing this page would leave our change on the live site, if it would */
+async function undoLimitFor(adapter, connection, pageChanges) {
+  if (!adapter.undoLimit) return null;
+  try {
+    return await adapter.undoLimit(connection, pageChanges[0].target, pageChanges);
+  } catch (error) {
+    if (isRateLimited(error)) throw error;
+    return `We couldn't check the published page in ${adapter.label}, so our change may still be live. Check the page, and publish it from ${adapter.label} if it still shows our change.`;
+  }
+}
+
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {FixChange[]} [changes]
+ * @returns {Promise<{ limits: { pageUrl: string, reason: string }[] }>} what undo could not put back on the live site */
+export async function checkUndo(adapter, connection, changes = []) {
+  /** @type {{ pageUrl: string, reason: string }[]} */
+  const limits = [];
+  for (const [pageUrl, pageChanges] of groupByPage(changes)) {
+    const reason = await undoLimitFor(adapter, connection, pageChanges);
+    if (reason) limits.push({ pageUrl, reason });
+  }
+  return { limits };
+}
+
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
  * @param {FixTarget[]} targets
  * @returns {Promise<string>} */
 async function publishHoldReason(adapter, connection, targets) {
@@ -443,6 +484,8 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
           groups.map((pageChanges) => pageChanges[0].target)
         )
       : "";
+  /** @type {(FixChange & { reason: string })[]} */
+  const stillLive = [];
   let waited = false;
   let rateLimited = false;
   const limitNote = `${adapter.label}'s API limit was reached, even after waiting.`;
@@ -464,6 +507,7 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
         pageChanges.map((change) => change.key)
       );
       toRestore = [];
+      const limit = await undoLimitFor(adapter, connection, pageChanges);
       for (const change of pageChanges) {
         const now = current[change.key] ?? null;
         if (sameFieldValue(change.key, now, change.before)) alreadyRestored.push(change);
@@ -474,9 +518,14 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
           toRestore.push(change);
         else changedSince.push({ ...change, current: now });
       }
-      if (!toRestore.length) continue;
-      await adapter.write(connection, target, valuesOf(toRestore, "before"));
-      restored.push(...toRestore);
+      if (toRestore.length) {
+        await adapter.write(connection, target, valuesOf(toRestore, "before"));
+        restored.push(...toRestore);
+      }
+      if (limit) {
+        const reverted = pageChanges.filter((change) => restored.includes(change) || alreadyRestored.includes(change));
+        stillLive.push(...reverted.map((change) => ({ ...change, reason: limit })));
+      }
     } catch (error) {
       if (isRateLimited(error)) {
         if (!waited) {
@@ -495,7 +544,10 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
         for (const change of current ? toRestore : pageChanges) failed.push({ ...change, error: limitNote });
         continue;
       }
-      for (const change of current ? toRestore : pageChanges) failed.push({ ...change, error: errorMessage(error) });
+      const reason = isVersionConflict(error)
+        ? `The page was changed in ${adapter.label} while we were undoing. Try undo again.`
+        : errorMessage(error);
+      for (const change of current ? toRestore : pageChanges) failed.push({ ...change, error: reason });
     }
   }
   /** @type {unknown} */
@@ -512,7 +564,8 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
     }
   }
   return {
-    ok: failed.length === 0 && changedSince.length === 0,
+    ok: failed.length === 0 && changedSince.length === 0 && stillLive.length === 0,
+    ...(stillLive.length && { stillLive }),
     ...(restored.length && publishHeld && { publishHeld }),
     ...(rateLimited && {
       rateLimited: true,

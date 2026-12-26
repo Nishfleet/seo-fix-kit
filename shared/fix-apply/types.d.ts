@@ -90,7 +90,10 @@ export interface FixAdapter<Connection = FixConnection, Target = FixTarget> {
   supportedKeys(connection: Connection, target: Target): string[];
   resolve(connection: Connection, pageUrl: string): Promise<ResolveResult<Target>>;
   read(connection: Connection, target: Target, keys: string[]): Promise<FieldValues>;
+  /** Where the platform has a version check, read keeps the version on the target and write sends it, throwing versionConflict before writing anything if the page moved on. */
   write(connection: Connection, target: Target, values: FieldValues): Promise<unknown>;
+  /** Plain words, with the steps to finish, when undo can't put the live page back; null when it can. Checks the published page. */
+  undoLimit?(connection: Connection, target: Target, changes: FixChange<Target>[]): Promise<string | null>;
   handEdit?(op: ValidOp, target: Target): Record<string, unknown> | null | undefined;
   precheck?(connection: Connection, options: PublishOptions, targets: Target[]): Promise<PrecheckResult>;
   afterApply?(connection: Connection, targets: Target[], options: PublishOptions): Promise<unknown>;
@@ -140,6 +143,7 @@ export interface ApplyResult extends BatchFailure {
 export interface RollbackResult {
   ok: boolean;
   publishHeld?: string;
+  stillLive?: (FixChange & { reason: string })[];
   rateLimited?: boolean;
   error?: string;
   restored: FixChange[];

@@ -118,7 +118,7 @@ export async function revertAllFixes(request, env, params) {
   if (owned.response) return owned.response;
   const adapter = adapterFor(owned.connection.provider, env);
   if (!adapter) return jsonNoStore({ error: "Unknown CMS." }, 400);
-  const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0, publishHeld: "" };
+  const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0, publishHeld: "", stillLive: "" };
   for (const row of await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id)) {
     let result;
     try {
@@ -139,8 +139,9 @@ export async function revertAllFixes(request, env, params) {
     totals.changedSince += result.changedSince.length;
     totals.failed += result.failed.length;
     totals.publishHeld ||= result.publishHeld || "";
+    totals.stillLive ||= result.stillLive?.[0].reason || "";
     await finishApplication(env, row.id, result.ok ? "rolled_back" : "partially_rolled_back", {
-      error: result.error || result.failed[0]?.error || "",
+      error: result.error || result.failed[0]?.error || result.stillLive?.[0].reason || "",
       result: {
         restored: result.restored.length,
         changedSince: result.changedSince.length,
@@ -157,7 +158,7 @@ export async function revertAllFixes(request, env, params) {
     );
     if (result.rateLimited) return jsonNoStore({ ok: false, ...totals, rateLimited: true, error: result.error }, 429);
   }
-  return jsonNoStore({ ok: totals.failed === 0, ...totals });
+  return jsonNoStore({ ok: totals.failed === 0 && !totals.stillLive, ...totals });
 }
 
 /** @param {Request} request @param {Env} env @param {Record<string, string>} params */
