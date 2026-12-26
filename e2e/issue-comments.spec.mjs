@@ -29,7 +29,7 @@ test("a comment on a repair board item mentions a teammate picked from the @ men
   await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board" }).click();
   const card = page.locator(".issue-board-card").first();
   await card.locator("summary").click();
-  const box = card.getByRole("combobox", { name: "Add a comment" });
+  const box = card.getByRole("textbox", { name: "Add a comment" });
   await box.fill("Can you take this one ");
   await box.press("End");
   await box.pressSequentially("@mi");
@@ -66,7 +66,7 @@ test("Enter in a comment box sends the comment, and Shift+Enter starts a new lin
   await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board" }).click();
   const card = page.locator(".issue-board-card").first();
   await card.locator("summary").click();
-  const box = card.getByRole("combobox", { name: "Add a comment" });
+  const box = card.getByRole("textbox", { name: "Add a comment" });
   await box.fill("First line");
   await box.press("Shift+Enter");
   await box.pressSequentially("second line");

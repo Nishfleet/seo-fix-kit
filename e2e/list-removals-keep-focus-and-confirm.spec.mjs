@@ -16,7 +16,7 @@ test("deleting a comment confirms in a toast and moves focus to the next comment
   await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board" }).click();
   const card = page.locator(".issue-board-card").first();
   await card.locator("summary").click();
-  const box = card.getByRole("combobox", { name: "Add a comment" });
+  const box = card.getByRole("textbox", { name: "Add a comment" });
   const comments = card.locator(".issue-comment");
   for (const [count, text] of [
     [1, "First note"],

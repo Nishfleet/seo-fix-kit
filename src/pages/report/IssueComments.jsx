@@ -182,7 +182,6 @@ export default function IssueComments({ reportId, issueId }) {
               aria-activedescendant={choices.length ? `${listId}-${active}` : undefined}
               aria-autocomplete="list"
               aria-controls={choices.length ? listId : undefined}
-              aria-expanded={choices.length > 0}
               aria-label="Add a comment"
               maxLength={MAX_COMMENT_LENGTH}
               onBlur={() => setTimeout(() => setMention(null), 120)}
@@ -191,7 +190,6 @@ export default function IssueComments({ reportId, issueId }) {
               placeholder="Add a comment. Type @ to mention a teammate."
               ref={field}
               required
-              role="combobox"
               rows={2}
               value={draft}
             />
