@@ -16,7 +16,7 @@ import {
   youtubeIdFromUrl
 } from "../shared/youtube-embeds.js";
 import { amazonListingAudit, linksBackTo, pinterestTopPages, youtubeChannelData } from "../worker/lib/channel-data.js";
-import { guardedGitLabFetcher } from "../worker/lib/gitlab.js";
+import { guardedGitLabFetcher, readGitLabFiles, readGitLabRepo } from "../worker/lib/gitlab.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -239,6 +239,43 @@ test("GitLab: connect with a token, push issues, open a fix merge request with c
       { action: "create", file_path: "b", content: "y" }
     ]
   );
+});
+
+test("a GitLab merge request too large to open does not use up one of the day's merge requests", async () => {
+  const db = createTestD1();
+  const session = signIn(db);
+  seed(db);
+  await call(db, "/api/trackers", {
+    session,
+    method: "POST",
+    body: { provider: "gitlab", config: { site: "", token: "glpat-secret", project: "acme/site" } }
+  });
+  const stored = JSON.parse(db.sqlite.prepare("SELECT report_json FROM audit_reports").get().report_json);
+  const huge = { ...stored, llmsTxt: { ok: false, status: 404 } };
+  huge.pages = [{ rendered: { description: "x".repeat(6 * 1024 * 1024) } }];
+  db.sqlite.prepare("UPDATE audit_reports SET report_json = ?").run(JSON.stringify(huge));
+  const handler = async (input, init = {}) => {
+    const route = `${init.method || "GET"} ${new URL(String(input)).pathname}`;
+    if (route === "GET /api/v4/projects/acme%2Fsite")
+      return reply({
+        default_branch: "main",
+        path_with_namespace: "acme/site",
+        web_url: "https://gitlab.com/acme/site"
+      });
+    if (route === "GET /api/v4/projects/acme%2Fsite/repository/tree")
+      return reply([
+        { path: "public/robots.txt", type: "blob" },
+        { path: "index.html", type: "blob" }
+      ]);
+    return reply({ message: "404 Not Found" }, 404);
+  };
+  await withFetch(handler, async () => {
+    const response = await call(db, `/api/reports/${REPORT_ID}/gitlab-mr`, { session, method: "POST", body: {} });
+    assert.equal(response.status, 413);
+    assert.match((await response.json()).error, /too large/);
+  });
+  const usage = db.sqlite.prepare("SELECT count FROM audit_usage WHERE bucket LIKE 'gitlab-mr:%'").get();
+  assert.equal(usage.count, 0);
 });
 
 test("YouTube embeds: IDs from embed URLs, Data API statuses, oEmbed fallback and unknown on timeout", async () => {
@@ -862,4 +899,29 @@ test("an account with 60 GA4 properties over two pages can link property 40, and
     assert.equal(streams.length, 60, "with no likely match every property's streams are checked");
     assert.ok(mostInFlight <= 5, `at most 5 stream reads at once, saw ${mostInFlight}`);
   });
+});
+
+test("GitLab fix merge requests never read or overwrite a symlink or submodule as a regular file", async () => {
+  const reads = [];
+  const client = {
+    async call(path) {
+      if (path === "")
+        return { default_branch: "main", path_with_namespace: "acme/site", web_url: "https://gitlab.com/acme/site" };
+      if (path.startsWith("/repository/tree"))
+        return [
+          { type: "blob", path: "index.html", mode: "100644" },
+          { type: "blob", path: "bin/build.sh", mode: "100755" },
+          { type: "blob", path: "public/404.html", mode: "120000" },
+          { type: "commit", path: "vendor/theme", mode: "160000" }
+        ];
+      reads.push(decodeURIComponent(path.split("/")[3]));
+      return path.includes("404.html") ? "../index.html" : "<html></html>";
+    }
+  };
+  const repo = await readGitLabRepo(client);
+  assert.equal(repo.modes.get("public/404.html"), "120000");
+  assert.equal(repo.modes.get("bin/build.sh"), "100755");
+  const files = await readGitLabFiles(client, repo, ["index.html", "bin/build.sh", "public/404.html"], 10_000);
+  assert.deepEqual([...files.keys()].sort(), ["bin/build.sh", "index.html"]);
+  assert.deepEqual(reads.sort(), ["bin/build.sh", "index.html"]);
 });
