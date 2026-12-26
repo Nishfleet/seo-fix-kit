@@ -485,7 +485,7 @@ export function BetaApp() {
   async function claimSite(event) {
     event.preventDefault();
     setSiteStatus("loading");
-    setSiteMessage("Adding site…");
+    setSiteMessage("");
     try {
       const payload = await postSiteClaim(siteHost);
       const host = payload.site?.host || siteHost;
