@@ -23,7 +23,7 @@ export function locationStore(location) {
   };
 }
 
-/** @template T @param {(location: { pathname: string, search: string, hash: string, state: any, arrival?: number, arrivedAt?: number }) => T} select picks a
+/** @template T @param {(location: { pathname: string, search: string, hash: string, state: any, arrival?: number, arrivedAt?: number, type?: string }) => T} select picks a
  *   string, number or boolean from the location @returns {T} that value; the component renders again only when it
  *   changes, not on every navigation */
 export function useLocationSelector(select) {

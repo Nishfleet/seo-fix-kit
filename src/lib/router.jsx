@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { LocationStoreContext, RouterContext, locationStore, useNavigate } from "./router-hooks.js";
+import { afterOverlayLeaves, overlayStep, takeOverlayPop } from "./overlay-history.js";
 
 /** @param {string} type @param {{ pathname: string, arrival: number, arrivedAt?: number } | null} [previous] @returns the browser's
  *   location; arrival counts the navigations that opened another page by a link, Back or Forward, and stays 0 on the
@@ -24,21 +25,28 @@ export function BrowserRouter({ children }) {
     [store]
   );
   useLayoutEffect(() => {
-    const onPop = () => setLocation(currentLocation("POP", store.location()));
+    const follow = () => setLocation(currentLocation("POP", store.location()));
+    const onPop = () => {
+      const { pathname, search, hash } = store.location();
+      if (!takeOverlayPop(`${pathname}${search}${hash}`)) follow();
+    };
     window.addEventListener("popstate", onPop);
     const shown = store.location();
     const { pathname, search, hash } = window.location;
-    if (shown.pathname !== pathname || shown.search !== search || shown.hash !== hash) onPop();
+    if (shown.pathname !== pathname || shown.search !== search || shown.hash !== hash) follow();
     return () => window.removeEventListener("popstate", onPop);
   }, [store, setLocation]);
   const navigate = useCallback(
-    (to, { replace = false, state = null } = {}) => {
+    function go(to, { replace = false, state = null } = {}) {
+      if (afterOverlayLeaves(() => go(to, { replace, state }))) return;
       const target = new URL(String(to), window.location.href);
       const href = `${target.pathname}${target.search}${target.hash}`;
       const same = href === `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      const method = replace || same ? "replaceState" : "pushState";
-      window.history[method]({ usr: state }, "", href);
-      setLocation(currentLocation(method === "pushState" ? "PUSH" : "REPLACE", store.location()));
+      const push = !replace && !same;
+      const step = overlayStep({ push, samePage: target.pathname === window.location.pathname });
+      const entry = step.overlay ? { usr: state, overlay: step.overlay } : { usr: state };
+      window.history[step.replace ? "replaceState" : "pushState"](entry, "", href);
+      setLocation(currentLocation(push ? "PUSH" : "REPLACE", store.location()));
     },
     [store, setLocation]
   );

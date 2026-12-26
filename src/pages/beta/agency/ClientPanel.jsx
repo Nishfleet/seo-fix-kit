@@ -19,6 +19,30 @@ import { AccessChecklist, IntakeLink, IntakeAnswers } from "./Intake.jsx";
 import { Link } from "../../../lib/router.jsx";
 
 export function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevious = null, position = "" }) {
+  const name = client.name || client.host;
+  const body = <ClientDetails client={client} key={client.host} look={look} workspace={workspace} />;
+  if (!look)
+    return (
+      <Dialog className="agency-panel" label={name} onClose={onClose}>
+        <h2>{name}</h2>
+        {body}
+      </Dialog>
+    );
+  const stepping = Boolean(onNext || onPrevious);
+  return (
+    <SidePanel
+      bodyClassName="agency-dialog-body"
+      className="agency-nl-panel"
+      onClose={onClose}
+      step={stepping ? { noun: "client", position, onPrevious: onPrevious || null, onNext: onNext || null } : null}
+      title={name}
+    >
+      {body}
+    </SidePanel>
+  );
+}
+
+function ClientDetails({ client, look, workspace }) {
   const queryClient = useQueryClient();
   const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
@@ -57,8 +81,7 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
   const implementation = client.implementation;
   const languageName = UI_LANGUAGES[regional.language] || `Default (${UI_LANGUAGES[workspace?.language] || "English"})`;
   const latest = `/beta/reports/${enc(client.lastReportId)}`;
-  const name = client.name || client.host;
-  const body = (
+  return (
     <>
       <p className="agency-muted">
         {client.name ? <>{client.host} · </> : ""}
@@ -237,25 +260,6 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
         </Section>
       </div>
     </>
-  );
-  if (!look)
-    return (
-      <Dialog className="agency-panel" label={name} onClose={onClose}>
-        <h2>{name}</h2>
-        {body}
-      </Dialog>
-    );
-  const stepping = Boolean(onNext || onPrevious);
-  return (
-    <SidePanel
-      bodyClassName="agency-dialog-body"
-      className="agency-nl-panel"
-      onClose={onClose}
-      step={stepping ? { noun: "client", position, onPrevious: onPrevious || null, onNext: onNext || null } : null}
-      title={name}
-    >
-      {body}
-    </SidePanel>
   );
 }
 

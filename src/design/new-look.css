@@ -98,6 +98,13 @@
   outline-offset: 2px !important;
 }
 
+/* A heading takes focus without a ring, except when a keyboard shortcut sent focus there. */
+:root[data-look="new"] .app-shell h1[data-shortcut-focus]:focus {
+  border-radius: 4px;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
 :root[data-look="new"] .app-shell :where(input, select, textarea):focus-visible {
   outline: 2px solid var(--accent) !important;
   outline-offset: 0 !important;
@@ -234,7 +241,15 @@
     .agency-nl-open,
     .nl-home-site,
     .payment-receipt,
-    .passkey-line-dismiss
+    .passkey-line-dismiss,
+    .spark-notes-details > summary,
+    .share-nl-options > summary,
+    .aiv-question-types > summary,
+    .cms-other-cms > summary,
+    .cms-edge > summary,
+    .finding-more > summary,
+    .agency-nl-text-link,
+    .aiv-cited-site > a
   ) {
   margin-block: calc(-1 * var(--target-reach)) !important;
   padding-block: var(--target-reach) !important;
@@ -243,6 +258,64 @@
 :root[data-look="new"] .app-shell :is(.settings-hint > summary) {
   margin: calc(-1 * var(--icon-target-reach)) !important;
   padding: var(--icon-target-reach) !important;
+}
+
+/* Phones and touch screens give every small control a 40 px target. Text and icon controls grow their reach, a row
+   grows to 40 px, and a control whose own box is drawn (a switch, a segment, a pill) keeps its size and takes the
+   press on an unseen area over it. */
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"] .app-shell {
+    --target-reach: max(5px, (40px - 1lh) / 2);
+    --icon-target-reach: 11px;
+  }
+
+  :root[data-look="new"]
+    .app-shell
+    :is(.rnl-band-row, .aiv-question, .app-brand, .nl-tabs button, .severity-filter button) {
+    min-height: 40px !important;
+  }
+
+  :root[data-look="new"]
+    .app-shell
+    :is(
+      .app-switch,
+      .segmented button,
+      .nl-seg button,
+      .side-panel-close,
+      .side-panel-nav .nl-icon-button,
+      .rnl-pill-summary,
+      .code-block-bar button,
+      .page-table-pager button,
+      .table-export-summary,
+      .agency-nl-rowactions summary,
+      .nl-help-all,
+      .help-link,
+      .agency-nl-sort
+    ) {
+    position: relative;
+  }
+
+  :root[data-look="new"]
+    .app-shell
+    :is(
+      .app-switch,
+      .segmented button,
+      .nl-seg button,
+      .side-panel-close,
+      .side-panel-nav .nl-icon-button,
+      .rnl-pill-summary,
+      .code-block-bar button,
+      .page-table-pager button,
+      .table-export-summary,
+      .agency-nl-rowactions summary,
+      .nl-help-all,
+      .help-link,
+      .agency-nl-sort
+    )::after {
+    content: "";
+    inset: min(0px, 50% - 20px);
+    position: absolute;
+  }
 }
 
 @media (pointer: coarse) {

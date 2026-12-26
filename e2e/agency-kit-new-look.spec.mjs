@@ -476,6 +476,12 @@ test("a client can listen to the report summary with the browser's own voice, an
   await page.goto(href);
   const listen = page.getByRole("button", { name: "Listen to the summary" }).first();
   await expect(listen).toBeVisible();
+  const space = await listen.evaluate((button) => {
+    const first = button.previousElementSibling.getBoundingClientRect();
+    const second = button.getBoundingClientRect();
+    return Math.max(second.left - first.right, second.top - first.bottom);
+  });
+  expect(space, "the two header buttons stand apart").toBeGreaterThanOrEqual(8);
   await listen.click();
   const spoken = await page.evaluate(() => window.__spoken);
   expect(spoken).toHaveLength(1);

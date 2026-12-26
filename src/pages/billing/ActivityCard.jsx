@@ -54,14 +54,14 @@ export default function ActivityCard() {
               </div>
             ))}
           </div>
-          {log.hasNextPage && (
+          {(log.hasNextPage || log.data.pages.length > 1) && (
             <button
+              aria-disabled={log.isFetchingNextPage || !log.hasNextPage || undefined}
               className="text-button"
-              disabled={log.isFetchingNextPage}
-              onClick={() => log.fetchNextPage()}
+              onClick={() => log.hasNextPage && !log.isFetchingNextPage && log.fetchNextPage()}
               type="button"
             >
-              {log.isFetchingNextPage ? "Loading…" : "Show older activity"}
+              {log.isFetchingNextPage ? "Loading…" : log.hasNextPage ? "Show older activity" : "No older activity"}
             </button>
           )}
         </>

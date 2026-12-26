@@ -1,11 +1,11 @@
-/** @param {HTMLElement | null | undefined} target @param {{ reveal?: boolean, block?: ScrollLogicalPosition }} [options]
+/** @param {HTMLElement | null | undefined} target @param {{ reveal?: boolean, block?: ScrollLogicalPosition, focusVisible?: boolean }} [options]
  *   focuses the target without moving the page; with reveal (the default) a target outside the viewport is then
  *   scrolled just into view, while a reading anchor such as the page heading passes reveal: false so the page stays
  *   where the person left it. block: "start" brings an off-screen target to the top instead, where the browser keeps
  *   it in place while content above it is still loading */
-export function focusInPlace(target, { reveal = true, block = "nearest" } = {}) {
+export function focusInPlace(target, { reveal = true, block = "nearest", focusVisible = false } = {}) {
   if (!target) return;
-  target.focus({ preventScroll: true });
+  target.focus(focusVisible ? { preventScroll: true, focusVisible } : { preventScroll: true });
   if (!reveal) return;
   const box = target.getBoundingClientRect();
   const height = window.innerHeight || document.documentElement.clientHeight;
