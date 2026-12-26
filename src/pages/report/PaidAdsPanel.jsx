@@ -9,6 +9,7 @@ import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { Link } from "../../lib/router.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const CompetitorAdsPanel = lazy(() => import("./CompetitorAdsPanel.jsx"));
 
@@ -167,21 +168,26 @@ function ApplyChanges({ account, reportId, platform }) {
         ))}
       </ul>
       {!confirming ? (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={!picked.size}
           onClick={() => setConfirming(true)}
           type="button"
         >
           Apply {picked.size || ""} to {PLATFORM_NAMES[platform]}
-        </button>
+        </BusyButton>
       ) : (
         <p>
           Add {picked.size} negative {picked.size === 1 ? "keyword" : "keywords"} to{" "}
           {account.account?.name || "your account"}?{" "}
-          <button className="app-button-secondary" disabled={state.status === "loading"} onClick={apply} type="button">
+          <BusyButton
+            className="app-button-secondary"
+            disabled={state.status === "loading"}
+            onClick={apply}
+            type="button"
+          >
             {state.status === "loading" ? "Applying…" : "Yes, apply"}
-          </button>{" "}
+          </BusyButton>{" "}
           <button className="action-link" onClick={() => setConfirming(false)} type="button">
             Cancel
           </button>
@@ -255,14 +261,14 @@ function PublishAd({ group, reportId, accounts }) {
       </label>{" "}
       {state.status === "confirm" || state.status === "loading" ? (
         <>
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={state.status === "loading"}
             onClick={publish}
             type="button"
           >
             {state.status === "loading" ? "Adding…" : "Yes, add it paused"}
-          </button>{" "}
+          </BusyButton>{" "}
           <button className="action-link" onClick={() => setState({ status: "idle", message: "" })} type="button">
             Cancel
           </button>
@@ -297,9 +303,9 @@ function AiAdCopy({ reportId, accounts = [] }) {
         AI writes ad groups from what your page actually says. Your Search Console and Google Ads data are never sent to
         it. Each ad is labelled AI-generated here and in the download, so review it before you publish.
       </p>
-      <button className="app-button-secondary" disabled={state.status === "loading"} onClick={run} type="button">
+      <BusyButton className="app-button-secondary" disabled={state.status === "loading"} onClick={run} type="button">
         {state.status === "loading" ? "Writing…" : state.status === "ready" ? "Write again" : "Write ads"}
-      </button>
+      </BusyButton>
       {state.status === "error" && <StatusMessage tone="error">{state.message}</StatusMessage>}
       {state.status === "ready" && (
         <>

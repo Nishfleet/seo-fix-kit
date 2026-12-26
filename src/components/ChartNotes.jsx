@@ -5,6 +5,7 @@ import { Link } from "../lib/router.jsx";
 import { useChartWidth } from "../lib/use-chart-width.js";
 import { useFieldErrors } from "../lib/use-field-errors.jsx";
 import "./chart-notes.css";
+import { BusyButton } from "./BusyButton.jsx";
 
 const SHOWN = 6;
 const TARGET = 24;
@@ -106,14 +107,14 @@ export function NotesList({ notes, onDelete = null, deleting = "", title = "Note
               {note.text}
               {note.focus && <> · Google’s focus: {note.focus}</>} <NoteSource note={note} />
               {note.editable && onDelete && (
-                <button
+                <BusyButton
                   className="chart-notes-delete"
                   disabled={deleting === note.id}
                   onClick={() => onDelete(note.id)}
                   type="button"
                 >
                   Delete
-                </button>
+                </BusyButton>
               )}
             </span>
           </li>
@@ -198,9 +199,9 @@ export function AddNoteForm({ onAdd, busy, error }) {
         />
       </label>
       {checks.errorFor(`${id}-text`)}
-      <button className="app-button-secondary" disabled={busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={busy} type="submit">
         {busy ? "Adding…" : "Add note"}
-      </button>
+      </BusyButton>
       {error && (
         <p className="chart-notes-error" role="alert">
           {error}

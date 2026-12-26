@@ -6,6 +6,7 @@ import { gitLabMergeRequestsQuery, trackersQuery } from "./report-view-queries.j
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { ConnectTracker, GitLabSignIn } from "./IntegrationsPanel.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 /** @param {{ reportId: string, offerConnect?: boolean }} props */
 export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
@@ -80,9 +81,9 @@ export default function GitLabMergeRequest({ reportId, offerConnect = false }) {
         Open a merge request in <strong>{history.data.connected}</strong> with the fix files and the page template edits
         we can make safely. Nothing changes until you merge it.
       </p>
-      <button className="app-button-secondary" disabled={state.busy} onClick={open} type="button">
+      <BusyButton className="app-button-secondary" disabled={state.busy} onClick={open} type="button">
         {state.busy ? "Opening merge request…" : "Open a GitLab merge request"}
-      </button>
+      </BusyButton>
       {state.opened && (
         <StatusMessage tone="good">
           Opened{" "}

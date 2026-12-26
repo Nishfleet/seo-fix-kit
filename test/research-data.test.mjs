@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { historyTrend, keywordGap, parseBacklinkHistory, parseRelatedKeywords } from "../shared/research-data.js";
+import {
+  historyTrend,
+  keywordGap,
+  parseBacklinkHistory,
+  parseDomainOverview,
+  parseRelatedKeywords
+} from "../shared/research-data.js";
 import { backlinkDepth, keywordResearch } from "../worker/lib/paid-research.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -166,4 +172,10 @@ test("research charges the allowance once per new seed or domain, reuses the cac
     keywordResearch({ REPORTS: memoryBucket() }, who, { mode: "related", seed: "x", market: "US" }, { fetcher, now }),
     (error) => error.status === 503
   );
+});
+
+test("a domain overview with a null organic block reads as unknown", () => {
+  const overview = parseDomainOverview({ tasks: [{ result: [{ items: [{ metrics: { organic: null } }] }] }] }, null);
+  assert.equal(overview.organic.traffic, null);
+  assert.equal(overview.organic.top3, 0);
 });

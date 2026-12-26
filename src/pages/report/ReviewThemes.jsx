@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchReviewThemes, runReviewThemes } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { formatDay } from "../../lib/format.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const pctText = (value) => (value === null || value === undefined ? "—" : `${value}%`);
 
@@ -81,9 +82,9 @@ export default function ReviewThemes({ reportId }) {
           </tbody>
         </table>
       )}
-      <button className="app-button-secondary" disabled={busy} onClick={run} type="button">
+      <BusyButton className="app-button-secondary" disabled={busy} onClick={run} type="button">
         {busy ? "Reading reviews…" : themes ? "Read them again" : "Read my reviews"}
-      </button>
+      </BusyButton>
       <p className="quiet-note">Each run uses part of your plan&apos;s monthly AI and data allowance.</p>
     </div>
   );

@@ -276,6 +276,29 @@ export default [
     }
   },
   {
+    // A control that turns `disabled` while it holds focus drops focus to the
+    // page body. BusyButton and busyControl mark it aria-disabled and swallow
+    // the press instead.
+    files: ["src/**/*.{js,jsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXOpeningElement[name.name='button'] > JSXAttribute[name.name='disabled'] > JSXExpressionContainer",
+          message:
+            "Use BusyButton (src/components/BusyButton.jsx): a button that turns disabled under focus drops it to the page."
+        },
+        {
+          selector:
+            "JSXOpeningElement[name.name=/^(input|select|textarea|fieldset)$/] > JSXAttribute[name.name='disabled']:has(Identifier[name=/^(isPending|isLoading|isFetching|busy|saving|sending)$/], Literal[value=/^(loading|saving|submitting|running|sending|restoring)$/])",
+          message:
+            "Spread busyControl (src/lib/busy-control.js): a control that turns disabled while busy drops focus to the page."
+        }
+      ]
+    }
+  },
+  {
     // CI hands each e2e shard its tests through playwright --test-list, whose lines
     // join describe and test titles with "›" (e2e/shard-plan.mjs). A title holding
     // that character can't be listed, so the merge queue's shard planner stops

@@ -1307,7 +1307,11 @@ function rankGroupsTable(keywords = []) {
 
 /** @param {RankKeywordRow[]} [keywords] */
 function rankTrendSvg(keywords = []) {
-  const points = rankTrend(keywords).slice(-90);
+  const points = rankTrend(
+    /** @type {{ history?: import("./rank-history.js").HistoryPoint[] }[]} @description rows carry their daily history */ (
+      keywords
+    )
+  ).slice(-90);
   if (points.length < 2) return "";
   const width = 560;
   const height = 120;

@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { sentences } from "../../lib/sentences.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const QUERY_KEY = ["bigquery-export"];
 
@@ -110,9 +111,9 @@ function ConnectForm({ host, onSaved }) {
       <small>
         The key is encrypted when saved and never shown again. Streaming rows needs billing switched on for the project.
       </small>
-      <button className="app-button-secondary" disabled={state.busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={state.busy} type="submit">
         {state.busy ? "Checking…" : "Connect BigQuery"}
-      </button>
+      </BusyButton>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
     </form>
   );
@@ -161,9 +162,9 @@ export default function BigQueryPanel({ host }) {
               {connection.projectId}.{connection.datasetId}
             </strong>{" "}
             <span>{connection.host ? connection.host : "All sites"}</span>
-            <button className="app-button-secondary" disabled={state.busy} onClick={exportNow} type="button">
+            <BusyButton className="app-button-secondary" disabled={state.busy} onClick={exportNow} type="button">
               {state.busy ? "Exporting…" : "Export now"}
-            </button>
+            </BusyButton>
             <button className="action-link" onClick={disconnect} type="button">
               Disconnect
             </button>

@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const profilePath = (host) => `/api/sites/${encodeURIComponent(host)}/profile`;
 
@@ -36,7 +37,7 @@ export default function BusinessSizeQuestion({ siteUrl }) {
     <div className="business-size-question">
       <label htmlFor={`business-size-${host}`}>How big is the business behind {host}?</label>
       <select
-        disabled={save.isPending}
+        {...busyControl(save.isPending)}
         id={`business-size-${host}`}
         onChange={(event) => {
           setChoice(event.target.value);

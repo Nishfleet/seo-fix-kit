@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { amazonSearchQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const day = (value) => (value ? DAY.format(new Date(value)) : "");
@@ -225,9 +226,14 @@ export default function AmazonSearchPanel({ reportId }) {
                 Check every week
               </label>
               <p className="cms-edge-actions">
-                <button className="app-button-secondary" disabled={Boolean(state.busy)} onClick={save} type="button">
+                <BusyButton
+                  className="app-button-secondary"
+                  disabled={Boolean(state.busy)}
+                  onClick={save}
+                  type="button"
+                >
                   {state.busy === "save" ? "Saving…" : "Save"}
-                </button>
+                </BusyButton>
                 <button className="action-link" onClick={() => setForm(null)} type="button">
                   Cancel
                 </button>
@@ -239,14 +245,14 @@ export default function AmazonSearchPanel({ reportId }) {
                 {data.keywords.length ? "Edit keywords and brands" : "Add Amazon keywords"}
               </button>
               {data.keywords.length > 0 && data.available && (
-                <button
+                <BusyButton
                   className="app-button-secondary"
                   disabled={Boolean(state.busy)}
                   onClick={() => run("check", { method: "POST", body: {} })}
                   type="button"
                 >
                   {state.busy === "check" ? "Checking Amazon…" : "Check now"}
-                </button>
+                </BusyButton>
               )}
             </p>
           )}

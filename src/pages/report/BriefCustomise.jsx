@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { BRIEF_NOTES_MAX } from "../../../shared/brief-overrides.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 function Removable({ items, label, onRemove, busy }) {
   if (!items.length) return null;
@@ -10,7 +11,7 @@ function Removable({ items, label, onRemove, busy }) {
       {items.map((item) => (
         <li key={item}>
           <span>{item}</span>
-          <button
+          <BusyButton
             aria-label={`Remove “${item}”`}
             className="text-button"
             disabled={busy}
@@ -18,7 +19,7 @@ function Removable({ items, label, onRemove, busy }) {
             type="button"
           >
             ×
-          </button>
+          </BusyButton>
         </li>
       ))}
     </ul>
@@ -52,9 +53,9 @@ function AddLine({ label, name, placeholder, onAdd, busy }) {
         />
       </label>
       {checks.errorFor(id)}
-      <button className="app-button-secondary" disabled={busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={busy} type="submit">
         Add
-      </button>
+      </BusyButton>
     </form>
   );
 }
@@ -109,9 +110,9 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
           />
         </label>
         {checks.errorFor("brief-word-target")}
-        <button className="app-button-secondary" disabled={busy} type="submit">
+        <BusyButton className="app-button-secondary" disabled={busy} type="submit">
           Save notes and target
-        </button>
+        </BusyButton>
       </form>
       <h4>Terms</h4>
       <AddLine
@@ -186,9 +187,9 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
           />
         </label>
         {rivalChecks.errorFor("brief-rival-pages")}
-        <button className="app-button-secondary" disabled={busy} type="submit">
+        <BusyButton className="app-button-secondary" disabled={busy} type="submit">
           {rereading ? "Reading the pages…" : "Re-read these pages"}
-        </button>
+        </BusyButton>
         <small className="field-note">
           Reading new pages rebuilds the terms and sections. Your notes, changes and draft carry over; a share link
           needs to be made again.

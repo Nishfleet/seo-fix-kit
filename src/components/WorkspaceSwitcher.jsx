@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchWorkspaces, switchWorkspace } from "../lib/requests.js";
+import { busyControl } from "../lib/busy-control.js";
 
 const ROLE_LABELS = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
 
@@ -36,7 +37,7 @@ export function WorkspaceSwitcher() {
   return (
     <label className="app-workspace">
       <span className="app-workspace-label">Workspace</span>
-      <select disabled={busy} onChange={(event) => choose(event.target.value)} value={data.current}>
+      <select {...busyControl(busy)} onChange={(event) => choose(event.target.value)} value={data.current}>
         {data.workspaces.map((item) => (
           <option disabled={item.blocked || item.needsPasskey} key={item.owner || "own"} value={item.owner}>
             {item.own ? "My workspace" : `${item.owner} · ${ROLE_LABELS[item.role] || "Editor"}`}

@@ -57,6 +57,7 @@ export const CLARITY_FRICTION = Object.freeze({
   }
 });
 
+/** @type {readonly [string, RegExp][]} */
 const AI_NAMES = Object.freeze([
   ["ChatGPT", /chatgpt|openai/],
   ["Copilot", /copilot/],
@@ -70,21 +71,26 @@ const AI_NAMES = Object.freeze([
   ["You.com", /you\.com/]
 ]);
 
+/** @param {unknown} value */
 const squash = (value) =>
   String(value ?? "")
     .toLowerCase()
     .replace(/[^a-z]/g, "");
+/** @param {unknown} value */
 const num = (value) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 };
+/** @param {unknown} value */
 const clean = (value, max = 120) =>
   String(value ?? "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
+/** @param {number} ms */
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+/** @param {unknown} value */
 export function cleanClarityToken(value) {
   const token = String(value ?? "")
     .trim()
@@ -94,8 +100,12 @@ export function cleanClarityToken(value) {
   return { token };
 }
 
+/** @param {unknown} token */
 export const clarityTokenHint = (token) => `…${String(token).slice(-4)}`;
 
+/** @param {string} token
+ * @param {readonly string[]} [dimensions]
+ * @param {number} [numOfDays] */
 export function clarityRequest(token, dimensions = [], numOfDays = 1) {
   const url = new URL(CLARITY_API);
   url.searchParams.set("numOfDays", String(Math.min(3, Math.max(1, Math.round(numOfDays) || 1))));
@@ -106,6 +116,8 @@ export function clarityRequest(token, dimensions = [], numOfDays = 1) {
   };
 }
 
+/** @param {number} status
+ * @param {unknown} payload Clarity's error body */
 export function clarityError(status, payload) {
   if (status === 401 || status === 403)
     return {
@@ -116,10 +128,12 @@ export function clarityError(status, payload) {
     return {
       error: `Clarity’s limit of ${CLARITY_PROJECT_DAILY_LIMIT} exports a day for this project is used up. We’ll try again tomorrow.`
     };
-  const message = clean(payload?.message || payload?.error || "", 160);
+  const body = /** @type {{ message?: unknown, error?: unknown } | null | undefined} @description any JSON */ (payload);
+  const message = clean(body?.message || body?.error || "", 160);
   return { error: message ? `Clarity: ${message}` : `Clarity answered ${status}. We’ll try again later.` };
 }
 
+/** @param {unknown} value */
 export function siteHost(value) {
   try {
     const url = new URL(/^https?:\/\//i.test(String(value)) ? String(value) : `https://${value}`);
@@ -129,19 +143,38 @@ export function siteHost(value) {
   }
 }
 
+/** @typedef {Record<string, unknown>} ClarityEntry
+ * @typedef {keyof typeof CLARITY_FRICTION} FrictionKind
+ * @typedef {Record<FrictionKind, number> & { path: string, sessions: number, pageViews: number }} FrictionTotals
+ * @typedef {FrictionTotals & { scrollWeight: number, scrollDepth: number, activeWeight: number,
+ *   activeSeconds: number }} PageTally */
+
+/** @param {ClarityEntry | null | undefined} entry
+ * @param {string} name */
 function dimensionOf(entry, name) {
   const wanted = squash(name);
   const key = Object.keys(entry || {}).find((candidate) => squash(candidate) === wanted);
-  return key ? entry[key] : undefined;
+  return key ? /** @type {ClarityEntry} @description it has this key */ (entry)[key] : undefined;
 }
 
+/** @param {unknown} payload */
 function blocks(payload) {
-  const list = Array.isArray(payload) ? payload : Array.isArray(payload?.metrics) ? payload.metrics : [];
+  const wrapped = /** @type {{ metrics?: unknown } | null | undefined} @description any JSON */ (payload);
+  const list = /** @type {({ metricName?: unknown, information?: unknown } | null)[]} @description checked below */ (
+    Array.isArray(payload) ? payload : Array.isArray(wrapped?.metrics) ? wrapped.metrics : []
+  );
   return list
     .filter((block) => block && typeof block === "object" && Array.isArray(block.information))
-    .map((block) => ({ metric: squash(block.metricName), rows: block.information }));
+    .map((block) => {
+      const found = /** @type {{ metricName?: unknown, information: ClarityEntry[] }} @description filtered above */ (
+        block
+      );
+      return { metric: squash(found.metricName), rows: found.information };
+    });
 }
 
+/** @param {unknown} value
+ * @param {unknown} host */
 export function pagePath(value, host) {
   try {
     const url = new URL(String(value));
@@ -152,10 +185,13 @@ export function pagePath(value, host) {
   }
 }
 
+/** @param {unknown} payload
+ * @param {unknown} host */
 export function parsePages(payload, host) {
+  /** @type {Map<string, PageTally>} */
   const pages = new Map();
   let seen = 0;
-  const pageFor = (entry) => {
+  const pageFor = (/** @type {ClarityEntry} */ entry) => {
     const raw = dimensionOf(entry, "URL");
     if (raw === undefined) return null;
     seen += 1;
@@ -167,7 +203,9 @@ export function parsePages(payload, host) {
         path,
         sessions: 0,
         pageViews: 0,
-        ...Object.fromEntries(Object.keys(CLARITY_FRICTION).map((key) => [key, 0])),
+        .../** @type {Record<FrictionKind, number>} @description one zero per kind */ (
+          Object.fromEntries(Object.keys(CLARITY_FRICTION).map((key) => [key, 0]))
+        ),
         scrollWeight: 0,
         scrollDepth: 0,
         activeWeight: 0,
@@ -177,7 +215,9 @@ export function parsePages(payload, host) {
     return pages.get(path);
   };
   for (const block of blocks(payload)) {
-    const friction = Object.entries(CLARITY_FRICTION).find(([, spec]) => spec.metric === block.metric)?.[0];
+    const friction = /** @type {FrictionKind | undefined} @description a key of the table */ (
+      Object.entries(CLARITY_FRICTION).find(([, spec]) => spec.metric === block.metric)?.[0]
+    );
     for (const entry of block.rows) {
       const page = pageFor(entry);
       if (!page) continue;
@@ -207,6 +247,8 @@ export function parsePages(payload, host) {
   return { rows, seen };
 }
 
+/** @param {unknown} channel
+ * @param {unknown} source */
 export function clarityAiEngine(channel, source) {
   const name = String(source ?? "").toLowerCase();
   const byHost = aiEngineOf(name.replace(/^https?:\/\//, "").split("/")[0], "");
@@ -216,7 +258,9 @@ export function clarityAiEngine(channel, source) {
   return /^ai(platform|assistant|chat|search|referral|tools?)?s?$/.test(squash(channel)) ? CLARITY_OTHER_AI : "";
 }
 
+/** @param {unknown} payload */
 export function parseChannels(payload) {
+  /** @type {Map<string, { channel: string, source: string, engine: string, sessions: number }>} */
   const rows = new Map();
   for (const block of blocks(payload)) {
     if (block.metric !== "traffic") continue;
@@ -232,16 +276,23 @@ export function parseChannels(payload) {
   return [...rows.values()].filter((row) => row.sessions > 0);
 }
 
+/** @param {number} now */
 export const snapshotDay = (now) => isoDay(now - DAY_MS / 2);
 
+/** @typedef {{ path: string, sessions?: unknown } & Partial<Record<FrictionKind, unknown>>} FrictionPage */
+
+/** @param {FrictionPage[]} [pages]
+ * @param {string} [host] */
 export function frictionFindings(pages = [], host = "") {
+  /** @type {{ weight: number, finding: { path: string, url: string, sessions: number, severity: string,
+   *   problems: { kind: string, label: string, sessions: number, share: number }[], fix: string } }[]} */
   const findings = [];
   for (const page of pages) {
     const sessions = num(page.sessions);
     if (sessions < CLARITY_MIN_PAGE_SESSIONS) continue;
     const problems = Object.entries(CLARITY_FRICTION)
       .map(([kind, spec]) => {
-        const affected = num(page[kind]);
+        const affected = num(page[/** @type {FrictionKind} @description a key of the table */ (kind)]);
         const share = Math.min(1, affected / sessions);
         return { kind, label: spec.label, sessions: affected, share: Math.round(share * 1000) / 1000, spec };
       })
@@ -273,22 +324,31 @@ export function frictionFindings(pages = [], host = "") {
     .map((entry) => entry.finding);
 }
 
+/** @typedef {{ day?: string, path: string, sessions?: unknown, page_views?: unknown } & Record<string, unknown>} PageDay
+ * @typedef {{ day?: string, engine?: string | null, sessions?: unknown }} ChannelDay */
+
+/** @param {{ pages?: PageDay[], channels?: ChannelDay[], host?: string, windowDays?: number }} [input] */
 export function summarizeClarity({ pages = [], channels = [], host = "", windowDays = CLARITY_WINDOW_DAYS } = {}) {
   const days = [...new Set([...pages, ...channels].map((row) => row.day).filter(Boolean))].sort();
+  /** @type {Map<string, FrictionTotals>} */
   const totals = new Map();
   for (const row of pages) {
     const entry = totals.get(row.path) || {
       path: row.path,
       sessions: 0,
       pageViews: 0,
-      ...Object.fromEntries(Object.keys(CLARITY_FRICTION).map((key) => [key, 0]))
+      .../** @type {Record<FrictionKind, number>} @description one zero per kind */ (
+        Object.fromEntries(Object.keys(CLARITY_FRICTION).map((key) => [key, 0]))
+      )
     };
     entry.sessions += num(row.sessions);
     entry.pageViews += num(row.page_views);
-    for (const [kind, spec] of Object.entries(CLARITY_FRICTION)) entry[kind] += num(row[spec.column]);
+    for (const [kind, spec] of Object.entries(CLARITY_FRICTION))
+      entry[/** @type {FrictionKind} @description a key of the table */ (kind)] += num(row[spec.column]);
     totals.set(row.path, entry);
   }
   const engines = new Map();
+  /** @type {Map<string | undefined, number>} */
   const daily = new Map();
   let sessions = 0;
   let aiSessions = 0;
@@ -311,7 +371,13 @@ export function summarizeClarity({ pages = [], channels = [], host = "", windowD
       engines: [...engines]
         .map(([engine, value]) => ({ engine, sessions: value }))
         .sort((a, b) => b.sessions - a.sessions || a.engine.localeCompare(b.engine)),
-      daily: [...daily].map(([day, value]) => ({ day, sessions: value })).sort((a, b) => a.day.localeCompare(b.day))
+      daily: [...daily]
+        .map(([day, value]) => ({ day, sessions: value }))
+        .sort((a, b) =>
+          /** @type {string} @description imported rows carry a day */ (a.day).localeCompare(
+            /** @type {string} @description imported rows carry a day */ (b.day)
+          )
+        )
     },
     problems: frictionFindings([...totals.values()], host).slice(0, 25)
   };

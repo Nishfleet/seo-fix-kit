@@ -16,6 +16,7 @@ import {
   startGoogleConnect
 } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const OUTCOMES = {
   connected: ["success", "Google is connected. Your next audit uses your Search Console and GA4 data."],
@@ -72,14 +73,14 @@ export function GoogleDataCard({ sites = [] }) {
         )}
         {data?.eligible && (!connection || connection.status !== "active") && (
           <div className="app-card-actions">
-            <button
+            <BusyButton
               className="app-button"
               disabled={connect.isPending}
               onClick={() => connect.mutate([])}
               type="button"
             >
               {connect.isPending ? "Opening Google…" : connection ? "Reconnect Google" : "Connect Google"}
-            </button>
+            </BusyButton>
           </div>
         )}
       </div>
@@ -134,44 +135,44 @@ export function GoogleDataCard({ sites = [] }) {
                 </p>
                 <div className="app-card-actions">
                   {!connection.scopes.business && (
-                    <button
+                    <BusyButton
                       className="app-button-secondary"
                       disabled={connect.isPending}
                       onClick={() => connect.mutate(["business"])}
                       type="button"
                     >
                       Add Business Profile
-                    </button>
+                    </BusyButton>
                   )}
                   {data.adsReady && !connection.scopes.ads && (
-                    <button
+                    <BusyButton
                       className="app-button-secondary"
                       disabled={connect.isPending}
                       onClick={() => connect.mutate(["ads"])}
                       type="button"
                     >
                       Add Google Ads
-                    </button>
+                    </BusyButton>
                   )}
                   {!connection.scopes.youtube && (
-                    <button
+                    <BusyButton
                       className="app-button-secondary"
                       disabled={connect.isPending}
                       onClick={() => connect.mutate(["youtube", "youtubeAnalytics"])}
                       type="button"
                     >
                       Add YouTube
-                    </button>
+                    </BusyButton>
                   )}
                   {!connection.scopes.merchant && (
-                    <button
+                    <BusyButton
                       className="app-button-secondary"
                       disabled={connect.isPending}
                       onClick={() => connect.mutate(["merchant"])}
                       type="button"
                     >
                       Add Merchant Center
-                    </button>
+                    </BusyButton>
                   )}
                 </div>
               </div>
@@ -183,14 +184,14 @@ export function GoogleDataCard({ sites = [] }) {
                 access to do this; nothing else changes.
               </p>
               <div className="app-card-actions">
-                <button
+                <BusyButton
                   className="app-button-secondary"
                   disabled={connect.isPending}
                   onClick={() => connect.mutate(["sitemaps"])}
                   type="button"
                 >
                   Allow sitemap submits
-                </button>
+                </BusyButton>
               </div>
             </div>
           )}
@@ -342,9 +343,9 @@ function GoogleSiteRow({ host, link, onSaved }) {
           </select>
           <StatusMessage tone="error">{save.error?.message}</StatusMessage>
           <div className="google-data-actions">
-            <button className="app-button" disabled={save.isPending} type="submit">
+            <BusyButton className="app-button" disabled={save.isPending} type="submit">
               {save.isPending ? "Saving…" : "Save"}
-            </button>
+            </BusyButton>
             <button className="text-button" onClick={() => setEditing(false)} type="button">
               Cancel
             </button>

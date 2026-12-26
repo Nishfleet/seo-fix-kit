@@ -8,6 +8,11 @@ const AUDIT = "Your audit crawl";
 const ENGINES = "AI answer engines checked by SEO Fix Kit";
 const SERPS = "Stored search result checks";
 
+/** @typedef {{ match: RegExp, sources: string[], needs: string[], rowsField?: string | false, stale?: boolean,
+ *   crawlDated?: boolean }} CoverageRule */
+/** @typedef {Record<string, unknown>} Body */
+
+/** @type {ReadonlyArray<CoverageRule>} */
 export const COVERAGE_RULES = Object.freeze([
   { match: /^\/v1\/search-console\//, sources: ["Google Search Console"], needs: ["google"] },
   { match: /^\/v1\/bing\/ai-citations$/, sources: ["Bing AI Performance export you uploaded"], needs: [] },
@@ -84,6 +89,8 @@ export function isDataAnswer(method = "GET", path = "") {
   return verb === "GET" || (verb === "POST" && READ_POSTS.test(path));
 }
 
+/** @param {string} [path]
+ * @returns {Omit<CoverageRule, "match">} */
 export function coverageRule(path = "") {
   return COVERAGE_RULES.find((rule) => rule.match.test(path)) || { sources: [ACCOUNT], needs: [], stale: false };
 }
@@ -123,10 +130,17 @@ const LAST_CHECK_KEYS = [
 const ISO = /^\d{4}-\d{2}-\d{2}/;
 const SCAN_ROWS = 500;
 
-const day = (value) => (typeof value === "string" && ISO.test(value) ? value.slice(0, 10) : "");
+/** @param {unknown} value */
+const day = (value) =>
+  typeof value === "string" && ISO.test(value)
+    ? /** @type {string} @description the check above proves a string */ (value).slice(0, 10)
+    : "";
 
+/** @param {Body | null | undefined} body */
 function statedRange(body) {
-  for (const holder of [body, body?.dateRange, body?.range, body?.period].filter(Boolean)) {
+  for (const holder of /** @type {Body[]} @description missing holders are filtered out */ (
+    [body, body?.dateRange, body?.range, body?.period].filter(Boolean)
+  )) {
     for (const [a, b] of DATE_KEYS) {
       const from = day(holder[a]);
       const to = day(holder[b]);
@@ -136,19 +150,36 @@ function statedRange(body) {
   return null;
 }
 
-const pick = (value, path) => path.split(".").reduce((node, key) => (node == null ? undefined : node[key]), value);
+/** @param {unknown} value
+ * @param {string} path
+ * @returns {unknown} */
+const pick = (value, path) =>
+  path
+    .split(".")
+    .reduce(
+      (node, key) => (node == null ? undefined : /** @type {Body} @description a field of the answer */ (node)[key]),
+      value
+    );
 
-const holders = (value) =>
-  [
-    value,
-    value?.latest,
-    value?.site,
-    value?.site?.latest,
-    value?.audit,
-    value?.report,
-    ...Object.values(value && typeof value === "object" && !Array.isArray(value) ? value : {})
-  ].filter((node) => node && typeof node === "object" && !Array.isArray(node));
+/** @param {unknown} input
+ * @returns {Body[]} */
+const holders = (input) => {
+  const value = /** @type {{ latest?: unknown, site?: { latest?: unknown }, audit?: unknown, report?: unknown } | null |
+    undefined} @description only these fields are read */ (input);
+  return /** @type {Body[]} @description only objects pass the filter */ (
+    [
+      value,
+      value?.latest,
+      value?.site,
+      value?.site?.latest,
+      value?.audit,
+      value?.report,
+      ...Object.values(value && typeof value === "object" && !Array.isArray(value) ? value : {})
+    ].filter((node) => node && typeof node === "object" && !Array.isArray(node))
+  );
+};
 
+/** @param {unknown} value */
 function lastCheck(value) {
   for (const holder of holders(value))
     for (const key of LAST_CHECK_KEYS) {
@@ -158,12 +189,15 @@ function lastCheck(value) {
   return "";
 }
 
+/** @param {Body} body
+ * @param {string | false} [field] */
 function rowsOf(body, field) {
   if (field === false) return null;
   if (field) {
     const named = pick(body, field);
     if (Array.isArray(named)) return { key: field, rows: named };
   }
+  /** @type {{ key: string, rows: unknown[] } | null} */
   let best = null;
   for (const [key, value] of Object.entries(body)) {
     if (Array.isArray(value) && (!best || value.length > best.rows.length)) best = { key, rows: value };
@@ -171,12 +205,14 @@ function rowsOf(body, field) {
   return best;
 }
 
+/** @param {unknown[]} rows */
 function stampedRange(rows) {
   let from = "";
   let to = "";
   let dataTo = "";
-  for (const row of rows.slice(0, SCAN_ROWS)) {
-    if (!row || typeof row !== "object") continue;
+  for (const item of rows.slice(0, SCAN_ROWS)) {
+    if (!item || typeof item !== "object") continue;
+    const row = /** @type {Body} @description checked to be an object */ (item);
     const dataKey = STAMP_KEYS.find((name) => !CREATED_KEYS.has(name) && day(row[name]));
     const dataStamp = dataKey ? day(row[dataKey]) : lastCheck(row);
     const stamp = STAMP_KEYS.map((name) => day(row[name])).find(Boolean) || dataStamp;
@@ -188,6 +224,8 @@ function stampedRange(rows) {
   return from ? { range: { from, to }, dataTo } : null;
 }
 
+/** @param {{ path?: string, query?: { limit?: unknown }, body?: Body, connections?: Record<string, string>,
+ *   auditedAt?: unknown, now?: number }} [input] */
 export function answerCoverage({
   path = "",
   query = {},
@@ -209,7 +247,15 @@ export function answerCoverage({
     : null;
   const sampled = Boolean(body.sampled || body.truncated || body.partial);
   const missing = rule.needs
-    .map((key) => ({ source: CONNECTION_LABELS[key], state: connections[key] || "not_connected" }))
+    .map((key) => ({
+      source:
+        CONNECTION_LABELS[
+          /** @type {keyof typeof CONNECTION_LABELS} @description rules only need listed connections */ (key)
+        ],
+      state:
+        /** @type {Record<string, string>} @description defaults to no connections */ (connections)[key] ||
+        "not_connected"
+    }))
     .filter((row) => row.state !== "active");
   const staleDays =
     rule.stale !== false && freshAsOf ? Math.floor((now - Date.parse(`${freshAsOf}T23:59:59Z`)) / 86_400_000) : 0;

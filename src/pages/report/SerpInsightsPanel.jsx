@@ -10,6 +10,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import TagHistoryChart from "./TagHistoryChart.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
@@ -153,9 +154,9 @@ function Settings({ serp, busy, onSave }) {
           {current?.autoTags?.length > 0 && (
             <p className="field-note">Also in, by rule: {current.autoTags.join(", ")}.</p>
           )}
-          <button type="submit" className="app-button-secondary" disabled={busy}>
+          <BusyButton type="submit" className="app-button-secondary" disabled={busy}>
             Save groups
-          </button>
+          </BusyButton>
         </form>
         <form
           {...alertChecks.formProps}
@@ -207,9 +208,9 @@ function Settings({ serp, busy, onSave }) {
             />{" "}
             Tell me when a different page starts ranking
           </label>
-          <button type="submit" className="app-button-secondary" disabled={busy}>
+          <BusyButton type="submit" className="app-button-secondary" disabled={busy}>
             Save alerts
-          </button>
+          </BusyButton>
         </form>
       </div>
       <h3>Groups by rule</h3>
@@ -280,9 +281,9 @@ function TagRules({ rules, busy, onSave }) {
         />
       </label>
       {checks.errorFor(valueId)}
-      <button type="submit" className="app-button-secondary" disabled={busy}>
+      <BusyButton type="submit" className="app-button-secondary" disabled={busy}>
         Add rule
-      </button>
+      </BusyButton>
       {rules.length > 0 && (
         <ul className="tag-rule-list" aria-label="Group rules">
           {rules.map((rule) => (
@@ -291,14 +292,14 @@ function TagRules({ rules, busy, onSave }) {
                 <strong>{rule.tag}</strong>: {TAG_RULE_LABELS[rule.match] || rule.match} “{rule.value}” ·{" "}
                 {formatCount(rule.keywords)} {rule.keywords === 1 ? "keyword" : "keywords"} now
               </span>
-              <button
+              <BusyButton
                 className="text-button"
                 disabled={busy}
                 onClick={() => onSave({ deleteRule: rule.id })}
                 type="button"
               >
                 Delete
-              </button>
+              </BusyButton>
             </li>
           ))}
         </ul>

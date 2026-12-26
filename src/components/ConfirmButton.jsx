@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { BusyButton } from "./BusyButton.jsx";
 
 /** @param {{ label: import("react").ReactNode, confirmLabel: import("react").ReactNode, confirmDescription?: string, onConfirm: () => void, disabled?: boolean, className?: string, describedBy?: string, ref?: (node: HTMLButtonElement | null) => void }} props
  *   describedBy names the element that explains the button; confirmDescription says what the armed button acts on
@@ -36,7 +37,7 @@ export function ConfirmButton({
   };
   if (!asking) {
     return (
-      <button
+      <BusyButton
         aria-describedby={describedBy}
         className={className}
         disabled={disabled}
@@ -48,7 +49,7 @@ export function ConfirmButton({
         type="button"
       >
         {label}
-      </button>
+      </BusyButton>
     );
   }
   /** @param {import("react").FocusEvent<HTMLSpanElement>} event */
@@ -64,7 +65,7 @@ export function ConfirmButton({
           {confirmDescription}
         </span>
       )}
-      <button
+      <BusyButton
         aria-describedby={confirmDescription ? descriptionId : undefined}
         className={`${className} danger-text`.trim()}
         disabled={disabled}
@@ -79,7 +80,7 @@ export function ConfirmButton({
         type="button"
       >
         {confirmLabel}
-      </button>
+      </BusyButton>
       <button className={className} onClick={() => setAsking(false)} onKeyDown={cancelOnEscape} type="button">
         Cancel
       </button>

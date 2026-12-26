@@ -10,6 +10,7 @@ import { shownNextStepOn } from "../../../../shared/proposal-shown-day.js";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { Link } from "../../../lib/router.jsx";
 import { enc, get, send, KEYS, plural } from "./helpers.js";
+import { BusyButton } from "../../../components/BusyButton.jsx";
 
 function nextStepLine(row) {
   if (row.answer === "yes") return "Client said yes";
@@ -86,34 +87,34 @@ function useProposalActions() {
 function AnswerButtons({ row, answer, className = undefined }) {
   if (row.answer) {
     return (
-      <button
+      <BusyButton
         className={className}
         disabled={answer.isPending}
         onClick={() => answer.mutate({ id: row.id, answer: "" })}
         type="button"
       >
         Clear answer
-      </button>
+      </BusyButton>
     );
   }
   return (
     <>
-      <button
+      <BusyButton
         className={className}
         disabled={answer.isPending}
         onClick={() => answer.mutate({ id: row.id, answer: "yes" })}
         type="button"
       >
         Client said yes
-      </button>
-      <button
+      </BusyButton>
+      <BusyButton
         className={className}
         disabled={answer.isPending}
         onClick={() => answer.mutate({ id: row.id, answer: "no" })}
         type="button"
       >
         Client said no
-      </button>
+      </BusyButton>
     </>
   );
 }

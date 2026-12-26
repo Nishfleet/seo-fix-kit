@@ -69,6 +69,8 @@ async function settle(on, run) {
   }
 }
 
+/** @typedef {Parameters<typeof buildTrafficEstimate>[0]} TrafficInput */
+
 /** @param {Env} env @param {import("./paid-research.js").ResearchWho} who
  * @param {{ target: string, own: string, market: string, measured?: { searchClicks?: number | null } | null, compare?: string[] }} input
  * @param {{ fetcher?: import("./paid-research.js").ResearchFetcher, rankFetcher?: RankFetcher, now?: number }} [options] */
@@ -109,11 +111,13 @@ export async function trafficEstimate(
     ...buildTrafficEstimate({
       target,
       own,
-      overview: overview.value,
-      ownOverview: ownOverview.value,
-      tranco: tranco.value,
-      radar: radar.value,
-      compare: compared.value || [],
+      overview: /** @type {TrafficInput["overview"]} @description what its source call resolves to */ (overview.value),
+      ownOverview: /** @type {TrafficInput["ownOverview"]} @description what its source call resolves to */ (
+        ownOverview.value
+      ),
+      tranco: /** @type {TrafficInput["tranco"]} @description what its source call resolves to */ (tranco.value),
+      radar: /** @type {TrafficInput["radar"]} @description what its source call resolves to */ (radar.value),
+      compare: /** @type {TrafficInput["compare"]} @description one row per asked domain */ (compared.value || []),
       measured,
       sources: {
         dataforseo: overview.status === "used" ? undefined : overview.status,

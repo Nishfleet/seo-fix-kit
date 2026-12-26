@@ -1,5 +1,6 @@
 import { HEAD_SCAN_MAX_CHARS, JSON_LD_BLOCK_MAX_CHARS, JSON_LD_MAX_BLOCKS } from "./free-tools/live-config.js";
 import { lowerAscii, nextOpenTag, openTagPattern, stripTags } from "./html-scan.js";
+import { words } from "./words.js";
 import { describeSchemaProblem, structuredDataProblems } from "./site-audit-rules.js";
 
 const decode = (value = "") =>
@@ -148,7 +149,7 @@ export function readPage(html, baseUrl) {
     canonical: canonicals[0] ? resolve(attr(canonicals[0], "href")) : "",
     canonicalCount: canonicals.length,
     metaRobots,
-    rawWords: (text.match(/[\p{L}\p{N}]+/gu) || []).length,
+    rawWords: words(text).length,
     jsonLd: jsonLd.map(({ text: blockText, types }) => ({ text: blockText.slice(0, JSON_LD_BLOCK_MAX_CHARS), types })),
     jsonLdProblems: problems,
     microdata: /\sitemscope\b/i.test(html)

@@ -4,6 +4,7 @@ import { Link } from "../lib/router.jsx";
 import { shortDate } from "../lib/look-date.js";
 import { useNewLook } from "../lib/new-look.js";
 import "./billing-notice.css";
+import { BusyButton } from "./BusyButton.jsx";
 
 const formatDate = (value) =>
   value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value)) : "";
@@ -45,7 +46,7 @@ export function BillingNotice() {
               ? "Your plan is on hold. Update your card and it picks up where it left off."
               : "We’ll retry the card. Update it now to keep your plan on."}
         </p>
-        <button
+        <BusyButton
           className={look ? "app-button-secondary" : "app-button"}
           disabled={portal.isPending}
           onClick={() => portal.mutate()}
@@ -58,7 +59,7 @@ export function BillingNotice() {
               : shopify
                 ? "Open Shopify billing"
                 : "Update card"}
-        </button>
+        </BusyButton>
       </div>
     );
   }

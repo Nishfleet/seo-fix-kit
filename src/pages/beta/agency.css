@@ -1440,8 +1440,8 @@
   background: var(--surface-well);
 }
 
-:root[data-look="new"] .agency-nl-panel .app-button:disabled,
-:root[data-look="new"] .agency-page .app-button:disabled {
+:root[data-look="new"] .agency-nl-panel .app-button:is(:disabled, [aria-disabled="true"]),
+:root[data-look="new"] .agency-page .app-button:is(:disabled, [aria-disabled="true"]) {
   background: var(--accent-button);
   color: white;
   cursor: not-allowed;

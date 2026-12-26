@@ -15,6 +15,7 @@ import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { LISTING_STATES, blocksPublishing, isListingProblem } from "../../../shared/gbp-status.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 
@@ -346,14 +347,14 @@ function ReviewReplies({ reportId, standalone = false }) {
       )}
       {state.connected && state.reviews.length > 0 && (
         <>
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={busy === "draft"}
             onClick={() => draft(state.reviews)}
             type="button"
           >
             {busy === "draft" ? "Drafting…" : <>Draft {state.reviews.length} replies</>}
-          </button>
+          </BusyButton>
           <div className="keyword-rank-grid">
             {state.reviews.map((review) => (
               <article key={review.id} className="keyword-rank-row">
@@ -382,14 +383,14 @@ function ReviewReplies({ reportId, standalone = false }) {
                     {posted[review.id] ? (
                       <StatusMessage tone="success">Posted on Google.</StatusMessage>
                     ) : (
-                      <button
+                      <BusyButton
                         className="app-button"
                         disabled={busy === review.id || !drafts[review.id].trim()}
                         onClick={() => post(review.id)}
                         type="button"
                       >
                         {busy === review.id ? "Posting…" : "Post reply"}
-                      </button>
+                      </BusyButton>
                     )}
                   </div>
                 )}
@@ -432,9 +433,9 @@ function ReviewReplies({ reportId, standalone = false }) {
               ))}
             </select>
           </label>
-          <button className="app-button-secondary" disabled={busy === "draft"} type="submit">
+          <BusyButton className="app-button-secondary" disabled={busy === "draft"} type="submit">
             {busy === "draft" ? "Drafting…" : "Draft a reply"}
-          </button>
+          </BusyButton>
           {drafts[pastedId] && (
             <div className="content-score-form">
               <p>{drafts[pastedId]}</p>
