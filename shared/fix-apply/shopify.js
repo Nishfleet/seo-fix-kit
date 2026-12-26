@@ -259,8 +259,8 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         ? {
             reason:
               target.writable && TRANSLATION_KEYS[op.key]
-                ? `Shopify has no main-language SEO ${op.key === "title" ? "title" : "description"} for "${target.name}" to translate yet. Set it in Shopify first, or add the ${languageName(target.locale)} text in Translate & Adapt.`
-                : translatedPageReason("Shopify", target.locale, "Translate & Adapt"),
+                ? `Shopify has no main-language SEO ${op.key === "title" ? "title" : "description"} for "${target.name}" to translate yet. Set it in Shopify first, or add the ${languageName(target.locale || "")} text in Translate & Adapt.`
+                : translatedPageReason("Shopify", target.locale || "", "Translate & Adapt"),
             ...(typeof op.value === "string" ? { copyText: op.value } : {}),
             editUrl: target.adminUrl
           }

@@ -108,7 +108,10 @@ export function createStrapiAdapter({ request, fetchPage }) {
           const rows = /** @type {StrapiRow[]} @description the locales endpoint answers a list, or { data: list }. */ (
             Array.isArray(list) ? list : list?.data || []
           );
-          return { locales: rows.map((row) => row.code), defaultLocale: rows.find((row) => row.isDefault)?.code || "" };
+          const locales = /** @type {string[]} @description Strapi lists every locale with its code. */ (
+            rows.map((row) => row.code)
+          );
+          return { locales, defaultLocale: rows.find((row) => row.isDefault)?.code || "" };
         },
         fetchPage
       );

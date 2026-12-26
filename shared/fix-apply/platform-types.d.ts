@@ -306,7 +306,7 @@ export interface TokenCredentials {
 export interface StrapiConnection {
   id?: string | number | null;
   siteHost?: string;
-  meta: { baseUrl: string; collections?: string[] };
+  meta: { baseUrl: string; collections?: string[]; locale?: string };
   credentials: TokenCredentials;
 }
 
@@ -327,7 +327,7 @@ export interface DudaConnection {
 export interface PayloadConnection {
   id?: string | number | null;
   siteHost?: string;
-  meta: { baseUrl: string; collections?: string[]; authCollection?: string };
+  meta: { baseUrl: string; collections?: string[]; authCollection?: string; locale?: string };
   credentials: TokenCredentials;
 }
 
