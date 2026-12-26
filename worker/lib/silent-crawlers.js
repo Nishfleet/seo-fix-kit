@@ -8,6 +8,7 @@ import {
 } from "../../shared/email-layout.js";
 import { SILENT_BASELINE_DAYS, SILENT_QUIET_DAYS, silentCrawlers } from "../../shared/crawler-beacon.js";
 import { emailPreferencesFor } from "./audit-emails.js";
+import { sendFailureIsRetryable } from "./email-guard.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
 import { parseJson } from "./text.js";
@@ -95,9 +96,15 @@ export async function runSilentCrawlerAlerts(env, now = Date.now()) {
     const fresh = newlySilent(silent, parseJson(beacon.silent_json, []));
     let outcome = silent.length ? "still-silent" : "ok";
     if (fresh.length && (await hasSubscriptionPlan(env, beacon.owner_email).catch(() => false))) {
-      await sendSilentEmail(env, beacon.owner_email, beacon.target_host, fresh, appOrigin).catch((error) =>
-        console.error("Silent crawler email failed", error)
-      );
+      try {
+        await sendSilentEmail(env, beacon.owner_email, beacon.target_host, fresh, appOrigin);
+      } catch (error) {
+        console.error("Silent crawler email failed", error);
+        if (sendFailureIsRetryable(error)) {
+          outcomes.push("failed");
+          continue;
+        }
+      }
       await deliverApiWebhooks(env, beacon.owner_email, "crawlers.silent", {
         site: { host: beacon.target_host },
         crawlers: fresh.map((row) => ({
