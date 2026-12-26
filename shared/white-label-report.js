@@ -1876,7 +1876,7 @@ function pageH1Text(page = {}) {
   return Array.isArray(value) ? value.join(", ") : String(value || "");
 }
 
- * @param {LabMetric | null | undefined} metric */
+/** @param {LabMetric | null | undefined} metric */
 function metricValue(metric) {
   if (!metric) return "n/a";
   return metric.display || metric.displayValue || metric.category || "n/a";
