@@ -1,9 +1,7 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { sendFailureIsRetryable } from "./email-guard.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {{ service: string, feeds: string, reconnect: string, lead?: string, impact?: string, path?: string, stopped?: boolean, products?: string, table?: string, label?: string | null }} BrokenService What an alert says about a connection that stopped working */
 /** @typedef {{ owner_email: string, site_host?: string | null, updated_at?: string | null, broken_at?: string | null }} BrokenRow */
@@ -167,12 +165,7 @@ export function connectionBrokenMessage(connection, reason, { appOrigin, unsubsc
 /** @param {Env} env @param {BrokenRow} row @param {BrokenService} connection @param {string} reason @param {string} appOrigin */
 async function alertOwner(env, row, connection, reason, appOrigin) {
   if (!(await hasSubscriptionPlan(env, row.owner_email).catch(() => false))) return "skipped";
-  try {
-    await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin);
-  } catch (error) {
-    console.error("Connection alert email failed", error);
-    if (sendFailureIsRetryable(error)) return "failed";
-  }
+  if ((await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin)) === "failed") return "failed";
   await deliverApiWebhooks(env, row.owner_email, "connection.broken", {
     ...(row.site_host ? { site: { host: row.site_host } } : {}),
     connection: {
@@ -188,12 +181,10 @@ async function alertOwner(env, row, connection, reason, appOrigin) {
 
 /** @param {Env} env @param {string} ownerEmail @param {BrokenService} connection @param {string} reason @param {string} appOrigin */
 async function sendBrokenEmail(env, ownerEmail, connection, reason, appOrigin) {
-  if (!env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, ownerEmail);
-  if (!preferences?.auditEmails) return;
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  const message = connectionBrokenMessage(connection, reason, { appOrigin, unsubscribeUrl });
-  await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+  return deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => connectionBrokenMessage(connection, reason, { appOrigin, unsubscribeUrl })
+  });
 }
 
 /** @param {Env} env @param {number} [now] */

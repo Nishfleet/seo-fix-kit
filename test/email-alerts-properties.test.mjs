@@ -5,6 +5,7 @@ import fc from "fast-check";
 import { escapeHtml } from "../shared/html.js";
 import { addDays } from "../shared/traffic-alerts.js";
 import { runConnectionAlerts } from "../worker/lib/connection-alerts.js";
+import { retryQueuedAlerts } from "../worker/lib/alert-delivery.js";
 import { saveGoogleConnection } from "../worker/lib/google.js";
 import { buildKeyPageEmail } from "../worker/lib/key-page-watch.js";
 import { sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
@@ -38,6 +39,11 @@ function mailbox(failures, code) {
   return { db, env, sent };
 }
 
+async function retryQueued(env) {
+  const start = Date.now();
+  for (let hour = 1; hour <= 60; hour += 1) await retryQueuedAlerts(env, { now: start + hour * 3_600_000 });
+}
+
 function subscribe(db, owner = OWNER) {
   db.insert("offer_entitlements", {
     id: `ent-${owner}`,
@@ -66,6 +72,7 @@ test("a broken connection alert that fails to send is sent on a later run, exact
       });
       for (let run = 0; run < failures + 3; run += 1)
         await runConnectionAlerts(env, Date.parse("2026-12-05T11:00:00Z") + run * 900_000);
+      await retryQueued(env);
       assert.equal(sent.length, 1);
     }),
     { numRuns: 8 }
@@ -96,13 +103,14 @@ test("a silent crawler alert that fails to send is sent on a later run, exactly 
         });
       for (let run = 0; run < failures + 3; run += 1)
         await runSilentCrawlerAlerts(env, Date.parse("2026-12-10T11:00:00Z") + run * 900_000);
+      await retryQueued(env);
       assert.equal(sent.length, 1);
     }),
     { numRuns: 8 }
   );
 });
 
-test("a traffic drop alert that fails to send is sent on a later day, exactly once", async () => {
+test("a traffic drop alert that fails to send is sent on a later run, exactly once", async () => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url);
@@ -139,6 +147,7 @@ test("a traffic drop alert that fails to send is sent on a later day, exactly on
         });
         for (let day = 0; day < failures + 2; day += 1)
           await runTrafficAlerts(env, Date.parse("2026-12-04T18:00:00Z") + day * 86_400_000);
+        await retryQueued(env);
         assert.equal(sent.length, 1);
       }),
       { numRuns: 6 }

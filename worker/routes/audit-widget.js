@@ -18,13 +18,13 @@ import { escapeHtml } from "../../shared/html.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
-import { sendWorkerEmail } from "../lib/email.js";
 import { pushGhlLead } from "../lib/gohighlevel.js";
 import { SCRIPT_NONCE_PLACEHOLDER, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
 import { friendlyCheckError, publicCheckQuotaChecks, validatePublicCheckUrl } from "./public-check.js";
+import { deliverAlertEmail } from "../lib/alert-delivery.js";
 
 /** @typedef {Awaited<ReturnType<typeof auditUrl>> & { url?: string, score?: number, summary?: { critical?: number, warnings?: number, notices?: number }, repairPlan?: import("../../shared/audit/types").RepairPlanItem[] }} WidgetReport */
 
@@ -216,11 +216,9 @@ async function notifyOwner(
   /** @type {WidgetLead} */ lead,
   /** @type {LeadProblem[]} */ problems
 ) {
-  if (!env.EMAIL) return;
-  await sendWorkerEmail(env, {
+  await deliverAlertEmail(env, {
     to: widget.owner_email,
-    ...buildWidgetLeadEmail({ origin, lead, problems }),
-    tag: "widget-lead"
+    build: () => ({ ...buildWidgetLeadEmail({ origin, lead, problems }), tag: "widget-lead" })
   });
 }
 
