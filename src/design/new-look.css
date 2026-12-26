@@ -248,6 +248,8 @@
     .cms-other-cms > summary,
     .cms-edge > summary,
     .finding-more > summary,
+    .finding-links .source-link,
+    .paid-panel-more > summary,
     .agency-nl-text-link,
     .aiv-cited-site > a
   ) {
