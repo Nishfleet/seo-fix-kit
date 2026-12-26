@@ -214,7 +214,10 @@ test("a sentence link goes after the closest paragraph, verifies live, and undo 
 test("a sentence value still links the words in place when the page already says them", () => {
   const html = "<p>We sell widget pricing tools.</p>";
   const next = setContentLinks(html, SITE, { [`${SITE}/pricing`]: "Read more about [widget pricing]." });
-  assert.equal(next, `<p>We sell <a href="${SITE}/pricing" data-seofixkit-link="mention">widget pricing</a> tools.</p>`);
+  assert.equal(
+    next,
+    `<p>We sell <a href="${SITE}/pricing" data-seofixkit-link="mention">widget pricing</a> tools.</p>`
+  );
   assert.throws(() => setContentLinks("<p>nothing</p>", SITE, { [`${SITE}/s`]: "steel" }), /no longer appear/);
 });
 
