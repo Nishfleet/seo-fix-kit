@@ -1,0 +1,24 @@
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'reportId' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2345: Argument of type 'object | undefined' is not assignable to parameter of type 'ReportAccess'.
+TS7006: Parameter 'access' implicitly has an 'any' type.
+TS7006: Parameter 'auditOrReportId' implicitly has an 'any' type.
+TS7006: Parameter 'auditOrReportId' implicitly has an 'any' type.
+TS7006: Parameter 'connectionId' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'error' implicitly has an 'any' type.
+TS7006: Parameter 'id' implicitly has an 'any' type.
+TS7006: Parameter 'location' implicitly has an 'any' type.
+TS7006: Parameter 'query' implicitly has an 'any' type.
+TS7006: Parameter 'reportId' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
