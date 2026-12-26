@@ -252,7 +252,6 @@ function issueCount(report = {}) {
 function fixedIssuesRecorded(rerunReport = {}) {
   const delta = rerunReport.reportDelta || rerunReport.report_delta;
   if (!delta || typeof delta !== "object") return "not recorded";
-  /** @description The delta lists at most 20 fixed issues; its summary holds the full count. */
   const counted = finiteNumber(/** @type {{ fixedIssuesCount?: unknown }} */ (delta.summary || {}).fixedIssuesCount);
   if (counted !== null) return String(counted);
   const camel = Array.isArray(delta.fixedIssues) ? delta.fixedIssues : [];
