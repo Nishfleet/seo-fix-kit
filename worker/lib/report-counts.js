@@ -18,8 +18,22 @@ async function savedReport(env, id, reportJson) {
   }
 }
 
+/** @param {Record<string, any> | null | undefined} home @param {any} report @param {any} previous
+ * @returns the saved digest with its missing counts filled in; a count it already had is kept. */
+function countedHome(home, report, previous) {
+  const saved = Number(home?.toFix ?? NaN);
+  return {
+    ...home,
+    toFix: Number.isFinite(saved) ? saved : countToFix(report),
+    toFixBefore: home?.toFixBefore ?? (previous ? countToFix(previous) : null),
+    fixNext: fixNextList(report, Infinity),
+    fixNextComplete: true
+  };
+}
+
 /** @description Stores the problem counts on reports the migration marked as saved without them, newest first, so a
- * page load never computes or changes them. A report whose data is gone is unmarked and keeps no count.
+ * page load never computes or changes them. A report whose data is gone or can't be counted is unmarked and
+ * keeps no count, so it never holds up the rest; one that couldn't be read just now is tried again.
  * @param {Env} env @param {{ limit?: number, stopAt?: number }} [options]
  * @returns {Promise<{ processed: number, failed: number }>} */
 export async function backfillReportCounts(env, { limit = BATCH, stopAt = Infinity } = {}) {
@@ -42,15 +56,12 @@ export async function backfillReportCounts(env, { limit = BATCH, stopAt = Infini
       const previous =
         row.previous_id && row.previous_json ? await savedReport(env, row.previous_id, row.previous_json) : null;
       const summary = parseJson(row.summary_json, {});
-      const saved = Number(summary.home?.toFix ?? NaN);
-      if (report)
-        summary.home = {
-          ...summary.home,
-          toFix: Number.isFinite(saved) ? saved : countToFix(report),
-          toFixBefore: summary.home?.toFixBefore ?? (previous ? countToFix(previous) : null),
-          fixNext: fixNextList(report, Infinity),
-          fixNextComplete: true
-        };
+      try {
+        if (report) summary.home = countedHome(summary.home, report, previous);
+      } catch (error) {
+        console.error(`Report ${row.id} can't be counted`, error);
+        failed += 1;
+      }
       await env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ?, counts_due = 0 WHERE id = ?")
         .bind(JSON.stringify(summary), row.id)
         .run();

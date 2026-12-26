@@ -56,7 +56,7 @@ async function summaryWithFailingRead(failing) {
 
 for (const [name, failing] of [
   ["score history", /FROM score_history/],
-  ["audit summaries", /SELECT id, summary_json FROM audit_reports/]
+  ["audit summaries", /SELECT id, summary_json, counts_due FROM audit_reports/]
 ]) {
   test(`a failed read of ${name} is a load error, never an account with no audit`, async () => {
     const { status, body } = await summaryWithFailingRead(failing);
