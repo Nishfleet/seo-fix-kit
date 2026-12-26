@@ -18,7 +18,9 @@ if (typeof document !== "undefined") {
  *   was opened by a navigation whose state asks for focusHeading, such as signing in. It never takes focus on the
  *   first page load, and it leaves focus alone when the person moved it after the page opened, such as a menu they
  *   opened while the page loaded. A page whose heading draws a render or two after it
- *   opens (behind a loading shape or a deferred view) keeps the request until the heading is there. */
+ *   opens (behind a loading shape or a deferred view) keeps the request until the heading is there. When Back or
+ *   Forward returns to a place scrolled past the heading, the link that was opened from there takes focus instead, or
+ *   else the first control in view, so the next Tab goes on from what the person sees. */
 export function useArrivalHeading() {
   const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
   const arrival = useLocationSelector((location) => location.arrival || 0);
@@ -28,12 +30,23 @@ export function useArrivalHeading() {
   const handled = useRef(/** @type {unknown} */ (undefined));
   const arrivedAt = useLocationSelector((location) => location.arrivedAt || 0);
   const byShortcut = useLocationSelector((location) => location.type === "PUSH" && Boolean(location.state?.shortcut));
+  const byHistory = useLocationSelector((location) => location.type === "POP");
+  const leftTo = useLocationSelector((location) => location.left?.to || "");
+  const leftAt = useLocationSelector((location) => location.left?.y || 0);
   useEffect(() => {
     if (Object.is(handled.current, request)) return;
     if (request && !heading.current) return;
+    if (!request || focusMovedSince(arrival ? arrivedAt : 0)) {
+      handled.current = request;
+      return;
+    }
+    let target = /** @type {HTMLElement} */ (heading.current);
+    const restored = byHistory ? leftAt || window.scrollY : 0;
+    if (restored && target.getBoundingClientRect().bottom + window.scrollY <= restored) {
+      target = controlToReturnTo(target.closest(".app-page") || target.closest("main"), leftTo, restored);
+      if (!target) return;
+    }
     handled.current = request;
-    if (!request || focusMovedSince(arrival ? arrivedAt : 0)) return;
-    const target = heading.current;
     if (byShortcut) {
       target.dataset.shortcutFocus = "";
       target.addEventListener("blur", () => delete target.dataset.shortcutFocus, { once: true });
@@ -41,6 +54,26 @@ export function useArrivalHeading() {
     focusInPlace(target, { reveal: false, focusVisible: byShortcut });
   });
   return heading;
+}
+
+/** @param {Element | null} page the arriving page, without the app chrome around it @param {string} opened the address that was opened from this page
+ * @param {number} top the scroll offset the page is returning to
+ * @returns {HTMLElement | undefined} the link to that address, or else the first control that offset puts in view */
+function controlToReturnTo(page, opened, top) {
+  const controls = /** @type {HTMLElement[]} */ ([...(page?.querySelectorAll("a[href], button:enabled") || [])]).filter(
+    (control) => control.getClientRects().length
+  );
+  const opener = controls.find(
+    (control) =>
+      control instanceof HTMLAnchorElement && `${control.pathname}${control.search}${control.hash}` === opened
+  );
+  return (
+    opener ||
+    controls.find((control) => {
+      const offset = control.getBoundingClientRect().top + window.scrollY - top;
+      return offset >= 0 && offset < window.innerHeight;
+    })
+  );
 }
 
 /** @param {number} since when the page opened, on the performance clock

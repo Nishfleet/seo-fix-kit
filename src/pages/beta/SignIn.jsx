@@ -55,6 +55,7 @@ export function SignIn({
   const [focusSent, setFocusSent] = useState(false);
   const busy = status === "submitting" || passkey.status === "working";
   const canUsePasskey = passkeysSupported();
+  const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
   useEffect(() => {
     loadSent();
@@ -140,7 +141,12 @@ export function SignIn({
           </Suspense>
         ) : (
           <>
-            <h1 id="beta-title" style={connectingApp === undefined ? { visibility: "hidden" } : undefined}>
+            <h1
+              id="beta-title"
+              ref={touch ? focusIfLost : undefined}
+              style={connectingApp === undefined ? { visibility: "hidden" } : undefined}
+              tabIndex={-1}
+            >
               {connectingApp !== null ? (
                 connectingApp ? (
                   `Sign in to connect ${connectingApp}`
@@ -183,6 +189,7 @@ export function SignIn({
                   if (emailError) setEmailError(emailProblem(event.target.value));
                 }}
                 placeholder="you@company.com"
+                ref={touch ? undefined : focusIfLost}
                 required
                 type="email"
                 value={email}
