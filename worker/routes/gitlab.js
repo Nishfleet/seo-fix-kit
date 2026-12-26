@@ -1,4 +1,5 @@
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
+import { pausedWriteResponse } from "../lib/fix-apply-controls.js";
 import { opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { MAX_TEMPLATE_BYTES, templatePathsToRead } from "../../shared/fix-apply/repo-templates.js";
@@ -41,6 +42,8 @@ export async function createGitLabMergeRequest(request, env, params, options = {
       { error: "Fix merge requests come with the Fix Pack for this report.", code: "FIX_KIT_LOCKED" },
       402
     );
+  const paused = await pausedWriteResponse(env, "gitlab", "GitLab");
+  if (paused) return paused;
   const { access } = context;
   let config;
   try {
