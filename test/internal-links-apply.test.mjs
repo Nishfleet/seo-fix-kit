@@ -31,7 +31,10 @@ test("internal link suggestions apply in WordPress content, verify live, and und
   assert.equal(checked.ok, true, checked.error);
   const result = await applyFixes(adapter, connection, [checked.op]);
   assert.equal(result.ok, true, result.error);
-  assert.match(wp.posts[12].content, /<a href="https:\/\/acme-widgets\.example\/steel-widgets">steel widgets<\/a>/);
+  assert.match(
+    wp.posts[12].content,
+    /<a href="https:\/\/acme-widgets\.example\/steel-widgets" data-seofixkit-link="mention">steel widgets<\/a>/
+  );
   assert.match(wp.posts[12].content, /<!-- wp:paragraph -->/, "block markup is kept");
   const live = await verifyLive(async (url) => (await wp.handle(url)).text(), result.changes);
   assert.equal(live.ok, true, JSON.stringify(live.results));
@@ -48,7 +51,10 @@ test("links only plain text, never inside links, headings, attributes or comment
   const { linked, html: next } = linkMention(html, "steel widgets", "/steel");
   assert.equal(linked, true);
   assert.equal(next.match(/href="\/steel"/g).length, 1);
-  assert.ok(next.includes('Our <a href="/steel">Steel Widgets</a> last.'), "keeps the page's own capitalisation");
+  assert.ok(
+    next.includes('Our <a href="/steel" data-seofixkit-link="mention">Steel Widgets</a> last.'),
+    "keeps the page's own capitalisation"
+  );
   assert.equal(linkMention("<p>steel widgetsmith</p>", "steel widgets", "/s").linked, false, "whole words only");
   assert.throws(() => setContentLinks("<p>nothing</p>", SITE, { [`${SITE}/s`]: "steel" }), /no longer appear/);
   assert.equal(validateOp({ pageUrl: `${SITE}/a`, key: "link:https://other.example/x", value: "x" }).ok, false);
