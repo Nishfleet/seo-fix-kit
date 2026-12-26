@@ -102,11 +102,12 @@ test("Insights loads in the shape of its overview and folded rows, and the overv
     }).observe({ type: "layout-shift", buffered: true });
   });
   await page.goto(`/beta/reports/${id}?look=new#insights`);
-  const shape = page.locator(".nl-skel-insights-overview").last();
+  const shape = page.locator("#report-panel-insights .nl-skel-insights-overview");
   await expect(shape).toBeVisible();
   await expect(shape.locator(".nl-skel-insights-tile").first()).toBeVisible();
-  await expect(page.locator(".nl-skel-insights-row").last()).toBeVisible();
+  await expect(page.locator("#report-panel-insights .nl-skel-insights-row").last()).toBeVisible();
   const drawn = await shape.boundingBox();
+  expect(drawn, "the view's own loading shape is on screen while its data is held").not.toBeNull();
   release();
   await expect(overview(page)).toBeVisible({ timeout: 15_000 });
   const landed = await overview(page).boundingBox();
