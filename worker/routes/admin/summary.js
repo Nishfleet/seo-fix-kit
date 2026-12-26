@@ -3,7 +3,7 @@ import { accountHealth, salesBySource } from "../../lib/attribution.js";
 import { dodoCheckoutConfigStatus } from "../../../shared/dodo.js";
 import { isEmailConfigured } from "../../../shared/fulfillment.js";
 import { jsonNoStore } from "../../lib/http.js";
-import { csvCell } from "../../lib/security.js";
+import { tableCsv } from "../../../shared/table-csv.js";
 import { isoDaysFromNow, parseJson } from "../../lib/text.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../../lib/auth.js";
 import { countRows } from "../../lib/db.js";
@@ -66,13 +66,9 @@ export async function exportLeadsCsv(request, env) {
     "created_at",
     "updated_at"
   ];
-  const rows = [columns.join(",")];
+  const rows = [columns, ...results.map((lead) => columns.map((column) => lead[column]))];
 
-  for (const lead of results) {
-    rows.push(columns.map((column) => csvCell(lead[column])).join(","));
-  }
-
-  return new Response(`${rows.join("\n")}\n`, {
+  return new Response(tableCsv(rows), {
     headers: {
       "cache-control": "no-store",
       "content-disposition": `attachment; filename="seofixkit-waitlist-${new Date().toISOString().slice(0, 10)}.csv"`,

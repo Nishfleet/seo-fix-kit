@@ -143,8 +143,9 @@
 #sfk-chat .sfk-chat-send {
   border: 0;
   border-radius: var(--radius, 10px);
+  min-height: 44px;
   padding: 10px;
-  background: var(--accent, #15171a);
+  background: var(--accent-button, var(--accent, #15171a));
   color: var(--accent-ink, #fff);
   font: inherit;
   font-weight: 600;

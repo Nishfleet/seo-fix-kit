@@ -1,4 +1,4 @@
-const FORMULA_START = /^[=+\-@\t\r]/;
+export const FORMULA_START = /^[=+\-@\t\r\n\uff1d\uff0b\uff0d\uff20]/;
 
 /** @param {unknown} value @returns {string} */
 export function safeCell(value) {

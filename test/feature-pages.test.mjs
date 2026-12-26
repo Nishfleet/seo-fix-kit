@@ -79,6 +79,18 @@ for (const page of FEATURE_PAGES) {
       assert.ok(readFileSync(file).length < 60_000, `${src} stays small`);
       assert.deepEqual(imageSize(file), size, src);
     }
+    for (const [src, size] of [
+      [page.shot.src.replace(/\.webp$/, "-2x.webp"), { width: page.shot.width * 2, height: page.shot.height * 2 }],
+      [page.shot.src.replace(/\.webp$/, "-card-2x.webp"), { width: 1074, height: 806 }]
+    ]) {
+      const file = new URL(`../public${src}`, import.meta.url);
+      assert.ok(readFileSync(file).length < 60_000, `${src} stays small`);
+      assert.deepEqual(imageSize(file), size, src);
+    }
+    assert.ok(
+      html.includes(`srcset="${page.shot.src} 1x, ${page.shot.src.replace(/\.webp$/, "-2x.webp")} 2x"`),
+      "a sharp screen gets the double-size capture"
+    );
     assert.ok(
       html.includes(
         `<source media="(max-width: 900px)" srcset="${phone}" width="${page.shot.phone.width}" height="${page.shot.phone.height}" />`

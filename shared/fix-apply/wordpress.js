@@ -83,6 +83,10 @@ async function wpJson(request, connection, method, route, query = {}, body = und
     error.code = data?.code || "";
     throw error;
   }
+  if (method === "GET" && (data === null || typeof data !== "object"))
+    throw new Error(
+      "WordPress sent an answer we could not read. Check the site for PHP warnings or a security plugin."
+    );
   return data;
 }
 

@@ -226,5 +226,18 @@ export function buildRepairBrief(report) {
   }
 
   lines.push("Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.");
-  return `${markdownLineBreaks(lines).join("\n")}\n`;
+  return `${literalTags(markdownLineBreaks(lines).join("\n"))}\n`;
+}
+
+/** @param {string} markdown */
+function literalTags(markdown) {
+  let fenced = false;
+  return markdown
+    .split("\n")
+    .map((line) => {
+      if (/^\s*```/.test(line)) fenced = !fenced;
+      else if (!fenced) return line.replace(/(`[^`]*`)|<(?=[a-z!/?])/gi, (match, code) => code || "\\<");
+      return line;
+    })
+    .join("\n");
 }
