@@ -1,5 +1,6 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { emailPreferencesFor } from "./audit-emails.js";
+import { sendFailureIsRetryable } from "./email-guard.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
@@ -166,9 +167,12 @@ export function connectionBrokenMessage(connection, reason, { appOrigin, unsubsc
 /** @param {Env} env @param {BrokenRow} row @param {BrokenService} connection @param {string} reason @param {string} appOrigin */
 async function alertOwner(env, row, connection, reason, appOrigin) {
   if (!(await hasSubscriptionPlan(env, row.owner_email).catch(() => false))) return "skipped";
-  await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin).catch((error) =>
-    console.error("Connection alert email failed", error)
-  );
+  try {
+    await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin);
+  } catch (error) {
+    console.error("Connection alert email failed", error);
+    if (sendFailureIsRetryable(error)) return "failed";
+  }
   await deliverApiWebhooks(env, row.owner_email, "connection.broken", {
     ...(row.site_host ? { site: { host: row.site_host } } : {}),
     connection: {
@@ -208,9 +212,10 @@ export async function runConnectionAlerts(env, now = Date.now()) {
       .all();
     for (const row of rows.results || []) {
       const outcome = await alertOwner(env, row, connection, String(row.last_error || ""), appOrigin);
-      await env.WAITLIST_DB.prepare(`UPDATE ${connection.table} SET broken_alerted_at = ? WHERE owner_email = ?`)
-        .bind(stamp, row.owner_email)
-        .run();
+      if (outcome !== "failed")
+        await env.WAITLIST_DB.prepare(`UPDATE ${connection.table} SET broken_alerted_at = ? WHERE owner_email = ?`)
+          .bind(stamp, row.owner_email)
+          .run();
       outcomes.push({ service: connection.service, outcome });
     }
   }
@@ -227,11 +232,12 @@ export async function runConnectionAlerts(env, now = Date.now()) {
   for (const row of broken.results || []) {
     const connection = { ...BROKEN_SERVICES[row.service], label: row.label };
     const outcome = connection.service ? await alertOwner(env, row, connection, row.reason, appOrigin) : "skipped";
-    await env.WAITLIST_DB.prepare(
-      `UPDATE broken_connections SET alerted_at = ? WHERE owner_email = ? AND service = ? AND ref = ?`
-    )
-      .bind(stamp, row.owner_email, row.service, row.ref)
-      .run();
+    if (outcome !== "failed")
+      await env.WAITLIST_DB.prepare(
+        `UPDATE broken_connections SET alerted_at = ? WHERE owner_email = ? AND service = ? AND ref = ?`
+      )
+        .bind(stamp, row.owner_email, row.service, row.ref)
+        .run();
     outcomes.push({ service: connection.service || row.service, outcome });
   }
   return outcomes;

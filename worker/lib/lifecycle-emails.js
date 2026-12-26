@@ -1013,22 +1013,19 @@ async function dueWeeklyTasks(env, now) {
     env,
     results.map((row) => row.owner_email)
   );
-  /** @type {{ owner_email: string, report_id: string, target_host: string, kind: string }[]} */
-  const ready = [];
+  const due = [];
   for (const row of results) {
+    if (due.length >= 25) break;
     const timeZone = settings.get(row.owner_email)?.timeZone || "";
     const monday = localMonday(now, timeZone);
     if (!monday || (timeZone && !isLocalSendHour(now, timeZone))) continue;
-    ready.push({ ...row, kind: `weekly-tasks:${isoWeekKey(monday)}` });
-    if (ready.length >= 25) break;
-  }
-  const due = [];
-  for (const row of ready) {
     /** @type {{ id: string, report_json: string | null } | null} */
     const stored = await env.WAITLIST_DB.prepare("SELECT id, report_json FROM audit_reports WHERE id = ? LIMIT 1")
       .bind(row.report_id)
       .first();
-    const hydrated = stored ? await hydrateReportRow(env, stored) : null;
+    const hydrated = stored
+      ? await hydrateReportRow(env, stored).catch((error) => console.error("Weekly tasks report unreadable", error))
+      : null;
     let report;
     try {
       report = JSON.parse(hydrated?.report_json || "null");
@@ -1043,7 +1040,7 @@ async function dueWeeklyTasks(env, now) {
         ownerEmail: row.owner_email,
         reportId: row.report_id,
         host: row.target_host,
-        kind: row.kind,
+        kind: `weekly-tasks:${isoWeekKey(monday)}`,
         tasks,
         progress: weeklyProgress(kept),
         outreach: await outreachWeek(env, row.owner_email, row.target_host, now).catch(() => null)
