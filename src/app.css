@@ -931,6 +931,13 @@
   --bulk-bar-bottom: 76px;
 }
 
+/* Wherever the phone tab bar shows, the bar floats a fixed gap above it, measured from the tab bar's own height. */
+@media (max-width: 860px) {
+  :root {
+    --bulk-bar-bottom: calc(var(--app-tabbar-h, 0px) + 12px);
+  }
+}
+
 .bulk-bar {
   animation: sfk-fade var(--duration) var(--ease-out);
   backdrop-filter: blur(16px);
@@ -1054,6 +1061,17 @@
   z-index: 7;
 }
 
+/* In the bulk bar the menu hangs from the bar itself (the floating bar is its containing block), so it opens 6px clear
+   of the bar's top edge and lines up with its right edge, however tall the row around the button is. */
+.bulk-bar .menu-button {
+  position: static;
+}
+
+.bulk-bar .menu-button-menu {
+  bottom: calc(100% + 1px + 6px);
+  inset-inline-end: -1px;
+}
+
 .menu-button-item {
   background: none;
   border: 0;
@@ -1101,6 +1119,23 @@
 
   .bulk-bar-count {
     flex: 1 1 auto;
+  }
+
+  /* Open on the phone, the bar's fields stack into a sheet taller than a sticky bar can rise above the top of the
+     board, so it is fixed --bulk-bar-bottom up from the screen's foot instead: always whole, above the tab bar, and
+     scrolling inside itself when it is taller than the room above it (the 72px keeps the phone's top bar clear). The
+     board keeps --bulk-bar-h of room at its end so its last rows can still scroll out from under the sheet. */
+  .bulk-bar[data-open] {
+    bottom: var(--bulk-bar-bottom);
+    inset-inline: 12px;
+    max-height: calc(100dvh - var(--bulk-bar-bottom) - 72px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    position: fixed;
+  }
+
+  :has(> .bulk-bar[data-open]) {
+    padding-bottom: calc(var(--bulk-bar-h, 0px) + 12px);
   }
 
   /* Closed on the phone: one row of count, Actions and Clear; the fields open below when asked for. */
