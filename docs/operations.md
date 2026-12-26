@@ -104,6 +104,23 @@ returns to the version that was serving and checks that too. It shares the
 version picking is tested in `test/rollback-target.test.mjs`. Log each run's
 date and timings here.
 
+### Stop changes to customers' sites (bad fix or a platform misbehaving)
+
+One switch stops every write to customer sites, with no deploy. It covers CMS fixes, Autopilot, GitHub and GitLab fix pull requests, and Google Business Profile edits, posts and review replies (manual and automatic; platform name `google-business`). Scheduled posts stay scheduled while paused and go out on the first run after. Undo and revert-all keep working while writes are stopped. It's stored in D1 (`fix_apply_controls`) and checked on every apply.
+
+1. Read the current settings: `GET /admin/fix-apply-controls` with the admin token. The answer lists the platform and fix-kind names.
+2. Stop everything: `PUT /admin/fix-apply-controls` with `{"paused": true, "reason": "Short note customers will see"}`.
+   - Stop one platform only: `{"pausedProviders": ["shopify"]}`.
+   - Customers get "Changes … are paused for a short while, so nothing was changed. Undo still works." Autopilot records the run as paused and tries again on its next run.
+3. Switch back on: `PUT` with `{}`. Each `PUT` replaces the whole setting, and the admin audit log records who saved what.
+
+Staged rollout of a new or changed fix kind: `PUT` with `{"rollouts": {"jsonLd": {"sites": ["example.com"], "percent": 5}}}`.
+- That kind then reaches the listed sites, plus a fixed 5% of all others. Each site's share is decided by a hash of the kind and the site, so the same sites stay in as the percentage grows.
+- An apply that includes a held kind is refused with `FIX_KIND_NOT_RELEASED` and the kinds named. Autopilot leaves held kinds out.
+- Raise `percent` step by step to 100, then remove the entry.
+
+If the saved setting can't be read, writes stay stopped until it's saved again.
+
 ### Dodo outage (checkout or webhooks failing)
 
 1. Confirm: [Dodo status](https://status.dodopayments.com) (also in the

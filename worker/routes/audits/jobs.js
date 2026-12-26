@@ -165,12 +165,16 @@ export async function persistBacklinkImportHistory(env, access, targetUrl, rows 
   const now = new Date().toISOString();
   const targetHost = safeHostname(targetUrl);
   const batchId = workerLargeCrawlId("bli");
+  const edges = rows.map((row) => ({
+    source_url: row.sourceUrl || "",
+    source_host: safeHostname(row.sourceUrl || "")
+  }));
   const statements = [
     env.WAITLIST_DB.prepare(
       `INSERT INTO backlink_import_batches
-        (id, owner_email, target_host, source, row_count, live_count, lost_count, risky_count, imported_at, created_at)
-       VALUES (?, ?, ?, 'audit-import', ?, 0, 0, 0, ?, ?)`
-    ).bind(batchId, access.ownerEmail, targetHost, rows.length, now, now),
+        (id, owner_email, target_host, source, row_count, live_count, lost_count, risky_count, edges_json, imported_at, created_at)
+       VALUES (?, ?, ?, 'audit-import', ?, 0, 0, 0, ?, ?, ?)`
+    ).bind(batchId, access.ownerEmail, targetHost, rows.length, JSON.stringify(edges), now, now),
     ...rows.map((row) => {
       const sourceUrl = row.sourceUrl || "";
       const target = row.targetUrl || targetUrl;

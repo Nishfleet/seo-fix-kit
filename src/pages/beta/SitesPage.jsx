@@ -4,6 +4,7 @@ import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { toast } from "../../lib/toast.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
@@ -367,7 +368,9 @@ function SitesList(props) {
             })}
           </ul>
         ) : (
-          <EmptyState icon="browser">No sites yet. Add your first one above.</EmptyState>
+          <EmptyState art="site" icon="browser">
+            No sites yet. Add your first one above.
+          </EmptyState>
         )}
         {monitoring.status !== "active" && (
           <p className="app-footnote">
@@ -501,7 +504,9 @@ function SiteOverview({ entry, onRunAudit }) {
   }
   if (!progress) {
     return (
-      <EmptyState icon="file">No audit of this site yet. Run one to see its score and every page here.</EmptyState>
+      <EmptyState art="first-check" icon="file">
+        No audit of this site yet. Run one to see its score and every page here.
+      </EmptyState>
     );
   }
   const problems = Number(progress.issuesNow) || 0;
@@ -558,7 +563,12 @@ function SiteReports({ entry }) {
   const newLook = useNewLook();
   const day = newLook ? shortDate : formatDate;
   const points = [...(entry.progress?.points || [])].reverse();
-  if (!points.length) return <EmptyState icon="file">No reports for this site yet.</EmptyState>;
+  if (!points.length)
+    return (
+      <EmptyState art="report" icon="file">
+        No reports for this site yet.
+      </EmptyState>
+    );
   return (
     <>
       <div className="app-table" role="table" aria-label="Reports for this site">
@@ -598,14 +608,19 @@ function SitePages({ entry }) {
   const latestPath = entry.progress?.reportPath || "";
   const latest = useReport(latestPath);
   const newLook = useNewLook();
-  if (!latestPath) return <EmptyState icon="file">Run an audit to list this site’s pages.</EmptyState>;
+  if (!latestPath)
+    return (
+      <EmptyState art="first-check" icon="file">
+        Run an audit to list this site’s pages.
+      </EmptyState>
+    );
   if (latest.isLoading) return <SkeletonRows rows={4} label="Loading pages" />;
   const pages = pagesOf(latest.data)
     .map((page) => ({ ...page, problems: (page.critical || 0) + (page.warnings || 0) + (page.notices || 0) }))
     .sort((a, b) => b.critical - a.critical || b.problems - a.problems || String(a.url).localeCompare(b.url));
   if (!pages.length) {
     return (
-      <EmptyState icon="file">
+      <EmptyState art="report" icon="file">
         The page list is in <Link to={`${latestPath}#pages`}>the latest report</Link>.
       </EmptyState>
     );
@@ -769,6 +784,7 @@ function SitePage({ host, ...props }) {
   const siteReports = useSiteReports(entry ? hostKey(entry.host) : "", newLook && Boolean(entry) && !unverified);
   const tabs = newLook && unverified ? TABS.filter(([key]) => key === "overview" || key === "settings") : TABS;
   const current = tabs.some(([key]) => key === tab) ? tab : "overview";
+  const tabList = useSelectedTabFocus(current);
   const reportTotal = siteReports.data?.pages[0]?.total;
   const counts = {
     reports: newLook && reportTotal != null ? Number(reportTotal) : entry?.progress?.points?.length || 0
@@ -863,11 +879,12 @@ function SitePage({ host, ...props }) {
               See your sites
             </Link>
           }
+          art="site"
           text={`Add ${host} on the Sites page to see its score and pages here.`}
           title="Not one of your sites"
         />
       ) : !entry ? (
-        <EmptyState icon="browser">
+        <EmptyState art="site" icon="browser">
           <Sentence
             text="{0} isn’t one of your sites. {1} or add it there."
             values={[
@@ -880,7 +897,7 @@ function SitePage({ host, ...props }) {
         </EmptyState>
       ) : (
         <>
-          <div className="report-tabs" role="tablist" aria-label="Site sections">
+          <div className="report-tabs" ref={tabList} role="tablist" aria-label="Site sections">
             {tabs.map(([key, label]) => (
               <button
                 aria-controls={`site-panel-${key}`}

@@ -21,3 +21,30 @@ test("questions built from page titles keep a brand name as the site wrote it", 
   assert.ok(prompts.includes("Which companies offer gravel bikes for long rides?"));
   assert.ok(!prompts.some((text) => text.includes("fernway Supply")));
 });
+
+test("a focus topic keeps every suggested question on that one topic", () => {
+  const report = {
+    keywordRankAudit: {
+      rows: [
+        { query: "best standing desk for small rooms", impressions: 900 },
+        { query: "office chair lumbar support", impressions: 800 },
+        { query: "standing desks under 300", impressions: 500 }
+      ]
+    },
+    pageSummaries: [{ title: "Standing desks for home offices | Orbit" }, { title: "Ergonomic office chairs | Orbit" }]
+  };
+  const brand = { name: "Orbit", host: "orbit.example" };
+  const focused = buildBuyerPrompts({ brand, report, focus: "Standing desks", competitors: [{ name: "Rival" }] });
+  const texts = focused.map((prompt) => prompt.text);
+  assert.equal(focused[0].source, "focus");
+  assert.ok(texts.includes("Who makes the best standing desks?"));
+  assert.ok(texts.some((text) => /standing desk for small rooms/.test(text)));
+  assert.ok(texts.some((text) => /standing desks for home offices/i.test(text)));
+  assert.ok(!texts.some((text) => /chair/i.test(text)), "questions off the topic are left out");
+
+  const whole = buildBuyerPrompts({ brand, report }).map((prompt) => prompt.text);
+  assert.ok(
+    whole.some((text) => /chair/i.test(text)),
+    "without a focus the whole site is covered"
+  );
+});

@@ -1,4 +1,5 @@
 import { Icon } from "../../../components/Icon.jsx";
+import { PagerButtons } from "../../../components/look/PagerButtons.jsx";
 import { PAGE_SIZE } from "./helpers.js";
 
 export function ListSearch({ label, placeholder, value, onChange }) {
@@ -19,24 +20,13 @@ export function ListPager({ first, shown, total, noun, onPage }) {
       <span aria-live="polite" className="rl-range">
         {`${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}`}
       </span>
-      <span className="agency-nl-pager">
-        <button
-          className="app-button-secondary"
-          disabled={first === 0}
-          onClick={() => onPage(first / PAGE_SIZE - 1)}
-          type="button"
-        >
-          Previous
-        </button>
-        <button
-          className="app-button-secondary"
-          disabled={first + PAGE_SIZE >= total}
-          onClick={() => onPage(first / PAGE_SIZE + 1)}
-          type="button"
-        >
-          Next
-        </button>
-      </span>
+      <PagerButtons
+        canNext={first + PAGE_SIZE < total}
+        canPrevious={first > 0}
+        className="agency-nl-pager"
+        onNext={() => onPage(first / PAGE_SIZE + 1)}
+        onPrevious={() => onPage(first / PAGE_SIZE - 1)}
+      />
     </footer>
   );
 }

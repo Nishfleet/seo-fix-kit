@@ -123,7 +123,9 @@ export function PaymentHistory({ payments, newLook }) {
           ))}
         </div>
       ) : planQuery.isPending ? null : (
-        <EmptyState icon="receipt">No payments yet.</EmptyState>
+        <EmptyState art="invoice" icon="receipt">
+          No payments yet.
+        </EmptyState>
       )}
     </section>
   );

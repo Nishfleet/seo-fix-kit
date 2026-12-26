@@ -17,6 +17,7 @@ import {
   focusClientRow
 } from "./agency/helpers.js";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { LockedCard, PageMenu, Attention } from "./agency/PageChrome.jsx";
 import { ClientsTab, ClientsLoading } from "./agency/ClientsTab.jsx";
@@ -38,6 +39,7 @@ export default function AgencyPage() {
     resets: ["q", "sort", "page"],
     values: TAB_KEYS
   });
+  const tabList = useSelectedTabFocus(tab);
   const [askedClient] = useUrlState("client");
   const [openHost, setOpenHost] = useState(askedClient);
   const [seenClient, setSeenClient] = useState(askedClient);
@@ -133,7 +135,7 @@ export default function AgencyPage() {
               ‹ Clients
             </button>
           ) : (
-            <div aria-label="Agency tools" className="report-tabs agency-tabs" role="tablist">
+            <div aria-label="Agency tools" className="report-tabs agency-tabs" ref={tabList} role="tablist">
               {TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}

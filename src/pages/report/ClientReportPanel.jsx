@@ -22,6 +22,7 @@ import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { colorContrast } from "../../../shared/email-layout.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { Link } from "../../lib/router.jsx";
 
 const NO_ITEMS = [];
 const DEFAULT_LOGO = "/brand/mark.svg";
@@ -78,7 +79,8 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
   );
   const [createdShareId, setCreatedShareId] = useState("");
   const [creating, setCreating] = useState(false);
-  const newShareCopy = useFocusResult(createdShareId, createLinkRef);
+  const createdListed = shares.some((share) => share.id === createdShareId);
+  const newShareCopy = useFocusResult(createdListed ? createdShareId : "", createLinkRef);
   const shareRemoval = useRemovalFocus(
     shares.map((share) => share.id),
     createLinkRef
@@ -212,9 +214,9 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
         Put your agency name, logo, colours and your own report domain on every client link and PDF. Comes with Agency
         Workspace.
       </p>
-      <a className="app-button-secondary" href="/beta/billing">
+      <Link className="app-button-secondary" to="/beta/billing">
         Choose it under Billing
-      </a>
+      </Link>
     </div>
   );
   const brandingCard = brandingUnlocked ? (

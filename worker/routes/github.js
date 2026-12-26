@@ -1,4 +1,5 @@
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
+import { pausedWriteResponse } from "../lib/fix-apply-controls.js";
 import { opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
@@ -258,6 +259,8 @@ export async function createFixPullRequest(request, env, params) {
       402
     );
   }
+  const paused = await pausedWriteResponse(env, "github", "GitHub");
+  if (paused) return paused;
   const { access } = context;
   const body = await readBody(request);
   const repoId = Number(body.repoId);

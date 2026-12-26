@@ -28,6 +28,22 @@ export function teaserStakes({ report = {}, locked = {} } = {}) {
 }
 
 /** @param {{ area?: string, severity?: string }[]} problems */
+/** @description How many problems of each severity a locked report shows, counted the same way as its "We found N problems" heading and its area rows, so the summary cards never disagree with the list.
+ * @param {Array<{ severity?: string }>} problems @returns {{ critical: number, warning: number, notice: number }} */
+export function problemCounts(problems) {
+  const counts = { critical: 0, warning: 0, notice: 0 };
+  for (const item of problems || [])
+    if (item?.severity === "critical" || item?.severity === "warning" || item?.severity === "notice")
+      counts[item.severity] += 1;
+  return counts;
+}
+
+/** @description A checkout the visitor opened and left. It needs a quiet line by the unlock button, not the report's headline: nothing was charged and the button still works.
+ * @param {{ status?: string } | null | undefined} fixRequest @param {string | null} checkoutParam */
+export function checkoutLeftOpen(fixRequest, checkoutParam) {
+  return fixRequest?.status === "checkout_created" && checkoutParam !== "return";
+}
+
 export function problemAreas(problems) {
   /** @type {Map<string, { area: string, critical: number, warning: number, notice: number }>} */
   const rows = new Map();

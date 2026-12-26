@@ -97,7 +97,9 @@ export function AuditWidgetCard() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon="search">No leads yet. Add the embed code to a page on your site.</EmptyState>
+            <EmptyState art="client" icon="search">
+              No leads yet. Add the embed code to a page on your site.
+            </EmptyState>
           )}
         </>
       )}

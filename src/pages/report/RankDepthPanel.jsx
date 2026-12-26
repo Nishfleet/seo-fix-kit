@@ -8,6 +8,7 @@ import { saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
 import { serpInsightsQuery } from "./report-view-queries.js";
+import { Link } from "../../lib/router.jsx";
 
 function pagePath(url) {
   try {
@@ -211,7 +212,7 @@ export default function RankDepthPanel({ reportId }) {
         {data.plan.daily > 0 && data.plan.daily < data.plan.addonDaily && (
           <p className="app-footnote">
             Need more? The {formatCount(data.plan.addonDaily)} daily keywords add-on is under{" "}
-            <a href="/beta/billing">Billing</a>.
+            <Link to="/beta/billing">Billing</Link>.
           </p>
         )}
       </div>

@@ -208,7 +208,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               ))}
             </div>
           ) : (
-            <EmptyState icon="lock">
+            <EmptyState art="passkey" icon="lock">
               {supported
                 ? "No passkeys yet. Add one to sign in with a glance or a touch."
                 : "This browser can't use passkeys. You can add one from a newer browser or your phone."}

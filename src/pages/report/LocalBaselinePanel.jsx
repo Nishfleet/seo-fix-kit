@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../../lib/queries.js";
 import { fetchLocalBaseline, saveLocalBaseline } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
@@ -7,36 +8,20 @@ const day = (value) => (value ? DAY.format(new Date(`${String(value).slice(0, 10
 const changeLabel = (value) => (value === null || value === undefined ? "" : `${value > 0 ? "+" : ""}${value}%`);
 
 export default function LocalBaselinePanel({ reportId }) {
-  const [state, setState] = useState({ status: "loading", data: null, error: "", busy: false });
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.localBaseline(reportId);
+  const { data } = useQuery({ queryKey, queryFn: () => fetchLocalBaseline(reportId), retry: false });
+  const save = useMutation({
+    mutationFn: () => saveLocalBaseline(reportId),
+    onSuccess: (saved) => queryClient.setQueryData(queryKey, saved)
+  });
 
-  useEffect(() => {
-    let live = true;
-    fetchLocalBaseline(reportId).then(
-      (data) => live && setState({ status: data.locked ? "locked" : "ready", data, error: "", busy: false }),
-      () => live && setState({ status: "locked", data: null, error: "", busy: false })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
-
-  async function save() {
-    setState((current) => ({ ...current, busy: true, error: "" }));
-    try {
-      const data = await saveLocalBaseline(reportId);
-      setState({ status: "ready", data, error: "", busy: false });
-    } catch (error) {
-      setState((current) => ({ ...current, busy: false, error: error.message }));
-    }
-  }
-
-  const { data } = state;
-  if (state.status !== "ready" || !data || (!data.baseline && !data.canSave)) return null;
+  if (!data || data.locked || (!data.baseline && !data.canSave)) return null;
   const comparison = data.comparison;
   return (
     <div className="local-baseline">
       <h3>Baseline and week 12</h3>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {comparison ? (
         <>
           <p className="quiet-note">
@@ -73,8 +58,8 @@ export default function LocalBaselinePanel({ reportId }) {
         </p>
       )}
       {data.canSave && (
-        <button className="app-button-secondary" disabled={state.busy} onClick={save} type="button">
-          {state.busy ? "Saving…" : comparison ? "Save a new baseline" : "Save baseline"}
+        <button className="app-button-secondary" disabled={save.isPending} onClick={() => save.mutate()} type="button">
+          {save.isPending ? "Saving…" : comparison ? "Save a new baseline" : "Save baseline"}
         </button>
       )}
     </div>

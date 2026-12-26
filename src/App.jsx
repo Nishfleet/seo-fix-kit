@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { reportIdFromPath } from "./lib/browser.js";
 import { NEW_LOOK_ENABLED, useNewLook } from "./lib/new-look.js";
@@ -34,7 +34,7 @@ const BetaApp = lazy(() => {
 export default function App() {
   return (
     <>
-      <ScrollToTopOnPush />
+      <PageScroll />
       <AppRoute />
     </>
   );
@@ -77,9 +77,25 @@ function BetaRoute() {
   );
 }
 
-function ScrollToTopOnPush() {
+/** @description Owns the page's scroll across navigations, so the browser never restores an offset by itself before
+ *   the page it belongs to has drawn. A link opens a page at the top; Back or Forward to another page returns it to
+ *   where it was left. A page's own views, such as a report's Repair board, place their own scroll. */
+function PageScroll() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
+  const offsets = useRef(/** @type {Map<string, number>} */ (new Map()));
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    window.history.scrollRestoration = "manual";
+    const remember = () => offsets.current.set(window.location.pathname, window.scrollY);
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, []);
+  useLayoutEffect(() => {
+    const moved = lastPath.current !== pathname;
+    lastPath.current = pathname;
+    if (moved && navigationType === "POP") window.scrollTo(0, offsets.current.get(pathname) ?? 0);
+  }, [pathname, navigationType]);
   useEffect(() => {
     if (navigationType === "PUSH") window.scrollTo(0, 0);
   }, [pathname, navigationType]);

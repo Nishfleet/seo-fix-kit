@@ -203,3 +203,21 @@ test("today picked just after midnight east of UTC is logged as now, not refused
   });
   assert.equal(later.status, 400);
 });
+
+test("marking a message that was removed at the same moment says it isn't logged", async () => {
+  const db = createTestD1();
+  const id = (await call(db, "POST", "/admin/agency-outreach", { agencySite: "gone.example", channel: "email" })).body
+    .outreach.id;
+  const readBack = "SELECT * FROM agency_outreach WHERE id = ?";
+  const racing = new Proxy(db, {
+    get(target, key) {
+      if (key === "prepare")
+        return (sql) => (sql === readBack ? { bind: () => ({ first: async () => null }) } : target.prepare(sql));
+      const value = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  const marked = await call(racing, "PATCH", `/admin/agency-outreach/${id}`, { outcome: "replied" });
+  assert.equal(marked.status, 404);
+  assert.equal(marked.body.error, "No logged message with that ID.");
+});

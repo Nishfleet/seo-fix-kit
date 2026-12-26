@@ -2561,3 +2561,15 @@ test("Business Profile performance compares the last three full months with the 
   assert.deepEqual(yearOverYear.previous, { calls: 8, websiteClicks: 25, directions: 0 });
   assert.equal(yearOverYear.change.calls, 37.5);
 });
+
+test("holiday hours refuse dates that do not exist instead of sending them to Google", async () => {
+  const { cleanGbpEdit } = await import("../shared/gbp-edits.js");
+  const now = Date.parse("2027-01-10T12:00:00Z");
+  for (const date of ["2027-02-29", "2027-02-30", "2027-04-31"])
+    assert.equal(
+      cleanGbpEdit({ field: "specialHours", value: [{ date, open: "18:00", close: "02:00" }] }, now).error,
+      "Pick a date for each row."
+    );
+  const leap = cleanGbpEdit({ field: "specialHours", value: [{ date: "2028-01-01", closed: true }] }, now);
+  assert.equal(leap.error, undefined);
+});
