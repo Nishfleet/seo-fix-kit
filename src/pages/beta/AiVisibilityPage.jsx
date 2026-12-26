@@ -119,19 +119,20 @@ function AiFirstLoading() {
   return (
     <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
       <div aria-hidden="true">
-        {bar("min(560px, 90%)", "aiv-nl-loading-sub aiv-nl-loading-first-sub")}
-        <div className="app-empty-state" data-size="page">
-          <span className="app-empty-icon app-empty-visual">
-            <svg className="app-empty-art" viewBox="0 0 88 60" />
-          </span>
-          <div className="aiv-nl-loading-first">
-            {bar("140px", "aiv-nl-loading-first-title")}
-            {bar("80%")}
-            {bar("100%", "aiv-nl-loading-first-field")}
-            {bar("100%", "aiv-nl-loading-first-field")}
-            {bar("100%", "aiv-nl-loading-first-field")}
-          </div>
-        </div>
+        <EmptyState
+          action={
+            <div className="aiv-nl-loading-first">
+              {bar("100%", "aiv-nl-loading-first-field")}
+              {bar("100%", "aiv-nl-loading-first-field")}
+              {bar("100%", "aiv-nl-loading-first-field")}
+            </div>
+          }
+          art="answers"
+          size="page"
+          text={bar("min(330px, 70vw)")}
+          title={bar("140px", "aiv-nl-loading-first-title")}
+          visual={<svg className="app-empty-art" viewBox="0 0 88 60" />}
+        />
       </div>
     </div>
   );
@@ -181,18 +182,23 @@ export function AiVisibilityPage() {
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
   const [pressed, setPressed] = useState("");
-  const [tracking] = useState(() => storageGet(shapeKey(), "local") === "sites");
+  const [shape] = useState(() => storageGet(shapeKey(), "local"));
   useEffect(() => {
-    if (data) storageSet(shapeKey(), data.plan.included && data.sites.length ? "sites" : "first", "local");
+    if (!data) return;
+    const found = data.sites.length ? "sites" : "first";
+    storageSet(shapeKey(), data.plan.included ? found : "locked", "local");
   }, [data]);
   const engines = (data?.engines || []).filter((engine) => engine.on);
   if (!data)
     return (
-      <div className="app-page nl-page aiv-page aiv-nl">
-        <Head title="AI visibility" />
+      <div className={`app-page nl-page aiv-page aiv-nl${shape === "sites" ? "" : " aiv-first"}`}>
+        <Head
+          description={newLook && query.isPending && shape !== "sites" && shape !== "locked" ? bar("90%") : null}
+          title="AI visibility"
+        />
         {query.isPending &&
           (newLook ? (
-            tracking ? (
+            shape === "sites" ? (
               <AiLoading />
             ) : (
               <AiFirstLoading />
@@ -291,7 +297,7 @@ function FirstSite({ engines, limit, ready }) {
   const about = `We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`;
   const waiting = "Checks are not switched on yet. The first one runs as soon as they are.";
   return (
-    <div className="app-page nl-page aiv-page aiv-nl">
+    <div className="app-page nl-page aiv-page aiv-nl aiv-first">
       <Head
         title="AI visibility"
         description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}

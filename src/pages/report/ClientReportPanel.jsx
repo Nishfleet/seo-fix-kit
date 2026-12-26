@@ -405,12 +405,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           </div>
         </article>
       ))}
-      {!shares.length &&
-        (view === "send" ? (
-          <EmptyState art="report">No client links yet. Create one above.</EmptyState>
-        ) : (
-          <p className="quiet-note">No client links yet. Create one above.</p>
-        ))}
+      {!shares.length && <EmptyState art="report">No client links yet. Create one above.</EmptyState>}
     </div>
   );
   const sendForm = (

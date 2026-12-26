@@ -4,36 +4,46 @@ import { trackedSite } from "./support/ai-visibility-site.mjs";
 /** @param {import("@playwright/test").Locator} locator */
 const top = async (locator) => (await locator.boundingBox()).y;
 
-test("the first-use page draws an AI answer and loads in that shape, not as a dashboard", async ({
-  page,
-  request
-}, testInfo) => {
-  const email = uniqueEmail(testInfo, "aiv-first-use");
-  await signIn(page, request, email, { look: "new" });
-  await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
-  let release = () => {};
-  const held = new Promise((resolve) => (release = resolve));
-  await page.route("**/api/ai-visibility", async (route) => {
-    await held;
-    await route.continue();
+for (const [length, keep] of /** @type {const} */ ([
+  ["one engine", 1],
+  ["every engine", Infinity]
+])) {
+  test(`the first-use page loads in its own shape, not as a dashboard, when the intro names ${length}`, async ({
+    page,
+    request
+  }, testInfo) => {
+    const email = uniqueEmail(testInfo, `aiv-first-use-${length.replace(" ", "-")}`);
+    await signIn(page, request, email, { look: "new" });
+    await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
+    let release = () => {};
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/ai-visibility", async (route) => {
+      await held;
+      const response = await route.fetch();
+      const json = await response.json();
+      const engines = json.engines.map((engine) => ({ ...engine, on: true, optIn: false })).slice(0, keep);
+      await route.fulfill({ response, json: { ...json, engines } });
+    });
+    await page.goto("/beta/ai-visibility");
+    const loading = page.getByRole("status", { name: "Loading AI visibility" });
+    await expect(loading).toBeVisible();
+    await expect(loading.locator(".aiv-nl-loading-card"), "no dashboard cards").toHaveCount(0);
+    const before = {
+      art: await top(loading.locator(".app-empty-art")),
+      title: await top(loading.locator(".aiv-nl-loading-first-title"))
+    };
+    release();
+    const empty = page.locator('.app-empty-state[data-size="page"]').filter({ hasText: "Track a site" });
+    await expect(empty.locator('.app-empty-art[data-kind="answers"]')).toBeVisible();
+    await expect(loading).toHaveCount(0);
+    const art = await top(empty.locator(".app-empty-art"));
+    const title = await top(empty.getByRole("heading", { level: 2 }));
+    expect(Math.abs(art - before.art), `drawing: loading at ${before.art}, drawn at ${art}`).toBeLessThanOrEqual(8);
+    expect(Math.abs(title - before.title), `title: loading at ${before.title}, drawn at ${title}`).toBeLessThanOrEqual(
+      8
+    );
   });
-  await page.goto("/beta/ai-visibility");
-  const loading = page.getByRole("status", { name: "Loading AI visibility" });
-  await expect(loading).toBeVisible();
-  await expect(loading.locator(".aiv-nl-loading-card"), "no dashboard cards").toHaveCount(0);
-  const before = {
-    art: await top(loading.locator(".app-empty-art")),
-    title: await top(loading.locator(".aiv-nl-loading-first-title"))
-  };
-  release();
-  const empty = page.locator('.app-empty-state[data-size="page"]').filter({ hasText: "Track a site" });
-  await expect(empty.locator('.app-empty-art[data-kind="answers"]')).toBeVisible();
-  await expect(loading).toHaveCount(0);
-  const art = await top(empty.locator(".app-empty-art"));
-  const title = await top(empty.getByRole("heading", { level: 2 }));
-  expect(Math.abs(art - before.art), `drawing: loading at ${before.art}, drawn at ${art}`).toBeLessThanOrEqual(8);
-  expect(Math.abs(title - before.title), `title: loading at ${before.title}, drawn at ${title}`).toBeLessThanOrEqual(8);
-});
+}
 
 test("switching the tracked site leaves focus on that site's button, not the page", async ({
   page,
