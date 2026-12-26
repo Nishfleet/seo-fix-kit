@@ -246,3 +246,9 @@ test("a portal link uses the agency's domain only while it answers", async (t) =
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 120_000 });
   assert.equal(await portalUrl(), `https://${HOST}/portal`);
 });
+
+test("claiming one of our own subdomains never narrows what it serves", async (t) => {
+  const w = world(t);
+  w.db.sqlite.prepare("UPDATE report_domains SET domain = 'next.seofixkit.com'").run();
+  assert.notEqual((await w.call("https://next.seofixkit.com/pricing")).status, 404);
+});
