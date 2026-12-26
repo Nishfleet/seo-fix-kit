@@ -123,13 +123,14 @@ export function integrationsIndexHtml(origin, env = {}, { newLook = false } = {}
     heading: "Integrations for the tools you already use.",
     lead: "Bring in your own search data to rank fixes by traffic, ship fixes straight to your site, and send problems to the place your team already works.",
     withHeroActions: newLook,
-    body: newLook
+    heroEnd: newLook
       ? `
-      <div class="list-tools">${filterBoxHtml("Find a tool you use")}<div class="group-chips" role="group" aria-label="Show a group"><button type="button" data-target="" aria-pressed="true">All</button>${INTEGRATION_CATEGORIES.map(
-        (category, index) =>
-          `<button type="button" data-target="group-${index + 1}" aria-pressed="false">${esc(category.label)}</button>`
-      ).join("")}</div></div>${sections}`
-      : sections,
+        <div class="list-tools">${filterBoxHtml("Find a tool you use")}<div class="group-chips" role="group" aria-label="Show a group"><button type="button" data-target="" aria-pressed="true">All</button>${INTEGRATION_CATEGORIES.map(
+          (category, index) =>
+            `<button type="button" data-target="group-${index + 1}" aria-pressed="false">${esc(category.label)}</button>`
+        ).join("")}</div></div>`
+      : "",
+    body: sections,
     structuredData: [
       itemListLd(
         origin,
@@ -242,10 +243,11 @@ export function glossaryIndexHtml(origin, { newLook = false } = {}) {
     heading: "SEO terms, explained plainly.",
     lead: `${GLOSSARY.length} terms from technical SEO and AI search. Each one says what it is, why it matters and how to check or fix it.`,
     ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
-    body: newLook
+    heroEnd: newLook
       ? `
-      ${filterBoxHtml("Find a term")}${sections}`
-      : sections,
+        ${filterBoxHtml("Find a term")}`
+      : "",
+    body: sections,
     structuredData: [
       {
         "@context": "https://schema.org",
@@ -414,6 +416,11 @@ export function templateHtml(origin, slug, { newLook = false } = {}) {
   ];
   const others = TEMPLATES.filter((entry) => entry.slug !== item.slug).slice(0, 3);
   const csv = newLook ? csvPreview(item.content) : "";
+  const actions = `
+      <div class="growth-actions">
+        <a class="btn btn-primary" href="${origin}${templateDownloadPath(item)}" download="${esc(item.filename)}">Download the template</a>
+        ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">Use the interactive version</a>` : ""}
+      </div>`;
   return publicProductPageHtml({
     origin,
     path: `/templates/${item.slug}`,
@@ -423,15 +430,19 @@ export function templateHtml(origin, slug, { newLook = false } = {}) {
     heading: item.title,
     lead: item.summary,
     breadcrumbs: crumbs(origin, trail),
-    body: `
-      <div class="growth-actions">
-        <a class="btn btn-primary" href="${origin}${templateDownloadPath(item)}" download="${esc(item.filename)}">Download the template</a>
-        ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">Use the interactive version</a>` : ""}
-      </div>
+    heroEnd: newLook ? actions : "",
+    heroAside: newLook
+      ? `<section class="hero-panel" aria-labelledby="use-when-title"><div class="hero-panel-card"><h2 class="hero-panel-head" id="use-when-title">Use it when</h2><ul class="check-list">${list(item.useWhen)}</ul></div></section>`
+      : "",
+    body: `${
+      newLook
+        ? ""
+        : `${actions}
       <section class="growth-section">
         <h2>Use it when</h2>
         <ul class="check-list">${list(item.useWhen)}</ul>
-      </section>
+      </section>`
+    }
       <section class="growth-section">
         <h2>Preview</h2>
         <pre class="code-block growth-preview" tabindex="0" aria-label="${esc(item.filename)} preview"${csv ? " hidden" : ""}>${esc(item.content)}</pre>${csv}

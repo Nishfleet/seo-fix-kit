@@ -189,9 +189,10 @@ function toolsIndexHtml(origin, { newLook = false } = {}) {
     eyebrow: "Free tools",
     heading: "Free SEO tools that check your work as you type.",
     lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. Live checks fetch the address you enter from our server; the rest run in your browser and send nothing to us. None need an account.`,
+    heroEnd: newLook ? TOOLS_FILTER : "",
     body: newLook
       ? `
-      <h2 class="sr-only" id="tools-start">Start here</h2>${TOOLS_FILTER}${categories}`
+      <h2 class="sr-only" id="tools-start">Start here</h2>${categories}`
       : `
       <h2 class="sr-only" id="tools-start">Start here</h2>
       <section class="tool-grid tools-start" aria-labelledby="tools-start">
@@ -248,7 +249,7 @@ function toolPageHtml(origin, tool, { newLook = false } = {}) {
   const related = tool.related.map(toolBySlug).filter(Boolean);
   const workspace = tool.checklist
     ? renderChecklist(tool.checklist)
-    : `<div class="tool-workspace" data-tool="${esc(tool.slug)}">
+    : `<div class="tool-workspace${newLook && tool.live ? " is-live" : ""}" data-tool="${esc(tool.slug)}">
         <section class="tool-panel" aria-labelledby="tool-input-title">
           <div class="tool-panel-head">
             <h2 id="tool-input-title">${tool.live ? "Page to check" : "Your details"}</h2>
@@ -265,7 +266,12 @@ function toolPageHtml(origin, tool, { newLook = false } = {}) {
           <div class="tool-panel-head"><h2 id="tool-output-title">Result</h2></div>
           <div data-tool-output>
         ${renderOutput(tool.generate(values))}
-          </div>
+          </div>${
+            newLook && tool.live
+              ? `
+          <noscript><p class="tool-empty">The result appears here once JavaScript is on and the check has run.</p></noscript>`
+              : ""
+          }
           <p class="sr-live" aria-live="polite" data-tool-live></p>
         </section>
       </div>`;

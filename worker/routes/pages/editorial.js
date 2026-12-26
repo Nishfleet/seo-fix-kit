@@ -88,8 +88,12 @@ export const comparisonHtml = (origin, slug, { newLook = false } = {}, prices = 
         <ul class="check-list">${listItems(page.whySwitch)}</ul>
       </section>${comparisonCosts(origin, page, prices)}
       <section class="band">
-        <h2>Which to pick</h2>
-        <p>${escapeHtml(page.bestFor)}</p>
+        ${
+          newLook
+            ? "<h2>Check the facts</h2>"
+            : `<h2>Which to pick</h2>
+        <p>${escapeHtml(page.bestFor)}</p>`
+        }
         <p>${page.sources ? comparisonSources(page) : `Facts about ${escapeHtml(page.rival)} come from <a href="${escapeHtml(page.rivalUrl)}" rel="nofollow noopener">its own site</a> as of December 2026; check it for current prices.`} <a href="${origin}/check">Check a page free</a> to see SEO Fix Kit's evidence for yourself.</p>
         <p>Other comparisons: ${COMPARISONS.filter((item) => item.slug !== page.slug)
           .map((item) => `<a href="${origin}/vs/${item.slug}">vs ${escapeHtml(item.rival)}</a>`)
