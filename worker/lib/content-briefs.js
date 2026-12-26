@@ -6,7 +6,7 @@ import { currentAccountEmail } from "./email-change.js";
 /** @typedef {{ title: string, body: string, updatedAt: string, by?: string, client?: string }} BriefDraft */
 /** @typedef {{ at: number, updatedAt: string, keptAt: string, by: string, client?: string, title: string, words: number, cut?: boolean }} DraftVersion An entry in a draft's version history */
 /** @typedef {{ ownerEmail: string, id: string, mode: string, reportId: string }} BriefShareRecord */
-/** @typedef {{ keyword: string, market?: unknown, site?: string | null, checkedAt?: string, benchmark?: unknown, overrides?: Record<string, unknown> }} StoredBrief A brief as saved in R2 */
+/** @typedef {{ keyword: string, market?: unknown, site?: string | null, checkedAt?: string, benchmark?: import("../../shared/brief-overrides.js").Brief["benchmark"], overrides?: import("../../shared/brief-overrides.js").Brief["overrides"] }} StoredBrief A brief as saved in R2 */
 
 export const BRIEF_INDEX_KEEP = 1000;
 const ACTIVE_MS = 30 * 86400000;
@@ -353,7 +353,7 @@ export async function saveBriefDraft(env, ownerEmail, id, input, { by = "owner",
 }
 
 /** @param {Env} env @param {unknown} ownerEmail @param {unknown} id @param {Record<string, unknown>} input @param {number} [now]
- * @returns {Promise<{ status: 404 | 400, error: string, brief?: undefined } | { brief: ReturnType<typeof customiseBrief>, status?: undefined, error?: undefined }>} */
+ * @returns {Promise<{ status: 404 | 400, error: string, brief?: undefined } | { brief: NonNullable<ReturnType<typeof customiseBrief>>, status?: undefined, error?: undefined }>} */
 export async function saveBriefOverrides(env, ownerEmail, id, input, now = Date.now()) {
   const clean = cleanBriefId(id);
   const key = await contentBriefKey(ownerEmail, clean);

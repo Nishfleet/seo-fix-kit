@@ -1,6 +1,11 @@
+/** @param {unknown} value
+ * @returns {any[]} a list from LiteScrape's JSON, or an empty one */
 const list = (value) => (Array.isArray(value) ? value : []);
 
+/** @param {unknown} blocks
+ * @returns {string} */
 function blockText(blocks) {
+  /** @type {string[]} */
   const parts = [];
   for (const block of list(blocks)) {
     if (block?.snippet) parts.push(String(block.snippet));
@@ -9,11 +14,13 @@ function blockText(blocks) {
   return parts.filter(Boolean).join(" ");
 }
 
+/** @param {any} payload LiteScrape's JSON */
 export function overviewDeferred(payload) {
   if (payload?.ai_overview) return false;
   return /defer|pending|async|load|separate/i.test(String(payload?.search_metadata?.ai_overview_state || ""));
 }
 
+/** @param {any} block LiteScrape's AI overview */
 export function litescrapeOverview(block) {
   if (!block || typeof block !== "object") return null;
   return {
@@ -22,6 +29,7 @@ export function litescrapeOverview(block) {
   };
 }
 
+/** @param {any} payload LiteScrape's JSON @param {any} [overview] its AI overview */
 export function litescrapeAsSerper(payload, overview = payload?.ai_overview) {
   const local = Array.isArray(payload?.local_results) ? payload.local_results : list(payload?.local_results?.places);
   const aiOverview = litescrapeOverview(overview);

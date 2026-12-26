@@ -9,7 +9,7 @@ import { rateChange, rateRange } from "./rate-range.js";
 /** @typedef {AiSentimentRow & { byEngine?: Record<string, AiSentimentRow | null | undefined> | null }} AiSentiment */
 /** @typedef {{ aspect: string, label: string, negativeRate: number, negative: number, mentions: number, rival?: string | null, rivalNegativeRate?: number | null, examples?: string[] }} AiDriver */
 /** @typedef {{ drivers?: AiDriver[] | null }} AiAspects */
-/** @typedef {{ answers?: number, segments?: { cells?: Record<string, AiSegmentCell | undefined> | null } | null, sentiment?: AiSentiment | null, aspects?: AiAspects | null, lostCount?: number | null, lostCitations?: { withinNoise?: boolean }[] | null, market?: string, [field: string]: unknown }} AiSummary @description the parts of a stored AI visibility run summary this report reads */
+/** @typedef {import("./ai-visibility-trend.js").TrendSummary & { answers?: number, segments?: { cells?: Record<string, AiSegmentCell | undefined> | null } | null, sentiment?: AiSentiment | null, aspects?: AiAspects | null, lostCount?: number | null, lostCitations?: { withinNoise?: boolean }[] | null, market?: string, [field: string]: unknown }} AiSummary @description the parts of a stored AI visibility run summary this report reads */
 /** @typedef {{ status?: string, summary?: AiSummary | null, startedAt?: string, finishedAt?: string }} AiRun */
 /** @typedef {{ host: string, brand?: { name?: string } | null }} AiSite */
 /** @typedef {"mentionRate" | "citationRate" | "share"} AiMetric */
@@ -88,7 +88,9 @@ function driverView(aspects) {
 /** @param {AiSite | null | undefined} site @param {AiRun[]} [runs] newest first */
 export function clientAiVisibility(site, runs = []) {
   /** @type {(AiRun & { summary: AiSummary })[]} */
-  const done = currentMarketRuns(runs.filter((run) => run?.status === "done" && Number(run.summary?.answers) > 0));
+  const done = /** @type {(AiRun & { summary: AiSummary })[]} */ (
+    currentMarketRuns(runs.filter((run) => run?.status === "done" && Number(run.summary?.answers) > 0))
+  );
   if (!site || !done.length) return null;
   const latest = done[0];
   const point = trendPoint(latest);

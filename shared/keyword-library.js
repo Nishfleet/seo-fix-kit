@@ -1,6 +1,7 @@
 export const POOL_MIN_SITES = 3;
 export const POOL_MIN_IMPRESSIONS = 20;
 
+/** @template {{ monthly: number | null, cpc: number | null }} T @param {T} row */
 export function withClickValue(row) {
   return {
     ...row,
@@ -8,6 +9,7 @@ export function withClickValue(row) {
   };
 }
 
+/** @param {string} keyword @param {{ impressions?: unknown }} [row] */
 export function poolableTerm(keyword, row = {}) {
   const words = keyword.split(" ");
   return (

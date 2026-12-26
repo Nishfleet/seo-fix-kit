@@ -8,6 +8,7 @@ export const REVIEW_SOURCES = Object.freeze({
 const HISTORY_POINTS = 26;
 const SEEN_MAX = 300;
 
+/** @param {unknown} value */
 export function tripadvisorLocationId(value) {
   const text = String(value || "").trim();
   if (/^\d{3,12}$/.test(text)) return text;
@@ -20,6 +21,7 @@ export function tripadvisorLocationId(value) {
   }
 }
 
+/** @param {unknown} value @param {unknown} [fallback] */
 export function trustpilotDomain(value, fallback = "") {
   const text = String(value || "").trim();
   if (!text) return String(fallback || "").replace(/^www\./, "");
@@ -34,7 +36,11 @@ export function trustpilotDomain(value, fallback = "") {
   }
 }
 
-const clean = (review) => ({
+/** @typedef {{ id?: unknown, stars?: unknown, reviewer?: unknown, comment?: unknown, createTime?: unknown }} RawReview */
+/** @typedef {{ id: string, stars: number | null }} Review */
+/** @typedef {{ at?: unknown, count?: unknown }} HistoryPoint */
+
+const clean = (/** @type {RawReview} */ review) => ({
   id: cleanText(String(review.id || ""), 200),
   stars: Math.max(1, Math.min(5, Math.round(Number(review.stars) || 0))) || null,
   reviewer: cleanText(review.reviewer || "", 80),
@@ -42,8 +48,8 @@ const clean = (review) => ({
   createTime: String(review.createTime || "")
 });
 
-export const tripadvisorReviews = (payload) =>
-  (payload?.data || []).map((row) =>
+export const tripadvisorReviews = (/** @type {any} */ payload) =>
+  (payload?.data || []).map((/** @type {any} */ row) =>
     clean({
       id: row.id,
       stars: row.rating,
@@ -53,8 +59,8 @@ export const tripadvisorReviews = (payload) =>
     })
   );
 
-export const trustpilotReviews = (payload) =>
-  (payload?.reviews || []).map((row) =>
+export const trustpilotReviews = (/** @type {any} */ payload) =>
+  (payload?.reviews || []).map((/** @type {any} */ row) =>
     clean({
       id: row.id,
       stars: row.stars,
@@ -64,8 +70,8 @@ export const trustpilotReviews = (payload) =>
     })
   );
 
-export const facebookReviews = (payload) =>
-  (payload?.data || []).map((row) =>
+export const facebookReviews = (/** @type {any} */ payload) =>
+  (payload?.data || []).map((/** @type {any} */ row) =>
     clean({
       id: row.open_graph_story?.id || `${row.created_time}:${row.reviewer?.id || ""}`,
       stars:
@@ -76,6 +82,10 @@ export const facebookReviews = (payload) =>
     })
   );
 
+/** @template {Review} T
+ * @param {T[]} reviews
+ * @param {string[] | null | undefined} seenIds
+ * @param {{ first?: boolean }} [options] */
 export function newLowReviews(reviews, seenIds, { first = false } = {}) {
   const seen = new Set(seenIds || []);
   const fresh = reviews.filter((review) => review.id && !seen.has(review.id));
@@ -83,6 +93,10 @@ export function newLowReviews(reviews, seenIds, { first = false } = {}) {
   return { low: first ? [] : fresh.filter((review) => review.stars && review.stars <= 2), ids };
 }
 
+/** @template {HistoryPoint} T
+ * @param {T[] | null | undefined} history
+ * @param {T} point
+ * @returns {T[]} */
 export function addHistory(history, point) {
   const rows = Array.isArray(history) ? history : [];
   const day = String(point.at || "").slice(0, 10);
@@ -90,10 +104,13 @@ export function addHistory(history, point) {
   return [...kept, point].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-HISTORY_POINTS);
 }
 
+/** @param {unknown} history @param {number} [now] */
 export function sourceVelocity(history, now = Date.now()) {
-  const rows = (Array.isArray(history) ? history : []).filter((row) => Number.isFinite(Number(row.count)));
+  /** @type {{ at: string, count: number }[]} */
+  const points = Array.isArray(history) ? history : [];
+  const rows = points.filter((row) => Number.isFinite(Number(row.count)));
   if (rows.length < 2) return null;
-  const latest = rows.at(-1);
+  const latest = /** @type {{ at: string, count: number }} */ (rows.at(-1));
   const oldest = rows.find((row) => now - Date.parse(row.at) <= 120 * 86_400_000) || rows[0];
   const days = (Date.parse(latest.at) - Date.parse(oldest.at)) / 86_400_000;
   if (!(days >= 14)) return null;

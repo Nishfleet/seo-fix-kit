@@ -86,8 +86,8 @@ export async function runAxe(page, source) {
       { tags: AXE_TAGS, skip: [...AXE_COVERED_ELSEWHERE] }
     );
   };
-  /** @type {number | null} */
-  let timer = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
   try {
     return await Promise.race([
       run(),
@@ -100,7 +100,7 @@ export async function runAxe(page, source) {
   } catch {
     return null;
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 

@@ -1245,7 +1245,8 @@ const rankCell = (row) => {
 const averageOf = (values) =>
   values.length ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10 : null;
 
-/** @typedef {{ keyword?: string, tags?: string[], position?: unknown, previousPosition?: unknown }} RankKeywordRow */
+/** @typedef {{ keyword?: string, tags?: string[], position?: unknown, previousPosition?: unknown,
+ *   history?: unknown[] | null }} RankKeywordRow */
 
 /** @param {RankKeywordRow[]} [keywords] */
 export function rankGroupRows(keywords = []) {

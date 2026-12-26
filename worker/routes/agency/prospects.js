@@ -50,7 +50,14 @@ async function latestBatch(/** @type {Env} */ env, /** @type {string} */ owner) 
   )
     .bind(owner, latest.batch_id)
     .all();
-  return { batchId: latest.batch_id, prospects: rankProspects(rows.results.map(prospectView)) };
+  return {
+    batchId: latest.batch_id,
+    prospects: rankProspects(
+      /** @type {import("../../../shared/agency-prospects.js").ProspectRow[]} agency_prospects rows */ (
+        rows.results.map(prospectView)
+      )
+    )
+  };
 }
 
 export async function listProspects(/** @type {Request} */ request, /** @type {Env} */ env) {

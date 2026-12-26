@@ -11,14 +11,18 @@ export const ENGINE_LABELS = {
   google_play: "Google Play"
 };
 
+/** @param {string} mode */
 export const engineCost = (mode) => (mode === "youtube" ? YOUTUBE_SUGGEST_COST_USD : LABS_COST_USD);
 
+/** @param {unknown} value */
 const num = (value) => {
   const n = Number(value);
   return value !== null && value !== undefined && value !== "" && Number.isFinite(n) ? n : null;
 };
+/** @param {any} payload DataForSEO's JSON */
 const firstResult = (payload) => payload?.tasks?.[0]?.result?.[0] || null;
 
+/** @param {string} mode @param {unknown} value */
 export function appIdFrom(mode, value) {
   const text = String(value || "").trim();
   if (mode === "app_store") {
@@ -33,24 +37,34 @@ export function appIdFrom(mode, value) {
   return "";
 }
 
+/** @param {any} payload DataForSEO's JSON */
 export const parseAmazonKeywords = (payload) => parseKeywordList(payload);
 
+/** @param {any} payload DataForSEO's JSON @param {unknown} [seed] */
 export function parseYoutubeSuggestions(payload, seed = "") {
   const seen = new Set([String(seed).trim().toLowerCase()]);
   return (firstResult(payload)?.items || [])
-    .map((item) =>
+    .map((/** @type {{ suggestion?: unknown } | null} */ item) =>
       String(item?.suggestion || "")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 200)
     )
-    .filter((keyword) => keyword && !seen.has(keyword.toLowerCase()) && seen.add(keyword.toLowerCase()))
+    .filter(
+      (/** @type {string} */ keyword) => keyword && !seen.has(keyword.toLowerCase()) && seen.add(keyword.toLowerCase())
+    )
     .slice(0, RESEARCH_ROWS)
-    .map((keyword, index) => ({ keyword, order: index + 1, monthly: null }));
+    .map((/** @type {string} */ keyword, /** @type {number} */ index) => ({
+      keyword,
+      order: index + 1,
+      monthly: null
+    }));
 }
 
+/** @param {any} payload DataForSEO's JSON */
 export function parseAppKeywords(payload) {
   const seen = new Set();
+  /** @type {{ keyword: string, monthly: number | null, position: number | null, title: string }[]} */
   const rows = [];
   for (const item of firstResult(payload)?.items || []) {
     const keyword = String(item?.keyword_data?.keyword || "")

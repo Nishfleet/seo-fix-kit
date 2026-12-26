@@ -1,4 +1,11 @@
 import { csvCell } from "./table-csv.js";
+/** @typedef {{ name: string, keywords: string[], headlines: string[], descriptions: string[], path1: string, path2: string }} AdGroup */
+/** @typedef {{ title?: string, description?: string, h1s?: string[], headings?: { level?: string, text?: string }[],
+ *   leadText?: string, bodyText?: string, ads?: { ctaSample?: string[] } }} PageView */
+/** @typedef {{ url?: string, finalUrl?: string, rendered?: PageView, static?: PageView }} ReportPage */
+/** @typedef {{ url?: string, pages?: ReportPage[],
+ *   paidAds?: { keywordPlan?: { bidGaps: { source?: string, keyword: string }[] } } }} AdReport */
+
 export const AD_LIMITS = Object.freeze({
   headline: 30,
   description: 90,
@@ -32,17 +39,19 @@ export const AD_COPY_SCHEMA = Object.freeze({
   additionalProperties: false
 });
 
+/** @param {unknown} value */
 const clean = (value) =>
   String(value ?? "")
     .replace(/[\u0000-\u001f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {AdReport} [report] @param {{ landingUrl?: string, keywords?: string[] }} [options] */
 export function adCopyFacts(report = {}, { landingUrl = "", keywords = [] } = {}) {
   const pages = report.pages || [];
   const wanted = landingUrl ? pages.find((page) => (page.finalUrl || page.url) === landingUrl) : null;
   const page = wanted || pages[0] || {};
-  const view = page.rendered || page.static || {};
+  const view = page.rendered || page.static || /** @type {PageView} */ ({});
   const plan = report.paidAds?.keywordPlan || { bidGaps: [], alreadyWinning: [] };
   const chosen = keywords.length
     ? keywords
@@ -62,6 +71,7 @@ export function adCopyFacts(report = {}, { landingUrl = "", keywords = [] } = {}
   };
 }
 
+/** @param {ReturnType<typeof adCopyFacts>} facts */
 export function adCopyPrompt(facts) {
   return [
     "Write Google responsive search ads for the landing page below.",
@@ -74,15 +84,19 @@ export function adCopyPrompt(facts) {
   ].join("\n");
 }
 
-const fits = (max) => (text) => text.length >= 2 && text.length <= max;
+/** @param {number} max */
+const fits = (max) => (/** @type {string} */ text) => text.length >= 2 && text.length <= max;
 
+/** @param {unknown} payload @returns {AdGroup[]} */
 export function validAdGroups(payload) {
-  const groups = Array.isArray(payload?.ad_groups) ? payload.ad_groups : [];
+  const list = /** @type {{ ad_groups?: unknown } | null | undefined} */ (payload)?.ad_groups;
+  const groups = /** @type {(Partial<Record<keyof AdGroup, unknown>> | null)[]} */ (Array.isArray(list) ? list : []);
   return groups
     .slice(0, AD_LIMITS.groups)
     .map((group) => {
-      const unique = (items, max, count) => {
+      const unique = (/** @type {unknown} */ items, /** @type {number} */ max, /** @type {number} */ count) => {
         const seen = new Set();
+        /** @type {string[]} */
         const out = [];
         for (const item of Array.isArray(items) ? items : []) {
           const text = clean(item);
@@ -94,7 +108,7 @@ export function validAdGroups(payload) {
         }
         return out;
       };
-      const path = (value) => clean(value).replace(/\s+/g, "-").slice(0, AD_LIMITS.path);
+      const path = (/** @type {unknown} */ value) => clean(value).replace(/\s+/g, "-").slice(0, AD_LIMITS.path);
       return {
         name: clean(group?.name).slice(0, 80) || "Ad group",
         keywords: unique(group?.keywords, 80, 20),
@@ -109,6 +123,7 @@ export function validAdGroups(payload) {
 
 export const AI_GENERATED_LABEL = "AI-generated - review before publishing";
 
+/** @param {AdGroup[]} [groups] */
 export function adGroupsCsv(groups = [], finalUrl = "") {
   const header = [
     "Campaign",

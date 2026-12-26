@@ -29,9 +29,11 @@ export function workedIfFor(keys = []) {
   return { metric: "clicks", text: "Worked if these pages get more clicks from Google." };
 }
 
-const rate = (totals) => (totals.impressions ? totals.clicks / totals.impressions : 0);
+/** @typedef {{ clicks: number, impressions: number }} Totals */
 
-/** @param {{ metric: string }} test @param {{ status: string, before?: any, after?: any }} row
+const rate = (/** @type {Totals} */ totals) => (totals.impressions ? totals.clicks / totals.impressions : 0);
+
+/** @param {{ metric: string }} test @param {{ status: string, daysAfter?: unknown, before?: Totals | null, after?: Totals | null }} row
  * @returns {"met" | "not_met" | "early_met" | "early_not_met" | "too_little_data" | "waiting"} */
 export function workedIfResult(test, row) {
   const result = judged(test, row);
@@ -39,7 +41,7 @@ export function workedIfResult(test, row) {
   return result;
 }
 
-/** @param {{ metric: string }} test @param {{ status: string, before?: any, after?: any }} row */
+/** @param {{ metric: string }} test @param {{ status: string, daysAfter?: unknown, before?: Totals | null, after?: Totals | null }} row */
 function judged(test, row) {
   if (row.status !== "measured" || !row.before || !row.after) return "waiting";
   const { before, after } = row;

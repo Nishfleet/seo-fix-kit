@@ -3,7 +3,7 @@ import { GENERATIVE_AI_FIRST_DAY } from "./search-data.js";
 export const GENERATIVE_AI_SCOPE = "GENERATIVE_AI";
 export const AI_PAGE_LIMIT = 25;
 
-const counts = (row) => ({
+const counts = (/** @type {any} */ row) => ({
   clicks: Math.max(0, Math.round(Number(row?.clicks) || 0)),
   impressions: Math.max(0, Math.round(Number(row?.impressions) || 0))
 });
@@ -21,7 +21,8 @@ function byPage(rows) {
   return pages;
 }
 
-const share = (part, whole) => (whole > 0 ? Math.min(1, part / whole) : null);
+const share = (/** @type {number} */ part, /** @type {number} */ whole) =>
+  whole > 0 ? Math.min(1, part / whole) : null;
 
 /** @param {{ startDate: string, endDate: string }} range @returns {{ startDate: string, endDate: string } | null}
  * the part of the range that Search Console's generative AI scope covers (from 18 May 2026), or null when none does. */
@@ -64,7 +65,7 @@ export function aiSearchPages({ current, previous, allPages, range, limit = AI_P
         url,
         clicks: value.clicks,
         impressions: value.impressions,
-        previousClicks: before.has(url) ? before.get(url).clicks : null,
+        previousClicks: before.get(url)?.clicks ?? null,
         clickShare: whole ? share(value.clicks, whole.clicks) : null,
         impressionShare: whole ? share(value.impressions, whole.impressions) : null
       };

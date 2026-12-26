@@ -269,3 +269,9 @@ test("the mentions lookup shows the cost first, is off without the data provider
     globalThis.fetch = realFetch;
   }
 });
+
+test("a platform named like an Object property falls back to google", async () => {
+  const { mentionPlatform } = await import("../shared/ai-prompt-demand.js");
+  for (const value of ["constructor", "toString", "__proto__"]) assert.equal(mentionPlatform(value), "google");
+  assert.equal(mentionPlatform("chat_gpt"), "chat_gpt");
+});

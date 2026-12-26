@@ -1,8 +1,18 @@
+/** @param {Uint8Array | null | undefined} bytes */
 export const isZip = (bytes) =>
-  bytes?.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
+  bytes !== null &&
+  bytes !== undefined &&
+  bytes.length > 4 &&
+  bytes[0] === 0x50 &&
+  bytes[1] === 0x4b &&
+  bytes[2] === 3 &&
+  bytes[3] === 4;
 
+/** @param {Uint8Array} data
+ * @param {number} maxBytes */
 async function inflateRaw(data, maxBytes) {
   const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  /** @type {Uint8Array[]} */
   const chunks = [];
   let length = 0;
   while (true) {
@@ -24,6 +34,8 @@ async function inflateRaw(data, maxBytes) {
   return out;
 }
 
+/** @param {Uint8Array} bytes
+ * @param {{ maxBytes?: number, maxEntries?: number }} [options] */
 export async function readZipEntries(bytes, { maxBytes = 20_000_000, maxEntries = 200 } = {}) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
@@ -63,7 +75,9 @@ export async function readZipEntries(bytes, { maxBytes = 20_000_000, maxEntries 
   return entries;
 }
 
+/** @type {Record<string, string>} */
 const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+/** @param {unknown} text */
 const unescapeXml = (text) =>
   String(text).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (match, code) =>
     code[0] === "#"
@@ -71,9 +85,11 @@ const unescapeXml = (text) =>
       : XML_ENTITIES[code.toLowerCase()] || match
   );
 
+/** @param {unknown} xml */
 const textRuns = (xml) =>
   [...String(xml).matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((match) => unescapeXml(match[1])).join("");
 
+/** @param {unknown} ref */
 function columnIndex(ref) {
   const letters = String(ref || "").match(/^[A-Z]+/)?.[0] || "";
   let index = 0;
@@ -81,8 +97,11 @@ function columnIndex(ref) {
   return index - 1;
 }
 
+/** @param {Uint8Array} bytes
+ * @param {{ maxRows?: number }} [options] */
 export async function xlsxSheets(bytes, { maxRows = 20_000 } = {}) {
   const entries = await readZipEntries(bytes);
+  /** @param {string} name */
   const read = (name) => (entries.has(name) ? new TextDecoder().decode(entries.get(name)) : "");
   const shared = [...read("xl/sharedStrings.xml").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((match) =>
     textRuns(match[1])
@@ -102,6 +121,7 @@ export async function xlsxSheets(bytes, { maxRows = 20_000 } = {}) {
     const rows = [];
     for (const row of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
       if (rows.length >= maxRows) break;
+      /** @type {string[]} */
       const cells = [];
       for (const cell of row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const attrs = cell[1];

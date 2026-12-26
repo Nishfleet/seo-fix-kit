@@ -2,10 +2,12 @@ const DAY_MS = 86_400_000;
 export const BASELINE_COMPARE_WEEKS = 12;
 const MONTHS = 3;
 
-const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : null);
-const change = (before, after) =>
+const num = (/** @type {unknown} */ value) => (Number.isFinite(Number(value)) ? Number(value) : null);
+const change = (/** @type {number | null} */ before, /** @type {number | null} */ after) =>
   before === null || after === null ? null : before > 0 ? Math.round(((after - before) / before) * 1000) / 10 : null;
 
+/** @param {any[] | undefined} rows monthly Search Console rows
+ * @param {number} now */
 function fullMonths(rows, now) {
   const current = new Date(now).toISOString().slice(0, 7);
   return (rows || [])
@@ -14,9 +16,10 @@ function fullMonths(rows, now) {
     .slice(-MONTHS);
 }
 
+/** @param {any} grid the local rank grid section */
 function gridSummary(grid) {
   if (grid?.status !== "ready") return null;
-  const keywords = (grid.keywords || []).map((row) => ({
+  const keywords = /** @type {any[]} */ (grid.keywords || []).map((/** @type {any} */ row) => ({
     keyword: String(row.keyword || ""),
     top3: Number(row.summary?.top3) || 0,
     points: Number(row.summary?.points) || 0,
@@ -56,7 +59,7 @@ export function baselineFromReport(report = {}, now = Date.now()) {
         impressions: months.reduce((sum, row) => sum + (Number(row.impressions) || 0), 0)
       }
     : null;
-  const ai = (report.localDepth?.aiAnswers?.prompts || []).slice(0, 5).map((row) => ({
+  const ai = (report.localDepth?.aiAnswers?.prompts || []).slice(0, 5).map((/** @type {any} */ row) => ({
     prompt: String(row.prompt || ""),
     engine: String(row.engine || ""),
     named: Boolean(row.named),
@@ -76,8 +79,14 @@ export function compareBaseline(baseline, report = {}, now = Date.now()) {
   const current = baselineFromReport(report, now) || {};
   const savedTime = Date.parse(baseline.savedAt);
   const week = Math.max(1, Math.floor((now - savedTime) / (7 * DAY_MS)) + 1);
+  /** @type {{ key: string, label: string, before: number | null, after: number | null, change: number | null }[]} */
   const rows = [];
-  const add = (key, label, before, after) => {
+  const add = (
+    /** @type {string} */ key,
+    /** @type {string} */ label,
+    /** @type {number | null | undefined} */ before,
+    /** @type {number | null | undefined} */ after
+  ) => {
     if (before === null || before === undefined) return;
     const now = after === undefined ? null : after;
     rows.push({ key, label, before, after: now, change: change(before, now) });
@@ -91,8 +100,8 @@ export function compareBaseline(baseline, report = {}, now = Date.now()) {
     add("gscClicks", "Search Console clicks (3 months)", num(baseline.gsc.clicks), num(current.gsc?.clicks));
   if (baseline.grid)
     add("gridTop3", "Map grid points in the top 3 (%)", num(baseline.grid.top3Share), num(current.grid?.top3Share));
-  const namedBefore = (baseline.ai || []).filter((row) => row.named).length;
-  const namedNow = (current.ai || []).filter((row) => row.named).length;
+  const namedBefore = (baseline.ai || []).filter((/** @type {any} */ row) => row.named).length;
+  const namedNow = (current.ai || []).filter((/** @type {any} */ row) => row.named).length;
   if ((baseline.ai || []).length)
     add("aiNamed", "AI answers naming you", namedBefore, current.ai?.length ? namedNow : null);
   const dueOn = new Date(savedTime + (BASELINE_COMPARE_WEEKS - 1) * 7 * DAY_MS).toISOString().slice(0, 10);

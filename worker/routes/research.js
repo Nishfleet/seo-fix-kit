@@ -81,7 +81,11 @@ async function withTracked(env, who, own, research) {
   const saved = await savedRankKeywords(env, who.ownerEmail, own).catch(() => []);
   const tracked = trackedKeywordSet(saved);
   const out = { ...research };
-  for (const key of lists) out[key] = markTrackedRows(/** @type {unknown[]} */ (research[key]), tracked);
+  for (const key of lists)
+    out[key] = markTrackedRows(
+      /** @type {import("../../shared/keyword-table.js").KeywordRow[]} */ (research[key]),
+      tracked
+    );
   return out;
 }
 
@@ -144,7 +148,9 @@ async function runKeywords(env, who, report, input, options) {
     const target = input?.target ? domainFrom(input.target) : own;
     if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
     if (mode === "traffic") {
-      const measured = measuredTraffic(report?.searchPerformance);
+      const measured = measuredTraffic(
+        /** @type {Parameters<typeof measuredTraffic>[0]} the stored report section */ (report?.searchPerformance)
+      );
       const listed = Array.isArray(input?.compare) ? input.compare : String(input?.compare || "").split(/[\s,]+/);
       const compare = [...new Set(listed.map(domainFrom).filter(Boolean))];
       if (compare.length > TRAFFIC_COMPARE_MAX)
@@ -161,8 +167,12 @@ async function runKeywords(env, who, report, input, options) {
     const withGap = {
       ...research,
       gap: keywordGap(
-        "keywords" in mine ? mine.keywords : undefined,
-        "keywords" in research ? research.keywords : undefined
+        /** @type {import("../../shared/research-data.js").KeywordRow[]} */ (
+          "keywords" in mine ? mine.keywords : undefined
+        ),
+        /** @type {import("../../shared/research-data.js").KeywordRow[]} */ (
+          "keywords" in research ? research.keywords : undefined
+        )
       )
     };
     return jsonNoStore({ ok: true, research: await withTracked(env, who, own, withGap) });

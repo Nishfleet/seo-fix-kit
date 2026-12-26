@@ -82,6 +82,9 @@ export async function getContentScores(request, env) {
   });
 }
 
+/** @typedef {ReturnType<typeof extractContentFacts> & { failed?: string }} FetchedFacts A page's facts, or only why it could not be read */
+
+/** @returns {Promise<FetchedFacts>} */
 export async function pageFacts(url, fetcher, privateAddressResolver = resolvesToPrivateAddress) {
   const { response, finalUrl } = await fetchPublicUrl(
     fetcher,
@@ -175,10 +178,9 @@ export async function scoreContent(request, env, options = {}) {
   const fetcher = options.fetcher;
   const [own, ...rivals] = await Promise.all(
     [page.url, ...urls].map((url) =>
-      pageFacts(url, fetcher, options.privateAddressResolver).catch((error) => ({
-        url,
-        failed: String(error?.message || "fetch failed").slice(0, 120)
-      }))
+      pageFacts(url, fetcher, options.privateAddressResolver).catch(
+        (error) => /** @type {FetchedFacts} */ ({ url, failed: String(error?.message || "fetch failed").slice(0, 120) })
+      )
     )
   );
   if (own.failed) return jsonNoStore({ error: `Couldn't read your page: ${own.failed}.` }, 422);
@@ -267,6 +269,7 @@ export async function createContentBrief(
     return { brief: { ...customiseBrief(cached), cached: true } };
   }
   let source = "pasted";
+  /** @type {string[]} */
   let questions = [];
   const scope = reportId ? { reportId } : host ? { host } : null;
   if (!pasted) {
@@ -284,10 +287,9 @@ export async function createContentBrief(
   if (!overview) overview = await storedOverviewText(env, keyword, market).catch(() => "");
   const rivals = await Promise.all(
     urls.map((url) =>
-      pageFacts(url, options.fetcher, options.privateAddressResolver).catch((error) => ({
-        url,
-        failed: String(error?.message || "fetch failed").slice(0, 120)
-      }))
+      pageFacts(url, options.fetcher, options.privateAddressResolver).catch(
+        (error) => /** @type {FetchedFacts} */ ({ url, failed: String(error?.message || "fetch failed").slice(0, 120) })
+      )
     )
   );
   const benchmark = buildContentBenchmark({
@@ -309,8 +311,11 @@ export async function createContentBrief(
   const plan = buildBriefPlan({
     keyword,
     benchmark,
-    rivals: rivals.filter((facts) => !facts.failed),
-    questions,
+    rivals:
+      /** @type {Parameters<typeof buildBriefPlan>[0]["rivals"]} shared/content-brief.js infers never[] from its default */ (
+        rivals.filter((facts) => !facts.failed)
+      ),
+    questions: /** @type {Parameters<typeof buildBriefPlan>[0]["questions"]} likewise never[] */ (questions),
     metrics:
       /** @type {Parameters<typeof buildBriefPlan>[0]["metrics"]} shared/content-brief.js infers null from its default */ (
         metrics
@@ -626,7 +631,8 @@ export async function apiCustomiseContentBrief(request, env) {
     return jsonNoStore({ error: `Send any of ${BRIEF_OVERRIDE_FIELDS.join(", ")}.` }, 400);
   const changed = await saveBriefOverrides(env, access.ownerEmail, id, input);
   if (changed.error) return jsonNoStore({ error: changed.error }, changed.status);
-  return jsonNoStore({ ok: true, brief: { ...briefSummary(changed.brief), plan: changed.brief.plan || null } });
+  const brief = /** @type {NonNullable<typeof changed.brief>} */ (changed.brief);
+  return jsonNoStore({ ok: true, brief: { ...briefSummary(brief), plan: brief.plan || null } });
 }
 
 export async function apiScoreContentDraft(request, env) {
@@ -672,10 +678,9 @@ export async function apiDraftCheck(request, env, options = {}) {
   if (!urls.length) return jsonNoStore({ ok: true, keyword, checks, score: null });
   const rivals = await Promise.all(
     urls.map((url) =>
-      pageFacts(url, options.fetcher, options.privateAddressResolver).catch((error) => ({
-        url,
-        failed: String(error?.message || "fetch failed").slice(0, 120)
-      }))
+      pageFacts(url, options.fetcher, options.privateAddressResolver).catch(
+        (error) => /** @type {FetchedFacts} */ ({ url, failed: String(error?.message || "fetch failed").slice(0, 120) })
+      )
     )
   );
   const result = buildContentScore({ keyword, page: draft, competitors: rivals.filter((facts) => !facts.failed) });

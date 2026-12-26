@@ -1,3 +1,5 @@
+/** @typedef {[day: string, position: number]} RankPoint */
+/** @typedef {{ keyword?: unknown, checked_at?: unknown, checkedAt?: unknown, position?: unknown }} HistoryRow */
 export const RANK_RANGES = [
   { days: 30, label: "30 days" },
   { days: 90, label: "90 days" },
@@ -7,8 +9,11 @@ export const RANK_RANGES = [
 const DAY_MS = 86_400_000;
 export const HISTORY_POINTS = 52;
 
+/** @param {HistoryRow[]} [rows] @param {unknown[]} [keywords]
+ * @returns {Map<string, RankPoint[]>} */
 export function keywordHistories(rows = [], keywords = []) {
   const wanted = new Set(keywords.map((keyword) => String(keyword).toLowerCase()));
+  /** @type {Map<string, Map<string, { at: string, position: number }>>} */
   const byKeyword = new Map();
   for (const row of rows) {
     const keyword = String(row.keyword || "").toLowerCase();
@@ -25,18 +30,20 @@ export function keywordHistories(rows = [], keywords = []) {
     [...byKeyword].map(([keyword, days]) => [
       keyword,
       [...days]
-        .map(([day, point]) => [day, point.position])
+        .map(([day, point]) => /** @type {RankPoint} */ ([day, point.position]))
         .sort(([a], [b]) => a.localeCompare(b))
         .slice(-HISTORY_POINTS)
     ])
   );
 }
 
+/** @param {RankPoint[]} [history] @param {string} [currentDay] */
 export function previousPosition(history = [], currentDay = "") {
   const before = currentDay ? history.filter(([day]) => day < currentDay) : history.slice(0, -1);
   return before.length ? before[before.length - 1][1] : null;
 }
 
+/** @param {unknown} position @param {unknown} previous */
 export function positionChange(position, previous) {
   if (previous === null || previous === undefined) return null;
   const now = Number(position) || 0;
@@ -47,6 +54,7 @@ export function positionChange(position, previous) {
   return before - now;
 }
 
+/** @param {RankPoint[]} history @param {number} from @param {number} to */
 function latestIn(history, from, to) {
   let found;
   for (const [day, position] of history) {
@@ -56,6 +64,7 @@ function latestIn(history, from, to) {
   return found;
 }
 
+/** @param {{ history?: RankPoint[] | null }[]} keywords @param {number} from @param {number} to */
 function periodStats(keywords, from, to) {
   const positions = keywords.map((row) => latestIn(row.history || [], from, to)).filter((value) => value !== undefined);
   if (!positions.length) return null;
@@ -71,6 +80,7 @@ function periodStats(keywords, from, to) {
   };
 }
 
+/** @param {{ history?: RankPoint[] | null }[]} [keywords] @param {number} [days] @param {number} [now] */
 export function rangeComparison(keywords = [], days = 30, now = Date.now()) {
   const end = now;
   const start = end - days * DAY_MS;

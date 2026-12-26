@@ -1,21 +1,28 @@
+/** @typedef {{ source?: string, target?: string, anchor?: string, authority?: number | null, vendorRank?: number | null,
+ *   isNew?: boolean, nofollow?: boolean, reason?: string, status?: string }} ProfileLink */
+/** @typedef {{ backlinks?: { links?: ProfileLink[], lostLinks?: ProfileLink[], nofollowedLinks?: ProfileLink[] } | null }} LinkProfile */
+
 export const LOST_LINK_WEEKLY_CAP = 10;
 export const NEW_LINK_WEEKLY_CAP = 20;
 
+/** @param {(number | null | undefined)[]} values */
 const median = (values) => {
-  const sorted = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  const sorted = /** @type {number[]} */ (values.filter((value) => Number.isFinite(value))).sort((a, b) => a - b);
   if (!sorted.length) return null;
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 
+/** @param {string | undefined} url */
 const domainOf = (url) => {
   try {
-    return new URL(url).hostname.replace(/^www\./, "");
+    return new URL(/** @type {string} */ (url)).hostname.replace(/^www\./, "");
   } catch {
     return "";
   }
 };
 
+/** @param {LinkProfile | null | undefined} linkProfile */
 export function profileLostLinks(linkProfile) {
   const backlinks = linkProfile?.backlinks;
   if (!backlinks) return { floor: null, links: [] };
@@ -35,13 +42,14 @@ export function profileLostLinks(linkProfile) {
   return { floor, links };
 }
 
-/** @param {any} linkProfile @param {{ all?: boolean }} [options] */
+/** @param {LinkProfile | null | undefined} linkProfile @param {{ all?: boolean }} [options] */
 export function profileNewLinks(linkProfile, { all = false } = {}) {
   const backlinks = linkProfile?.backlinks;
   if (!backlinks) return { floor: null, links: [] };
-  const authorityOf = (link) => link.authority ?? link.vendorRank ?? null;
+  const authorityOf = (/** @type {ProfileLink} */ link) => link.authority ?? link.vendorRank ?? null;
   const known = (backlinks.links || []).filter((link) => !link?.isNew);
   const floor = all ? null : median((known.length ? known : backlinks.links || []).map(authorityOf));
+  /** @type {Map<string, Map<string, ProfileLink>>} */
   const domains = new Map();
   for (const link of backlinks.links || []) {
     const domain = link?.isNew && link.source ? domainOf(link.source) : "";
@@ -50,7 +58,7 @@ export function profileNewLinks(linkProfile, { all = false } = {}) {
     if (!row.has(String(link.source))) row.set(String(link.source), link);
     domains.set(domain, row);
   }
-  const entry = (link) => ({
+  const entry = (/** @type {ProfileLink} */ link) => ({
     source: String(link.source),
     target: String(link.target || ""),
     anchor: String(link.anchor || "").slice(0, 200),

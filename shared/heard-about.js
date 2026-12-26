@@ -13,6 +13,9 @@ export const HEARD_ABOUT_SKIPPED = "skipped";
 export const HEARD_ABOUT_PLACES = ["signup", "checkout"];
 export const HEARD_ABOUT_OTHER_MAX = 120;
 
+/** @typedef {import("./revenue-metrics.js").TimelineEntry} TimelineEntry */
+/** @typedef {{ owner: string, source: string, other?: string, utmSource?: string, utmCampaign?: string }} HeardAnswer */
+
 const KEYS = new Set(HEARD_ABOUT_SOURCES.map(([key]) => key));
 const PLANS = ["free", "proof_monitoring", "agency_workspace"];
 const TOP_TAGS = 3;
@@ -28,6 +31,7 @@ export function linkTag({ utmSource = "", utmCampaign = "" } = {}) {
   return source || (campaign ? `(no source) / ${campaign}` : "");
 }
 
+/** @param {Map<string, number>} counts */
 function topTags(counts) {
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -35,11 +39,13 @@ function topTags(counts) {
     .map(([tag, count]) => ({ tag, count }));
 }
 
+/** @param {string} key */
 export function heardAboutLabel(key) {
   if (key === HEARD_ABOUT_SKIPPED) return "Skipped";
   return HEARD_ABOUT_SOURCES.find(([value]) => value === key)?.[1] || key;
 }
 
+/** @param {{ source?: unknown, other?: unknown, on?: unknown } | null} [input] */
 export function cleanHeardAbout(input = {}) {
   const source = String(input?.source || "").trim();
   if (source !== HEARD_ABOUT_SKIPPED && !KEYS.has(source)) return null;
@@ -50,10 +56,11 @@ export function cleanHeardAbout(input = {}) {
           .trim()
           .slice(0, HEARD_ABOUT_OTHER_MAX)
       : "";
-  const on = HEARD_ABOUT_PLACES.includes(input?.on) ? input.on : "signup";
+  const on = HEARD_ABOUT_PLACES.find((place) => place === input?.on) || "signup";
   return { source, other, on };
 }
 
+/** @param {{ answers?: HeardAnswer[], timeline?: Map<string, TimelineEntry> | null, now: number }} input */
 export function heardAboutByPlan({ answers = [], timeline, now }) {
   const rows = new Map(
     [...HEARD_ABOUT_SOURCES.map(([key]) => key), HEARD_ABOUT_SKIPPED].map((key) => [
@@ -63,10 +70,10 @@ export function heardAboutByPlan({ answers = [], timeline, now }) {
         label: heardAboutLabel(key),
         total: 0,
         paying: 0,
-        plans: Object.fromEntries(PLANS.map((p) => [p, 0])),
-        others: [],
+        plans: /** @type {Record<string, number>} */ (Object.fromEntries(PLANS.map((p) => [p, 0]))),
+        others: /** @type {string[]} */ ([]),
         tagged: 0,
-        tagCounts: new Map()
+        tagCounts: /** @type {Map<string, number>} */ (new Map())
       }
     ])
   );
@@ -90,7 +97,7 @@ export function heardAboutByPlan({ answers = [], timeline, now }) {
   return {
     plans: PLANS,
     answered,
-    skipped: rows.get(HEARD_ABOUT_SKIPPED).total,
+    skipped: rows.get(HEARD_ABOUT_SKIPPED)?.total ?? 0,
     rows: list
       .filter((row) => row.key !== HEARD_ABOUT_SKIPPED)
       .map(({ tagCounts, ...row }) => ({

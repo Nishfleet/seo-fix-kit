@@ -15,12 +15,13 @@ export const POWER_LINK_LIMITS = {
   backlinkWeight: 5
 };
 
-export const DEFAULT_SENTENCE = (anchor) => `Read more about [${String(anchor).replace(/[[\]]/g, "")}].`;
+export const DEFAULT_SENTENCE = (/** @type {unknown} */ anchor) =>
+  `Read more about [${String(anchor).replace(/[[\]]/g, "")}].`;
 
 const MIN_PARAGRAPH = 40;
 const SNIPPET = 240;
 
-const pathOf = (url) => {
+const pathOf = (/** @type {string} */ url) => {
   try {
     const parsed = new URL(url);
     return `${parsed.pathname}${parsed.search}` || "/";
@@ -29,19 +30,26 @@ const pathOf = (url) => {
   }
 };
 
-const number = (value) => {
+const number = (/** @type {unknown} */ value) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 };
 
-const round1 = (value) => Math.round(value * 10) / 10;
+const round1 = (/** @type {number} */ value) => Math.round(value * 10) / 10;
 
+/** @typedef {{ query: string, pageUrl: string, clicks: number, impressions: number, position: number }} SearchRow */
+/** @typedef {{ url: string, path: string, title: string, inlinks: number, backlinks: number, score: number }} PowerPage */
+/** @typedef {{ url: string, path: string, position: number, clicks: number, impressions: number, query: string,
+ *   queryClicks: number, queryImpressions: number }} AlmostPage */
+
+/** @param {any} [report] an audit report
+ * @returns {SearchRow[]} */
 export function searchRows(report = {}) {
   const rows =
     report.keywordRankAudit?.rows || report.keyword_rank_audit?.rows || report.keywordRows || report.keyword_rows || [];
   const out = rows
-    .filter((row) => row?.query && row?.pageUrl)
-    .map((row) => ({
+    .filter((/** @type {any} */ row) => row?.query && row?.pageUrl)
+    .map((/** @type {any} */ row) => ({
       query: String(row.query).trim(),
       pageUrl: String(row.pageUrl),
       clicks: number(row.clicks),
@@ -50,8 +58,8 @@ export function searchRows(report = {}) {
     }));
   if (out.length) return out;
   const striking = (report.searchOpportunities || report.search_opportunities)?.strikingDistance || [];
-  return striking.flatMap((page) =>
-    (page.queries || []).map((query) => ({
+  return striking.flatMap((/** @type {any} */ page) =>
+    (page.queries || []).map((/** @type {any} */ query) => ({
       query: String(query.query || "").trim(),
       pageUrl: String(page.url || ""),
       clicks: 0,
@@ -61,6 +69,7 @@ export function searchRows(report = {}) {
   );
 }
 
+/** @param {any} [report] @returns {Map<string, number>} */
 function liveBacklinks(report = {}) {
   const counts = new Map();
   for (const row of (report.backlinkAudit || report.backlink_audit)?.rows || []) {
@@ -71,9 +80,13 @@ function liveBacklinks(report = {}) {
   return counts;
 }
 
+/** @param {any} [report] an audit report
+ * @param {number} [limit]
+ * @returns {PowerPage[]} */
 export function powerPages(report = {}, limit = POWER_LINK_LIMITS.powerPages) {
   const backlinks = liveBacklinks(report);
   const seen = new Set();
+  /** @type {PowerPage[]} */
   const pages = [];
   for (const page of report.pageSummaries || report.page_summaries || []) {
     const url = page?.finalUrl || page?.url;
@@ -89,15 +102,19 @@ export function powerPages(report = {}, limit = POWER_LINK_LIMITS.powerPages) {
   return pages.sort((a, b) => b.score - a.score || a.url.localeCompare(b.url)).slice(0, limit);
 }
 
+/** @param {any} [report] an audit report
+ * @param {SearchRow[]} [rows]
+ * @returns {AlmostPage[]} */
 export function almostPages(report = {}, rows = searchRows(report)) {
   const site = report.url || report.origin || "";
   const host = comparableHost(site);
   const brand = brandToken(host);
   const blocked = new Set(
     (report.pageSummaries || report.page_summaries || [])
-      .filter((page) => page?.indexable === false)
-      .map((page) => pageKey(page.finalUrl || page.url))
+      .filter((/** @type {any} */ page) => page?.indexable === false)
+      .map((/** @type {any} */ page) => pageKey(page.finalUrl || page.url))
   );
+  /** @type {Map<string, { url: string, clicks: number, impressions: number, weighted: number, queries: SearchRow[] }>} */
   const pages = new Map();
   for (const row of rows) {
     const key = pageKey(row.pageUrl);
@@ -110,8 +127,12 @@ export function almostPages(report = {}, rows = searchRows(report)) {
     pages.set(key, page);
   }
   const performance = new Map(
-    ((report.searchPerformance || report.search_performance)?.pages || []).map((page) => [pageKey(page.url), page])
+    ((report.searchPerformance || report.search_performance)?.pages || []).map((/** @type {any} */ page) => [
+      pageKey(page.url),
+      page
+    ])
   );
+  /** @type {AlmostPage[]} */
   const out = [];
   for (const [key, page] of pages) {
     const measured = performance.get(key);
@@ -137,6 +158,7 @@ export function almostPages(report = {}, rows = searchRows(report)) {
   return out.sort((a, b) => b.impressions - a.impressions || a.position - b.position || a.url.localeCompare(b.url));
 }
 
+/** @param {unknown} html */
 function withoutHidden(html) {
   let source = String(html || "");
   for (let previous = ""; previous !== source;) {
@@ -151,6 +173,7 @@ function withoutHidden(html) {
   return source;
 }
 
+/** @param {string} [html] */
 function mainHtml(html = "") {
   const source = withoutHidden(html);
   const main =
@@ -160,11 +183,12 @@ function mainHtml(html = "") {
     : source.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/^[\s\S]*?<body\b[^>]*>/i, "");
 }
 
-const plainText = (html) =>
+const plainText = (/** @type {string} */ html) =>
   decodeEntities(String(html).replace(/<[^>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {string} [html] */
 export function paragraphsOf(html = "") {
   const out = [];
   for (const match of mainHtml(html).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/gi)) {
@@ -174,14 +198,17 @@ export function paragraphsOf(html = "") {
   return out;
 }
 
-const snippet = (text) => (text.length > SNIPPET ? `${text.slice(0, SNIPPET - 1).trimEnd()}…` : text);
+const snippet = (/** @type {string} */ text) =>
+  text.length > SNIPPET ? `${text.slice(0, SNIPPET - 1).trimEnd()}…` : text;
 
+/** @param {string} [html] @param {string} [query] */
 export function pickSpot(html = "", query = "") {
   const paragraphs = paragraphsOf(html);
   for (const paragraph of paragraphs) {
     if (linkMention(paragraph.html, query, "#").linked) return { kind: "mention", text: snippet(paragraph.text) };
   }
   const wanted = contentTokens(query);
+  /** @type {{ paragraph: { html: string, text: string }, shared: string[] } | null} */
   let best = null;
   for (const paragraph of paragraphs) {
     const words = new Set(contentTokens(paragraph.text));
@@ -192,10 +219,12 @@ export function pickSpot(html = "", query = "") {
   return { kind: "end", text: "" };
 }
 
+/** @param {string} [html] @param {string} [pageUrl] */
 export function linkedTargets(html = "", pageUrl = "") {
   return new Set(Object.keys(readLinks(html, pageUrl)).map(pageKey).filter(Boolean));
 }
 
+/** @param {any} [report] @returns {Map<string, Set<string>>} */
 function crawlLinks(report = {}) {
   const links = new Map();
   for (const edge of (report.crawlIntelligence || report.crawl_intelligence)?.checks?.linkGraph?.edges || []) {
@@ -208,11 +237,14 @@ function crawlLinks(report = {}) {
   return links;
 }
 
+/** @param {any} [report] an audit report */
 export function powerLinkPlan(report = {}) {
   const rows = searchRows(report);
   return { power: powerPages(report), almost: almostPages(report, rows), rows: rows.length };
 }
 
+/** @param {{ report?: any, power?: PowerPage[], almost?: AlmostPage[], htmlByUrl?: Map<string, string>,
+ *   limits?: Partial<typeof POWER_LINK_LIMITS> }} [input] */
 export function powerLinkSuggestions({
   report = {},
   power = [],
@@ -225,7 +257,7 @@ export function powerLinkSuggestions({
   const sources = power
     .filter((page) => typeof htmlByUrl.get(page.url) === "string")
     .map((page) => {
-      const html = htmlByUrl.get(page.url);
+      const html = /** @type {string} */ (htmlByUrl.get(page.url));
       const key = pageKey(page.url);
       return { ...page, key, html, links: new Set([...linkedTargets(html, page.url), ...(crawl.get(key) || [])]) };
     });
@@ -271,6 +303,8 @@ export function powerLinkSuggestions({
   return { suggestions, skipped };
 }
 
+/** @param {{ power?: unknown[], almost?: unknown[], rows?: number }} [plan]
+ * @param {number} [read] power pages whose HTML loaded */
 export function powerLinkReason({ power = [], almost = [], rows = 0 } = {}, read = 0) {
   if (!rows) return "no_search_data";
   if (!almost.length) return "no_almost_pages";

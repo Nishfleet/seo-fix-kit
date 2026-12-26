@@ -1,11 +1,17 @@
 import { clickShare } from "./serp-insights.js";
 
 const DAY_MS = 86_400_000;
-const round = (value) => Math.round(value * 10) / 10;
+const round = (/** @type {number} */ value) => Math.round(value * 10) / 10;
 
+/** @param {({ history?: unknown[] | null } | null | undefined)[]} [keywords]
+ * @param {{ depth?: number }} [options] */
 export function rankTrend(keywords = [], { depth = 10 } = {}) {
   const histories = keywords
-    .map((row) => (row?.history || []).filter(([day]) => /^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))))
+    .map((row) =>
+      /** @type {[string, unknown][]} */ (row?.history || []).filter(([day]) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))
+      )
+    )
     .filter((history) => history.length);
   const days = [...new Set(histories.flatMap((history) => history.map(([day]) => day)))].sort();
   const deepest = Math.max(10, Number(depth) || 10, ...histories.flat().map(([, position]) => Number(position) || 0));
@@ -36,6 +42,10 @@ export function rankTrend(keywords = [], { depth = 10 } = {}) {
   });
 }
 
+/** @template {{ day: string }} T
+ * @param {T[]} [points]
+ * @param {number} [days]
+ * @param {number} [now] */
 export function trendWithin(points = [], days = 30, now = Date.now()) {
   const from = new Date(now - days * DAY_MS).toISOString().slice(0, 10);
   const inside = points.filter((point) => point.day >= from);

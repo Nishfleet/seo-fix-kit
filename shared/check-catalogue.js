@@ -22,6 +22,8 @@ export const CHECK_AREAS = [
 export const CHECK_CATALOGUE = CHECKS;
 
 export function checkCatalogueSummary(checks = CHECK_CATALOGUE) {
+  /** @param {"severity" | "area"} key
+   * @param {string} value */
   const count = (key, value) => checks.filter((check) => check[key] === value).length;
   return {
     total: checks.length,

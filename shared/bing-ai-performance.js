@@ -1,7 +1,10 @@
 export const MAX_BING_EXPORT_BYTES = 5_000_000;
 
+/** @param {unknown} [text] */
 export function parseCsv(text = "") {
+  /** @type {string[][]} */
   const rows = [];
+  /** @type {string[]} */
   let row = [];
   let cell = "";
   let quoted = false;
@@ -33,17 +36,21 @@ export function parseCsv(text = "") {
   return rows.filter((cells) => cells.some((value) => value.trim()));
 }
 
+/** @param {unknown} value */
 const number = (value) => Number(String(value || "").replace(/[^0-9.-]/g, "")) || 0;
+/** @param {string[]} header @param {RegExp[]} patterns */
 const findColumn = (header, patterns) => header.findIndex((name) => patterns.some((pattern) => pattern.test(name)));
 const NOT_A_COUNT =
   /share|rate|ratio|%|percent|avg|average|position|rank|change|trend|not cited|without|opportunit|\bgap/;
 
+/** @param {string[]} header */
 function countColumn(header) {
   const counts = header.map((name) => (NOT_A_COUNT.test(name) ? "" : name));
   const exact = findColumn(counts, [/^(total |number of )?citations?( count)?$/]);
   return exact !== -1 ? exact : findColumn(counts, [/citation/, /^count$/, /mentions?/]);
 }
 
+/** @param {unknown} [text] @param {{ host?: string }} [options] */
 export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
   const rows = parseCsv(text);
   if (rows.length < 2) return { status: "empty" };
@@ -67,7 +74,8 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
   const intents = new Map();
   const topics = new Map();
   let total = 0;
-  const add = (map, key, citations) => key && map.set(key, (map.get(key) || 0) + citations);
+  const add = (/** @type {Map<string, number>} */ map, /** @type {string} */ key, /** @type {number} */ citations) =>
+    key && map.set(key, (map.get(key) || 0) + citations);
   for (const cells of citationsAt === -1 ? [] : rows.slice(1)) {
     const citations = number(cells[citationsAt]);
     if (!citations) continue;
@@ -78,7 +86,7 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
     if (intentAt !== -1) add(intents, cells[intentAt].trim(), citations);
     if (topicAt !== -1) add(topics, cells[topicAt].trim(), citations);
   }
-  const top = (map, limit = 20) =>
+  const top = (/** @type {Map<string, number>} */ map, limit = 20) =>
     [...map.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, limit)
@@ -117,11 +125,13 @@ const YOU_COLUMNS = [/cited.*\byou\b/, /^you(r site)?$/, /your (site|domain).*ci
 const SITE_COLUMNS = [/(other|competing|competitor|cited) (sites?|domains?|sources?)/, /^competitors?$/, /^sites?$/];
 const NO = /^(no|false|n|0|-|—|none|n\/a)$/i;
 
+/** @param {unknown} value */
 const flagged = (value) => {
   const text = String(value || "").trim();
   return Boolean(text) && !NO.test(text);
 };
 
+/** @param {unknown} value */
 const siteList = (value) =>
   [
     ...new Set(
@@ -139,8 +149,12 @@ const siteList = (value) =>
     )
   ].slice(0, 5);
 
+/** @param {string[][]} rows
+ * @param {Record<"topicAt" | "queryAt" | "citationsAt" | "gapAt" | "youAt" | "sitesAt", number>} columns */
 function topicGaps(rows, { topicAt, queryAt, citationsAt, gapAt, youAt, sitesAt }) {
+  /** @type {Map<string, { topic: string, cited: number, citedQueries: number, gapQueries: number, rivals: Map<string, number> }>} */
   const topics = new Map();
+  /** @type {{ query: string, topic: string, rivals: string[] }[]} */
   const gaps = [];
   for (const cells of rows) {
     const topic = String(cells[topicAt] || "").trim() || "Other";

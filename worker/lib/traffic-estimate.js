@@ -9,17 +9,17 @@ const TIMEOUT_MS = 15_000;
 const TRANCO_API = "https://tranco-list.eu/api/ranks/domain/";
 const RADAR_API = "https://api.cloudflare.com/client/v4/radar/ranking/domain/";
 /** @typedef {(input: string, init?: RequestInit) => Promise<Response>} RankFetcher */
-/** @typedef {{ value: unknown, status: "off" | "used" | "none" | "capped" | "failed" }} Settled */
+/** @template T @typedef {{ value: T | null, status: "off" | "used" | "none" | "capped" | "failed" }} Settled */
 
 /** @param {Env | null | undefined} env */
 export const trancoOn = (env) => String(env?.TRAFFIC_TRANCO ?? "").trim() !== "false";
 /** @param {Env | null | undefined} env */
 export const radarOn = (env) => Boolean(String(env?.CLOUDFLARE_RADAR_TOKEN || "").trim());
 
-/** @param {Env} env @param {string} key @param {number} now @param {() => Promise<unknown>} load */
+/** @template T @param {Env} env @param {string} key @param {number} now @param {() => Promise<T>} load @returns {Promise<T>} */
 async function cachedRank(env, key, now, load) {
   const object = await env.REPORTS?.get(key);
-  /** @type {{ value: unknown, checkedAt: string } | null} */
+  /** @type {{ value: T, checkedAt: string } | null} */
   const body = object ? await object.json().catch(() => null) : null;
   if (body && now - Date.parse(body.checkedAt) < RANK_CACHE_MS) return body.value;
   const value = await load();
@@ -56,7 +56,7 @@ function radarRank(env, target, fetcher, now) {
   );
 }
 
-/** @param {unknown} on @param {() => Promise<unknown>} run @returns {Promise<Settled>} */
+/** @template T @param {unknown} on @param {() => Promise<T>} run @returns {Promise<Settled<T>>} */
 async function settle(on, run) {
   if (!on) return { value: null, status: "off" };
   try {
@@ -96,8 +96,11 @@ export async function trafficEstimate(
     settle(radarOn(env), () => radarRank(env, target, rankFetcher, now)),
     settle(paid && rivals.length > 0, () =>
       bulkTraffic(env, who, { targets: [target, ...rivals], market }, { fetcher, now }).then((result) =>
-        [target, ...rivals].map((domain) =>
-          result.rows.find((/** @type {{ domain?: string }} */ row) => row.domain === domain)
+        [target, ...rivals].map(
+          (domain) =>
+            /** @type {import("../../shared/traffic-estimate.js").TrafficRow} bulk traffic has a row for every target */ (
+              result.rows.find((/** @type {{ domain?: string }} */ row) => row.domain === domain)
+            )
         )
       )
     )

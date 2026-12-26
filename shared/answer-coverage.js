@@ -8,6 +8,10 @@ const AUDIT = "Your audit crawl";
 const ENGINES = "AI answer engines checked by SEO Fix Kit";
 const SERPS = "Stored search result checks";
 
+/** @typedef {{ match: RegExp, sources: string[], needs: (keyof typeof CONNECTION_LABELS)[], rowsField?: string | false,
+ *   stale?: boolean, crawlDated?: boolean }} CoverageRule */
+
+/** @type {readonly CoverageRule[]} */
 export const COVERAGE_RULES = Object.freeze([
   { match: /^\/v1\/search-console\//, sources: ["Google Search Console"], needs: ["google"] },
   { match: /^\/v1\/bing\/ai-citations$/, sources: ["Bing AI Performance export you uploaded"], needs: [] },
@@ -84,6 +88,7 @@ export function isDataAnswer(method = "GET", path = "") {
   return verb === "GET" || (verb === "POST" && READ_POSTS.test(path));
 }
 
+/** @param {string} [path] @returns {Omit<CoverageRule, "match">} */
 export function coverageRule(path = "") {
   return COVERAGE_RULES.find((rule) => rule.match.test(path)) || { sources: [ACCOUNT], needs: [], stale: false };
 }
@@ -123,8 +128,9 @@ const LAST_CHECK_KEYS = [
 const ISO = /^\d{4}-\d{2}-\d{2}/;
 const SCAN_ROWS = 500;
 
-const day = (value) => (typeof value === "string" && ISO.test(value) ? value.slice(0, 10) : "");
+const day = (/** @type {unknown} */ value) => (typeof value === "string" && ISO.test(value) ? value.slice(0, 10) : "");
 
+/** @param {any} body an API answer */
 function statedRange(body) {
   for (const holder of [body, body?.dateRange, body?.range, body?.period].filter(Boolean)) {
     for (const [a, b] of DATE_KEYS) {
@@ -136,9 +142,10 @@ function statedRange(body) {
   return null;
 }
 
-const pick = (value, path) => path.split(".").reduce((node, key) => (node == null ? undefined : node[key]), value);
+const pick = (/** @type {any} */ value, /** @type {string} */ path) =>
+  path.split(".").reduce((node, key) => (node == null ? undefined : node[key]), value);
 
-const holders = (value) =>
+const holders = (/** @type {any} */ value) =>
   [
     value,
     value?.latest,
@@ -149,6 +156,7 @@ const holders = (value) =>
     ...Object.values(value && typeof value === "object" && !Array.isArray(value) ? value : {})
   ].filter((node) => node && typeof node === "object" && !Array.isArray(node));
 
+/** @param {unknown} value */
 function lastCheck(value) {
   for (const holder of holders(value))
     for (const key of LAST_CHECK_KEYS) {
@@ -158,12 +166,14 @@ function lastCheck(value) {
   return "";
 }
 
+/** @param {any} body @param {string | false | undefined} field */
 function rowsOf(body, field) {
   if (field === false) return null;
   if (field) {
     const named = pick(body, field);
     if (Array.isArray(named)) return { key: field, rows: named };
   }
+  /** @type {{ key: string, rows: any[] } | null} */
   let best = null;
   for (const [key, value] of Object.entries(body)) {
     if (Array.isArray(value) && (!best || value.length > best.rows.length)) best = { key, rows: value };
@@ -171,6 +181,7 @@ function rowsOf(body, field) {
   return best;
 }
 
+/** @param {any[]} rows */
 function stampedRange(rows) {
   let from = "";
   let to = "";
@@ -188,6 +199,8 @@ function stampedRange(rows) {
   return from ? { range: { from, to }, dataTo } : null;
 }
 
+/** @param {{ path?: string, query?: Record<string, unknown>, body?: any, connections?: Record<string, string>,
+ *   auditedAt?: string, now?: number }} [input] */
 export function answerCoverage({
   path = "",
   query = {},

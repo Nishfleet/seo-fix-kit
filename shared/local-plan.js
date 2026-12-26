@@ -11,10 +11,10 @@ export function hasLocalData(report = {}) {
   );
 }
 
-const titles = (report, pattern) =>
+const titles = (/** @type {any} */ report, /** @type {RegExp} */ pattern) =>
   (report.findings || [])
-    .filter((finding) => pattern.test(String(finding.title || "")))
-    .map((finding) => finding.title);
+    .filter((/** @type {any} */ finding) => pattern.test(String(finding.title || "")))
+    .map((/** @type {any} */ finding) => finding.title);
 
 /** @param {any} report an audit report
  * @returns {{ weeks: string, title: string, detail: string, tool: { label: string, href: string } }[]} a week-by-week 90-day local plan, each step linked to the tool that does it */
@@ -23,13 +23,13 @@ export function localPlan(report = {}) {
   const hoursIssues = titles(report, /hours|holiday/i);
   const missing = report.serviceCity?.missing || [];
   const weakGrid = (report.localRankGrid?.keywords || [])
-    .filter((row) => row?.summary)
-    .sort((a, b) => (a.summary.top3 || 0) - (b.summary.top3 || 0))
+    .filter((/** @type {any} */ row) => row?.summary)
+    .sort((/** @type {any} */ a, /** @type {any} */ b) => (a.summary.top3 || 0) - (b.summary.top3 || 0))
     .slice(0, 2)
-    .map((row) => row.keyword);
+    .map((/** @type {any} */ row) => row.keyword);
   const focus = report.reviewRequest?.focus;
   const target = report.authorityTarget;
-  const update = (report.updateImpact || []).find((card) => card.state !== "ready");
+  const update = (report.updateImpact || []).find((/** @type {any} */ card) => card.state !== "ready");
   return [
     {
       weeks: "Week 1",
@@ -61,7 +61,7 @@ export function localPlan(report = {}) {
       detail: missing.length
         ? `${missing.length} service and town pairs have no page, for example ${missing
             .slice(0, 3)
-            .map((row) => `${row.service} in ${row.city}`)
+            .map((/** @type {any} */ row) => `${row.service} in ${row.city}`)
             .join(", ")}.`
         : "List every service you sell against every town you serve and mark the pairs with no page.",
       tool: { label: "Service-in-town check", href: `${APP}/docs/read-report` }
@@ -100,7 +100,7 @@ export function localPlan(report = {}) {
       weeks: "Week 11",
       title: "Add pages where the grid is weak",
       detail: weakGrid.length
-        ? `You're weakest for ${weakGrid.map((keyword) => `"${keyword}"`).join(" and ")}. Add a page or section for the areas where you don't show in the top 3.`
+        ? `You're weakest for ${weakGrid.map((/** @type {string} */ keyword) => `"${keyword}"`).join(" and ")}. Add a page or section for the areas where you don't show in the top 3.`
         : "Add a page or section for the areas and keywords where you don't show in the top 3.",
       tool: { label: "Maps rankings", href: `${APP}/docs/maps-rankings` }
     },

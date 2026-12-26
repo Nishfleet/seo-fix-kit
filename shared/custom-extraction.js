@@ -163,8 +163,8 @@ export const EXTRACTION_LIMITS = {
  */
 export async function runPageExtraction(page, rules, timeoutMs = EXTRACTION_TIMEOUT_MS) {
   if (!rules?.length) return null;
-  /** @type {number | null} */
-  let timer = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
   /** @type {Promise<null>} */
   const timedOut = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), timeoutMs);
@@ -178,7 +178,7 @@ export async function runPageExtraction(page, rules, timeoutMs = EXTRACTION_TIME
     const error = results === null ? "The page took too long to extract from." : "Extraction failed on this page.";
     return rules.map(() => ({ count: 0, values: [], error }));
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 

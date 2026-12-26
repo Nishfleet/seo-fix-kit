@@ -1,4 +1,9 @@
+/** @typedef {{ host: string, status: string, need?: number | null, score?: number | null, critical?: number | null,
+ *   warnings?: number | null, notices?: number | null, top?: { title: string }[] | null }} ProspectRow */
+
+/** @template {ProspectRow} Row @param {Row[]} [rows] */
 export function rankProspects(rows = []) {
+  /** @type {Record<string, number>} */
   const order = { done: 0, running: 1, queued: 2, failed: 3 };
   return [...rows].sort(
     (a, b) =>
@@ -8,6 +13,7 @@ export function rankProspects(rows = []) {
   );
 }
 
+/** @param {ProspectRow[]} [rows] */
 export function prospectRows(rows = []) {
   return [
     ["rank", "site", "need", "score", "critical", "warnings", "notices", "top problems", "status"],

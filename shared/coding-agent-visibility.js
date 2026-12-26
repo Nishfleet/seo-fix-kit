@@ -61,6 +61,7 @@ const PROSE = new Set([
 ]);
 
 /** @param {string} token
+ * @param {string} manager
  * @returns {string} the package name without a version or extras, like "stripe" from "stripe@^14" or "requests" from
  *   "requests[socks]>=2" */
 function packageName(token, manager) {
@@ -137,12 +138,15 @@ export function importedPackages(text) {
   return found;
 }
 
+/** @param {string} value */
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** @param {unknown} value */
 const slug = (value) =>
   String(value || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "");
 
+/** @param {unknown} host */
 function hostLabel(host) {
   const parts = String(host || "")
     .toLowerCase()
@@ -173,6 +177,8 @@ function entityMatcher(entity = {}) {
   };
 }
 
+/** @param {ReturnType<typeof entityMatcher>} matcher
+ * @param {PackageRef} pkg */
 function ownsPackage(matcher, pkg) {
   const name = pkg.name.toLowerCase();
   if (matcher.packages.has(name)) return true;
@@ -180,6 +186,8 @@ function ownsPackage(matcher, pkg) {
   return matcher.slugs.some((item) => parts.includes(item) || slug(name) === item);
 }
 
+/** @param {ReturnType<typeof entityMatcher>} matcher
+ * @param {string} text */
 function firstMention(matcher, text) {
   let first = -1;
   for (const pattern of matcher.patterns) {
@@ -208,6 +216,7 @@ export function agentPick(text, brand = {}, rivals = []) {
     seen.add(key);
     unique.push(pkg);
   }
+  /** @type {string[]} */
   const installed = [];
   let pick = null;
   for (const pkg of unique) {
@@ -229,13 +238,18 @@ export function agentPick(text, brand = {}, rivals = []) {
   };
 }
 
+/** @param {number} part
+ * @param {number} whole */
 const percent = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
 
+/** @param {Array<{ agent?: any }>} rows
+ * @param {string} name */
 function rates(rows, name) {
   const answers = rows.length;
   const picked = rows.filter((row) => row.agent.pick === name).length;
   const installed = rows.filter((row) => row.agent.installed.includes(name)).length;
   const named = rows.filter((row) => row.agent.named.includes(name)).length;
+  /** @param {number} part */
   const range = (part) => {
     const found = wilsonRange(part, answers);
     return found ? { low: found.low, high: found.high } : null;
@@ -252,7 +266,7 @@ function rates(rows, name) {
   };
 }
 
-/** @param {Array<{ provider: string, prompt: string, error?: string | null, agent?: any }>} samples a run's coding
+/** @param {Array<{ provider: string, prompt: string, error?: string | null, agent?: any, coding?: boolean }>} samples a run's coding
  *   agent answers
  * @param {{ brand?: any, competitors?: any[], codingAgent?: { readiness?: any } }} plan
  * @returns {any} how often coding agents pick, install and name the brand and each rival, each with its 95% range,
@@ -310,6 +324,7 @@ export function codingAgentSummary(samples = [], plan = {}) {
   };
 }
 
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     return new URL(url).pathname.toLowerCase();
@@ -318,6 +333,12 @@ const pathOf = (url) => {
   }
 };
 
+/** @typedef {{ links?: Array<string | { href?: string } | null>, externalLinks?: Array<string | { href?: string } | null>,
+ *   schemaTypes?: unknown[], title?: unknown, metaDescription?: unknown, bodySample?: unknown,
+ *   h1s?: Array<string | { text?: string } | null> }} PageFacts */
+/** @typedef {{ isHtml?: boolean, url?: string, finalUrl?: string, static?: PageFacts, rendered?: PageFacts }} ReportPage */
+
+/** @param {ReportPage} page */
 const pageLinks = (page) =>
   [...(page.static?.links || []), ...(page.rendered?.links || []), ...(page.static?.externalLinks || [])]
     .map((link) => (typeof link === "string" ? link : link?.href || ""))
@@ -338,7 +359,9 @@ const REGISTRY_LINK =
  *   channel worth tracking), the signals behind that, packages it links to on npm or PyPI, and the docs pages worth
  *   reading for install commands */
 export function devToolSignals(report = {}) {
-  const pages = (report?.pages || []).filter((page) => page && page.isHtml !== false);
+  /** @type {ReportPage[]} */
+  const reportPages = report?.pages || [];
+  const pages = reportPages.filter((page) => page && page.isHtml !== false);
   const links = pages.flatMap(pageLinks);
   const packages = [];
   const seen = new Set();
@@ -367,7 +390,9 @@ export function devToolSignals(report = {}) {
         page.static?.bodySample,
         ...(page.static?.h1s || [])
       ]
-        .map((part) => (typeof part === "string" ? part : part?.text || ""))
+        .map((part) =>
+          typeof part === "string" ? part : /** @type {{ text?: string } | null | undefined} */ (part)?.text || ""
+        )
         .join(" ")
     )
     .join(" ");
@@ -409,11 +434,14 @@ export function codingAgentReadiness({ report = {}, pages = [], packages = [], m
   const llms = report?.llmsTxt || {};
   const llmsOk = Boolean(llms.ok) && !llms.html;
   const markdown = report?.crawlerAccess?.agents?.markdown || {};
-  const mcpCard = (report?.crawlerAccess?.agents?.files || []).find((file) => file.key === "mcpServerCard");
+  const mcpCard = (report?.crawlerAccess?.agents?.files || []).find(
+    (/** @type {{ key?: string }} */ file) => file.key === "mcpServerCard"
+  );
   const read = pages.filter((page) => page.ok);
   const mcpOnSite = read.some((page) => /\bMCP server\b/i.test(page.text));
   const published = packages.filter((pkg) => pkg.found);
   const quickstart = read.find((page) => installCommands(page.text).length);
+  /** @param {PackageRef} pkg */
   const label = (pkg) => `${pkg.name} on ${pkg.manager === "pypi" ? "PyPI" : "npm"}`;
   const items = [
     {
@@ -482,7 +510,7 @@ export function codingAgentReadiness({ report = {}, pages = [], packages = [], m
   };
 }
 
-/** @param {{ brand: { name?: string, host?: string }, facts?: string, rivals?: string[] }} input
+/** @param {{ brand?: { name?: string, host?: string }, facts?: string, rivals?: string[] }} [input]
  * @returns {{ system: string, user: string }} the request asking the judge model for tasks a developer would give a
  *   coding agent where the brand is one of the right answers */
 export function codingPromptRequest({ brand = {}, facts = "", rivals = [] } = {}) {

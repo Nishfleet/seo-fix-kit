@@ -67,7 +67,7 @@ export async function localCitationsForAudit(env, job, { localSeo, fetcher = saf
     const searchable = directories.filter((row) => row.searchable !== false).slice(0, CITATION_CAPS[plan] || 0);
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
     const gl = country.toLowerCase();
-    const hl = languageCode(KEYWORD_MARKETS[country]?.language);
+    const hl = languageCode(KEYWORD_MARKETS[/** @type {keyof typeof KEYWORD_MARKETS} */ (country)]?.language);
     let skipped = 0;
     const checked = await runBounded(searchable, CONCURRENCY, async (directory) => {
       const organic = await search(

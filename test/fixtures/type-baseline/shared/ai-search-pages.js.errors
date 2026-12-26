@@ -1,4 +1,0 @@
-TS2532: Object is possibly 'undefined'.
-TS7006: Parameter 'part' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'whole' implicitly has an 'any' type.

@@ -1,19 +1,6 @@
 TS18048: 'score.page' is possibly 'undefined'.
-TS2322: Type '({ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }[]; questions: number; images: numb
 TS2322: Type 'string | undefined' is not assignable to type 'string'.
 TS2322: Type 'string | undefined' is not assignable to type 'string'.
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
-TS2339: Property 'failed' does not exist on type '{ url: string; title: any; h1: any; wordCount: number; headings: any[]; outline: { level: number; text: any; }
 TS2339: Property 'fetcher' does not exist on type '{}'.
 TS2339: Property 'fetcher' does not exist on type '{}'.
 TS2339: Property 'fetcher' does not exist on type '{}'.
@@ -86,9 +73,6 @@ TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'url' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.

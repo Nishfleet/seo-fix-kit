@@ -1,3 +1,4 @@
+/** @typedef {{ severity: string, title: string, detail: string }} AmazonFinding */
 export const AMAZON_MARKETPLACES = {
   US: { id: "ATVPDKIKX0DER", region: "na", sellerCentral: "sellercentral.amazon.com", label: "United States" },
   CA: { id: "A2EUQ1WTGCTBG2", region: "na", sellerCentral: "sellercentral.amazon.ca", label: "Canada" },
@@ -28,11 +29,15 @@ const MINOR_WORDS = new Set(
     .concat(["&", "+", "-", "/"])
 );
 
+/** @param {string} region */
 export const spApiHost = (region) =>
   `sellingpartnerapi-${["na", "eu", "fe"].includes(region) ? region : "na"}.amazon.com`;
 
+/** @param {unknown} [title] @param {unknown} [brand]
+ * @returns {AmazonFinding[]} */
 export function amazonTitleProblems(title = "", brand = "") {
   const text = String(title || "").trim();
+  /** @type {AmazonFinding[]} */
   const problems = [];
   if (!text) return [{ severity: "critical", title: "Missing title", detail: "The listing has no title." }];
   if (text.length > AMAZON_TITLE_MAX)
@@ -80,21 +85,26 @@ export function amazonTitleProblems(title = "", brand = "") {
 
 const ISSUE_SEVERITY = { ERROR: "critical", WARNING: "warning", INFO: "notice" };
 
+/** @param {any} [item] a listing from Amazon's Selling Partner API @param {string} [marketplaceId] */
 export function auditAmazonListing(item = {}, marketplaceId = "") {
   const summary =
-    (item.summaries || []).find((entry) => !marketplaceId || entry.marketplaceId === marketplaceId) ||
+    (item.summaries || []).find(
+      (/** @type {{ marketplaceId?: string }} */ entry) => !marketplaceId || entry.marketplaceId === marketplaceId
+    ) ||
     item.summaries?.[0] ||
     {};
   const title = String(summary.itemName || "");
   const findings = amazonTitleProblems(title, item.attributes?.brand?.[0]?.value || "");
   let suppressed = false;
   for (const issue of (item.issues || []).slice(0, 20)) {
-    const actions = (issue.enforcements?.actions || []).map((action) => String(action.action || ""));
-    if (actions.some((action) => /SUPPRESSED/.test(action))) suppressed = true;
+    const actions = (issue.enforcements?.actions || []).map((/** @type {{ action?: unknown }} */ action) =>
+      String(action.action || "")
+    );
+    if (actions.some((/** @type {string} */ action) => /SUPPRESSED/.test(action))) suppressed = true;
     findings.push({
-      severity: actions.some((action) => /SUPPRESSED/.test(action))
+      severity: actions.some((/** @type {string} */ action) => /SUPPRESSED/.test(action))
         ? "critical"
-        : ISSUE_SEVERITY[issue.severity] || "notice",
+        : ISSUE_SEVERITY[/** @type {keyof typeof ISSUE_SEVERITY} */ (issue.severity)] || "notice",
       title: actions.includes("LISTING_SUPPRESSED")
         ? "Listing suppressed"
         : actions.includes("SEARCH_SUPPRESSED")
@@ -120,6 +130,7 @@ export function auditAmazonListing(item = {}, marketplaceId = "") {
   };
 }
 
+/** @param {ReturnType<typeof auditAmazonListing>[]} [listings] */
 export function summarizeAmazonListings(listings = []) {
   return {
     listings: listings.length,

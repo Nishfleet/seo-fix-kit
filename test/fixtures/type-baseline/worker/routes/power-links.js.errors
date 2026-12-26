@@ -1,8 +1,6 @@
 TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
 TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
-TS2345: Argument of type '{ power: { url: any; path: string; title: any; inlinks: number; backlinks: any; score: number; }[]; almost: { url: any; path: string; 
-TS2345: Argument of type '{ power: { url: any; path: string; title: any; inlinks: number; backlinks: any; score: number; }[]; almost: { url: any; path: string; 
 TS2769: No overload matches this call.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'params' implicitly has an 'any' type.

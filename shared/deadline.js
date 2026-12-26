@@ -1,3 +1,4 @@
+/** @param {number} timeoutMs */
 export function deadline(timeoutMs) {
   const controller = new AbortController();
   let timedOut = false;
@@ -13,6 +14,7 @@ export function deadline(timeoutMs) {
   };
 }
 
+/** @template T @param {(signal: AbortSignal) => T | Promise<T>} work @param {number} timeoutMs */
 export async function runWithin(work, timeoutMs) {
   const limit = deadline(timeoutMs);
   const ended = new Promise((resolve) => limit.signal.addEventListener("abort", resolve, { once: true }));

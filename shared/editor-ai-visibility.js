@@ -2,7 +2,7 @@ import { contentTokens } from "./aeo-signals.js";
 
 const MAX_QUESTIONS = 8;
 
-const hostOf = (url) => {
+const hostOf = (/** @type {string} */ url) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
   } catch {
@@ -10,7 +10,7 @@ const hostOf = (url) => {
   }
 };
 
-const pageKey = (url) => {
+const pageKey = (/** @type {string} */ url) => {
   try {
     const parsed = new URL(url);
     return `${parsed.hostname.replace(/^www\./, "").toLowerCase()}${parsed.pathname.replace(/\/+$/, "") || "/"}`;
@@ -19,8 +19,10 @@ const pageKey = (url) => {
   }
 };
 
-const ownHost = (host, domain) => Boolean(domain) && (host === domain || host.endsWith(`.${domain}`));
+const ownHost = (/** @type {string} */ host, /** @type {string} */ domain) =>
+  Boolean(domain) && (host === domain || host.endsWith(`.${domain}`));
 
+/** @param {string} keyword @param {string} prompt */
 export function promptMatch(keyword, prompt) {
   const wanted = contentTokens(keyword);
   if (!wanted.length) return 0;
@@ -30,6 +32,16 @@ export function promptMatch(keyword, prompt) {
   return share >= 0.6 ? share * 0.9 : 0;
 }
 
+/** @typedef {{ provider: string, asks: number, named: number, cited: number }} EngineCell */
+/** @typedef {{ prompt: string, provider: string, error?: unknown, mentioned?: unknown, cited?: unknown,
+ *   citations?: { url: string, title?: string }[] }} Sample */
+/** @typedef {{ prompt: string, source?: string, lostPage?: { url: string } | null,
+ *   replacedPages?: { url: string }[] | null, withinNoise?: unknown }} LostCitation */
+/** @typedef {{ shown?: unknown, cited?: unknown, citedUrl?: string | null, sources?: unknown[],
+ *   checkedAt?: string | null }} Overview */
+
+/** @param {{ keyword?: string, url?: string, host?: string, samples?: Sample[], lostCitations?: LostCitation[],
+ *   overview?: Overview | null, trackedAt?: string }} [input] */
 export function editorAiVisibility({
   keyword = "",
   url = "",
@@ -43,6 +55,7 @@ export function editorAiVisibility({
     .replace(/^www\./, "")
     .toLowerCase();
   const page = url ? pageKey(url) : "";
+  /** @type {Map<string, number>} */
   const matches = new Map();
   for (const sample of samples) {
     if (sample.error) continue;
@@ -54,14 +67,17 @@ export function editorAiVisibility({
     .slice(0, MAX_QUESTIONS)
     .map(([prompt]) => prompt);
   const chosen = new Set(prompts);
-  const engines = new Map(prompts.map((prompt) => [prompt, new Map()]));
+  const engines = new Map(prompts.map((prompt) => [prompt, /** @type {Map<string, EngineCell>} */ (new Map())]));
+  /** @type {Map<string, { url: string, count: number }>} */
   const ownPages = new Map();
+  /** @type {Map<string, { url: string, host: string, title: string, count: number }>} */
   const rivals = new Map();
   let pageCitations = 0;
   const pagePrompts = new Set();
   for (const sample of samples) {
     if (sample.error || !chosen.has(sample.prompt)) continue;
-    const cell = engines.get(sample.prompt).get(sample.provider) || {
+    const cells = /** @type {Map<string, EngineCell>} */ (engines.get(sample.prompt));
+    const cell = cells.get(sample.provider) || {
       provider: sample.provider,
       asks: 0,
       named: 0,
@@ -70,7 +86,7 @@ export function editorAiVisibility({
     cell.asks += 1;
     if (sample.mentioned) cell.named += 1;
     if (sample.cited) cell.cited += 1;
-    engines.get(sample.prompt).set(sample.provider, cell);
+    cells.set(sample.provider, cell);
     for (const citation of Array.isArray(sample.citations) ? sample.citations : []) {
       const citedHost = hostOf(citation.url);
       if (!citedHost) continue;
@@ -93,6 +109,7 @@ export function editorAiVisibility({
       }
     }
   }
+  /** @type {<T extends { url: string, count: number }>(map: Map<string, T>, limit: number) => T[]} */
   const rank = (map, limit) =>
     [...map.values()].sort((a, b) => b.count - a.count || a.url.localeCompare(b.url)).slice(0, limit);
   const lost = lostCitations
@@ -113,7 +130,10 @@ export function editorAiVisibility({
   return {
     keyword,
     trackedAt,
-    questions: prompts.map((prompt) => ({ prompt, engines: [...engines.get(prompt).values()] })),
+    questions: prompts.map((prompt) => ({
+      prompt,
+      engines: [.../** @type {Map<string, EngineCell>} */ (engines.get(prompt)).values()]
+    })),
     ownPages: rank(ownPages, 5),
     rivalPages: rank(rivals, 8),
     page: page ? { url, citations: pageCitations, prompts: [...pagePrompts].slice(0, 5) } : null,

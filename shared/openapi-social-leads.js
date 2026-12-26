@@ -1,3 +1,4 @@
+/** @param {string} name */
 const ref = (name) => ({ $ref: `#/components/responses/${name}` });
 const ERRORS = {
   400: ref("BadRequest"),
@@ -8,10 +9,12 @@ const ERRORS = {
     content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
   }
 };
+/** @param {string} description */
 const ok = (description) => ({
   description,
   content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
 });
+/** @param {Record<string, object>} properties @param {{ required?: string[], example?: object }} [options] */
 const body = (properties, { required = [], example } = {}) => ({
   required: true,
   content: {

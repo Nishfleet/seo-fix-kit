@@ -25,7 +25,7 @@ function tracked(report) {
   return tracking?.status === "ready" ? tracking : null;
 }
 
-/** @param {{ position?: number, url?: string | null, checkedAt?: string } | undefined} row @param {unknown[]} points @param {string} today */
+/** @param {{ position?: number, url?: string | null, checkedAt?: string } | undefined} row @param {import("../../shared/rank-history.js").RankPoint[]} points @param {string} today */
 function mobileRow(row, points, today) {
   if (!row) return null;
   const previous = previousPosition(points, today) ?? previousPosition(points);
