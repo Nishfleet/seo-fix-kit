@@ -348,29 +348,29 @@ for (const [tab, api, part] of /** @type {const} */ ([
         })
       );
     if (tab === "prospects")
-      await request.post("/__e2e/reports", {
-        data: { ownerEmail: "nobody@example.com", score: 70, reportUrl: "https://b.example/" }
-      });
+      await page.route(api, (route) =>
+        route.fulfill({
+          json: {
+            ok: true,
+            prospects: [
+              { id: "s1", host: "ash.example", status: "done", need: 40, score: 70, critical: 1, top: [] },
+              { id: "s2", host: "oak.example", status: "done", need: 20, score: 80, critical: 0, top: [] }
+            ]
+          }
+        })
+      );
     await page.goto(`/beta/agency?look=new&tab=${tab}`);
     const drawnPart = page.locator(part).first();
-    const tabs = page.locator(".agency-tabs");
-    let loaded = null;
-    if (tab !== "prospects") {
-      await expect(drawnPart).toBeVisible();
-      await expect(page.locator(".nl-ghost")).toHaveCount(0);
-      loaded = { tabs: await box(tabs), part: await box(drawnPart) };
-    } else {
-      await expect(page.getByText("No prospects yet")).toBeVisible();
-      loaded = { tabs: await box(tabs), part: null };
-    }
+    await expect(drawnPart).toBeVisible();
+    await expect(page.locator(".nl-ghost")).toHaveCount(0);
+    const loaded = { tabs: await box(page.locator(".agency-tabs")), part: await box(drawnPart) };
     await hold(page, "**/api/agency/clients*");
     await page.reload();
     const loading = page.locator(".agency-nl-loading");
     await expect(loading.locator(part).first()).toBeVisible();
     await expect(loading.locator(".agency-nl-clients"), "not the clients table").toHaveCount(0);
     await overlaps(loading.locator(".agency-tabs"), loaded.tabs, "tabs");
-    console.log("TAB", tab, loaded.part, loaded.part && (await box(loading.locator(part).first())));
-    if (loaded.part) await overlaps(loading.locator(part).first(), loaded.part, part);
+    await overlaps(loading.locator(part).first(), loaded.part, part);
   });
 }
 

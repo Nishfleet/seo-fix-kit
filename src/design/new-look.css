@@ -3988,6 +3988,11 @@
   margin-top: 24px;
 }
 
+:root[data-look="new"] .agency-page .nl-ghost > div {
+  display: grid;
+  gap: 16px;
+}
+
 :root[data-look="new"] .agency-nl-loading > .nl-skel-search {
   margin-top: 24px;
 }
