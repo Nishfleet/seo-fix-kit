@@ -373,7 +373,7 @@ export async function recordPost(env, ownerEmail, report, stackId, input, { now 
   const rawUrl = String(input?.postUrl ?? input?.post_url ?? "").trim();
   if (rawUrl && !postUrlFits(channel, rawUrl))
     throw new PostStackError(
-      `That link isn't a ${/** @type {PostChannel} the stack holds this channel, and stacks are made from known ids */ (channelById(channel)).label} address.`,
+      `That link isn't a ${channelById(channel)?.label || channel} address.`,
       400,
       "BAD_POST_URL"
     );

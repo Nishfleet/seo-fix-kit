@@ -232,12 +232,9 @@ export async function saveHighLevelLocation(request, env, params) {
   )
     .bind(host, pipelineId, stageId, widgetLeads ? 1 : 0, new Date().toISOString(), ownerEmail, result.row.location_id)
     .run();
-  return jsonNoStore({
-    ok: true,
-    location: locationResponse(
-      /** @type {GhlRow} the row was just updated */ (await ghlConnection(env, ownerEmail, result.row.location_id))
-    )
-  });
+  const row = await ghlConnection(env, ownerEmail, result.row.location_id);
+  if (!row) return jsonNoStore({ error: "Connect that HighLevel sub-account first." }, 404);
+  return jsonNoStore({ ok: true, location: locationResponse(/** @type {GhlRow} the row read back */ (row)) });
 }
 
 /** @param {HandlerOptions} [options] */
