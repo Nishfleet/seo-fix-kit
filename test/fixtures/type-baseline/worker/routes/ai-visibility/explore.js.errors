@@ -1,6 +1,4 @@
 TS2339: Property 'message' does not exist on type '{}'.
-TS7006: Parameter 'a' implicitly has an 'any' type.
-TS7006: Parameter 'b' implicitly has an 'any' type.
 TS7006: Parameter 'e' implicitly has an 'any' type.
 TS7006: Parameter 'e' implicitly has an 'any' type.
 TS7006: Parameter 'engine' implicitly has an 'any' type.
@@ -21,6 +19,4 @@ TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google AI Overviews"; chat_gpt: "
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ google: "Google AI Overviews"; chat_gpt: "
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ proof_monitoring: 20; agency_workspace:

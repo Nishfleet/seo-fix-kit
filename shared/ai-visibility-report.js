@@ -87,8 +87,9 @@ function driverView(aspects) {
 
 /** @param {AiSite | null | undefined} site @param {AiRun[]} [runs] newest first */
 export function clientAiVisibility(site, runs = []) {
-  /** @type {(AiRun & { summary: AiSummary })[]} */
-  const done = currentMarketRuns(runs.filter((run) => run?.status === "done" && Number(run.summary?.answers) > 0));
+  const done = /** @type {(AiRun & { summary: AiSummary })[]} @description only finished runs with answers are kept */ (
+    currentMarketRuns(runs.filter((run) => run?.status === "done" && Number(run.summary?.answers) > 0))
+  );
   if (!site || !done.length) return null;
   const latest = done[0];
   const point = trendPoint(latest);

@@ -144,7 +144,11 @@ async function runKeywords(env, who, report, input, options) {
     const target = input?.target ? domainFrom(input.target) : own;
     if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
     if (mode === "traffic") {
-      const measured = measuredTraffic(report?.searchPerformance);
+      const measured = measuredTraffic(
+        /** @type {Parameters<typeof measuredTraffic>[0]} @description the saved report's search data */ (
+          report?.searchPerformance
+        )
+      );
       const listed = Array.isArray(input?.compare) ? input.compare : String(input?.compare || "").split(/[\s,]+/);
       const compare = [...new Set(listed.map(domainFrom).filter(Boolean))];
       if (compare.length > TRAFFIC_COMPARE_MAX)
