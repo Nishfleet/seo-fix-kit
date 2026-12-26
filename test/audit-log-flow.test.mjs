@@ -38,6 +38,7 @@ async function call(env, path, { method = "GET", body, cookie, headers = {} } = 
     waitUntil() {},
     passThroughOnException() {}
   });
+  const bytes = new Uint8Array(await response.clone().arrayBuffer());
   const text = await response.text();
   const json = (() => {
     try {
@@ -46,7 +47,7 @@ async function call(env, path, { method = "GET", body, cookie, headers = {} } = 
       return null;
     }
   })();
-  return { status: response.status, headers: response.headers, text, json };
+  return { status: response.status, headers: response.headers, bytes, text, json };
 }
 
 test("every audited route exists and every action has a label", () => {
@@ -94,6 +95,7 @@ test("workspace changes land in the owner's activity log, and only theirs", asyn
 
   const csv = await call(env, "/api/account/audit-log?format=csv", { cookie: owner });
   assert.match(csv.headers.get("content-disposition"), /attachment; filename="seofixkit-activity-/);
+  assert.deepEqual([...csv.bytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
   assert.match(csv.text, /^Time \(UTC\),Who,What,Action code,Item,Country\r\n/);
   assert.match(csv.text, /,'=HYPERLINK\(1\),IN\r\n/, "formula cells are neutralised");
 

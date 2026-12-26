@@ -81,14 +81,30 @@ export function adCopyPrompt(facts) {
     `Group the keywords into at most ${AD_LIMITS.groups} tightly themed ad groups. For each, write ${AD_LIMITS.headlines} distinct headlines of at most ${AD_LIMITS.headline} characters and ${AD_LIMITS.descriptions} descriptions of at most ${AD_LIMITS.description} characters, plus two display path parts of at most ${AD_LIMITS.path} characters with no spaces.`,
     "Put the ad group's main keyword in at least three headlines. Mix benefits, proof, offer and a call to action.",
     "Only state facts the page supports: no invented prices, discounts, guarantees, awards, ratings or numbers. No exclamation marks in headlines, no ALL CAPS words, no phone numbers.",
-    "Write in the page's language.",
+    "Write in the page's language. Each Chinese, Japanese or Korean character counts as two characters toward every limit.",
     "",
     JSON.stringify(facts)
   ].join("\n");
 }
 
+const DOUBLE_WIDTH =
+  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
+
+/** @param {string} text @returns {number} */
+export const adWidth = (text) => [...text].reduce((sum, char) => sum + (DOUBLE_WIDTH.test(char) ? 2 : char.length), 0);
+
+/** @param {string} text @param {number} max */
+export const clipAd = (text, max) => {
+  let out = "";
+  for (const char of text) {
+    if (adWidth(out + char) > max) break;
+    out += char;
+  }
+  return out;
+};
+
 /** @param {number} max */
-const fits = (max) => (/** @type {string} */ text) => text.length >= 2 && text.length <= max;
+const fits = (max) => (/** @type {string} */ text) => text.length >= 2 && adWidth(text) <= max;
 
 /** @param {unknown} payload the model's answer
  * @returns {AdGroup[]} */
@@ -114,7 +130,7 @@ export function validAdGroups(payload) {
         }
         return out;
       };
-      const path = (/** @type {unknown} */ value) => clean(value).replace(/\s+/g, "-").slice(0, AD_LIMITS.path);
+      const path = (/** @type {unknown} */ value) => clipAd(clean(value).replace(/\s+/g, "-"), AD_LIMITS.path);
       return {
         name: clean(group?.name).slice(0, 80) || "Ad group",
         keywords: unique(group?.keywords, 80, 20),
