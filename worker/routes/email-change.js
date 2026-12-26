@@ -22,6 +22,7 @@ const EmailChangeBody = body({
     .optional()
 });
 
+/** @param {Request} request @param {Env} env */
 async function startEmailChange(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -62,8 +63,10 @@ async function startEmailChange(request, env) {
   });
 }
 
+/** @param {URL} url */
 const tokenFrom = (url) => String(url.searchParams.get("token") || "");
 
+/** @param {Request} request @param {Env} env */
 async function showEmailChange(request, env) {
   const url = new URL(request.url);
   const pending = await pendingEmailChange(env, tokenFrom(url));
@@ -86,6 +89,7 @@ async function showEmailChange(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function finishEmailChange(request, env) {
   const url = new URL(request.url);
   const form = await request.formData().catch(() => null);
@@ -109,9 +113,11 @@ async function finishEmailChange(request, env) {
   );
 }
 
+/** @param {string} origin */
 const settingsLink = (origin) =>
   `<div class="links"><a class="btn btn-primary" href="${origin}/beta/settings/general">Open Settings</a></div>`;
 
+/** @param {Request} request @param {Env} env */
 async function showEmailChangeCancel(request, env) {
   const url = new URL(request.url);
   const row = await emailChangeForCancel(env, tokenFrom(url));
@@ -136,6 +142,7 @@ async function showEmailChangeCancel(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function finishEmailChangeCancel(request, env) {
   const url = new URL(request.url);
   const form = await request.formData().catch(() => null);

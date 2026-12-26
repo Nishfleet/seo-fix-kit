@@ -16,9 +16,19 @@ import { cleanText, normalizeEmail } from "../../lib/text.js";
 import { notifyAdminBillingAlert } from "./fix-request-notifications.js";
 import { planProductIds } from "../../../shared/regional-pricing.js";
 
+/** @typedef {import("./catalog.js").OfferEntitlementRecord} OfferEntitlementRecord */
+/** @typedef {typeof MONITORING_PLAN} SubscriptionPlan A SUBSCRIPTION_PLANS entry */
+/** @typedef {ReturnType<typeof import("../../../shared/dodo.js").extractDodoSubscription>} DodoSubscription */
+/** @typedef {{ subscriptionId?: string, currentPeriodStart?: string, currentPeriodEnd?: string, productIds?: string[] }} PlanPeriod The subscription facts an entitlement keeps */
+/** @typedef {{ source: string, provider: string, productId: string }} PlanBilling */
+/** @typedef {{ entitlementId: string, fromStatus: string, toStatus: string, ignored?: boolean, reason?: string, activeSubscriptionId?: string | null }} PlanChange What an entitlement write did */
+/** @typedef {{ subscriptionFirst?: boolean, subscriptionOnly?: boolean, requireSubscriptionMatch?: boolean, offerKey?: string }} FindPlanOptions */
+
+/** @param {Env} env @param {string} eventType @param {{ subscriptionId?: string, paymentId?: string }} payment */
 export async function recordFailedUpgrade(env, eventType, payment) {
   if (!DODO_PAYMENT_FAILURE_EVENTS.has(eventType) || !payment.subscriptionId) return null;
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  /** @type {{ entitlement_id: string, owner_email: string } | null} */
   const requested = await env.WAITLIST_DB.prepare(
     `SELECT entitlement_id, owner_email FROM offer_entitlement_events WHERE event = 'upgrade_requested' AND
       created_at > ? AND json_extract(detail_json, '$.subscriptionId') = ? ORDER BY created_at DESC LIMIT 1`
@@ -38,18 +48,22 @@ export async function recordFailedUpgrade(env, eventType, payment) {
   return { ok: true, status: "upgrade_failed" };
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function lastUpgradeFailedAt(env, ownerEmail) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT event, created_at FROM offer_entitlement_events WHERE owner_email = ? AND event IN ('upgrade_requested',
+  const row = /** @type {{ event: string, created_at: string } | null} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT event, created_at FROM offer_entitlement_events WHERE owner_email = ? AND event IN ('upgrade_requested',
       'upgrade_failed') AND created_at > ? ORDER BY created_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail, since)
-    .first()
-    .catch(() => null);
+    )
+      .bind(ownerEmail, since)
+      .first()
+      .catch(() => null)
+  );
   return row?.event === "upgrade_failed" ? row.created_at : "";
 }
 
+/** @param {Env} env */
 export async function monitoringEntitlementSchemaStatus(env) {
   try {
     await env.WAITLIST_DB.prepare(
@@ -60,7 +74,7 @@ export async function monitoringEntitlementSchemaStatus(env) {
   } catch (error) {
     return {
       ok: false,
-      error: error?.message || "Offer entitlement table is missing."
+      error: /** @type {Error | undefined} */ (error)?.message || "Offer entitlement table is missing."
     };
   }
 }
@@ -75,8 +89,9 @@ const ENDED_PLAN_STATUSES = PLAN_ENDED;
 export const REVERSIBLE_PLAN_STATUSES = [...ENDED_PLAN_STATUSES, ...PAUSED_PLAN_STATUSES];
 const FINAL_PLAN_STATUSES = PLAN_FINAL;
 
+/** @param {Env} env @param {Partial<DodoSubscription>} [subscription] */
 export async function changedSubscriptionPlan(env, subscription = {}) {
-  const productPlan = subscriptionPlanFromProduct(env, subscription);
+  const productPlan = subscriptionPlanFromProduct(/** @type {Partial<Env>} */ (env), subscription);
   const metadataPlan = subscriptionPlanFor(subscription);
   if (!productPlan || !metadataPlan || productPlan === metadataPlan || !subscription.subscriptionId) return null;
   const known = await env.WAITLIST_DB.prepare(
@@ -87,13 +102,16 @@ export async function changedSubscriptionPlan(env, subscription = {}) {
   return known ? productPlan : null;
 }
 
+/** @param {Env} env @param {string} subscriptionId @param {string} offerKey @param {string} now */
 export async function endOtherPlansOnSubscription(env, subscriptionId, offerKey, now) {
-  const { results = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {D1Result<{ id: string, owner_email: string, offer_key: string, status: string }>} */
+  const others = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, status FROM offer_entitlements
      WHERE provider = 'dodo' AND subscription_id = ? AND offer_key != ? AND revoked_at IS NULL`
   )
     .bind(subscriptionId, offerKey)
     .all();
+  const { results = [] } = others;
   for (const row of results) {
     await env.WAITLIST_DB.prepare(
       `UPDATE offer_entitlements SET status = 'plan_changed', revoked_at = ?, updated_at = ? WHERE id = ?`
@@ -119,7 +137,8 @@ export async function endOtherPlansOnSubscription(env, subscriptionId, offerKey,
  */
 export async function endSupersededProPlans(env, ownerEmail, agencySubscriptionId, now) {
   if (!ownerEmail) return;
-  const { results = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {D1Result<{ id: string, owner_email: string, offer_key: string, status: string, subscription_id: string }>} */
+  const superseded = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, status, subscription_id FROM offer_entitlements
      WHERE provider = 'dodo' AND owner_email = ? AND offer_key = ?
        AND (revoked_at IS NULL OR status IN (${[...PAUSED_PLAN_STATUSES].map((s) => `'${s}'`).join(", ")}))
@@ -127,11 +146,12 @@ export async function endSupersededProPlans(env, ownerEmail, agencySubscriptionI
   )
     .bind(ownerEmail, OFFER_KEYS.MONITORING, agencySubscriptionId || "")
     .all();
+  const { results = [] } = superseded;
   for (const row of results) {
     try {
       await cancelDodoNow(env, row.subscription_id, { comment: `Upgraded to Agency (${agencySubscriptionId}).` });
     } catch (error) {
-      console.error("Dodo cancel of superseded Pro plan failed", error?.message);
+      console.error("Dodo cancel of superseded Pro plan failed", /** @type {Error | undefined} */ (error)?.message);
       await notifyAdminBillingAlert(env, {
         reason: "superseded_pro_needs_cancel",
         ownerEmail,
@@ -159,6 +179,7 @@ export async function endSupersededProPlans(env, ownerEmail, agencySubscriptionI
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} now */
 export async function startMonitoringAfterPurchase(env, ownerEmail, now) {
   try {
     const job = await env.WAITLIST_DB.prepare(
@@ -174,7 +195,14 @@ export async function startMonitoringAfterPurchase(env, ownerEmail, now) {
   }
 }
 
-export function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}, changedPlan = null) {
+/** @param {Env} env @param {string} eventType @param {DodoSubscription} [subscription] the only caller always passes one; the original empty default is kept @param {SubscriptionPlan | null} [changedPlan]
+ * @returns {{ ok: false, reason: string, ownerEmail: string } | { ok: true, ownerEmail: string }} */
+export function dodoSubscriptionIdentityStatus(
+  env,
+  eventType,
+  subscription = /** @type {DodoSubscription} */ ({}),
+  changedPlan = null
+) {
   const ownerEmail = normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
   if (!ownerEmail) return { ok: false, reason: "missing_owner_email", ownerEmail: "" };
   const plan = changedPlan || subscriptionPlanFor(subscription);
@@ -189,7 +217,8 @@ export function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}
     return { ok: false, reason: "offer_key_mismatch", ownerEmail };
   }
   if (!plan.productId(env)) return { ok: false, reason: plan.notConfiguredReason, ownerEmail };
-  const acceptedProductIds = [...planProductIds(env, plan.envName), ...planProductIds(env, plan.annualEnvName)];
+  const planEnv = /** @type {Partial<Env>} */ (env);
+  const acceptedProductIds = [...planProductIds(planEnv, plan.envName), ...planProductIds(planEnv, plan.annualEnvName)];
   if (!dodoProductMatchesAny(subscription, acceptedProductIds)) {
     return {
       ok: false,
@@ -215,6 +244,7 @@ export function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}
   return { ok: true, ownerEmail };
 }
 
+/** @param {string} eventType @param {unknown} [subscriptionStatus] */
 export function monitoringSubscriptionNextStatus(eventType, subscriptionStatus = "") {
   const inactiveStatuses = new Set(["cancelled", "canceled", "failed", "expired", "on_hold", "paused"]);
   const status = String(subscriptionStatus || "").toLowerCase();
@@ -228,17 +258,20 @@ export function monitoringSubscriptionNextStatus(eventType, subscriptionStatus =
   return "unchanged";
 }
 
+/** @param {PlanPeriod} subscription @param {Pick<OfferEntitlementRecord, "current_period_end">} plan */
 function isOlderPeriod(subscription, plan) {
   const incoming = Date.parse(subscription.currentPeriodEnd || "");
   const stored = Date.parse(plan.current_period_end || "");
   return Number.isFinite(incoming) && Number.isFinite(stored) && incoming < stored;
 }
 
+/** @param {Pick<OfferEntitlementRecord, "current_period_start" | "current_period_end">} plan @param {PlanPeriod} subscription @returns {[string, string]} */
 function newestPeriod(plan, subscription) {
   if (isOlderPeriod(subscription, plan)) return [plan.current_period_start || "", plan.current_period_end || ""];
   return [subscription.currentPeriodStart || "", subscription.currentPeriodEnd || ""];
 }
 
+/** @param {Env} env @param {string | undefined} subscriptionId */
 async function subscriptionEndedEarlier(env, subscriptionId) {
   if (!subscriptionId) return false;
   const row = await env.WAITLIST_DB.prepare(
@@ -252,6 +285,8 @@ async function subscriptionEndedEarlier(env, subscriptionId) {
   return Boolean(row);
 }
 
+/** @param {Env} env @param {PlanPeriod} subscription @param {string} ownerEmail @param {string} now @param {SubscriptionPlan} [plan] @param {PlanBilling | null} [billing]
+ * @returns {Promise<PlanChange>} */
 export async function upsertPlanEntitlement(
   env,
   subscription,
@@ -408,6 +443,8 @@ export async function upsertPlanEntitlement(
   return { entitlementId: id, fromStatus: "", toStatus: "active" };
 }
 
+/** @param {Env} env @param {PlanPeriod} subscription @param {string} ownerEmail @param {string} nextStatus @param {string} now @param {SubscriptionPlan} [plan]
+ * @returns {Promise<PlanChange>} */
 export async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, now, plan = MONITORING_PLAN) {
   const existing = await findPlanEntitlement(env, ownerEmail, subscription.subscriptionId, {
     subscriptionFirst: true,
@@ -440,9 +477,11 @@ export async function revokePlanEntitlement(env, subscription, ownerEmail, nextS
   return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: nextStatus || "inactive" };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} [subscriptionId] @param {FindPlanOptions} [options] @returns {Promise<OfferEntitlementRecord | null>} */
 export async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", options = {}) {
   const offerKey = options.offerKey || OFFER_KEYS.MONITORING;
   if (options.subscriptionFirst && subscriptionId) {
+    /** @type {OfferEntitlementRecord | null} */
     const bySubscription = await env.WAITLIST_DB.prepare(
       `SELECT *
        FROM offer_entitlements
@@ -457,6 +496,7 @@ export async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", 
     if (bySubscription?.id && bySubscription.owner_email === ownerEmail) return bySubscription;
     if (options.requireSubscriptionMatch || options.subscriptionOnly) return null;
   }
+  /** @type {OfferEntitlementRecord | null} */
   const active = await env.WAITLIST_DB.prepare(
     `SELECT *
      FROM offer_entitlements
@@ -470,6 +510,7 @@ export async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", 
     .first();
   if (active?.id) return active;
   if (subscriptionId) {
+    /** @type {OfferEntitlementRecord | null} */
     const bySubscription = await env.WAITLIST_DB.prepare(
       `SELECT *
        FROM offer_entitlements
@@ -486,6 +527,8 @@ export async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", 
   return null;
 }
 
+/** @param {Env} env
+ * @param {{ entitlementId?: string, ownerEmail: string, event: string, fromStatus?: string, toStatus?: string, detail?: unknown, offerKey?: string }} entry */
 export async function logOfferEntitlementEvent(
   env,
   {

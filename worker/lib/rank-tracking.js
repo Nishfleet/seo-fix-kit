@@ -65,7 +65,7 @@ const DATAFORSEO_TIMEOUT_MS = 60_000;
 const CACHE_MS = 6 * 86_400_000;
 const CONCURRENCY = 4;
 export const SERP_COST_USD = 0.001;
-export const DATAFORSEO_COST_USD = 0.003;
+export const DATAFORSEO_COST_USD = LIVE_COST_USD.dataforseo;
 export const AI_MODE_COST_USD = 0.004;
 
 export function aiModeOn(env, market, hl) {
@@ -148,7 +148,8 @@ async function askDataForSeo(env, keyword, market, hl, fetcher, device = "deskto
         device,
         ...(device === "mobile" ? { os: "android" } : {}),
         depth: 10,
-        load_async_ai_overview: true
+        load_async_ai_overview: true,
+        resolve_poisoned_results: false
       }
     ]),
     signal: AbortSignal.timeout(DATAFORSEO_TIMEOUT_MS)

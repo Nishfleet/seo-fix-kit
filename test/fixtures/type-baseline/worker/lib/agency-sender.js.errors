@@ -1,4 +1,3 @@
-TS2322: Type 'string[]' is not assignable to type 'never[]'.
 TS2339: Property 'agencyName' does not exist on type '{}'.
 TS2339: Property 'brandColor' does not exist on type '{}'.
 TS2339: Property 'brandName' does not exist on type '{}'.

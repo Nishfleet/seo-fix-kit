@@ -5,7 +5,7 @@ import { languageName, localeCandidate, matchLocale, siteLocales, translatedRefu
 /** @typedef {import("./types").PageFetcher} PageFetcher */
 /** @typedef {import("./types").StatusError} StatusError */
 /** @typedef {import("./types").FixConnection<{ projectId: string, dataset: string, locale?: string }, { token: string }>} SanityConnection */
-/** @typedef {import("./types").FixTarget & { id: string, paths: Record<string, string> }} SanityTarget */
+/** @typedef {import("./types").FixTarget & { id: string, paths: Record<string, string>, jsonObject?: boolean }} SanityTarget @description jsonObject: the document keeps its JSON-LD as an object, not a string */
 /** @typedef {{ result?: unknown, message?: unknown, error?: { description?: unknown } }} SanityResponse */
 /** @typedef {{ _id?: string, _type?: string, title?: unknown, name?: unknown }} SanityDoc */
 
@@ -160,6 +160,8 @@ export function createSanityAdapter({ request, fetchPage }) {
             : `No Sanity home page document${where} found.`
         };
       }
+      const paths = sanityFieldPaths(found);
+      const jsonLd = paths.jsonLd ? at(found, paths.jsonLd) : undefined;
       return {
         ok: true,
         target: {
@@ -168,7 +170,8 @@ export function createSanityAdapter({ request, fetchPage }) {
           label: String(found.title || found.name || slug || "Home").slice(0, 200),
           adminUrl: "",
           ...(language ? { language } : {}),
-          paths: sanityFieldPaths(found)
+          paths,
+          ...(jsonLd && typeof jsonLd === "object" ? { jsonObject: true } : {})
         }
       };
     },
@@ -185,7 +188,7 @@ export function createSanityAdapter({ request, fetchPage }) {
       );
     },
     async write(connection, target, values) {
-      /** @type {Record<string, string>} */
+      /** @type {Record<string, unknown>} */
       const set = {};
       /** @type {string[]} */
       const unset = [];
@@ -193,7 +196,7 @@ export function createSanityAdapter({ request, fetchPage }) {
         const path = target.paths[key];
         if (!path) throw new Error(`This Sanity document has no field for the ${key}.`);
         if (value === null) unset.push(path);
-        else set[path] = value;
+        else set[path] = key === "jsonLd" && target.jsonObject ? JSON.parse(value) : value;
       }
       await sanityJson(request, connection, "POST", `mutate/${encodeURIComponent(connection.meta.dataset)}`, {
         mutations: [

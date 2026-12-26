@@ -16,6 +16,7 @@ const LOOKER_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const LOOKER_AUDIT_ROWS = 1000;
 
+/** @param {Request} request @param {Env} env */
 export async function apiLookerAudits(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -30,6 +31,7 @@ export async function apiLookerAudits(request, env) {
   const after = lookerCursor(params);
   if (after === false || (after && after.length !== 2))
     return jsonNoStore({ error: "That cursor isn't valid. Start again without it." }, 400);
+  /** @type {D1Result<AuditHistoryRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT h.report_id, h.url, h.target_host, h.score, h.total_findings, h.created_at, r.summary_json FROM
       score_history h LEFT JOIN audit_reports r ON r.id = h.report_id AND r.owner_email = h.owner_email AND
@@ -61,6 +63,7 @@ export async function apiLookerAudits(request, env) {
   });
 }
 
+/** @param {URLSearchParams} params */
 function lookerCursor(params) {
   if (!params.get("cursor")) return null;
   let parts;
@@ -74,6 +77,7 @@ function lookerCursor(params) {
 
 const LOOKER_AI_RUNS = 104;
 
+/** @param {Request} request @param {Env} env */
 export async function apiLookerAiVisibility(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -87,12 +91,15 @@ export async function apiLookerAiVisibility(request, env) {
     return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
   const hosts = site ? [site] : await ownerAiVisibilityHosts(env, access.ownerEmail);
   const views = await Promise.all(
-    hosts.map((host) => aiVisibilityForReport(env, access.ownerEmail, host, { runs: LOOKER_AI_RUNS }))
+    hosts.map((/** @type {string} */ host) =>
+      aiVisibilityForReport(env, access.ownerEmail, host, { runs: LOOKER_AI_RUNS })
+    )
   );
   const rows = views.flatMap(aiVisibilityRows).filter((row) => (!from || row.date >= from) && (!to || row.date <= to));
   return jsonNoStore({ ok: true, rows });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiLookerAiTraffic(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -104,18 +111,21 @@ export async function apiLookerAiTraffic(request, env) {
   const to = String(params.get("to") || "");
   if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
     return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  /** @type {string[]} */
   const hosts = site ? [site, `www.${site}`] : [];
   return jsonNoStore({ ok: true, ...(await aiTrafficRows(env, access.ownerEmail, { hosts, from, to })) });
 }
 
 const LOOKER_RANK_ROWS = 5000;
 
+/** @param {unknown[]} parts */
 const encodeCursor = (parts) =>
   btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(parts))))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 
+/** @param {string} value */
 const decodeCursor = (value) =>
   JSON.parse(
     new TextDecoder().decode(
@@ -123,6 +133,7 @@ const decodeCursor = (value) =>
     )
   );
 
+/** @param {Request} request @param {Env} env */
 export async function apiLookerRankings(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -137,6 +148,7 @@ export async function apiLookerRankings(request, env) {
   const after = lookerCursor(params);
   if (after === false || (after && after.length !== 4))
     return jsonNoStore({ error: "That cursor isn't valid. Start again without it." }, 400);
+  /** @type {D1Result<RankSnapshotRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT site_domain, keyword, market, checked_at, position, url, depth FROM serp_snapshots WHERE owner_email = ?
       AND (? = '' OR site_domain IN (?, ?)) AND checked_at >= ? AND checked_at <= ? AND (? = 0 OR (checked_at,
@@ -176,6 +188,12 @@ export async function apiLookerRankings(request, env) {
 
 const LOOKER_LOCAL_SNAPSHOTS = 400;
 
+/** @typedef {{ site: string, checked_at: string, profile_json: string | null, grid_json: string | null }} LocalSnapshotRow */
+/** @typedef {{ site: string, checked_at: string, result_json: string | null }} ReviewThemeRow */
+/** @typedef {{ site_domain: string, keyword: string, market: string, checked_at: string, position: number | null, url: string | null, depth: number | null }} RankSnapshotRow */
+/** @typedef {{ report_id: string, url: string, target_host: string, score: number | null, total_findings: number | null, created_at: string, summary_json: string | null }} AuditHistoryRow */
+
+/** @param {Request} request @param {Env} env @param {(row: LocalSnapshotRow) => object[]} rowsOf */
 async function lookerLocalSnapshots(request, env, rowsOf) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -187,6 +205,7 @@ async function lookerLocalSnapshots(request, env, rowsOf) {
   const to = String(params.get("to") || "");
   if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
     return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  /** @type {D1Result<LocalSnapshotRow>} */
   const found = await env.WAITLIST_DB.prepare(
     `SELECT site, checked_at, profile_json, grid_json FROM local_snapshots WHERE owner_email = ? AND (? = '' OR site
       IN (?, ?)) AND checked_at >= ? AND checked_at <= ? ORDER BY checked_at, site LIMIT ?`
@@ -209,8 +228,10 @@ async function lookerLocalSnapshots(request, env, rowsOf) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export const apiLookerLocal = (request, env) => lookerLocalSnapshots(request, env, lookerLocalRows);
 
+/** @param {Request} request @param {Env} env */
 export const apiLookerBusinessProfile = (request, env) =>
   lookerLocalSnapshots(request, env, (row) => {
     const found = profilePerformanceRow({
@@ -223,6 +244,7 @@ export const apiLookerBusinessProfile = (request, env) =>
     return [{ date: String(checkedAt).slice(0, 10), ...rest }];
   });
 
+/** @param {LocalSnapshotRow} row */
 function lookerLocalRows(row) {
   return localSnapshotRows({
     site: row.site,
@@ -232,6 +254,7 @@ function lookerLocalRows(row) {
   }).map(({ checked_at: checkedAt, ...rest }) => ({ date: String(checkedAt).slice(0, 10), ...rest }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiLookerReviewThemes(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -243,6 +266,7 @@ export async function apiLookerReviewThemes(request, env) {
   const to = String(params.get("to") || "");
   if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
     return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  /** @type {D1Result<ReviewThemeRow>} */
   const found = await env.WAITLIST_DB.prepare(
     `SELECT site, checked_at, result_json FROM review_themes WHERE owner_email = ? AND (? = '' OR site = ?)
       AND checked_at >= ? AND checked_at <= ? ORDER BY checked_at, site LIMIT ?`
@@ -264,6 +288,7 @@ export async function apiLookerReviewThemes(request, env) {
   });
 }
 
+/** @param {ReviewThemeRow} row */
 function lookerReviewThemeRows(row) {
   return reviewThemeRows({
     site: row.site,
@@ -272,6 +297,7 @@ function lookerReviewThemeRows(row) {
   }).map(({ checked_at: checkedAt, ...rest }) => ({ date: String(checkedAt).slice(0, 10), ...rest }));
 }
 
+/** @param {RankSnapshotRow} row */
 export function lookerRankRow(row, placeNames = new Map(), tagIndex = new Map()) {
   const { market, device, engine, placeCode: code } = splitRankMarket(row.market);
   const position = Number(row.position) || 0;
@@ -292,8 +318,10 @@ export function lookerRankRow(row, placeNames = new Map(), tagIndex = new Map())
   };
 }
 
+/** @param {AuditHistoryRow} row */
 function lookerAuditRow(row) {
   const summary = row.summary_json ? parseJson(row.summary_json, null) : null;
+  /** @param {unknown} value */
   const count = (value) => (summary && Number.isFinite(Number(value)) ? Number(value) : null);
   return {
     date: String(row.created_at || "").slice(0, 10),

@@ -1,14 +1,23 @@
 import { noteLastDay } from "./chart-notes.js";
 
+/** @typedef {{ provider?: unknown, prompt?: unknown, mentioned?: unknown, cited?: unknown, error?: unknown, createdAt?: unknown }} VerdictSample */
+/** @typedef {{ id?: string, kind?: string, day?: string, end?: string, text?: string }} VerdictNote */
+/** @typedef {"no_baseline" | "too_early" | "moved_up" | "moved_down" | "no_clear_change"} VerdictStatus */
+/** @typedef {ReturnType<typeof metric>} VerdictMetric */
+/** @typedef {{ day: string, windowDays: number, status: VerdictStatus, answers: { before: number, after: number, pairs: number }, named: VerdictMetric, cited: VerdictMetric, confounders: { kind?: string, day?: string, text?: string }[], checkBackInDays?: number }} FixVerdict */
+
 export const VERDICT_WINDOW_DAYS = Object.freeze({ min: 7, default: 28, max: 90 });
 export const VERDICT_MIN_ANSWERS = 12;
 export const VERDICT_KINDS = Object.freeze(["fix", "pr", "fixpack", "note"]);
 
 const DAY_MS = 86_400_000;
 const Z = 1.96;
+/** @param {unknown} day */
 const dayNumber = (day) => Math.floor(Date.parse(`${String(day).slice(0, 10)}T00:00:00Z`) / DAY_MS);
+/** @param {number} value */
 const round1 = (value) => Math.round(value * 1000) / 10;
 
+/** @param {number} hits @param {number} total @param {number} [z] */
 export function wilson(hits, total, z = Z) {
   if (!(total > 0)) return { rate: 0, low: 0, high: 1 };
   const p = hits / total;
@@ -18,6 +27,7 @@ export function wilson(hits, total, z = Z) {
   return { rate: p, low: Math.max(0, centre - spread), high: Math.min(1, centre + spread) };
 }
 
+/** @param {number} beforeHits @param {number} beforeTotal @param {number} afterHits @param {number} afterTotal */
 export function differenceInterval(beforeHits, beforeTotal, afterHits, afterTotal) {
   const before = wilson(beforeHits, beforeTotal);
   const after = wilson(afterHits, afterTotal);
@@ -29,11 +39,13 @@ export function differenceInterval(beforeHits, beforeTotal, afterHits, afterTota
   };
 }
 
+/** @param {unknown} value */
 export function cleanWindow(value) {
   const days = Math.floor(Number(value)) || VERDICT_WINDOW_DAYS.default;
   return Math.min(VERDICT_WINDOW_DAYS.max, Math.max(VERDICT_WINDOW_DAYS.min, days));
 }
 
+/** @param {VerdictSample[]} beforeRows @param {VerdictSample[]} afterRows @param {"mentioned" | "cited"} field */
 function metric(beforeRows, afterRows, field) {
   const beforeHits = beforeRows.filter((row) => row[field]).length;
   const afterHits = afterRows.filter((row) => row[field]).length;
@@ -48,6 +60,8 @@ function metric(beforeRows, afterRows, field) {
   };
 }
 
+/** @param {{ samples?: VerdictSample[], day: string, eventId?: string, windowDays?: unknown, today?: string, notes?: VerdictNote[] }} input
+ * @returns {FixVerdict} */
 export function fixVerdict({
   samples = [],
   day,
@@ -68,6 +82,7 @@ export function fixVerdict({
     const at = dayNumber(row.createdAt);
     return at > event && at <= event + window;
   });
+  /** @param {VerdictSample} row */
   const key = (row) => `${row.provider}\u0000${String(row.prompt).toLowerCase()}`;
   const afterKeys = new Set(after.map(key));
   const beforeKeys = new Set(before.map(key));
@@ -81,6 +96,7 @@ export function fixVerdict({
     .map((note) => ({ kind: note.kind, day: note.day, text: note.text }))
     .slice(0, 10);
   const daysLeft = Math.max(0, event + Math.min(window, 14) - now);
+  /** @type {VerdictStatus} */
   let status;
   if (before.length < VERDICT_MIN_ANSWERS) status = "no_baseline";
   else if (matchedAfter.length < VERDICT_MIN_ANSWERS) status = "too_early";
@@ -105,7 +121,9 @@ export function fixVerdict({
   };
 }
 
+/** @param {FixVerdict} verdict @param {string} [host] */
 export function verdictSentence(verdict, host = "the site") {
+  /** @param {VerdictMetric} m */
   const range = (m) => `${m.change > 0 ? "+" : ""}${m.change} points (95% range ${m.interval[0]} to ${m.interval[1]})`;
   const base = {
     no_baseline: `Not enough AI answers before ${verdict.day} to compare. Track the questions for a few weeks before the next change.`,

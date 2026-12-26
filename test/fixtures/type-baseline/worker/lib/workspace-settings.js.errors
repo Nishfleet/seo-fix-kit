@@ -5,29 +5,5 @@ TS2339: Property 'locale' does not exist on type '{}'.
 TS2339: Property 'timeZone' does not exist on type '{}'.
 TS2339: Property 'time_zone' does not exist on type 'never'.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'fromIso' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
-TS7006: Parameter 'host' implicitly has an 'any' type.
-TS7006: Parameter 'host' implicitly has an 'any' type.
-TS7006: Parameter 'host' implicitly has an 'any' type.
-TS7006: Parameter 'id' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmails' implicitly has an 'any[]' type.
-TS7006: Parameter 'reportId' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'schedule' implicitly has an 'any' type.
-TS7006: Parameter 'schedule' implicitly has an 'any' type.

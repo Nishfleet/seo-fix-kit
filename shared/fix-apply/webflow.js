@@ -572,7 +572,10 @@ export function createWebflowAdapter({ request }) {
    * @returns {Promise<string | null>} */
   async function readJsonLd(connection, target) {
     const split = await readNativeSchema(connection, target);
-    if (!split || split.raw !== null) return readScriptJsonLd(connection, target, await jsonLdScriptId(connection));
+    if (!split || split.raw !== null) {
+      const registered = await findJsonLdScriptId(connection);
+      return registered ? readScriptJsonLd(connection, target, registered) : null;
+    }
     const ours = ourWebflowSchema(split);
     if (ours !== null) return ours;
     const legacy = await legacyScriptId(connection);

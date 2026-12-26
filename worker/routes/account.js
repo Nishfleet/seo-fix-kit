@@ -35,53 +35,80 @@ import { countToFix } from "../../shared/fix-patterns.js";
 import { fixNextList } from "../../shared/fix-order.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {import("../lib/serializers.js").FixRequestRow} FixRequestRow */
+/** @typedef {import("../lib/serializers.js").AuditJobRow} AuditJobRow */
+/** @typedef {import("../lib/serializers.js").AuditScheduleRow} AuditScheduleRow */
+/** @typedef {import("../lib/serializers.js").SiteClaimRow} SiteClaimRow */
+/** @typedef {{ id: string, url: string, target_host: string | null, score: number | null, summary_json: string | null, created_at: string, expires_at: string | null, served_error?: string | null, previous_score?: number | null }} ReportListRow An audit_reports row as the report lists read it */
+/** @typedef {{ url: string, score: number | null, total_findings: number | null, pages_scanned: number | null, created_at: string, report_id: string, report_exists: number }} ProgressRow A score_history row with whether its report still exists */
+/** @typedef {{ id: string, report_json: string }} ReportJsonRow */
+/** @typedef {{ id: string, summary_json: string | null }} ReportSummaryRow */
+/** @typedef {import("../../shared/repair-queue.js").RepairQueueRow & import("../../shared/repair-queue.js").RepairActionRow & { reportId?: string }} RepairRow A repair_queue_items or repair_agent_actions row (SELECT *) */
+/** @typedef {any} ReportSummary A stored summary_json: what the audit saved, read as it is */
+/** @typedef {any} SavedReportJson A saved report, as fix-order and fix-patterns read it */
+/** @typedef {{ row: ReportListRow, report: SavedReportJson, response: ReturnType<typeof reportListItem> }} ReportContext */
+
 const SITE_PROGRESS_LIMIT = 25;
 const HISTORY_PER_SITE = 120;
 const HISTORY_LIMIT = 3000;
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 async function getAccountSummary(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
   const glance = homeGlance(env, access.ownerEmail);
+  /** @type {Promise<D1Result<ReportListRow>>} */
+  const reportsQuery = env.WAITLIST_DB.prepare(
+    `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email =
+      ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 12`
+  )
+    .bind(access.ownerEmail, new Date().toISOString())
+    .all();
+  /** @type {Promise<D1Result<FixRequestRow>>} */
+  const fixRequestsQuery = env.WAITLIST_DB.prepare(
+    `SELECT * FROM fix_requests WHERE owner_email = ? AND is_test = 0 ORDER BY updated_at DESC LIMIT 12`
+  )
+    .bind(access.ownerEmail)
+    .all();
+  /** @type {Promise<D1Result<AuditJobRow>>} */
+  const auditJobsQuery = env.WAITLIST_DB.prepare(
+    `SELECT * FROM audit_jobs WHERE owner_email = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY updated_at
+      DESC LIMIT 12`
+  )
+    .bind(access.ownerEmail, new Date().toISOString())
+    .all();
+  /** @type {Promise<D1Result<SiteClaimRow>>} */
+  const siteClaimsQuery = env.WAITLIST_DB.prepare(
+    `SELECT * FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 50`
+  )
+    .bind(access.ownerEmail)
+    .all();
+  /** @type {Promise<D1Result<AuditScheduleRow>>} */
+  const auditSchedulesQuery = env.WAITLIST_DB.prepare(
+    `SELECT * FROM audit_schedules WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 50`
+  )
+    .bind(access.ownerEmail)
+    .all();
+  /** @type {Promise<D1Result<ProgressRow>>} */
+  const progressRows = env.WAITLIST_DB.prepare(
+    `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM
+      audit_reports r WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM
+      ( SELECT *, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS site_rank FROM score_history
+      WHERE owner_email = ? AND served_error IS NULL ) h WHERE h.site_rank <= ${HISTORY_PER_SITE} ORDER BY
+      h.created_at DESC LIMIT ${HISTORY_LIMIT}`
+  )
+    .bind(new Date().toISOString(), access.ownerEmail)
+    .all();
+  const progressQuery = progressRows.catch(() => ({ results: [] }));
   const [reports, fixRequests, auditJobs, siteClaims, auditSchedules, progressReports] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email =
-        ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 12`
-    )
-      .bind(access.ownerEmail, new Date().toISOString())
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT * FROM fix_requests WHERE owner_email = ? AND is_test = 0 ORDER BY updated_at DESC LIMIT 12`
-    )
-      .bind(access.ownerEmail)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT * FROM audit_jobs WHERE owner_email = ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY updated_at
-        DESC LIMIT 12`
-    )
-      .bind(access.ownerEmail, new Date().toISOString())
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT * FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 50`
-    )
-      .bind(access.ownerEmail)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT * FROM audit_schedules WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 50`
-    )
-      .bind(access.ownerEmail)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM
-        audit_reports r WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM
-        ( SELECT *, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS site_rank FROM score_history
-        WHERE owner_email = ? AND served_error IS NULL ) h WHERE h.site_rank <= ${HISTORY_PER_SITE} ORDER BY
-        h.created_at DESC LIMIT ${HISTORY_LIMIT}`
-    )
-      .bind(new Date().toISOString(), access.ownerEmail)
-      .all()
-      .catch(() => ({ results: [] }))
+    reportsQuery,
+    fixRequestsQuery,
+    auditJobsQuery,
+    siteClaimsQuery,
+    auditSchedulesQuery,
+    progressQuery
   ]);
   const reportRows = reports.results;
   const schedules = auditSchedules.results.map(auditScheduleResponse);
@@ -98,7 +125,12 @@ async function getAccountSummary(request, env, ctx = null) {
       auditSchedules.results
     );
     return new Map(
-      await Promise.all(fallbackReports.map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), {})]))
+      await Promise.all(
+        fallbackReports.map(
+          async (row) =>
+            /** @type {[string, SavedReportJson]} */ ([row.id, parseJson(await reportJsonForRow(env, row), {})])
+        )
+      )
     );
   });
   const [
@@ -143,6 +175,7 @@ async function getAccountSummary(request, env, ctx = null) {
     glance
   ]);
 
+  /** @type {ReportContext[]} */
   const reportContexts = reportRows.map((row) => ({
     row,
     report: fallbackById.get(row.id) || {},
@@ -204,11 +237,18 @@ async function getAccountSummary(request, env, ctx = null) {
   });
 }
 
+/** @param {Env} env @param {ExecutionContext | null} ctx @param {string} ownerEmail @param {ReturnType<typeof buildSiteProgress>} sites */
 async function siteProgressForHome(env, ctx, ownerEmail, sites) {
   const ids = [...new Set(sites.map((site) => reportIdFromPath(site.reportPath)).filter(Boolean))];
   const previousOf = new Map(
     sites
-      .map((site) => [reportIdFromPath(site.reportPath), reportIdFromPath(site.points?.at(-2)?.reportPath)])
+      .map(
+        (site) =>
+          /** @type {[string, string]} */ ([
+            reportIdFromPath(site.reportPath),
+            reportIdFromPath(site.points?.at(-2)?.reportPath)
+          ])
+      )
       .filter(([latest, before]) => latest && before && latest !== before)
   );
   const [withNotes, rows] = await Promise.all([
@@ -241,6 +281,7 @@ async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false, previous
   return summaries;
 }
 
+/** @template {{ reportId: string, title: string }} Item @param {Item[]} [items] @param {ReportListRow[]} [reportRows] */
 function withFixPoints(items = [], reportRows = []) {
   const gains = new Map(reportRows.map((row) => [row.id, parseJson(row.summary_json, {}).home?.gains || {}]));
   return items.map((item) => {
@@ -249,28 +290,38 @@ function withFixPoints(items = [], reportRows = []) {
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string[]} ids @returns {Promise<ReportSummaryRow[]>} */
 async function reportSummaries(env, ownerEmail, ids) {
   if (!ids.length) return [];
-  return env.WAITLIST_DB.prepare(
-    `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+  return /** @type {Promise<D1Result<ReportSummaryRow>>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+    )
+      .bind(ownerEmail, ...ids)
+      .all()
   )
-    .bind(ownerEmail, ...ids)
-    .all()
     .then((result) => result.results || [])
     .catch(() => []);
 }
 
+/** @param {Env} env @param {ExecutionContext | null} ctx @param {string} ownerEmail @param {string[]} ids @param {Map<string, ReportSummary>} summaries @param {Map<string, string>} [previousOf] */
 async function backfillToFix(env, ctx, ownerEmail, ids, summaries, previousOf = new Map()) {
   try {
     const before = ids.map((id) => previousOf.get(id)).filter((id) => id && !ids.includes(id));
     const wanted = [...new Set([...ids, ...before])];
+    /** @type {D1Result<ReportJsonRow>} */
     const { results } = await env.WAITLIST_DB.prepare(
       `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${wanted.map(() => "?").join(", ")})`
     )
       .bind(ownerEmail, ...wanted)
       .all();
     const reports = new Map(
-      await Promise.all((results || []).map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), null)]))
+      await Promise.all(
+        (results || []).map(
+          async (row) =>
+            /** @type {[string, SavedReportJson]} */ ([row.id, parseJson(await reportJsonForRow(env, row), null)])
+        )
+      )
     );
     const updates = [];
     for (const id of ids) {
@@ -278,7 +329,9 @@ async function backfillToFix(env, ctx, ownerEmail, ids, summaries, previousOf = 
       if (!report) continue;
       const summary = summaries.get(id) || {};
       const saved = Number(summary.home?.toFix ?? NaN);
-      const previous = previousOf.has(id) ? reports.get(previousOf.get(id)) : null;
+      const previous = previousOf.has(id)
+        ? reports.get(/** @type {string} has() just checked */ (previousOf.get(id)))
+        : null;
       const next = {
         ...summary,
         home: {
@@ -306,8 +359,11 @@ async function backfillToFix(env, ctx, ownerEmail, ids, summaries, previousOf = 
   }
 }
 
+/** @param {string | undefined} [path] */
 const reportIdFromPath = (path = "") => String(path).match(/^\/beta\/reports\/([^/?#]+)$/)?.[1] || "";
 
+/** @param {Env} env @param {SignedInAccess} access @param {ReportListRow[]} reports @param {"repair_queue_items" | "repair_agent_actions"} table
+ * @returns {Promise<{ results: RepairRow[] }>} */
 async function accountRepairRowsForReports(env, access, reports, table) {
   const reportIds = [...new Set(reports.map((row) => row.id).filter(Boolean))];
   if (!reportIds.length) return { results: [] };
@@ -319,6 +375,7 @@ async function accountRepairRowsForReports(env, access, reports, table) {
     .all();
 }
 
+/** @param {Env} env @param {SignedInAccess} access @param {ReportListRow[]} [reports] @param {RepairRow[]} [queueRows] @param {AuditScheduleRow[]} [schedules] */
 async function accountFallbackRepairReports(env, access, reports = [], queueRows = [], schedules = []) {
   if (!reports.length) return [];
   const monitoredIds = new Set(
@@ -334,6 +391,7 @@ async function accountFallbackRepairReports(env, access, reports = [], queueRows
     .filter(Boolean);
   if (!ids.length) return [];
   const placeholders = ids.map(() => "?").join(", ");
+  /** @type {D1Result<ReportJsonRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${placeholders})`
   )
@@ -342,6 +400,9 @@ async function accountFallbackRepairReports(env, access, reports = [], queueRows
   return rows.results;
 }
 
+/** @param {ReturnType<typeof reportListItem>[]} reports @param {ReturnType<typeof billingFixRequestResponse>[]} requests
+ * @param {ReturnType<typeof siteClaimResponse>[]} [sites] @param {ReturnType<typeof auditJobResponse>[]} [jobs]
+ * @param {{ nextItems?: { nextActionId: string, nextActionLabel: string, nextActionDetail: string, reportPath: string }[] }} [repairAgent] */
 function accountNextActions(reports, requests, sites = [], jobs = [], repairAgent = {}) {
   if (jobs.some((job) => ["queued", "running"].includes(job.status))) {
     return [
@@ -405,7 +466,9 @@ function accountNextActions(reports, requests, sites = [], jobs = [], repairAgen
   ];
 }
 
+/** @param {ReportContext[]} [reportContexts] @param {RepairRow[]} [queueRows] @param {RepairRow[]} [actionRows] @param {ReturnType<typeof auditScheduleResponse>[]} [schedules] */
 function accountRepairAgentSummary(reportContexts = [], queueRows = [], actionRows = [], schedules = []) {
+  /** @type {Set<string | null | undefined>} */
   const reportIds = new Set(reportContexts.map((context) => context.response.id));
   const queueRowsByReport = groupRowsByReport(queueRows.filter((row) => reportIds.has(row.report_id)));
   const actionRowsByReport = groupRowsByReport(actionRows.filter((row) => reportIds.has(row.report_id)));
@@ -430,7 +493,9 @@ function accountRepairAgentSummary(reportContexts = [], queueRows = [], actionRo
   return repairAccountSummaryFromItems(contexts, schedules);
 }
 
+/** @param {RepairRow[]} [rows] */
 function groupRowsByReport(rows = []) {
+  /** @type {Map<string, RepairRow[]>} */
   const grouped = new Map();
   for (const row of rows) {
     const reportId = row.report_id || row.reportId || "";
@@ -450,18 +515,20 @@ const verifySiteAction = () => [
   }
 ];
 
+/** @param {ReportSummary} summary */
 function summaryToFix(summary) {
   const saved = Number(summary.home?.toFix);
   if (Number.isFinite(saved)) return saved;
   const open = Number(summary.critical || 0) + Number(summary.warnings || 0) + Number(summary.notices || 0);
   if (!summary.scoring) return open || Number(summary.totalFindings || 0);
   const repeats = (summary.scoring.repeated || []).reduce(
-    (sum, group) => sum + Math.max(0, Number(group.count) - 1),
+    (/** @type {number} */ sum, /** @type {{ count?: unknown }} */ group) => sum + Math.max(0, Number(group.count) - 1),
     0
   );
   return Math.max(0, open - repeats);
 }
 
+/** @param {ReportListRow} row @param {ReportSummary} [summary] */
 function reportListItem(row, summary = parseJson(row.summary_json, {})) {
   return {
     id: row.id,
@@ -483,7 +550,8 @@ function reportListItem(row, summary = parseJson(row.summary_json, {})) {
   };
 }
 
-/** @returns {{ sql: string, binds: unknown[] }} the team scope, narrowed to one site (with or without www.) when the
+/** @param {{ sql: string, binds: unknown[] }} scope @param {string | null} host
+ * @returns {{ sql: string, binds: unknown[] }} the team scope, narrowed to one site (with or without www.) when the
  * list is asked for one host. */
 function withHostFilter(scope, host) {
   const bare = safeHostname(`https://${String(host || "").trim()}/`).replace(/^www\./, "");
@@ -491,6 +559,7 @@ function withHostFilter(scope, host) {
   return { sql: `${scope.sql} AND target_host IN (?, ?)`, binds: [...scope.binds, bare, `www.${bare}`] };
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 async function listReports(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -501,6 +570,7 @@ async function listReports(request, env, ctx = null) {
   const hasCursor = Boolean(cursorCreatedAt && cursorId);
   const scope = withHostFilter(hostInClause(access, "target_host"), params.get("host"));
   const nowIso = new Date().toISOString();
+  /** @type {D1Result<ReportListRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, score, summary_json, created_at, expires_at, served_error,
       (SELECT p.score FROM audit_reports p WHERE p.owner_email = r.owner_email AND p.target_host IS r.target_host
@@ -542,6 +612,7 @@ async function listReports(request, env, ctx = null) {
 
 const DeleteAccountBody = body({ confirmEmail: text(254) });
 
+/** @param {Request} request @param {Env} env */
 async function deleteOwnAccount(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -572,6 +643,7 @@ async function deleteOwnAccount(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function exportOwnAccount(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -585,6 +657,7 @@ async function exportOwnAccount(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function getAuditLog(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -609,12 +682,14 @@ async function getAuditLog(request, env) {
 
 const RegionalBody = body({ timeZone: text(64), locale: text(35), language: text(8), appLanguage: text(8) });
 
+/** @param {Request} request @param {Env} env */
 async function getRegionalSettings(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return jsonNoStore({ ok: true, ...(await workspaceSettings(env, access.ownerEmail)) });
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveRegionalSettings(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -635,6 +710,7 @@ async function saveRegionalSettings(request, env) {
 
 const EmailLanguageBody = body({ language: text(8), replace: flag() });
 
+/** @param {Request} request @param {Env} env */
 async function saveEmailLanguage(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -646,12 +722,14 @@ async function saveEmailLanguage(request, env) {
   return jsonNoStore({ ok: true, language: saved });
 }
 
+/** @param {Request} request @param {Env} env */
 async function getSearchTermSharing(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return jsonNoStore({ ok: true, on: await shareSearchTermsOn(env, access.ownerEmail) });
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveSearchTermSharing(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

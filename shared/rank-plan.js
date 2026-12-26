@@ -1,6 +1,6 @@
 import { MONTHLY_DATA_BUDGET_USD } from "./spend-budget.js";
 
-export const LIVE_COST_USD = Object.freeze({ dataforseo: 0.003, serper: 0.001, litescrape: 0.0003 });
+export const LIVE_COST_USD = Object.freeze({ dataforseo: 0.004, serper: 0.001, litescrape: 0.0003 });
 /** @type {Readonly<Record<string, number | undefined>>} */
 const LIVE_COST_BY_PROVIDER = LIVE_COST_USD;
 export const QUEUED_PAGE_COST_USD = 0.0006;
