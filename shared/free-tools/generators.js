@@ -953,7 +953,7 @@ export function llmsTxt(values) {
       notes.push(error(`"${title}" needs a full URL, like "${title} | https://example.com/page".`));
     if (!url) continue;
     const href = url.replace(/[\s()]/g, percentEncode);
-    out.push(`- [${title.replace(/[[\]]/g, "\\$&")}](${href})${note ? `: ${note}` : ""}`);
+    out.push(`- [${title.replace(/[\\[\]]/g, "\\$&")}](${href})${note ? `: ${note}` : ""}`);
     linkCount += 1;
   }
   if (!name) notes.push(error("Add the site name. It becomes the file's only H1."));

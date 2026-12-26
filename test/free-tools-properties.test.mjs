@@ -196,6 +196,8 @@ test("llms.txt keeps one H1 and only working links, whatever is pasted", () => {
     }),
     RUNS
   );
+  const escaped = llmsTxt({ siteName: "A", links: "a\\] | https://example.com/x" }).code;
+  assert.ok(escaped.includes("- [a\\\\\\]](https://example.com/x)"), escaped);
 });
 
 test("hreflang output holds only codes Google accepts and encoded addresses", () => {
