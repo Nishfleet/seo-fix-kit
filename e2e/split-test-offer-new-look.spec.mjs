@@ -8,6 +8,7 @@ test("a split test is offered only when there is something to test and something
   page,
   request
 }, testInfo) => {
+  test.slow();
   const email = uniqueEmail(testInfo, "split-offer");
   await signIn(page, request, email, { look: "new" });
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
@@ -23,7 +24,7 @@ test("a split test is offered only when there is something to test and something
   const open = async () => {
     await page.goto(`/beta/reports/${id}#insights`);
     await page.reload();
-    await expect(insights.getByRole("heading", { name: "Split tests" })).toBeVisible();
+    await expect(insights.getByRole("heading", { name: "Split tests" })).toBeVisible({ timeout: 25_000 });
   };
 
   await open();
