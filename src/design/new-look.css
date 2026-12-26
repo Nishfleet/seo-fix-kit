@@ -3412,6 +3412,19 @@
   width: min(340px, 80%);
 }
 
+/* The lede ("A link and PDF your client can open without an account.", 370px at 14px) wraps to a second 21px line in
+   a narrower column, as on most phones, so its loading shape draws that second line too. */
+:root[data-look="new"] .nl-skel-share-send {
+  container-type: inline-size;
+}
+
+@container (max-width: 369px) {
+  :root[data-look="new"] .nl-skel-share-lede {
+    box-shadow: 0 21px 0 var(--surface-strong);
+    margin-bottom: 25.5px;
+  }
+}
+
 :root[data-look="new"] .nl-skel-share-field {
   align-items: end;
   display: grid;

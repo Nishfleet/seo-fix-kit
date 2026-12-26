@@ -15,10 +15,22 @@ import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
 import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
+import { useLocationSelector } from "../../lib/router-hooks.js";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
 const plural = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
+
+/** @param {{ severity: string, area?: string, pages?: number }} item @returns {string} the row's severity, area and
+ *   page count in one line, the way the full report's problem rows say them under the title on narrow screens */
+const teaserRowMeta = (item) =>
+  [
+    SEVERITY_LABELS[item.severity] || item.severity,
+    item.area,
+    "pages" in item && Number.isFinite(item.pages) ? plural(item.pages, "page").replace(" ", "\u00a0") : ""
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 export function TeaserReport({ report }) {
   const locked = report.locked || { total: 0, critical: 0, warning: 0, notice: 0, pages: 0, areas: [], locked: [] };
@@ -366,6 +378,9 @@ export function TeaserReport({ report }) {
   );
 }
 
+/** @type {Record<string, string>} the full report's views a link can open by their hash, which a locked report hasn't got */
+const FULL_REPORT_VIEWS = { repair: "The Repair board", insights: "Insights", share: "Share and white-label" };
+
 const SEVERITY_WORDS = {
   critical: ["critical", "critical"],
   warning: ["warning", "warnings"],
@@ -385,6 +400,7 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
     .map((key) => `${formatCount(counts[key])} ${SEVERITY_WORDS[key][counts[key] === 1 ? 0 : 1]}`)
     .join(" · ");
   const shown = problems.slice(0, 8);
+  const askedView = FULL_REPORT_VIEWS[useLocationSelector((location) => location.hash.slice(1))];
   const buttonText =
     status === "submitting"
       ? "Opening checkout…"
@@ -405,6 +421,9 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
         </div>
       </header>
       <ServedErrorNotice report={report} />
+      {askedView && !servedError && (
+        <StatusMessage tone="info">{`${askedView} needs the full report. It opens once the fixes are unlocked.`}</StatusMessage>
+      )}
       {checkoutParam === "cancelled" && (
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
       )}
@@ -457,9 +476,13 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                     <thead>
                       <tr>
                         <th scope="col">Problem</th>
-                        <th scope="col">Severity</th>
-                        <th scope="col">Area</th>
-                        <th className="nl-num" scope="col">
+                        <th className="rnl-teaser-col" scope="col">
+                          Severity
+                        </th>
+                        <th className="rnl-teaser-col" scope="col">
+                          Area
+                        </th>
+                        <th className="nl-num rnl-teaser-col" scope="col">
                           Pages
                         </th>
                         <th className="nl-num" scope="col">
@@ -470,13 +493,16 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                     <tbody>
                       {shown.map((item) => (
                         <tr className={item.severity} key={item.id}>
-                          <td>{item.title || <span className="rnl-teaser-lock">Locked</span>}</td>
-                          <td className="rnl-row-sev">
+                          <td>
+                            {item.title || <span className="rnl-teaser-lock">Locked</span>}
+                            <span className="rnl-row-meta">{teaserRowMeta(item)}</span>
+                          </td>
+                          <td className="rnl-row-sev rnl-teaser-col">
                             <i aria-hidden="true" />
                             {SEVERITY_LABELS[item.severity] || item.severity}
                           </td>
-                          <td>{item.area || "—"}</td>
-                          <td className="nl-num">{"pages" in item ? formatCount(item.pages) : "—"}</td>
+                          <td className="rnl-teaser-col">{item.area || "—"}</td>
+                          <td className="nl-num rnl-teaser-col">{"pages" in item ? formatCount(item.pages) : "—"}</td>
                           <td className="nl-num">{item.scoreGain > 0 ? `+${item.scoreGain}` : "—"}</td>
                         </tr>
                       ))}

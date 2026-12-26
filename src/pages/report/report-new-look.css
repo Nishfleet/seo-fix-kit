@@ -518,6 +518,22 @@
     font-size: 12px;
     grid-area: meta;
   }
+
+  /* The locked report's problem table takes the same narrow layout as the problem rows above: the title wraps with
+     its severity, area and pages in one line under it (.rnl-row-meta), and only the gain keeps a column. */
+  :root[data-look="new"] .rnl-teaser-table tr > :is(th, td).rnl-teaser-col {
+    display: none;
+  }
+
+  :root[data-look="new"] .rnl-teaser-table tbody td:first-child {
+    padding-block: 10px;
+    white-space: normal;
+    width: auto;
+  }
+
+  :root[data-look="new"] .rnl-teaser-table .rnl-row-meta {
+    margin-top: 2px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1208,7 +1224,10 @@
   flex-direction: column;
 }
 
+/* The Fix Pack card beside the section squares starts at its heading, like the cards around it, and keeps its Buy
+   button on the card's foot. */
 :root[data-look="new"] .nl-card > .rnl-offer > .paid-panel-line {
+  align-items: start;
   flex: 1;
   grid-template-rows: 1fr auto;
 }
@@ -1374,23 +1393,18 @@
   margin: 0;
 }
 
+/* The header already has the report's one accent button, so the Fix Pack card's Buy is the white secondary button. */
 :root[data-look="new"] .app-shell .report-layout .rnl-offer .paid-action {
-  background: none;
-  border: 0;
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
   box-shadow: none;
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 500;
-  margin-block: -4px;
-  min-height: 0;
-  padding: 4px 0;
+  color: var(--ink);
 }
 
 @media (hover: hover) {
   :root[data-look="new"] .app-shell .report-layout .rnl-offer .paid-action:hover:not(:disabled) {
-    background: none;
-    color: var(--accent-hover);
-    text-decoration: underline;
+    background: var(--surface-well);
+    color: var(--ink);
   }
 }
 

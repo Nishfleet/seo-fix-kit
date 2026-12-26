@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./Icon.jsx";
-import { focusOpenedMenu } from "../lib/menu-focus.js";
+import { firstPickable, focusOpenedMenu, focusTrigger } from "../lib/menu-focus.js";
 
 /** @typedef {{ key: string, label: string, onSelect: () => void, disabled?: boolean, describedBy?: string,
  *   confirm?: string, hint?: string }} MenuItem */
 
 /** @description A button that opens a menu of actions above it. The arrow keys, Home and End move through the items
- * and wrap round, Esc closes the menu and returns to the button, and Tab or a click elsewhere closes it. An item with
+ * and wrap round, Esc or a pick closes the menu and returns to the button, and Tab or a click elsewhere closes it. It
+ * opens on its first item that can be picked (its last from ArrowUp). An item with
  * confirm asks again inside the menu, naming what it will do, before it runs. A disabled item stays reachable so its
  * description can say why; a hint is shown under the item's label and read as its description.
  * @param {{ label: string, items: MenuItem[], className?: string }} props label names the button and its menu */
@@ -32,15 +33,15 @@ export function MenuButton({ label, items, className = "" }) {
 
   /** @param {boolean} backToButton */
   function close(backToButton) {
-    if (backToButton) triggerRef.current?.focus();
+    if (backToButton) focusTrigger(triggerRef.current);
     setOpen(false);
     setAsking(null);
   }
 
-  /** @param {number} at */
-  function openAt(at) {
+  /** @param {1 | -1} step 1 opens on the first item that can be picked, -1 on the last */
+  function openAt(step) {
     setAsking(null);
-    setActive((at + items.length) % items.length);
+    setActive(firstPickable(items, (item) => !item.disabled, step > 0 ? 0 : -1, step));
     setOpen(true);
   }
 
@@ -94,11 +95,11 @@ export function MenuButton({ label, items, className = "" }) {
         aria-label={label}
         className="app-button-secondary menu-button-trigger"
         id={triggerId}
-        onClick={() => (open ? close(false) : openAt(0))}
+        onClick={() => (open ? close(false) : openAt(1))}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
           event.preventDefault();
-          openAt(event.key === "ArrowDown" ? 0 : -1);
+          openAt(event.key === "ArrowDown" ? 1 : -1);
         }}
         ref={triggerRef}
         title={label}
