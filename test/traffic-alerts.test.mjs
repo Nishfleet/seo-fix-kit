@@ -371,3 +371,69 @@ test("the daily Search Console check skips owners without a plan, and counts pai
   );
   assert.equal(await searchSyncBehind(env, now), 0);
 });
+
+test("a Search Console delay past the usual lag waits for data, and only a long silence alerts", async () => {
+  const OWNER = "owner@example.com";
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_OAUTH_CLIENT_ID: "client",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret",
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    SEOFIXKIT_EMAIL_FROM: "alerts@seofixkit.com",
+    EMAIL: { send: async (message) => (sent.push(message), { messageId: "m1" }) }
+  };
+  const { saveGoogleConnection } = await import("../worker/lib/google.js");
+  const { runTrafficAlerts } = await import("../worker/lib/traffic-alerts.js");
+  await saveGoogleConnection(env, OWNER, {
+    refreshToken: "refresh",
+    scope: "https://www.googleapis.com/auth/webmasters.readonly",
+    googleEmail: "owner@gmail.example"
+  });
+  const stamp = "2026-11-01T00:00:00.000Z";
+  db.insert("offer_entitlements", {
+    id: "ent",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("google_site_links", {
+    owner_email: OWNER,
+    target_host: "example.com",
+    gsc_site_url: "sc-domain:example.com",
+    updated_at: stamp
+  });
+  const newestDay = "2026-11-28";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    const reply = (value) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
+    if (href.startsWith("https://oauth2.googleapis.com/token")) return reply({ access_token: "ya29" });
+    if (href.includes("/searchAnalytics/query")) {
+      const request = JSON.parse(String(init.body));
+      if (request.scope || request.dimensions[0] !== "date") return reply({ rows: [] });
+      const rows = [];
+      for (let day = request.startDate; day <= newestDay; day = addDays(day, 1))
+        rows.push({ keys: [day], clicks: 300, impressions: 6000 });
+      return reply({ rows });
+    }
+    throw new Error(`unexpected ${href}`);
+  };
+  try {
+    const now = Date.parse("2026-12-04T18:00:00.000Z");
+    assert.deepEqual(await runTrafficAlerts(env, now), ["no-new-data"], "data two days behind the usual lag");
+    assert.equal(sent.length, 0);
+    assert.deepEqual(db.rows("SELECT status, last_day, checked_on FROM traffic_alerts"), [
+      { status: "ok", last_day: null, checked_on: "2026-12-04" }
+    ]);
+    assert.deepEqual(await runTrafficAlerts(env, now + 6 * 86_400_000), ["alerted"], "silent for over a week");
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].subject, "Search clicks fell 100% on example.com");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
