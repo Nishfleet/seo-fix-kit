@@ -3,6 +3,9 @@ import { SidePanel } from "../../components/SidePanel.jsx";
 import { Link } from "../../lib/router.jsx";
 import { SkeletonRows } from "../../components/AppStates.jsx";
 import { useConnectionStates, useSourceStates } from "../../lib/connection-states.js";
+import { useNewLook } from "../../lib/new-look.js";
+import { Icon } from "../../components/Icon.jsx";
+import { StatusLabel } from "../../components/look/Look.jsx";
 import { hostKey } from "../../lib/format.js";
 
 const GoogleDataCard = lazy(() =>
@@ -35,6 +38,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         owned && {
           key: "google",
+          icon: "search",
+          gives: "Your real searches, clicks and conversions, so the most valuable fixes come first",
           blurb: (
             <>
               Pulls your real queries, clicks and conversions into every audit, so the fixes behind your best pages come
@@ -51,6 +56,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         owned && {
           key: "analytics",
+          icon: "pulse",
+          gives: "Real search visits from Plausible, Fathom, Matomo, PostHog or Umami, instead of GA4",
           blurb:
             "Use Plausible, Fathom, Matomo, PostHog or Umami instead of GA4. Audits then rank fixes by real search visits.",
           title: "Traffic without GA4",
@@ -60,6 +67,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "speed",
+          icon: "browser",
+          gives: "Core Web Vitals and visits from AI answers, measured in your visitors’ browsers",
           blurb:
             "One script tag measures Core Web Vitals in your visitors’ browsers. It also counts visits from ChatGPT, Perplexity and other AI answers, with no cookies.",
           title: "Your visitors’ speed",
@@ -69,6 +78,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "clarity",
+          icon: "people",
+          gives: "The pages that frustrate your visitors, imported every day",
           blurb: "Imports your Clarity numbers once a day. You see which pages frustrate visitors, without recordings.",
           title: "Microsoft Clarity",
           detail: "Pages that frustrate visitors",
@@ -77,6 +88,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "logs",
+          icon: "file",
+          gives: "What Googlebot and AI crawlers really request from your server",
           blurb: "Upload an access log to see what Googlebot and AI crawlers really request. The log is not stored.",
           title: "Server logs",
           detail: "What Googlebot and AI crawlers request",
@@ -85,6 +98,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         {
           key: "callrail",
+          icon: "message",
+          gives: "Phone calls counted as leads for each landing page",
           blurb:
             "Imports how many calls each landing page brought in each day. Only counts, never phone numbers or names.",
           title: "CallRail",
@@ -99,6 +114,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "crawlers",
+          icon: "sparkle",
+          gives: "Every visit from ChatGPT, Claude, Perplexity and Google, plus Bing AI citations",
           blurb:
             "A few lines at your edge or in WordPress log every AI crawler visit, with the page and status. You can also upload a Bing AI Performance export.",
           title: "AI crawlers",
@@ -108,6 +125,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         owned && {
           key: "ai-history",
+          icon: "queue",
+          gives: "Search Console and Bing AI days, kept after Google drops them at 16 months",
           blurb: "Import Search Console and Bing AI exports. Each day is kept after Google drops it at 16 months.",
           title: "AI search history",
           detail: "Search Console and Bing AI exports",
@@ -116,6 +135,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "agent-desk",
+          icon: "help",
+          gives: "AI agents get answers only from your own pages, and you see each question",
           blurb:
             "An MCP server and /ask endpoint answer AI agents only from your own pages. Every question they ask shows up here.",
           title: "Agent desk",
@@ -130,6 +151,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "trackers",
+          icon: "check",
+          gives: "Critical problems and fixes in GitHub, Linear, Jira and more, or a Sheets feed",
           blurb:
             "Send each critical problem and warning to your issue tracker with the fix and a link back. Or get a private feed for Google Sheets and Looker Studio.",
           title: "Issue trackers and Google Sheets",
@@ -144,6 +167,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         {
           key: "bigquery",
+          icon: "code",
+          gives: "Audits, rankings and AI answers in your own tables",
           blurb:
             "Adds new audits, rankings and AI answers to tables in your own Google Cloud project every day. Query them or chart them in Looker Studio.",
           title: "BigQuery",
@@ -158,6 +183,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "channels",
+          icon: "card",
+          gives: "Read-only checks on the YouTube channel and shops you own",
           blurb: "Read-only checks on the YouTube channel and shops you own. Disconnect any time.",
           title: "YouTube and marketplaces",
           detail: "Your channel and shop listings, read-only",
@@ -171,6 +198,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "deploy",
+          icon: "arrowRight",
+          gives: "A fresh audit after each Vercel or Netlify production deploy",
           blurb:
             "When Vercel or Netlify finishes a production deploy, we rerun this site’s audit. The score change and new problems go to your alert channels.",
           title: "Vercel and Netlify",
@@ -185,7 +214,78 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
     .filter((group) => group.rows.length);
 }
 
+const RECOMMENDED = ["google", "speed", "crawlers"];
+const NEEDS_ACTION = ["Pick a property", "Reconnect"];
+const NEW_GROUP_TITLES = {
+  "Send problems to": "Alerts and exports",
+  Exports: "Alerts and exports",
+  "Shops and channels": "Traffic and speed",
+  "After a deploy": "Alerts and exports"
+};
+
+/** @param {{ on?: boolean, label: string } | null | undefined} state */
+function stateTone(state) {
+  if (state?.on) return "good";
+  return state && NEEDS_ACTION.includes(state.label) ? "warning" : "";
+}
+
+/** @description The new look's order: the one or two connections worth setting up first, then the rest in three groups. */
+function rankedGroups(groups) {
+  const rows = groups.flatMap((group) => group.rows);
+  const recommended = RECOMMENDED.map((key) => rows.find((row) => row.key === key))
+    .filter((row) => row?.state && !row.state.on && row.state.label !== "Paid plans")
+    .slice(0, 2);
+  const byTitle = new Map();
+  for (const group of groups) {
+    const title = NEW_GROUP_TITLES[group.title] || group.title;
+    const rest = group.rows.filter((row) => !recommended.includes(row));
+    if (rest.length) byTitle.set(title, [...(byTitle.get(title) || []), ...rest]);
+  }
+  const ranked = [...byTitle].map(([title, list]) => ({ title, recommended: false, rows: list }));
+  return recommended.length ? [{ title: "Recommended", recommended: true, rows: recommended }, ...ranked] : ranked;
+}
+
+/** @param {{ row: any, recommended?: boolean }} props */
+function ConnectionMark({ row, recommended }) {
+  const tone = stateTone(row.state);
+  return (
+    <span
+      aria-hidden="true"
+      className="integrations-mark site-connection-mark"
+      data-recommended={recommended || undefined}
+      data-tone={tone || undefined}
+    >
+      <Icon name={row.icon} size={18} />
+    </span>
+  );
+}
+
+/** @param {{ row: any, recommended?: boolean }} props */
+function RankedRow({ row, recommended }) {
+  const tone = stateTone(row.state);
+  const paid = row.state?.label === "Paid plans";
+  return (
+    <>
+      <ConnectionMark recommended={recommended} row={row} />
+      <span className="site-connection-text">
+        <strong>{row.title}</strong>
+        <span className="site-source-detail">{row.gives}</span>
+      </span>
+      {row.state &&
+        (tone || paid ? (
+          <StatusLabel className="site-source-state" tone={tone || "neutral"}>
+            {row.state.label}
+          </StatusLabel>
+        ) : (
+          <span className="site-source-state visually-hidden">{row.state.label}</span>
+        ))}
+      {recommended && <span className="app-button site-connection-action">Set up</span>}
+    </>
+  );
+}
+
 export function SiteConnections({ entry, reportId }) {
+  const newLook = useNewLook();
   const site = entry.site;
   const verified = Boolean(site && site.status === "verified");
   const host = hostKey(entry.host);
@@ -194,7 +294,8 @@ export function SiteConnections({ entry, reportId }) {
   const states = useConnectionStates(reportId, true);
   const [open, setOpen] = useState("");
   const loading = sources.pending || states.pending;
-  const groups = connectionGroups({ host, reportId, siteList, sources, states });
+  const listed = connectionGroups({ host, reportId, siteList, sources, states });
+  const groups = newLook ? rankedGroups(listed) : listed.map((group) => ({ ...group, recommended: false }));
   const current = groups.flatMap((group) => group.rows).find((row) => row.key === open);
   return (
     <div className="site-connections">
@@ -212,7 +313,12 @@ export function SiteConnections({ entry, reportId }) {
         <SkeletonRows rows={6} label="Loading connections" />
       ) : (
         groups.map((group) => (
-          <section className="site-connection-group" aria-label={group.title} key={group.title}>
+          <section
+            aria-label={group.title}
+            className="site-connection-group"
+            data-recommended={group.recommended || undefined}
+            key={group.title}
+          >
             <h2>{group.title}</h2>
             <ul>
               {group.rows.map((row) => (
@@ -223,10 +329,16 @@ export function SiteConnections({ entry, reportId }) {
                     onClick={() => setOpen(row.key)}
                     type="button"
                   >
-                    <strong>{row.title}</strong>
-                    <span className="site-source-detail">{row.detail}</span>
-                    {row.state && (
-                      <span className={`site-source-state${row.state.on ? " on" : ""}`}>{row.state.label}</span>
+                    {newLook ? (
+                      <RankedRow recommended={group.recommended} row={row} />
+                    ) : (
+                      <>
+                        <strong>{row.title}</strong>
+                        <span className="site-source-detail">{row.detail}</span>
+                        {row.state && (
+                          <span className={`site-source-state${row.state.on ? " on" : ""}`}>{row.state.label}</span>
+                        )}
+                      </>
                     )}
                     <span aria-hidden="true" className="site-connection-chevron" />
                   </button>

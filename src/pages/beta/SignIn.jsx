@@ -6,6 +6,7 @@ import { storageGet } from "../../storage.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import "./sign-in.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { BrandTile } from "../../components/BrandTile.jsx";
 import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const loadSent = () => import("./SignInSent.jsx");
@@ -102,15 +103,7 @@ export function SignIn({
     <div className="signin-shell signin-plain">
       <header className="signin-brand">
         <a className="app-brand" href="/">
-          {connectingApp !== null ? (
-            <img alt="" className="signin-tile" height="24" src="/favicon.svg" width="24" />
-          ) : (
-            <span aria-hidden="true" className="signin-mark">
-              {Array.from({ length: 9 }, (_, index) => (
-                <i key={index} />
-              ))}
-            </span>
-          )}
+          <BrandTile size={24} />
           SEO Fix Kit
         </a>
       </header>
