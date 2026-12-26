@@ -11,6 +11,7 @@ import { CrawlDemo, CrawlerExample, ProblemExample, ReportWindow } from "./home-
 import "../../design/new-look-site.css";
 import "./new-home.css";
 import { Link } from "../../lib/router.jsx";
+import { FIX_PACK_RERUN_SENTENCE } from "../../../shared/offers.js";
 
 const STEPS = [
   { title: "Find", text: "All 412 product pages are red, and the evidence on each points to one template." },
@@ -25,7 +26,7 @@ const FAQ = [
   },
   {
     q: "What does the Fix Pack include?",
-    a: "Every fix on a saved report as ready-to-ship files, a guided repair pass, and a rerun after your fixes ship to confirm them. It is paid once per report, and you only see the offer when a report finds real problems. The pricing page shows today’s price."
+    a: `Every fix on a saved report as ready-to-ship files and a guided repair pass. ${FIX_PACK_RERUN_SENTENCE} It is paid once per report, and you only see the offer when a report finds real problems. The pricing page shows today’s price.`
   },
   {
     q: "Do you check AI search?",

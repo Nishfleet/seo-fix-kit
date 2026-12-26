@@ -185,10 +185,7 @@ const glossaryIndexArt = () => {
   });
 };
 
-const sentences = (text) =>
-  String(text)
-    .match(/[^.!?]+[.!?]+/g)
-    ?.map((part) => part.trim()) || [String(text)];
+const sentences = (text) => String(text).split(/(?<=[.!?])\s+(?=[A-Z])/);
 
 const pickArt = (comparison) => {
   const [theirs, ours, ...rest] = sentences(comparison.bestFor);

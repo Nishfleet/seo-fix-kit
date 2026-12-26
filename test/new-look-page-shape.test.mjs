@@ -114,7 +114,7 @@ test("a comparison's picture is its own which-to-pick advice, never the strength
     const art = heroArtFor(`/vs/${comparison.slug}`);
     assert.ok(art, comparison.slug);
     pictures.add(art);
-    const [theirs, ours] = comparison.bestFor.match(/[^.!?]+[.!?]+/g).map((part) => part.trim());
+    const [theirs, ours] = comparison.bestFor.split(/(?<=[.!?])\s+(?=[A-Z])/);
     const html = (text) => text.replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     assert.ok(art.includes(`<p>${html(theirs)}</p>`), comparison.slug);
     assert.ok(art.includes(`<p>${html(ours)}</p>`), comparison.slug);

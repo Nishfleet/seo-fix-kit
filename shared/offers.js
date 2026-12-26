@@ -54,6 +54,9 @@ const planListPriceLabel = (key) => {
  * @property {Record<string, number>} limits
  */
 
+export const FIX_PACK_RERUN_SENTENCE =
+  "We rerun the report every few days for up to 30 days after payment, until a rerun shows an improvement.";
+
 /** @type {CatalogOffer[]} */
 const OFFER_CATALOG = [
   {
@@ -64,7 +67,7 @@ const OFFER_CATALOG = [
     statusLabel: "Live beta",
     priceRange: "Dodo checkout price",
     checkoutState: "report_checkout",
-    description: "One guided repair pass on one saved report, then one rerun to check the fixes.",
+    description: `One guided repair pass on one saved report. ${FIX_PACK_RERUN_SENTENCE}`,
     availability: "Buy it from a saved report that has open problems.",
     requirements: ["Saved report", "Proven findings", "Dodo checkout config", "No ranking promises"],
     limits: { reports: 1, reruns: 1 }

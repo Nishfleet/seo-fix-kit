@@ -40,20 +40,44 @@ test.describe("feature and AI tracker comparison pages in the new look", () => {
       const loaded = await shot.evaluate(async (image) => {
         if (!image.complete) await new Promise((resolve) => image.addEventListener("load", resolve, { once: true }));
         const box = image.getBoundingClientRect();
+        const phone = image.currentSrc.endsWith("-phone.webp");
+        const sized = phone ? image.parentElement.querySelector("source") : image;
         return {
+          phone,
           natural: [image.naturalWidth, image.naturalHeight],
-          set: [Number(image.getAttribute("width")), Number(image.getAttribute("height"))],
+          set: [Number(sized.getAttribute("width")), Number(sized.getAttribute("height"))],
           ratio: box.width / box.height,
+          scale: box.width / (phone ? 390 : image.naturalWidth),
           fits: box.right <= document.documentElement.clientWidth
         };
       });
+      expect(loaded.phone, `${path} serves the crop made for this width`).toBe(page.viewportSize().width <= 900);
       expect(loaded.natural, path).toEqual(loaded.set);
       expect(Math.abs(loaded.ratio - loaded.set[0] / loaded.set[1]), `${path} keeps its shape`).toBeLessThan(0.02);
+      expect(loaded.scale, `${path} text stays readable`).toBeGreaterThan(0.75);
       expect(loaded.fits, path).toBe(true);
     }
     await page.goto("/features?look=new");
     const cards = page.locator("main .feature-list > li");
     await expect(cards).toHaveCount(FEATURES.length);
     for (const href of FEATURES) await expect(page.locator(`main .feature-list a[href$="${href}"]`)).toHaveCount(1);
+    for (const image of await cards.locator("img").all()) {
+      await image.scrollIntoViewIfNeeded();
+      await expect(image).toHaveAttribute("src", /-card\.webp$/);
+      await expect
+        .poll(() => image.evaluate((node) => (node.complete ? node.naturalWidth : 0)), "the card crop loads")
+        .toBeGreaterThan(0);
+    }
+  });
+
+  test("mark each job page as current in the Product menu", async ({ page, isMobile }) => {
+    for (const path of FEATURES) {
+      await page.goto(`${path}?look=new`);
+      if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Product" }).click();
+      const current = page.locator('.site-nav-menu a[aria-current="page"]');
+      await expect(current, path).toBeVisible();
+      await expect(current, path).toHaveAttribute("href", new RegExp(`${path}$`));
+    }
   });
 });

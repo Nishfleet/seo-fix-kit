@@ -3,6 +3,7 @@ import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { fieldLabel } from "../../../shared/fix-apply/ops.js";
 import { decideAutopilotRun, loadAutopilot, saveAutopilot } from "../../lib/requests.js";
 import { Link } from "../../lib/router.jsx";
+import { longDate } from "../../lib/look-date.js";
 
 const RUN_LABELS = {
   kept: "Every change checked live",
@@ -30,8 +31,7 @@ const pathOf = (url) => {
 const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const shown = (value) => (value === null || value === undefined || value === "" ? "Not set" : String(value));
 
-const when = (value) =>
-  value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+const when = (value) => (value ? longDate(value, new Intl.DateTimeFormat().resolvedOptions().timeZone) : "");
 
 /** @param {string} reportId */
 const autopilotQuery = (reportId) => ({
@@ -72,7 +72,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
   if (!data) return reportId ? <SkeletonRows label="Loading Autopilot" rows={2} /> : null;
   if (data.included === false && !current.enabled)
     return (
-      <details className="cms-edge">
+      <details className="cms-edge cms-autopilot">
         <summary>Autopilot</summary>
         <p>
           {data.planMessage} <Link to="/beta/billing">See plans</Link>
@@ -85,7 +85,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       kinds: current.kinds.includes(id) ? current.kinds.filter((kind) => kind !== id) : [...current.kinds, id]
     });
   return (
-    <details className="cms-edge" open={current.enabled || undefined}>
+    <details className="cms-edge cms-autopilot" open={current.enabled || undefined}>
       <summary>Autopilot {current.enabled ? "is on" : "is off"}</summary>
       {current.askFirst ? (
         <p>
@@ -168,10 +168,10 @@ export default function AutopilotSettings({ reportId, connectionId }) {
           {settings.pausedReason}
         </p>
       )}
-      <fieldset className="cms-site-meta" disabled={save.isPending || data.canDecide === false}>
+      <fieldset className="cms-autopilot-kinds" disabled={save.isPending || data.canDecide === false}>
         <legend>What Autopilot may change</legend>
         {data.kinds.map((kind) => (
-          <label key={kind.id}>
+          <label className="cms-row-check" key={kind.id}>
             <input checked={current.kinds.includes(kind.id)} onChange={() => toggleKind(kind.id)} type="checkbox" />{" "}
             {kind.label}
           </label>

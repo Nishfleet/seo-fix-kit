@@ -23,6 +23,7 @@ import { useRepairBoard } from "./repair-board-data.js";
 import { queryKeys } from "../../lib/queries.js";
 import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from "../../lib/requests.js";
 import Sentence from "../../components/Sentence.jsx";
+import { longDateTime } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
 
 /** @param {{ fixRequest?: Record<string, any> | null, checkoutReturned?: boolean, action?: import("react").ReactNode }} props */
@@ -51,7 +52,7 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = n
               date && (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd>{formatDate(date)}</dd>
+                  <dd>{newLookOn() ? longDateTime(date) : formatDate(date)}</dd>
                 </div>
               )
           )}
