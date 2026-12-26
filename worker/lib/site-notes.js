@@ -148,18 +148,77 @@ export async function siteNotes(env, ownerEmail, host) {
 
 const SPARK_NOTES = 12;
 
-export async function withProgressNotes(env, ownerEmail, sites = []) {
-  return Promise.all(
-    sites.map(async (site) => {
-      const host = siteKey(site.host || site.url);
-      if (!host || site.checks < 2) return site;
-      const notes = await siteNotes(env, ownerEmail, host).catch(() => []);
-      const from = String(site.since || "").slice(0, 10);
-      const to = String(site.points?.at(-1)?.createdAt || site.latestAt || "").slice(0, 10);
-      const shown = notesBetween(notes, from, to)
-        .filter((note) => note.kind !== "audit")
-        .slice(-SPARK_NOTES);
-      return shown.length ? { ...site, notes: shown } : site;
+/** @param {any} env @param {string} ownerEmail @param {string[]} stored the host spellings to match
+ * @param {{ columns: string, table: string, hostColumn: string, dateColumn: string, where?: string, limit: number }} source
+ * @returns {Promise<Map<string, any[]>>} each site's newest rows by host, read in one query for all the sites */
+async function rowsBySite(env, ownerEmail, stored, { columns, table, hostColumn, dateColumn, where = "", limit }) {
+  const host = `CASE WHEN ${hostColumn} LIKE 'www.%' THEN substr(${hostColumn}, 5) ELSE ${hostColumn} END`;
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM ( SELECT ${columns}, ${host} AS host, ROW_NUMBER() OVER (PARTITION BY ${host} ORDER BY ${dateColumn}
+      DESC) AS place FROM ${table} WHERE owner_email = ? AND ${hostColumn} IN (SELECT value FROM json_each(?)) ${where} )
+      WHERE place <= ? ORDER BY host, place`
+  )
+    .bind(ownerEmail, JSON.stringify(stored), limit)
+    .all()
+    .then((/** @type {any} */ result) => result.results || [])
+    .catch(() => []);
+  const bySite = new Map();
+  for (const row of rows) bySite.set(row.host, [...(bySite.get(row.host) || []), row]);
+  return bySite;
+}
+
+/** @template {{ host?: string, url?: string, checks: number, since?: string, latestAt?: string, points?: { createdAt: string }[] }} S
+ * @param {any} env @param {string} ownerEmail @param {S[]} sites */
+export async function withProgressNotes(env, ownerEmail, sites) {
+  const hostOf = (/** @type {S} */ site) => (site.checks < 2 ? "" : siteKey(site.host || site.url));
+  const hosts = sites.map(hostOf).filter(Boolean);
+  if (!hosts.length) return sites;
+  const pairs = hosts.flatMap(hostPair);
+  const [google, fixes, pullRequests, fixPacks, own] = await Promise.all([
+    loadGoogleUpdates(env),
+    rowsBySite(env, ownerEmail, pairs, {
+      columns: "id, report_id, provider, changes_json, applied_at, rolled_back_at",
+      table: "fix_applications",
+      hostColumn: "site_host",
+      dateColumn: "applied_at",
+      where: "AND applied_at IS NOT NULL",
+      limit: EVENT_LIMIT
+    }),
+    rowsBySite(env, ownerEmail, pairs, {
+      columns: "id, pr_number, pr_url, created_at",
+      table: `( SELECT p.id, p.owner_email, p.pr_number, p.pr_url, p.created_at, r.target_host FROM
+        github_fix_pull_requests p JOIN audit_reports r ON r.id = p.report_id )`,
+      hostColumn: "target_host",
+      dateColumn: "created_at",
+      limit: EVENT_LIMIT
+    }),
+    rowsBySite(env, ownerEmail, pairs, {
+      columns: "id, delivered_at",
+      table: "fix_requests",
+      hostColumn: "target_host",
+      dateColumn: "delivered_at",
+      where: "AND is_test = 0 AND delivered_at IS NOT NULL",
+      limit: EVENT_LIMIT
+    }),
+    rowsBySite(env, ownerEmail, hosts, {
+      columns: "id, day, text",
+      table: "site_notes",
+      hostColumn: "site_host",
+      dateColumn: "day",
+      limit: NOTES_PER_SITE
     })
-  );
+  ]);
+  return sites.map((site) => {
+    const host = hostOf(site);
+    if (!host) return site;
+    const notes = [
+      ...googleNotes(google),
+      ...eventNotes({ fixes: fixes.get(host), pullRequests: pullRequests.get(host), fixPacks: fixPacks.get(host) }),
+      ...userNotes(own.get(host))
+    ];
+    const from = String(site.since || "").slice(0, 10);
+    const to = String(site.points?.at(-1)?.createdAt || site.latestAt || "").slice(0, 10);
+    const shown = notesBetween(notes, from, to).slice(-SPARK_NOTES);
+    return shown.length ? { ...site, notes: shown } : site;
+  });
 }

@@ -32,8 +32,9 @@ function isOnePageCheck(row) {
 /** @param {ProgressReport[]} rows */
 const newest = (rows) => rows.reduce((max, row) => (row.createdAt > max ? row.createdAt : max), "");
 
-/** @param {ProgressReport[]} [reports] @param {ProgressSchedule[]} [schedules] @param {{ limit?: number }} [options] */
-export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = {}) {
+/** @param {ProgressReport[]} [reports] @param {ProgressSchedule[]} [schedules]
+ * @returns one row for every host in the reports, the most recently audited first */
+export function buildSiteProgress(reports = [], schedules = []) {
   /** @type {Map<string, ProgressReport[]>} */
   const byPage = new Map();
   for (const report of reports) {
@@ -100,8 +101,7 @@ export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = 
         nextCheckAt: nextCheckByHost.get(host) || ""
       };
     })
-    .sort((a, b) => String(b.latestAt).localeCompare(String(a.latestAt)))
-    .slice(0, limit);
+    .sort((a, b) => String(b.latestAt).localeCompare(String(a.latestAt)));
 }
 
 const DAY_MS = 86_400_000;
