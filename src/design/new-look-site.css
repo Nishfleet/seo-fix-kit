@@ -7598,7 +7598,7 @@
 @media (max-width: 640px) {
   :root[data-look="new"] body[data-site-header] main .tool-panel-head {
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: 12px;
   }
 
   :root[data-look="new"] body[data-site-header] main .tool-panel-head h2 {
