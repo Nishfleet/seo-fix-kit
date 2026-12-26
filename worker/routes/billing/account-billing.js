@@ -30,6 +30,12 @@ import { proTrialDays, proTrialEligible, proTrialEndsAt } from "../../lib/pro-tr
 import { repairProposalSummariesForFixRequests } from "../../lib/repair-proposal-summary.js";
 import { teaserReportsOn } from "../../lib/plan-access.js";
 
+/** @typedef {import("./catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {import("../../../shared/dodo.js").DodoCheckoutConfigStatus} DodoCheckoutConfigStatus */
+/** @typedef {{ host: string, siteClaimId: string, auditScheduleId: string }} EligibleSite */
+/** @typedef {{ targetHost?: string, host?: string, targetUrl?: string | null, url?: string | null }} MonitoringTargetInput */
+
+/** @param {Request} request @param {Env} env */
 export async function getPublicPlanPricing(request, env) {
   const { teaser, plans, region } = await loadPublicPlans(env, { country: dodoCountryFromRequest(request) });
   return new Response(JSON.stringify({ ok: true, teaser, plans, region }), {
@@ -41,6 +47,7 @@ export async function getPublicPlanPricing(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getFixPackPricingPreview(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -70,8 +77,10 @@ export async function getFixPackPricingPreview(request, env) {
     return jsonNoStore(
       {
         ok: false,
-        code: error?.code || "PRICING_UNAVAILABLE",
-        message: error?.message || "Dodo Payments did not return a price. Try again in a minute.",
+        code: /** @type {{ code?: string } | undefined} */ (error)?.code || "PRICING_UNAVAILABLE",
+        message:
+          /** @type {Error | undefined} */ (error)?.message ||
+          "Dodo Payments did not return a price. Try again in a minute.",
         pricing: {
           status: "unavailable",
           source: "dodo"
@@ -82,6 +91,7 @@ export async function getFixPackPricingPreview(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getBillingSummary(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -121,6 +131,7 @@ export async function getBillingSummary(request, env) {
     monitoringCheckoutReady,
     repairSprintCheckoutReady: repairSprintConfig.checkoutReady
   });
+  /** @type {D1Result<FixRequestRecord>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT *
      FROM fix_requests
@@ -221,7 +232,9 @@ export async function getBillingSummary(request, env) {
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function billingPortalReference(env, ownerEmail) {
+  /** @type {{ subscription_id: string } | null} */
   const subscription = await env.WAITLIST_DB.prepare(
     `SELECT subscription_id FROM offer_entitlements
      WHERE owner_email = ? AND source = 'dodo_subscription' AND subscription_id IS NOT NULL AND subscription_id != ''
@@ -230,6 +243,7 @@ async function billingPortalReference(env, ownerEmail) {
     .bind(ownerEmail)
     .first();
   if (subscription?.subscription_id) return { kind: "subscriptions", id: String(subscription.subscription_id) };
+  /** @type {{ payment_id: string } | null} */
   const payment = await env.WAITLIST_DB.prepare(
     `SELECT payment_id FROM fix_requests
      WHERE owner_email = ? AND is_test = 0 AND payment_id IS NOT NULL AND payment_id != ''
@@ -241,6 +255,7 @@ async function billingPortalReference(env, ownerEmail) {
   return null;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function openBillingPortal(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -272,7 +287,7 @@ export async function openBillingPortal(request, env) {
     if (!session.response.ok || !url) throw new Error(`Dodo portal session ${session.response.status}`);
     return jsonNoStore({ ok: true, url });
   } catch (error) {
-    console.error("billing portal failed", error?.message);
+    console.error("billing portal failed", /** @type {Error | undefined} */ (error)?.message);
     return jsonNoStore(
       { error: "Dodo Payments didn't open the billing page. Try again in a minute, or email support@seofixkit.com." },
       502
@@ -280,6 +295,7 @@ export async function openBillingPortal(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {{ ownerEmail?: string }} access @param {DodoCheckoutConfigStatus} config */
 export async function billingPricingState(request, env, access, config) {
   if (!config.checkoutReady) {
     return {
@@ -299,14 +315,18 @@ export async function billingPricingState(request, env, access, config) {
       source: "dodo",
       environment: config.environment || "",
       missing: [],
-      message: error?.message || "Dodo Payments did not return a price. Try again in a minute."
+      message:
+        /** @type {Error | undefined} */ (error)?.message ||
+        "Dodo Payments did not return a price. Try again in a minute."
     };
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function activeAuditScheduleCount(env, ownerEmail) {
   if (!ownerEmail) return 0;
   try {
+    /** @type {{ count: number } | null} */
     const row = await env.WAITLIST_DB.prepare(
       `SELECT COUNT(*) AS count
        FROM audit_schedules
@@ -321,6 +341,7 @@ async function activeAuditScheduleCount(env, ownerEmail) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function monitoringCheckoutEligibilitySummary(env, ownerEmail) {
   try {
     const context = await monitoringCheckoutContext(env, { ownerEmail }, {});
@@ -336,6 +357,7 @@ async function monitoringCheckoutEligibilitySummary(env, ownerEmail) {
   }
 }
 
+/** @param {{ status?: string }} [monitoring] @param {{ checkoutReady?: boolean }} [config] */
 function billingSubscriptionState(monitoring = {}, config = {}) {
   if (monitoring.status === "active") {
     return {
@@ -359,31 +381,36 @@ function billingSubscriptionState(monitoring = {}, config = {}) {
   };
 }
 
+/** @param {Env} env @param {{ ownerEmail: string }} access @param {MonitoringTargetInput} [body] */
 export async function monitoringCheckoutContext(env, access, body = {}) {
   const requestedHost =
     cleanReportDomain(body.targetHost || body.host || "") || safeHostname(body.targetUrl || body.url || "");
   const [siteRows, scheduleRows] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT id, host, status, updated_at
+    /** @type {Promise<D1Result<{ id: string, host: string | null, status: string, updated_at: string }>>} */ (
+      env.WAITLIST_DB.prepare(
+        `SELECT id, host, status, updated_at
        FROM site_claims
        WHERE owner_email = ?
          AND status = 'verified'
          AND revoked_at IS NULL
        ORDER BY updated_at DESC
        LIMIT 20`
-    )
-      .bind(access.ownerEmail)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT id, target_url, target_host, interval_days, max_pages, updated_at
+      )
+        .bind(access.ownerEmail)
+        .all()
+    ),
+    /** @type {Promise<D1Result<{ id: string, target_url: string | null, target_host: string | null, interval_days: number, max_pages: number, updated_at: string }>>} */ (
+      env.WAITLIST_DB.prepare(
+        `SELECT id, target_url, target_host, interval_days, max_pages, updated_at
        FROM audit_schedules
        WHERE owner_email = ?
          AND status = 'active'
        ORDER BY updated_at DESC
        LIMIT 20`
+      )
+        .bind(access.ownerEmail)
+        .all()
     )
-      .bind(access.ownerEmail)
-      .all()
   ]);
   const sites = siteRows.results
     .map((row) => ({ ...row, host: cleanReportDomain(row.host || "") }))
@@ -395,6 +422,7 @@ export async function monitoringCheckoutContext(env, access, body = {}) {
     }))
     .filter((row) => row.target_host);
 
+  /** @type {Map<string, EligibleSite>} */
   const eligible = new Map();
   for (const site of sites) {
     eligible.set(site.host, { host: site.host, siteClaimId: site.id || "", auditScheduleId: "" });
@@ -421,6 +449,7 @@ export async function monitoringCheckoutContext(env, access, body = {}) {
   };
 }
 
+/** @param {{ targetHost?: string, siteClaimId?: string, auditScheduleId?: string }} [context] */
 export function monitoringCheckoutTargetResponse(context = {}) {
   return {
     targetHost: context.targetHost || "",
@@ -429,6 +458,7 @@ export function monitoringCheckoutTargetResponse(context = {}) {
   };
 }
 
+/** @param {{ status?: number, code?: string, error?: string, message?: string, monitoring?: unknown, target?: unknown, missing?: unknown, eligibleSites?: unknown }} [input] */
 export function monitoringCheckoutErrorResponse({
   status = 503,
   code,

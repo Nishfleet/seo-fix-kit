@@ -535,9 +535,11 @@ export function BetaApp() {
       setSiteStatus("success");
       setSiteMessage(`${host} is removed. Its checks, tracking and automations are stopped.`);
       await refreshAccount();
+      return true;
     } catch (error) {
       setSiteStatus("error");
       setSiteMessage(error.message || "That site wasn’t removed. Try again.");
+      return false;
     }
   }
 
@@ -631,20 +633,21 @@ export function BetaApp() {
     }
   }
 
+  /** @param {string} text confirms a removal: in a toast in the new look, inline in the old one */
+  function developerDone(text) {
+    const inToast = newLookOn();
+    setDeveloperStatus(inToast ? "idle" : "success");
+    setDeveloperMessage(inToast ? "" : text);
+    if (inToast) toast(text);
+  }
+
   async function revokeApiToken(tokenId) {
     setDeveloperStatus("loading");
     setDeveloperMessage("Revoking API key…");
     try {
       await deleteDeveloperToken(tokenId);
       if (tokenId === apiTokenSecretId.current) setApiTokenSecret("");
-      if (newLookOn()) {
-        setDeveloperStatus("idle");
-        setDeveloperMessage("");
-        toast("API key revoked.");
-      } else {
-        setDeveloperStatus("success");
-        setDeveloperMessage("API key revoked.");
-      }
+      developerDone("API key revoked.");
       await refreshDeveloper();
     } catch (error) {
       setDeveloperStatus("error");
@@ -716,8 +719,7 @@ export function BetaApp() {
     setDeveloperMessage("Removing endpoint…");
     try {
       await deleteDeveloperWebhook(webhookId);
-      setDeveloperStatus("success");
-      setDeveloperMessage("Endpoint removed.");
+      developerDone("Endpoint removed.");
       await refreshDeveloper();
     } catch (error) {
       setDeveloperStatus("error");

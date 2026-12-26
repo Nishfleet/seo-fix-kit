@@ -1,5 +1,4 @@
 TS18048: 'parsed.pages' is possibly 'undefined'.
-TS18049: 'resolved.report' is possibly 'null' or 'undefined'.
 TS2322: Type 'string | undefined' is not assignable to type 'string'.
 TS2322: Type '{ url: string; title: string; topKeyword: string; traffic: number | null; value: number | null; refDomains: number | null; keywords: number | null
 TS2339: Property 'upload' does not exist on type '{ status: "ready"; generatedAt: string; domain: string; ownPages: number; competitors: { domain: string; sourc

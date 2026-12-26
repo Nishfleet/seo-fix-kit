@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useId, useState } from "react";
+import { useId, useState } from "react";
+import ContentEditor from "./ContentEditor.jsx";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
@@ -7,8 +8,6 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { contentScoreQuery } from "./report-view-queries.js";
-
-const ContentEditor = lazy(() => import("./ContentEditor.jsx"));
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
@@ -180,9 +179,7 @@ export default function ContentScorePanel({ reportId, siteUrl }) {
         </button>
       </form>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
-      <Suspense fallback={null}>
-        <ContentEditor reportId={reportId} serpAvailable={Boolean(saved.data?.serpAvailable)} />
-      </Suspense>
+      <ContentEditor reportId={reportId} serpAvailable={Boolean(saved.data?.serpAvailable)} />
       <div aria-live="polite">
         {scores.map((score) => (
           <ScoreCard key={`${score.keyword}|${score.page.url}`} score={score} />

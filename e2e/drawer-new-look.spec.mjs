@@ -239,14 +239,24 @@ test("in the new look a drawer whose slide-out never reports its end still close
     content:
       ':root[data-look="new"] .side-panel[open][data-closing] { animation-duration: 1s !important; animation-play-state: paused !important; }'
   });
-  const started = await page.evaluate(() => performance.now());
+  const closed = drawer.evaluate(
+    (element) =>
+      new Promise((resolve) => {
+        let started = 0;
+        new window.MutationObserver((changes, observer) => {
+          if (!started && element.hasAttribute("data-closing")) started = performance.now();
+          if (started && !element.hasAttribute("data-closing")) {
+            observer.disconnect();
+            resolve(performance.now() - started);
+          }
+        }).observe(element, { attributeFilter: ["data-closing"] });
+      })
+  );
   await drawer.getByRole("button", { name: "Close" }).click();
-  await page.waitForFunction((from) => performance.now() - from > 700, started);
-  expect(await drawer.evaluate((element) => element.hasAttribute("data-closing"))).toBe(true);
+  const closedAfter = await closed;
   await expect(drawer).toBeHidden();
-  const closedAfter = await page.evaluate((from) => performance.now() - from, started);
-  expect(closedAfter).toBeGreaterThan(1000);
-  expect(closedAfter).toBeLessThan(2500);
+  expect(closedAfter, "ms from the slide-out starting to the drawer closing, timed in the page").toBeGreaterThan(1000);
+  expect(closedAfter, "ms from the slide-out starting to the drawer closing, timed in the page").toBeLessThan(2500);
 });
 
 test("in the new look the problem drawer steps from its header with J, K and the arrows, like the client panel", async ({

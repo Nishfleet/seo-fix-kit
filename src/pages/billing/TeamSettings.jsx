@@ -148,7 +148,8 @@ export default function TeamSettings() {
                     </small>
                   </span>
                   <ConfirmButton
-                    confirmLabel={`Remove ${member.email || "teammate"}`}
+                    confirmDescription={`Removes ${member.email || member.name || "this teammate"} from the workspace`}
+                    confirmLabel="Confirm remove"
                     disabled={remove.isPending}
                     label="Remove"
                     onConfirm={() => {
@@ -161,7 +162,7 @@ export default function TeamSettings() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon="message">No teammates yet.</EmptyState>
+            <EmptyState icon="people">No teammates yet.</EmptyState>
           )}
           <AddTeammate onDone={refresh} />
           {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}

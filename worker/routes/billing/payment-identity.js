@@ -6,10 +6,21 @@ import { cleanText, normalizeEmail } from "../../lib/text.js";
 import { dodoBrandId, dodoProductMatchesAny, dodoRepairSprintProductId } from "../../../shared/dodo.js";
 import { planProductIds } from "../../../shared/regional-pricing.js";
 
+/** @typedef {import("./catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {import("./catalog.js").FixRequestPaymentRow} FixRequestPaymentRow */
+/** @typedef {ReturnType<typeof import("../../../shared/dodo.js").extractDodoPayment>} DodoPayment */
+/** @typedef {{ queueItemId: string, issueId: string, status?: string }} RepairTarget */
+/** @typedef {{ proposalIds?: string[], approved?: number }} SprintTarget */
+/** @typedef {{ ok: false, reason: string }} IdentityRefused */
+/** @typedef {{ ok: true, state: string, status: string, reason?: undefined }} TargetState */
+/** @typedef {{ ok: true, paymentRole?: string, offerKey?: string, checkoutSessionState?: string, repairTargetState?: string, repairTargetStatus?: string }} IdentityConfirmed A refund or dispute names the paymentRole; a payment names the rest */
+
+/** @param {Env} env @param {string} fixRequestId @returns {Promise<FixRequestRecord | null>} */
 export async function fixRequestById(env, fixRequestId) {
   return env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1").bind(fixRequestId).first();
 }
 
+/** @param {Env} env @param {string} paymentId @param {string} [fixRequestId] @returns {Promise<FixRequestPaymentRow | null>} */
 export async function fixRequestPaymentRecord(env, paymentId, fixRequestId = "") {
   if (!paymentId) return null;
   try {
@@ -27,20 +38,25 @@ export async function fixRequestPaymentRecord(env, paymentId, fixRequestId = "")
   }
 }
 
+/** @param {Env} env @param {{ metadataFixRequestId?: string, checkoutSessionId?: string, paymentId?: string }} payment
+ * @returns {Promise<FixRequestRecord | null>} */
 export async function findFixRequestForPayment(env, payment) {
   if (payment.metadataFixRequestId) {
+    /** @type {FixRequestRecord | null} */
     const row = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1")
       .bind(payment.metadataFixRequestId)
       .first();
     if (row?.id) return row;
   }
   if (payment.checkoutSessionId) {
+    /** @type {FixRequestRecord | null} */
     const row = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE checkout_session_id = ? LIMIT 1")
       .bind(payment.checkoutSessionId)
       .first();
     if (row?.id) return row;
   }
   if (payment.paymentId) {
+    /** @type {FixRequestRecord | null} */
     const row = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE payment_id = ? LIMIT 1")
       .bind(payment.paymentId)
       .first();
@@ -51,6 +67,8 @@ export async function findFixRequestForPayment(env, payment) {
   return null;
 }
 
+/** @param {Env} env @param {string} eventType @param {DodoPayment} payment @param {FixRequestRecord} fixRequest
+ * @returns {Promise<IdentityRefused | IdentityConfirmed>} */
 export async function dodoPaymentIdentityStatus(env, eventType, payment, fixRequest) {
   if (isRefundOrDisputeEvent(eventType)) {
     if (payment.paymentId && fixRequest.payment_id && payment.paymentId === fixRequest.payment_id) {
@@ -96,6 +114,7 @@ export async function dodoPaymentIdentityStatus(env, eventType, payment, fixRequ
     }
     checkoutSessionState = "superseded";
   }
+  /** @type {TargetState | null} */
   let repairTargetState = null;
   const sprintTarget = checkoutRepairSprintTargetFromJson(fixRequest.checkout_repair_json || "");
   const repairTarget = sprintTarget ? null : checkoutRepairTargetFromJson(fixRequest.checkout_repair_json || "");
@@ -137,11 +156,12 @@ export async function dodoPaymentIdentityStatus(env, eventType, payment, fixRequ
   };
 }
 
+/** @param {Env} env @param {string} [productKey] */
 function dodoPaymentProductForKey(env, productKey = "") {
   if (productKey === FIX_PACK_OFFER.productKey) {
     return {
       offerKey: OFFER_KEYS.FIX_PACK,
-      productIds: planProductIds(env, FIX_PACK_ENV)
+      productIds: planProductIds(/** @type {Partial<Env>} */ (env), FIX_PACK_ENV)
     };
   }
   if (productKey === REPAIR_SPRINT_OFFER.productKey) {
@@ -153,8 +173,11 @@ function dodoPaymentProductForKey(env, productKey = "") {
   return { offerKey: "", productIds: [] };
 }
 
+/** @param {Env} env @param {{ report_id?: string, owner_email?: string }} fixRequest @param {Partial<RepairTarget>} repairTarget
+ * @returns {Promise<IdentityRefused | TargetState>} */
 async function checkoutRepairTargetFulfillmentState(env, fixRequest = {}, repairTarget = {}) {
   if (!repairTarget.queueItemId || !repairTarget.issueId) return { ok: false, reason: "repair_target_mismatch" };
+  /** @type {{ id: string, issue_id: string, status: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, issue_id, status
      FROM repair_queue_items
@@ -172,7 +195,10 @@ async function checkoutRepairTargetFulfillmentState(env, fixRequest = {}, repair
   return { ok: true, state: "active", status };
 }
 
+/** @param {Env} env @param {{ id?: string, report_id?: string, owner_email?: string }} fixRequest @param {SprintTarget} sprintTarget
+ * @returns {Promise<IdentityRefused | TargetState>} */
 export async function checkoutRepairSprintFulfillmentState(env, fixRequest = {}, sprintTarget = {}) {
+  /** @type {D1Result<{ id: string, issue_id: string, approval_status: string, execution_mode: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, issue_id, approval_status, execution_mode
      FROM repair_proposals
@@ -200,6 +226,7 @@ export async function checkoutRepairSprintFulfillmentState(env, fixRequest = {},
   return { ok: true, state: "active", status: "approved" };
 }
 
+/** @param {Env} env @param {string} webhookId @param {string} status @param {unknown} [error] @param {string} [fixRequestId] */
 export async function markDodoWebhookProcessed(env, webhookId, status, error = "", fixRequestId = "") {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(

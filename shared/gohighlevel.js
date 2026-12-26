@@ -23,12 +23,17 @@ export const GHL_SUMMARY_FIELDS = {
 };
 const REFRESH_EARLY_MS = 5 * 60_000;
 
+/** @typedef {{ accessToken: string, refreshToken: string, expiresAt: number, userType: "Company" | "Location", locationId: string, companyId: string, scope: string }} GhlTokenRecord */
+/** @typedef {{ email?: unknown, url?: unknown, score?: unknown, problems?: unknown }} GhlLead */
+
+/** @param {unknown} value @param {number} [max] */
 const clean = (value, max = 300) =>
   String(value ?? "")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .trim()
     .slice(0, max);
 
+/** @param {{ clientId: string, appId?: string, redirectUri: string, state: string }} options */
 export function ghlAuthorizeUrl({ clientId, appId, redirectUri, state }) {
   const url = new URL(GHL_AUTHORIZE_URL);
   url.searchParams.set("response_type", "code");
@@ -40,6 +45,7 @@ export function ghlAuthorizeUrl({ clientId, appId, redirectUri, state }) {
   return url.toString();
 }
 
+/** @param {{ clientId: string, clientSecret: string, code?: string, refreshToken?: string, redirectUri?: string, userType?: string }} options */
 export function ghlTokenForm({ clientId, clientSecret, code, refreshToken, redirectUri, userType }) {
   const form = new URLSearchParams({ client_id: clientId, client_secret: clientSecret });
   if (refreshToken) {
@@ -47,13 +53,18 @@ export function ghlTokenForm({ clientId, clientSecret, code, refreshToken, redir
     form.set("refresh_token", refreshToken);
   } else {
     form.set("grant_type", "authorization_code");
-    form.set("code", code);
+    /** @description Without a refresh token this is the authorization-code exchange, whose caller always passes the code from HighLevel's redirect. */
+    const authCode = /** @type {string} */ (code);
+    form.set("code", authCode);
     if (redirectUri) form.set("redirect_uri", redirectUri);
   }
   if (userType) form.set("user_type", userType);
   return form;
 }
 
+/** @param {{ access_token?: unknown, refresh_token?: unknown, expires_in?: unknown, userType?: unknown, locationId?: unknown, companyId?: unknown, scope?: unknown }} [payload]
+ * @param {number} [now]
+ * @returns {GhlTokenRecord | null} */
 export function ghlTokenRecord(payload = {}, now = Date.now()) {
   if (!payload.access_token) return null;
   return {
@@ -67,9 +78,11 @@ export function ghlTokenRecord(payload = {}, now = Date.now()) {
   };
 }
 
+/** @param {{ accessToken?: unknown, expiresAt?: unknown } | null | undefined} record @param {number} [now] */
 export const ghlTokenFresh = (record, now = Date.now()) =>
-  Boolean(record?.accessToken) && Number(record.expiresAt || 0) - REFRESH_EARLY_MS > now;
+  Boolean(record?.accessToken) && Number(record?.expiresAt || 0) - REFRESH_EARLY_MS > now;
 
+/** @param {unknown} [value] */
 export function ghlHost(value = "") {
   const text = String(value || "").trim();
   if (!text) return "";
@@ -80,6 +93,7 @@ export function ghlHost(value = "") {
   }
 }
 
+/** @param {string} locationId @param {GhlLead} lead */
 export function ghlLeadContact(locationId, lead) {
   return {
     locationId,
@@ -90,6 +104,7 @@ export function ghlLeadContact(locationId, lead) {
   };
 }
 
+/** @param {{ locationId: string, pipelineId: string, stageId?: string | null }} link @param {string} contactId @param {GhlLead} lead */
 export function ghlLeadOpportunity(link, contactId, lead) {
   const host = ghlHost(lead.url) || clean(lead.url, 100);
   return {
@@ -103,6 +118,7 @@ export function ghlLeadOpportunity(link, contactId, lead) {
   };
 }
 
+/** @param {GhlLead} lead @param {{ title?: unknown }[]} [problems] @param {string} [origin] */
 export function ghlLeadNote(lead, problems = [], origin = "") {
   const lines = [
     `SEO Fix Kit audit of ${lead.url}`,
@@ -113,6 +129,7 @@ export function ghlLeadNote(lead, problems = [], origin = "") {
   return { body: lines.join("\n").slice(0, 5000) };
 }
 
+/** @param {{ score?: unknown, critical?: unknown, reportUrl?: unknown, auditedAt?: unknown }} summary */
 export function ghlSummaryValues({ score, critical, reportUrl, auditedAt }) {
   return [
     [GHL_SUMMARY_FIELDS.score, `${Number(score) || 0}/100`],
@@ -122,20 +139,25 @@ export function ghlSummaryValues({ score, critical, reportUrl, auditedAt }) {
   ].map(([name, value]) => ({ name, value }));
 }
 
+/** @typedef {{ id?: unknown, name?: unknown, stages?: unknown }} GhlPipelinePayload */
+/** @param {{ pipelines?: unknown }} [payload] */
 export function ghlPipelines(payload = {}) {
-  return (Array.isArray(payload.pipelines) ? payload.pipelines : []).slice(0, 50).map((pipeline) => ({
+  /** @description HighLevel's pipelines endpoint lists pipeline objects, each with a list of stage objects. */
+  const pipelines = /** @type {GhlPipelinePayload[]} */ (Array.isArray(payload.pipelines) ? payload.pipelines : []);
+  return pipelines.slice(0, 50).map((pipeline) => ({
     id: clean(pipeline.id, 100),
     name: clean(pipeline.name, 200),
-    stages: (Array.isArray(pipeline.stages) ? pipeline.stages : [])
+    stages: /** @type {{ id?: unknown, name?: unknown }[]} */ (Array.isArray(pipeline.stages) ? pipeline.stages : [])
       .slice(0, 50)
       .map((stage) => ({ id: clean(stage.id, 100), name: clean(stage.name, 200) }))
   }));
 }
 
+/** @param {{ type?: unknown, locationId?: unknown, companyId?: unknown } | null} [event] */
 export function ghlUninstallTarget(event = {}) {
   if (String(event?.type || "").toUpperCase() !== "UNINSTALL") return null;
-  const locationId = clean(event.locationId, 100);
-  const companyId = clean(event.companyId, 100);
+  const locationId = clean(event?.locationId, 100);
+  const companyId = clean(event?.companyId, 100);
   if (locationId) return { locationId };
   if (companyId) return { companyId };
   return null;

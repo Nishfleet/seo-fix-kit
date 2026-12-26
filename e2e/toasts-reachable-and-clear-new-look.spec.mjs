@@ -164,12 +164,12 @@ test("removing a teammate moves focus to the next teammate's Remove, then to the
   await expect(item(mates[1])).toBeVisible();
 
   await item(mates[0]).getByRole("button", { name: "Remove", exact: true }).click();
-  await page.getByRole("button", { name: `Remove ${mates[0]}`, exact: true }).click();
+  await item(mates[0]).getByRole("button", { name: "Confirm remove", exact: true }).click();
   await expect(item(mates[0])).toHaveCount(0);
   await expect(item(mates[1]).getByRole("button", { name: "Remove", exact: true })).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: `Remove ${mates[1]}`, exact: true }).press("Enter");
+  await item(mates[1]).getByRole("button", { name: "Confirm remove", exact: true }).press("Enter");
   await expect(item(mates[1])).toHaveCount(0);
   await expect(card.getByRole("heading", { name: "Teammates", exact: true })).toBeFocused();
 });

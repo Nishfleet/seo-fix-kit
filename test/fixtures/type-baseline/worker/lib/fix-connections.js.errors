@@ -8,7 +8,6 @@ TS2339: Property 'meta_json' does not exist on type '{}'.
 TS2339: Property 'provider' does not exist on type '{}'.
 TS2339: Property 'provider' does not exist on type '{}'.
 TS2339: Property 'provider' does not exist on type '{}'.
-TS2339: Property 'rateLimitWaitMs' does not exist on type '{ provider: string; label: string; supportedKeys: () => string[]; resolve(connection: any, pageUrl: a
 TS2339: Property 'refreshToken' does not exist on type '{ accessToken: string; }'.
 TS2339: Property 'site_host' does not exist on type '{}'.
 TS2339: Property 'waitMs' does not exist on type '{}'.

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-/** @param {{ label: import("react").ReactNode, confirmLabel: import("react").ReactNode, onConfirm: () => void, disabled?: boolean, className?: string, describedBy?: string, ref?: (node: HTMLButtonElement | null) => void }} props
- *   describedBy names the element that explains the button; ref receives the opening button, so a list can move focus
- *   to another row's action once this row is removed */
+/** @param {{ label: import("react").ReactNode, confirmLabel: import("react").ReactNode, confirmDescription?: string, onConfirm: () => void, disabled?: boolean, className?: string, describedBy?: string, ref?: (node: HTMLButtonElement | null) => void }} props
+ *   describedBy names the element that explains the button; confirmDescription says what the armed button acts on
+ *   (such as whose access it removes) without lengthening its label; ref receives the opening button, so a list can
+ *   move focus to another row's action once this row is removed */
 export function ConfirmButton({
   label,
   confirmLabel,
+  confirmDescription = "",
   onConfirm,
   disabled = false,
   className = "text-button",
@@ -17,6 +19,7 @@ export function ConfirmButton({
   const labelRef = useRef(null);
   const wasAsking = useRef(false);
   const confirmed = useRef(false);
+  const descriptionId = useId();
   useEffect(() => {
     const lost = !document.activeElement || document.activeElement === document.body;
     if (asking) confirmRef.current?.focus();
@@ -56,7 +59,13 @@ export function ConfirmButton({
   };
   return (
     <span className="confirm-inline" onBlur={disarmOnLeave}>
+      {confirmDescription && (
+        <span className="sr-only" id={descriptionId}>
+          {confirmDescription}
+        </span>
+      )}
       <button
+        aria-describedby={confirmDescription ? descriptionId : undefined}
         className={`${className} danger-text`.trim()}
         disabled={disabled}
         onClick={() => {

@@ -77,6 +77,18 @@ import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {any} DataForSeoPayload A DataForSEO API answer (vendor JSON) */
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} ResearchFetcher */
+/** @typedef {{ ownerEmail: string, accessMode?: unknown, scope?: import("./spend-budget.js").FixPackScope | null }} ResearchWho The signed-in account a lookup is charged to */
+/** @typedef {Awaited<ReturnType<typeof monthlyAllowance>>} Allowance */
+/** @typedef {(cost: number) => Promise<(error: unknown) => never>} ResearchCharge Takes the cost from the allowance; the function it returns refunds an unbilled call and rethrows */
+/** @typedef {{ fetcher?: ResearchFetcher, now?: number }} ResearchOptions */
+/** @typedef {{ checkedAt: string, cached: boolean }} CacheStamp */
+/** @typedef {{ target: string | undefined, market: string, tag: string }} TargetTask */
+/** @typedef {{ position: number, url: string, domain: string, title?: string }} SerpOrganicRow */
+/** @typedef {{ keyword: string, global: number | null, countries: unknown[] }} GlobalVolumeRow */
+/** @typedef {[string, Record<string, unknown>]} PathTask A DataForSEO endpoint and the task sent to it */
+
 const API = "https://api.dataforseo.com/v3";
 const TIMEOUT_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -91,20 +103,25 @@ const CACHE = {
   ads: 7 * DAY_MS
 };
 
+/** @param {Env & { PAID_RESEARCH?: string }} env */
 export const researchOn = (env) => dataForSeoOn(env) && String(env?.PAID_RESEARCH ?? "").trim() !== "false";
 
 export class ResearchError extends Error {
+  /** @param {string} message @param {number} status */
   constructor(message, status) {
     super(message);
     this.status = status;
   }
 }
 
+/** @param {string} text */
 async function sha256(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** @param {Env} env @param {string} path @param {Record<string, unknown>} task @param {ResearchFetcher} fetcher
+ * @returns {Promise<DataForSeoPayload>} */
 async function ask(env, path, task, fetcher) {
   const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
   const response = await fetcher(`${API}${path}`, {
@@ -120,8 +137,12 @@ async function ask(env, path, task, fetcher) {
   return payload;
 }
 
+/** @template {object} T
+ * @param {Env} env @param {string} key @param {number} maxAge @param {number} now @param {() => Promise<T>} load
+ * @returns {Promise<T & CacheStamp>} */
 async function cached(env, key, maxAge, now, load) {
   const object = await env.REPORTS?.get(key);
+  /** @type {(T & { checkedAt: string }) | null} */
   const body = object ? await object.json().catch(() => null) : null;
   if (body && now - Date.parse(body.checkedAt) < maxAge) return { ...body, cached: true };
   const fresh = { ...(await load()), checkedAt: new Date(now).toISOString() };
@@ -129,6 +150,9 @@ async function cached(env, key, maxAge, now, load) {
   return { ...fresh, cached: false };
 }
 
+/** @template T
+ * @param {Env} env @param {ResearchWho} who @param {string} vendor @param {number} now
+ * @param {(charge: ResearchCharge, allowance: Allowance) => Promise<T>} run @returns {Promise<T>} */
 async function withAllowance(env, who, vendor, now, run) {
   if (!researchOn(env))
     throw new ResearchError("Keyword and backlink research needs the data provider to be set up.", 503);
@@ -136,6 +160,7 @@ async function withAllowance(env, who, vendor, now, run) {
   if (!plan)
     throw new ResearchError("Keyword and backlink research comes with a Fix Pack, Pro or Agency Workspace.", 402);
   const allowance = await monthlyAllowance(env, who.ownerEmail, plan, now);
+  /** @type {ResearchCharge} */
   const charge = async (cost) => {
     if (!(await allowance.take(cost)))
       throw new ResearchError("This month's data allowance for your plan is used up. It resets on the 1st.", 429);
@@ -151,11 +176,15 @@ async function withAllowance(env, who, vendor, now, run) {
   }
 }
 
+const MARKETS = /** @type {Record<string, { language: string, googleGeo: number } | undefined>} */ (KEYWORD_MARKETS);
+
+/** @param {string} market */
 const marketTask = (market) => ({
-  location_code: KEYWORD_MARKETS[market]?.googleGeo || 2840,
-  language_code: languageCode(KEYWORD_MARKETS[market]?.language)
+  location_code: MARKETS[market]?.googleGeo || 2840,
+  language_code: languageCode(MARKETS[market]?.language)
 });
 
+/** @type {Record<string, (seed: string) => PathTask>} */
 const SEED_TASKS = {
   related: (seed) => [
     "/dataforseo_labs/google/related_keywords/live",
@@ -180,6 +209,7 @@ const SEED_TASKS = {
   ]
 };
 
+/** @param {Env} env @param {ResearchWho} who @param {{ mode: string, seed?: string, target?: string, market: string }} input @param {ResearchOptions} [options] */
 export async function keywordResearch(
   env,
   who,
@@ -189,11 +219,12 @@ export async function keywordResearch(
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     if (SEED_TASKS[mode]) {
+      const phrase = /** @type {string} */ (seed);
       const folder = mode === "related" ? "labs-related" : `labs-${mode}`;
-      const key = `research-cache/${folder}/${tag}/${await sha256(seed.toLowerCase())}.json`;
+      const key = `research-cache/${folder}/${tag}/${await sha256(phrase.toLowerCase())}.json`;
       return cached(env, key, CACHE.related, now, async () => {
         const refund = await charge(LABS_COST_USD);
-        const [path, task] = SEED_TASKS[mode](seed);
+        const [path, task] = SEED_TASKS[mode](phrase);
         const payload = await ask(env, path, { ...task, ...marketTask(market) }, fetcher).catch(refund);
         const keywords = parseKeywordList(payload, { questionsOnly: mode === "questions" });
         await saveKeywordFacts(env, market, keywords, now);
@@ -207,6 +238,7 @@ export async function keywordResearch(
   });
 }
 
+/** @param {Env} env @param {ResearchCharge} charge @param {TargetTask} target @param {ResearchFetcher} fetcher @param {number} now */
 function paidFor(env, charge, { target, market, tag }, fetcher, now) {
   return cached(env, `research-cache/labs-paid/${tag}/${target}.json`, CACHE.ranked, now, async () => {
     const refund = await charge(LABS_COST_USD);
@@ -228,6 +260,7 @@ function paidFor(env, charge, { target, market, tag }, fetcher, now) {
   });
 }
 
+/** @type {Record<string, (query: string, market: string) => PathTask>} */
 const ENGINE_TASKS = {
   amazon: (seed, market) => [
     "/dataforseo_labs/amazon/related_keywords/live",
@@ -257,6 +290,7 @@ const ENGINE_TASKS = {
   ]
 };
 
+/** @param {Env} env @param {ResearchWho} who @param {{ mode: string, query: string, market: string }} input @param {ResearchOptions} [options] */
 export async function engineKeywords(
   env,
   who,
@@ -277,6 +311,7 @@ export async function engineKeywords(
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ keywords: string[], marketplace: unknown }} input @param {ResearchOptions} [options] */
 export async function amazonSearchResults(
   env,
   who,
@@ -315,6 +350,7 @@ export async function amazonSearchResults(
   });
 }
 
+/** @param {Env} env @param {ResearchCharge} charge @param {TargetTask} target @param {ResearchFetcher} fetcher @param {number} now */
 function topPages(env, charge, { target, market, tag }, fetcher, now) {
   return cached(env, `research-cache/labs-top-pages/${tag}/${target}.json`, CACHE.ranked, now, async () => {
     const refund = await charge(LABS_COST_USD);
@@ -328,6 +364,7 @@ function topPages(env, charge, { target, market, tag }, fetcher, now) {
   });
 }
 
+/** @param {Env} env @param {ResearchCharge} charge @param {TargetTask} target @param {ResearchFetcher} fetcher @param {number} now */
 function domainOverview(env, charge, { target, market, tag }, fetcher, now) {
   return cached(env, `research-cache/labs-domain-overview/${tag}/${target}.json`, CACHE.ranked, now, async () => {
     const refund = await charge(DOMAIN_OVERVIEW_COST_USD);
@@ -340,6 +377,7 @@ function domainOverview(env, charge, { target, market, tag }, fetcher, now) {
   });
 }
 
+/** @param {Env} env @param {ResearchCharge} charge @param {TargetTask} target @param {ResearchFetcher} fetcher @param {number} now */
 function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
   const key = `research-cache/labs-ranked/${tag}/${target}.json`;
   return cached(env, key, CACHE.ranked, now, async () => {
@@ -361,8 +399,10 @@ function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
   });
 }
 
+/** @param {string} market */
 const marketTag = (market) => `${market.toLowerCase()}-${marketTask(market).language_code}`;
 
+/** @param {Env} env @param {ResearchWho} who @param {{ own: string, competitors: string[], market: string }} input @param {ResearchOptions} [options] */
 export async function keywordGapResearch(
   env,
   who,
@@ -390,6 +430,7 @@ export async function keywordGapResearch(
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ keywords: string[], market: string }} input @param {ResearchOptions} [options] */
 export async function keywordMetrics(env, who, { keywords, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const tag = marketTag(market);
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].sort();
@@ -428,14 +469,18 @@ export async function keywordMetrics(env, who, { keywords, market }, { fetcher =
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ keywords: string[] }} input @param {ResearchOptions} [options] */
 export async function globalVolumes(env, who, { keywords }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].sort();
   const usable = list.filter((keyword) => keyword.length >= 3);
   return withAllowance(env, who, "dataforseo-clickstream", now, async (charge) => {
+    /** @param {string} keyword */
     const keyOf = async (keyword) => `research-cache/global-volume/${await sha256(keyword)}.json`;
+    /** @type {Map<string, GlobalVolumeRow>} */
     const known = new Map();
     for (const keyword of usable) {
       const object = await env.REPORTS?.get(await keyOf(keyword));
+      /** @type {{ row: GlobalVolumeRow, checkedAt: string } | null} */
       const body = object ? await object.json().catch(() => null) : null;
       if (body && now - Date.parse(body.checkedAt) < CACHE.overview) known.set(keyword, body.row);
     }
@@ -461,7 +506,7 @@ export async function globalVolumes(env, who, { keywords }, { fetcher = safeFetc
     return {
       mode: "global",
       keywords: usable
-        .map((keyword) => known.get(keyword))
+        .map((keyword) => /** @type {GlobalVolumeRow} */ (known.get(keyword)))
         .sort((a, b) => (b.global ?? -1) - (a.global ?? -1) || a.keyword.localeCompare(b.keyword)),
       skipped: list.filter((keyword) => keyword.length < 3),
       bought: missing.length,
@@ -470,6 +515,7 @@ export async function globalVolumes(env, who, { keywords }, { fetcher = safeFetc
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ seed: string, market: string }} input @param {{ now?: number }} [options] */
 export async function keywordLibrary(env, who, { seed, market }, { now = Date.now() } = {}) {
   const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode, who.scope || null);
   if (!plan)
@@ -477,6 +523,7 @@ export async function keywordLibrary(env, who, { seed, market }, { now = Date.no
   return { mode: "library", seed, market, keywords: await searchKeywordLibrary(env, market, seed, now) };
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ target: string, market: string }} input @param {ResearchOptions} [options] */
 export async function competitorDomains(env, who, { target, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
@@ -494,6 +541,7 @@ export async function competitorDomains(env, who, { target, market }, { fetcher 
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ target: string, market: string }} input @param {ResearchOptions} [options] */
 export async function competitorAds(env, who, { target, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-ads", now, async (charge) => {
@@ -513,6 +561,7 @@ export async function competitorAds(env, who, { target, market }, { fetcher = sa
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ keywords: string[], market: string, own: unknown }} input @param {ResearchOptions} [options] */
 export async function chatgptAdSightings(
   env,
   who,
@@ -540,6 +589,7 @@ export async function chatgptAdSightings(
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ keyword: string, market: string, domain: string }} input @param {ResearchOptions} [options] */
 export async function serpResults(
   env,
   who,
@@ -550,7 +600,7 @@ export async function serpResults(
   return withAllowance(env, who, `${serpProvider(env)}-serp-results`, now, async (charge, allowance) => {
     try {
       const serp = await googleSerp(env, keyword, market, fetcher, now, allowance);
-      const own = serp.organic.find((row) => row.domain === domain);
+      const own = serp.organic.find((/** @type {SerpOrganicRow} */ row) => row.domain === domain);
       return {
         keyword,
         market,
@@ -558,10 +608,15 @@ export async function serpResults(
         checkedAt: serp.checkedAt,
         cached: Boolean(serp.cached),
         yourPosition: own?.position ?? null,
-        organic: serp.organic
-          .slice(0, 10)
-          .map((row) => ({ position: row.position, url: row.url, domain: row.domain, title: row.title || "" })),
-        aiOverview: serp.aiOverview ? serp.aiOverview.references.map((ref) => ref.domain) : null,
+        organic: serp.organic.slice(0, 10).map((/** @type {SerpOrganicRow} */ row) => ({
+          position: row.position,
+          url: row.url,
+          domain: row.domain,
+          title: row.title || ""
+        })),
+        aiOverview: serp.aiOverview
+          ? serp.aiOverview.references.map((/** @type {{ domain: string }} */ ref) => ref.domain)
+          : null,
         features: serp.features || null
       };
     } catch (error) {
@@ -572,6 +627,7 @@ export async function serpResults(
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ target: string }} input @param {ResearchOptions} [options] */
 export async function backlinkDepth(env, who, { target }, { fetcher = safeFetch, now = Date.now() } = {}) {
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
     const [summary, history] = await Promise.all([
@@ -608,6 +664,8 @@ export async function backlinkDepth(env, who, { target }, { fetcher = safeFetch,
   });
 }
 
+/** @param {string} report @param {{ target: string, rivals?: string[], own?: string }} subject @param {number} now
+ * @returns {{ path: string, task: Record<string, unknown> }} */
 function linkTask(report, { target, rivals = [], own = "" }, now) {
   const base = { limit: BACKLINK_LIST_ROWS, include_subdomains: true, rank_scale: "one_hundred" };
   if (report === "referring_domains")
@@ -663,6 +721,7 @@ function linkTask(report, { target, rivals = [], own = "" }, now) {
   };
 }
 
+/** @param {string} report @param {DataForSeoPayload} payload @param {string[]} rivals */
 function parseLinks(report, payload, rivals) {
   if (report === "referring_domains") return parseReferringDomains(payload);
   if (report === "anchors") return parseAnchors(payload);
@@ -671,6 +730,8 @@ function parseLinks(report, payload, rivals) {
   return parseBacklinkList(payload);
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ report: string, target?: string, rivals?: string[], own?: string }} input
+ * @param {ResearchOptions & { privateAddressResolver?: (hostname: string) => Promise<boolean> }} [options] */
 export async function backlinkReport(
   env,
   who,
@@ -699,6 +760,7 @@ export async function backlinkReport(
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ targets: string[], market: string }} input @param {ResearchOptions} [options] */
 export async function bulkTraffic(env, who, { targets, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(targets)].sort();
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
@@ -716,11 +778,13 @@ export async function bulkTraffic(env, who, { targets, market }, { fetcher = saf
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ targets: string[], market: string }} input @param {ResearchOptions} [options] */
 export async function bulkDomains(env, who, { targets, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(targets)].sort();
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge, allowance) => {
     const key = `link-cache/dataforseo-bulk/${await sha256(`${market}:${list.join(",")}`)}.json`;
     const loaded = await cached(env, key, CACHE.links, now, async () => {
+      /** @type {[string, Record<string, unknown>, number][]} */
       const calls = [
         ["/backlinks/bulk_ranks/live", { targets: list, rank_scale: "one_hundred" }, BULK_LINKS_COST_USD(list.length)],
         ["/backlinks/bulk_referring_domains/live", { targets: list }, BULK_LINKS_COST_USD(list.length)],
@@ -730,6 +794,7 @@ export async function bulkDomains(env, who, { targets, market }, { fetcher = saf
           BULK_TRAFFIC_COST_USD(list.length)
         ]
       ];
+      /** @type {((error: unknown) => never)[]} */
       const refunds = [];
       try {
         for (const [, , cost] of calls) refunds.push(await charge(cost));
@@ -742,6 +807,7 @@ export async function bulkDomains(env, who, { targets, market }, { fetcher = saf
       );
       const settled = [ranks, referring, traffic];
       if (settled.every((result) => result.status === "rejected")) throw settled[0].reason;
+      /** @param {PromiseSettledResult<DataForSeoPayload>} result */
       const value = (result) => (result.status === "fulfilled" ? result.value : null);
       return {
         rows: parseBulkDomains(list, { ranks: value(ranks), referring: value(referring), traffic: value(traffic) }),
@@ -762,6 +828,7 @@ export async function bulkDomains(env, who, { targets, market }, { fetcher = saf
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ seed: string, own?: string, linkingDomains?: string[] }} input @param {ResearchOptions} [options] */
 export async function contentExplorer(
   env,
   who,
@@ -783,13 +850,20 @@ export async function contentExplorer(
     return {
       mode: "content",
       seed,
-      pages: markContentPages(loaded.rows, { own, linkingDomains }),
+      pages: markContentPages(
+        loaded.rows,
+        /** @type {Parameters<typeof markContentPages>[1]} shared/research-data.js infers never[] from its [] default */ ({
+          own,
+          linkingDomains
+        })
+      ),
       checkedAt: loaded.checkedAt,
       cached: loaded.cached
     };
   });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {{ keywords: string[], market: string }} input @param {ResearchOptions} [options] */
 export async function aiSearchVolumes(env, who, { keywords, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase().replace(/\s+/g, " ").trim()))]
     .filter(Boolean)
@@ -814,6 +888,8 @@ export async function aiSearchVolumes(env, who, { keywords, market }, { fetcher 
   );
 }
 
+/** @param {Env} env @param {ResearchWho} who
+ * @param {{ target: { element: unknown, kind: string, value: string }, platform: string, market: string }} input @param {ResearchOptions} [options] */
 export async function llmMentions(
   env,
   who,
@@ -830,6 +906,7 @@ export async function llmMentions(
       CACHE.summary,
       now,
       async () => {
+        /** @param {string} path @param {Record<string, unknown>} extra */
         const call = async (path, extra) => {
           const refund = await charge(LLM_MENTION_CALL_USD);
           return ask(env, path, { ...base, ...extra }, fetcher).catch(refund);

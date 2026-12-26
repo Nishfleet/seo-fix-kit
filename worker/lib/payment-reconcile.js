@@ -171,8 +171,11 @@ export async function reconcileOrder(env, ctx, row, now = Date.now()) {
   try {
     answer = await askDodo(env, row);
   } catch (error) {
-    console.error("Payment reconcile: Dodo lookup failed", { fixRequestId: row.id, error: error?.message });
-    return finish("failed", { error: `dodo_lookup: ${error?.message || "failed"}` });
+    console.error("Payment reconcile: Dodo lookup failed", {
+      fixRequestId: row.id,
+      error: /** @type {Error | undefined} */ (error)?.message
+    });
+    return finish("failed", { error: `dodo_lookup: ${/** @type {Error | undefined} */ (error)?.message || "failed"}` });
   }
   if (!answer.paid) return finish("unpaid", { paymentId: answer.paymentId });
 

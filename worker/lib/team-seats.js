@@ -2,13 +2,16 @@ import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "./offers.j
 import { hasAgencyExtras, hasAnyPaidPlan } from "./paid-features.js";
 import { teaserReportsOn } from "./plan-access.js";
 
+/** @param {Env} env @param {string} ownerEmail @param {{ accessMode?: unknown } | null} [access] */
 export async function teammatesAllowed(env, ownerEmail, access = null) {
   if (!teaserReportsOn(env)) return true;
   if (await hasAnyPaidPlan(env, ownerEmail, access)) return true;
   return hasAgencyExtras(env, ownerEmail, access);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {{ accessMode?: unknown } | null} [access] */
 export async function workspaceSeats(env, ownerEmail, access = null) {
+  /** @type {D1Result<{ id: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id FROM team_members WHERE owner_email = ? AND status = 'active' AND (revoked_at IS NULL OR revoked_at = '')
       ORDER BY created_at ASC, id ASC LIMIT 200`

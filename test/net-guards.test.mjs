@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isRepeatSubmit } from "../src/lib/submit-guard.js";
 
-test("a second submit of the same form within 300ms is a repeat", () => {
-  assert.equal(isRepeatSubmit(undefined, 1000), false);
-  assert.equal(isRepeatSubmit(1000, 1010), true);
-  assert.equal(isRepeatSubmit(1000, 1299), true);
-  assert.equal(isRepeatSubmit(1000, 1300), false);
-  assert.equal(isRepeatSubmit(1000, 900), false);
+test("a second submit of the same values within 300ms is a repeat", () => {
+  const at = (ms, values = "a") => ({ at: ms, values });
+  assert.equal(isRepeatSubmit(undefined, at(1000)), false);
+  assert.equal(isRepeatSubmit(at(1000), at(1010)), true);
+  assert.equal(isRepeatSubmit(at(1000), at(1299)), true);
+  assert.equal(isRepeatSubmit(at(1000), at(1300)), false);
+  assert.equal(isRepeatSubmit(at(1000), at(900)), false);
+});
+
+test("a quick second submit with new values goes through, so a form that clears and is filled again is never swallowed", () => {
+  assert.equal(isRepeatSubmit({ at: 1000, values: "First note" }, { at: 1100, values: "Second note" }), false);
 });
 
 test("a failed import is tried again before it gives up", async () => {
