@@ -122,6 +122,7 @@ async function sendWorkerEmail(
   try {
     result = await send;
   } catch (error) {
+    if (error && typeof error === "object") Object.assign(error, { providerCalled: true });
     await recordSendFailure(env, { tag, hashes: screened.hashes, error, ownerHash });
     throw error;
   }

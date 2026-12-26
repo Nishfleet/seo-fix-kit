@@ -1,4 +1,10 @@
-import { BULK_QUOTA_RESERVED, RECIPIENT_SUPPRESSED, emailErrorCode, sendFailureIsRetryable } from "./email-guard.js";
+import {
+  BULK_QUOTA_RESERVED,
+  RECIPIENT_SUPPRESSED,
+  emailErrorCode,
+  sendFailureIsRetryable,
+  sendOutcomeFor
+} from "./email-guard.js";
 
 const CLAIM_LEASE_MS = 10 * 60_000;
 const MAX_SEND_ATTEMPTS = 5;
@@ -17,13 +23,14 @@ function retryDelayMs(attempts) {
   return RETRY_BACKOFF_MS[Math.min(Math.max(attempts, 1), RETRY_BACKOFF_MS.length) - 1];
 }
 
-/** @typedef {{ table: string, keyColumns: string[], keyOf: (claim: any) => unknown[], insertColumns?: string[], insertOf?: (claim: any) => unknown[] }} EmailClaimStore
+/** @typedef {{ table: string, keyColumns: string[], keyOf: (claim: any) => unknown[], insertColumns?: string[], insertOf?: (claim: any) => unknown[], atMostOnce?: boolean }} EmailClaimStore
  * insertColumns and insertOf are optional: more columns written when the email's row is first inserted, such as the owner a row is deleted with.
  */
 
 /** @type {EmailClaimStore} */
 const LIFECYCLE_EMAIL_STORE = Object.freeze({
   table: "lifecycle_emails",
+  atMostOnce: true,
   keyColumns: ["owner_email", "kind"],
   keyOf: (/** @type {{ ownerEmail: string, kind: string }} */ claim) => [claim.ownerEmail, claim.kind]
 });
@@ -57,12 +64,12 @@ async function releaseExpiredEmailClaims(db, now, store = LIFECYCLE_EMAIL_STORE)
   const at = now.toISOString();
   const result = await db
     .prepare(
-      `UPDATE ${table} SET status = CASE WHEN attempts >= ? THEN 'failed' ELSE 'retry' END,
+      `UPDATE ${table} SET status = CASE WHEN ? = 1 OR attempts >= ? THEN 'failed' ELSE 'retry' END,
         next_attempt_at = ?, lease_until = NULL, updated_at = ?,
         last_error = COALESCE(last_error, 'The claim expired before the send was confirmed.')
       WHERE status = 'sending' AND lease_until IS NOT NULL AND lease_until <= ?`
     )
-    .bind(MAX_SEND_ATTEMPTS, at, at, at)
+    .bind(store.atMostOnce ? 1 : 0, MAX_SEND_ATTEMPTS, at, at, at)
     .run();
   return Number(result?.meta?.changes || 0);
 }
@@ -91,7 +98,7 @@ async function claimEmail(db, email, store = LIFECYCLE_EMAIL_STORE) {
         claim_id = excluded.claim_id, lease_until = excluded.lease_until, sent_at = excluded.sent_at,
         updated_at = excluded.updated_at
       WHERE (${table}.attempts < ? AND ((${table}.status = 'retry' AND ${table}.next_attempt_at <= ?)
-        OR (${table}.status = 'sending' AND ${table}.lease_until <= ?)))
+        OR (? = 1 AND ${table}.status = 'sending' AND ${table}.lease_until <= ?)))
         OR (? = 1 AND (${table}.status IN ('retry', 'failed') OR (${table}.status = 'sent' AND ${table}.sent_at <= ?))
           AND (? = 1 OR ${table}.status <> 'failed' OR COALESCE(${table}.last_error, '') NOT LIKE ?))`
     )
@@ -105,6 +112,7 @@ async function claimEmail(db, email, store = LIFECYCLE_EMAIL_STORE) {
       resendSentBefore ? 1 : 0,
       MAX_SEND_ATTEMPTS,
       at,
+      store.atMostOnce ? 0 : 1,
       at,
       resendSentBefore ? 1 : 0,
       resendSentBefore,
@@ -148,7 +156,8 @@ async function recordEmailFailure(db, claim, error, store = LIFECYCLE_EMAIL_STOR
     .bind(...key, claimId)
     .first();
   const attempts = Number(row?.attempts || 1);
-  const status = sendFailureIsRetryable(error) && attempts < MAX_SEND_ATTEMPTS ? "retry" : "failed";
+  const outcome = store.atMostOnce ? sendOutcomeFor(error) : sendFailureIsRetryable(error) ? "retry" : "failed";
+  const status = outcome === "retry" && attempts < MAX_SEND_ATTEMPTS ? "retry" : "failed";
   const at = now.toISOString();
   await db
     .prepare(
@@ -158,7 +167,7 @@ async function recordEmailFailure(db, claim, error, store = LIFECYCLE_EMAIL_STOR
     .bind(
       status,
       status === "retry" ? new Date(now.getTime() + retryDelayMs(attempts)).toISOString() : null,
-      errorText(error),
+      outcome === "unknown" ? `Unconfirmed, not resent: ${errorText(error)}` : errorText(error),
       at,
       ...key,
       claimId
