@@ -24,8 +24,6 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'line' implicitly has an 'any' type.
-TS7006: Parameter 'line' implicitly has an 'any' type.
 TS7006: Parameter 'mode' implicitly has an 'any' type.
 TS7006: Parameter 'now' implicitly has an 'any' type.
 TS7006: Parameter 'now' implicitly has an 'any' type.
