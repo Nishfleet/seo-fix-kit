@@ -64,3 +64,13 @@ test("the Chrome extension gets a 90-day token without a refresh token", async (
   const days = (Date.parse(row.expires_at) - Date.now()) / 86_400_000;
   assert.ok(days > 89 && days <= 90, `${days}`);
 });
+
+test("a consent form with a field called get is answered, not crashed on", async () => {
+  const w = signedInWorld();
+  const response = await call(w.env, "/oauth/authorize", {
+    method: "POST",
+    form: { get: "1" },
+    headers: { origin: "https://seofixkit.com" }
+  });
+  assert.ok(response.status < 500, String(response.status));
+});
