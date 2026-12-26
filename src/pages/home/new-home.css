@@ -1502,15 +1502,22 @@
 }
 
 @media (max-width: 360px) {
+  .nh .home-title {
+    font-size: 32px !important;
+  }
+
   .nh .crawl-demo-score strong {
     font-size: 30px;
   }
 
-  /* The old score sits over the new one, so the site name keeps to one line beside them. */
+  /* The scores stay on one line, and the site name gives up the room. */
   .nh .crawl-demo-score {
-    align-items: flex-end;
-    flex-direction: column;
-    gap: 2px;
+    flex: none;
+    gap: 4px;
+  }
+
+  .nh .crawl-demo-host {
+    font-size: var(--text-14);
   }
 }
 

@@ -183,7 +183,13 @@ const endFor = (path, html) => {
       title: "Rather have the audit fill it in?",
       text: "A free audit runs these checks across your site and marks what passes and what to fix.",
       primary: SIGN_UP,
-      secondary: { href: "/tools/seo-checklist", label: "Use the interactive checklist" }
+      secondary: {
+        href: "/tools/seo-checklist",
+        label:
+          path === "/templates/technical-seo-checklist"
+            ? "Try the shorter interactive checklist"
+            : "Use the interactive checklist"
+      }
     };
   if (path === "/docs")
     return {
