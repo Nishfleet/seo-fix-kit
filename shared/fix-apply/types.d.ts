@@ -73,6 +73,7 @@ export interface FixChange<Target = FixTarget> {
   before: FieldValue;
   after: FieldValue;
   requested?: FieldValue;
+  stored?: FieldValue;
   issueIds: string[];
   target: Target;
 }
