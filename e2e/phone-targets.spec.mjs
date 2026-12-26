@@ -44,6 +44,7 @@ test("on a phone the problem drawer's controls and the report's filters take a p
   await page.locator(".finding-row-button").first().click();
   const drawer = page.locator("dialog.problem-panel");
   await expect(drawer).toBeVisible();
+  await drawer.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   for (const name of ["Close", "Next problem"])
     expect(await takes40px(drawer.getByRole("button", { name, exact: true })), name).toBe(true);
 });
