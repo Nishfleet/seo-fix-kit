@@ -78,6 +78,7 @@ function insightQueries(report) {
   const linkProfile = report.linkProfile || report.link_profile;
   const storeMarkup = report.storeMarkup || report.store_markup;
   return [
+    !report.teaser && fixKitQuery(reportId),
     proofQuery(reportId),
     postStacksQuery(reportId),
     publishAccountsQuery(),
