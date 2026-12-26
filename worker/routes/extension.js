@@ -106,7 +106,7 @@ async function collaborationFor(env, ownerEmail, reportId) {
 
 export function pageFindings(report, key, collaboration = new Map()) {
   return (Array.isArray(report?.findings) ? report.findings : [])
-    .filter((finding) => finding?.severity !== "good" && pageKey(finding.pageUrl) === key)
+    .filter((finding) => finding && finding.severity !== "good" && pageKey(finding.pageUrl) === key)
     .map((finding) => ({ finding, state: collaboration.get(finding.id) || { status: "open", assignee: null } }))
     .filter(({ state }) => !CLOSED_STATUSES.has(state.status))
     .sort((a, b) => (SEVERITY_ORDER[a.finding.severity] ?? 3) - (SEVERITY_ORDER[b.finding.severity] ?? 3))

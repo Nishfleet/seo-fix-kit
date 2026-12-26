@@ -108,6 +108,11 @@ const dateParts = (text) => {
   const [, year, month, day] = String(text).match(DATE) || [];
   return { year: Number(year), month: Number(month), day: Number(day) };
 };
+/** @param {string} text @description Date.parse rolls 2027-02-30 over to March 2, so check the day comes back. */
+const realDate = (text) => {
+  const time = Date.parse(`${text}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === text;
+};
 /** @param {DateParts} parts */
 const isoDate = (parts) =>
   `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
@@ -125,8 +130,7 @@ function cleanSpecialHours(rows, now) {
   const seen = new Set();
   for (const row of /** @type {Record<string, unknown>[]} */ (rows)) {
     const date = String(row?.date || "");
-    if (!DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)))
-      return { error: "Pick a date for each row." };
+    if (!DATE.test(date) || !realDate(date)) return { error: "Pick a date for each row." };
     if (date < today || date > yearOut) return { error: "Pick dates from today up to a year ahead." };
     if (seen.has(date)) return { error: `${date} is listed twice.` };
     seen.add(date);

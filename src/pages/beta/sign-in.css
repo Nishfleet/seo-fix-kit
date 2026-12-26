@@ -285,7 +285,7 @@
 }
 
 :root[data-look="new"] .signin-plain .signin-lead,
-:root[data-look="new"] .signin-plain .signin-sent p {
+:root[data-look="new"] .signin-plain .signin-sent p:not(.inline-field-error) {
   color: var(--ink-soft);
   font-size: 14px;
   line-height: 1.5;
@@ -469,6 +469,12 @@
 /* An email or invite code that can't be sent is named under its field, in the page's words, not the browser's bubble. */
 .signin-plain .signin-form .signin-field-error {
   margin: 6px 0 12px;
+}
+
+/* The code field's message, from the browser check or the server, keeps the shared field-error colour and sits between
+   the field and the button like the email field's. */
+:root[data-look="new"] .signin-plain .signin-form .inline-field-error {
+  margin: -8px 0 12px;
 }
 
 /* Every link and text button on the page gives a finger at least 40px of height. The legal links stay inline in their

@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useLocation, useLocationSelector, useNavigate } from "../../lib/router-hooks.js";
@@ -379,7 +380,7 @@ function ReportPage({
   const scannedAt = report.scannedAt ? formatStamp(report.scannedAt) : "just now";
   const expiresAt = report.retention?.expiresAt ? formatStamp(report.retention.expiresAt) : "";
   const tabsRef = useRef(null);
-  const headingRef = useRef(null);
+  const headingRef = useArrivalHeading();
   const search = useLocationSelector((location) => location.search);
   const insightPanels = [
     searchPerformance?.status === "ready" && (
@@ -1755,20 +1756,24 @@ function ReportTabs({
   const view = isView(shownView) ? tabs.find((tab) => tab.key === shownView) : null;
   const ViewHeading = crumbSlot ? "h1" : "h2";
 
-  const overviewScroll = useRef(0);
+  const offsets = useRef(/** @type {Record<string, number>} */ ({}));
   const lastShown = useRef(shownView);
+  const placeOf = (key) => (isView(key) ? key : "");
   useLayoutEffect(() => {
-    if (isView(active) && !isView(shownView)) overviewScroll.current = window.scrollY;
+    if (placeOf(active) !== placeOf(shownView)) offsets.current[placeOf(shownView)] = window.scrollY;
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     const left = lastShown.current;
     lastShown.current = shownView;
-    if (left === shownView || !isView(left) || isView(shownView)) return;
-    window.scrollTo(0, overviewScroll.current);
-    if (focusNext.current !== shownView && location.type !== "POP") return;
+    if (placeOf(left) === placeOf(shownView)) return;
+    const kept = offsets.current[placeOf(shownView)] ?? 0;
+    window.scrollTo(0, isView(shownView) && location.type !== "POP" ? 0 : kept);
+    if (isView(shownView) || (focusNext.current !== shownView && location.type !== "POP")) return;
     focusNext.current = "";
-    listRef.current?.querySelector(`#report-tab-${shownView}`)?.focus({ preventScroll: true });
+    const tab = listRef.current?.querySelector(`#report-tab-${shownView}`);
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 
   useEffect(() => {
