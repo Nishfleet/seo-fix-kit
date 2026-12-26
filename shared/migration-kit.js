@@ -168,8 +168,6 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], arch
       status: page.status
     });
   }
-  for (const page of report.pageSummaries || [])
-    for (const image of page.images || []) addSource(map, image, host, "crawl");
   for (const page of report.searchPerformance?.pages || [])
     addSource(map, page.url, host, "search", { clicks: page.clicks });
   /** @type {Map<string, number>} */
@@ -179,6 +177,13 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], arch
     if (target) linked.set(target, (linked.get(target) || 0) + 1);
   }
   for (const [url, count] of linked) addSource(map, url, host, "links", { backlinks: count });
+  for (const raw of extraUrls) {
+    const value = String(raw || "").trim();
+    const absolute = value.startsWith("/") && host ? `https://${host}${value}` : value;
+    addSource(map, absolute, host, "list");
+  }
+  for (const page of report.pageSummaries || [])
+    for (const image of page.images || []) addSource(map, image, host, "crawl");
   for (const item of [...(report.crawlInventory?.sampleUrls || []), ...sitemapUrls])
     addSource(
       map,
@@ -187,11 +192,6 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], arch
       "sitemap"
     );
   for (const url of archiveUrls) addSource(map, url, host, "archive");
-  for (const raw of extraUrls) {
-    const value = String(raw || "").trim();
-    const absolute = value.startsWith("/") && host ? `https://${host}${value}` : value;
-    addSource(map, absolute, host, "list");
-  }
   return [...map.values()].sort(byValue);
 }
 

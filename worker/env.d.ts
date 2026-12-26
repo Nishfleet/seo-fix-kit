@@ -43,9 +43,15 @@ interface EnvVars {
   SEOFIXKIT_LARGE_CRAWL_WORKER_URLS?: string;
   SEOFIXKIT_LARGE_CRAWL_WORKER_PAGES?: string;
   SEOFIXKIT_LARGE_CRAWL_WORKER_BUDGET_MS?: string;
+  /** Optional webhook delivery tuning: attempts per event (max 5), per-request timeout and per-event budget (worker/lib/webhooks.js). */
+  SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS?: string;
+  SEOFIXKIT_WEBHOOK_TIMEOUT_MS?: string;
+  SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS?: string;
 }
 
 interface EnvSecrets {
+  /** Seeds each developer webhook's signing secret (worker/lib/webhooks.js). */
+  SEOFIXKIT_API_WEBHOOK_SECRET?: string;
   /** Lets an outside renderer save large crawl proof, and signs the proof token handed out with each batch lease. */
   SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN?: string;
   DODO_SEOFIXKIT_API_KEY?: string;

@@ -2,6 +2,9 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
+import { useUrlState } from "../../lib/use-url-state.js";
+import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
 import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -55,6 +58,9 @@ const SORTS = {
   change: (item) => (item.scoreChange == null ? -999 : Number(item.scoreChange)),
   date: (item) => Date.parse(item.createdAt || item.savedAt || item.generatedAt || "") || 0
 };
+
+const SORT_KEYS = /** @type {(keyof typeof SORTS)[]} */ (Object.keys(SORTS));
+const SORT_FIRST = /** @type {{ key: keyof typeof SORTS, dir: "asc" | "desc" }} */ ({ key: "date", dir: "desc" });
 
 const nameOf = (item) => {
   const { host, path } = siteParts(item);
@@ -302,12 +308,12 @@ function matches(item, words) {
 
 export default function ReportsListNew({ accountData, status, message, onRetry, myFixes }) {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("all");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState({ key: "date", dir: "desc" });
-  const [page, setPage] = useState(0);
+  const heading = useArrivalHeading();
+  const [tab, setTab] = useUrlState("tab", "all", { push: true, resets: ["page"] });
+  const [query, setQuery] = useUrlState("q", "", { resets: ["page"] });
+  const [sort, setSort] = useUrlSort(SORT_FIRST, SORT_KEYS);
+  const [page, setPage] = useUrlPage();
   const onSort = (key) => {
-    setPage(0);
     setSort((current) =>
       current.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }
     );
@@ -375,7 +381,9 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   return (
     <div className="app-page nl-page rl-page">
       <header className="rl-head">
-        <h1 className="nl-title">Reports</h1>
+        <h1 className="nl-title" ref={heading} tabIndex={-1}>
+          Reports
+        </h1>
         <div className="rl-head-actions">
           <span aria-live="polite" className="nl-caption nl-refreshing">
             {refreshing ? "Updating…" : ""}
@@ -427,10 +435,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     <Icon name="search" size={16} />
                     <span className="nl-visually-hidden">Search reports</span>
                     <input
-                      onChange={(event) => {
-                        setQuery(event.target.value);
-                        setPage(0);
-                      }}
+                      onChange={(event) => setQuery(event.target.value)}
                       placeholder="Search by site or page"
                       type="search"
                       value={query}
@@ -449,14 +454,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 ) : words && !shown.length && !shownJobs.length ? (
                   <NoMatches
                     actions={
-                      <button
-                        className="rl-text-link"
-                        onClick={() => {
-                          setQuery("");
-                          setPage(0);
-                        }}
-                        type="button"
-                      >
+                      <button className="rl-text-link" onClick={() => setQuery("")} type="button">
                         Clear search
                       </button>
                     }

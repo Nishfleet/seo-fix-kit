@@ -311,7 +311,14 @@ async function betaAccessStatus(request, env) {
     member = null;
   }
   let passkeyRequiredBy = "";
-  if (member && (await passkeyGateFor(env, row.workspace_owner, { signInMethod, passkeyId: row.passkey_id }))) {
+  if (
+    member &&
+    (await passkeyGateFor(
+      env,
+      /** @type {string} member is only set when there is a workspace_owner */ (row.workspace_owner),
+      { signInMethod, passkeyId: row.passkey_id }
+    ))
+  ) {
     passkeyRequiredBy = String(row.workspace_owner);
     member = null;
   }
@@ -672,6 +679,7 @@ async function logAdminAction(request, env, action, success, actorEmail = "", de
   }
 }
 
+/** @type {Set<string | undefined>} the sign-in methods a session row may record */
 const SIGN_IN_METHODS = new Set([
   "email-link",
   "passkey",
@@ -706,6 +714,7 @@ async function defaultWorkspaceFor(env, userEmail) {
 }
 
 /** @type {Record<string, string>} access_events source for a session when the route names none */
+/** @type {Record<string, string>} */
 const SESSION_SOURCES = { passkey: "passkey", support: "support", founder: "support" };
 
 /** @type {Set<string>} sign-in methods that may only carry founder access: the access password and admin-made sessions */
@@ -756,7 +765,10 @@ async function createBetaSession(request, env, access) {
     step: "session_created",
     funnelKey: access.funnelKey || "",
     ownerEmail: access.ownerEmail,
-    source: access.source || SESSION_SOURCES[access.signInMethod] || "self-serve-access",
+    source:
+      access.source ||
+      SESSION_SOURCES[/** @type {string} an unset method finds no source, as before */ (access.signInMethod)] ||
+      "self-serve-access",
     landingPath: access.landingPath || "/beta",
     request,
     metadata: { accessMode: storedMode, ...(access.metadata || {}), expiresAt }

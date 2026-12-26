@@ -307,6 +307,6 @@ Each run asks from the site's search country (`siteMarket` in `worker/lib/site-m
 
 Pay-per-call DataForSEO AI Optimization data, off until `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD` are set (and `PAID_RESEARCH` isn't `false`), charged to the plan's monthly data allowance through `withAllowance` in `worker/lib/paid-research.js`, so the existing per-plan and daily caps apply. Parsing lives in `shared/ai-prompt-demand.js`.
 
-- `POST /v1/ai-visibility/sites/{id}/prompt-volumes` (MCP `ai_prompt_volumes`): `ai_optimization/ai_keyword_data/keywords_search_volume/live` for the tracked questions plus optional `keywords` (50 max) in the site's search country. $0.01 + $0.0001 a keyword, cached 30 days in R2.
+- `POST /v1/ai-visibility/sites/{id}/prompt-volumes` (MCP `ai_prompt_volumes`): `ai_optimization/ai_keyword_data/keywords_search_volume/live` for the tracked questions plus optional `keywords` (50 max) in the site's search country. $0.02 + $0.0002 a keyword (DataForSEO's price from 13 Jan 2027, counted from now), cached 30 days in R2.
 - `POST /v1/ai-visibility/mentions` (MCP `ai_mentions_lookup`): estimate first, then `llm_mentions/target_metrics`, `top_mentioned_pages` and `timeseries_new_lost` (6 months, monthly) for a domain or brand keyword on `google` (AI Overviews, any covered country) or `chat_gpt` (US English only). About $0.30 a lookup, cached 7 days. Pages and new/lost are best effort; a failed call is refunded.
 

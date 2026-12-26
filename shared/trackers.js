@@ -373,8 +373,8 @@ export function trackerResult(provider, status, payload, config = {}) {
       payload?.err ||
       payload?.error_description ||
       payload?.errorMessages?.[0] ||
-      Object.values(payload?.errors || {})[0] ||
       payload?.errors?.[0]?.message ||
+      Object.values(payload?.errors || {})[0] ||
       `answered ${status}`;
     return { ok: false, error: clean(`${TRACKERS[provider].label}: ${message}`) };
   }

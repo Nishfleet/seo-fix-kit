@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
+import { useUrlState } from "../../lib/use-url-state.js";
+import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
@@ -9,7 +12,6 @@ import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useRefreshing } from "../../lib/use-refreshing.js";
-import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
@@ -87,6 +89,11 @@ const SITE_SORTS = {
   change: (entry) => (entry.progress ? (lastCheckChange(entry.progress) ?? 0) : 0),
   toFix: (entry) => (entry.progress ? toFixOf(entry.progress) : 0)
 };
+const SITE_SORT_KEYS = /** @type {(keyof typeof SITE_SORTS)[]} */ (Object.keys(SITE_SORTS));
+const SITE_SORT_FIRST = /** @type {{ key: keyof typeof SITE_SORTS, dir: "asc" | "desc" }} */ ({
+  key: "score",
+  dir: "asc"
+});
 
 /** @param {any[]} entries
  * @param {{ key: keyof typeof SITE_SORTS, dir: "asc" | "desc" }} sort
@@ -154,13 +161,10 @@ export function SitesListNew({
   const heading = useArrivalHeading();
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
   const refreshing = useRefreshing(account.isFetching && loaded);
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [sort, setSort] = useState(
-    /** @type {{ key: keyof typeof SITE_SORTS, dir: "asc" | "desc" }} */ ({ key: "score", dir: "asc" })
-  );
+  const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const [page, setPage] = useUrlPage();
+  const [sort, setSort] = useUrlSort(SITE_SORT_FIRST, SITE_SORT_KEYS);
   const onSort = (key) => {
-    setPage(0);
     setSort((current) =>
       current.key === key
         ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
@@ -170,10 +174,6 @@ export function SitesListNew({
   const words = query.trim().toLowerCase();
   const found = siteOrder(entries, sort).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
   const first = firstOnPage(page, found.length);
-  const onQuery = (value) => {
-    setQuery(value);
-    setPage(0);
-  };
   const scored = entries.filter((entry) => entry.progress);
   const problems = scored.reduce((sum, entry) => sum + toFixOf(entry.progress), 0);
   const checked = entries.filter((entry) => !entry.schedule || !weeklyOver.includes(entry.schedule.targetHost));
@@ -546,6 +546,11 @@ const REPORT_SORTS = {
   toFix: (item) => (item.notScored ? null : Number(item.toFix ?? item.totalFindings) || 0),
   pages: (item) => (item.pagesScanned ? Number(item.pagesScanned) : null)
 };
+const REPORT_SORT_KEYS = /** @type {(keyof typeof REPORT_SORTS)[]} */ (Object.keys(REPORT_SORTS));
+const REPORT_SORT_FIRST = /** @type {{ key: keyof typeof REPORT_SORTS, dir: "asc" | "desc" }} */ ({
+  key: "date",
+  dir: "desc"
+});
 
 /** @param {any[]} items
  * @param {{ key: keyof typeof REPORT_SORTS, dir: "asc" | "desc" }} sort
@@ -563,17 +568,14 @@ function reportOrder(items, sort) {
 
 /** @param {{ reports: import("@tanstack/react-query").UseInfiniteQueryResult<any, any> }} props */
 export function SiteReportsNew({ reports }) {
-  const [page, setPage] = useState(0);
-  const [sort, setSort] = useState(
-    /** @type {{ key: keyof typeof REPORT_SORTS, dir: "asc" | "desc" }} */ ({ key: "date", dir: "desc" })
-  );
+  const [page, setPage] = useUrlPage();
+  const [sort, setSort] = useUrlSort(REPORT_SORT_FIRST, REPORT_SORT_KEYS);
   const needAll = sort.key !== "date" || sort.dir !== "desc";
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = reports;
   useEffect(() => {
     if (needAll && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
   }, [needAll, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
   const onSort = (key) => {
-    setPage(0);
     setSort((current) =>
       current.key === key
         ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
@@ -663,6 +665,11 @@ const PAGE_SORTS = {
   problems: (item) => item.problems,
   words: (item) => Number(item.wordCount) || 0
 };
+const PAGE_SORT_KEYS = /** @type {(keyof typeof PAGE_SORTS)[]} */ (Object.keys(PAGE_SORTS));
+const PAGE_SORT_FIRST = /** @type {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} */ ({
+  key: "score",
+  dir: "asc"
+});
 
 /** @param {any[]} rows
  * @param {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} sort
@@ -685,13 +692,10 @@ function pageOrder(rows, sort) {
 
 /** @param {{ pages: any[], latestPath: string }} props */
 export function SitePagesNew({ pages, latestPath }) {
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [sort, setSort] = useState(
-    /** @type {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} */ ({ key: "score", dir: "asc" })
-  );
+  const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const [page, setPage] = useUrlPage();
+  const [sort, setSort] = useUrlSort(PAGE_SORT_FIRST, PAGE_SORT_KEYS);
   const onSort = (key) => {
-    setPage(0);
     setSort((current) =>
       current.key === key
         ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
@@ -707,10 +711,6 @@ export function SitePagesNew({ pages, latestPath }) {
     (item) => !words || `${item.path || item.url} ${item.h1 || ""}`.toLowerCase().includes(words)
   );
   const first = firstOnPage(page, found.length);
-  const onQuery = (value) => {
-    setQuery(value);
-    setPage(0);
-  };
   return (
     <>
       <ListSearch label="Search pages" onChange={onQuery} placeholder="Search by path or H1" value={query} />

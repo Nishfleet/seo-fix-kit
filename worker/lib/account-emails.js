@@ -83,6 +83,7 @@ export function emailChangeConfirmMessage({ newEmail, link, t = same }) {
   };
 }
 
+/** @param {string | undefined} iso @param {((text: string) => string) & { locale?: string }} t */
 function changeTime(iso, t) {
   const time = Date.parse(iso || "");
   if (!Number.isFinite(time)) return "";

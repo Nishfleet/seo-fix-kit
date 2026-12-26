@@ -1,16 +1,23 @@
+/** @typedef {{ signInMethod?: string, passkeyId?: string | null }} SessionSignIn How a session signed in */
+/** @typedef {{ credential_id: string, name: string | null, held_until: string }} HeldPasskeyRow */
+
 const CACHE_MS = 30_000;
+/** @type {WeakMap<D1Database, Map<string, { on: boolean, at: number }>>} */
 const caches = new WeakMap();
 
 export const STRONG_SIGN_IN = new Set(["passkey", "sso"]);
 
+/** @param {unknown} method */
 export const strongSignIn = (method) => STRONG_SIGN_IN.has(String(method || ""));
 
+/** @param {Env} env */
 function cacheFor(env) {
   const db = env.WAITLIST_DB;
   if (!caches.has(db)) caches.set(db, new Map());
-  return caches.get(db);
+  return /** @type {Map<string, { on: boolean, at: number }>} set just above when missing */ (caches.get(db));
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail */
 export async function requiresPasskey(env, ownerEmail) {
   if (!env?.WAITLIST_DB || !ownerEmail) return false;
   const cache = cacheFor(env);
@@ -23,12 +30,13 @@ export async function requiresPasskey(env, ownerEmail) {
       .first();
     on = Number(row?.require_passkey) === 1;
   } catch (error) {
-    if (!/no such table/i.test(String(error?.message))) throw error;
+    if (!/no such table/i.test(String(/** @type {Error | undefined} */ (error)?.message))) throw error;
   }
   cache.set(ownerEmail, { on, at: Date.now() });
   return on;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {boolean} on @param {string} [actor] */
 export async function saveRequirePasskey(env, ownerEmail, on, actor) {
   const now = new Date().toISOString();
   const holdUntil = new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString();
@@ -51,9 +59,11 @@ export async function saveRequirePasskey(env, ownerEmail, on, actor) {
 
 export const PASSKEY_HOLD_HOURS = 24;
 
+/** @param {Env} env @param {{ sign_in_method?: string | null, passkey_id?: string | null } | null | undefined} row a beta_sessions row */
 export async function effectiveSignIn(env, row) {
   const method = String(row?.sign_in_method || "");
   if (method !== "passkey" || !row?.passkey_id) return method || "email-link";
+  /** @type {{ held_until: string | null } | null} */
   const key = await env.WAITLIST_DB.prepare(`SELECT held_until FROM passkeys WHERE credential_id = ?`)
     .bind(row.passkey_id)
     .first();
@@ -71,6 +81,7 @@ export const MEMBER_FOR_OWNER = `LEFT JOIN team_members m ON m.owner_email = ?1 
   m.status = 'active' AND (m.revoked_at IS NULL OR m.revoked_at = '') LEFT JOIN workspace_security w ON
   w.owner_email = ?1`;
 
+/** @param {Env} env @param {string} ownerEmail @param {SessionSignIn} [session] */
 export async function passkeyStateFor(env, ownerEmail, { signInMethod = "", passkeyId = "" } = {}) {
   if (signInMethod === "sso") return "strong";
   if (signInMethod !== "passkey" && signInMethod !== "passkey-held") return "weak";
@@ -88,7 +99,9 @@ export async function passkeyStateFor(env, ownerEmail, { signInMethod = "", pass
   return Number(row.held) === 1 ? "held" : "strong";
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} memberEmail */
 export async function heldPasskeysFor(env, ownerEmail, memberEmail) {
+  /** @type {D1Result<HeldPasskeyRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT p.credential_id, p.name, ${HOLD_END} AS held_until FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.owner_email = ?3 AND ${HELD_FOR_OWNER}
       AND NOT EXISTS (SELECT 1 FROM passkey_approvals a WHERE a.credential_id = p.credential_id AND a.owner_email = ?1)
@@ -99,17 +112,21 @@ export async function heldPasskeysFor(env, ownerEmail, memberEmail) {
   return rows.results || [];
 }
 
+/** @param {Env} env @param {string} memberEmail */
 export async function passkeyHoldsFor(env, memberEmail) {
   const owners = await ownersRequiringPasskey(env, memberEmail);
   const lists = await Promise.all(owners.map((owner) => heldPasskeysFor(env, owner, memberEmail)));
+  /** @type {Map<string, string>} */
   const holds = new Map();
   for (const row of lists.flat()) {
     const id = String(row.credential_id);
-    if (!holds.has(id) || row.held_until > holds.get(id)) holds.set(id, String(row.held_until));
+    if (!holds.has(id) || row.held_until > /** @type {string} has() just checked */ (holds.get(id)))
+      holds.set(id, String(row.held_until));
   }
   return holds;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} credentialId */
 export async function passkeyHoldEnd(env, ownerEmail, credentialId) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT ${HOLD_END} AS held_until FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.credential_id = ?3 AND
@@ -121,12 +138,14 @@ export async function passkeyHoldEnd(env, ownerEmail, credentialId) {
   return row?.held_until ? String(row.held_until) : "";
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {SessionSignIn} [session] */
 export async function passkeyGateFor(env, ownerEmail, session) {
   if (!(await requiresPasskey(env, ownerEmail))) return "";
   const state = await passkeyStateFor(env, ownerEmail, session);
   return state === "strong" ? "" : state;
 }
 
+/** @param {string} ownerEmail @param {string} [gate] */
 export function passkeyRequiredMessage(ownerEmail, gate = "") {
   if (gate === "held")
     return `Your new passkey can open ${ownerEmail}'s workspace once they approve it, or ${PASSKEY_HOLD_HOURS} hours after you added it or joined.`;
@@ -135,7 +154,9 @@ export function passkeyRequiredMessage(ownerEmail, gate = "") {
   return `${ownerEmail} asks teammates to sign in with a passkey. Add one under Billing, Sign-in and security, then sign in with it to open this workspace.`;
 }
 
+/** @param {Env} env @param {string} memberEmail */
 export async function ownersRequiringPasskey(env, memberEmail) {
+  /** @type {D1Result<{ owner_email: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT owner_email FROM team_members WHERE member_email = ? AND status = 'active' AND
       (revoked_at IS NULL OR revoked_at = '') LIMIT 50`

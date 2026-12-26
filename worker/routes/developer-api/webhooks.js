@@ -59,8 +59,11 @@ function webhookEventChoice(events, chat, everything = false) {
   return { mode: "chosen", events: cleanWebhookEvents(events) };
 }
 
+/** @typedef {{ id?: string, url?: string, events_json?: string, events_mode?: string | null, sites_json?: string | null, status?: string, created_at?: string, updated_at?: string, last_delivery_at?: string | null, last_delivery_status?: string | null, last_error?: string | null }} ApiWebhookRow An api_webhooks row */
+
 /** @param {string[] | undefined} inputs */
 function webhookSiteHosts(inputs) {
+  /** @type {string[]} */
   const sites = [];
   for (const input of inputs || []) {
     const host = claimHostFromInput(input).replace(/^www\./, "");
@@ -70,6 +73,7 @@ function webhookSiteHosts(inputs) {
   return { sites };
 }
 
+/** @param {Request} request @param {Env} env @param {{ api?: boolean }} [options] api answers a /v1 call made with an API key */
 export async function createDeveloperWebhook(request, env, { api = false } = {}) {
   const parsed = await parseJsonBody(request, DeveloperWebhookBody);
   const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
@@ -182,6 +186,7 @@ export async function createDeveloperWebhook(request, env, { api = false } = {})
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ api?: boolean }} [options] api answers a /v1 call made with an API key */
 export async function updateDeveloperWebhook(request, env, { api = false } = {}) {
   const parsed = await parseJsonBody(request, WebhookUpdateBody);
   const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
@@ -193,6 +198,7 @@ export async function updateDeveloperWebhook(request, env, { api = false } = {})
   const body = parsed.data;
   if (body.events === undefined && body.sites === undefined)
     return jsonNoStore({ error: "Pass events, sites or both." }, 400);
+  /** @type {ApiWebhookRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT * FROM api_webhooks WHERE id = ? AND owner_email = ? AND status = 'active' AND revoked_at IS NULL LIMIT 1`
   )
@@ -228,13 +234,16 @@ export async function updateDeveloperWebhook(request, env, { api = false } = {})
   return jsonNoStore({ ok: true, webhook: apiWebhookResponse(next) });
 }
 
+/** @param {Request} request @param {Env} env */
 export const apiUpdateWebhook = (request, env) => updateDeveloperWebhook(request, env, { api: true });
 
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
 
+/** @param {Request} request @param {Env} env @param {{ id?: string }} [params] */
 export async function rotateDeveloperWebhookSecret(request, env, params = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
+  /** @type {{ id: string, url: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, url FROM api_webhooks WHERE id = ? AND owner_email = ? AND status = 'active' AND revoked_at IS NULL`
   )
@@ -242,6 +251,7 @@ export async function rotateDeveloperWebhookSecret(request, env, params = {}) {
     .first();
   if (!row) return jsonNoStore({ error: "Webhook not found." }, 404);
   if (chatWebhookKind(row.url)) return jsonNoStore({ error: "Chat webhooks aren't signed." }, 400);
+  /** @type {{ secret_version: number } | null} */
   const rotated = await env.WAITLIST_DB.prepare(
     `UPDATE api_webhooks SET secret_version = secret_version + 1, updated_at = ? WHERE id = ? RETURNING secret_version`
   )
@@ -250,11 +260,16 @@ export async function rotateDeveloperWebhookSecret(request, env, params = {}) {
   if (!rotated) return jsonNoStore({ error: "Webhook not found." }, 404);
   return jsonNoStore({
     ok: true,
-    signingSecret: await apiWebhookSigningSecret(env, row.id, rotated.secret_version),
+    signingSecret: await apiWebhookSigningSecret(
+      env,
+      row.id,
+      /** @type {{ secret_version: number }} RETURNING gives the row the select above found */ (rotated).secret_version
+    ),
     message: "New signing secret. The old one stopped working. Copy this now: you won't see it again."
   });
 }
 
+/** @param {unknown} raw */
 function maskedWebhookUrl(raw) {
   try {
     const url = new URL(String(raw || ""));
@@ -264,10 +279,12 @@ function maskedWebhookUrl(raw) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
 
 export const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
 
+/** @param {ApiWebhookRow} [row] */
 export const apiWebhookResponse = (row = {}) => ({
   id: row.id || "",
   url: maskedWebhookUrl(row.url),

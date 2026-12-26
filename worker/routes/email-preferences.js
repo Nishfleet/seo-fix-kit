@@ -21,6 +21,9 @@ import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {{ title: string, message: string, action?: string }} PageParts A plain notice page: message and action are HTML */
+
 const EmailPreferencesBody = body({
   auditEmails: z.boolean().optional(),
   marketingEmails: z.boolean().optional(),
@@ -30,6 +33,7 @@ const EmailPreferencesBody = body({
   newLinkScope: z.enum(["strong", "all"]).optional()
 });
 
+/** @param {Env} env @param {SignedInAccess} access */
 async function preferencesView(env, access) {
   const userEmail = access.userEmail || access.ownerEmail;
   const [own, mine, workspaces] = await Promise.all([
@@ -49,12 +53,14 @@ async function preferencesView(env, access) {
   };
 }
 
+/** @param {Request} request @param {Env} env */
 async function getEmailPreferences(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return jsonNoStore(await preferencesView(env, access));
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveEmailPreferences(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -105,6 +111,7 @@ const LinkAlertsBody = body(
 const LINK_EMAILS_PAUSED =
   "Audit emails are off, so no link emails are sent. Turn them on with auditEmails: true or under Email updates.";
 
+/** @param {Awaited<ReturnType<typeof emailPreferencesFor>>} preferences @param {{ linkEmailsAsked?: boolean }} [options] */
 const linkAlertsView = (preferences, { linkEmailsAsked = false } = {}) => {
   const auditEmails = Boolean(preferences?.auditEmails);
   const lostLinkEmails = Boolean(preferences?.lostLinkEmails);
@@ -121,12 +128,14 @@ const linkAlertsView = (preferences, { linkEmailsAsked = false } = {}) => {
   };
 };
 
+/** @param {Request} request @param {Env} env */
 async function apiGetLinkAlerts(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   return jsonNoStore(linkAlertsView(await emailPreferencesFor(env, access.ownerEmail)));
 }
 
+/** @param {Request} request @param {Env} env */
 async function apiUpdateLinkAlerts(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -153,12 +162,14 @@ async function apiUpdateLinkAlerts(request, env) {
   );
 }
 
+/** @param {unknown} [value] */
 function maskEmail(value = "") {
   const [name, domain] = String(value).split("@");
   if (!domain) return "your address";
   return `${name.slice(0, 2)}${"•".repeat(Math.max(1, Math.min(6, name.length - 2)))}@${domain}`;
 }
 
+/** @param {string} origin @param {PageParts} parts */
 const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
@@ -185,6 +196,7 @@ const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doct
   </body>
 </html>`;
 
+/** @param {string} html @param {number} [status] */
 const htmlResponse = (html, status = 200) =>
   new Response(html, {
     status,
@@ -195,6 +207,7 @@ const htmlResponse = (html, status = 200) =>
     })
   });
 
+/** @param {string} origin */
 const notFoundPage = (origin) =>
   htmlResponse(
     unsubscribePageHtml(origin, {
@@ -206,11 +219,13 @@ const notFoundPage = (origin) =>
     404
   );
 
+/** @param {string} origin @param {string} label */
 const settingsLink = (origin, label) =>
   `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/settings/notifications">${label}</a></div>`;
 
 const ALWAYS_ARRIVE = "Sign-in links, receipts and billing notices always arrive.";
 
+/** @param {Request} request @param {Env} env */
 async function showUnsubscribe(request, env) {
   const url = new URL(request.url);
   const origin = url.origin;
@@ -236,6 +251,7 @@ async function showUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function confirmUnsubscribe(request, env) {
   const url = new URL(request.url);
   const origin = url.origin;
@@ -252,8 +268,10 @@ async function confirmUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request */
 const marketingToken = (request) => new URL(request.url).pathname.split("/").at(-2) || "";
 
+/** @param {Request} request @param {Env} env */
 async function showMarketingUnsubscribe(request, env) {
   const url = new URL(request.url);
   const preferences = await preferencesForToken(env, marketingToken(request));
@@ -277,6 +295,7 @@ async function showMarketingUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function confirmMarketingUnsubscribe(request, env) {
   const url = new URL(request.url);
   const preferences = await preferencesForToken(env, marketingToken(request));
@@ -291,6 +310,7 @@ async function confirmMarketingUnsubscribe(request, env) {
   );
 }
 
+/** @param {string} origin */
 const clientLinkGone = (origin) =>
   htmlResponse(
     unsubscribePageHtml(origin, {
@@ -300,6 +320,7 @@ const clientLinkGone = (origin) =>
     404
   );
 
+/** @param {Request} request @param {Env} env */
 async function showClientUnsubscribe(request, env) {
   const url = new URL(request.url);
   const found = await scheduleForClientToken(env, url.pathname.split("/").pop());
@@ -314,6 +335,7 @@ async function showClientUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function confirmClientUnsubscribe(request, env) {
   const url = new URL(request.url);
   const token = url.pathname.split("/").pop();
@@ -328,6 +350,7 @@ async function confirmClientUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function showReviewUnsubscribe(request, env) {
   const url = new URL(request.url);
   const row = await reviewRequestForToken(env, url.pathname.split("/").pop());
@@ -341,6 +364,7 @@ async function showReviewUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function confirmReviewUnsubscribe(request, env) {
   const url = new URL(request.url);
   const row = await reviewRequestForToken(env, url.pathname.split("/").pop());
@@ -354,8 +378,10 @@ async function confirmReviewUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request */
 const teamDueToken = (request) => new URL(request.url).pathname.split("/").at(-2) || "";
 
+/** @param {Request} request @param {Env} env */
 async function showTeamDueUnsubscribe(request, env) {
   const url = new URL(request.url);
   const preferences = await preferencesForToken(env, teamDueToken(request));
@@ -379,6 +405,7 @@ async function showTeamDueUnsubscribe(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 async function confirmTeamDueUnsubscribe(request, env) {
   const url = new URL(request.url);
   const preferences = await preferencesForToken(env, teamDueToken(request));
