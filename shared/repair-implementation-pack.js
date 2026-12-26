@@ -231,7 +231,7 @@ const actionTypeLabel = (type = "") =>
 const packError = (error, status = 400) => ({ ok: false, status, error });
 
 /** @param {string} label @param {unknown} value */
-const bullet = (label, value) => `- ${label}: ${text(value, 1000) || "n/a"}`;
+const bullet = (label, value) => `- ${label}: ${text(value, 1000).replaceAll("<", "\\<") || "n/a"}`;
 
 /** @param {unknown} [value] @param {number} [max] */
 const block = (value = "", max = 4000) => sanitizeMarkdown(value, max, { multiline: true });
@@ -251,17 +251,16 @@ function fencedBlock(value = "", max = 4000) {
 function sanitizeMarkdown(value = "", max = 500, options = {}) {
   const source = String(value || "")
     .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
-    .replace(/[<>]/g, "");
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ");
   const cleaned = options.multiline
     ? source
         .split("\n")
-        .map((line) => line.replace(/[ \t]+/g, " ").trimEnd())
+        .map((line) => line.trimEnd())
         .join("\n")
         .replace(/\n{3,}/g, "\n\n")
-        .trim()
+        .replace(/^\n+|\s+$/g, "")
     : source.replace(/\s+/g, " ").trim();
-  return cleaned.slice(0, max);
+  return cleaned.slice(0, max).replace(/[\ud800-\udbff]$/, "");
 }
 
 /** @param {unknown} [value] */

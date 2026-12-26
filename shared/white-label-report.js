@@ -190,6 +190,10 @@ export function buildWhiteLabelReportHtml({
     });
   }
 
+  const rtl = htmlLangAttributes(t.language).includes('dir="rtl"');
+  /** @param {string} html */
+  const untranslated = (html) =>
+    rtl ? html.replace(/<(h2|h3|p|li|span|strong|small|td|th)\b/g, '<$1 dir="auto"') : html;
   const served = reportServedError(report);
   const findings = (report.findings || []).filter((finding) => finding?.severity !== "good");
   const criticalCount = Number(report.summary?.critical || 0);
@@ -290,6 +294,7 @@ export function buildWhiteLabelReportHtml({
 
         ${progressSection(implementation, peerBenchmark, report, t)}
 
+        ${untranslated(`
         ${searchPerformanceSection(report.searchPerformance)}
 
         ${performance ? performanceWithSource(performance, crawlDay) : ""}
@@ -303,9 +308,11 @@ export function buildWhiteLabelReportHtml({
         ${crawled(renderedCrawlScaleSection(renderedCrawlScale))}
 
         ${crawled(crawlIntelligenceSection(crawlIntelligence))}
+        `)}
 
         ${withSource(reportDeltaSection(report.reportDelta, t), t("source_audits"), deltaDates(report, t, shortDay), t)}
 
+        ${untranslated(`
         ${crawled(competitorBenchmarkSection(report.competitorBenchmark), "Crawl of competitor homepages")}
 
         ${crawled(backlinkAuditSection(report.backlinkAudit), report.backlinkAudit?.source === "bing-webmaster" ? "Bing Webmaster Tools" : "Backlinks import")}
@@ -325,10 +332,14 @@ export function buildWhiteLabelReportHtml({
         ${crawled(aiAnswerReadinessSection(aiAnswerReadiness, Boolean(aiVisibility)))}
 
         ${withSource(aiVisibilitySection(aiVisibility), "Answers sampled from AI engines", dayLabel(aiVisibility?.at || ""))}
+        `)}
 
         ${aiTrafficSection(aiTraffic, t)}
 
+        ${untranslated(`
         ${crawled(growthOpportunitiesSection(growthOpportunities), "Audit data")}
+        `)}
+
 
         ${
           repairPlan.length || !topFindings.length
@@ -344,7 +355,7 @@ export function buildWhiteLabelReportHtml({
                     (fix) => `
     <li>
       <strong>${escapeHtml(fix.title || t("repairFallback"))}</strong>
-      ${repairEffortLine(fix)}
+      ${untranslated(repairEffortLine(fix))}
       <p>${escapeHtml(fix.fix || fix.detail || t("repairFixFallback"))}</p>
     </li>
   `
@@ -435,7 +446,7 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
         background: #eef3f7;
       }
       * { box-sizing: border-box; }
-      body { margin: 0; min-width: 320px; }
+      body { margin: 0; min-width: 320px; overflow-wrap: break-word; }
       a { color: var(--brand); font-weight: 750; text-decoration: none; }
       button, input { font: inherit; }
       [data-listen][hidden] { display: none !important; }
@@ -567,6 +578,7 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
         border-radius: 8px;
         padding: 18px;
       }
+      .repair-list li, .finding, footer span { overflow-wrap: anywhere; }
       .repair-list strong, .finding strong { display: block; font-size: 17px; margin-bottom: 8px; }
       .repair-list span, .finding-meta { color: var(--muted); display: block; font-size: 13px; font-weight: 750; margin-bottom: 8px; }
       .finding-list { display: grid; gap: 12px; }
@@ -627,7 +639,7 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
       @media (max-width: 780px) {
         .shell { margin: 0; min-height: 100vh; padding: 24px 18px; }
         .brand-header, footer { align-items: flex-start; flex-direction: column; }
-        .cover { grid-template-columns: 1fr; padding-top: 34px; }
+        .cover { grid-template-columns: minmax(0, 1fr); padding-top: 34px; }
         .score-card { min-height: 150px; }
         .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .password-form div { flex-direction: column; }

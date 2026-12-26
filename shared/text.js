@@ -7,6 +7,16 @@ export function cleanText(input, maxLength = 500) {
     .slice(0, maxLength);
 }
 
+/** @param {unknown} input @param {number} [maxLength] @returns {string} */
+export function cleanBlock(input, maxLength = 500) {
+  return String(input || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ")
+    .replace(/^\n+|\s+$/g, "")
+    .slice(0, maxLength)
+    .replace(/[\ud800-\udbff]$/, "");
+}
+
 /** @param {unknown} input @param {number} [maxLength] @returns {string} the cleaned text, cut at the last whole word within maxLength with "…" added when it was longer */
 export function clipAtWord(input, maxLength = 160) {
   const text = cleanText(input, Number.MAX_SAFE_INTEGER);

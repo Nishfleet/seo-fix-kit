@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cleanText } from "../../shared/text.js";
+import { cleanBlock, cleanText } from "../../shared/text.js";
 import { urlTooLongMessage } from "../../shared/public-check/url.js";
 
 /** @param {number} maxLength
@@ -10,6 +10,12 @@ const text = (maxLength) =>
     .union([z.string(), z.number()])
     .nullish()
     .transform((value) => cleanText(value ?? "", maxLength));
+
+const multilineText = (/** @type {number} */ maxLength) =>
+  z
+    .union([z.string(), z.number()])
+    .nullish()
+    .transform((value) => cleanBlock(value ?? "", maxLength));
 
 const number = () =>
   z.preprocess((value) => (value === "" || value === null ? undefined : value), z.coerce.number().finite().optional());
@@ -174,6 +180,7 @@ export {
   parsedOrEmpty,
   record,
   reportIdSchema,
+  multilineText,
   text,
   uuidSchema,
   z
