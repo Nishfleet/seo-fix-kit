@@ -7,6 +7,16 @@ import { ownerReportRow } from "../../lib/report-data.js";
 import { isSafeUuid, parseJson } from "../../lib/text.js";
 import { reportFixesUnlocked } from "../fix-kit.js";
 
+/** @typedef {import("../../lib/report-data.js").ReportAccess} ReportAccess */
+/** @typedef {import("../../lib/report-data.js").ReportRow} ReportRow */
+/** @typedef {import("../../../shared/fix-apply/site-tools.js").SiteReport & { pageSummaries?: unknown[] | null,
+ *   findings?: { title?: string, linkSuggestions?: { source?: string, target?: string, anchor?: string }[] }[] }} FixReport
+ * The stored audit report, as far as the CMS routes read it */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof loadConnection>>>} LoadedConnection */
+/** @typedef {{ response: Response, access?: undefined } | { response?: undefined, access: ReportAccess }} FixSession */
+/** @typedef {{ response: Response, access?: undefined, report?: undefined, row?: undefined, reportId?: undefined, siteHost?: undefined }} FixRefusal */
+/** @typedef {{ response?: undefined, access: ReportAccess, report: FixReport, row: ReportRow, reportId: string, siteHost: string }} FixContext */
+
 export const PROVIDER_LABELS = {
   wordpress: "WordPress",
   shopify: "Shopify",
@@ -30,10 +40,12 @@ const LOCKED = {
   code: "CMS_FIXES_LOCKED"
 };
 
+/** @param {Request} request */
 export const appOrigin = (request) => new URL(request.url).origin;
 
 export const STATE_COOKIE = "sfk_cms_connect";
 
+/** @param {string} location */
 export function redirectTo(location) {
   const headers = secureHeaders({
     location,
@@ -44,14 +56,16 @@ export function redirectTo(location) {
   return new Response(null, { status: 302, headers });
 }
 
+/** @param {string} reportId @param {Record<string, string>} query */
 export const reportPath = (reportId, query) =>
   `/beta/reports/${encodeURIComponent(reportId || "")}?${new URLSearchParams(query)}`;
 
+/** @param {Request} request */
 const viaApi = (request) => new URL(request.url).pathname.startsWith("/v1/");
 
 /** @param {Request} request a CMS fix or redirect request
- * @param {object} env worker env
- * @returns {Promise<{ response?: Response, access?: object }>} the caller's access, or the 401 to send before
+ * @param {Env} env worker env
+ * @returns {Promise<FixSession>} the caller's access, or the 401 to send before
  *   anything in the body is read
  */
 export async function cmsFixSession(request, env) {
@@ -64,14 +78,17 @@ export async function cmsFixSession(request, env) {
   return { access };
 }
 
+/** @param {Env} env @param {ReportAccess} access @param {string} id @returns {Promise<string>} */
 async function auditReportId(env, access, id) {
   if (!isSafeUuid(id)) return id;
   const job = await env.WAITLIST_DB.prepare(`SELECT report_id FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`)
     .bind(id, access.ownerEmail)
     .first();
-  return job?.report_id || id;
+  return /** @type {string | null | undefined} */ (job?.report_id) || id;
 }
 
+/** @param {Request} request @param {Env} env @param {string} auditOrReportId
+ * @returns {Promise<FixRefusal | FixContext>} */
 export async function reportContext(request, env, auditOrReportId) {
   const base = await cmsFixSession(request, env);
   if (base.response) return base;
@@ -83,6 +100,8 @@ export async function reportContext(request, env, auditOrReportId) {
   return { access: base.access, report, row, reportId, siteHost };
 }
 
+/** @param {Request} request @param {Env} env @param {string} auditOrReportId
+ * @returns {Promise<FixRefusal | FixContext>} */
 export async function unlockedReportContext(request, env, auditOrReportId) {
   const context = await reportContext(request, env, auditOrReportId);
   if (context.response) return context;
@@ -91,15 +110,26 @@ export async function unlockedReportContext(request, env, auditOrReportId) {
   return context;
 }
 
+/** @param {Env} env @param {Pick<FixContext, "access" | "reportId" | "report">} context */
 export const repairItems = async (env, context) =>
   ensureRepairQueueRows(env, context.access, context.reportId, context.report);
 
+/** @param {Env} env
+ * @param {Pick<FixContext, "access" | "siteHost">} context
+ * @param {string} connectionId
+ * @returns {Promise<{ response: Response, connection?: undefined, adapter?: undefined } |
+ *   { response?: undefined, connection: LoadedConnection, adapter: import("../../../shared/fix-apply/types").FixAdapter }>} */
 export async function connectionForReport(env, context, connectionId) {
   let connection;
   try {
     connection = await loadConnection(env, context.access.ownerEmail, connectionId);
   } catch (error) {
-    return { response: jsonNoStore({ error: String(error?.message || error).slice(0, 300) }, 409) };
+    return {
+      response: jsonNoStore(
+        { error: String(/** @type {Error | undefined} */ (error)?.message || error).slice(0, 300) },
+        409
+      )
+    };
   }
   if (!connection) return { response: jsonNoStore({ error: "Connect your CMS first." }, 404) };
   if (connection.siteHost !== context.siteHost) {
@@ -115,5 +145,11 @@ export async function connectionForReport(env, context, connectionId) {
   return { connection, adapter };
 }
 
+/** @param {unknown} error */
 export const cmsError = (error) =>
-  jsonNoStore({ error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` }, 502);
+  jsonNoStore(
+    {
+      error: `Your CMS could not be reached: ${String(/** @type {Error | undefined} */ (error)?.message || error).slice(0, 300)}`
+    },
+    502
+  );

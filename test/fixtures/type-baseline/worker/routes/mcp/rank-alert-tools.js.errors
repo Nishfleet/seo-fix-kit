@@ -1,9 +1,0 @@
-TS7006: Parameter 'server' implicitly has an 'any' type.
-TS7031: Binding element 'audit_emails' implicitly has an 'any' type.
-TS7031: Binding element 'audit_id' implicitly has an 'any' type.
-TS7031: Binding element 'audit_id' implicitly has an 'any' type.
-TS7031: Binding element 'call' implicitly has an 'any' type.
-TS7031: Binding element 'daily' implicitly has an 'any' type.
-TS7031: Binding element 'lost_link_emails' implicitly has an 'any' type.
-TS7031: Binding element 'new_link_emails' implicitly has an 'any' type.
-TS7031: Binding element 'new_link_scope' implicitly has an 'any' type.

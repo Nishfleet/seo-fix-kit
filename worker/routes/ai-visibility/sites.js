@@ -61,9 +61,19 @@ import {
   engineProblem
 } from "./common.js";
 
+/** @typedef {import("./common.js").SiteRuns} SiteRuns */
+/** @typedef {import("../../lib/ai-visibility.js").VisibilitySiteRow} VisibilitySiteRow */
+
+/** @param {Env} env
+ * @param {VisibilitySiteRow} row
+ * @param {{ detail?: boolean, runs?: SiteRuns | null }} [options] */
 export async function siteView(env, row, { detail = false, runs: loaded = null } = {}) {
   const site = siteFromRow(row);
-  const { full: runs, daily: dailyRuns } = loaded || (await recentRunsBySite(env, [site.id])).get(site.id);
+  const { full: runs, daily: dailyRuns } =
+    loaded ||
+    /** @type {SiteRuns} @description every asked id has an entry */ (
+      (await recentRunsBySite(env, [site.id])).get(site.id)
+    );
   const latest = runs.find((run) => run.status === "done") || null;
   const running = runs.find((run) => run.status === "running") || null;
   const dailyRunning = dailyRuns.find((run) => run.status === "running") || null;
@@ -104,7 +114,7 @@ export async function siteView(env, row, { detail = false, runs: loaded = null }
   );
   if (detail && latest) {
     view.answers = await runSamples(env, latest.id);
-    const summary = view.latest.summary;
+    const summary = view.latest?.summary;
     if (summary && summary.chatgptVerdicts === undefined)
       summary.chatgptVerdicts = withWinBacks(
         chatgptVerdicts(view.answers, { ownHost: site.brand.host, hostOf: citationHost, matches: hostMatches }),
@@ -114,6 +124,7 @@ export async function siteView(env, row, { detail = false, runs: loaded = null }
   return view;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibility(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -149,6 +160,7 @@ export async function getAiVisibility(request, env) {
     })
   };
   if (!plan.included) return jsonNoStore({ ...base, sites: [] });
+  /** @type {D1Result<VisibilitySiteRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM ai_visibility_sites WHERE owner_email = ? ORDER BY created_at ASC LIMIT 50`
   )
@@ -164,12 +176,14 @@ export async function getAiVisibility(request, env) {
   return jsonNoStore({ ...base, sites });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilitySite(request, env) {
   const { row, response } = await siteAccess(request, env);
   if (response) return response;
   return jsonNoStore({ ok: true, site: await siteView(env, row, { detail: true }) });
 }
 
+/** @param {Awaited<ReturnType<typeof aiVisibilityPlan>>} plan */
 const siteLimitReached = (plan) =>
   json(
     {
@@ -181,6 +195,7 @@ const siteLimitReached = (plan) =>
     409
   );
 
+/** @param {Request} request @param {Env} env */
 export async function createAiVisibilitySite(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -201,9 +216,11 @@ export async function createAiVisibilitySite(request, env) {
   if (Number(count?.n || 0) >= plan.siteLimit) return siteLimitReached(plan);
 
   const report = await latestReport(env, access, host);
-  const benchmarkCompetitors = (report?.competitorBenchmark?.competitors || []).map((entry) => ({
-    url: entry.host || entry.url
-  }));
+  const benchmarkCompetitors = (report?.competitorBenchmark?.competitors || []).map(
+    (/** @type {{ host?: string, url?: string }} */ entry) => ({
+      url: entry.host || entry.url
+    })
+  );
   const settings = cleanSiteSettings({
     host,
     brand: input.brand || brandFromHost(host),
@@ -272,10 +289,11 @@ export async function createAiVisibilitySite(request, env) {
       ? json({ error: `${host} is already tracked.`, code: "ALREADY_TRACKED" }, 409)
       : siteLimitReached(plan);
   }
-  const row = await ownedSite(env, access, id);
+  const row = /** @type {VisibilitySiteRow} @description inserted just above */ (await ownedSite(env, access, id));
   return jsonNoStore({ ok: true, site: await siteView(env, row) }, 201);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function updateAiVisibilitySite(request, env) {
   const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
@@ -346,9 +364,11 @@ export async function updateAiVisibilitySite(request, env) {
         access.ownerEmail
       )
       .run();
-  return jsonNoStore({ ok: true, site: await siteView(env, await ownedSite(env, access, row.id)) });
+  const saved = /** @type {VisibilitySiteRow} @description updated just above */ (await ownedSite(env, access, row.id));
+  return jsonNoStore({ ok: true, site: await siteView(env, saved) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function runAiVisibilitySiteNow(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -380,6 +400,7 @@ export async function runAiVisibilitySiteNow(request, env) {
   return jsonNoStore({ ok: true, queued: true });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function deleteAiVisibilitySite(request, env) {
   const { row, response } = await siteAccess(request, env, { needsPlan: false });
   if (response) return response;

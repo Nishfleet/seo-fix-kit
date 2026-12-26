@@ -60,7 +60,7 @@ export function cancelCategory(reason, comment = "") {
   return mapped && mapped !== UNCLASSIFIED ? mapped : classifyCancelComment(comment);
 }
 
-/** @param {Array<{ reason?: string, comment?: string, category?: string, outcome?: string }>} rows
+/** @param {Array<{ reason?: string | null, comment?: string | null, category?: string | null, outcome?: string | null }>} rows
  */
 export function cancelCategoryBreakdown(rows = []) {
   const keys = [...CANCEL_CATEGORIES, UNCLASSIFIED];

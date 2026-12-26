@@ -13,6 +13,9 @@ import { reportDomainResponse } from "./domains.js";
 import { shareToCamel } from "./common.js";
 import { hashReportSharePassword } from "./passwords.js";
 
+/** @typedef {import("./common.js").ShareRow} ShareRow */
+
+/** @param {Request} request @param {Env} env */
 export async function getReportBranding(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -23,6 +26,7 @@ export async function getReportBranding(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function saveReportBranding(request, env) {
   const parsed = await parseJsonBody(request, ReportBrandingBody);
   const access = await betaAccessStatus(request, env);
@@ -56,6 +60,7 @@ export async function saveReportBranding(request, env) {
   return jsonNoStore({ ok: true, branding });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function listReportShares(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -63,6 +68,7 @@ export async function listReportShares(request, env) {
   const reportId = decodeURIComponent(url.pathname.slice("/api/reports/".length, -"/shares".length));
   const row = await ownerReportRow(env, reportId, access);
   if (!row) return json({ error: "Report not found." }, 404);
+  /** @type {D1Result<ShareRow>} */
   const shares = await env.WAITLIST_DB.prepare(
     `SELECT * FROM report_share_links WHERE report_id = ? AND owner_email = ? AND status = 'active' ORDER BY updated_at
       DESC LIMIT 50`
@@ -81,6 +87,7 @@ export async function listReportShares(request, env) {
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host */
 async function knownClientName(env, ownerEmail, host) {
   if (!host) return "";
   const named = await env.WAITLIST_DB.prepare(
@@ -95,6 +102,7 @@ async function knownClientName(env, ownerEmail, host) {
   return String(named?.name || "").trim();
 }
 
+/** @param {Request} request @param {Env} env */
 export async function createReportShare(request, env) {
   const parsed = await parseJsonBody(request, ReportShareBody);
   const access = await betaAccessStatus(request, env);
@@ -178,6 +186,7 @@ export const revokeReportShare = revokeOwnedRoute(
   { revokedAt: false }
 );
 
+/** @param {Partial<ShareRow>} [row] @param {string} [origin] @param {Awaited<ReturnType<typeof primaryVerifiedReportDomain>>} [customDomain] @param {Partial<Env>} [env] */
 export function reportShareResponse(row = {}, origin = "", customDomain = null, env = {}) {
   const shareOrigin = customDomain?.domain ? `https://${customDomain.domain}` : origin;
   return {
@@ -199,6 +208,7 @@ export function reportShareResponse(row = {}, origin = "", customDomain = null, 
   };
 }
 
+/** @param {Env} env @param {ShareRow} row */
 export const localizedShare = async (env, row) => ({
   ...shareToCamel(row),
   locale: await reportClientLocale(env, row.owner_email, row.report_id)

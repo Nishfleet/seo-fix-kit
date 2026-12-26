@@ -526,6 +526,8 @@ function relativeTime(iso, now = Date.now()) {
 
 const DAY_LABEL = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
+/** @param {string} origin
+ * @param {ReturnType<typeof summarizeStatusChecks> | null} history */
 function historyHtml(origin, history, newLook = false) {
   if (!history?.days?.some((day) => day.checks)) return "";
   const covered = history.daysCovered || history.days.length;
@@ -566,6 +568,8 @@ function historyHtml(origin, history, newLook = false) {
       </section>`;
 }
 
+/** @param {string} iso
+ * @param {boolean} newLook */
 const checkedLabel = (iso, newLook) => {
   const when = new Date(iso);
   if (!newLook || Number.isNaN(when.getTime())) return `${iso.replace("T", " ").slice(0, 16)} UTC`;

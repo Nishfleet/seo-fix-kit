@@ -4,7 +4,8 @@ import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsF
 import { getPowerLinks } from "../power-links.js";
 import { z } from "zod";
 
-const cmsPath = (auditId, rest = "") => `/v1/audits/${encodeURIComponent(auditId)}/cms-fixes${rest}`;
+const cmsPath = (/** @type {string} */ auditId, rest = "") =>
+  `/v1/audits/${encodeURIComponent(auditId)}/cms-fixes${rest}`;
 const fixOp = z.object({
   pageUrl: z.string().max(2048).describe("The page to change, from a candidate"),
   key: z.string().max(2100).describe("The field to change, from a candidate, like title"),
@@ -12,6 +13,7 @@ const fixOp = z.object({
   issueIds: z.array(z.string().max(160)).max(50).optional().describe("The issue ids the candidate fixes")
 });
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall, callWith: import("./tool-kit.js").ToolCallWithParams }} forward */
 export function registerSiteChangeTools(server, { call, callWith }) {
   server.registerTool(
     "get_cms_fixes",
@@ -177,7 +179,8 @@ export function registerSiteChangeTools(server, { call, callWith }) {
       )
   );
 
-  const redirectPath = (auditId, rest = "") => `/v1/audits/${encodeURIComponent(auditId)}/redirects${rest}`;
+  const redirectPath = (/** @type {string} */ auditId, rest = "") =>
+    `/v1/audits/${encodeURIComponent(auditId)}/redirects${rest}`;
 
   server.registerTool(
     "get_redirect_trace",

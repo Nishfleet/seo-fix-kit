@@ -18,16 +18,23 @@ import { parseJson } from "../../lib/text.js";
 import { TREND_RUNS, TOPIC_DAYS, siteAccess, latestReport, recentRuns, readBody } from "./common.js";
 import { siteView } from "./sites.js";
 
+/** @typedef {{ seed?: string, questions?: { query: string }[] }} FanOutPage A stored report fan-out page */
+/** @typedef {{ query?: string, normalizedQuery?: string, impressions?: number | string }} RankEntry */
+/** @typedef {{ status: string, finishedAt: string | null, summary: { sentiment?: unknown, objections?: unknown[], aspects?: unknown, citedSources?: unknown[] } | null }} DoneRun A run as recentRuns returns it */
+
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 async function peopleAlsoAsk(env, ownerEmail, host) {
   const domain = registrableDomain(host);
   if (!domain) return [];
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT keyword, features_json FROM serp_snapshots WHERE owner_email = ? AND site_domain = ? AND features_json IS
+  const rows = /** @type {{ results?: { keyword: string, features_json: string }[] }} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT keyword, features_json FROM serp_snapshots WHERE owner_email = ? AND site_domain = ? AND features_json IS
       NOT NULL ORDER BY checked_at DESC LIMIT 300`
-  )
-    .bind(ownerEmail, domain)
-    .all()
-    .catch(() => ({ results: [] }));
+    )
+      .bind(ownerEmail, domain)
+      .all()
+      .catch(() => ({ results: [] }))
+  );
   const seen = new Set();
   return (rows.results || []).flatMap((row) => {
     if (seen.has(row.keyword)) return [];
@@ -39,6 +46,7 @@ async function peopleAlsoAsk(env, ownerEmail, host) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilityIdeas(request, env) {
   const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
@@ -59,12 +67,18 @@ export async function getAiVisibilityIdeas(request, env) {
     .all()
     .catch(() => ({ results: [] }));
   const searched = (asked.results || []).flatMap((sample) =>
-    (parseJson(sample.analysis_json, {})?.fanOut || []).map((query) => ({ query, seed: sample.prompt }))
+    (parseJson(sample.analysis_json, {})?.fanOut || []).map((/** @type {string} */ query) => ({
+      query,
+      seed: sample.prompt
+    }))
   );
   const fanOut = searched.length
     ? searched
-    : (parseJson(fanOutRow?.result_json, null)?.pages || []).flatMap((page) =>
-        (page.questions || []).map((question) => ({ query: question.query, seed: page.seed }))
+    : (parseJson(fanOutRow?.result_json, null)?.pages || []).flatMap((/** @type {FanOutPage} */ page) =>
+        (page.questions || []).map((/** @type {{ query: string }} */ question) => ({
+          query: question.query,
+          seed: page.seed
+        }))
       );
   const run = await env.WAITLIST_DB.prepare(
     `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
@@ -75,9 +89,9 @@ export async function getAiVisibilityIdeas(request, env) {
     .catch(() => null);
   const summary = parseJson(run?.summary_json, null) || {};
   const ideas = promptIdeas({
-    tracked: site.prompts.map((prompt) => prompt.text),
+    tracked: site.prompts.map((/** @type {{ text: string }} */ prompt) => prompt.text),
     brandNames: [site.brand.name, ...site.brand.aliases, site.host],
-    searchQueries: (report?.keywordRankAudit?.rows || []).map((entry) => ({
+    searchQueries: (report?.keywordRankAudit?.rows || []).map((/** @type {RankEntry} */ entry) => ({
       query: entry.query || entry.normalizedQuery || "",
       impressions: Number(entry.impressions || 0)
     })),
@@ -85,7 +99,7 @@ export async function getAiVisibilityIdeas(request, env) {
     peopleAlsoAsk: await peopleAlsoAsk(env, access.ownerEmail, site.host),
     forumThreads: summary.forumThreads || []
   });
-  const tracked = site.prompts.map((prompt) => prompt.text);
+  const tracked = site.prompts.map((/** @type {{ text: string }} */ prompt) => prompt.text);
   const branded = brandedPromptIdeas({
     brandNames: [site.brand.name, ...site.brand.aliases].filter(Boolean),
     tracked,
@@ -103,6 +117,7 @@ export async function getAiVisibilityIdeas(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiFollowUps(request, env) {
   const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
@@ -118,6 +133,7 @@ export async function getAiFollowUps(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function trackAiFollowUp(request, env) {
   const { row, response } = await siteAccess(request, env);
   if (response) return response;
@@ -128,6 +144,7 @@ export async function trackAiFollowUp(request, env) {
   return result.ok ? jsonNoStore(result) : json({ ...result, field: "question" }, status);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilityTopics(request, env) {
   const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
@@ -163,17 +180,20 @@ export async function getAiVisibilityTopics(request, env) {
 
 const CONSENSUS_BACKLINKS = 500;
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilityConsensus(request, env) {
   const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
   const site = siteFromRow(row);
   const [run, report, links] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT id, finished_at FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
+    /** @type {Promise<{ id: string, finished_at: string | null } | null>} */ (
+      env.WAITLIST_DB.prepare(
+        `SELECT id, finished_at FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
         ORDER BY started_at DESC LIMIT 1`
-    )
-      .bind(row.id)
-      .first(),
+      )
+        .bind(row.id)
+        .first()
+    ),
     latestReport(env, access, row.target_host).catch(() => null),
     env.WAITLIST_DB.prepare(
       `SELECT source_url, source_host, anchor_text FROM backlink_edges WHERE owner_email = ? AND target_host IN (?, ?)
@@ -205,10 +225,13 @@ export async function getAiVisibilityConsensus(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilitySentiment(request, env) {
   const { row, response } = await siteAccess(request, env);
   if (response) return response;
-  const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter((run) => run.status === "done");
+  const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter(
+    (/** @type {DoneRun} */ run) => run.status === "done"
+  );
   const summary = latest?.summary;
   const site = siteFromRow(row);
   return jsonNoStore({
@@ -221,10 +244,13 @@ export async function getAiVisibilitySentiment(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilityCitedSources(request, env) {
   const { row, response } = await siteAccess(request, env);
   if (response) return response;
-  const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter((run) => run.status === "done");
+  const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter(
+    (/** @type {DoneRun} */ run) => run.status === "done"
+  );
   const site = siteFromRow(row);
   return jsonNoStore({
     ok: true,
@@ -239,6 +265,7 @@ export async function getAiVisibilityCitedSources(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilityTrend(request, env) {
   const { row, response } = await siteAccess(request, env);
   if (response) return response;
@@ -249,10 +276,10 @@ export async function getAiVisibilityTrend(request, env) {
     site: { id: view.id, host: view.host, brand: view.brand.name },
     latest: summary
       ? {
-          checkedAt: view.latest.finishedAt,
+          checkedAt: view.latest?.finishedAt,
           mentionRate: summary.mentionRate,
           citationRate: summary.citationRate,
-          share: summary.shareOfVoice?.find((entry) => entry.isBrand)?.share ?? 0,
+          share: summary.shareOfVoice?.find((/** @type {{ isBrand?: boolean }} */ entry) => entry.isBrand)?.share ?? 0,
           averagePosition: summary.averagePosition ?? null,
           lostCitations: summary.lostCitations || [],
           forumThreads: summary.forumThreads || [],

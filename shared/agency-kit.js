@@ -34,7 +34,7 @@ export { prospectRows, rankProspects } from "./agency-prospects.js";
 /** @typedef {{ title?: string, pageUrl?: string, scoreGain?: unknown, [field: string]: unknown }} ScopeItem */
 /** @typedef {{ id: string, createdAt?: string, date?: string, notScored?: boolean, score?: number | null }} PortalReport */
 /** @typedef {{ id: string, title?: string }} PortalProposal */
-/** @typedef {{ host: string, name?: string, implementation?: Parameters<typeof implementationLine>[0], aiTraffic?: Parameters<typeof aiTrafficBody>[0], reports: PortalReport[], proposals: PortalProposal[] }} PortalClient */
+/** @typedef {{ host: string, name?: string | null, implementation?: Parameters<typeof implementationLine>[0], aiTraffic?: Parameters<typeof aiTrafficBody>[0], reports: PortalReport[], proposals: PortalProposal[] }} PortalClient */
 /** @typedef {{ id: string | number, title?: string, severity?: string, page?: string, change?: string }} PortalFix */
 /** @typedef {{ title?: string, severity?: string, scoreGain?: unknown }} SummaryPlanItem */
 /** @typedef {{ repairPlan?: unknown, reportDelta?: { previous?: { score?: number | null } | null, fixedIssues?: unknown, newIssues?: unknown } | null, url?: string, score?: unknown, summary?: { critical?: unknown, warnings?: unknown, notices?: unknown, pagesScanned?: unknown } | null, auditTemplate?: { label?: string } | null }} SummaryReport */
