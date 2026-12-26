@@ -123,7 +123,7 @@ test("retryable failures stop after the capped number of attempts", async () => 
   assert.equal(row(db, options.kind).attempts, MAX_SEND_ATTEMPTS);
 });
 
-test("overlapping runs send one email, and a claim in flight is only reclaimed after its lease expires", async () => {
+test("overlapping runs send one email, and a claim cut off midway is never sent again", async () => {
   const { db, env, calls } = world();
   const options = {
     ownerEmail: "owner@acme.dev",
@@ -148,9 +148,11 @@ test("overlapping runs send one email, and a claim in flight is only reclaimed a
   });
   const stale = { ...options, kind: "renewal-notice:x:2" };
   assert.equal((await claimAndSend(env, { ...stale, now: at(CLAIM_LEASE_MS - 1) })).status, "held");
-  assert.equal((await claimAndSend(env, { ...stale, now: at(CLAIM_LEASE_MS) })).status, "sent");
-  assert.equal(calls(), 2);
-  assert.equal(row(db, "renewal-notice:x:2").attempts, 2);
+  assert.equal((await claimAndSend(env, { ...stale, now: at(CLAIM_LEASE_MS) })).status, "held");
+  await releaseExpiredEmailClaims(db, at(CLAIM_LEASE_MS));
+  assert.equal(row(db, "renewal-notice:x:2").status, "failed");
+  assert.equal((await claimAndSend(env, { ...stale, now: at(24 * HOUR) })).status, "held");
+  assert.equal(calls(), 1);
 });
 
 test("a marketing email to an owner who turned marketing off is recorded as skipped, not sent", async () => {
@@ -180,7 +182,7 @@ test("a marketing email to an owner who turned marketing off is recorded as skip
 
 test("a first-audit nudge and a feedback ask whose send fails are retried, and the task reports the failure", async () => {
   let refuse = true;
-  const { db, env, sent } = world({ fail: () => (refuse ? new TypeError("fetch failed") : null) });
+  const { db, env, sent } = world({ fail: () => (refuse ? providerError("E_RATE_LIMIT_EXCEEDED") : null) });
   db.insert("beta_sessions", {
     token_hash: "hash-1",
     owner_email: "new@acme.dev",
@@ -216,6 +218,16 @@ test("a first-audit nudge and a feedback ask whose send fails are retried, and t
   assert.equal(sent.length, 2);
   assert.match(sent[0].headers["List-Unsubscribe"], /\/email\/unsubscribe\/[a-f0-9]{48}\/marketing>$/);
   assert.equal(db.rows("SELECT token FROM customer_feedback").length, 1, "the retry reuses the feedback page");
+});
+
+test("a failed-payment style notice whose send gets no clear answer is never sent again", async () => {
+  const { db, env, calls } = world({ fail: () => new TypeError("fetch failed") });
+  trialEnding(db);
+  await assert.rejects(sendLifecycleEmails(env, { now: NOW }), /1 failed/);
+  await sendLifecycleEmails(env, { now: at(13 * HOUR) });
+  assert.equal(calls(), 1);
+  assert.equal(row(db, trialKind).status, "failed");
+  assert.match(row(db, trialKind).last_error, /^Unconfirmed, not resent/);
 });
 
 test("provider errors are classed as retryable or permanent", () => {

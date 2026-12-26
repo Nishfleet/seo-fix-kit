@@ -1,5 +1,5 @@
 import { EMAIL_PROVIDER, sendWorkerEmail } from "./email.js";
-import { EMAIL_FAILURE_CLASS, canRetryNow, emailErrorCode } from "./email-guard.js";
+import { canRetryNow, emailErrorCode, sendOutcomeFor } from "./email-guard.js";
 import { retryDelayMs } from "./email-claims.js";
 import { parseJson } from "./text.js";
 
@@ -17,21 +17,6 @@ const KEPT_MS = 90 * 86_400_000;
 export async function contentKey(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** @param {unknown} error
- * @returns {"retry" | "failed" | "unknown"} "unknown" when the provider may have accepted the message, so it must not be sent again */
-export function sendOutcomeFor(error) {
-  const code = emailErrorCode(error);
-  if (code !== "E_INTERNAL_SERVER_ERROR" && Object.hasOwn(EMAIL_FAILURE_CLASS, code))
-    return EMAIL_FAILURE_CLASS[code] === "permanent" ? "failed" : "retry";
-  const record = /** @type {{ status?: unknown, statusCode?: unknown }} */ (
-    error && typeof error === "object" ? error : {}
-  );
-  const status = Number(record.status || record.statusCode || 0);
-  if (status === 429) return "retry";
-  if (status >= 400 && status < 500 && status !== 408) return "failed";
-  return "unknown";
 }
 
 /** @param {unknown} error */
