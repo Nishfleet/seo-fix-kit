@@ -742,6 +742,7 @@ POST /api/callrail <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > 
 POST /api/callrail/check <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/callrail/check
 POST /api/callrail/sync <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/callrail/sync
 POST /api/channels/:provider/connect <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/channels/:provider/connect
+POST /api/client-errors <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/client-errors
 POST /api/crawler-hits <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/crawler-hits
 POST /api/developer/tokens <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/developer/tokens
 POST /api/developer/webhooks <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/developer/webhooks

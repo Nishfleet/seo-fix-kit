@@ -12,6 +12,7 @@ import {
   parseDoNotContact
 } from "../shared/do-not-contact.js";
 import { buildLinkOpportunities } from "../shared/link-opportunities.js";
+import { DO_NOT_CONTACT_LIMIT } from "../shared/do-not-contact.js";
 import { app } from "../worker/index.js";
 import { addDoNotContact } from "../worker/lib/do-not-contact.js";
 import { runOutreachMail, saveMailConnection, sendOutreach } from "../worker/lib/outreach-mail.js";
@@ -353,4 +354,25 @@ test("the app list adds, imports, checks and removes entries, and is locked with
   assert.equal(removed.body.removed, 1);
   assert.equal((await call("/api/outreach/do-not-contact/check?domain=news.org")).body.blocked, null);
   assert.equal((await call("/api/outreach/do-not-contact", { cookie: "" })).status, 401);
+});
+
+test("two adds at the same moment never pass the list limit", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  for (let index = 0; index < DO_NOT_CONTACT_LIMIT - 1; index += 1)
+    db.insert("outreach_do_not_contact", {
+      owner_email: "a@example.com",
+      entry: `site${index}.com`,
+      kind: "domain",
+      reason: "manual",
+      source_site: "",
+      note: "",
+      created_at: "2026-12-01T00:00:00.000Z"
+    });
+  const [one, two] = await Promise.all([
+    addDoNotContact(env, "a@example.com", "one@blog.com"),
+    addDoNotContact(env, "a@example.com", "two@blog.com")
+  ]);
+  assert.equal(db.rows("SELECT COUNT(*) AS n FROM outreach_do_not_contact")[0].n, DO_NOT_CONTACT_LIMIT);
+  assert.deepEqual([one.ok, two.ok].sort(), [false, true], "the one that didn't fit is told the list is full");
 });

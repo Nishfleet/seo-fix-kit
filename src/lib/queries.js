@@ -47,6 +47,7 @@ export const queryKeys = {
   cmsFixes: (id) => ["report", id, "cms-fixes"],
   powerLinks: (id) => ["report", id, "power-links"],
   proof: (id) => ["report", id, "proof"],
+  localBaseline: (id) => ["report", id, "local-baseline"],
   aiVisibility: ["ai-visibility"],
   aiVisibilitySite: (id) => ["ai-visibility", id],
   aiVisibilityIdeas: (id) => ["ai-visibility", id, "ideas"],

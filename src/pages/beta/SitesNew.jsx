@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
-import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -61,24 +61,13 @@ function ListPager({ first, shown, total, noun, onPage, more = false }) {
       <span aria-live="polite" className="rl-range">
         {`${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}`}
       </span>
-      <span className="nl-list-pager">
-        <button
-          className="app-button-secondary"
-          disabled={first === 0}
-          onClick={() => onPage(first / PAGE_SIZE - 1)}
-          type="button"
-        >
-          Previous
-        </button>
-        <button
-          className="app-button-secondary"
-          disabled={first + PAGE_SIZE >= total && !more}
-          onClick={() => onPage(first / PAGE_SIZE + 1)}
-          type="button"
-        >
-          Next
-        </button>
-      </span>
+      <PagerButtons
+        canNext={first + PAGE_SIZE < total || more}
+        canPrevious={first > 0}
+        className="nl-list-pager"
+        onNext={() => onPage(first / PAGE_SIZE + 1)}
+        onPrevious={() => onPage(first / PAGE_SIZE - 1)}
+      />
     </footer>
   );
 }
@@ -236,7 +225,7 @@ export function SitesListNew({
               minHeight={addPanel ? undefined : 200}
               text="Add your first site above. Its first check runs straight away."
               title="No sites yet"
-              visual={<EmptyArt kind="site" />}
+              art="site"
             />
           </Card>
         </Panel>
@@ -350,15 +339,19 @@ export function SitesListNew({
 /** @param {{ onRunAudit?: () => void }} props */
 export function SiteNoAuditNew({ onRunAudit }) {
   return (
-    <div className="nl-site-noaudit">
-      <p className="nl-site-noaudit-title">No audit yet</p>
-      <p className="nl-caption">Run an audit to see this site’s score, what to fix first and every page.</p>
-      {onRunAudit && (
-        <button className="app-button" onClick={onRunAudit} type="button">
-          Run an audit
-        </button>
-      )}
-    </div>
+    <EmptyState
+      action={
+        onRunAudit && (
+          <button className="app-button" onClick={onRunAudit} type="button">
+            Run an audit
+          </button>
+        )
+      }
+      art="first-check"
+      size="page"
+      text="Run an audit to see this site’s score, what to fix first and every page."
+      title="No audit yet"
+    />
   );
 }
 
@@ -592,7 +585,7 @@ export function SiteReportsNew({ reports }) {
   );
   const total = Number(reports.data.pages[0]?.total ?? items.length);
   if (!items.length) {
-    return <p className="nl-caption nl-site-none">No reports for this site yet.</p>;
+    return <EmptyState art="report" text="No reports for this site yet." />;
   }
   const first = page * PAGE_SIZE;
   const shown = items.slice(first, first + PAGE_SIZE);

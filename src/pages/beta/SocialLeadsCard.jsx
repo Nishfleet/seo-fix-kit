@@ -399,7 +399,7 @@ function ModePanel({ mode }) {
           ))}
         </ul>
       ) : (
-        <EmptyState icon="search">
+        <EmptyState art="client" icon="search">
           {status === "new" ? "No new leads yet. Scan, or add a post you found." : `No ${status} leads.`}
         </EmptyState>
       )}

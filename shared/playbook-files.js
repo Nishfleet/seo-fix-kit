@@ -603,6 +603,7 @@ export function topicCandidates(report = {}, pages = playbookPages(report)) {
   /** @type {Map<string, { url: string, impressions: number, clicks: number, queries: PlaybookKeyword[] }>} */
   const topics = new Map();
   for (const row of keywordRows(report)) {
+    if (!row.pageUrl) continue;
     const key = row.pageUrl.replace(/\/+$/, "");
     const topic = topics.get(key) || { url: row.pageUrl, impressions: 0, clicks: 0, queries: [] };
     topic.impressions += row.impressions;

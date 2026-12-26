@@ -21,8 +21,11 @@ export const FIX_PROVIDERS = [
   "payload",
   "datocms",
   "github",
-  "gitlab"
+  "gitlab",
+  "google-business"
 ];
+
+export const BUSINESS_PROFILE = { provider: "google-business", label: "Google Business Profile" };
 
 /** @param {Env} env @returns {Promise<{ controls: FixApplyControls, updatedBy: string, updatedAt: string | null }>} */
 export async function loadFixApplyControls(env) {
@@ -54,8 +57,13 @@ export async function saveFixApplyControls(env, controls, actor, now = new Date(
     .run();
 }
 
+/** @param {Env} env @param {string} provider @param {string} label */
+export async function pausedWriteHold(env, provider, label) {
+  return fixApplyHold((await loadFixApplyControls(env)).controls, { provider, label, siteHost: "", keys: [] });
+}
+
 /** @param {Env} env @param {string} provider @param {string} label @returns {Promise<Response | null>} */
 export async function pausedWriteResponse(env, provider, label) {
-  const hold = fixApplyHold((await loadFixApplyControls(env)).controls, { provider, label, siteHost: "", keys: [] });
+  const hold = await pausedWriteHold(env, provider, label);
   return hold ? jsonNoStore({ error: hold.error, code: hold.code }, hold.status) : null;
 }

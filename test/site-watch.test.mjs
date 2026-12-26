@@ -130,3 +130,20 @@ test("reports read the watch files of the site and its competitors", async () =>
     [["rival.com", 1]]
   );
 });
+
+test("on a site past the known-URL cap, a page already reported stays reported once", () => {
+  const pages = Array.from({ length: 50_000 }, (_, index) => ({
+    url: `https://big.example/p/${index}`,
+    date: "2020-01-01",
+    source: "sitemap"
+  }));
+  const learned = mergeWatch(null, { domain: "big.example", today: "2027-01-01", pages });
+  assert.equal(learned.file.urlCount, 50_000);
+  const post = { url: "https://big.example/new-post", title: "New", date: "2027-01-02", source: "feed" };
+  const day1 = mergeWatch(learned.file, { domain: "big.example", today: "2027-01-02", pages: [...pages, post] });
+  assert.equal(day1.added, 1);
+  const day2 = mergeWatch(day1.file, { domain: "big.example", today: "2027-01-09", pages: [...pages, post] });
+  assert.equal(day2.added, 0);
+  assert.equal(day2.file.recent.find((row) => row.url === post.url)?.firstSeen, "2027-01-02");
+  assert.equal(watchSummary(day2.file, Date.parse("2027-01-12T12:00:00Z"))?.newLast7, 0);
+});

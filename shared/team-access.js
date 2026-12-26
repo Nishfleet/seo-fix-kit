@@ -22,7 +22,7 @@ export const TEAM_ROUTE_GROUPS = [
     "member",
     "member",
     /^\/api\/(health|health\/cron|health\/synthetic|status|deep-health|edge-check|waitlist|public-check|public-pricing|pricing-preview)$/,
-    /^\/api\/(paywall\/variants|tools\/live|rum|ops\/report|ops\/test-alert|crawler-hits)$/,
+    /^\/api\/(paywall\/variants|tools\/live|rum|client-errors|ops\/report|ops\/test-alert|crawler-hits)$/,
     /^\/api\/ui-translations(\/[^/]+)?$/,
     /^\/api\/access\/(request|track|verify|verify-code)$/,
     /^\/api\/support\/(answers|answers\/shown|messages)$/,
