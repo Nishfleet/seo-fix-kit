@@ -3578,12 +3578,12 @@
   }
 
   :root[data-look="new"] .nl-skel-map-row {
-    height: 29px;
-    padding-block: 9px;
+    height: 32px;
+    padding-block: 10px;
   }
 
   :root[data-look="new"] .nl-skel-map {
-    padding-bottom: 62px;
+    padding-bottom: 94px;
   }
 
   :root[data-look="new"] .nl-skel-card > .nl-skel-map {
