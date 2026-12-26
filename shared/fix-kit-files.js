@@ -124,15 +124,31 @@ function indexablePages(report = {}) {
 const XML_ENTITIES = { "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" };
 
 /** @param {unknown} [value] */
-const xml = (value = "") => String(value).replace(/[<>&'"]/g, (char) => XML_ENTITIES[char]);
+const xml = (value = "") =>
+  String(value)
+    .replace(/(?![\t\n\r])\p{Cc}|\p{Cs}|[\uFFFE\uFFFF]/gu, "")
+    .replace(/[<>&'"]/g, (char) => XML_ENTITIES[char]);
+
+const VIDEO_DESCRIPTION_MAX = 2048;
+
+/** @param {string} value */
+const locKey = (value) => {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    return url.href.replace(/[^\x21-\x7e]|[\\^`{|}"<>]/gu, encodeURIComponent);
+  } catch {
+    return value;
+  }
+};
 
 /** @param {string} [sitemap] @param {KitPageSummary[]} [summaries] */
 export function withMedia(sitemap = "", summaries = []) {
-  const byUrl = new Map(summaries.map((page) => [page.url, page]));
+  const byUrl = new Map(summaries.map((page) => [locKey(page.url), page]));
   let images = 0;
   let videos = 0;
   const filled = sitemap.replace(/<loc>([^<]+)<\/loc>/g, (match, loc) => {
-    const page = byUrl.get(loc.replace(/&amp;/g, "&"));
+    const page = byUrl.get(loc.replace(/&apos;/g, "'").replace(/&amp;/g, "&"));
     if (!page) return match;
     const extra = [
       ...(page.images || []).map((src) => {
@@ -144,7 +160,7 @@ export function withMedia(sitemap = "", summaries = []) {
         .filter((video) => video.id)
         .map(({ src, id }) => {
           videos += 1;
-          return `\n    <video:video><video:thumbnail_loc>https://i.ytimg.com/vi/${xml(id)}/hqdefault.jpg</video:thumbnail_loc><video:title>${xml(page.title)}</video:title><video:description>${xml(page.description)}</video:description><video:player_loc>${xml(src)}</video:player_loc></video:video>`;
+          return `\n    <video:video><video:thumbnail_loc>https://i.ytimg.com/vi/${xml(id)}/hqdefault.jpg</video:thumbnail_loc><video:title>${xml(page.title)}</video:title><video:description>${xml(String(page.description).slice(0, VIDEO_DESCRIPTION_MAX))}</video:description><video:player_loc>${xml(src)}</video:player_loc></video:video>`;
         })
     ];
     return match + extra.join("");
@@ -408,7 +424,7 @@ function llmsFile(report = {}) {
         .trim();
       const unique = titled[index] && seen.get(titled[index]) === 1 ? titled[index] : "";
       const label = unique || (path === "/" ? "Home" : h1 || pathHeading(page.url) || titled[index] || path);
-      return `${label} | ${page.url}`;
+      return `${label.replaceAll("|", "–")} | ${page.url.replaceAll("|", "%7C")}`;
     })
     .join("\n");
   const summary =
