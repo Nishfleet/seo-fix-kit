@@ -4,8 +4,10 @@ import { inclusiveLanguage } from "./inclusive-language.js";
 import { STOPWORDS } from "./stopwords.js";
 
 export const CONTENT_SCORE_MAX_COMPETITORS = 5;
+/** @param {unknown} text */
 export const contentWords = (text) => words(text).filter((word) => !STOPWORDS.has(word));
 
+/** @param {string} text */
 const decode = (text) =>
   text
     .replace(/&nbsp;|&#160;/gi, " ")
@@ -14,11 +16,13 @@ const decode = (text) =>
     .replace(/&(?!amp;)[a-z]+;|&#\d+;/gi, " ")
     .replace(/&amp;/gi, "&");
 
+/** @param {string} html */
 const textOf = (html) =>
   decode(html.replace(/<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {unknown} html */
 function mainHtml(html) {
   const body = stripRawTextBlocks(String(html || ""), ["script", "style", "noscript", "svg", "template"]);
   const main = body.match(/<main[\s>][\s\S]*?<\/main>/i) || body.match(/<article[\s>][\s\S]*?<\/article>/i);
@@ -26,6 +30,7 @@ function mainHtml(html) {
   return body.replace(/<(nav|header|footer|aside|form)[\s>][\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
 }
 
+/** @param {unknown} text */
 export const words = (text) =>
   String(text || "")
     .toLowerCase()
@@ -33,9 +38,11 @@ export const words = (text) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 1 && !/^\d+$/.test(word));
 
+/** @param {string[]} tokens */
 function phrases(tokens) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
-  const add = (key) => counts.set(key, (counts.get(key) || 0) + 1);
+  const add = (/** @type {string} */ key) => counts.set(key, (counts.get(key) || 0) + 1);
   for (let index = 0; index < tokens.length; index += 1) {
     const word = tokens[index];
     if (!STOPWORDS.has(word) && word.length > 2) add(word);
@@ -45,6 +52,7 @@ function phrases(tokens) {
   return counts;
 }
 
+/** @param {string} html */
 const blockTexts = (html) =>
   html
     .split(/<\/?(?:p|li|h[1-6]|td|th|br|div|section|blockquote|dd|dt|figcaption|summary)\b[^>]*>/i)
@@ -83,6 +91,17 @@ export function extractContentFacts(html = "", url = "") {
   };
 }
 
+/** @typedef {{ url?: string, title: string, h1: string, wordCount: number, headings: string[], questions: number,
+ *   images: number, intro: string, schemaTypes: string[], terms?: Map<string, number> | [string, number][],
+ *   sentences?: { text: string, key: string[], fact: boolean }[],
+ *   inclusive?: ReturnType<typeof inclusiveLanguage> }} PageFacts
+ * @typedef {{ term: string, competitors: number, typical: number, bigram: boolean, yoursOnly?: boolean }} BenchmarkTerm
+ * @typedef {{ keyword?: string, needed: number, wordCount: number, headings?: number, questions?: number,
+ *   images?: number, competitors?: { url?: string, wordCount: number, headings: number }[], terms?: BenchmarkTerm[],
+ *   sections?: { heading: string, competitors: number }[], schema?: { type: string, competitors: number }[],
+ *   overview?: boolean, facts?: ReturnType<typeof buildFactBenchmark> }} ContentBenchmark */
+
+/** @param {number[]} values */
 const median = (values) => {
   const sorted = values.filter((value) => value > 0).sort((a, b) => a - b);
   if (!sorted.length) return 0;
@@ -90,11 +109,14 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
 };
 
+/** @param {number} count @param {number} wordCount */
 const per1000 = (count, wordCount) => (wordCount ? (count * 1000) / wordCount : 0);
 
+/** @param {Pick<PageFacts, "title" | "h1" | "intro" | "headings">} facts
+ * @param {string} keyword */
 export function keywordPlacement(facts, keyword) {
   const wanted = words(keyword).filter((word) => !STOPWORDS.has(word));
-  const has = (text) => wanted.length > 0 && wanted.every((word) => words(text).includes(word));
+  const has = (/** @type {string} */ text) => wanted.length > 0 && wanted.every((word) => words(text).includes(word));
   return {
     title: has(facts.title),
     h1: has(facts.h1),
@@ -103,14 +125,19 @@ export function keywordPlacement(facts, keyword) {
   };
 }
 
+/** @param {string} heading */
 const headingKey = (heading) => words(heading).filter((word) => !STOPWORDS.has(word) && word.length > 2);
 
-/** @param {{ keyword?: string, competitors?: any[], overview?: string }} [input] */
+/** @param {{ keyword?: string, competitors?: unknown[], overview?: string }} [input] competitors are page facts; empty and
+ *   unread entries are dropped */
 export function buildContentBenchmark({ keyword = "", competitors = [], overview = "" } = {}) {
-  const rivals = competitors.filter((facts) => facts && facts.wordCount >= 50).slice(0, CONTENT_SCORE_MAX_COMPETITORS);
+  const rivals = /** @type {PageFacts[]} @description page facts; the filter drops empty entries */ (competitors)
+    .filter((facts) => facts && facts.wordCount >= 50)
+    .slice(0, CONTENT_SCORE_MAX_COMPETITORS);
   if (!rivals.length) return null;
   const needed = Math.max(2, Math.ceil(rivals.length / 2));
   const wordCount = median(rivals.map((facts) => facts.wordCount));
+  /** @type {Map<string, { term: string, pages: number, rates: number[] }>} */
   const usage = new Map();
   for (const facts of rivals) {
     const terms = facts.terms instanceof Map ? facts.terms : new Map(facts.terms || []);
@@ -138,7 +165,7 @@ export function buildContentBenchmark({ keyword = "", competitors = [], overview
   const rivalSchema = new Map();
   for (const facts of rivals)
     for (const type of facts.schemaTypes) rivalSchema.set(type, (rivalSchema.get(type) || 0) + 1);
-  const typical = (field) => median(rivals.map((facts) => facts[field]));
+  const typical = (/** @type {"questions" | "images"} */ field) => median(rivals.map((facts) => facts[field]));
   return {
     keyword,
     needed,
@@ -162,10 +189,13 @@ export function buildContentBenchmark({ keyword = "", competitors = [], overview
   };
 }
 
+/** @param {ContentBenchmark | null | undefined} benchmark
+ * @param {PageFacts | null | undefined} page */
 export function scoreAgainstBenchmark(benchmark, page) {
   const keyword = benchmark?.keyword || "";
   if (!page || !benchmark?.competitors?.length) return { status: "empty", keyword };
   const pageTerms = page.terms instanceof Map ? page.terms : new Map(page.terms || []);
+  /** @type {(BenchmarkTerm & { yours: number })[]} */
   const common = (benchmark.terms || []).map((entry) => ({ ...entry, yours: pageTerms.get(entry.term) || 0 }));
   const missing = common.filter((entry) => entry.yours === 0);
   const thin = common.filter((entry) => entry.yours > 0 && entry.yours * 3 < entry.typical);
@@ -188,6 +218,7 @@ export function scoreAgainstBenchmark(benchmark, page) {
   const schemaGaps = (benchmark.schema || [])
     .filter(({ type, competitors }) => competitors >= benchmark.needed && !page.schemaTypes.includes(type))
     .map(({ type, competitors }) => ({ type, competitors }));
+  /** @type {string[]} */
   const actions = [];
   if (page.wordCount < targetWords * 0.8)
     actions.push(`Grow the page from ${page.wordCount} to about ${targetWords} words, covering the topics below.`);
@@ -216,7 +247,10 @@ export function scoreAgainstBenchmark(benchmark, page) {
         ? `Add sections like "${headingGaps[0].heading}", which ${headingGaps[0].competitors} competing pages have.`
         : `Add the "${headingGaps[0].heading}" section the brief asks for.`
     );
-  if (benchmark.questions >= 2 && page.questions < 2)
+  if (
+    /** @type {number} @description a missing count compares false */ (benchmark.questions) >= 2 &&
+    page.questions < 2
+  )
     actions.push("Answer the common questions in question-style headings, as the competing pages do.");
   const factCoverage = scoreFacts(benchmark.facts || [], page.sentences || []);
   const missingFacts = factCoverage ? factCoverage.facts.filter((fact) => !fact.covered) : [];
@@ -264,13 +298,14 @@ export function scoreAgainstBenchmark(benchmark, page) {
   };
 }
 
-/** @param {{ keyword?: string, page?: any, competitors?: any[], overview?: string }} [input] */
+/** @param {{ keyword?: string, page?: PageFacts, competitors?: unknown[], overview?: string }} [input] */
 export function buildContentScore({ keyword = "", page, competitors = [], overview = "" } = {}) {
   const benchmark = buildContentBenchmark({ keyword, competitors, overview });
   if (!page || !benchmark) return { status: "empty", keyword };
   return scoreAgainstBenchmark(benchmark, page);
 }
 
+/** @param {unknown} text */
 const escapeText = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function draftHtml({ title = "", body = "" } = {}) {
@@ -290,6 +325,8 @@ export function draftHtml({ title = "", body = "" } = {}) {
   return `<html><head><title>${escapeText(title)}</title></head><body><main>${html}</main></body></html>`;
 }
 
+/** @param {ContentBenchmark | null | undefined} benchmark
+ * @param {{ title?: string, body?: string, url?: string }} [draft] */
 export function scoreDraft(benchmark, { title = "", body = "", url = "" } = {}) {
   return scoreAgainstBenchmark(benchmark, extractContentFacts(draftHtml({ title, body }), url));
 }
