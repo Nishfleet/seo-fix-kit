@@ -6,6 +6,7 @@ import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/App
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useUrlState } from "../../lib/use-url-state.js";
 import "./social-leads.css";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 
@@ -16,6 +17,7 @@ const STATUSES = [
   ["replied", "Replied"],
   ["dismissed", "Dismissed"]
 ];
+const STATUS_KEYS = STATUSES.map(([key]) => key);
 const SOURCE_LABEL = { reddit: "Reddit", x: "X", manual: "Added by hand" };
 const INTENT_TONE = { high: "good", medium: "warn", low: "neutral" };
 const SEVERITY_TONE = { critical: "bad", warning: "warn", notice: "neutral" };
@@ -308,7 +310,7 @@ function LeadItem({ lead, onChanged }) {
 
 function ModePanel({ mode }) {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState("new");
+  const [status, setStatus] = useUrlState("leads", "new", { push: true, values: STATUS_KEYS });
   const [open, setOpen] = useState("");
   const query = useQuery({
     queryKey: keyFor(mode, status),
