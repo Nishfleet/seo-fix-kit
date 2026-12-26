@@ -48,7 +48,7 @@ test("Sites over the plan's weekly check limit name the site the worker skips, a
 
   await page.goto("/beta/sites");
   const over = page.locator(".nl-sites-over");
-  await expect(over).toContainText("6 of 5 weekly checks used");
+  await expect(over).toContainText("5 of 5 weekly checks used");
   await expect(over).toContainText("The site added last isn’t checked each week:");
   const paused = page.getByRole("row").filter({ hasText: "Paused, over plan limit" });
   await expect(paused).toHaveCount(1);

@@ -1,7 +1,7 @@
 import { zipFiles } from "../zip.js";
 import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "./wordpress-uninstall.js";
 
-export const WORDPRESS_PLUGIN_VERSION = "1.15.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.16.0";
 export const WORDPRESS_PLUGIN_UPDATE_URL = "https://seofixkit.com/downloads/seo-fix-kit-connector.json";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
@@ -156,6 +156,10 @@ final class SEOFixKit_Connector {
 
 	public static function routes() {
 		self::site_routes();
+		// Internal links are saved through the post routes of WordPress itself, so the check is added there.
+		foreach (get_post_types(array('show_in_rest' => true)) as $type) {
+			add_filter('rest_pre_insert_' . $type, array(__CLASS__, 'guard_content'), 10, 2);
+		}
 		register_rest_route(self::NS, '/resolve', array(
 			'methods' => 'GET',
 			'callback' => array(__CLASS__, 'resolve'),
@@ -472,6 +476,34 @@ final class SEOFixKit_Connector {
 JS;
 	}
 
+	// A value as JSON carries it to SEO Fix Kit, so what it sends back compares equal.
+	private static function as_sent($value) {
+		$sent = json_decode((string) wp_json_encode(array($value)), true);
+		return isset($sent[0]) ? $sent[0] : null;
+	}
+
+	private static function changed() {
+		return new WP_Error('seofixkit_changed', __('This was changed in WordPress after SEO Fix Kit last read it, so nothing was saved. Check what is there now, then try again.', 'seo-fix-kit-connector'), array('status' => 409));
+	}
+
+	// Drops this request's cached copies, so a check reads what is stored now.
+	private static function fresh_options($names) {
+		foreach (array_merge($names, array('alloptions', 'notoptions')) as $name) {
+			wp_cache_delete($name, 'options');
+		}
+	}
+
+	// SEO Fix Kit sends the hash of the content it changed. If the post holds something else now, saving would undo that edit.
+	public static function guard_content($prepared, $request) {
+		$expected = $request['seofixkit_content_sha256'];
+		if (is_wp_error($prepared) || !is_string($expected) || empty($prepared->ID)) {
+			return $prepared;
+		}
+		clean_post_cache((int) $prepared->ID);
+		$content = (string) self::as_sent((string) get_post_field('post_content', (int) $prepared->ID, 'raw'));
+		return hash_equals(hash('sha256', $content), $expected) ? $prepared : self::changed();
+	}
+
 	public static function can_manage() {
 		return current_user_can('manage_options');
 	}
@@ -535,6 +567,15 @@ JS;
 
 	public static function site_settings_save($request) {
 		$params = $request->get_json_params();
+		if (is_array($params) && isset($params['expected']) && is_array($params['expected'])) {
+			self::fresh_options(array(self::ROBOTS_TXT, self::INDEXNOW_KEY, self::CONTENT_SIGNAL, self::CRAWL_CLEANUP));
+			$now = self::site_settings_get();
+			foreach (array('robotsTxt', 'indexNowKey', 'contentSignal', 'crawlCleanup') as $name) {
+				if (array_key_exists($name, $params) && array_key_exists($name, $params['expected']) && self::as_sent($now[$name]) !== $params['expected'][$name]) {
+					return self::changed();
+				}
+			}
+		}
 		if (is_array($params) && array_key_exists('robotsTxt', $params)) {
 			$text = is_string($params['robotsTxt']) ? str_replace(array("\r\n", "\r"), "\n", $params['robotsTxt']) : '';
 			// Characters, not bytes, so a long non-English file is not cut in the middle of one.
@@ -1013,6 +1054,19 @@ JS;
 	}
 
 	public static function redirect_save($request) {
+		self::fresh_options(array(self::REDIRECTS));
+		$now = get_option(self::REDIRECTS, array());
+		// Every rule is checked before any is changed. "expect" is where the path led when it was read, or null.
+		foreach (array_slice((array) $request['redirects'], 0, 200) as $rule) {
+			if (!is_array($rule) || !array_key_exists('expect', $rule)) {
+				continue;
+			}
+			$from = self::clean_path(isset($rule['from']) ? $rule['from'] : '');
+			$to = isset($now[$from]['to']) ? (string) $now[$from]['to'] : null;
+			if (self::as_sent($to) !== $rule['expect']) {
+				return self::changed();
+			}
+		}
 		$map = get_option(self::REDIRECTS, array());
 		$map = is_array($map) ? $map : array();
 		$home = wp_parse_url(home_url('/'), PHP_URL_HOST);
@@ -1046,6 +1100,12 @@ JS;
 	}
 
 	public static function site_schema_save($request) {
+		if (isset($request['expected'])) {
+			self::fresh_options(array(self::SITE_SCHEMA));
+			if (self::as_sent((string) get_option(self::SITE_SCHEMA, '')) !== (string) $request['expected']) {
+				return self::changed();
+			}
+		}
 		$value = trim((string) $request['jsonLd']);
 		if ('' === $value) {
 			delete_option(self::SITE_SCHEMA);
@@ -1390,6 +1450,7 @@ JS;
 			return $result;
 		}
 		$tags = new WP_HTML_Tag_Processor($content);
+		$drop = 'seofixkit-drop-alt-' . md5($content);
 		while ($tags->next_tag('img')) {
 			$tag_src = (string) $tags->get_attribute('src');
 			if ('' === $tag_src || !self::same_image($tag_src, $src)) {
@@ -1407,13 +1468,19 @@ JS;
 			if ($current !== $result['alt']) {
 				continue;
 			}
-			if (null === $alt) {
-				$tags->remove_attribute('alt');
-			} else {
+			if (null !== $alt) {
 				$tags->set_attribute('alt', $alt);
+			} elseif (null !== $current) {
+				$tags->set_attribute('alt', $drop);
 			}
 		}
 		$result['html'] = $tags->get_updated_html();
+		if ($write && null === $alt) {
+			// remove_attribute() leaves the space before the attribute behind, so Undo would not give back the same bytes.
+			// The space stays only where taking it would join an unquoted value to "/>".
+			$gone = 'alt="' . $drop . '"';
+			$result['html'] = preg_replace('#\s' . $gone . '(?!/)|(?<=["\'gG])\s' . $gone . '(?=/)|' . $gone . '#', '', $result['html']);
+		}
 		return $result;
 	}
 
@@ -1463,7 +1530,7 @@ JS;
 			if (null === $alt) {
 				delete_post_meta($attachment, '_wp_attachment_image_alt');
 			} else {
-				update_post_meta($attachment, '_wp_attachment_image_alt', wp_slash($alt));
+				self::store_meta($attachment, '_wp_attachment_image_alt', $alt);
 			}
 		}
 		return true;
@@ -1499,6 +1566,43 @@ JS;
 		return !preg_match('#<[a-zA-Z/!?]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]#', $value) && wp_check_invalid_utf8($value) === $value;
 	}
 
+	// True when a field about to be written no longer holds what SEO Fix Kit read.
+	private static function fields_changed($id, $fields, $expected) {
+		clean_post_cache($id);
+		$now = self::get_fields($id);
+		foreach ($fields as $field => $value) {
+			if (!array_key_exists($field, $expected)) {
+				continue;
+			}
+			if (0 === strpos((string) $field, 'alt:')) {
+				$hit = self::get_alts($id, array(substr((string) $field, 4)));
+				$current = $hit ? $hit[0]['alt'] : null;
+			} else {
+				$current = isset($now[$field]) ? $now[$field] : null;
+			}
+			if (self::as_sent($current) !== $expected[$field]) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Stores exactly this value. SEO plugins add sanitizers to their meta keys that drop "%41", turn "<" into "&lt;" and
+	// rewrite escapes in addresses, so the page would not get what the preview showed, or its own value back on Undo.
+	private static function store_meta($id, $key, $value) {
+		$keep = function () use ($value) {
+			return $value;
+		};
+		$hooks = array('sanitize_post_meta_' . $key, 'sanitize_post_meta_' . $key . '_for_' . get_post_type($id));
+		foreach ($hooks as $hook) {
+			add_filter($hook, $keep, PHP_INT_MAX);
+		}
+		update_post_meta($id, $key, wp_slash($value));
+		foreach ($hooks as $hook) {
+			remove_filter($hook, $keep, PHP_INT_MAX);
+		}
+	}
+
 	public static function write($request) {
 		$id = absint($request['id']);
 		$fields = (array) $request['fields'];
@@ -1530,6 +1634,9 @@ JS;
 			}
 			$clean[$field] = $cleaned;
 		}
+		if (isset($request['expected']) && self::fields_changed($id, $fields, (array) $request['expected'])) {
+			return self::changed();
+		}
 		if ($alts) {
 			$written = self::write_alts($id, $alts);
 			if (is_wp_error($written)) {
@@ -1556,7 +1663,7 @@ JS;
 			if ('' === $value) {
 				delete_post_meta($id, $keys[$field]);
 			} else {
-				update_post_meta($id, $keys[$field], wp_slash($value));
+				self::store_meta($id, $keys[$field], $value);
 			}
 		}
 		if (null !== $robots) {
@@ -2128,20 +2235,21 @@ Only your home page address, and only when you press the button. See External se
 
 == Changelog ==
 
+= 1.16.0 =
+* Nothing is saved over an edit made in WordPress after SEO Fix Kit read the page.
+* With Yoast SEO, fixes and Undo keep % signs, "<" and addresses exactly.
+* Undoing added alt text leaves no extra space in the image tag.
+
 = 1.15.0 =
 * Undo puts back exactly what a page had, including % signs, missing alt text and Rank Math's other robots settings.
 * Redirects work for non-English addresses and keep a 302 as a 302.
 
 = 1.14.0 =
-* New: updates from seofixkit.com install only when the download matches the checksum SEO Fix Kit publishes for it.
-* New: the Search Console widget says when Google has no data for your site yet, instead of showing zeros.
-* Fix: the Search Console widget shows click rate changes in percentage points and position changes in places, and only marks a change red when it got worse.
-* Fix: Tools > SEO Fix Kit shows a spinner while the check runs, counts problems with the right singular or plural, names each one by its area (such as "Structured data problem"), and links to the full audit when there are more than it lists.
-* Fix: when SEO Fix Kit can't be reached, you see "SEO Fix Kit didn't answer. Try again in a minute." instead of a technical error.
-* Fix: the content score sidebar is split into sections, shows when it is scoring, lets you remove your API key, and explains what to try when something fails.
-* Fix: the Markdown copy for AI agents now has its own address (?markdown=1), linked from each page, so a page cache or CDN can never show it to visitors instead of the page.
-* New: when your home page lists your latest posts, AI agents get a Markdown index of your public posts and pages at the home page's ?markdown=1.
-* Readme: tested up to WordPress 7.2, names The SEO Framework among the supported SEO plugins, and lists each external service once.
+* New: updates from seofixkit.com install only when the download matches the published checksum.
+* New: the content score sidebar shows when it is scoring and lets you remove your API key.
+* New: when your home page lists your latest posts, AI agents get a Markdown index of your posts and pages.
+* Fix: the Markdown copy for AI agents has its own address (?markdown=1), so a cache can't show it to visitors.
+* Fix: clearer figures, counts and errors in the Search Console widget and under Tools > SEO Fix Kit.
 
 = 1.13.0 =
 * New: WordPress offers updates to this plugin on the Plugins screen, so you get fixes like 1.12's without downloading the zip again.

@@ -20,7 +20,7 @@ import { workspaceSettings } from "./workspace-settings.js";
 import { hasFullReportAccess } from "./plan-access.js";
 import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
+import { emailSender } from "./email.js";
 import { normalizeEmail, randomHex } from "./text.js";
 import { signed } from "../../shared/text.js";
 import { reportServedError } from "../../shared/served-error.js";
@@ -29,6 +29,7 @@ import { EMAIL_LOOK } from "../../shared/new-look-switch.js";
 import { siteKey } from "../../shared/chart-notes.js";
 import { whatMoved } from "../../shared/what-moved.js";
 import { siteNotes } from "./site-notes.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {import("./email-language.js").Translator} Translator */
 /** @typedef {import("../../shared/report-teaser.js").TeaserReport} TeaserReport */
@@ -772,7 +773,6 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
     const preferences = await emailPreferencesFor(env, job.owner_email);
     if (!preferences) return { sent: false, reason: "no-preferences" };
     if (!preferences.auditEmails) return { sent: false, reason: "unsubscribed" };
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
     const locked = !(await hasFullReportAccess(env, { ownerEmail: preferences.ownerEmail }, report.id || ""));
     const regional = await workspaceSettings(env, preferences.ownerEmail);
     const overdueCount = job.schedule_id
@@ -783,26 +783,32 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
       job.schedule_id && !locked && language === "en"
         ? await weeklyMoved(env, job.owner_email, reportHost(report, job))
         : [];
-    const message = await localizeEmail(
-      (t) =>
-        buildAuditEmail({
-          report,
-          job,
-          autoSchedule,
-          appOrigin,
-          unsubscribeUrl,
-          locked,
-          overdueCount,
-          regional,
-          moved,
-          t
-        }),
-      await dictionaryFor(env, language),
-      language,
-      regional.locale
-    );
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    return { sent: true, tag: message.tag };
+    const dictionary = await dictionaryFor(env, language);
+    let tag = "";
+    const build = async (/** @type {string} */ unsubscribeUrl) => {
+      const message = await localizeEmail(
+        (t) =>
+          buildAuditEmail({
+            report,
+            job,
+            autoSchedule,
+            appOrigin,
+            unsubscribeUrl,
+            locked,
+            overdueCount,
+            regional,
+            moved,
+            t
+          }),
+        dictionary,
+        language,
+        regional.locale
+      );
+      tag = message.tag;
+      return message;
+    };
+    const outcome = await deliverAlertEmail(env, { ownerEmail: String(job.owner_email), build });
+    return outcome === "sent" ? { sent: true, tag } : { sent: false, reason: outcome };
   } catch (error) {
     console.error("Audit email failed", error);
     return { sent: false, reason: "error" };

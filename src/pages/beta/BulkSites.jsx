@@ -57,10 +57,16 @@ export function BulkSites() {
     <form
       {...checks.formProps}
       className="site-claim-form bulk-sites-form"
-      onSubmit={checks.guard((event) => {
-        event.preventDefault();
-        addAll.mutate(list);
-      })}
+      onSubmit={checks.guard(
+        (event) => {
+          event.preventDefault();
+          addAll.mutate(list);
+        },
+        () => {
+          setFileError("");
+          addAll.reset();
+        }
+      )}
     >
       <label htmlFor="bulk-site-list">Domains, one per line</label>
       <textarea

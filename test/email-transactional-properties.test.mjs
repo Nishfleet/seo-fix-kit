@@ -125,7 +125,7 @@ function mailer(db, failures = 0) {
       send: async (/** @type {any} */ message) => {
         if (left > 0) {
           left -= 1;
-          throw new Error("temporary outage");
+          throw Object.assign(new Error("temporary outage"), { code: "E_RATE_LIMIT_EXCEEDED" });
         }
         sent.push(message);
         return { messageId: `m${sent.length}` };

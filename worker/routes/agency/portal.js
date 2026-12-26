@@ -9,7 +9,7 @@ import { shortClientDate } from "../../../shared/client-look-blocks.js";
 import { implementationByHost, reportInsights } from "../../lib/agency-insights.js";
 import { aiTrafficForReport } from "../../lib/ai-traffic.js";
 import { clientEmailBrand, clientEmailSender } from "../../lib/agency-sender.js";
-import { sendWorkerEmail, sendWorkerEmailWithRetry } from "../../lib/email.js";
+import { sendWorkerEmailWithRetry } from "../../lib/email.js";
 import { deliverApiWebhooks } from "../../lib/webhooks.js";
 import { scheduleRepairActionWebhook, updateRepairActionRecord } from "../../lib/repair-agent-actions.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../../lib/http.js";
@@ -27,7 +27,7 @@ import {
 } from "../../lib/security.js";
 import { cleanText, dayWindow, hourWindow, normalizeEmail, parseJson, workerAppHost } from "../../lib/text.js";
 import { commentResponse, reportComments } from "../comments.js";
-import { clientCommentMessage, sendTeamEmail } from "../../lib/team-emails.js";
+import { clientCommentMessage, sendTeamAlertEmail } from "../../lib/team-emails.js";
 import {
   cleanTimeZone,
   clientLayoutText,
@@ -38,6 +38,7 @@ import {
 import { clientLocaleFor } from "../../lib/workspace-settings.js";
 import { reportBrandingForOwner, reportDomainForHost } from "../shares.js";
 import { nowIso, clientEmailFailed, htmlResponse } from "./common.js";
+import { deliverAlertEmail } from "../../lib/alert-delivery.js";
 
 /** @typedef {{ host: string, name: string | null }} PortalHost A site this client may see */
 /** @typedef {Awaited<ReturnType<typeof reportBrandingForOwner>>} PortalBranding */
@@ -439,14 +440,14 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
   const title = cleanText(row.title, 220);
   const verb = decision === "approved" ? "approved" : "rejected";
   const link = `${String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "")}/beta/reports/${encodeURIComponent(row.id)}`;
-  await sendWorkerEmail(env, {
-    to: owner,
+  const decided = {
     subject: `${site}: ${userEmail} ${verb} a fix`,
     preheader: title,
     tag: "client-portal-decision",
     text: `${userEmail} ${verb} "${title}" on ${row.target_host}.${note ? `\n\nTheir note: ${note}` : ""}\n\nOpen the repair queue: ${link}`,
     html: `${emailText(`${escapeHtml(userEmail)} ${verb} <strong>${escapeHtml(title)}</strong> on ${escapeHtml(row.target_host)}.`, { html: true })}${note ? emailText(`Their note: ${note}`) : ""}${emailButton(link, "Open the repair queue")}`
-  }).catch(() => {});
+  };
+  await deliverAlertEmail(env, { to: owner, build: () => decided });
   return back(decision);
 }
 
@@ -585,7 +586,7 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
     body: text
   }).catch(() => {});
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || origin).replace(/\/+$/, "");
-  await sendTeamEmail(
+  await sendTeamAlertEmail(
     env,
     owner,
     (t) =>
@@ -597,6 +598,6 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
         t
       }),
     owner
-  ).catch(() => {});
+  );
   return new Response(null, { status: 303, headers: secureHeaders({ location: back }) });
 }

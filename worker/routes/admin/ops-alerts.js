@@ -1,4 +1,5 @@
 import { clientEmailAlerts } from "../../lib/client-email-health.js";
+import { stuckEmailAlerts } from "../../lib/once-email.js";
 import { aiEngineErrorAlerts, aiEngineUnpaidAlerts } from "../../lib/ai-answer-engines.js";
 import { supportStats } from "../support.js";
 import { CLIENT_ERROR_METHOD } from "../client-errors.js";
@@ -306,6 +307,13 @@ export async function sendUrgentOpsAlerts(env) {
     })),
     ...(await paymentReconcileAlerts(env).catch((error) => {
       console.error("Payment reconcile alerts failed", error);
+      return [];
+    }))
+  );
+
+  conditions.push(
+    ...(await stuckEmailAlerts(env).catch((error) => {
+      console.error("Stuck email alerts failed", error);
       return [];
     }))
   );

@@ -212,8 +212,9 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
         <strong>Your branding</strong>
       </div>
       <p>
-        Put your agency name, logo, colours and your own report domain on every client link and PDF. Comes with Agency
-        Workspace.
+        {domainsEnabled
+          ? "Put your agency name, logo, colours and your own report domain on every client link and PDF. Comes with Agency Workspace."
+          : "Put your agency name, logo and colours on every client link and PDF. Comes with Agency Workspace."}
       </p>
       <Link className="app-button-secondary" to="/beta/billing">
         Choose it under Billing

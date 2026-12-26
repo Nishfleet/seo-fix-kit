@@ -18,7 +18,8 @@ import {
 import { AI_METERED, AI_PAUSED_MESSAGE, AI_SPEND_RESERVED, AiBudgetError, requestUrl } from "./ai-spend-guard.js";
 import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
-import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
+import { SUPPORT_EMAIL, emailSender } from "./email.js";
+import { contentKey, sendOnce } from "./once-email.js";
 import { countFixPacksInWindow, hasFixPackInWindow } from "./paid-features.js";
 import { sendPushAlert } from "./push-alerts.js";
 import { dataCreditsUsd } from "./addons.js";
@@ -630,15 +631,23 @@ async function alertCeiling(env, today, ceiling, day, kind = "data", breakdown =
   const limit = `$${ceiling}`;
   const email = buildSpendCeilingEmail({ spent, limit, day, kind, breakdown });
   await sendPushAlert(env, email.subject).catch(() => 0);
+  await emailSupport(env, email);
+}
+
+/** @param {Env} env @param {{ subject: string, text: string, html: string, preheader: string }} email */
+async function emailSupport(env, email) {
   if (!env?.EMAIL || !emailSender(env)) return;
-  await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch(() => {});
+  const day = new Date().toISOString().slice(0, 10);
+  await sendOnce(env, {
+    key: `spend:${day}:${await contentKey(`${email.subject}\n${email.text}`)}`,
+    message: { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }
+  }).catch(() => {});
 }
 
 /** @param {Env} env @param {{ subject: string, text: string, html: string, preheader: string }} email */
 async function sendOpsAlert(env, email) {
   await sendPushAlert(env, email.subject).catch(() => 0);
-  if (!env?.EMAIL || !emailSender(env)) return;
-  await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch(() => {});
+  await emailSupport(env, email);
 }
 
 /** @param {Env} env @param {string} owner @param {string} day @param {string} vendor @returns {Promise<boolean>} */
