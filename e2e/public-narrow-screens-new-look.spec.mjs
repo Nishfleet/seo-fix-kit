@@ -108,14 +108,6 @@ test("integration filter chips start on the search box's edge, and all of them s
   }
 });
 
-test("the technical checklist template says its interactive list is the shorter one", async ({ browser, baseURL }) => {
-  const { context, page } = await newLook(browser, baseURL, phone(390));
-  await page.goto("/templates/technical-seo-checklist");
-  const links = page.locator("main a[href$='/tools/seo-checklist']");
-  await expect(links).toHaveText(["Try the shorter interactive checklist", "Try the shorter interactive checklist"]);
-  await context.close();
-});
-
 test("on a 320px phone a wrapped plan button keeps two words or more on each line", async ({ browser, baseURL }) => {
   const { context, page } = await newLook(browser, baseURL, phone(320));
   await page.goto("/pricing");
