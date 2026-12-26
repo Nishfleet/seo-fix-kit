@@ -7,10 +7,24 @@ const DAY_MS = 86_400_000;
 const BOT_PATTERN =
   "GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|Google-Agent|Google-GeminiNotebook|Google-NotebookLM|MistralAI-User|meta-externalagent|meta-webindexer|meta-externalfetcher|PerplexityBot|Perplexity-User|Googlebot|bingbot|Applebot|Amzn-SearchBot|Amzn-User|Amazonbot|Bytespider|CCBot|DuckDuckBot|YandexBot|Baiduspider";
 
+/** @typedef {{ day: string, crawler: string, hits?: number | string | null }} CrawlerDayRow */
+/** @typedef {CrawlerDayRow & { path: string, status: number }} CrawlerHitRow */
+/** @typedef {{ ua?: unknown, userAgent?: unknown, path?: unknown, status?: unknown, ts?: unknown }} BeaconHitInput */
+/** @typedef {{ url?: string, finalUrl?: string, isHtml?: boolean }} CrawledPage */
+/** @typedef {{ crawler: string, baseline: number, recent: number, lastDay: string }} SilentTotal */
+/** @typedef {{ crawler: string, ai: boolean, answers: boolean, hits: number, paths: Set<string>, lastDay: string }} CrawlerTally */
+/** @typedef {{ crawler: string, status: number, path: string, hits: number }} CrawlerErrorTally */
+/** @typedef {{ path: string, hits: number, crawlers: Set<string>, answers: boolean }} ReadPageTally */
+
+/** @param {{ hits?: unknown } | null} [body] the parsed beacon request body
+ * @param {number} [now]
+ * @returns {{ crawler: string, path: string, status: number, day: string }[]} */
 export function cleanBeaconHits(body = {}, now = Date.now()) {
   const hits = Array.isArray(body?.hits) ? body.hits.slice(0, BEACON_MAX_HITS) : [];
   const rows = [];
-  for (const hit of hits) {
+  for (const item of hits) {
+    /** @type {BeaconHitInput | null} */
+    const hit = item && typeof item === "object" ? item : null;
     const crawler = classifyCrawler(String(hit?.ua || hit?.userAgent || "").slice(0, 500));
     if (!crawler) continue;
     let path = String(hit?.path || "/").slice(0, 300);
@@ -40,11 +54,14 @@ export const SILENT_QUIET_DAYS = 2;
 export const SILENT_MIN_HITS = 14;
 const WATCHED = new Set(CRAWLERS.filter((crawler) => crawler.search || crawler.answers).map((crawler) => crawler.name));
 
+/** @param {number} now @param {number} back */
 const dayOf = (now, back) => new Date(now - back * DAY_MS).toISOString().slice(0, 10);
 
+/** @param {CrawlerDayRow[]} [rows] @param {{ now?: number }} [options] */
 export function silentCrawlers(rows = [], { now = Date.now() } = {}) {
   const quietFrom = dayOf(now, SILENT_QUIET_DAYS - 1);
   const baselineFrom = dayOf(now, SILENT_QUIET_DAYS + SILENT_BASELINE_DAYS);
+  /** @type {Map<string, SilentTotal>} */
   const totals = new Map();
   let recentAny = 0;
   for (const row of rows) {
@@ -72,12 +89,18 @@ export function silentCrawlers(rows = [], { now = Date.now() } = {}) {
 const AI = new Set(CRAWLERS.filter((crawler) => crawler.ai).map((crawler) => crawler.name));
 const ANSWERS = new Set(CRAWLERS.filter((crawler) => crawler.answers).map((crawler) => crawler.name));
 
+/** @param {CrawlerHitRow[]} [rows]
+ * @param {{ pages?: CrawledPage[], now?: number, citedUrls?: string[] | null }} [options] */
 export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now(), citedUrls = null } = {}) {
   const since = new Date(now - BEACON_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
   const recent = rows.filter((row) => row.day >= since);
+  /** @type {Map<string, CrawlerTally>} */
   const byCrawler = new Map();
+  /** @type {Map<string, { day: string, ai: number, search: number }>} */
   const byDay = new Map();
+  /** @type {Map<string, number>} */
   const aiPaths = new Map();
+  /** @type {Map<string, CrawlerErrorTally>} */
   const errors = new Map();
   for (const row of recent) {
     const hits = Number(row.hits) || 0;
@@ -107,9 +130,10 @@ export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now(), 
   const crawlers = [...byCrawler.values()]
     .map(({ paths, ...entry }) => ({ ...entry, pages: paths.size }))
     .sort((a, b) => Number(b.ai) - Number(a.ai) || b.hits - a.hits);
+  /** @param {string | undefined} url */
   const pathOf = (url) => {
     try {
-      return new URL(url).pathname || "/";
+      return new URL(String(url)).pathname || "/";
     } catch {
       return "";
     }
@@ -146,8 +170,10 @@ export function summarizeCrawlerHits(rows = [], { pages = [], now = Date.now(), 
   };
 }
 
+/** @param {{ ingestUrl: string, token: string }} beacon */
 export function beaconSnippets({ ingestUrl, token }) {
   const constants = `const INGEST = ${JSON.stringify(ingestUrl)};\nconst TOKEN = ${JSON.stringify(token)};\nconst BOTS = /${BOT_PATTERN}/i;`;
+  /** @param {string} statusExpr */
   const send = (statusExpr) =>
     `fetch(INGEST, {\n      method: "POST",\n      headers: { authorization: \`Bearer \${TOKEN}\`, "content-type": "application/json" },\n      body: JSON.stringify({ hits: [{ ua, path: url.pathname, status: ${statusExpr} }] })\n    }).catch(() => {})`;
   return {
@@ -158,10 +184,13 @@ export function beaconSnippets({ ingestUrl, token }) {
   };
 }
 
+/** @param {string} path */
 const trimPath = (path) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
 
+/** @param {CrawlerHitRow[]} [rows] @param {string[] | null} [citedUrls] @param {number} [limit] */
 export function crawledNeverCited(rows = [], citedUrls = null, limit = 20) {
   if (!Array.isArray(citedUrls)) return null;
+  /** @type {Map<string, number>} */
   const cited = new Map();
   for (const url of citedUrls) {
     let path;
@@ -172,6 +201,7 @@ export function crawledNeverCited(rows = [], citedUrls = null, limit = 20) {
     }
     cited.set(path, (cited.get(path) || 0) + 1);
   }
+  /** @type {Map<string, ReadPageTally>} */
   const read = new Map();
   for (const row of rows) {
     if (!AI.has(row.crawler) || Number(row.status) >= 400) continue;

@@ -3,6 +3,7 @@ export const ALT_MAX_CHARS = 100;
 const FILE_LIKE =
   /^(?:[\w.-]+\.(?:jpe?g|png|gif|webp|avif|svg|heic|bmp|tiff?)|(?:img|image|dsc|dscn|pxl|photo|screenshot|screen shot)[\s_-]*\d[\w\s-]*)$/i;
 
+/** @param {string} value */
 const decode = (value) =>
   String(value)
     .replace(/&quot;/g, '"')
@@ -11,12 +12,14 @@ const decode = (value) =>
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 
+/** @param {unknown} value */
 const fold = (value) =>
   String(value || "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {string} tag @returns {string | null} */
 function altOf(tag) {
   const found = /\salt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i.exec(tag);
   if (!found) return null;
@@ -25,6 +28,7 @@ function altOf(tag) {
     .trim();
 }
 
+/** @param {string} text @param {string} phrase */
 function occurrences(text, phrase) {
   if (!phrase) return 0;
   let count = 0;
@@ -32,13 +36,19 @@ function occurrences(text, phrase) {
   return count;
 }
 
+/** @param {string | null} alt @returns {alt is string} */
+const hasAlt = (alt) => Boolean(alt);
+
+/** @param {string} alt @param {string} keyword */
 const looksStuffed = (alt, keyword) =>
   occurrences(fold(alt), fold(keyword)) >= 2 || alt.split(/\s*[,|;]\s*/).filter(Boolean).length >= 4;
 
+/** @param {unknown} html @param {string} [keyword] */
 export function draftAltChecks(html, keyword = "") {
   const tags = String(html || "").match(/<img\b[^>]*>/gi) || [];
   const alts = tags.map(altOf);
-  const described = alts.filter((alt) => alt);
+  const described = alts.filter(hasAlt);
+  /** @type {Map<string, number>} */
   const seen = new Map();
   for (const alt of described) seen.set(fold(alt), (seen.get(fold(alt)) || 0) + 1);
   const missing = alts.filter((alt) => alt === null).length;
