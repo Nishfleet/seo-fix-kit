@@ -33,3 +33,44 @@ test("making a client form link keeps focus on the link that replaces the button
   await panel.getByRole("button", { name: "Turn this link off" }).press("Enter");
   await expect(panel.getByRole("button", { name: "Get intake form link" })).toBeFocused();
 });
+
+test.describe("refused by the server", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("a server refusal on Clients sits on the field it is about", async ({ page, request }, testInfo) => {
+    await workspace(page, request, testInfo, "client-refusals");
+    const refuse = (url, message) =>
+      page.route(url, (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({ status: 400, json: { error: message } })
+          : route.continue()
+      );
+    await refuse("**/api/agency/prospects", "Those aren't websites.");
+    await refuse("**/api/agency/clients/*/portal-users", "That address can't take a login.");
+    await refuse("**/api/agency/clients/*/log", "That note can't be saved.");
+
+    await page.goto("/beta/agency?look=new&tab=prospects");
+    await page.getByRole("button", { name: "Check a list" }).click();
+    const list = page.getByRole("textbox", { name: "Websites, one per line" });
+    await list.fill("!!!");
+    await page.getByRole("button", { name: "Check these sites" }).click();
+    await expect(list).toHaveAttribute("aria-invalid", "true");
+    await expect(list).toHaveAccessibleDescription("Those aren't websites.");
+    await expect(list).toBeFocused();
+
+    await page.goto("/beta/agency?look=new&client=client.example");
+    const panel = page.getByRole("dialog", { name: "client.example" });
+    await panel.locator("summary").filter({ hasText: "Portal logins" }).click();
+    const email = panel.getByRole("textbox", { name: "Give a client portal login" });
+    await email.fill("one@client.example");
+    await panel.getByRole("button", { name: "Add login" }).click();
+    await expect(email).toHaveAccessibleDescription("That address can't take a login.");
+    await expect(email).toBeFocused();
+
+    await panel.locator("summary").filter({ hasText: "Work log" }).click();
+    const note = panel.getByRole("textbox", { name: "Add a note" });
+    await note.fill("Sent the report");
+    await panel.getByRole("button", { name: "Add note" }).click();
+    await expect(note).toHaveAccessibleDescription("That note can't be saved.");
+  });
+});
