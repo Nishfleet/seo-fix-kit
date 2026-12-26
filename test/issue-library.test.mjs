@@ -42,7 +42,7 @@ test("every issue page renders as HTML and Markdown with valid schema, and is in
     assert.deepEqual(structuredDataProblems(blocks), [], path);
     assert.ok((await (await get(`${path}.md`)).text()).startsWith(`# ${entry.name}\n`), path);
   }
-  assert.match(await (await get("/llms.txt")).text(), /\/issues\]/);
+  assert.match(await (await get("/llms.txt")).text(), /\/issues\)/);
 });
 
 test("report findings link to the issue page that explains them, and every page explains real findings", async () => {

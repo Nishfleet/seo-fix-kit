@@ -94,7 +94,7 @@ test("every help article renders as HTML and Markdown, is searchable, and is in 
     assert.ok(full.includes(`# ${article.title}`), `${path} is in llms-full.txt`);
   }
   assert.notEqual((await get("/docs/not-a-page")).status, 200);
-  for (const path of ["/docs", "/blog", "/changelog", "/vs/screaming-frog"]) assert.ok(llms.includes(`${path}]`), path);
+  for (const path of ["/docs", "/blog", "/changelog", "/vs/screaming-frog"]) assert.ok(llms.includes(`${path})`), path);
   const search = await (await get("/docs?q=webhook%20signature")).text();
   const cards = [...search.matchAll(/data-help-card[^>]*>\s*<a href="[^"]*\/docs\/([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(cards, ["webhooks"]);

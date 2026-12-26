@@ -59,6 +59,10 @@
           delete group.dataset.filterOpen;
         }
       }
+      for (const area of main.querySelectorAll(":scope > .band")) {
+        const groups = area.querySelectorAll(":scope > [data-filter-group]");
+        if (groups.length) area.hidden = [...groups].every((group) => group.hidden);
+      }
       empty.hidden = shown > 0;
       if (chips) chips.hidden = !shown;
       say(!query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches");

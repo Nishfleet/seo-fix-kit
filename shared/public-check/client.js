@@ -631,7 +631,8 @@ export function mount() {
   });
 
   const requested = new URLSearchParams(location.search).get("url");
-  if (requested) {
+  if (requested !== null && !requested.trim() && form.noValidate) form.requestSubmit();
+  else if (requested) {
     urlInput.value = requested.trim();
     if (cameFromOwnSite(document.referrer, location.origin)) form.requestSubmit();
     else button.setAttribute?.("data-ready", "");
