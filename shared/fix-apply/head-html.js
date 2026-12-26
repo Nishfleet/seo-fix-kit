@@ -15,10 +15,12 @@ export function jsonLdFromHead(html = "") {
 /** @param {string} [html]
  * @param {unknown} [jsonLd] */
 export function headWithJsonLd(html = "", jsonLd = null) {
-  const rest = String(html || "").replace(BLOCK, "");
-  if (jsonLd === null || jsonLd === "") return rest;
+  const source = String(html || "");
+  if (jsonLd === null || jsonLd === "") return source.replace(BLOCK, "");
   const json = canonicalJsonLd(jsonLd).replace(/</g, "\\u003c");
-  return `${START}<script type="application/ld+json">${json}</script>${END}\n${rest}`;
+  const block = `${START}<script type="application/ld+json">${json}</script>${END}`;
+  if (BLOCK.test(source)) return source.replace(BLOCK, (old) => (old.endsWith("\n") ? `${block}\n` : block));
+  return `${block}\n${source}`;
 }
 
 export function lastPathSegment(pageUrl = "") {
@@ -33,3 +35,8 @@ export function lastPathSegment(pageUrl = "") {
 /** @param {unknown} value
  * @returns {string | null} */
 export const nullable = (value) => (value === undefined || value === null || value === "" ? null : String(value));
+
+/** @description Like nullable, but an empty string stays one, so undo can put it back.
+ * @param {unknown} value
+ * @returns {string | null} */
+export const storedText = (value) => (value === undefined || value === null ? null : String(value));

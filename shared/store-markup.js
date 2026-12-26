@@ -1051,10 +1051,31 @@ export function storeProducts(report = {}) {
 
 /** @param {unknown[][]} rows */
 const tsv = (rows) =>
-  `${rows.map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n")}\n`;
+  `${rows
+    .map((row) =>
+      row
+        .map((cell) =>
+          String(cell ?? "")
+            .replace(/[\t\r\n]+/g, " ")
+            .replace(/\p{Cs}/gu, "")
+        )
+        .join("\t")
+    )
+    .join("\n")}\n`;
 /** @param {StoreProduct} product */
-const priceCell = (product) =>
-  product.price ? `${product.price}${product.currency ? ` ${product.currency}` : ""}` : "";
+const priceCell = (product) => {
+  const digits = String(product.price || "").replace(/[^\d.,]/g, "");
+  const amount = !digits || /^\d+(\.\d{1,2})?$/.test(digits) ? digits : priceNumber(digits) || "";
+  return amount ? `${amount}${product.currency ? ` ${product.currency}` : ""}` : "";
+};
+/** @param {string} value */
+const feedStockOf = (value) => {
+  if (!value) return "in_stock";
+  if (["in_stock", "out_of_stock", "pre_order", "backorder"].includes(value)) return value;
+  return value === "madetoorder" ? "backorder" : "out_of_stock";
+};
+/** @type {Record<string, string>} */
+const GOOGLE_STOCK = { in_stock: "in stock", out_of_stock: "out of stock", pre_order: "preorder" };
 /** @param {string | undefined} value */
 const hostOf = (value) => {
   try {
@@ -1096,7 +1117,7 @@ export function storeFeedFiles(report = {}) {
       product.url || product.page,
       product.brand || seller,
       priceCell(product),
-      product.availability || "in_stock",
+      feedStockOf(product.availability),
       product.image,
       seller,
       feedCountry(product, org),
@@ -1115,7 +1136,7 @@ export function storeFeedFiles(report = {}) {
       product.description || product.name,
       product.url || product.page,
       product.image,
-      (product.availability || "in_stock").replace("_", " "),
+      GOOGLE_STOCK[feedStockOf(product.availability)] || feedStockOf(product.availability),
       priceCell(product),
       product.brand || seller,
       product.gtin,

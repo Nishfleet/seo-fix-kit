@@ -1,4 +1,4 @@
-import { lastPathSegment, nullable } from "./head-html.js";
+import { lastPathSegment, nullable, storedText } from "./head-html.js";
 import { translatedRefusalFor } from "./locale.js";
 /** @import { DatoAnswer, DatoConnection, DatoField, DatoItem, DatoModel, DatoTarget, DudaAnswer, DudaConnection, DudaPage, DudaTarget, FetchLike, FieldValues, HeadlessTarget, JsonObject, PayloadAnswer, PayloadConnection, PrecheckResult, PublishOptions, Resolved, StatusError, StoryblokAnswer, StoryblokConnection, StoryblokStory, StrapiAnswer, StrapiConnection, StrapiRow } from "./platform-types.js" */
 
@@ -48,11 +48,33 @@ export function seoObjectKeys(seo = {}) {
 /** @param {unknown} value
  * @param {string} key */
 const seoValue = (value, key) =>
-  key === "jsonLd" && value && typeof value === "object" ? JSON.stringify(value) : nullable(value);
+  key === "jsonLd" && value && typeof value === "object" ? JSON.stringify(value) : storedText(value);
 /** @param {string | null} value
  * @param {string} key
+ * @param {unknown} current what the field holds now, so a text field stays text
  * @returns {unknown} */
-const seoInput = (value, key) => (key === "jsonLd" && value ? JSON.parse(value) : (value ?? ""));
+const seoInput = (value, key, current) =>
+  key === "jsonLd" && value && typeof current !== "string" ? JSON.parse(value) : value;
+
+/** @description The fields a fix can write. A link, localized or other structured value can't be written as one string.
+ * @param {Record<string, string>} map
+ * @param {unknown} holder
+ * @returns {Record<string, string>} */
+const writableFields = (map, holder) =>
+  Object.fromEntries(
+    Object.entries(map).filter(([key, name]) => {
+      const value = /** @type {JsonObject | null | undefined} */ (holder)?.[name];
+      return key === "jsonLd" || value === null || typeof value !== "object";
+    })
+  );
+
+/** @description With no SEO group, a lone "title" is the page's visible headline, not its SEO title.
+ * @param {Record<string, string>} map
+ * @returns {Record<string, string>} */
+const withoutHeadline = (map) => {
+  if (map.title === "title" && map.description === undefined) delete map.title;
+  return map;
+};
 
 /** @param {FetchLike} request
  * @param {StrapiConnection} connection
@@ -79,15 +101,78 @@ export function strapiJson(request, connection, method, path, body = undefined) 
   );
 }
 
+/** @param {unknown} value
+ * @returns {boolean} */
+const isComponent = (value) =>
+  Boolean(value) &&
+  typeof value === "object" &&
+  !("mime" in /** @type {object} */ (value)) &&
+  !("documentId" in /** @type {object} */ (value));
+
+/** @description A populated member as Strapi takes it back: media by id, relations by documentId, components without ids.
+ * @param {unknown} value
+ * @returns {unknown} */
+function componentInput(value) {
+  if (Array.isArray(value)) return value.map(componentInput);
+  if (!value || typeof value !== "object") return value;
+  const member = /** @type {JsonObject} */ (value);
+  if (typeof member.mime === "string") return member.id;
+  if (typeof member.documentId === "string") return member.documentId;
+  return Object.fromEntries(
+    Object.entries(member)
+      .filter(([name]) => name !== "id")
+      .map(([name, each]) => [name, componentInput(each)])
+  );
+}
+
 /** @param {{ request: FetchLike, fetchPage?: (url: string) => Promise<Response> }} options */
 export function createStrapiAdapter({ request, fetchPage }) {
   /** @param {StrapiConnection} connection
    * @param {HeadlessTarget} target
+   * @param {string} status
+   * @param {string} [populate]
    * @returns {Promise<StrapiRow>} */
-  const load = async (connection, target) =>
+  const load = async (connection, target, status, populate = "populate=seo") =>
     /** @type {{ data?: StrapiRow } | null} @description an entry path answers { data: entry }. */ (
-      await strapiJson(request, connection, "GET", `/${target.kind}/${encodeURIComponent(target.id)}?populate=seo`)
+      await strapiJson(
+        request,
+        connection,
+        "GET",
+        `/${target.kind}/${encodeURIComponent(target.id)}?${populate}&status=${status}`
+      )
     )?.data || {};
+  // upstream: https://docs.strapi.io/cms/api/rest/status - a REST PUT publishes the whole draft unless it says status=draft.
+  /** @param {StrapiConnection} connection
+   * @param {HeadlessTarget} target
+   * @param {StrapiRow} draft */
+  const hasPendingDraft = async (connection, target, draft) => {
+    let published;
+    try {
+      published = await load(connection, target, "published");
+    } catch (error) {
+      if (/** @type {StatusError} */ (error).status !== 404) throw error;
+      return true;
+    }
+    return Date.parse(String(draft.updatedAt)) > Date.parse(String(published.updatedAt));
+  };
+  /** @description Strapi replaces a component with what is sent, so images and nested components must be read and sent back. */
+  /** @param {StrapiConnection} connection
+   * @param {HeadlessTarget} target */
+  const loadWhole = async (connection, target) => {
+    const row = await load(connection, target, "draft", "populate[seo][populate]=*");
+    const members = Object.entries(row.seo || {}).filter(
+      ([name, value]) => !SEO_KEYS.jsonLd.includes(name) && value && typeof value === "object"
+    );
+    if (!members.some(([, value]) => [value].flat().some(isComponent))) return row;
+    const populate = members
+      .map(([name, value]) =>
+        [value].flat().some(isComponent)
+          ? `populate[seo][populate][${name}][populate]=*`
+          : `populate[seo][populate][${name}]=true`
+      )
+      .join("&");
+    return load(connection, target, "draft", populate);
+  };
   return {
     provider: "strapi",
     label: "Strapi",
@@ -134,7 +219,7 @@ export function createStrapiAdapter({ request, fetchPage }) {
               kind: collection,
               label: String(row.title || slug).slice(0, 200),
               adminUrl: "",
-              fields: seoObjectKeys(row.seo || {})
+              fields: writableFields(seoObjectKeys(row.seo || {}), row.seo)
             }
           };
       }
@@ -148,18 +233,23 @@ export function createStrapiAdapter({ request, fetchPage }) {
      * @param {string[]} keys
      * @returns {Promise<FieldValues>} */
     async read(connection, target, keys) {
-      const seo = (await load(connection, target)).seo || {};
+      const seo = (await load(connection, target, "draft")).seo || {};
       return Object.fromEntries(keys.map((key) => [key, seoValue(seo[target.fields[key]], key)]));
     },
     /** @param {StrapiConnection} connection
      * @param {HeadlessTarget} target
      * @param {FieldValues} values */
     async write(connection, target, values) {
+      const row = await loadWhole(connection, target);
       const seo = Object.fromEntries(
-        Object.entries((await load(connection, target)).seo || {}).filter(([name]) => name !== "id")
+        Object.entries(row.seo || {})
+          .filter(([name]) => name !== "id")
+          .map(([name, value]) => [name, SEO_KEYS.jsonLd.includes(name) ? value : componentInput(value)])
       );
-      for (const [key, value] of Object.entries(values)) seo[target.fields[key]] = seoInput(value, key);
-      await strapiJson(request, connection, "PUT", `/${target.kind}/${encodeURIComponent(target.id)}`, {
+      for (const [key, value] of Object.entries(values))
+        seo[target.fields[key]] = seoInput(value, key, seo[target.fields[key]]);
+      const draft = (await hasPendingDraft(connection, target, row)) ? "?status=draft" : "";
+      await strapiJson(request, connection, "PUT", `/${target.kind}/${encodeURIComponent(target.id)}${draft}`, {
         data: { seo }
       });
     }
@@ -204,8 +294,8 @@ export function storyblokJson(request, connection, method, path, body = undefine
  * @returns {{ holder: string, map: Record<string, string> }} */
 const storySeo = (content = {}) =>
   content.seo && typeof content.seo === "object"
-    ? { holder: "seo", map: seoObjectKeys(content.seo) }
-    : { holder: "", map: seoObjectKeys(content) };
+    ? { holder: "seo", map: writableFields(seoObjectKeys(content.seo), content.seo) }
+    : { holder: "", map: writableFields(withoutHeadline(seoObjectKeys(content)), content) };
 
 /** @description storySeo names a holder only when that member is an object.
  * @param {JsonObject} content
@@ -269,7 +359,8 @@ export function createStoryblokAdapter({ request }) {
       const content = structuredClone(story.content || {});
       const { holder } = storySeo(content);
       const seo = seoHolder(content, holder);
-      for (const [key, value] of Object.entries(values)) seo[target.fields[key]] = seoInput(value, key);
+      for (const [key, value] of Object.entries(values))
+        seo[target.fields[key]] = seoInput(value, key, seo[target.fields[key]]);
       const publish = Boolean(story.published) && !story.unpublished_changes;
       await storyblokJson(request, connection, "PUT", `/stories/${target.id}`, {
         story: { content },
@@ -416,16 +507,25 @@ export function payloadJson(request, connection, method, path, body = undefined)
  * @returns {{ holder: string, map: Record<string, string> }} */
 const payloadSeo = (doc = {}) =>
   doc.meta && typeof doc.meta === "object" && !Array.isArray(doc.meta)
-    ? { holder: "meta", map: { title: "title", description: "description", ...seoObjectKeys(doc.meta) } }
-    : { holder: "", map: seoObjectKeys(doc) };
+    ? {
+        holder: "meta",
+        map: writableFields({ title: "title", description: "description", ...seoObjectKeys(doc.meta) }, doc.meta)
+      }
+    : { holder: "", map: writableFields(withoutHeadline(seoObjectKeys(doc)), doc) };
 
 /** @param {{ request: FetchLike, fetchPage?: (url: string) => Promise<Response> }} options */
 export function createPayloadAdapter({ request, fetchPage }) {
+  /** @description The latest version, draft or not: a publishing PATCH builds on it, so reading only the published one would publish the owner's draft. */
   /** @param {PayloadConnection} connection
    * @param {HeadlessTarget} target */
   const load = async (connection, target) =>
     /** @type {PayloadAnswer} @description a document id that resolved answers the document; a failed read throws. */ (
-      await payloadJson(request, connection, "GET", `/${target.kind}/${encodeURIComponent(target.id)}?depth=0`)
+      await payloadJson(
+        request,
+        connection,
+        "GET",
+        `/${target.kind}/${encodeURIComponent(target.id)}?depth=0&draft=true`
+      )
     );
   /** @description resolve names a holder only when that member is an object.
    * @param {PayloadAnswer} doc
@@ -491,9 +591,15 @@ export function createPayloadAdapter({ request, fetchPage }) {
      * @param {FieldValues} values */
     async write(connection, target, values) {
       const doc = await load(connection, target);
-      const seo = { ...holderOf(doc, target) };
-      for (const [key, value] of Object.entries(values)) seo[target.fields[key]] = seoInput(value, key);
-      const patch = target.holder ? { [target.holder]: seo } : seo;
+      const current = holderOf(doc, target);
+      const changed = Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [
+          target.fields[key],
+          seoInput(value, key, current[target.fields[key]])
+        ])
+      );
+      /** @description A group is sent whole; with no group, only the changed fields, never the rest of the document. */
+      const patch = target.holder ? { [target.holder]: { ...current, ...changed } } : changed;
       const draft = doc._status === "draft";
       await payloadJson(
         request,
@@ -649,7 +755,7 @@ export function createDatoCmsAdapter({ request }) {
      * @returns {Promise<FieldValues>} */
     async read(connection, target, keys) {
       const seo = seoOf(await load(connection, target.id), target);
-      return Object.fromEntries(keys.map((key) => [key, nullable(seo[DATO_FIELDS[key]])]));
+      return Object.fromEntries(keys.map((key) => [key, storedText(seo[DATO_FIELDS[key]])]));
     },
     /** @param {DatoConnection} connection
      * @param {DatoTarget} target
@@ -658,10 +764,12 @@ export function createDatoCmsAdapter({ request }) {
       const item = await load(connection, target.id);
       const seo = { ...seoOf(item, target) };
       for (const [key, value] of Object.entries(values)) seo[DATO_FIELDS[key]] = value ?? null;
+      /** @description An SEO field with nothing left in it was empty before, so it goes back to empty. */
+      const filled = Object.values(seo).some((value) => value !== null) ? seo : null;
       const current = item.attributes?.[target.seoField];
       const next = target.locale
-        ? { .../** @type {JsonObject | null | undefined} */ (current || {}), [target.locale]: seo }
-        : seo;
+        ? { .../** @type {JsonObject | null | undefined} */ (current || {}), [target.locale]: filled }
+        : filled;
       await datoJson(request, connection, "PUT", `/items/${target.id}`, {
         data: { type: "item", id: target.id, attributes: { [target.seoField]: next } }
       });

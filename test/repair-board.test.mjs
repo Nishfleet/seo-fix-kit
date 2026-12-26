@@ -70,7 +70,14 @@ test("the board's counts and the proposals read the same status for the same pro
     ["approved", "ignored", "applied", "open"]
   );
   assert.equal(rows[0].queueStatus, "open", "the queue's own status stays alongside");
-  assert.deepEqual(repairBoardCounts(rows), { total: 4, drafted: 0, approved: 1, applied: 1, fixed: 0 });
+  assert.deepEqual(repairBoardCounts(rows), {
+    total: 4,
+    in_progress: 0,
+    drafted: 0,
+    approved: 1,
+    applied: 1,
+    fixed: 0
+  });
   assert.deepEqual(Object.fromEntries(proposalStatuses(proposals, issues)), {
     p1: "approved",
     p2: "ignored",
@@ -86,4 +93,8 @@ test("a proposed fix offers only the decisions that still mean something", () =>
   assert.deepEqual(proposalChoices("ignored"), { approve: true, dismiss: false });
   assert.deepEqual(proposalChoices("applied"), { approve: false, dismiss: false });
   assert.deepEqual(proposalChoices("fixed"), { approve: false, dismiss: false });
+});
+
+test("fixes marked In progress are counted by the board", () => {
+  assert.equal(repairBoardCounts([{ status: "in_progress" }, { status: "open" }]).in_progress, 1);
 });

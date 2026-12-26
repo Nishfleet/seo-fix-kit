@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { SearchShape, TabStrip } from "../../../components/AuditStates.jsx";
 import { Badge } from "../../../components/AppStates.jsx";
 import { ClickRow } from "../../../components/look/ClickRow.jsx";
 import EmptyArt from "../../../components/look/EmptyArt.jsx";
@@ -9,6 +10,9 @@ import { shortDate } from "../../../lib/look-date.js";
 import { TrendLine } from "../../../components/look/TrendLine.jsx";
 import { NoMatches } from "../../../components/look/Look.jsx";
 import { TREND_CHECKS, PAGE_SIZE, plural, firstOnPage, signed } from "./helpers.js";
+import { ProspectsNew } from "./Prospects.jsx";
+import { ProposalsNew } from "./Proposals.jsx";
+import { WidgetNew } from "./Widget.jsx";
 import { ListSearch, ListPager } from "./ListControls.jsx";
 
 export function ClientsTab({
@@ -189,15 +193,24 @@ function SortHead({ label, field, sort, onSort, className }) {
   );
 }
 
-export function ClientsLoading() {
+const TAB_LABELS = { clients: "Clients", prospects: "Prospects", proposals: "Proposals", widget: "Lead widget" };
+const TAB_VIEWS = { prospects: ProspectsNew, proposals: ProposalsNew, widget: WidgetNew };
+
+/** @param {{ tab?: string }} props the Clients tab the address asks for, so its own shape loads */
+export function ClientsLoading({ tab = "clients" }) {
   const bar = (className = "") => <span className={`nl-loading-bar agency-nl-bar ${className}`} />;
+  const Tab = TAB_VIEWS[tab];
+  if (Tab)
+    return (
+      <div className="agency-nl-loading">
+        <TabStrip className="agency-tabs" current={TAB_LABELS[tab]} labels={Object.values(TAB_LABELS)} />
+        <Tab ghost />
+      </div>
+    );
   return (
     <div aria-busy="true" aria-label="Loading clients" className="agency-nl-loading" role="status">
-      <div aria-hidden="true" className="agency-nl-loading-tabs">
-        {["Clients", "Prospects", "Proposals", "Lead widget"].map((label) => (
-          <span key={label}>{label}</span>
-        ))}
-      </div>
+      <TabStrip className="agency-tabs" current="Clients" labels={Object.values(TAB_LABELS)} />
+      <SearchShape />
       <table aria-hidden="true" className="nl-table agency-nl-table agency-nl-clients">
         <thead>
           <tr>

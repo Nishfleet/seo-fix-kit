@@ -1390,6 +1390,20 @@
   margin: 12px 0 40px;
 }
 
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub:has(+ .nl-ghost-block) {
+  margin-bottom: 26px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .nl-ghost-block {
+  margin-bottom: 24px;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub:has(+ .nl-ghost-block) {
+    margin-bottom: 102px;
+  }
+}
+
 /* "Track a site" sits under the page-level drawing: its form reads left to right inside the centred composition, and
    the loading shape keeps the same drawing, title and field spaces. */
 :root[data-look="new"] .aiv-nl .app-empty-action .aiv-form {

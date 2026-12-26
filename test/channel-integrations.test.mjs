@@ -176,6 +176,8 @@ test("GitLab: connect with a token, push issues, open a fix merge request with c
         path_with_namespace: "acme/site",
         web_url: "https://gitlab.com/acme/site"
       });
+    if (route === "GET /api/v4/projects/acme%2Fsite/repository/branches/main")
+      return reply({ commit: { id: "base-sha" } });
     if (route === "GET /api/v4/projects/acme%2Fsite/repository/tree")
       return reply([
         { path: "public/robots.txt", type: "blob" },
@@ -209,7 +211,7 @@ test("GitLab: connect with a token, push issues, open a fix merge request with c
     assert.equal(payload.mergeRequest.iid, 12);
   });
   const commit = calls.find((entry) => entry.path.endsWith("/repository/commits"));
-  assert.equal(commit.body.start_branch, "main");
+  assert.equal(commit.body.start_sha, "base-sha");
   assert.match(commit.body.branch, /^seo-fix-kit\//);
   assert.ok(commit.body.actions.every((action) => ["create", "update"].includes(action.action)));
   assert.deepEqual(
@@ -262,6 +264,8 @@ test("a GitLab merge request too large to open does not use up one of the day's 
         path_with_namespace: "acme/site",
         web_url: "https://gitlab.com/acme/site"
       });
+    if (route === "GET /api/v4/projects/acme%2Fsite/repository/branches/main")
+      return reply({ commit: { id: "base-sha" } });
     if (route === "GET /api/v4/projects/acme%2Fsite/repository/tree")
       return reply([
         { path: "public/robots.txt", type: "blob" },
@@ -907,6 +911,7 @@ test("GitLab fix merge requests never read or overwrite a symlink or submodule a
     async call(path) {
       if (path === "")
         return { default_branch: "main", path_with_namespace: "acme/site", web_url: "https://gitlab.com/acme/site" };
+      if (path === "/repository/branches/main") return { commit: { id: "base-sha" } };
       if (path.startsWith("/repository/tree"))
         return [
           { type: "blob", path: "index.html", mode: "100644" },

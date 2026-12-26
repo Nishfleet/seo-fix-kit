@@ -329,6 +329,7 @@ async function applyBatch(adapter, connection, ops, options) {
       );
       for (const change of page.changes) {
         const value = stored[change.key] ?? null;
+        if (isLinkKey(change.key)) change.stored = value;
         if (!sameFieldValue(change.key, value, change.after)) {
           change.requested = change.after;
           change.after = value;
@@ -466,7 +467,11 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
       for (const change of pageChanges) {
         const now = current[change.key] ?? null;
         if (sameFieldValue(change.key, now, change.before)) alreadyRestored.push(change);
-        else if (sameFieldValue(change.key, now, change.after)) toRestore.push(change);
+        else if (
+          sameFieldValue(change.key, now, change.after) &&
+          (change.stored === undefined || now === change.stored)
+        )
+          toRestore.push(change);
         else changedSince.push({ ...change, current: now });
       }
       if (!toRestore.length) continue;

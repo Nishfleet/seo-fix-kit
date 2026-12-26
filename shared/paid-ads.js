@@ -1,3 +1,4 @@
+import { adWidth, clipAd } from "./ad-copy.js";
 import { csvCell } from "./table-csv.js";
 import robotsParser from "robots-parser";
 import { adsAccountTeaser } from "./google-ads-audit.js";
@@ -581,7 +582,7 @@ const fitWords = (value, max) => {
   const text = String(value || "")
     .replace(/\s+/g, " ")
     .trim();
-  if (text.length <= max) return text;
+  if (adWidth(text) <= max) return text;
   return "";
 };
 
@@ -631,14 +632,14 @@ export function adCopyDraft({ home = null, host = "", keywords = [] } = {}) {
   /** @type {string[]} */
   const descriptions = [];
   for (const sentence of [...sentencesOf(view.description), ...sentencesOf(view.leadText)]) {
-    if (sentence.length < 25 || sentence.length > DESCRIPTION_MAX || descriptions.includes(sentence)) continue;
+    if (sentence.length < 25 || adWidth(sentence) > DESCRIPTION_MAX || descriptions.includes(sentence)) continue;
     descriptions.push(sentence);
     if (descriptions.length === 4) break;
   }
   const pathWords = words(keywords[0] || "")
-    .filter((word) => word.length <= PATH_MAX)
+    .filter((word) => adWidth(word) <= PATH_MAX)
     .slice(0, 2);
-  const paths = pathWords.map((word) => word.slice(0, PATH_MAX));
+  const paths = pathWords.map((word) => clipAd(word, PATH_MAX));
   const header = [
     "Campaign",
     "Ad group",

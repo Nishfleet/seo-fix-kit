@@ -878,13 +878,24 @@ const icsText = (value) =>
   String(value || "")
     .replace(/\\/g, "\\\\")
     .replace(/[,;]/g, (char) => `\\${char}`)
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n?|\n/g, "\\n")
+    .replace(/(?!\t)\p{Cc}|\p{Cs}/gu, "");
 
 /** @param {string} line */
 function foldLine(line) {
   const parts = [];
-  for (let index = 0; index < line.length; index += 73) parts.push(line.slice(index, index + 73));
-  return parts.join("\r\n ");
+  let part = "";
+  let octets = 0;
+  for (const char of line) {
+    const size = encodeURIComponent(char).replace(/%../g, "_").length;
+    if (octets + size > 73) {
+      parts.push(part);
+      [part, octets] = ["", 0];
+    }
+    part += char;
+    octets += size;
+  }
+  return [...parts, part].join("\r\n ");
 }
 
 /** @param {CalendarItem[] | null | undefined} calendar

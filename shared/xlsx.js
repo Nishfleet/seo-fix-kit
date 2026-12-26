@@ -19,6 +19,12 @@ const xml = (value) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
+/** @param {string} text @param {number} max */
+const clip = (text, max) => text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
+
+/** @param {string} text */
+const literal = (text) => text.replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_");
+
 /** @param {number} index zero-based column index */
 export function columnName(index) {
   let name = "";
@@ -34,7 +40,7 @@ const SHEET_NAME_MAX = 31;
  */
 function fitSheetName(text, max) {
   if (text.length <= max) return text;
-  const room = text.slice(0, max - 1);
+  const room = clip(text, max - 1);
   const space = room.lastIndexOf(" ");
   const cut = (space >= max / 2 ? room.slice(0, space) : room).replace(/[\s,;.:–—-]+$/, "");
   return `${cut}…`;
@@ -47,9 +53,8 @@ export function sheetNames(names = []) {
   return names.map((raw, index) => {
     const clean = String(raw ?? "")
       .replace(/[[\]:*?/\\]+/g, " ")
-      .replace(/^'+|'+$/g, "")
       .replace(/\s+/g, " ")
-      .trim();
+      .replace(/^[' ]+|[' ]+$/g, "");
     const base = fitSheetName(clean, SHEET_NAME_MAX) || `Sheet ${index + 1}`;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n += 1)
@@ -69,8 +74,8 @@ function cellXml(value, ref, styleId = 0) {
   const style = styleId ? ` s="${styleId}"` : "";
   if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"${style}><v>${value}</v></c>`;
   if (typeof value === "boolean") return `<c r="${ref}" t="b"${style}><v>${value ? 1 : 0}</v></c>`;
-  const text = (Array.isArray(value) ? value.join(" | ") : String(value)).slice(0, MAX_CELL);
-  return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${xml(text)}</t></is></c>`;
+  const text = clip(Array.isArray(value) ? value.join(" | ") : String(value), MAX_CELL);
+  return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${xml(literal(text))}</t></is></c>`;
 }
 
 /** @param {unknown} value */

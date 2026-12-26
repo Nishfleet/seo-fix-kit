@@ -1757,18 +1757,6 @@
   min-height: 28px;
 }
 
-:root[data-look="new"] .agency-nl-loading-tabs {
-  border-bottom: 1px solid var(--line-1);
-  color: var(--ink-3);
-  display: flex;
-  font-size: 14px;
-  gap: 24px;
-  margin: 12px 0 24px;
-  overflow: hidden;
-  padding: 0 0 10px;
-  white-space: nowrap;
-}
-
 :root[data-look="new"] .agency-nl-loading .agency-nl-bar {
   display: inline-block;
   height: 10px;
@@ -1788,4 +1776,26 @@
 
 :root[data-look="new"] .agency-nl-bar-trend {
   width: 80px;
+}
+
+:root[data-look="new"] .agency-nl-setting-control {
+  align-content: flex-start;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"] .agency-nl-more summary:not([class]) {
+    height: 40px;
+    margin: -6px;
+    width: 40px;
+  }
+
+  :root[data-look="new"] .agency-nl-menu :is(button, a) {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] .agency-page .agency-dialog-close::before {
+    content: "";
+    inset: -4px;
+    position: absolute;
+  }
 }

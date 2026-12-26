@@ -106,22 +106,28 @@ export async function createGitLabMergeRequest(request, env, params, options = {
     }
     const branch = fixBranchName(context.report, params.id, new Date());
     const mr = await openGitLabMergeRequest(client, repo, plan, branch);
-    await env.WAITLIST_DB.prepare(
+    const record = env.WAITLIST_DB.prepare(
       `INSERT INTO gitlab_merge_requests (id, owner_email, report_id, project, branch, mr_iid, mr_url, files_json,
         created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(
-        crypto.randomUUID(),
-        access.ownerEmail,
-        params.id,
-        repo.fullName || String(config.project),
-        branch,
-        mr.iid,
-        mr.url,
-        JSON.stringify(plan.files.map((/** @type {{ path: string }} */ file) => file.path)),
-        new Date().toISOString()
-      )
-      .run();
+    ).bind(
+      crypto.randomUUID(),
+      access.ownerEmail,
+      params.id,
+      repo.fullName || String(config.project),
+      branch,
+      mr.iid,
+      mr.url,
+      JSON.stringify(plan.files.map((/** @type {{ path: string }} */ file) => file.path)),
+      new Date().toISOString()
+    );
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await record.run();
+        break;
+      } catch (error) {
+        console.error("gitlab merge request record failed", attempt, /** @type {Error | undefined} */ (error)?.message);
+      }
+    }
     return jsonNoStore({
       ok: true,
       mergeRequest: {

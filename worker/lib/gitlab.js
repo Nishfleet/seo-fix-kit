@@ -149,7 +149,8 @@ export function gitlabClient(config, fetcher) {
         response.status
       );
     }
-    return raw ? response.text() : response.json();
+    if (raw) return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await response.arrayBuffer());
+    return response.status === 204 ? null : response.json();
   }
   return { call };
 }
@@ -160,6 +161,9 @@ export async function readGitLabRepo(client) {
   if (project.archived) throw new GitLabError("This project is archived.", 409);
   const base = String(project.default_branch || "");
   if (!base) throw new GitLabError("This project is empty.", 409);
+  const head = await client.call(`/repository/branches/${encodeURIComponent(base)}`);
+  const baseSha = String(head?.commit?.id || "");
+  const ref = encodeURIComponent(baseSha || base);
   /** @type {string[]} */
   const paths = [];
   const modes = new Map();
@@ -169,9 +173,7 @@ export async function readGitLabRepo(client) {
       truncated = true;
       break;
     }
-    const batch = await client.call(
-      `/repository/tree?recursive=true&per_page=100&page=${page}&ref=${encodeURIComponent(base)}`
-    );
+    const batch = await client.call(`/repository/tree?recursive=true&per_page=100&page=${page}&ref=${ref}`);
     for (const entry of batch || []) {
       if (entry.type !== "blob") continue;
       paths.push(String(entry.path));
@@ -183,9 +185,8 @@ export async function readGitLabRepo(client) {
   let packageJson = null;
   if (paths.includes("package.json")) {
     try {
-      packageJson = JSON.parse(
-        await client.call(`/repository/files/package.json/raw?ref=${encodeURIComponent(base)}`, { raw: true })
-      );
+      const manifest = await client.call(`/repository/files/package.json/raw?ref=${ref}`, { raw: true });
+      packageJson = JSON.parse(String(manifest).replace(/^\uFEFF/, ""));
     } catch {
       packageJson = null;
     }
@@ -194,6 +195,7 @@ export async function readGitLabRepo(client) {
     fullName: String(project.path_with_namespace || ""),
     webUrl: String(project.web_url || ""),
     base,
+    baseSha,
     paths,
     modes,
     truncated,
@@ -201,7 +203,7 @@ export async function readGitLabRepo(client) {
   };
 }
 
-/** @param {GitLabClient} client @param {{ base: string, modes?: Map<string, string> }} repo @param {string[]} paths @param {number} maxBytes */
+/** @param {GitLabClient} client @param {{ base: string, baseSha?: string, modes?: Map<string, string> }} repo @param {string[]} paths @param {number} maxBytes */
 export async function readGitLabFiles(client, repo, paths, maxBytes) {
   /** @type {Map<string, string>} */
   const files = new Map();
@@ -213,7 +215,7 @@ export async function readGitLabFiles(client, repo, paths, maxBytes) {
       readable.slice(start, start + READS_AT_ONCE).map(async (path) => {
         try {
           const text = await client.call(
-            `/repository/files/${encodeURIComponent(path)}/raw?ref=${encodeURIComponent(repo.base)}`,
+            `/repository/files/${encodeURIComponent(path)}/raw?ref=${encodeURIComponent(repo.baseSha || repo.base)}`,
             { raw: true }
           );
           if (new TextEncoder().encode(text).length <= maxBytes) files.set(path, text);
@@ -226,20 +228,36 @@ export async function readGitLabFiles(client, repo, paths, maxBytes) {
   return files;
 }
 
-/** @param {GitLabClient} client @param {{ base: string, paths: string[] }} repo @param {{ commitMessage: string, title: string, body: string, files: Array<{ path: string, content: string, mode?: string }> }} plan @param {string} branch */
+/** @param {GitLabClient} client @param {{ base: string, baseSha?: string, paths: string[] }} repo @param {{ commitMessage: string, title: string, body: string, files: Array<{ path: string, content: string, mode?: string }> }} plan @param {string} branch */
 export async function openGitLabMergeRequest(client, repo, plan, branch) {
   await client.call("/repository/commits", {
     method: "POST",
     body: {
       branch,
-      start_branch: repo.base,
+      ...(repo.baseSha ? { start_sha: repo.baseSha } : { start_branch: repo.base }),
       commit_message: plan.commitMessage,
       actions: gitlabCommitActions(plan.files, new Set(repo.paths))
     }
   });
-  const mr = await client.call("/merge_requests", {
-    method: "POST",
-    body: gitlabMergeRequestBody(plan, branch, repo.base)
-  });
+  let mr;
+  try {
+    mr = await client.call("/merge_requests", {
+      method: "POST",
+      body: gitlabMergeRequestBody(plan, branch, repo.base)
+    });
+  } catch (error) {
+    const open = await client
+      .call(`/merge_requests?state=opened&source_branch=${encodeURIComponent(branch)}`)
+      .catch(() => null);
+    mr = Array.isArray(open) ? open[0] : null;
+    if (!mr) {
+      await client
+        .call(`/repository/branches/${encodeURIComponent(branch)}`, { method: "DELETE" })
+        .catch((/** @type {GitLabError | undefined} */ deleteError) =>
+          console.error("gitlab fix branch cleanup failed", deleteError?.status)
+        );
+      throw error;
+    }
+  }
   return { iid: Number(mr.iid), url: String(mr.web_url || "") };
 }

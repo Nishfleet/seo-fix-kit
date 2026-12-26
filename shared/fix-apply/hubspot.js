@@ -76,6 +76,14 @@ const redirectRoute = (value = "") => {
   return { host: "", path: cleanRoute(`/${text}`) };
 };
 
+/** @description A redirect for one query string is not the redirect of the bare page.
+ * @param {string} routePrefix
+ * @param {URL} page */
+const sameQuery = (routePrefix, page) => {
+  const query = routePrefix.split("#")[0].split("?")[1];
+  return !query || `?${query}` === page.search;
+};
+
 /** @param {FixRequest} request
  * @param {HubSpotConnection} connection
  * @param {string} pageUrl
@@ -87,10 +95,14 @@ export async function hubspotRedirectFor(request, connection, pageUrl) {
   /** @param {HubSpotRecord} item */
   const samePage = (item) => {
     const theirs = redirectRoute(item?.routePrefix);
-    return theirs.path === route && (!theirs.host || theirs.host === host);
+    return (
+      theirs.path === route &&
+      (!theirs.host || theirs.host === host) &&
+      sameQuery(String(item?.routePrefix || ""), page)
+    );
   };
   let after = "";
-  for (let page = 0; page < REDIRECT_PAGES; page += 1) {
+  for (let batch = 0; batch < REDIRECT_PAGES; batch += 1) {
     const data = await hubspotJson(
       request,
       connection,
@@ -113,6 +125,16 @@ const pathOf = (url = "") => {
   }
 };
 
+/** @description HubSpot's slug is the address as typed, not percent-encoded.
+ * @param {string} path */
+const decodePath = (path) => {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+};
+
 /** @param {{ request: FixRequest }} deps
  * @returns {import("./types").FixAdapter<HubSpotConnection, HubSpotTarget>} */
 export function createHubSpotAdapter({ request }) {
@@ -124,7 +146,7 @@ export function createHubSpotAdapter({ request }) {
     async resolve(connection, pageUrl) {
       const host = comparableHost(pageUrl);
       const path = pathOf(pageUrl);
-      const slug = path === "/" ? "" : path.slice(1);
+      const slug = path === "/" ? "" : decodePath(path.slice(1));
       for (const [kind, base] of Object.entries(KINDS)) {
         const data = await hubspotJson(request, connection, "GET", `${base}?slug=${encodeURIComponent(slug)}&limit=10`);
         const item = (data?.results || []).find(
@@ -182,8 +204,7 @@ export function createHubSpotAdapter({ request }) {
         }
         if (found?.id)
           await hubspotJson(request, connection, "PATCH", `${REDIRECTS}/${encodeURIComponent(found.id)}`, {
-            destination: values.redirect,
-            redirectStyle: 301
+            destination: values.redirect
           });
         else
           await hubspotJson(request, connection, "POST", REDIRECTS, {

@@ -131,3 +131,9 @@ export function sectionSummary(section) {
   const parts = TONES.filter(([key]) => counts[key]).map(([key, label]) => `${counts[key]} ${label.toLowerCase()}`);
   return `${section.label}: ${section.pages.length} pages, ${parts.join(", ")}`;
 }
+
+const BAND_MIN_PAGES = 10;
+
+/** @param {any[]} pages
+ * @returns {number} how many rows "Pages by section" draws for them, 0 when the report has no such map */
+export const sectionRows = (pages) => (pages.length >= BAND_MIN_PAGES ? crawlMapSections(pages).length : 0);
