@@ -7886,9 +7886,10 @@
   display: none;
 }
 
-/* Long reading pages (security, methodology): FAQ answers and panel prose read like the running text around them,
-   17px in the page's ink, since buyers read every word of these. */
-:root[data-look="new"] body[data-site-header] main.nl-long-read :is(.faq details > p, .panel > p) {
+/* FAQ answers on every page, and panel prose on the long reading pages (security, methodology), read like running
+   text, 17px in the page's ink, since buyers read every word of these. */
+:root[data-look="new"] body[data-site-header] main .faq details > p,
+:root[data-look="new"] body[data-site-header] main.nl-long-read article.panel > p {
   color: var(--ink);
   font-size: 17px;
   line-height: 1.65;
@@ -7962,4 +7963,69 @@
 :root[data-look="new"] body[data-site-header] main .swatch-list code {
   color: var(--ink-2);
   font-size: 13px;
+}
+
+/* A header name stays whole, and every header value, short or long, is set in the code face. */
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats dt {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats > div dd {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+}
+
+/* An integration picture names each setup step beside its number. */
+:root[data-look="new"] main .art-facts .art-steps {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  grid-column: 2 / -1;
+}
+
+:root[data-look="new"] main .art-facts .art-steps > span {
+  align-items: center;
+  color: var(--ink);
+  display: flex;
+  font-weight: var(--weight-medium);
+  gap: 6px;
+}
+
+/* Security: the response headers card is as wide as the reading column under it, and the three facts are full rows of
+   that column, each title a step above its line. */
+:root[data-look="new"] body[data-site-header] main .hero-art.art-is-headers {
+  max-width: none;
+}
+
+:root[data-look="new"] body[data-site-header] main .grid.at-a-glance {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] body[data-site-header] main .grid.at-a-glance > .panel > strong {
+  font-size: 18px;
+}
+
+/* An integration's "what it does" band: the heading on the left and its card filling the rest, as on the press page. */
+@media (min-width: 1000px) {
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head {
+    align-content: start;
+    column-gap: 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head > :not(h2) {
+    grid-column: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head[data-band] > .check-list {
+    width: auto;
+  }
 }

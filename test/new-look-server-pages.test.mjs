@@ -49,7 +49,7 @@ const SERVED_PAGES = {
   "/privacy": [/<nav class="legal-toc" aria-label="On this page">/, /<h2 class="legal-subhead" id="section-1">/],
   "/terms": [/<div class="legal-body">/, /<a href="#refunds">/],
   "/dpa": [/<p class="eyebrow">Legal<\/p>/, /<p class="byline">Last updated:/],
-  "/status": [/>Checked \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d UTC</],
+  "/status": [/>Checked \d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d UTC</],
   "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
@@ -339,7 +339,7 @@ test("the Shopify page charts the eight most common problems from the counts it 
     assert.equal((squares.match(/<i /g) || []).length, stores);
   }
   assert.match(html, new RegExp(`<h3>Faceted, filtered and variant URLs are crawlable: \\d+ of ${stores} stores</h3>`));
-  assert.match(html, /On 12 Nov 2026 we audited/);
+  assert.match(html, /On 12 November 2026 we audited/);
   assert.match(
     await forOthers("/shopify-seo-audit"),
     NEW_LOOK_ON

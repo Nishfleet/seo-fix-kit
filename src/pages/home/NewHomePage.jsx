@@ -253,7 +253,7 @@ export function NewHomePage() {
                     </div>
                   ))}
                 </dl>
-                <p>tinystudio.in, 20 Jun 2026. The same audit ran before and after each change.</p>
+                <p>tinystudio.in, 20 June 2026. The same audit ran before and after each change.</p>
               </div>
               <div className="home-evidence">
                 <ProblemExample />

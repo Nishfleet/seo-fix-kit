@@ -105,7 +105,7 @@ export function ReportWindow() {
               <p className="rw-host">
                 {EXAMPLE_HOST} <span>1,248 pages</span>
               </p>
-              <p className="rw-meta">Checked 7 Dec · next check 14 Dec · compared with 30 Nov</p>
+              <p className="rw-meta">Checked 7 December · next check 14 December · compared with 30 November</p>
             </div>
             <span className="rw-button">Download fix files</span>
           </div>
@@ -114,7 +114,7 @@ export function ReportWindow() {
               <div className="rw-card">
                 <p className="rw-cap">Score</p>
                 <p className="rw-fig">
-                  71 <span>/100 · +3 since 30 Nov</span>
+                  71 <span>/100 · +3 since 30 November</span>
                 </p>
               </div>
               <div className="rw-card">
@@ -459,7 +459,7 @@ export function CrawlDemo() {
             <path d="m3.5 8.5 3 3 6-7" />
           </svg>
           <span>
-            <strong>Rerun, 14 Dec:</strong> 412 of 412 product pages fixed. Score +5.
+            <strong>Rerun, 14 December:</strong> 412 of 412 product pages fixed. Score +5.
           </span>
         </p>
       </div>

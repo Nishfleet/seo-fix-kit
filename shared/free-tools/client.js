@@ -97,7 +97,7 @@ function wireTool(root, tool) {
     const result = tool.generate(values, measure, liveData);
     lastCode = result.code;
     lastFilename = result.filename;
-    const html = renderOutput(result, { measure });
+    const html = renderOutput(result, { measure, countTips: newLook });
     if (html === lastHtml) return;
     lastHtml = html;
     output.innerHTML = html;

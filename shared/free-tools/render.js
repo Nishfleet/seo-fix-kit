@@ -197,7 +197,7 @@ function renderNotes(notes, empty) {
     .join("")}</ul>`;
 }
 
-export function renderOutput(result, { measure = estimateTextWidth } = {}) {
+export function renderOutput(result, { measure = estimateTextWidth, countTips = false } = {}) {
   const empty = Boolean(result.empty);
   const off = empty || result.unusable ? " disabled" : "";
   const errors = result.notes.filter((note) => note.level === "error").length;
@@ -214,6 +214,7 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
         </div>`
     : "";
   const warnings = result.notes.filter((note) => note.level === "warn").length;
+  const tips = countTips && result.countsTips ? result.notes.length - errors - warnings : 0;
   const waiting = result.checked === false;
   const failedRun = result.notes.some((note) => note.level === "fail");
   const status = result.unreached
@@ -228,9 +229,11 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
             ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
             : waiting
               ? "Ready to check"
-              : result.checked
-                ? "Checked"
-                : "Ready to use";
+              : tips
+                ? `${tips} tip${tips === 1 ? "" : "s"}`
+                : result.checked
+                  ? "Checked"
+                  : "Ready to use";
   const notes = renderNotes(result.notes, empty);
   const lead = !empty && (failedRun || errors || warnings);
   const preview = empty && result.preview?.kind === "verdict" ? null : result.preview;

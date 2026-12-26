@@ -46,7 +46,9 @@ test.describe("pages the server finishes in the new look", () => {
       "/docs/billing"
     );
     await page.goto("/status");
-    await expect(page.locator("main .status-head time")).toHaveText(/^Checked \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d UTC$/);
+    await expect(page.locator("main .status-head time")).toHaveText(
+      /^Checked \d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d UTC$/
+    );
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/privacy");
     const contents = page.getByRole("navigation", { name: "On this page" });

@@ -166,6 +166,7 @@ export function integrationHtml(origin, slug, env = {}, { newLook = false } = {}
     ["/integrations", "Integrations"],
     [`/integrations/${item.slug}`, item.name]
   ];
+  const planNote = newLook ? String(item.plan || "").replace(/^[^.!?]*[.!?]\s*/, "") : item.plan;
   return publicProductPageHtml({
     origin,
     path: `/integrations/${item.slug}`,
@@ -177,10 +178,10 @@ export function integrationHtml(origin, slug, env = {}, { newLook = false } = {}
     breadcrumbs: crumbs(origin, trail),
     withHeroActions: newLook,
     body: `
-      <section class="growth-section">
+      <section class="growth-section${newLook ? " split-head" : ""}">
         <h2>What the ${esc(item.name)} integration does</h2>
         <ul class="check-list">${list(item.does)}</ul>
-        ${item.plan ? `<p class="growth-note">${esc(item.plan)}</p>` : ""}
+        ${planNote ? `<p class="growth-note">${esc(planNote)}</p>` : ""}
       </section>
       <section class="growth-section">
         <h2>${item.status === "soon" ? `When the ${esc(item.name)} integration ships` : `How to set up the ${esc(item.name)} integration`}</h2>
