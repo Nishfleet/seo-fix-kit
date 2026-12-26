@@ -107,7 +107,7 @@
   const sheet = button?.closest(".site-header-inner");
   const shut = new Set();
 
-  function setOpen(open) {
+  function setOpen(open, byPointer = false) {
     button.setAttribute("aria-expanded", String(open));
     nav.toggleAttribute("data-open", open);
     if (sheet)
@@ -127,7 +127,7 @@
       for (const node of shut) node.inert = false;
       shut.clear();
     }
-    if (open) focusables()[0]?.focus({ preventScroll: true });
+    if (open) (byPointer ? button : focusables()[0])?.focus({ preventScroll: true });
   }
 
   document.addEventListener("keydown", (event) => {
@@ -154,7 +154,7 @@
   });
 
   if (!nav) return;
-  button.addEventListener("click", () => setOpen(button.getAttribute("aria-expanded") !== "true"));
+  button.addEventListener("click", (event) => setOpen(button.getAttribute("aria-expanded") !== "true", event.detail > 0));
   window.matchMedia("(min-width: 961px)").addEventListener("change", () => {
     setOpen(false);
     closeGroups();

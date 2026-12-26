@@ -227,6 +227,47 @@ test("a value the CMS stored differently from the preview is shown with what was
   await expect(panel.locator(".cms-application li")).toHaveText([`title on ${site}/: Boots & shoes`]);
 });
 
+test("undo asks first when our change would stay on the live page", async ({ page, request }, testInfo) => {
+  const { email, site } = siteFor(testInfo, "cms-undo-limit");
+  await signIn(page, request, email);
+  const id = await seedWordPressReport(request, email, site);
+  let undone = false;
+  await page.route(`**/api/reports/${id}/cms-fixes`, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const body = await response.json();
+    body.applications = [
+      {
+        id: "app-e2e-limit",
+        status: "applied",
+        provider: "wordpress",
+        createdAt: new Date().toISOString(),
+        changes: [{ pageUrl: `${site}/`, key: "title", label: "title", after: "New title" }]
+      }
+    ];
+    return route.fulfill({ response, json: body });
+  });
+  await page.route(`**/api/reports/${id}/cms-fixes/app-e2e-limit/rollback**`, (route) => {
+    if (!new URL(route.request().url()).searchParams.has("check")) {
+      undone = true;
+      return route.fulfill({ json: { ok: false } });
+    }
+    return route.fulfill({
+      json: { ok: true, limits: [{ pageUrl: `${site}/`, reason: "A newer draft is waiting. Publish it to finish." }] }
+    });
+  });
+
+  const panel = await openApplyFixes(page, id, "new");
+  await panel.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(panel.getByRole("alert")).toContainText("A newer draft is waiting. Publish it to finish.");
+  expect(undone).toBe(false);
+  await panel.getByRole("button", { name: "Keep the changes" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Undo", exact: true }).click();
+  await panel.getByRole("button", { name: "Undo what can be undone" }).click();
+  await expect.poll(() => undone).toBe(true);
+});
+
 test("a site known to run another CMS shows that CMS first and folds the rest, WordPress included", async ({
   page,
   request

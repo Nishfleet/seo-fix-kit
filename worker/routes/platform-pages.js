@@ -35,7 +35,7 @@ function wordpressSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
       "SEO audit software for WordPress sites that renders pages in a real browser, checks theme and plugin output, lists confirmed problems with fixes, and reruns the audit to confirm repairs.",
     body: `
       <section class="grid three" aria-label="How to start">
-        <article class="panel proof"><strong>Free one-page check</strong><p>Paste your home page or a post at <a href="${origin}/check">${origin}/check</a>. No account, nothing stored.</p></article>
+        <article class="panel proof"><strong>Free one-page check</strong><p>Paste your home page or a post into the <a href="${origin}/check">free page check</a>. No account, nothing stored.</p></article>
         <article class="panel"><strong>Audit the whole site</strong><p>Sign in with an emailed link, verify the site, and audit up to 1,000 pages: posts, pages, categories and archives.</p></article>
         <article class="panel"><strong>${live ? "Apply fixes from WordPress" : "Fixes you can paste"}</strong><p>${
           live
@@ -91,7 +91,7 @@ function webflowSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
       "SEO audit software for Webflow sites that renders published pages in a real browser, lists confirmed problems with fixes, and reruns the audit to confirm repairs.",
     body: `
       <section class="grid three" aria-label="How to start">
-        <article class="panel proof"><strong>Free one-page check</strong><p>Paste any published page at <a href="${origin}/check">${origin}/check</a>. No account, nothing stored.</p></article>
+        <article class="panel proof"><strong>Free one-page check</strong><p>Paste any published page into the <a href="${origin}/check">free page check</a>. No account, nothing stored.</p></article>
         <article class="panel"><strong>Audit the whole site</strong><p>Verify the site and audit up to 1,000 pages, including CMS collection pages.</p></article>
         <article class="panel"><strong>${live ? "Apply fixes to Webflow" : "Fixes you can paste"}</strong><p>${
           live

@@ -597,11 +597,14 @@ async function applyPicks(env, settings, { context, connection, adapter, picks, 
   let publishHeld = "";
   if (failed.length) {
     const undo = await rollbackFixes(adapter, connection, failed, { publish: Boolean(settings.publish) });
-    undone = [...undo.restored, ...undo.alreadyRestored];
+    const unfinished = new Set((undo.stillLive || []).map((change) => `${change.pageUrl} ${change.key}`));
+    undone = [...undo.restored, ...undo.alreadyRestored].filter(
+      (change) => !unfinished.has(`${change.pageUrl} ${change.key}`)
+    );
     publishHeld = undo.publishHeld || "";
     const back = new Set(undone);
     stillLive = failed.filter((change) => !back.has(change));
-    undoError = undo.error || undo.failed[0]?.error || "";
+    undoError = undo.error || undo.failed[0]?.error || undo.stillLive?.[0].reason || "";
     await setQueueStatus(
       env,
       context,

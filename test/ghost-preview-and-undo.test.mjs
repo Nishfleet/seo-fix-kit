@@ -114,3 +114,13 @@ test("Ghost: a refused write leaves the post as it was", async () => {
   assert.equal(result.ok, false);
   assert.deepEqual(state.post, before);
 });
+
+test("Ghost: an edit between our read and our write is refused before anything is written", async () => {
+  const { adapter, state } = ghost({ ...makePost(seeded(1)), meta_title: "Old" });
+  const result = await applyFixes(adapter, connection, [{ pageUrl: PAGE, key: "title", value: "New" }], {
+    saveSnapshot: () => Object.assign(state.post, { title: "Just now", updated_at: "2026-12-03T00:00:00.000Z" })
+  });
+  assert.equal(result.code, "CMS_CHANGED_SINCE_PREVIEW");
+  assert.equal(state.post.meta_title, "Old");
+  assert.equal(state.post.title, "Just now");
+});

@@ -1,5 +1,5 @@
 import { translatedPageReason } from "./locale.js";
-import { ALT_KEYS, altSource, comparableHost, isAltKey } from "./ops.js";
+import { ALT_KEYS, altSource, comparableHost, fieldLabel, isAltKey, sameFieldValue } from "./ops.js";
 /** @import { FetchLike, FieldValues, PrecheckResult, PublishOptions, Resolved, StatusError, WebflowAltField, WebflowAnswer, WebflowCmsField, WebflowCollection, WebflowConnection, WebflowFieldMap, WebflowImage, WebflowItem, WebflowLocale, WebflowPage, WebflowSchemaSplit, WebflowScript, WebflowSite, WebflowTarget } from "./platform-types.js" */
 
 export const WEBFLOW_SCOPES = [
@@ -170,6 +170,18 @@ function hasUnpublishedEdits(item) {
   if (item?.isDraft === true || item?.lastPublished === null) return true;
   return Date.parse(item?.lastUpdated || "") > Date.parse(item?.lastPublished || "") + 1000;
 }
+
+/** @param {WebflowSite | null | undefined} site */
+function siteHasUnpublished(site) {
+  const updated = Date.parse(site?.lastUpdated || "");
+  const published = Date.parse(site?.lastPublished || "");
+  return Number.isFinite(updated) && (!Number.isFinite(published) || updated > published + 1000);
+}
+
+/** @typedef {WebflowTarget & { published?: boolean, sitePublishedAt?: string | null }} WebflowUndoTarget @description what apply notes on a target for undo: that we published it, or when the site was last published before an unpublished apply */
+
+/** @param {{ key: string }[]} changes */
+const changedFields = (changes) => changes.map((change) => fieldLabel(change.key)).join(", ");
 
 /** @param {StatusError | null | undefined} error */
 const nativeUnavailable = (error) => {
@@ -404,7 +416,14 @@ export function createWebflowAdapter({ request }) {
    * @param {string[]} keys
    * @returns {Promise<FieldValues>} */
   async function readCmsItem(connection, target, keys) {
-    const data = (await readItem(connection, target))?.fieldData || {};
+    return cmsValues((await readItem(connection, target))?.fieldData || {}, target, keys);
+  }
+
+  /** @param {Record<string, unknown>} data
+   * @param {WebflowTarget} target
+   * @param {string[]} keys
+   * @returns {FieldValues} */
+  function cmsValues(data, target, keys) {
     const fields = target.fields || {};
     return Object.fromEntries(
       keys.map((key) => {
@@ -460,6 +479,23 @@ export function createWebflowAdapter({ request }) {
       fieldData
     }).catch(cmsHint);
   }
+
+  /** @param {WebflowConnection} connection */
+  const readSite = (connection) =>
+    webflowJson(request, connection, "GET", `/sites/${encodeURIComponent(connection.meta.siteId)}`);
+  /** @description Whether the last publishing check held publishing back. Taken before undo writes anything,
+   * because our own writes leave the site and its items with unpublished changes. No entry means this undo
+   * did not ask to publish, or nothing has checked yet.
+   * @type {WeakMap<object, boolean>} */
+  const publishHeld = new WeakMap();
+  /** @param {(WebflowTarget | null | undefined)[]} targets
+   * @param {boolean} held */
+  const notePublishCheck = (targets, held) => {
+    for (const target of targets) if (target) publishHeld.set(target, held);
+  };
+  /** @description The site's publishing times as undo first saw them, before any of its writes.
+   * @type {Map<unknown, Promise<WebflowAnswer | null>>} */
+  const undoSites = new Map();
 
   /** @param {WebflowTarget} target */
   const pageUrlPath = (target) =>
@@ -632,6 +668,84 @@ export function createWebflowAdapter({ request }) {
     if (legacy) await writeScriptJsonLd(connection, target, legacy, null).catch(() => null);
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {(WebflowTarget | null | undefined)[]} targets
+   * @returns {Promise<PrecheckResult>} */
+  async function publishCheck(connection, targets) {
+    const items = targets.flatMap((target) => (target?.kind === "cms-item" ? [target] : []));
+    for (const target of items) {
+      if (hasUnpublishedEdits(await readItem(connection, target)))
+        return {
+          ok: false,
+          code: "WEBFLOW_UNPUBLISHED_CHANGES",
+          error:
+            "This Webflow CMS item is a draft or has other unpublished changes. Publishing would push them live too. Apply without publishing, or confirm you want everything published."
+        };
+    }
+    if (items.length && items.length === targets.length) return { ok: true };
+    if (siteHasUnpublished(await readSite(connection))) {
+      return {
+        ok: false,
+        code: "WEBFLOW_UNPUBLISHED_CHANGES",
+        error:
+          "This Webflow site has other unpublished changes. Publishing would push them live too. Apply without publishing, or confirm you want everything published."
+      };
+    }
+    return { ok: true };
+  }
+
+  /** @param {WebflowConnection} connection
+   * @param {(WebflowTarget | null | undefined)[]} targets */
+  async function notePublishTime(connection, targets) {
+    const pages = /** @type {WebflowUndoTarget[]} @description only the static targets are kept. */ (
+      targets.filter((target) => target?.kind === "static")
+    ).filter((target) => target.sitePublishedAt === undefined);
+    if (!pages.length) return;
+    const site = await readSite(connection).catch(() => null);
+    if (site) for (const target of pages) target.sitePublishedAt = site.lastPublished ?? null;
+  }
+
+  /** @param {WebflowConnection} connection
+   * @param {WebflowUndoTarget} target
+   * @param {{ key: string, before: string | null, after: string | null }[]} changes */
+  async function itemUndoLimit(connection, target, changes) {
+    const live = await webflowJson(request, connection, "GET", `${itemPath(target)}/live`).catch((error) =>
+      error.status === 404 ? null : cmsHint(error)
+    );
+    if (!live) return null;
+    const keys = changes.map((change) => change.key);
+    const values = cmsValues(live.fieldData || {}, target, keys);
+    const ours = changes.filter((change) => sameFieldValue(change.key, values[change.key] ?? null, change.after));
+    if (!ours.length) return null;
+    const checked = publishHeld.get(target);
+    if (checked === false) return null;
+    const held = checked ?? hasUnpublishedEdits(await readItem(connection, target));
+    if (target.published && !held) return null;
+    return `Our change to the ${changedFields(ours)} is still live. Undo puts the old value back in Webflow but does not publish it, ${held ? "because publishing would also put your other unpublished changes live" : "because we did not publish this change"}. To finish, open "${target.label}" in the Webflow CMS and publish it when you are ready. Any other unpublished edits to that item go live with it.`;
+  }
+
+  /** @description Webflow's API has no published copy of a page's settings, so this works from the site's
+   * publishing times: with nothing unpublished, the live page is what Webflow holds now.
+   * @param {WebflowConnection} connection
+   * @param {WebflowUndoTarget} target
+   * @param {{ key: string, before: string | null, after: string | null }[]} changes
+   * @param {() => Promise<FieldValues>} readHeld */
+  async function pageUndoLimit(connection, target, changes, readHeld) {
+    const checked = publishHeld.get(target);
+    if (checked === false) return null;
+    const site = await cached(undoSites, connection.id, () => readSite(connection));
+    if (!site?.lastPublished) return null;
+    if (!target.published && target.sitePublishedAt === site.lastPublished) return null;
+    const unpublished = siteHasUnpublished(site);
+    const blocked = checked ?? unpublished;
+    if (target.published && !blocked) return null;
+    if (!unpublished) {
+      const held = await readHeld();
+      if (!changes.some((change) => sameFieldValue(change.key, held[change.key] ?? null, change.after))) return null;
+    }
+    return `Our change to the ${changedFields(changes)} ${unpublished ? "may still be" : "is still"} live. Undo puts the old value back in Webflow but does not publish it, ${blocked ? "because publishing would also put your other unpublished changes live" : "because we did not publish this change"}. To finish, open your site in Webflow and click Publish when your own changes are ready to go live too.`;
+  }
+
   return {
     provider: "webflow",
     label: "Webflow",
@@ -757,45 +871,36 @@ export function createWebflowAdapter({ request }) {
       });
     },
     /** @param {WebflowConnection} connection
+     * @param {WebflowTarget} target
+     * @param {{ key: string, before: string | null, after: string | null }[]} changes */
+    async undoLimit(connection, target, changes) {
+      if (target.kind === "cms-item") return itemUndoLimit(connection, target, changes);
+      if (target.kind !== "static") return null;
+      const keys = changes.map((change) => change.key);
+      return pageUndoLimit(connection, target, changes, () => this.read(connection, target, keys));
+    },
+    /** @param {WebflowConnection} connection
      * @param {PublishOptions} [options]
      * @param {(WebflowTarget | null | undefined)[]} [targets]
      * @returns {Promise<PrecheckResult>} */
     async precheck(connection, options = {}, targets = []) {
+      if (!options.publish) await notePublishTime(connection, targets);
+      undoSites.delete(connection.id);
       if (!options.publish || options.publishAll) return { ok: true };
-      const items = targets.flatMap((target) => (target?.kind === "cms-item" ? [target] : []));
-      for (const target of items) {
-        if (hasUnpublishedEdits(await readItem(connection, target)))
-          return {
-            ok: false,
-            code: "WEBFLOW_UNPUBLISHED_CHANGES",
-            error:
-              "This Webflow CMS item is a draft or has other unpublished changes. Publishing would push them live too. Apply without publishing, or confirm you want everything published."
-          };
-      }
-      if (items.length && items.length === targets.length) return { ok: true };
-      const site = await webflowJson(
-        request,
-        connection,
-        "GET",
-        `/sites/${encodeURIComponent(connection.meta.siteId)}`
-      );
-      const updated = Date.parse(site?.lastUpdated || "");
-      const published = Date.parse(site?.lastPublished || "");
-      if (Number.isFinite(updated) && (!Number.isFinite(published) || updated > published + 1000)) {
-        return {
-          ok: false,
-          code: "WEBFLOW_UNPUBLISHED_CHANGES",
-          error:
-            "This Webflow site has other unpublished changes. Publishing would push them live too. Apply without publishing, or confirm you want everything published."
-        };
-      }
-      return { ok: true };
+      notePublishCheck(targets, true);
+      const check = await publishCheck(connection, targets);
+      notePublishCheck(targets, !check.ok);
+      return check;
     },
     /** @param {WebflowConnection} connection
      * @param {(WebflowTarget | null | undefined)[]} [targets]
      * @param {PublishOptions} [options] */
     async afterApply(connection, targets = [], options = {}) {
+      for (const target of targets) if (target) publishHeld.delete(target);
+      undoSites.delete(connection.id);
       if (!options.publish) return { ok: true, published: false };
+      if (!(/** @type {PublishOptions & { rollback?: boolean }} */ (options).rollback))
+        for (const target of targets) if (target) /** @type {WebflowUndoTarget} */ (target).published = true;
       /** @type {Map<string | undefined, Set<string>>} */
       const items = new Map();
       for (const target of targets) {
@@ -813,12 +918,7 @@ export function createWebflowAdapter({ request }) {
           }
         ).catch(cmsHint);
       if (items.size && targets.every((target) => target?.kind === "cms-item")) return { ok: true, published: true };
-      const site = await webflowJson(
-        request,
-        connection,
-        "GET",
-        `/sites/${encodeURIComponent(connection.meta.siteId)}`
-      );
+      const site = await readSite(connection);
       await webflowJson(request, connection, "POST", `/sites/${encodeURIComponent(connection.meta.siteId)}/publish`, {
         customDomains: (site?.customDomains || []).map((domain) => domain.id),
         publishToWebflowSubdomain: true
