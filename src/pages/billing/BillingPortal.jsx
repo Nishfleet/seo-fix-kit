@@ -950,9 +950,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
           {tab === "team" && (
             <>
               <TeamSettings />
-              <section className="app-card" aria-labelledby="team-sign-in-heading">
-                <TeamSignInPanel />
-              </section>
+              <TeamSignInPanel />
               <SsoCard />
             </>
           )}

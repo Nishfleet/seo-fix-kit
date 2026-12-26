@@ -3649,7 +3649,7 @@
 
 :root[data-look="new"]
   .nl-ghost
-  :is(h3, p, legend, label, a, button, summary, .app-switch, td > span, .agency-nl-muted, th) {
+  :is(h2, h3, p, legend, label, a, button, summary, .app-switch, td > span, .agency-nl-muted, th) {
   background: var(--surface-strong) !important;
   border-radius: 4px;
   box-shadow: none;
@@ -3657,6 +3657,19 @@
 
 :root[data-look="new"] .nl-ghost :is(input, svg, .app-switch > span, p > span, label > span) {
   visibility: hidden;
+}
+
+:root[data-look="new"] .nl-ghost .audit-widget-preview-box {
+  border-color: var(--line) !important;
+}
+
+:root[data-look="new"] .nl-ghost .audit-widget-preview-button {
+  background: var(--surface-strong) !important;
+}
+
+:root[data-look="new"] .nl-ghost .app-empty-visual {
+  background: var(--surface-strong);
+  border-radius: 8px;
 }
 
 :root[data-look="new"] .nl-ghost-block {

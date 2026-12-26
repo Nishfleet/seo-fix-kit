@@ -30,7 +30,7 @@ for (const [length, keep] of /** @type {const} */ ([
     await expect(loading.locator(".aiv-nl-loading-card"), "no dashboard cards").toHaveCount(0);
     const before = {
       art: await top(loading.locator(".app-empty-art")),
-      title: await top(loading.locator(".aiv-nl-loading-first-title"))
+      title: await top(loading.locator(".app-empty-title"))
     };
     release();
     const empty = page.locator('.app-empty-state[data-size="page"]').filter({ hasText: "Track a site" });

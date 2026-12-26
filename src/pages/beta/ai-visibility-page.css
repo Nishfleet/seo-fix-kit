@@ -1386,26 +1386,40 @@
   height: 10px;
 }
 
-:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub {
-  margin: 12px 0 40px;
-}
-
-:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub:has(+ .nl-ghost-block) {
-  margin-bottom: 26px;
-}
-
 :root[data-look="new"] .aiv-nl-loading .nl-ghost-block {
   margin-bottom: 24px;
 }
 
+:root[data-look="new"] .aiv-nl-loading-lede {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  box-decoration-break: clone;
+  color: transparent;
+  user-select: none;
+}
+
+:root[data-look="new"] .aiv-head-actions :is(.aiv-nl-loading-menu, .aiv-nl-loading-primary) {
+  border-radius: 6px;
+  height: var(--control-h);
+  width: 40px;
+}
+
+:root[data-look="new"] .aiv-head-actions .aiv-nl-loading-primary {
+  width: 122px;
+}
+
 @media (max-width: 860px) {
-  :root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub:has(+ .nl-ghost-block) {
-    margin-bottom: 102px;
+  :root[data-look="new"] .aiv-head + .aiv-nl-loading:has(.nl-cols) {
+    margin-top: 24px;
+  }
+
+  :root[data-look="new"] .aiv-nl-loading-card:not(.aiv-nl-loading-side) {
+    min-height: 318px;
   }
 }
 
 /* "Track a site" sits under the page-level drawing: its form reads left to right inside the centred composition, and
-   the loading shape keeps the same drawing, title and field spaces. */
+   the loading shape is the same composition, unseen. */
 :root[data-look="new"] .aiv-nl .app-empty-action .aiv-form {
   text-align: start;
   width: min(100vw - 48px, 440px);
@@ -1432,25 +1446,9 @@
   }
 }
 
-:root[data-look="new"] .aiv-nl-loading-first {
-  display: grid;
-  gap: 16px;
-  justify-items: center;
-  width: min(100vw - 48px, 440px);
-}
-
-:root[data-look="new"] .aiv-nl-loading .app-empty .nl-loading-bar {
-  display: block;
-  margin-block: 16px;
-}
-
-:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-first-title {
-  height: 20px;
-  margin-block: 4px;
-}
-
-:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-first-field {
-  height: 40px;
+:root[data-look="new"] .aiv-nl-loading .nl-ghost .aiv-form input {
+  background: var(--surface-strong);
+  visibility: visible;
 }
 
 :root[data-look="new"] .aiv-nl-loading-card {

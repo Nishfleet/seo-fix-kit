@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { rememberEmptyList, rememberedEmptyList } from "../../../lib/report-shape.js";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { Badge, EmptyState, LoadError } from "../../../components/AppStates.jsx";
 import { SidePanel } from "../../../components/SidePanel.jsx";
@@ -287,7 +288,12 @@ export function ProspectsNew({ ghost = false }) {
     }
   });
   const pending = ghost || prospects.isPending;
-  const rows = pending ? GHOST_PROSPECTS : prospects.data?.prospects || [];
+  const [wasEmpty] = useState(() => rememberedEmptyList("prospects"));
+  const loaded = prospects.data?.prospects;
+  useEffect(() => {
+    if (loaded) rememberEmptyList("prospects", !loaded.length);
+  }, [loaded]);
+  const rows = pending ? (wasEmpty ? [] : GHOST_PROSPECTS) : loaded || [];
   const done = rows.filter((row) => row.status === "done").length;
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
@@ -427,7 +433,7 @@ export function ProspectsNew({ ghost = false }) {
             total={found.length}
           />
         </>
-      ) : prospects.data ? (
+      ) : pending || prospects.data ? (
         <EmptyState
           action={checkButton}
           art="client"
