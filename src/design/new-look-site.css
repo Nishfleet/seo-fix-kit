@@ -2771,10 +2771,21 @@
   border-color: transparent;
 }
 
-/* The smallest phones (320px) have room for the name and the menu only; the page itself leads with the check. */
+/* The smallest phones (320px) keep the header's action beside the name and the menu by tightening its own padding and
+   the gap before the menu. */
 @media (max-width: 380px) {
   :root[data-look="new"] .site-header .header-cta {
-    display: none;
+    line-height: 1.15;
+    min-width: 0;
+    padding: 0 8px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .site-header-actions {
+    flex: 0 1 auto;
+    gap: 6px;
+    min-width: 0;
   }
 }
 
@@ -2944,6 +2955,12 @@
   color: var(--ink-3);
   font-size: 13px;
   font-weight: var(--weight-medium);
+}
+
+@media (min-width: 381px) {
+  :root[data-look="new"] body[data-site-header] main .csv-table .csv-status {
+    white-space: nowrap;
+  }
 }
 
 :root[data-look="new"] body[data-site-header] main .brand-previews {
@@ -3862,6 +3879,11 @@
     margin-block: -10px -8px;
     padding-block: 10px 8px;
   }
+}
+
+/* A label that leads a "·" list ("Other comparisons:") takes its own line, so the links wrap from one edge. */
+:root[data-look="new"] body[data-site-header] main p.dot-links .dot-label {
+  flex-basis: 100%;
 }
 
 /* Round 6. */
@@ -7664,11 +7686,71 @@
   }
 }
 
+/* While a hub is being searched, what sits between the field and the results steps aside, so the matches show under
+   the field: the check totals at every width, and the hero picture where it is stacked under the text. The count
+   shows under the field. */
+:root[data-look="new"] body[data-site-header] main.is-filtering .check-summary {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  :root[data-look="new"] body[data-site-header] main.is-filtering > :is(.hero, .enter) > .hero-art {
+    display: none;
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main .list-filter [role="status"]:not(.sr-only) {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+
 /* Tool panels on phones: Example and Clear are bordered buttons, so they line up with the panel heading by their
    edge, and keep a full gap from it when they share its line. */
 @media (max-width: 640px) {
   :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions {
     margin-inline-start: 0;
+  }
+}
+
+/* The heading and its two buttons stay on one row on phones: the buttons tighten, and on the smallest phones so do
+   the two boxes around them. */
+@media (max-width: 640px) {
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head h2 {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions {
+    flex: none;
+    gap: 6px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions .btn {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  :root[data-look="new"] body[data-site-header] main .tool-workspace {
+    padding: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel {
+    padding: 14px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head h2 {
+    font-size: 15px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions .btn {
+    padding-inline: 6px;
   }
 }
 

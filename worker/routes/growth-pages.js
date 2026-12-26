@@ -400,7 +400,7 @@ const csvPreview = (content) => {
     .map(
       (row) =>
         `<tr>${kept(row)
-          .map((cell) => `<td>${esc(cell)}</td>`)
+          .map((cell) => `<td${cell === "Not started" ? ' class="csv-status"' : ""}>${esc(cell)}</td>`)
           .join("")}</tr>`
     )
     .join("");

@@ -234,7 +234,7 @@ test("a paragraph of three or more links split by dots becomes a row of link ite
   );
   assert.ok(
     html.includes(
-      `<p class="dot-links">Other: <span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a></span></p>`
+      `<p class="dot-links"><span class="dot-label">Other:</span> <span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a></span></p>`
     )
   );
   assert.ok(html.includes(`<p><a href="/a">a</a> · <a href="/b">b</a></p>`));
