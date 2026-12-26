@@ -953,3 +953,64 @@ export function waitForQuietDom({ quietMs, maxMs }) {
     const cap = setTimeout(done, maxMs);
   });
 }
+
+/** @description Reads what a phone visitor sees before scrolling, once the tab has been resized to a phone screen: a number they can tap, a booking or quote button, and a rating or review line. Like pageFacts, it runs in the page and must stay self-contained.
+ * @returns {{ width: number, fold: number, call: string, book: string, proof: string }} */
+export function phoneFirstScreenFacts() {
+  const fold = window.innerHeight || 844;
+  const chrome = '[class*="cookie" i], [id*="cookie" i], [class*="consent" i]';
+  /** @param {Element} node */
+  const visible = (node) => {
+    const box = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return (
+      box.width > 0 &&
+      box.height > 0 &&
+      box.top < fold &&
+      box.bottom > 0 &&
+      style.visibility !== "hidden" &&
+      style.display !== "none" &&
+      Number(style.opacity) > 0 &&
+      !node.closest(chrome)
+    );
+  };
+  /** @param {Element} node */
+  const label = (node) =>
+    (node.textContent || node.getAttribute("aria-label") || /** @type {HTMLInputElement} */ (node).value || "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 60);
+  const call = [...document.querySelectorAll('a[href^="tel:" i]')].find(visible);
+  const book = [...document.querySelectorAll('a, button, input[type="submit"]')].find(
+    (node) =>
+      visible(node) &&
+      /\b(book|booking|schedule|appointment|reserve|get (a |your )?(free )?(quote|estimate)|request (a )?(quote|estimate|call)|free (quote|estimate|consultation)|call (us|now|today))\b/i.test(
+        label(node)
+      )
+  );
+  const rating =
+    /(★|⭐|\b[1-5](?:\.\d)?\s*(?:\/\s*5|out of 5|stars?)\b|\b\d[\d,]*\+?\s*(?:google |5-star |five-star )?reviews\b|\brated\s+[1-5](?:\.\d)?\b)/i;
+  let proof = "";
+  const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node && !proof; node = walker.nextNode()) {
+    const text = String(node.textContent || "");
+    const match = text.match(rating);
+    if (match && node.parentElement && visible(node.parentElement))
+      proof = text.trim().replace(/\s+/g, " ").slice(0, 60);
+  }
+  if (!proof) {
+    const badge = [
+      ...document.querySelectorAll(
+        '[class*="rating" i], [class*="stars" i], [class*="review" i] img, [aria-label*="stars" i]'
+      )
+    ].find(visible);
+    if (badge) proof = label(badge) || "a rating badge";
+  }
+  return {
+    width: window.innerWidth,
+    fold,
+    call: call ? label(call) || String(call.getAttribute("href")).slice(4, 30) : "",
+    book: book ? label(book) : "",
+    proof
+  };
+}

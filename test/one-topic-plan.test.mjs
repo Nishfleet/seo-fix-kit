@@ -53,3 +53,20 @@ test("no Search Console rows, no topic plan", () => {
   const playbook = buildGrowthPlaybook({ ...report, keywordRankAudit: null });
   assert.equal(playbook.sections.includes("One-topic plan"), false);
 });
+
+test("queries imported without a page are no topic, so the plan never names a blank main page", () => {
+  const withoutPages = {
+    ...report,
+    keywordRankAudit: {
+      rows: [...report.keywordRankAudit.rows, row("composite decking boards", "", 5000, 14), row("decking", "", 900, 9)]
+    }
+  };
+  const topics = topicCandidates(withoutPages);
+  assert.ok(topics.every((topic) => topic.url));
+  assert.equal(topics[0].url, "https://deck.example/pricing");
+  const queriesOnly = { ...report, keywordRankAudit: { rows: [row("composite decking boards", "", 5000, 14)] } };
+  assert.deepEqual(topicCandidates(queriesOnly), []);
+  const playbook = buildGrowthPlaybook(queriesOnly);
+  assert.equal(playbook.sections.includes("One-topic plan"), false);
+  assert.doesNotMatch(playbook.content, /Main page: \n/);
+});

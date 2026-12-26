@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
@@ -19,6 +20,7 @@ import { reportsKeptFor } from "../../lib/reports-kept.js";
 import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import "./reports-new.css";
+import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 
 const ACTIVE = new Set(["queued", "running"]);
 const PAGE_SIZE = 25;
@@ -372,6 +374,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
     { id: "fixpacks", label: "Fix packs", count: fixRequests.length }
   ];
   const current = tabs.some((item) => item.id === tab) ? tab : "all";
+  const tabList = useSelectedTabFocus(current);
   const runButton = (
     <Link className="app-button" to="/beta#new-audit">
       Run an audit
@@ -409,7 +412,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
         />
       ) : (
         <>
-          <div aria-label="Reports" className="nl-tabs rl-tabs" role="tablist">
+          <div aria-label="Reports" className="nl-tabs rl-tabs" ref={tabList} role="tablist">
             {tabs.map((item) => (
               <button
                 aria-controls="reports-panel"
@@ -484,24 +487,13 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                               : `${count(first + 1)} – ${count(first + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
                         </span>
                         {listed > PAGE_SIZE && (
-                          <span className="rl-pager">
-                            <button
-                              className="app-button-secondary"
-                              disabled={first === 0}
-                              onClick={() => setPage(first / PAGE_SIZE - 1)}
-                              type="button"
-                            >
-                              Previous
-                            </button>
-                            <button
-                              className="app-button-secondary"
-                              disabled={first + PAGE_SIZE >= listed || reportPages.isFetchingNextPage}
-                              onClick={goNext}
-                              type="button"
-                            >
-                              Next
-                            </button>
-                          </span>
+                          <PagerButtons
+                            canNext={first + PAGE_SIZE < listed && !reportPages.isFetchingNextPage}
+                            canPrevious={first > 0}
+                            className="rl-pager"
+                            onNext={goNext}
+                            onPrevious={() => setPage(first / PAGE_SIZE - 1)}
+                          />
                         )}
                       </span>
                     )}

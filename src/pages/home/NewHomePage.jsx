@@ -10,6 +10,7 @@ import { AccessForm, HeroCheckForm, ProofTicker } from "../LandingPage.jsx";
 import { CrawlDemo, CrawlerExample, ProblemExample, ReportWindow } from "./home-demos.jsx";
 import "../../design/new-look-site.css";
 import "./new-home.css";
+import { Link } from "../../lib/router.jsx";
 
 const STEPS = [
   { title: "Find", text: "All 412 product pages are red, and the evidence on each points to one template." },
@@ -344,9 +345,9 @@ function AccessSent({ email, onReset }) {
         We sent a sign-in link and a code to <strong>{email}</strong>. The link expires in 15 minutes.
       </p>
       <p className="access-sent-actions">
-        <a className="inline-link" href={`/beta?code=1&email=${encodeURIComponent(email)}`}>
+        <Link className="inline-link" to={`/beta?code=1&email=${encodeURIComponent(email)}`}>
           Enter the code instead
-        </a>
+        </Link>
         <button className="inline-link" onClick={reset} type="button">
           Use a different email
         </button>

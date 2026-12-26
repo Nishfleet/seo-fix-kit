@@ -15,6 +15,7 @@ import { fetchClientTools } from "./client-tools.js";
 import "../beta/agency.css";
 import "./agency-kit-new.css";
 import Sentence from "../../components/Sentence.jsx";
+import { Link } from "../../lib/router.jsx";
 
 const enc = encodeURIComponent;
 
@@ -523,7 +524,7 @@ export function ProposalCard({ report, nl = false }) {
       </div>
       {agency === undefined ? null : !agency ? (
         <p className="app-card-subtle">
-          Comes with Agency Workspace. <a href="/beta/billing">Choose it under Billing</a>
+          Comes with Agency Workspace. <Link to="/beta/billing">Choose it under Billing</Link>
         </p>
       ) : nl ? (
         <div className="akit-nl-proposal">

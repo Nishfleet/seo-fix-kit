@@ -16,6 +16,7 @@ import { useRemovalFocus } from "../../../lib/use-removal-focus.js";
 import { TREND_CHECKS, enc, get, send, KEYS, plural, signed } from "./helpers.js";
 import { Dialog } from "./Dialog.jsx";
 import { AccessChecklist, IntakeLink, IntakeAnswers } from "./Intake.jsx";
+import { Link } from "../../../lib/router.jsx";
 
 export function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevious = null, position = "" }) {
   const queryClient = useQueryClient();
@@ -104,17 +105,17 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
       <div className="agency-panel-actions">
         {client.awaitingApproval ? (
           <>
-            <a className="app-button" href={`/beta/reports/${enc(client.awaitingApproval.reportId)}#client-summary`}>
+            <Link className="app-button" to={`/beta/reports/${enc(client.awaitingApproval.reportId)}#client-summary`}>
               Review and send report
-            </a>
-            <a className="app-button-secondary" href={latest}>
+            </Link>
+            <Link className="app-button-secondary" to={latest}>
               Latest report
-            </a>
+            </Link>
           </>
         ) : (
-          <a className="app-button" href={latest}>
+          <Link className="app-button" to={latest}>
             Latest report
-          </a>
+          </Link>
         )}
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
@@ -346,7 +347,7 @@ function WorkLog({ host }) {
             <li key={`${entry.at}-${index}`}>
               <time dateTime={entry.at}>{formatDate(entry.at)}</time>
               <span>
-                {entry.reportId ? <a href={`/beta/reports/${enc(entry.reportId)}`}>{entry.text}</a> : entry.text}
+                {entry.reportId ? <Link to={`/beta/reports/${enc(entry.reportId)}`}>{entry.text}</Link> : entry.text}
               </span>
             </li>
           ))}
