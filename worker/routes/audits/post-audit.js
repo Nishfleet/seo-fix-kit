@@ -38,7 +38,10 @@ async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold =
   const { draftScheduledSummary } = await import("../agency/client-summaries.js");
   const drafted = unreachable
     ? null
-    : await draftScheduledSummary(env, { schedule, report }).catch(async (error) => {
+    : await draftScheduledSummary(env, {
+        schedule,
+        report: /** @type {Parameters<typeof draftScheduledSummary>[1]["report"]} the saved report_json */ (report)
+      }).catch(async (error) => {
         await logServerError(env, "post-audit:clientSummary", error);
         return null;
       });
