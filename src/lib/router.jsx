@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LocationStoreContext, RouterContext, locationStore, useNavigate } from "./router-hooks.js";
 
-/** @param {string} type @param {{ pathname: string, arrival: number } | null} [previous] @returns the browser's
+/** @param {string} type @param {{ pathname: string, arrival: number, arrivedAt?: number } | null} [previous] @returns the browser's
  *   location; arrival counts the navigations that opened another page by a link, Back or Forward, and stays 0 on the
- *   first page load, so the new page's heading can take focus without the first page stealing it */
+ *   first page load, so the new page's heading can take focus without the first page stealing it; arrivedAt is when
+ *   the latest of those navigations happened, on the performance clock */
 function currentLocation(type, previous = null) {
   const { pathname, search, hash } = window.location;
   const arrived = previous && type !== "REPLACE" && pathname !== previous.pathname;
   const arrival = (previous?.arrival || 0) + (arrived ? 1 : 0);
-  return { pathname, search, hash, state: window.history.state?.usr ?? null, type, arrival };
+  const arrivedAt = arrived ? performance.now() : previous?.arrivedAt || 0;
+  return { pathname, search, hash, state: window.history.state?.usr ?? null, type, arrival, arrivedAt };
 }
 
 export function BrowserRouter({ children }) {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
 import { verifyAccessCode } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useNewLook } from "../../lib/new-look.js";
 
 const RESEND_WAIT_SECONDS = 30;
 
@@ -23,6 +24,7 @@ export function SignInSent({
   const [resent, setResent] = useState(false);
   const [code, setCode] = useState("");
   const checks = useFieldErrors();
+  const newLook = useNewLook();
   const [codeState, setCodeState] = useState({ status: "idle", message: "" });
   const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
   const busy = status === "submitting";
@@ -48,7 +50,10 @@ export function SignInSent({
       setCodeState({ status: "idle", message: "" });
       onSignedIn(payload.ownerEmail || email);
     } catch (error) {
-      setCodeState({ status: "error", message: error.message });
+      if (newLook) {
+        setCodeState({ status: "idle", message: "" });
+        checks.setError("signin-code", error.message);
+      } else setCodeState({ status: "error", message: error.message });
     }
   }
 

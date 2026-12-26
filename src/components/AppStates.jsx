@@ -1,5 +1,9 @@
+import { lazy, Suspense } from "react";
 import { loadErrorText } from "../lib/load-error.js";
+import { useNewLook } from "../lib/new-look.js";
 import { Icon } from "./Icon.jsx";
+
+const EmptyArt = lazy(() => import("./look/EmptyArt.jsx"));
 
 export function SkeletonRows({ rows = 3, label = "Loading" }) {
   return (
@@ -54,22 +58,46 @@ export function Badge({ tone = "neutral", children }) {
   return <span className={`app-badge ${tone}`}>{children}</span>;
 }
 
-/** @param {{ icon?: string, visual?: import("react").ReactNode, tone?: "empty" | "good" | "warning" | "bad",
+/** @param {{ icon?: string, art?: import("./look/EmptyArt.jsx").EmptyArtKind, size?: "page",
+ *   visual?: import("react").ReactNode, tone?: "empty" | "good" | "warning" | "bad",
  *   title?: import("react").ReactNode, text?: import("react").ReactNode, action?: import("react").ReactNode,
  *   minHeight?: number, children?: import("react").ReactNode }} props
- * The one empty state in the app. visual is a small picture of the product (see EmptyVisual) shown in place of the
- * icon; tone colours that picture: empty (nothing yet), good (nothing left to do), warning or bad.
+ * The one empty state in the app. In the new look, art names the drawing of the product surface the space fills with
+ * (EmptyArt), shown in place of the icon; visual is any other picture (see EmptyVisual). tone colours the picture:
+ * empty (nothing yet), good (nothing left to do), warning or bad. size "page" is for an empty state that is the whole
+ * page: a centred composition with a larger drawing, a heading, one sentence and one action. Without it the empty
+ * state is the compact row used inside cards.
  */
-export function EmptyState({ icon = "sparkle", visual, tone = "empty", title, text, action, minHeight, children }) {
+export function EmptyState({
+  icon = "sparkle",
+  art,
+  size,
+  visual,
+  tone = "empty",
+  title,
+  text,
+  action,
+  minHeight,
+  children
+}) {
+  const newLook = useNewLook();
   const body = children ?? text;
+  const picture =
+    visual ||
+    (art && newLook ? (
+      <Suspense fallback={<svg className="app-empty-art" viewBox="0 0 88 60" />}>
+        <EmptyArt kind={art} />
+      </Suspense>
+    ) : null);
+  const Title = size === "page" ? "h2" : "p";
   return (
-    <div className="app-empty-state" data-tone={tone} style={minHeight ? { minHeight } : undefined}>
-      <span aria-hidden="true" className={visual ? "app-empty-icon app-empty-visual" : "app-empty-icon"}>
-        {visual || <Icon name={icon} size={18} />}
+    <div className="app-empty-state" data-size={size} data-tone={tone} style={minHeight ? { minHeight } : undefined}>
+      <span aria-hidden="true" className={picture ? "app-empty-icon app-empty-visual" : "app-empty-icon"}>
+        {picture || <Icon name={icon} size={18} />}
       </span>
       {title || action ? (
         <div className="app-empty-body">
-          {title && <p className="app-empty-title">{title}</p>}
+          {title && <Title className="app-empty-title">{title}</Title>}
           {body && <p className="app-empty">{body}</p>}
           {action && <div className="app-empty-action">{action}</div>}
         </div>

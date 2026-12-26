@@ -24,7 +24,6 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
 
-const EmptyArt = lazy(() => import("../../components/look/EmptyArt.jsx"));
 const IntegrationsTab = lazy(() => import("./IntegrationsTab.jsx"));
 const WebhookEventsEditor = lazy(() => import("./WebhookEvents.jsx"));
 const WebhookEventName = lazy(() =>
@@ -46,7 +45,11 @@ function reportLabel(item) {
 
 function ReportRows({ reports, detailed = false }) {
   if (!reports.length) {
-    return <EmptyState icon="file">No reports yet. Run your first audit to see problems here.</EmptyState>;
+    return (
+      <EmptyState art="report" icon="file">
+        No reports yet. Run your first audit to see problems here.
+      </EmptyState>
+    );
   }
   const rowClass = detailed ? "app-table-row app-table-row-reports" : "app-table-row";
   return (
@@ -235,7 +238,9 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
               ))}
             </div>
           ) : (
-            <EmptyState icon="wrench">No Fix Packs yet. You can buy one from the To fix tab of any report.</EmptyState>
+            <EmptyState art="files" icon="wrench">
+              No Fix Packs yet. You can buy one from the To fix tab of any report.
+            </EmptyState>
           )}
         </section>
       )}
@@ -690,16 +695,7 @@ export function DeveloperApiPanel({
                 ))}
               </div>
             ) : (
-              <EmptyState
-                icon="lock"
-                visual={
-                  newLook ? (
-                    <Suspense fallback={<svg className="app-empty-art" viewBox="0 0 88 60" />}>
-                      <EmptyArt kind="key" />
-                    </Suspense>
-                  ) : undefined
-                }
-              >
+              <EmptyState art="key" icon="lock">
                 No API keys yet. Create one to run audits from your own code.
               </EmptyState>
             )}
@@ -875,7 +871,7 @@ export function DeveloperApiPanel({
                 ))}
               </div>
             ) : (
-              <EmptyState icon="plug">
+              <EmptyState art="webhook" icon="plug">
                 No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
               </EmptyState>
             )}

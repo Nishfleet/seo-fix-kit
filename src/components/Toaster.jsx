@@ -108,7 +108,10 @@ export function Toaster({ path = "" }) {
         return;
       }
       cameFrom.current = active;
-      newest.current.focus();
+      const target = newest.current;
+      target.dataset.shortcutFocus = "";
+      target.addEventListener("blur", () => delete target.dataset.shortcutFocus, { once: true });
+      target.focus({ focusVisible: true });
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

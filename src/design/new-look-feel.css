@@ -406,7 +406,10 @@
   opacity: 1;
 }
 
-.toast :is(.toast-action, .toast-close):focus-visible {
+/* A toast reached by its shortcut shows the ring even when the last input was a click, since Chromium doesn't count a
+   modified key such as Alt+T as keyboard use for :focus-visible. */
+.toast :is(.toast-action, .toast-close):focus-visible,
+.toast :is(.toast-action, .toast-close)[data-shortcut-focus]:focus {
   outline: 2px solid #fff;
   outline-offset: 1px;
 }
