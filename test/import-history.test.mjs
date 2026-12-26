@@ -19,6 +19,16 @@ test("backlink imports compare linking sites with the previous export", () => {
   assert.equal(compareBacklinkImports([], [edge("https://a.com/")]), null);
 });
 
+test("backlink imports count a site once whether its stored host has www or not", () => {
+  const edge = (url) => ({ source_url: url, source_host: new URL(url).hostname.toLowerCase() });
+  const result = compareBacklinkImports(
+    [edge("https://www.b.com/y"), edge("https://A.com/x")],
+    [edge("https://b.com/y"), edge("https://www.b.com/z"), edge("https://a.com/x")],
+    "2026-11-01T00:00:00.000Z"
+  );
+  assert.deepEqual([result.newDomains, result.lostDomains, result.previousDomains, result.domains], [[], [], 2, 2]);
+});
+
 test("keyword imports show new, gone, risen and fallen queries and the click change", () => {
   const row = (query, clicks, position) => ({ normalized_query: query, query, clicks, position });
   const result = compareKeywordImports(
