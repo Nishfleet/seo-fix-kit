@@ -105,6 +105,35 @@ test("a keyword the provider refuses is never charged, and only queued checks re
   assert.deepEqual([offline.queued, down.calls, down.used], [0, 0, 0]);
 });
 
+test("Google rank checks ask DataForSEO not to re-fetch poisoned results, and other engines send no such flag", async () => {
+  const db = createTestD1();
+  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", WAITLIST_DB: db };
+  const bodies = {};
+  const fetcher = async (url, init) => {
+    const tasks = JSON.parse(String(init.body));
+    bodies[String(url).split("/")[5]] = tasks;
+    return Response.json({ tasks: tasks.map((_, index) => ({ id: `${index}`, status_code: 20100 })) });
+  };
+  for (const engine of ["google", "bing"]) {
+    await queueRankChecks(
+      env,
+      {
+        ownerEmail: "pro@x.co",
+        domain: `${engine}.site.com`,
+        market: "US",
+        engine,
+        keywords: ["one"],
+        depth: DAILY_DEPTH,
+        kind: "daily",
+        allowance: createAllowance(1, 0)
+      },
+      { fetcher, now: Date.parse("2026-12-05T10:00:00Z") }
+    );
+  }
+  assert.equal(bodies.google[0].resolve_poisoned_results, false);
+  assert.equal("resolve_poisoned_results" in bodies.bing[0], false);
+});
+
 test("a keyword that was past the top 10 is not a drop when a top-10 check misses it", () => {
   const before = [{ keyword: "crm", position: 37, checkedAt: "2026-12-01T00:00:00Z" }];
   assert.deepEqual(rankDrops(before, [{ keyword: "crm", position: 0, depth: 10 }], 3), []);
@@ -155,10 +184,12 @@ test("keywords past the live set are checked weekly in the queue, daily checks f
   const weeklyPosition = 7;
   let liveBest = 1;
   const dailyPosition = 9;
+  const liveTasks = [];
   const fetcher = async (url, init) => {
     const href = String(url);
     if (href.endsWith("/organic/live/advanced")) {
       const [task] = JSON.parse(String(init.body));
+      liveTasks.push(task);
       const urls =
         task.keyword === "best crm"
           ? Array.from({ length: 10 }, (_, i) => (i + 1 === liveBest ? "https://site.com/crm" : `https://r${i}.com/`))
@@ -193,6 +224,7 @@ test("keywords past the live set are checked weekly in the queue, daily checks f
     now
   });
   assert.equal(result.keywords.length, 25, "the busiest 25 are checked live");
+  assert.ok(liveTasks.length > 0 && liveTasks.every((task) => task.resolve_poisoned_results === false));
   assert.equal(result.depth.weeklyQueued, 1);
   assert.deepEqual(
     posted.map((task) => [task.keyword, task.depth, task.tag]),
