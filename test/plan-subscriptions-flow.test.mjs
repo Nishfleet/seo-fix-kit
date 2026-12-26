@@ -124,8 +124,17 @@ const LISTED_PLANS = {
 test("the pricing page lists a keyed feature only once its keys are set, in both looks", async () => {
   const db = createTestD1();
   for (const cookie of ["sfk_look=old", "sfk_look=new"]) {
-    const page = async (env) =>
-      (await call(db, "/pricing", null, { ...TEASER, ...LISTED_PLANS, ...env }, { headers: { cookie } })).text();
+    const page = async (env) => {
+      const response = await call(
+        db,
+        "/pricing",
+        null,
+        { ...TEASER, ...LISTED_PLANS, ...env },
+        { headers: { cookie } }
+      );
+      const html = await response.text();
+      return html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    };
     const bare = await page({});
     for (const label of ["AI answer tracking", "Google rank tracking", "GitHub pull request", "Monthly search volume"])
       assert.ok(!bare.includes(label), `${cookie}: ${label} is listed with no keys set`);

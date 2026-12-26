@@ -9,9 +9,24 @@ export const SITE_NAV = [
       { href: "/demo", label: "Sample report", text: "Real engine output for a test page, with the evidence." },
       { href: "/proof", label: "Case study", text: "Our founder’s site, from 85 to 100 in two fixes." },
       {
+        href: "/features/ai-answer-tracking",
+        label: "AI answer tracking",
+        text: "See which AI answers name you, and who they name instead."
+      },
+      {
         href: "/features/fix-pack",
         label: "Fix Pack",
         text: "Unlock one report’s fixes, with a rerun that confirms them."
+      },
+      {
+        href: "/features/autopilot",
+        label: "Autopilot",
+        text: "Safe CMS fixes after each audit, checked on the live page."
+      },
+      {
+        href: "/features/link-outreach",
+        label: "Link outreach",
+        text: "Who to ask for a link, and why each site is listed."
       },
       {
         href: "/features",

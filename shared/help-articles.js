@@ -1,6 +1,6 @@
 import { CRAWL_DEPTH_TIERS } from "./crawl-depth.js";
 import { KEYWORD_VOLUME_CAPS } from "./keyword-volume.js";
-import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
+import { BETA_AGENCY_LIMITS, FIX_PACK_RERUN_SENTENCE, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
 import { RANK_TRACKING_CAPS } from "./rank-tracking.js";
 import { EXPLORE_DAILY_ANSWERS } from "./ai-visibility-depth.js";
 import { DAILY_DEPTH, RANK_ADDON_DAILY, SEARCH_CONSOLE_MOVE, rankPlan } from "./rank-plan.js";
@@ -426,7 +426,7 @@ export const HELP_ARTICLES = [
     ],
     body: [
       "Click **Check again** in the report header once your fixes are live.",
-      "A Fix Pack includes a rerun. If you don't run one, we re-audit the site for you 3 or more days after payment (within 30 days) and tell you how the score moved.",
+      `With a Fix Pack you don't have to start it yourself. ${FIX_PACK_RERUN_SENTENCE}`,
       { heading: "The repair board" },
       "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",

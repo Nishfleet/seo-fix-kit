@@ -6,8 +6,11 @@ import { ROOT_PUBLIC_PATHS } from "../shared/root-sitemap.js";
 import { THIN_PATHS } from "../shared/thin-pages.js";
 import { SITE_FOOTER, SITE_NAV } from "../shared/site-nav.js";
 import { EARLY_BIRD } from "../shared/early-bird.js";
-import { OFFER_KEYS, PAID_MONITOR_LIMIT, PLAN_LIST_PRICES } from "../shared/offers.js";
+import { FIX_PACK_RERUN_SENTENCE, OFFER_KEYS, PAID_MONITOR_LIMIT, PLAN_LIST_PRICES } from "../shared/offers.js";
 import { AUTOPILOT_MAX_CHANGES, AUTOPILOT_PER_PAGE } from "../shared/autopilot.js";
+import { COMPARISONS } from "../shared/acquisition-pages.js";
+import { checkoutMessage } from "../src/lib/labels.js";
+import { longDate } from "../src/lib/look-date.js";
 import { AI_VISIBILITY_OFFERS } from "../worker/lib/ai-visibility.js";
 import { renderPublic, visibleText } from "./support/public-site.mjs";
 
@@ -63,10 +66,23 @@ for (const page of FEATURE_PAGES) {
 
   test(`${path} shows a real screenshot with its size set, then what it does, its limits, who it is for and the cost`, async () => {
     const { html } = await renderPublic(path);
-    const file = new URL(`../public${page.shot.src}`, import.meta.url);
-    assert.ok(existsSync(file), page.shot.src);
-    assert.ok(readFileSync(file).length < 60_000, `${page.shot.src} stays small`);
-    assert.deepEqual(imageSize(file), { width: page.shot.width, height: page.shot.height });
+    const phone = page.shot.src.replace(/\.webp$/, "-phone.webp");
+    for (const [src, size] of [
+      [page.shot.src, { width: page.shot.width, height: page.shot.height }],
+      [phone, page.shot.phone],
+      [page.shot.src.replace(/\.webp$/, "-card.webp"), { width: 716, height: 537 }]
+    ]) {
+      const file = new URL(`../public${src}`, import.meta.url);
+      assert.ok(existsSync(file), src);
+      assert.ok(readFileSync(file).length < 60_000, `${src} stays small`);
+      assert.deepEqual(imageSize(file), size, src);
+    }
+    assert.ok(
+      html.includes(
+        `<source media="(max-width: 900px)" srcset="${phone}" width="${page.shot.phone.width}" height="${page.shot.phone.height}" />`
+      ),
+      "phones get their own crop"
+    );
     assert.ok(
       html.includes(
         `<img src="${page.shot.src}" width="${page.shot.width}" height="${page.shot.height}" alt="${page.shot.alt}"`
@@ -160,8 +176,55 @@ test("an unknown feature is not found", async () => {
 test("the Product menu and the footer link to the feature pages", async () => {
   const product = SITE_NAV.find((entry) => entry.id === "product");
   assert.ok(product?.items?.some((item) => item.href === "/features"));
-  assert.ok(product?.items?.some((item) => item.href === "/features/fix-pack"));
+  for (const page of FEATURE_PAGES)
+    assert.ok(
+      product?.items?.some((item) => item.href === `/features/${page.slug}`),
+      page.slug
+    );
+  for (const page of FEATURE_PAGES) {
+    const own = (await renderPublic(`/features/${page.slug}`)).html;
+    assert.match(own, new RegExp(`/features/${page.slug}" aria-current="page"><strong>`), page.slug);
+  }
   assert.ok(SITE_FOOTER.find((column) => column.title === "Product")?.links.some((link) => link.href === "/features"));
   const { html } = await renderPublic("/features");
   for (const page of FEATURE_PAGES) assert.ok(html.includes(`href="https://seofixkit.com/features/${page.slug}"`));
+});
+
+test("each comparison's which-to-pick panel gives each tool its own whole sentence, even when a name has a dot", async () => {
+  for (const comparison of COMPARISONS) {
+    const { html } = await renderPublic(`/vs/${comparison.slug}`, {}, NEW);
+    const picks = [...html.matchAll(/<li class="art-pick[^"]*">[\s\S]*?<p>([\s\S]*?)<\/p><\/li>/g)].map((match) =>
+      text(match[1]).trim()
+    );
+    assert.equal(picks.length, 2, comparison.slug);
+    assert.match(picks[0], /^(Choose|Pick|Use) (?!SEO Fix Kit)[\s\S]+\.$/, comparison.slug);
+    assert.match(picks[1], /^(Choose|Pick|Use) SEO Fix Kit [\s\S]+\.$/, comparison.slug);
+    assert.ok(text(comparison.bestFor).startsWith(`${picks[0]} ${picks[1]}`), comparison.slug);
+  }
+});
+
+test("every page that describes the Fix Pack rerun says the same thing about it", async () => {
+  for (const path of [
+    "/pricing",
+    "/features/fix-pack",
+    "/small-business-seo-audit",
+    "/shopify-seo-audit",
+    "/llms.txt",
+    "/llms-full.txt"
+  ]) {
+    const { html } = await renderPublic(path);
+    assert.doesNotMatch(
+      text(html),
+      /one rerun after|plus one rerun|rerun after your fixes ship|every few days for 30 days/i,
+      path
+    );
+    if (path !== "/pricing") assert.ok(html.includes(FIX_PACK_RERUN_SENTENCE), path);
+  }
+  assert.ok(checkoutMessage("paid", false).includes(FIX_PACK_RERUN_SENTENCE));
+  assert.doesNotMatch(checkoutMessage("paid", false), /every 3 days/);
+});
+
+test("a full date spells the month out and keeps the year", () => {
+  assert.equal(longDate("2026-12-26T04:22:00Z"), "26 December 2026");
+  assert.equal(longDate("nonsense"), "");
 });

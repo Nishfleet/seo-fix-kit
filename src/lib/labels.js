@@ -1,4 +1,5 @@
 import { formatDate } from "./format.js";
+import { FIX_PACK_RERUN_SENTENCE } from "../../shared/offers.js";
 
 export function growthTypeLabel(type = "") {
   const labels = {
@@ -103,7 +104,7 @@ export function checkoutReturnNotice(
 
 export function checkoutMessage(status, checkoutReturned) {
   if (status === "paid")
-    return "Every fix on this report is unlocked. We re-check your site every 3 days and email you the before-and-after once they land.";
+    return `Every fix on this report is unlocked. ${FIX_PACK_RERUN_SENTENCE} We then email you the before-and-after.`;
   if (status === "in_progress") return "The repair pass is in progress. Delivery notes will appear here.";
   if (status === "delivered") return "Your repair pass is done. Open the delivery and rerun links below.";
   if (status === "payment_failed") return "Payment didn’t go through. You can open checkout again from this report.";
