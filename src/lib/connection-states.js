@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { apiErrorMessage, apiRequest } from "../api.js";
 import { hostKey } from "./format.js";
-import { queryKeys } from "./queries.js";
+import { awaitingFirstAnswer, queryKeys } from "./queries.js";
 import { fetchAiSearchPerformance, fetchAnalyticsSources, fetchGoogleStatus } from "./requests.js";
 
 async function readOk(path) {
@@ -48,9 +48,9 @@ function connectionQueries(reportId, enabled) {
 
 /** @description True while any query that runs has not answered yet, so a list can wait and draw its rows once, labels
  * and all, instead of each label arriving on its own and moving the rows around it.
- * @param {{ enabled?: boolean }[]} queries @param {{ isPending: boolean }[]} results */
+ * @param {{ enabled?: boolean }[]} queries @param {{ isPending: boolean, errorUpdatedAt: number }[]} results */
 const anyPending = (queries, results) =>
-  results.some((result, index) => queries[index].enabled !== false && result.isPending);
+  results.some((result, index) => queries[index].enabled !== false && awaitingFirstAnswer(result));
 
 export function useConnectionStates(reportId, enabled = true) {
   const queries = connectionQueries(reportId, enabled);

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, EmptyState } from "../../components/AppStates.jsx";
+import { Badge, EmptyState, LoadError } from "../../components/AppStates.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatDay } from "../../lib/format.js";
@@ -81,10 +81,10 @@ export function PaymentHistory({ payments, newLook }) {
         </h2>
       </div>
       {plan?.unavailable && (
-        <p className="app-card-text payment-history-note" role="status">
-          Plan payments didn&rsquo;t load from Dodo Payments just now. Fix Pack payments are below. Try again in a
-          minute.
-        </p>
+        <LoadError
+          message="Plan payments didn’t load from Dodo Payments just now. Fix Pack payments are below."
+          onRetry={() => planQuery.refetch()}
+        />
       )}
       {rows.length ? (
         <div className="app-table" role="table" aria-label="Payments">
@@ -122,7 +122,7 @@ export function PaymentHistory({ payments, newLook }) {
             </div>
           ))}
         </div>
-      ) : planQuery.isPending ? null : (
+      ) : planQuery.isPending || plan?.unavailable ? null : (
         <EmptyState art="invoice" icon="receipt">
           No payments yet.
         </EmptyState>

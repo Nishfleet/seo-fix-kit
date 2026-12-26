@@ -65,6 +65,7 @@ import {
 import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.jsx";
 import { FixKitCodeHosts, FixKitDownload } from "./FixKitPanel.jsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { awaitingFirstAnswer } from "../../lib/queries.js";
 import { clientToolsQuery, fixKitQuery } from "./report-view-queries.js";
 import { insightPanelCode, insightsDrawn, prefetchReportViewsWhenIdle } from "./report-view-prefetch.js";
 import { lazyPanel } from "./panel-code.js";
@@ -643,7 +644,7 @@ function ReportPage({
   const fixKitEnabled = Boolean(report.id && !report.teaser);
   const fixKitLoad = useQuery({ ...fixKitQuery(report.id), enabled: fixKitEnabled });
   const fixKit = fixKitLoad.data;
-  const unlockUnknown = fixKitEnabled && fixKitLoad.isPending;
+  const unlockUnknown = fixKitEnabled && awaitingFirstAnswer(fixKitLoad);
   const queryClient = useQueryClient();
   const [, setViewsWarmed] = useState("");
   useEffect(() => {

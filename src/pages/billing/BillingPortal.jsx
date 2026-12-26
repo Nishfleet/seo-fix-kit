@@ -26,7 +26,7 @@ import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, CardSkeletons, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
-import { queryKeys } from "../../lib/queries.js";
+import { awaitingFirstAnswer, queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailChange } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
@@ -537,8 +537,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const heardQuery = useQuery({ ...heardAboutQuery, enabled: tab === "billing" });
   const extrasQuery = useQuery({ ...billingExtrasQuery, enabled: tab === "billing" });
   const planPayments = useQuery({ ...planPaymentsQuery, enabled: tab === "billing" });
-  const cardDataPending =
-    tab === "billing" && (heardQuery.isPending || extrasQuery.isPending || planPayments.isPending);
+  const cardDataPending = tab === "billing" && [heardQuery, extrasQuery, planPayments].some(awaitingFirstAnswer);
   const billing = cardDataPending ? null : billingQuery.data || null;
   const tabDataPending = useSettingsTabPending(tab);
   const tabSkeleton = TAB_SKELETONS[tab];
