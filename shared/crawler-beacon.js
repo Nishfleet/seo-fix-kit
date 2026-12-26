@@ -44,7 +44,7 @@ const dayOf = (now, back) => new Date(now - back * DAY_MS).toISOString().slice(0
 
 export function silentCrawlers(rows = [], { now = Date.now() } = {}) {
   const quietFrom = dayOf(now, SILENT_QUIET_DAYS - 1);
-  const baselineFrom = dayOf(now, SILENT_QUIET_DAYS + SILENT_BASELINE_DAYS);
+  const baselineFrom = dayOf(now, SILENT_QUIET_DAYS + SILENT_BASELINE_DAYS - 1);
   const totals = new Map();
   let recentAny = 0;
   for (const row of rows) {

@@ -1745,6 +1745,40 @@
   font-weight: 400;
 }
 
+/* A board with nothing moving yet says so in words, in place of four bare zeros. The counts keep their space (only
+   hidden), so the words take exactly the room the counts had and nothing below moves when the first fix is counted. */
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary[data-empty] {
+  position: relative;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary[data-empty] > :not(.team-board-zero) {
+  visibility: hidden;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > .team-board-zero {
+  align-content: start;
+  display: grid;
+  gap: 4px;
+  inset: 0 auto auto 0;
+  justify-content: start;
+  margin: 0;
+  max-width: 100%;
+  position: absolute;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > .team-board-zero > .nl-status {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > .team-board-zero > span:not(.nl-status) {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+
 /* Each row's status is a toned dot and words, like other status lists: open stays neutral. */
 :root[data-look="new"] .report-layout .issue-board-meta .status-pill.nl-status {
   background: none;
@@ -3049,9 +3083,12 @@
   font-weight: 600;
 }
 
+/* Where a tool stands is a status in its tone, the same on its tile and its folded row: green when it holds
+   something, amber when it needs a connection first, a grey ring when it waits to be set up. It may wrap on a narrow
+   tile. */
 :root[data-look="new"] .nl-insight-state {
-  color: var(--ink-3);
   font-size: 13px;
+  white-space: normal;
 }
 
 :root[data-look="new"] .nl-insights-group {

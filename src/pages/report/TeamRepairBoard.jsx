@@ -305,6 +305,10 @@ export function TeamRepairBoard({ report }) {
   }
 
   const boardCounts = useMemo(() => repairBoardCounts(issues), [issues]);
+  const nothingMoving =
+    newLook &&
+    !board.isPending &&
+    boardCounts.drafted + boardCounts.approved + boardCounts.applied + boardCounts.fixed === 0;
   const assigneeFilter = boardFilters.assignee;
   const visibleIssues = useMemo(
     () => boardIssues(issues, { status: statusFilter, assignee: assigneeFilter, me: myEmail }),
@@ -771,7 +775,13 @@ export function TeamRepairBoard({ report }) {
         </div>
       </div>
 
-      <div className="team-board-summary">
+      <div className="team-board-summary" data-empty={nothingMoving || undefined}>
+        {nothingMoving && (
+          <p className="team-board-zero">
+            <StatusLabel>Nothing in progress yet</StatusLabel>
+            <span>Approve a fix below to start the counts.</span>
+          </p>
+        )}
         {!newLook && (
           <Metric
             label={reportCounts.problems === 1 ? "Problem" : "Problems"}

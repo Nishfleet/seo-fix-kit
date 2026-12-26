@@ -104,7 +104,7 @@ import { safeFetch } from "../../shared/url-safety.js";
 import { founderOwnersSql, trustedAccessMode } from "./founder-access.js";
 import { nextMonthStart, nextUtcMidnight } from "../../shared/spend-budget.js";
 
-const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
+export const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
 const FOUNDER_SITE_LIMIT = 25;
 const STARTS_PER_TICK = 10;
 const CLAIM_SIZE = 8;

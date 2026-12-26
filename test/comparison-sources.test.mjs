@@ -6,7 +6,21 @@ import { THIN_PATHS } from "../shared/thin-pages.js";
 import { OFFER_KEYS, PLAN_LIST_PRICES } from "../shared/offers.js";
 import { renderPublic, visibleText } from "./support/public-site.mjs";
 
-const CITED = ["search-atlas-otto", "alli-ai"];
+const CITED = ["search-atlas-otto", "alli-ai", "peec-ai", "otterly-ai"];
+const CHECKED = {
+  "search-atlas-otto": "2026-12-24",
+  "alli-ai": "2026-12-24",
+  "peec-ai": "2026-12-26",
+  "otterly-ai": "2026-12-26"
+};
+const LONG_DATE = { "2026-12-24": "24 December 2026", "2026-12-26": "26 December 2026" };
+const HOSTS = {
+  "search-atlas-otto": /searchatlas\.com$/,
+  "alli-ai": /alliai\.com$/,
+  "peec-ai": /(^|\.)peec\.ai$/,
+  "otterly-ai": /(^|\.)otterly\.ai$/
+};
+const UNPRICED = new Set(["peec-ai", "otterly-ai"]);
 const DODO = {
   DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix",
   DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: "pdt_pro",
@@ -15,7 +29,7 @@ const DODO = {
 
 const sentences = (text) => text.split(/(?<=[.;])\s+(?=[A-Z])/);
 
-test("the Search Atlas OTTO and Alli AI comparisons cite dated sources", () => {
+test("the Search Atlas OTTO, Alli AI, Peec AI and Otterly.AI comparisons cite dated sources", () => {
   assert.deepEqual(
     COMPARISONS.filter((item) => item.sources).map((item) => item.slug),
     CITED
@@ -47,20 +61,23 @@ for (const slug of CITED) {
     const { html } = await renderPublic(path);
     assert.ok(page.sources.length >= 2);
     for (const source of page.sources) {
-      assert.equal(source.checked, "2026-12-24");
+      assert.equal(source.checked, CHECKED[slug]);
       assert.ok(
         html.includes(`<a href="${source.url}" rel="nofollow noopener" target="_blank">${source.label}</a>`),
         source.url
       );
-      assert.match(new URL(source.url).hostname, slug === "alli-ai" ? /alliai\.com$/ : /searchatlas\.com$/);
+      assert.match(new URL(source.url).hostname, HOSTS[slug]);
     }
-    assert.match(html, /checked on <time datetime="2026-12-24">24 December 2026<\/time>/);
+    assert.ok(html.includes(`checked on <time datetime="${CHECKED[slug]}">${LONG_DATE[CHECKED[slug]]}</time>`));
   });
 
   test(`${path} names no rival price outside a sentence that cites the rival's pricing page`, async () => {
     const text = visibleText((await renderPublic(path)).html);
     const priced = sentences(text).filter((sentence) => /\$\d/.test(sentence));
-    assert.ok(priced.length > 0);
+    if (UNPRICED.has(slug)) {
+      assert.deepEqual(priced, [], "a price we could not check on the rival's own page is never quoted");
+      assert.match(page.costs, /See its pricing page for current prices\.$/);
+    } else assert.ok(priced.length > 0);
     for (const sentence of priced) assert.match(sentence, /pricing page/, sentence);
     for (const item of [page.summary, ...page.theyWin, ...page.weWin, page.bestFor, ...page.whySwitch]) {
       assert.doesNotMatch(item, /\$\d/, item);

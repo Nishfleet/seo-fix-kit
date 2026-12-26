@@ -349,3 +349,45 @@ test("templatePathsToRead asks for the files the new editors need", () => {
   });
   assert.deepEqual(paths.sort(), ["src/components/Card.astro", "src/layouts/Base.astro", "src/pages/index.astro"]);
 });
+
+test("a page title is left alone when a layout's title template would add to it", () => {
+  const nextPackage = JSON.stringify({ dependencies: { next: "15.0.0" } });
+  const page = `export const metadata = {\n  title: "Post",\n  description: "A post.",\n};\n\nexport default function Page() {\n  return <main />;\n}\n`;
+  const plainLayout = `export const metadata = { title: "Tools" };\n\nexport default function RootLayout({ children }) {\n  return <html><body>{children}</body></html>;\n}\n`;
+  const templateLayout = `export const metadata = {\n  title: { template: "%s | Blog", default: "Blog" },\n};\n\nexport default function BlogLayout({ children }) {\n  return children;\n}\n`;
+  const files = {
+    "package.json": nextPackage,
+    "app/layout.tsx": plainLayout,
+    "app/blog/layout.tsx": templateLayout,
+    "app/blog/post/page.tsx": page,
+    "app/about/page.tsx": page
+  };
+  assert.deepEqual(
+    templatePathsToRead([op("title", "x", "/blog/post")], {
+      paths: Object.keys(files),
+      packageJson: JSON.parse(nextPackage)
+    }).sort(),
+    ["app/blog/layout.tsx", "app/blog/post/page.tsx", "app/layout.tsx"]
+  );
+  const blog = plan(files, [
+    op("title", "Borrowing tools | Blog", "/blog/post"),
+    op("description", "How to borrow.", "/blog/post")
+  ]);
+  assert.match(blog.skipped[0].reason, /app\/blog\/layout\.tsx adds to every page's title with title\.template/);
+  assert.equal(blog.skipped.length, 1);
+  assert.match(blog.edits[0].content, /description: "How to borrow\."/);
+  assert.match(blog.edits[0].content, /title: "Post"/);
+  const about = plan(files, [op("title", "About the library", "/about")]);
+  assert.deepEqual(about.skipped, []);
+  assert.match(about.edits[0].content, /title: "About the library"/);
+
+  const nuxtFiles = {
+    "package.json": JSON.stringify({ dependencies: { nuxt: "3.12.0" } }),
+    "app.vue": `<script setup>\nuseHead({ titleTemplate: "%s - Tools" });\n</script>\n\n<template>\n  <NuxtPage />\n</template>\n`,
+    "pages/about.vue": `<script setup>\nuseSeoMeta({ title: "About" });\n</script>\n\n<template>\n  <main />\n</template>\n`
+  };
+  const nuxt = plan(nuxtFiles, [op("title", "About - Tools", "/about"), op("description", "About us.", "/about")]);
+  assert.match(nuxt.skipped[0].reason, /app\.vue sets a titleTemplate/);
+  assert.equal(nuxt.skipped.length, 1);
+  assert.match(nuxt.edits[0].content, /description: "About us\."/);
+});

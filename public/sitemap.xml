@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://seofixkit.com/</loc><lastmod>2026-12-22T19:05:58Z</lastmod></url>
+  <url><loc>https://seofixkit.com/</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
   <url><loc>https://seofixkit.com/demo</loc><lastmod>2026-12-23T11:42:14Z</lastmod></url>
   <url><loc>https://seofixkit.com/check</loc><lastmod>2026-12-14T14:41:02Z</lastmod></url>
   <url><loc>https://seofixkit.com/methodology</loc><lastmod>2026-12-22T19:05:58Z</lastmod></url>
   <url><loc>https://seofixkit.com/pricing</loc><lastmod>2026-12-21T20:16:18Z</lastmod></url>
+  <url><loc>https://seofixkit.com/features</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/features/ai-answer-tracking</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/features/fix-pack</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/features/autopilot</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/features/link-outreach</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
   <url><loc>https://seofixkit.com/small-business-seo-audit</loc><lastmod>2026-12-06T16:42:04Z</lastmod></url>
   <url><loc>https://seofixkit.com/rendered-vs-static-seo-audit</loc><lastmod>2026-12-06T16:42:04Z</lastmod></url>
   <url><loc>https://seofixkit.com/ai-answer-readiness</loc><lastmod>2026-12-16T12:42:57Z</lastmod></url>
@@ -98,19 +103,21 @@
   <url><loc>https://seofixkit.com/issues/product-markup</loc><lastmod>2026-12-06T16:42:04Z</lastmod></url>
   <url><loc>https://seofixkit.com/issues/link-attributes</loc><lastmod>2026-12-06T16:42:04Z</lastmod></url>
   <url><loc>https://seofixkit.com/issues/tracking-tags</loc><lastmod>2026-12-06T16:42:04Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/ahrefs-webmaster-tools</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/semrush-site-audit</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/screaming-frog</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/sitebulb</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/se-ranking</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/moz-pro</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/ubersuggest</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/seoptimer</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/agencyanalytics</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/seobility</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/ahrefs-site-audit</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/search-atlas-otto</loc><lastmod>2026-12-24T09:30:59Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs/alli-ai</loc><lastmod>2026-12-24T09:30:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/ahrefs-webmaster-tools</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/semrush-site-audit</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/screaming-frog</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/sitebulb</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/se-ranking</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/moz-pro</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/ubersuggest</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/seoptimer</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/agencyanalytics</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/seobility</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/ahrefs-site-audit</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/search-atlas-otto</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/alli-ai</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/peec-ai</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs/otterly-ai</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
   <url><loc>https://seofixkit.com/best-seo-tools-for-agencies</loc><lastmod>2026-12-24T12:00:00Z</lastmod></url>
   <url><loc>https://seofixkit.com/blog</loc><lastmod>2026-12-20T16:51:29Z</lastmod></url>
   <url><loc>https://seofixkit.com/blog/business-profile-december-2026-changes</loc><lastmod>2026-12-20T16:53:05Z</lastmod></url>
@@ -144,7 +151,7 @@
   <url><loc>https://seofixkit.com/glossary</loc><lastmod>2026-12-06T16:42:04Z</lastmod></url>
   <url><loc>https://seofixkit.com/templates</loc><lastmod>2026-12-23T11:27:53Z</lastmod></url>
   <url><loc>https://seofixkit.com/templates/technical-seo-checklist</loc><lastmod>2026-12-23T11:27:53Z</lastmod></url>
-  <url><loc>https://seofixkit.com/vs</loc><lastmod>2026-12-13T05:18:47Z</lastmod></url>
+  <url><loc>https://seofixkit.com/vs</loc><lastmod>2026-12-26T04:26:59Z</lastmod></url>
   <url><loc>https://seofixkit.com/status</loc></url>
   <url><loc>https://seofixkit.com/roadmap</loc></url>
 </urlset>

@@ -85,6 +85,7 @@ import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/delta-problems.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
 import { Card, EmptyState, FilterPill, NoMatches } from "../../components/look/Look.jsx";
+import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
@@ -117,6 +118,10 @@ function reportHost(url) {
 }
 
 const ANCHOR_TABS = { "fix-pack": "problems", "client-summary": "share" };
+
+/** @param {string} hash the address's hash without its # @returns {string} the tab or view that holds an in-panel
+ *   anchor: #fix-pack, #client-summary, or one Insights tool's own #insight-<key>; "" for any other hash */
+const anchorView = (hash) => ANCHOR_TABS[hash] || (hash.startsWith("insight-") ? "insights" : "");
 
 /** @description waits for an in-panel anchor such as #client-summary to render, since its panel loads lazily, then
  *   brings it to the top and moves focus to it; returns a cleanup that stops waiting @param {string} id */
@@ -1413,6 +1418,7 @@ function ReportPage({
                   <EmptyState
                     action={onRerun ? rerunButton("app-button-secondary", false) : null}
                     minHeight={120}
+                    visual={<EmptyArt kind="fixed" />}
                     text={
                       reportDelta?.status === "ready"
                         ? "Nothing fixed since the last check yet."
@@ -1611,9 +1617,10 @@ const OpenView = createContext("");
 
 /** @param {string} hash the address's hash without its # @param {string[]} keys the report's tabs and views
  * @param {string} last the tab or view open before @returns {string} the tab or view the address opens: its own key, the
- *   tab or view that holds an in-panel anchor such as #client-summary, or, for any other hash, the one already open */
+ *   tab or view that holds an in-panel anchor such as #client-summary or #insight-<key>, or, for any other hash, the one
+ *   already open */
 function resolveReportView(hash, keys, last) {
-  const anchored = ANCHOR_TABS[hash];
+  const anchored = anchorView(hash);
   if (anchored && keys.includes(anchored)) return anchored;
   if (keys.includes(hash)) return hash;
   return hash ? last : keys[0];
@@ -1783,7 +1790,7 @@ function ReportTabs({
     }
   });
 
-  const arrival = view && !anchorTab && shownView === active && location.type === "POP" ? location : null;
+  const arrival = view && !anchorView(fromHash) && shownView === active && location.type === "POP" ? location : null;
   useFocusRequest(arrival, () => focusInPlace(viewRef.current, { reveal: false }));
 
   function select(key, focus = false) {
