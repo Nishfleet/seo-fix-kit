@@ -347,7 +347,7 @@ export function pageSocialHead({ origin, title, description, path = "/" }) {
 export const previewFold = (newLook, summary, content) =>
   newLook ? `<details class="fold"><summary>${summary}</summary>${content}</details>` : content;
 
-/** @typedef {{ origin: string, path?: string, title: string, description: string, eyebrow?: string, eyebrowHtml?: string, heading: string, lead: string, byline?: string, body: string, faq?: FaqItem[], softwareDescription?: string | null, extraStyle?: string, structuredData?: unknown[], scripts?: string, breadcrumbs?: string, headLinks?: string, mainClass?: string, withContents?: boolean, withHeroActions?: boolean, afterHero?: string, heroAside?: string, nextSteps?: boolean, closing?: string }} PublicProductPage */
+/** @typedef {{ origin: string, path?: string, title: string, description: string, eyebrow?: string, eyebrowHtml?: string, heading: string, lead: string, byline?: string, body: string, faq?: FaqItem[], softwareDescription?: string | null, extraStyle?: string, structuredData?: unknown[], scripts?: string, breadcrumbs?: string, headLinks?: string, mainClass?: string, withContents?: boolean, withHeroActions?: boolean, afterHero?: string, heroAside?: string, heroEnd?: string, nextSteps?: boolean, closing?: string }} PublicProductPage */
 
 /** @param {PublicProductPage} page */
 export function publicProductPageHtml({
@@ -373,6 +373,7 @@ export function publicProductPageHtml({
   withHeroActions = false,
   afterHero = "",
   heroAside = "",
+  heroEnd = "",
   nextSteps = true,
   closing = "band"
 }) {
@@ -402,7 +403,7 @@ export function publicProductPageHtml({
             ? `
         <p class="byline">${byline}</p>`
             : ""
-        }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroAside ? `</div>${heroAside}` : ""}
+        }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroEnd}${heroAside ? `</div>${heroAside}` : ""}
       </section>${afterHero}`;
   const faqSection =
     faq.length > 0

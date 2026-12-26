@@ -298,6 +298,11 @@ export function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newL
       }
     ];
   });
+  const lead = teaser
+    ? "The free audit loads up to 1,000 pages in a real browser and shows your score and names every problem it found, by severity and area. Unlock a report to see the pages, the evidence and the fix for each one."
+    : "Check a page or audit up to 1,000 pages free. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.";
+  const leadFirst = lead.slice(0, lead.indexOf(". ") + 1);
+  const leadRest = lead.slice(leadFirst.length + 1);
   return publicProductPageHtml({
     origin,
     path: "/pricing",
@@ -314,9 +319,8 @@ export function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newL
       : "Free page checks and free site audits. The Fix Pack is offered only when a report finds real problems.",
     eyebrow: "Pricing",
     heading: teaser ? "See what’s wrong for free. Pay to see how to fix it." : `Audits are free. ${fixPackLine}`.trim(),
-    lead: teaser
-      ? "The free audit loads up to 1,000 pages in a real browser and shows your score and names every problem it found, by severity and area. Unlock a report to see the pages, the evidence and the fix for each one."
-      : "Check a page or audit up to 1,000 pages free. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
+    lead: newLook ? leadFirst : lead,
+    heroEnd: newLook ? `<p class="lead-more">${escapeHtml(leadRest)}</p>` : "",
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>${trialStripHtml(trialPlan)}
