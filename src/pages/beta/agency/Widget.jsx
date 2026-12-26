@@ -5,6 +5,7 @@ import { disableAuditWidget, enableAuditWidget } from "../../../lib/requests.js"
 import { queryKeys } from "../../../lib/queries.js";
 import { LoadingState } from "../../../components/look/Look.jsx";
 import { get, send, KEYS } from "./helpers.js";
+import { Link } from "../../../lib/router.jsx";
 
 export function WidgetTab() {
   const queryClient = useQueryClient();
@@ -38,7 +39,7 @@ export function WidgetTab() {
         </p>
         {!widget.data.active && (
           <StatusMessage tone="info">
-            Turn the widget on under <a href="/beta/developers/widget">Developers, Audit widget</a> first.
+            Turn the widget on under <Link to="/beta/developers/widget">Developers, Audit widget</Link> first.
           </StatusMessage>
         )}
         <fieldset className="agency-areas">
@@ -58,9 +59,9 @@ export function WidgetTab() {
         </div>
         <p className="app-card-text">
           Every lead is emailed to you. To send it to HubSpot, Pipedrive, a Google Sheet or anything else, add a webhook
-          under <a href="/beta/developers/widget">Developers, Audit widget</a>. It gets a signed lead.created event with
-          the email, site, score and top problems. In Zapier, paste a “Catch Hook” URL there. A Slack or Teams webhook
-          posts the lead to your channel.
+          under <Link to="/beta/developers/widget">Developers, Audit widget</Link>. It gets a signed lead.created event
+          with the email, site, score and top problems. In Zapier, paste a “Catch Hook” URL there. A Slack or Teams
+          webhook posts the lead to your channel.
         </p>
       </section>
     </>
@@ -119,9 +120,9 @@ export function WidgetNew() {
             <span aria-hidden="true" />
           </button>
           {widget.data.active && (
-            <a className="agency-nl-text-link" href="/beta/developers/widget">
+            <Link className="agency-nl-text-link" to="/beta/developers/widget">
               Embed code and style
-            </a>
+            </Link>
           )}
           {power.error && <StatusMessage tone="error">{power.error.message}</StatusMessage>}
         </div>
@@ -154,9 +155,9 @@ export function WidgetNew() {
           <p>Every lead is emailed to you with their site, score and top problems.</p>
         </div>
         <div className="agency-nl-setting-control agency-nl-setting-stack">
-          <a className="agency-nl-text-link" href="/beta/developers/widget">
+          <Link className="agency-nl-text-link" to="/beta/developers/widget">
             Send them to a CRM with a webhook
-          </a>
+          </Link>
           <span className="agency-nl-muted">
             HubSpot, Pipedrive, a Google Sheet, Zapier’s Catch Hook, Slack or Teams. Each gets a signed lead.created
             event.

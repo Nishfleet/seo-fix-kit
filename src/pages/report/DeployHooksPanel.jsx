@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
+import { Link } from "../../lib/router.jsx";
 
 const TABS = [
   { key: "vercel", label: "Vercel" },
@@ -40,7 +41,7 @@ function DeltaSummary({ delta, reportId }) {
       <p>
         <strong>Last deploy audit:</strong> not scored. We got an error page instead of the site:{" "}
         {delta.servedError.title}. {delta.servedError.nextStep}{" "}
-        {reportId && <a href={`/beta/reports/${encodeURIComponent(reportId)}`}>Open that report</a>}
+        {reportId && <Link to={`/beta/reports/${encodeURIComponent(reportId)}`}>Open that report</Link>}
       </p>
     );
   const change =
@@ -58,7 +59,7 @@ function DeltaSummary({ delta, reportId }) {
             {delta.newCritical.length} new critical, {delta.fixedCount || 0} fixed.
           </>
         )}{" "}
-        {reportId && <a href={`/beta/reports/${encodeURIComponent(reportId)}`}>Open that report</a>}
+        {reportId && <Link to={`/beta/reports/${encodeURIComponent(reportId)}`}>Open that report</Link>}
       </p>
       {delta.newCritical.length > 0 && (
         <ul>

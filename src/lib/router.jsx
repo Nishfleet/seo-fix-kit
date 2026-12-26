@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { LocationStoreContext, RouterContext, locationStore, useNavigate } from "./router-hooks.js";
 
 /** @param {string} type @param {{ pathname: string, arrival: number, arrivedAt?: number } | null} [previous] @returns the browser's
@@ -23,9 +23,12 @@ export function BrowserRouter({ children }) {
     },
     [store]
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onPop = () => setLocation(currentLocation("POP", store.location()));
     window.addEventListener("popstate", onPop);
+    const shown = store.location();
+    const { pathname, search, hash } = window.location;
+    if (shown.pathname !== pathname || shown.search !== search || shown.hash !== hash) onPop();
     return () => window.removeEventListener("popstate", onPop);
   }, [store, setLocation]);
   const navigate = useCallback(
