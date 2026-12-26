@@ -82,3 +82,21 @@ test("the prerendered home marks its body only when it draws the site header", (
   assert.match(homePage(template, '<header class="site-header"></header>'), /<body data-site-header>/);
   assert.match(homePage(template, "<main></main>"), /<body>/);
 });
+
+test("the site stylesheet never carries the same run of rules twice in a row", () => {
+  const rules = css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("}")
+    .map((rule) => rule.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const RUN = 6;
+  const repeats = [];
+  for (let size = RUN; size * 2 <= rules.length; size += 1) {
+    for (let start = 0; start + size * 2 <= rules.length; start += 1) {
+      const first = rules.slice(start, start + size).join("}");
+      if (first === rules.slice(start + size, start + size * 2).join("}")) repeats.push(rules[start].slice(0, 80));
+    }
+    if (repeats.length) break;
+  }
+  assert.deepEqual(repeats, []);
+});
