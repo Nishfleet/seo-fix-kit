@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useLocation, useLocationSelector, useNavigate } from "../../lib/router-hooks.js";
@@ -374,7 +375,7 @@ function ReportPage({
   const scannedAt = report.scannedAt ? formatStamp(report.scannedAt) : "just now";
   const expiresAt = report.retention?.expiresAt ? formatStamp(report.retention.expiresAt) : "";
   const tabsRef = useRef(null);
-  const headingRef = useRef(null);
+  const headingRef = useArrivalHeading();
   const search = useLocationSelector((location) => location.search);
   const insightPanels = [
     searchPerformance?.status === "ready" && (
