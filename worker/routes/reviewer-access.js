@@ -12,6 +12,7 @@ const REVIEWER_MAX_DAYS = 120;
 const REVIEWER_MAX_USES = 50;
 const HOST = DOMAIN_PATTERN;
 
+/** @param {Request} request @param {Env} env */
 export async function grantReviewerAccess(request, env) {
   const admin = await adminAccessStatus(request, env, "grant-reviewer-access");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -79,6 +80,7 @@ export async function grantReviewerAccess(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function revokeReviewerAccess(request, env) {
   const admin = await adminAccessStatus(request, env, "revoke-reviewer-access");
   if (!admin.ok) return adminDeniedJson(admin);

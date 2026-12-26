@@ -1,11 +1,2 @@
 TS2322: Type 'string[]' is not assignable to type 'never[]'.
 TS7006: Parameter 'block' implicitly has an 'any' type.
-TS7006: Parameter 'code' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'message' implicitly has an 'any' type.
-TS7006: Parameter 'status' implicitly has an 'any' type.
-TS7031: Binding element 'accessMode' implicitly has an 'any' type.
-TS7031: Binding element 'keywords' implicitly has an 'any[]' type.
-TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
-TS7031: Binding element 'report' implicitly has an 'any' type.

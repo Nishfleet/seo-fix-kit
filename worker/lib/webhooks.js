@@ -19,6 +19,16 @@ const WEBHOOK_DELIVERY_EVENT_BUDGET_MS = 12000;
 const WEBHOOK_DELIVERY_RETRY_BASE_MS = 250;
 const WEBHOOK_EVENT_LOG_MAX_CHARS = 100_000;
 
+/** @typedef {{ id: string, url: string, owner_email?: string, secret_version?: number | null, events_json?: string, events_mode?: string | null, sites_json?: string | null }} ApiWebhook */
+/** @typedef {import("./web-push.js").PushEventData & { audit?: { audit_id?: string, report_id?: string }, report?: { id?: string } }} WebhookEventData */
+/** @typedef {{ status: string, httpStatus: number, error: string, retryable?: boolean }} DeliveryResult */
+/** @typedef {{ id: string, webhook_id: string, event_type: string, payload_json: string | null, attempts: number | null }} WebhookEventRow */
+/** @typedef {{ maxAttempts?: number, timeoutMs?: number, eventBudgetMs?: number, unsigned?: boolean, chatBody?: string,
+ *   fetcher?: (input: string, init?: RequestInit) => Promise<Response>, resolvesToPrivateAddress?: (hostname: string) => boolean | Promise<boolean>,
+ *   sleep?: (ms: number) => Promise<unknown> }} DeliveryOptions */
+/** @typedef {DeliveryOptions & { skipPush?: boolean, skipWebhook?: (row: ApiWebhook) => boolean, fanOutBudgetMs?: number, nowMs?: number }} FanOutOptions */
+
+/** @param {unknown} events */
 function cleanWebhookEvents(events) {
   const allowed = new Set(WEBHOOK_EVENTS);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
@@ -28,6 +38,7 @@ function cleanWebhookEvents(events) {
 const SLACK_ALERT_EVENTS = [...CHAT_DEFAULT_EVENTS];
 const LEGACY_DEFAULTS = new Set(LEGACY_CHAT_DEFAULT_LISTS);
 const LEGACY_ALL = new Set(LEGACY_ALL_EVENT_LISTS);
+/** @param {unknown[]} list */
 const listKey = (list) => [...new Set(list.map(String))].sort().join(" ");
 
 /** @param {{ url?: string, events_json?: string, events_mode?: string | null }} row */
@@ -49,6 +60,7 @@ function webhookEventList(row = {}) {
   return Array.isArray(stored) ? stored.filter((event) => WEBHOOK_EVENTS.includes(event)) : [];
 }
 
+/** @param {Env} env @param {string} webhookId @param {unknown} [version] */
 async function apiWebhookSigningSecret(env, webhookId, version = 0) {
   const seed = String(env.SEOFIXKIT_API_WEBHOOK_SECRET || "");
   if (!seed) throw new Error("Webhook signing is not configured. Set the SEOFIXKIT_API_WEBHOOK_SECRET secret.");
@@ -57,6 +69,7 @@ async function apiWebhookSigningSecret(env, webhookId, version = 0) {
   return `whsec_${digest.slice(0, 32)}`;
 }
 
+/** @param {Env} env @param {ApiWebhook} webhook @param {string} timestamp @param {string} body */
 async function apiWebhookSignature(env, webhook, timestamp, body) {
   const secret = await apiWebhookSigningSecret(env, webhook.id, webhook.secret_version);
   return hmacSha256Hex(secret, `${timestamp}.${body}`);
@@ -69,14 +82,17 @@ const WEBHOOK_RETRY_CONCURRENCY = 5;
 const WEBHOOK_FANOUT_CONCURRENCY = 8;
 const WEBHOOK_FANOUT_BUDGET_MS = 20_000;
 
+/** @param {unknown} attempts @param {number} [nowMs] @returns {{ status: string, nextAttemptAt: string | null }} */
 function webhookRetryPlan(attempts, nowMs = Date.now()) {
   const delay = WEBHOOK_RETRY_DELAYS_MINUTES[Math.max(Number(attempts) || 0, 1) - 1];
   if (delay === undefined) return { status: "failed", nextAttemptAt: null };
   return { status: "retrying", nextAttemptAt: new Date(nowMs + delay * 60_000).toISOString() };
 }
 
+/** @param {string} eventId */
 const webhookPayloadKey = (eventId) => `webhook-payloads/${eventId}.json`;
 
+/** @param {Env} env @param {DeliveryOptions} options @param {string} chat */
 function deliveryOptions(env, options, chat) {
   return {
     ...options,
@@ -93,6 +109,8 @@ function deliveryOptions(env, options, chat) {
   };
 }
 
+/** @param {Env} env @param {ApiWebhook} webhook @param {string} eventType @param {WebhookEventData} data @param {string} body
+ * @param {DeliveryOptions} options @returns {Promise<DeliveryResult>} */
 async function attemptDelivery(env, webhook, eventType, data, body, options) {
   try {
     const chat = chatWebhookKind(webhook.url);
@@ -105,12 +123,13 @@ async function attemptDelivery(env, webhook, eventType, data, body, options) {
     return {
       status: "failed",
       httpStatus: 0,
-      error: cleanText(error?.message || "Webhook delivery failed.", 500),
+      error: cleanText(/** @type {Error | undefined} */ (error)?.message || "Webhook delivery failed.", 500),
       retryable: true
     };
   }
 }
 
+/** @param {Env} env @param {{ eventId: string, webhookId: string, delivery: DeliveryResult, attempts: unknown, nowMs?: number }} outcome */
 async function recordDeliveryOutcome(env, { eventId, webhookId, delivery, attempts, nowMs = Date.now() }) {
   const doneAttempts = Number(attempts || 0) + 1;
   const plan =
@@ -142,12 +161,15 @@ async function recordDeliveryOutcome(env, { eventId, webhookId, delivery, attemp
   return plan;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} eventType @param {object} [data] each event's own payload
+ * @param {FanOutOptions} [options] */
 async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options = {}) {
+  const event = /** @type {WebhookEventData} producers send their own shapes; these fields are all optional */ (data);
   const push = Promise.resolve()
-    .then(() => (options.skipPush ? null : deliverPushAlerts(env, ownerEmail, eventType, data)))
+    .then(() => (options.skipPush ? null : deliverPushAlerts(env, ownerEmail, eventType, event)))
     .catch((error) => console.error("Push alerts failed", eventType, error));
   try {
-    await deliverWebhookRows(env, ownerEmail, eventType, data, options);
+    await deliverWebhookRows(env, ownerEmail, eventType, event, options);
   } finally {
     await push;
   }
@@ -155,6 +177,7 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
 
 const SITE_SCOPED_ONLY_WHEN_NAMED = new Set(["connection.broken"]);
 
+/** @param {{ sites_json?: string | null }} row @param {unknown} site @param {string} [eventType] */
 function webhookCoversSite(row, site, eventType = "") {
   const sites = parseJson(row.sites_json, []);
   if (!Array.isArray(sites) || !sites.length) return true;
@@ -162,7 +185,9 @@ function webhookCoversSite(row, site, eventType = "") {
   return sites.includes(site);
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function webhookLimitFor(env, ownerEmail) {
+  /** @type {D1Result<{ offer_key: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT offer_key FROM offer_entitlements WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL`
   )
@@ -174,7 +199,9 @@ async function webhookLimitFor(env, ownerEmail) {
   return WEBHOOK_LIMITS.default;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} eventType @param {WebhookEventData} data @param {FanOutOptions} options */
 async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
+  /** @type {D1Result<ApiWebhook>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL ORDER BY created_at
       ASC LIMIT ?`
@@ -240,11 +267,14 @@ async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
   });
 }
 
+/** @param {Env} env @param {string} eventId @param {string} body */
 const keepPayloadForRetry = (env, eventId, body) =>
-  env.REPORTS?.put(webhookPayloadKey(eventId), body).catch((error) =>
+  env.REPORTS?.put(webhookPayloadKey(eventId), body).catch((/** @type {unknown} */ error) =>
     console.error("Webhook payload was not kept for retry", eventId, error)
   );
 
+/** @param {Env} env @param {{ id: string, payload_json: string | null }} row
+ * @returns {Promise<{ payload: any, body: string } | null>} payload is the stored webhook JSON */
 async function retryPayloadBody(env, row) {
   const stored = parseJson(row.payload_json, null);
   if (!stored || typeof stored !== "object") return null;
@@ -255,8 +285,10 @@ async function retryPayloadBody(env, row) {
   return payload ? { payload, body } : null;
 }
 
+/** @param {Env} env @param {number} nowMs */
 async function sweepStalePendingWebhooks(env, nowMs) {
   const cutoff = new Date(nowMs - WEBHOOK_PENDING_STALE_MINUTES * 60_000).toISOString();
+  /** @type {D1Result<{ id: string, attempts: number | null }>} */
   const stale = await env.WAITLIST_DB.prepare(
     `SELECT id, attempts FROM api_webhook_events WHERE status = 'pending'
       AND COALESCE(next_attempt_at, created_at) < ? ORDER BY created_at ASC LIMIT 50`
@@ -284,6 +316,7 @@ async function sweepStalePendingWebhooks(env, nowMs) {
   return stale.results.length;
 }
 
+/** @param {Env} env @param {WebhookEventRow} row @param {string} message @param {number} nowMs */
 async function failRetry(env, row, message, nowMs) {
   await recordDeliveryOutcome(env, {
     eventId: row.id,
@@ -294,6 +327,7 @@ async function failRetry(env, row, message, nowMs) {
   });
 }
 
+/** @param {Env} env @param {WebhookEventRow} row @param {DeliveryOptions} options @param {number} nowMs */
 async function retryWebhookDelivery(env, row, options, nowMs) {
   const claimed = await env.WAITLIST_DB.prepare(
     `UPDATE api_webhook_events SET status = 'pending', next_attempt_at = ? WHERE id = ? AND status = 'retrying'`
@@ -301,6 +335,7 @@ async function retryWebhookDelivery(env, row, options, nowMs) {
     .bind(new Date(nowMs).toISOString(), row.id)
     .run();
   if (Number(claimed?.meta?.changes || 0) !== 1) return "skipped";
+  /** @type {ApiWebhook | null} */
   const webhook = await env.WAITLIST_DB.prepare(
     `SELECT * FROM api_webhooks WHERE id = ? AND status = 'active' AND revoked_at IS NULL LIMIT 1`
   )
@@ -330,9 +365,11 @@ async function retryWebhookDelivery(env, row, options, nowMs) {
   return plan.status;
 }
 
+/** @param {Env} env @param {DeliveryOptions & { nowMs?: number }} [options] */
 async function retryDueWebhookDeliveries(env, options = {}) {
   const nowMs = Number(options.nowMs || Date.now());
   await sweepStalePendingWebhooks(env, nowMs);
+  /** @type {D1Result<WebhookEventRow>} */
   const due = await env.WAITLIST_DB.prepare(
     `SELECT id, webhook_id, event_type, payload_json, attempts FROM api_webhook_events WHERE status = 'retrying'
       AND next_attempt_at <= ? ORDER BY next_attempt_at ASC LIMIT ?`
@@ -385,10 +422,17 @@ async function sendWebhookEventNow(env, webhook, payload, extra = {}, options = 
       now
     )
     .run();
-  const delivery = await attemptDelivery(env, webhook, payload.event, payload.data || {}, body, {
-    ...options,
-    maxAttempts: 1
-  });
+  const delivery = await attemptDelivery(
+    env,
+    /** @type {ApiWebhook} the api_webhooks row */ (webhook),
+    payload.event,
+    payload.data || {},
+    body,
+    {
+      ...options,
+      maxAttempts: 1
+    }
+  );
   await recordDeliveryOutcome(env, {
     eventId: id,
     webhookId: webhook.id,
@@ -403,6 +447,8 @@ async function sendWebhookEventNow(env, webhook, payload, extra = {}, options = 
   };
 }
 
+/** @param {Env} env @param {ApiWebhook} webhook @param {string} eventType @param {string} body @param {DeliveryOptions} [options]
+ * @returns {Promise<DeliveryResult>} */
 async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
   const maxAttempts = Math.max(Number(options.maxAttempts || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1);
   const timeoutMs = Math.max(Number(options.timeoutMs || WEBHOOK_DELIVERY_TIMEOUT_MS), 1000);
@@ -465,7 +511,7 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
         return { status: "failed", httpStatus: response.status, error: lastError, retryable };
       }
     } catch (error) {
-      lastError = cleanText(error?.message || "Webhook delivery failed.", 500);
+      lastError = cleanText(/** @type {Error | undefined} */ (error)?.message || "Webhook delivery failed.", 500);
       if (attempt === maxAttempts)
         return { status: "failed", httpStatus: lastStatus, error: lastError, retryable: true };
     }
@@ -476,13 +522,14 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
   return { status: "failed", httpStatus: lastStatus, error: lastError || "Webhook delivery failed.", retryable: true };
 }
 
+/** @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher @param {string} url @param {RequestInit} options @param {number} timeoutMs */
 async function fetchWithTimeout(fetcher, url, options, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetchPublicOnce(url, { ...options, signal: controller.signal }, { fetcher });
   } catch (error) {
-    if (error?.name === "AbortError") {
+    if (/** @type {Error | undefined} */ (error)?.name === "AbortError") {
       throw new Error(`Webhook delivery timed out after ${timeoutMs}ms.`, { cause: error });
     }
     throw error;
@@ -491,8 +538,10 @@ async function fetchWithTimeout(fetcher, url, options, timeoutMs) {
   }
 }
 
+/** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** @param {string | URL} value @returns {{ ok: false, error: string, url?: undefined } | { ok: true, url: string, error?: undefined }} */
 function publicWebhookUrlStatus(value) {
   let parsed;
   try {
