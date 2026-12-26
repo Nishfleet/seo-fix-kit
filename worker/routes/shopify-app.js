@@ -95,15 +95,6 @@ async function accountStatus(env, ownerEmail, shop) {
   return row?.used ? "existing" : "new";
 }
 
-async function previousInstallOwner(env, shop) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT email FROM waitlist_leads WHERE source = ? AND utm_content = ? ORDER BY updated_at DESC LIMIT 1`
-  )
-    .bind(APP_SOURCE, shop)
-    .first();
-  return row?.email || "";
-}
-
 async function recordInstall(env, ownerEmail, shop, now) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO waitlist_leads (email, source, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
@@ -138,7 +129,7 @@ export async function finishShopifyInstall(request, env) {
   }
 
   const now = new Date().toISOString();
-  const ownerEmail = normalizeEmail((await previousInstallOwner(env, shop)) || info.email);
+  const ownerEmail = normalizeEmail(info.email);
   if (!ownerEmail) return failure("Your store has no owner email address, so we can't open an account for it.");
   const siteHost = comparableHost(info.primaryHost || shop);
   const granted = scope.split(",");
