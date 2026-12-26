@@ -62,3 +62,41 @@ test("reports show the early-bird badge only while Dodo still charges the early-
   assert.equal(await advertisedEarlyBird(env, { now: DURING, fetchImpl: dodoPrice(299), cache: null }), null);
   assert.equal(await advertisedEarlyBird(env, { now: AFTER, fetchImpl: dodoPrice(99), cache: null }), null);
 });
+
+const dodoProductAndCheckout = (productDollars, checkoutMinor) => async (url) =>
+  String(url).endsWith("/checkouts/preview")
+    ? Response.json({ currency: "USD", current_breakup: { subtotal: checkoutMinor, total_amount: checkoutMinor } })
+    : Response.json({ price: { type: "one_time_price", price: productDollars * 100, currency: "USD" } });
+
+test("the ops alerts flag a US checkout that charges more than the advertised price even when the product price matches", async () => {
+  const alerts = await fixPackPriceAlerts(env, {
+    now: DURING,
+    fetchImpl: dodoProductAndCheckout(99, 9999),
+    cache: null
+  });
+  assert.deepEqual(
+    alerts.map((alert) => alert.key),
+    ["fix-pack-checkout-price"]
+  );
+  assert.match(alerts[0].line, /\$99\.99/);
+  assert.match(alerts[0].line, /\$99 today/);
+});
+
+test("the ops alerts stay quiet when a US checkout comes to the advertised price", async () => {
+  assert.deepEqual(
+    await fixPackPriceAlerts(env, { now: DURING, fetchImpl: dodoProductAndCheckout(99, 9900), cache: null }),
+    []
+  );
+});
+
+test("the ops alerts check the checkout total even when the product price can't be read", async () => {
+  const productDown = async (url) =>
+    String(url).endsWith("/checkouts/preview")
+      ? Response.json({ currency: "USD", current_breakup: { total_amount: 9999 } })
+      : new Response("down", { status: 503 });
+  const alerts = await fixPackPriceAlerts(env, { now: DURING, fetchImpl: productDown, cache: null });
+  assert.deepEqual(
+    alerts.map((alert) => alert.key),
+    ["fix-pack-checkout-price"]
+  );
+});

@@ -57,6 +57,7 @@ import { summarizeIssuePatterns } from "./reports.js";
 import { syncAlertEpisodes } from "../lib/ops-alerts.js";
 import { FIX_PACK_OFFER } from "./billing/catalog.js";
 import { dodoConfigMissing } from "./billing/dodo-client.js";
+import { usFixPackCheckoutTotal } from "./billing/dodo-checkout.js";
 import { logFixRequestEvent, notifyFixRequestStatus } from "./billing/fix-request-notifications.js";
 import { isAllowedAdminStatusTransition, validateFinalReportForFixRequest } from "./billing/fix-requests.js";
 
@@ -931,14 +932,25 @@ async function alertDeliveryStatus(env) {
   };
 }
 
+/** @param {Partial<Env>} env @param {{ now?: Date, fetchImpl?: typeof fetch, cache?: Cache | null }} [options] */
 async function fixPackPriceAlerts(env, { now = new Date(), fetchImpl, cache } = {}) {
   const check = await fixPackPriceCheck(env, { now, fetchImpl, ...(cache === undefined ? {} : { cache }) });
   const alerts = [];
-  if (check.status === "mismatch") {
+  if (check.status === "mismatch" && check.listed && check.scheduled) {
     alerts.push({
       key: "fix-pack-price",
       line: `Dodo charges ${check.listed.price} for a Fix Pack, but the site advertises ${check.scheduled.price} today. Change the Dodo price or SEOFIXKIT_LAUNCH_DATE so they agree.`
     });
+  }
+  if ((check.status === "ok" || check.status === "unknown") && check.scheduled) {
+    const scheduled = check.scheduled;
+    const charged = await usFixPackCheckoutTotal(env, { fetchImpl }).catch(() => null);
+    if (charged && (charged.currency !== scheduled.currency || charged.amountMinor !== scheduled.amountMinor)) {
+      alerts.push({
+        key: "fix-pack-checkout-price",
+        line: `A US buyer's Fix Pack checkout comes to ${charged.displayPrice}, but the site advertises ${scheduled.price} today. Dodo adds something at checkout (charm pricing, a currency fee or tax), so turn that off in Dodo or change the price so they agree.`
+      });
+    }
   }
   if (check.offer && check.endsInDays !== null && check.endsInDays <= EARLY_BIRD_REMINDER_DAYS) {
     alerts.push({

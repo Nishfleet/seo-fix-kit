@@ -16,6 +16,7 @@ import {
   dodoApiKey,
   dodoBaseUrl,
   dodoCountryFromRequest,
+  dodoFixPackProductId,
   dodoRepairSprintProductId
 } from "../../../shared/dodo.js";
 import { dodoProviderError, fetchDodoJson, parseDodoPricingPreview, safeDodoCheckoutUrl } from "./dodo-client.js";
@@ -25,25 +26,26 @@ import { nonprofitCheckoutCodes } from "../../lib/discount-requests.js";
 /** @typedef {{ issueId?: string, queueItemId?: string, title?: string, status?: string }} CheckoutRepair The Repair queue item a Fix Pack checkout is for */
 /** @typedef {{ productId: string, tier?: string, returnPath: string, returnParams: Record<string, string>, email: string, metadata: Record<string, string>, discountCodes?: string[], subscriptionData?: Record<string, unknown> | null, label?: string }} CheckoutInput label is accepted and ignored */
 
-/** @param {Request} request @param {Env} env @param {{ ownerEmail?: string } | null} [access] */
-export async function previewDodoFixPackPricing(request, env, access) {
-  const product = fixPackProductFor(request, env);
-  const country = dodoCountryFromRequest(request);
+/** @param {Partial<Env>} env @param {{ productId: string, country?: string, email?: string, fetchImpl?: typeof fetch }} input */
+async function dodoCheckoutPreview(env, { productId, country = "", email = "", fetchImpl }) {
   const body = {
-    product_cart: [{ product_id: product.productId, quantity: 1 }],
+    product_cart: [{ product_id: productId, quantity: 1 }],
     adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-    customer: access?.ownerEmail ? { email: access.ownerEmail } : undefined,
+    customer: email ? { email } : undefined,
     ...(country ? { billing_address: { country } } : {})
   };
-
-  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts/preview`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${dodoApiKey(env)}`
+  const { response, payload } = await fetchDodoJson(
+    `${dodoBaseUrl(env)}/checkouts/preview`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${dodoApiKey(env)}`
+      },
+      body: JSON.stringify(body)
     },
-    body: JSON.stringify(body)
-  });
+    fetchImpl
+  );
   if (!response.ok) {
     throw dodoProviderError(
       response,
@@ -52,8 +54,18 @@ export async function previewDodoFixPackPricing(request, env, access) {
       "DODO_PRICING_PREVIEW_ERROR"
     );
   }
+  return parseDodoPricingPreview(payload);
+}
 
-  const pricing = parseDodoPricingPreview(payload);
+/** @param {Request} request @param {Env} env @param {{ ownerEmail?: string } | null} [access] */
+export async function previewDodoFixPackPricing(request, env, access) {
+  const product = fixPackProductFor(request, env);
+  const country = dodoCountryFromRequest(request);
+  const pricing = await dodoCheckoutPreview(env, {
+    productId: product.productId,
+    country,
+    email: access?.ownerEmail || ""
+  });
   if (!pricing.displayPrice) {
     throw Object.assign(new Error("Dodo did not return a displayable price."), {
       code: "DODO_PRICING_FORMAT_ERROR"
@@ -67,6 +79,14 @@ export async function previewDodoFixPackPricing(request, env, access) {
     priceTier: product.tier,
     feesInclusive: dodoAdaptiveCurrencyFeesInclusive(env)
   };
+}
+
+/** @param {Partial<Env>} env @param {{ fetchImpl?: typeof fetch }} [options] */
+export async function usFixPackCheckoutTotal(env, { fetchImpl } = {}) {
+  const productId = dodoFixPackProductId(env);
+  if (!productId || !dodoApiKey(env)) return null;
+  const pricing = await dodoCheckoutPreview(env, { productId, country: "US", fetchImpl });
+  return pricing.currency && Number.isSafeInteger(pricing.amountMinor) ? pricing : null;
 }
 
 /** @param {Request} request @param {Env} env @param {CheckoutInput} input */

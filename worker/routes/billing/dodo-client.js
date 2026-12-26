@@ -4,12 +4,12 @@ import { safeFetch } from "../../../shared/url-safety.js";
 
 /** @typedef {any} DodoPayload A Dodo Payments API answer (vendor JSON) */
 
-/** @param {string} url @param {RequestInit} [options] @returns {Promise<{ response: Response, payload: DodoPayload }>} */
-export async function fetchDodoJson(url, options) {
+/** @param {string} url @param {RequestInit} [options] @param {typeof fetch} [fetchImpl] @returns {Promise<{ response: Response, payload: DodoPayload }>} */
+export async function fetchDodoJson(url, options, fetchImpl = safeFetch) {
   if (!url) {
     throw Object.assign(new Error("Dodo environment is not configured."), { code: "DODO_ENVIRONMENT_MISSING" });
   }
-  const response = await safeFetch(url, {
+  const response = await fetchImpl(url, {
     ...options,
     signal: AbortSignal.timeout(12_000)
   });
