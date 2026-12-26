@@ -10,7 +10,7 @@ import {
   suggestedSiteOps
 } from "../../../shared/fix-apply/site-tools.js";
 import { LINK_ISSUE_ID, opsFromLinkSuggestions } from "../../../shared/fix-apply/content-links.js";
-import { mergeOps, opsFromRepairItems, robotsContentSignal } from "../../../shared/fix-apply/ops.js";
+import { fieldLabel, mergeOps, opsFromRepairItems, robotsContentSignal } from "../../../shared/fix-apply/ops.js";
 import { shopifyEmbedActivationUrl } from "../../../shared/fix-apply/shopify.js";
 import { webflowFieldNote } from "../../../shared/fix-apply/webflow.js";
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../../shared/repair-action-rules.js";
@@ -126,6 +126,7 @@ export function publicApplication(row = {}) {
     changes: changes.map((change) => ({
       pageUrl: change.pageUrl,
       key: change.key,
+      label: fieldLabel(change.key),
       before: change.before,
       after: change.after,
       requested: change.requested,

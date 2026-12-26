@@ -164,19 +164,18 @@ export function attributes(tag = "") {
   return attrs;
 }
 
-/** @param {unknown} [value] */
+/** @param {unknown} [value]
+ * @returns {string} the text without its tags; a lone < or > is kept */
 export function stripTags(value = "") {
   const text = String(value);
   let out = "";
-  let inTag = false;
   for (let index = 0; index < text.length; index += 1) {
-    const character = text[index];
-    if (inTag) {
-      if (character === ">") inTag = false;
-    } else if (character === "<") inTag = /[a-zA-Z/!]/.test(text[index + 1] || "");
-    else if (character !== ">") out += character;
+    if (text[index] === "<" && /[a-zA-Z/!]/.test(text[index + 1] || "")) {
+      const end = text.indexOf(">", index + 2);
+      if (end !== -1) index = end;
+    } else out += text[index];
   }
-  return out;
+  return out === text ? out : stripTags(out);
 }
 
 /** @param {unknown} [value] */
