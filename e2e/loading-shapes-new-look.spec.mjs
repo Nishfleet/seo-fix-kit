@@ -316,3 +316,114 @@ test("in the new look the Reports tabs stay put when their counts arrive", async
   await expect(page.getByRole("tab", { name: /^All/ })).toContainText("1");
   expect(await left(fixPacks)).toBe(before);
 });
+
+for (const [tab, api, part] of /** @type {const} */ ([
+  ["widget", "**/api/agency/widget", ".agency-nl-setting"],
+  ["proposals", "**/api/agency/proposals", ".agency-nl-proposals thead"],
+  ["prospects", "**/api/agency/prospects", ".agency-nl-prospects thead"]
+])) {
+  test(`in the new look the Clients ${tab} tab loads as its own shape, under the same tabs`, async ({
+    page,
+    request
+  }, testInfo) => {
+    await agencyAccount(page, request, testInfo, `tab-shape-${tab}`);
+    if (tab === "proposals")
+      await page.route(api, (route) =>
+        route.fulfill({
+          json: {
+            ok: true,
+            followUps: 0,
+            proposals: [
+              {
+                id: "p1",
+                url: "/p/1",
+                title: "Fix proposal",
+                items: 3,
+                clientName: "Ash",
+                price: "$500",
+                billing: "once"
+              }
+            ]
+          }
+        })
+      );
+    if (tab === "prospects")
+      await request.post("/__e2e/reports", {
+        data: { ownerEmail: "nobody@example.com", score: 70, reportUrl: "https://b.example/" }
+      });
+    await page.goto(`/beta/agency?look=new&tab=${tab}`);
+    const drawnPart = page.locator(part).first();
+    const tabs = page.locator(".agency-tabs");
+    let loaded = null;
+    if (tab !== "prospects") {
+      await expect(drawnPart).toBeVisible();
+      await expect(page.locator(".nl-ghost")).toHaveCount(0);
+      loaded = { tabs: await box(tabs), part: await box(drawnPart) };
+    } else {
+      await expect(page.getByText("No prospects yet")).toBeVisible();
+      loaded = { tabs: await box(tabs), part: null };
+    }
+    await hold(page, "**/api/agency/clients*");
+    await page.reload();
+    const loading = page.locator(".agency-nl-loading");
+    await expect(loading.locator(part).first()).toBeVisible();
+    await expect(loading.locator(".agency-nl-clients"), "not the clients table").toHaveCount(0);
+    await overlaps(loading.locator(".agency-tabs"), loaded.tabs, "tabs");
+    console.log("TAB", tab, loaded.part, loaded.part && (await box(loading.locator(part).first())));
+    if (loaded.part) await overlaps(loading.locator(part).first(), loaded.part, part);
+  });
+}
+
+test("in the new look AI visibility loads with its single-run note where the page draws it", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "ai-note-shape");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 70, reportUrl: "https://orbitbikes.example/" }
+  });
+  await page.goto("/beta/ai-visibility?look=new");
+  await page.getByLabel("Your site").fill("orbitbikes.example");
+  await page.getByRole("button", { name: "Start tracking" }).click();
+  await expect(async () => {
+    await request.post("/__e2e/ai-visibility/tick", { data: { ownerEmail: email } });
+    await page.reload();
+    await expect(page.locator(".aiv-single-run")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  const note = await box(page.locator(".aiv-single-run"));
+  const cards = await box(page.locator(".aiv-body .nl-cols").first());
+
+  await hold(page, "**/api/ai-visibility");
+  await page.reload();
+  const loading = page.getByRole("status", { name: "Loading AI visibility" });
+  await expect(loading).toBeVisible();
+  await overlaps(loading.locator(".nl-ghost-block"), note, "note");
+  expect(Math.abs((await box(loading.locator(".nl-cols"))).top - cards.top), "cards").toBeLessThanOrEqual(4);
+});
+
+test("in the new look Insights loads with as many overview tiles as the report has", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "insight-tiles");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" }
+    })
+  ).json();
+  await page.goto(`/beta/reports/${id}?look=new#insights`);
+  const overview = page.locator(".nl-insights-overview");
+  await expect(overview).toBeVisible({ timeout: 15_000 });
+  const tiles = await overview.locator("li").count();
+  const drawn = await box(overview);
+
+  await hold(page, `**/api/reports/${id}`);
+  await page.reload();
+  const loading = page.getByRole("status", { name: "Loading Insights" });
+  await expect(loading.locator(".nl-skel-insights-tile")).toHaveCount(tiles);
+  await overlaps(loading.locator(".nl-skel-insights-overview"), drawn, "overview");
+});

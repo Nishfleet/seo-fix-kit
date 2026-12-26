@@ -5,6 +5,7 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
+import { storageGet, storageSet } from "../../storage.js";
 import { Link } from "../../lib/router.jsx";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
@@ -105,15 +106,33 @@ const VIEWS = {
 
 const SITE_PARAMS = ["view", "questions"];
 
+const SHAPE_KEY = "sfk-ai-visibility-shape";
+
+/** @returns {{ blank?: boolean, ask?: number }} what this page last drew here: no tracked site, or the single-run note
+ *   with that many asks on offer (0 for no note) */
+function rememberedShape() {
+  try {
+    return JSON.parse(storageGet(SHAPE_KEY, "local") || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
+  const { blank = false, ask = 1 } = rememberedShape();
   const bar = (width, className = "") => (
     <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
   );
   return (
     <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
-      <div aria-hidden="true">
+      <div aria-hidden="true" hidden={blank}>
         {bar("44%", "aiv-nl-loading-sub")}
+        {ask > 0 && (
+          <div className="nl-ghost-block" inert>
+            <SingleRunNote onOpen={() => {}} repeatLimit={ask} site={{ repeats: 1 }} />
+          </div>
+        )}
         <div className="nl-cols">
           <div className="nl-cols-main">
             <div className="nl-card aiv-nl-loading-card">
@@ -152,6 +171,12 @@ export function AiVisibilityPage() {
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
   const engines = (data?.engines || []).filter((engine) => engine.on);
+  const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
+  const blank = data ? !data.sites.length : null;
+  const ask = shownSite?.latest?.summary && (shownSite.repeats || 1) <= 1 ? data.plan?.repeatLimit || 1 : 0;
+  useEffect(() => {
+    if (blank !== null) storageSet(SHAPE_KEY, JSON.stringify({ blank, ask }), "local");
+  }, [blank, ask]);
   if (!data)
     return (
       <div className="app-page nl-page aiv-page aiv-nl">

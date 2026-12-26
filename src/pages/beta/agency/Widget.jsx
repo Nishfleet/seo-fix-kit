@@ -3,7 +3,7 @@ import StatusMessage from "../../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
 import { disableAuditWidget, enableAuditWidget } from "../../../lib/requests.js";
 import { queryKeys } from "../../../lib/queries.js";
-import { LoadingState } from "../../../components/look/Look.jsx";
+import { GhostView } from "../../../components/GhostView.jsx";
 import { get, send, KEYS } from "./helpers.js";
 import { Link } from "../../../lib/router.jsx";
 
@@ -68,9 +68,10 @@ export function WidgetTab() {
   );
 }
 
-export function WidgetNew() {
+/** @param {{ ghost?: boolean }} props ghost draws the loading shape without asking for the widget */
+export function WidgetNew({ ghost = false }) {
   const queryClient = useQueryClient();
-  const widget = useQuery({ queryKey: KEYS.widget, queryFn: () => get("/api/agency/widget") });
+  const widget = useQuery({ queryKey: KEYS.widget, queryFn: () => get("/api/agency/widget"), enabled: !ghost });
   const save = useMutation({
     mutationFn: (/** @type {string[]} */ areas) => send("PUT", "/api/agency/widget", { areas }),
     onSuccess: (data) =>
@@ -86,40 +87,41 @@ export function WidgetNew() {
       queryClient.invalidateQueries({ queryKey: queryKeys.auditWidget });
     }
   });
-  if (widget.isPending) return <LoadingState label="Loading the lead widget" rows={4} />;
-  if (widget.isError) return <LoadError error={widget.error} onRetry={() => widget.refetch()} />;
-  const chosen = new Set(widget.data.areas);
+  if (!ghost && widget.isError) return <LoadError error={widget.error} onRetry={() => widget.refetch()} />;
+  const pending = ghost || widget.isPending;
+  const data = pending ? GHOST_WIDGET : widget.data;
+  const chosen = new Set(data.areas);
   const toggle = (area) => {
     const next = new Set(chosen);
     if (next.has(area)) next.delete(area);
     else next.add(area);
     save.mutate([...next]);
   };
-  return (
+  const rows = (
     <div className="agency-nl-rows">
       <div className="agency-nl-setting">
         <div>
           <h3 id="agency-widget-title">Widget</h3>
           <p>An audit box on your site that turns visitors into leads.</p>
           <p className="agency-nl-switch-state">
-            {widget.data.active
+            {data.active
               ? "On. Visitors can run an audit from the box on your site."
               : "Off. Visitors can't run an audit from the box."}
           </p>
         </div>
         <div className="agency-nl-setting-control">
           <button
-            aria-checked={widget.data.active}
+            aria-checked={data.active}
             aria-labelledby="agency-widget-title"
-            className={`app-switch${widget.data.active ? " on" : ""}`}
+            className={`app-switch${data.active ? " on" : ""}`}
             disabled={power.isPending}
-            onClick={() => power.mutate(!widget.data.active)}
+            onClick={() => power.mutate(!data.active)}
             role="switch"
             type="button"
           >
             <span aria-hidden="true" />
           </button>
-          {widget.data.active && (
+          {data.active && (
             <Link className="agency-nl-text-link" to="/beta/developers/widget">
               Embed code and style
             </Link>
@@ -134,7 +136,7 @@ export function WidgetNew() {
         </div>
         <div className="agency-nl-setting-control">
           <div className="agency-nl-area-groups">
-            {areaGroups(widget.data.allAreas).map(({ title, areas }) => (
+            {areaGroups(data.allAreas).map(({ title, areas }) => (
               <fieldset className="agency-nl-areas" disabled={save.isPending} key={title}>
                 <legend>{title}</legend>
                 {areas.map((area) => (
@@ -166,6 +168,7 @@ export function WidgetNew() {
       </div>
     </div>
   );
+  return pending ? <GhostView label="Loading the lead widget">{rows}</GhostView> : rows;
 }
 
 const AREA_GROUPS = [
@@ -180,3 +183,5 @@ function areaGroups(all) {
   const rest = all.filter((area) => !known.has(area));
   return [...groups, { title: "Other", areas: rest }].filter((group) => group.areas.length);
 }
+
+const GHOST_WIDGET = { active: false, areas: [], allAreas: AREA_GROUPS.flatMap((group) => group.areas) };

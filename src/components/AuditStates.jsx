@@ -86,9 +86,11 @@ export function ShareViewShape({ label = "" }) {
  * with a group of tool tiles for this audit and one for the tools to set up, then an open card for a tool that read
  * this audit and the folded rows of the tools to set up. Given a label it announces itself as loading; inside the page
  * skeleton it stays silent.
- * @param {{ label?: string }} props
+ * @param {{ label?: string, id?: string }} props
  */
-export function InsightsViewShape({ label = "" }) {
+export function InsightsViewShape({ label = "", id = "" }) {
+  const { insights = [], insightsHeight = 0 } = rememberedReportShape(id);
+  const [found = 2, toSetUp = 5] = insights;
   const tiles = (/** @type {number} */ count) => (
     <div className="nl-skel-insights-tiles">
       {bar("nl-skel-insights-name")}
@@ -103,9 +105,9 @@ export function InsightsViewShape({ label = "" }) {
       className="nl-skel-insights"
       role={label ? "status" : undefined}
     >
-      <div className="nl-skel-insights-overview">
-        {tiles(3)}
-        {tiles(5)}
+      <div className="nl-skel-insights-overview" style={insightsHeight ? { height: insightsHeight } : undefined}>
+        {tiles(found)}
+        {tiles(toSetUp)}
       </div>
       <div className="nl-skel-insights-group">
         {bar("nl-skel-insights-name")}
@@ -160,7 +162,7 @@ function ViewSkeleton({ label, title, view = "", id = "" }) {
         </div>
         {actions > 0 && <div className="nl-skel-view-actions">{bars(actions, "nl-skel-view-action")}</div>}
       </div>
-      {Body ? <Body /> : <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>}
+      {Body ? <Body id={id} /> : <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>}
     </div>
   );
 }

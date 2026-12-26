@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { StatusLabel } from "../../components/look/Look.jsx";
 import { focusInPlace } from "../../lib/focus-in-place.js";
@@ -19,6 +19,7 @@ import {
   reviewRepliesQuery,
   serpInsightsQuery
 } from "./report-view-queries.js";
+import { rememberReportShape } from "../../lib/report-shape.js";
 
 /** @typedef {{ label: string, setup?: boolean }} Tool */
 
@@ -180,6 +181,13 @@ export default function InsightsOverviewNew({ report, panels }) {
     .filter((group) => group.tools.length)
     .map((group) => ({ ...group, shown: group.tools.filter((item) => !empty.has(item.key)) }));
   const isOpen = (/** @type {{ key: string, tool: Tool }} */ item) => choices[item.key] ?? !item.tool.setup;
+  const tiles = groups.map((group) => group.shown.length).join();
+  const overview = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    if (!reportId) return;
+    const insightsHeight = overview.current?.offsetHeight || 0;
+    rememberReportShape(reportId, { insights: tiles.split(",").map(Number), insightsHeight });
+  }, [reportId, tiles]);
 
   function choose(/** @type {string} */ key, /** @type {boolean} */ open) {
     const next = { ...storedChoices(reportId), ...choices, [key]: open };
@@ -223,7 +231,7 @@ export default function InsightsOverviewNew({ report, panels }) {
   return (
     <div className="nl-insights">
       {groups.filter((group) => group.shown.length).length > 1 && (
-        <nav aria-label="Insights overview" className="nl-insights-overview">
+        <nav aria-label="Insights overview" className="nl-insights-overview" ref={overview}>
           {groups
             .filter((group) => group.shown.length)
             .map((group) => (

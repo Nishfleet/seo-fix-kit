@@ -1,6 +1,6 @@
 import { storageGet, storageSet } from "../storage.js";
 
-/** @typedef {{ rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean }} ReportShape */
+/** @typedef {{ rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, insights: number[], insightsHeight: number }} ReportShape */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
 
@@ -15,7 +15,7 @@ export function rememberedReportShape(id) {
   }
 }
 
-/** @param {string} id a report id @param {ReportShape} shape */
+/** @param {string} id a report id @param {Partial<ReportShape>} shape the blocks to remember, the rest are kept */
 export function rememberReportShape(id, shape) {
-  storageSet(shapeKey(id), JSON.stringify(shape), "local");
+  storageSet(shapeKey(id), JSON.stringify({ ...rememberedReportShape(id), ...shape }), "local");
 }

@@ -1343,6 +1343,20 @@
   margin: 12px 0 40px;
 }
 
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub:has(+ .nl-ghost-block) {
+  margin-bottom: 26px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .nl-ghost-block {
+  margin-bottom: 24px;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub:has(+ .nl-ghost-block) {
+    margin-bottom: 102px;
+  }
+}
+
 :root[data-look="new"] .aiv-nl-loading-card {
   border: 1px solid var(--line-1);
   display: flex;

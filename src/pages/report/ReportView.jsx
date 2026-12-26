@@ -1553,7 +1553,7 @@ function ReportPage({
 
             {insightPanels.length > 0 && (
               <TabPanel name="insights" view={newLook}>
-                <Suspense fallback={newLook ? <InsightsViewShape /> : null}>
+                <Suspense fallback={newLook ? <InsightsViewShape id={report.id} /> : null}>
                   <InsightsReady panels={insightPanels} report={original}>
                     {newLook ? <InsightsOverviewNew panels={insightPanels} report={original} /> : insightPanels}
                   </InsightsReady>

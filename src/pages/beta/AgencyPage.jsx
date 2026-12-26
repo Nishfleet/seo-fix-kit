@@ -127,7 +127,7 @@ export default function AgencyPage() {
           )
         }
       />
-      {clients.isPending && (look ? <ClientsLoading /> : <SkeletonRows rows={3} label="Loading clients" />)}
+      {clients.isPending && (look ? <ClientsLoading tab={tab} /> : <SkeletonRows rows={3} label="Loading clients" />)}
       {clients.isError && <LoadError error={clients.error} onRetry={() => clients.refetch()} what="your clients" />}
       {clients.data && !clients.data.unlocked && <LockedCard />}
       {data && (
