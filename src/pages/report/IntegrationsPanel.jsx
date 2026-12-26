@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { loadTrackers } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const FIELD_LABELS = {
   token: "API token",
@@ -318,14 +319,14 @@ export default function IntegrationsPanel({ reportId }) {
       {connected.map((tracker) => (
         <p className="cms-edge-actions" key={tracker.provider}>
           <strong>{trackers.data.providers[tracker.provider]?.label}</strong> <span>{tracker.label}</span>
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={Boolean(state.busy)}
             onClick={() => push(tracker.provider)}
             type="button"
           >
             {state.busy === tracker.provider ? "Sending…" : "Send problems"}
-          </button>
+          </BusyButton>
           <button className="action-link" onClick={() => disconnect(tracker.provider)} type="button">
             Disconnect
           </button>

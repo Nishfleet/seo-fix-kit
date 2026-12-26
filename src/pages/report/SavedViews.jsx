@@ -6,6 +6,7 @@ import { createSavedView, deleteSavedView, fetchSavedViews } from "../../lib/req
 import { toast } from "../../lib/toast.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const sameFilters = (scope, a, b) => JSON.stringify(cleanFilters(scope, a)) === JSON.stringify(cleanFilters(scope, b));
 
@@ -96,7 +97,7 @@ export function SavedViews({ scope, filters, onApply }) {
         </label>
       )}
       {active && (
-        <button
+        <BusyButton
           className="text-button"
           disabled={remove.isPending}
           onClick={() => {
@@ -106,7 +107,7 @@ export function SavedViews({ scope, filters, onApply }) {
           type="button"
         >
           Delete view
-        </button>
+        </BusyButton>
       )}
       {canSave && !draft && (
         <button
@@ -153,9 +154,9 @@ export function SavedViews({ scope, filters, onApply }) {
             />
             Share with the team
           </label>
-          <button className="app-button" disabled={save.isPending} type="submit">
+          <BusyButton className="app-button" disabled={save.isPending} type="submit">
             Save
-          </button>
+          </BusyButton>
           <button className="text-button" onClick={() => setDraft(null)} type="button">
             Cancel
           </button>

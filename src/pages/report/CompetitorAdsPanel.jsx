@@ -6,6 +6,7 @@ import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const day = (value) => String(value || "").slice(0, 10) || "—";
 
@@ -207,9 +208,9 @@ function ChatgptAds({ path, available }) {
         Asks ChatGPT your top 5 tracked keywords and lists the ads it shows. Each new keyword is one paid lookup;
         repeats within a week are free.
       </p>
-      <button className="app-button-secondary" disabled={state.status === "loading"} onClick={run} type="button">
+      <BusyButton className="app-button-secondary" disabled={state.status === "loading"} onClick={run} type="button">
         {state.status === "loading" ? "Asking ChatGPT…" : data ? "Check again" : "Check ChatGPT ads"}
-      </button>
+      </BusyButton>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {data &&
         (data.advertisers.length ? (
@@ -304,9 +305,9 @@ export default function CompetitorAdsPanel({ reportId }) {
           />
         </label>
         {checks.errorFor(domainId)}
-        <button className="app-button-secondary" disabled={lookup.status === "loading"} type="submit">
+        <BusyButton className="app-button-secondary" disabled={lookup.status === "loading"} type="submit">
           {lookup.status === "loading" ? "Looking…" : "See their ads"}
-        </button>
+        </BusyButton>
       </form>
       {lookup.status === "error" && <StatusMessage tone="error">{lookup.error}</StatusMessage>}
       {detail && (

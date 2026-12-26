@@ -15,6 +15,8 @@ import BriefCustomise from "./BriefCustomise.jsx";
 import { useBriefCustomise } from "./useBriefCustomise.js";
 import { BRIEF_PLANNED_EVENT } from "./PlanBriefButton.jsx";
 import { DraftConflict, DraftVersions } from "./DraftVersions.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const draftKey = (briefId) => `seofixkit:draft:${briefId}`;
 
@@ -67,9 +69,9 @@ function AiVisibilityCard({ reportId, keyword }) {
           />
         </label>
         {checks.errorFor("content-ai-page")}
-        <button className="app-button-secondary" disabled={state.status === "loading"} type="submit">
+        <BusyButton className="app-button-secondary" disabled={state.status === "loading"} type="submit">
           {state.status === "loading" ? "Checking…" : "Check AI answers"}
-        </button>
+        </BusyButton>
       </form>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {data && (
@@ -174,12 +176,12 @@ function BriefShare({ entry, onShare, onRevoke, busy }) {
   if (!entry.share)
     return (
       <span className="content-brief-actions">
-        <button className="text-button" disabled={busy} onClick={() => onShare(entry, "edit")} type="button">
+        <BusyButton className="text-button" disabled={busy} onClick={() => onShare(entry, "edit")} type="button">
           Share to write
-        </button>
-        <button className="text-button" disabled={busy} onClick={() => onShare(entry, "view")} type="button">
+        </BusyButton>
+        <BusyButton className="text-button" disabled={busy} onClick={() => onShare(entry, "view")} type="button">
           Share to view
-        </button>
+        </BusyButton>
         <CopyButton className="text-button" label="Copy ID for Docs or WordPress" value={entry.id} />
       </span>
     );
@@ -226,14 +228,14 @@ function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke,
           {briefs.map((entry) => (
             <tr data-open={entry.id === openId ? "true" : undefined} key={entry.id}>
               <th scope="row">
-                <button className="text-button" disabled={busy} onClick={() => onOpen(entry)} type="button">
+                <BusyButton className="text-button" disabled={busy} onClick={() => onOpen(entry)} type="button">
                   {entry.keyword}
-                </button>
+                </BusyButton>
               </th>
               <td>
                 <select
                   aria-label={`Status of ${entry.keyword}`}
-                  disabled={busy}
+                  {...busyControl(busy)}
                   onChange={(event) => onStatus(entry, event.target.value)}
                   value={entry.status}
                 >
@@ -547,9 +549,9 @@ export default function ContentEditor({ reportId, serpAvailable }) {
             {checks.errorFor("content-brief-pages")}
           </>
         )}
-        <button className="app-button-secondary" disabled={state.status === "loading"} type="submit">
+        <BusyButton className="app-button-secondary" disabled={state.status === "loading"} type="submit">
           {state.status === "loading" ? "Reading the top pages…" : brief ? "Switch search term" : "Start writing"}
-        </button>
+        </BusyButton>
       </form>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {brief && score?.status === "ready" && (

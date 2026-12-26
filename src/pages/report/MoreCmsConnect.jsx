@@ -4,6 +4,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { connectCmsWithToken, startCmsConnection } from "../../lib/requests.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const TOKEN_FORMS = {
   ghost: {
@@ -135,9 +136,9 @@ function TokenForm({ provider, reportId }) {
           {checks.errorFor(fieldId(field.name))}
         </div>
       ))}
-      <button className="app-button" disabled={connect.isPending} type="submit">
+      <BusyButton className="app-button" disabled={connect.isPending} type="submit">
         {connect.isPending ? "Checking…" : <>Connect {form.title}</>}
-      </button>
+      </BusyButton>
       {connect.error && !isFieldError(connect.error) && (
         <p className="cms-note cms-error" role="alert">
           {connect.error.message}
@@ -156,9 +157,9 @@ function AppButton({ provider, label, help, reportId }) {
     <div className="cms-connect-option">
       <h3>{label}</h3>
       <p>{help}</p>
-      <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
+      <BusyButton className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
         Connect {label}
-      </button>
+      </BusyButton>
       {start.error && (
         <p className="cms-note cms-error" role="alert">
           {start.error.message}

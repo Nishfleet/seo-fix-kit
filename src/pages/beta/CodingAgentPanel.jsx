@@ -6,6 +6,9 @@ import { queryKeys } from "../../lib/queries.js";
 import { updateAiVisibilitySite } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { rangeText } from "../../../shared/rate-range.js";
+import { focusIfLost } from "../../lib/focus-revealed.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const MODE_LABELS = {
   auto: "Automatic: on when the site looks like a developer tool",
@@ -52,6 +55,7 @@ export function CodingAgentPanel({ site, summary }) {
   const mode = settings.mode || "auto";
   const active = mode === "on" || (mode === "auto" && settings.devTool === true);
   const [editing, setEditing] = useState(false);
+  const [askedToTrack, setAskedToTrack] = useState(false);
   const [prompts, setPrompts] = useState((settings.prompts || []).join("\n"));
   const save = useMutation({
     mutationFn: (/** @type {{ mode?: string, prompts?: string[] }} */ codingAgent) =>
@@ -66,15 +70,25 @@ export function CodingAgentPanel({ site, summary }) {
       <p className="quiet-note">
         Coding agents (Claude Code, Cursor, Codex) aren&apos;t tracked for this site because it doesn&apos;t look like a
         developer tool.{" "}
-        <button className="text-button" onClick={() => save.mutate({ mode: "on" })} type="button">
+        <BusyButton
+          busy={save.isPending}
+          className="text-button"
+          onClick={() => {
+            setAskedToTrack(true);
+            save.mutate({ mode: "on" });
+          }}
+          type="button"
+        >
           Track them anyway
-        </button>
+        </BusyButton>
       </p>
     );
   const brand = summary?.brand;
   return (
     <div className="aiv-local" aria-label="Coding agents">
-      <h3>Coding agents</h3>
+      <h3 ref={askedToTrack ? focusIfLost : undefined} tabIndex={-1}>
+        Coding agents
+      </h3>
       <p className="quiet-note">
         When a developer asks Claude Code, Cursor or Codex to build something, which tool does it install? We ask the
         engines as a coding agent and count how often they pick, install or just name you.
@@ -167,7 +181,7 @@ export function CodingAgentPanel({ site, summary }) {
       <div className="site-row-actions">
         <label htmlFor={`aiv-coding-mode-${site.id}`}>Track coding agents</label>
         <select
-          disabled={save.isPending}
+          {...busyControl(save.isPending)}
           id={`aiv-coding-mode-${site.id}`}
           onChange={(event) => save.mutate({ mode: event.target.value })}
           value={mode}
@@ -204,9 +218,9 @@ export function CodingAgentPanel({ site, summary }) {
             rows={5}
             value={prompts}
           />
-          <button className="app-button-secondary" disabled={save.isPending} type="submit">
+          <BusyButton className="app-button-secondary" disabled={save.isPending} type="submit">
             Save tasks
-          </button>
+          </BusyButton>
         </form>
       )}
     </div>

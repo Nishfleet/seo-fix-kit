@@ -1,4 +1,3 @@
-TS2339: Property 'crawlDated' does not exist on type '{ match: RegExp; sources: string[]; needs: string[]; rowsField?: undefined; stale?: undefined; crawlDated?
 TS7006: Parameter 'body' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

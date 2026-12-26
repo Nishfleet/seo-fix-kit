@@ -14,6 +14,7 @@ import { EdgeFixes } from "./EdgeFixes.jsx";
 import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
 import { Link } from "../../lib/router.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const AiFixes = lazyWithPreload(() => import("./AiFixesPanel.jsx"));
 const MoreConnect = lazyWithPreload(() => import("./MoreCmsConnect.jsx"));
@@ -158,7 +159,7 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
         (Plugins, Add New, Upload), then approve access on your site. Works with Yoast, Rank Math, SEOPress and All in
         One SEO.
       </p>
-      <button
+      <BusyButton
         className="app-button"
         disabled={start.isPending}
         onClick={() => start.mutate({ provider: "wordpress", body: { siteUrl: `https://${siteHost}` } })}
@@ -166,7 +167,7 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
         type="button"
       >
         Connect WordPress
-      </button>
+      </BusyButton>
       {refusalFor("wordpress")}
     </div>
   );
@@ -190,9 +191,9 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
         value={shop}
       />
       {fields.errorFor("cms-shop")}
-      <button className="app-button" disabled={start.isPending} type="submit">
+      <BusyButton className="app-button" disabled={start.isPending} type="submit">
         Connect Shopify
-      </button>
+      </BusyButton>
       {refusalFor("shopify")}
     </form>
   );
@@ -200,7 +201,7 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
     <div className="cms-connect-option">
       <h3>Webflow</h3>
       <p>Approve the site published at {siteHost}.</p>
-      <button
+      <BusyButton
         className="app-button"
         disabled={start.isPending}
         onClick={() => start.mutate({ provider: "webflow", body: {} })}
@@ -208,16 +209,16 @@ function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0
         type="button"
       >
         Connect Webflow
-      </button>
+      </BusyButton>
       {providers?.webflowEu && (
-        <button
+        <BusyButton
           className="app-button app-button-secondary"
           disabled={start.isPending}
           onClick={() => start.mutate({ provider: "webflow", body: { region: "eu" } })}
           type="button"
         >
           Connect a site on Webflow EU hosting
-        </button>
+        </BusyButton>
       )}
       {refusalFor("webflow")}
     </div>
@@ -426,7 +427,7 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
       )}
       {preview.rows.length > 0 && (
         <div className="cms-apply-row">
-          <button
+          <BusyButton
             className="app-button"
             disabled={!selected.size || apply.isPending}
             onClick={() => apply.mutate()}
@@ -439,7 +440,7 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
                 Apply {selected.size} change{selected.size === 1 ? "" : "s"}
               </>
             )}
-          </button>
+          </BusyButton>
           {unticked > 0 && <span className="cms-unticked">{`${unticked} left unticked`}</span>}
         </div>
       )}
@@ -532,33 +533,33 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
       )}
       {application.status === "applied" && (
         <div className="cms-actions">
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={act.isPending}
             onClick={() => act.mutate("verify")}
             type="button"
           >
             Check it worked
-          </button>
-          <button
+          </BusyButton>
+          <BusyButton
             className="app-button-secondary"
             disabled={act.isPending}
             onClick={() => act.mutate("rollback")}
             type="button"
           >
             Undo
-          </button>
+          </BusyButton>
         </div>
       )}
       {(application.status === "partially_rolled_back" || application.status === "partially_applied") && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={act.isPending}
           onClick={() => act.mutate("rollback")}
           type="button"
         >
           {application.status === "partially_applied" ? "Undo what was applied" : "Try undo again"}
-        </button>
+        </BusyButton>
       )}
     </li>
   );
@@ -704,7 +705,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
           )}
           {noticeNote}
           {!preview && (
-            <button
+            <BusyButton
               className="app-button"
               disabled={loadPreview.isPending}
               onClick={() => loadPreview.mutate()}
@@ -718,7 +719,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
                   Preview {data.candidateCount} fix{data.candidateCount === 1 ? "" : "es"}
                 </>
               )}
-            </button>
+            </BusyButton>
           )}
           {error && (
             <p className="cms-note cms-error" role="alert">

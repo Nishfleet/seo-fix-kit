@@ -2,6 +2,7 @@ import { contentTokens } from "./aeo-signals.js";
 
 const MAX_QUESTIONS = 8;
 
+/** @param {string} url */
 const hostOf = (url) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
@@ -10,6 +11,7 @@ const hostOf = (url) => {
   }
 };
 
+/** @param {string} url */
 const pageKey = (url) => {
   try {
     const parsed = new URL(url);
@@ -19,8 +21,12 @@ const pageKey = (url) => {
   }
 };
 
+/** @param {string} host
+ * @param {string} domain */
 const ownHost = (host, domain) => Boolean(domain) && (host === domain || host.endsWith(`.${domain}`));
 
+/** @param {unknown} keyword
+ * @param {unknown} prompt */
 export function promptMatch(keyword, prompt) {
   const wanted = contentTokens(keyword);
   if (!wanted.length) return 0;
@@ -30,6 +36,18 @@ export function promptMatch(keyword, prompt) {
   return share >= 0.6 ? share * 0.9 : 0;
 }
 
+/** @typedef {{ url: string, title?: unknown }} Citation */
+/** @typedef {{ error?: unknown, prompt: string, provider: string, mentioned?: unknown, cited?: unknown,
+ *   citations?: Citation[] | null }} AnswerSample */
+/** @typedef {{ source?: unknown, prompt: string, lostPage?: { url: string } | null, replacedPages?: Array<{ url: string }> | null,
+ *   withinNoise?: unknown }} LostCitation */
+/** @typedef {{ shown?: unknown, cited?: unknown, citedUrl?: string | null, sources?: unknown[] | null,
+ *   checkedAt?: unknown }} Overview */
+/** @typedef {{ provider: string, asks: number, named: number, cited: number }} EngineCell */
+/** @typedef {{ url: string, count: number, host?: string, title?: string }} CitedPage */
+
+/** @param {{ keyword?: string, url?: string, host?: unknown, samples?: AnswerSample[], lostCitations?: LostCitation[],
+ *   overview?: Overview | null, trackedAt?: string }} [input] */
 export function editorAiVisibility({
   keyword = "",
   url = "",
@@ -43,6 +61,7 @@ export function editorAiVisibility({
     .replace(/^www\./, "")
     .toLowerCase();
   const page = url ? pageKey(url) : "";
+  /** @type {Map<string, number>} */
   const matches = new Map();
   for (const sample of samples) {
     if (sample.error) continue;
@@ -54,14 +73,25 @@ export function editorAiVisibility({
     .slice(0, MAX_QUESTIONS)
     .map(([prompt]) => prompt);
   const chosen = new Set(prompts);
-  const engines = new Map(prompts.map((prompt) => [prompt, new Map()]));
+  const engines = new Map(
+    prompts.map((prompt) => [
+      prompt,
+      /** @type {Map<string, EngineCell>} @description filled per engine below */ (new Map())
+    ])
+  );
+  /** @type {Map<string, CitedPage>} */
   const ownPages = new Map();
+  /** @type {Map<string, CitedPage>} */
   const rivals = new Map();
   let pageCitations = 0;
+  /** @type {Set<string>} */
   const pagePrompts = new Set();
   for (const sample of samples) {
     if (sample.error || !chosen.has(sample.prompt)) continue;
-    const cell = engines.get(sample.prompt).get(sample.provider) || {
+    const cells = /** @type {Map<string, EngineCell>} @description chosen prompts all have one */ (
+      engines.get(sample.prompt)
+    );
+    const cell = cells.get(sample.provider) || {
       provider: sample.provider,
       asks: 0,
       named: 0,
@@ -70,7 +100,7 @@ export function editorAiVisibility({
     cell.asks += 1;
     if (sample.mentioned) cell.named += 1;
     if (sample.cited) cell.cited += 1;
-    engines.get(sample.prompt).set(sample.provider, cell);
+    cells.set(sample.provider, cell);
     for (const citation of Array.isArray(sample.citations) ? sample.citations : []) {
       const citedHost = hostOf(citation.url);
       if (!citedHost) continue;
@@ -93,6 +123,8 @@ export function editorAiVisibility({
       }
     }
   }
+  /** @param {Map<string, CitedPage>} map
+   * @param {number} limit */
   const rank = (map, limit) =>
     [...map.values()].sort((a, b) => b.count - a.count || a.url.localeCompare(b.url)).slice(0, limit);
   const lost = lostCitations
@@ -113,7 +145,14 @@ export function editorAiVisibility({
   return {
     keyword,
     trackedAt,
-    questions: prompts.map((prompt) => ({ prompt, engines: [...engines.get(prompt).values()] })),
+    questions: prompts.map((prompt) => ({
+      prompt,
+      engines: [
+        .../** @type {Map<string, EngineCell>} @description every chosen prompt has one */ (
+          engines.get(prompt)
+        ).values()
+      ]
+    })),
     ownPages: rank(ownPages, 5),
     rivalPages: rank(rivals, 8),
     page: page ? { url, citations: pageCitations, prompts: [...pagePrompts].slice(0, 5) } : null,

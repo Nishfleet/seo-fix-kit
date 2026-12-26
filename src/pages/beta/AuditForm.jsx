@@ -6,6 +6,7 @@ import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js"
 import { GRID_SIZES, GRID_SPACINGS_KM, MAPS_COST_USD, gridCostUsd } from "../../../shared/local-rank-grid.js";
 import { formatCount } from "../../lib/format.js";
 import { auditAddressError } from "../../../shared/audit-basics.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const CrawlSettingsFields = lazyRetry(() =>
   import("./CrawlSettingsFields.jsx").then((module) => ({ default: module.CrawlSettingsFields }))
@@ -148,9 +149,9 @@ export default function AuditForm({ busy, fields, formRef, newLook, onSubmit, st
           type="text"
           value={targetUrl}
         />
-        <button disabled={status === "loading" || status === "done"} type="submit">
+        <BusyButton disabled={status === "loading" || status === "done"} type="submit">
           {status === "loading" ? "Running…" : newLook ? "Run an audit" : "Run audit"}
-        </button>
+        </BusyButton>
       </div>
       {urlError && (
         <p className="audit-url-error" id="audit-url-error" role="alert">

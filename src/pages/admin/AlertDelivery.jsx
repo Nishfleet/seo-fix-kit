@@ -1,6 +1,7 @@
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { postAdminTestAlert } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 /** @description Where ops alerts go and whether the last ones arrived, with a button that sends a test alert through the same path. */
 export function AlertDelivery({ adminToken, delivery, onSent }) {
@@ -42,9 +43,9 @@ export function AlertDelivery({ adminToken, delivery, onSent }) {
       {!pushTargets.length && !delivery?.emailReady && (
         <StatusMessage tone="error">No alert can reach anyone. Set ALERT_NTFY_URL or the admin email.</StatusMessage>
       )}
-      <button className="action-link" disabled={sending} onClick={sendTest} type="button">
+      <BusyButton className="action-link" disabled={sending} onClick={sendTest} type="button">
         {sending ? "Sending" : "Send test alert"}
-      </button>
+      </BusyButton>
       {result?.delivered && (
         <StatusMessage tone="success">Sent by {carried(result)}. Check that it arrived.</StatusMessage>
       )}

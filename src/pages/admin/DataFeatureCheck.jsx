@@ -1,6 +1,7 @@
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { postAdminDataFeatureCheck } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const COLUMNS = ["Feature", "Result", "Detail", "Cost", "Time"];
 
@@ -31,9 +32,9 @@ export function DataFeatureCheck() {
         AI Mode, keyword volumes, keyword research, backlinks and AI search volume. Run it right after adding or topping
         up a key. DataForSEO costs a few cents in total; up to 5 runs a day.
       </p>
-      <button className="action-link" disabled={busy} onClick={run} type="button">
+      <BusyButton className="action-link" disabled={busy} onClick={run} type="button">
         {busy ? "Checking…" : "Run live data check"}
-      </button>
+      </BusyButton>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       {result && (
         <>

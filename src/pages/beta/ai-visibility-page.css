@@ -169,12 +169,12 @@
   font-size: 14px;
 }
 
-.aiv-menu button:hover:not(:disabled),
+.aiv-menu button:hover:not(:disabled, [aria-disabled="true"]),
 .aiv-menu button:focus-visible {
   background: var(--surface-hover);
 }
 
-.aiv-menu button:disabled {
+.aiv-menu button:is(:disabled, [aria-disabled="true"]) {
   color: var(--ink-muted);
   cursor: default;
 }

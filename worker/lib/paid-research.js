@@ -420,7 +420,10 @@ export async function keywordGapResearch(
       competitors: rivals.map((rival) => ({ domain: rival.target, size: rival.size || null })),
       ...multiKeywordGap(
         mine.keywords,
-        rivals.map((rival) => ({ domain: rival.target, keywords: rival.keywords })),
+        rivals.map((rival) => ({
+          domain: /** @type {string} @description rankedFor was asked about this domain */ (rival.target),
+          keywords: rival.keywords
+        })),
         {
           ownDomain: own
         }

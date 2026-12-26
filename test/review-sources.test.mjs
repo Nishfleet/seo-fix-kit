@@ -7,7 +7,9 @@ import {
   newLowReviews,
   sourceVelocity,
   trustpilotDomain,
-  tripadvisorLocationId
+  trustpilotReviews,
+  tripadvisorLocationId,
+  tripadvisorReviews
 } from "../shared/review-sources.js";
 import { lowStarAlertText } from "../shared/review-watch.js";
 import {
@@ -420,4 +422,13 @@ test("Google's held and rejected replies, and review checks that can't stall on 
   );
   const [bean] = db.rows("SELECT checked_at FROM review_sources WHERE site = 'bean.example'");
   assert.notEqual(bean.checked_at, "2026-12-05T00:00:00Z", "a source whose vendor is off is stamped, not retried");
+});
+
+test("a null entry in a provider's review list is skipped", () => {
+  for (const reviews of [
+    facebookReviews({ data: [null, { created_time: "2026-01-01", rating: 1 }] }),
+    trustpilotReviews({ reviews: [null, { id: "a", stars: 1 }] }),
+    tripadvisorReviews({ data: [null, { id: "b", rating: 1 }] })
+  ])
+    assert.equal(reviews.length, 1);
 });

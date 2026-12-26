@@ -3,6 +3,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { Badge } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { apiFetch } from "../../api.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const SSO_SETTINGS_KEY = ["sso-settings"];
 const loadSettings = () => apiFetch("/api/sso/settings", { fallbackError: "Your sign-in settings didn’t load." });
@@ -61,7 +62,7 @@ export function SsoCard() {
           </p>
         </div>
         {ready ? (
-          <button
+          <BusyButton
             aria-checked={enabled}
             aria-labelledby="sso-title"
             className={`app-switch${enabled ? " on" : ""}`}
@@ -71,7 +72,7 @@ export function SsoCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         ) : (
           !data.unlocked && (
             <div className="app-card-actions">
@@ -100,9 +101,14 @@ export function SsoCard() {
             </div>
           </dl>
           <div className="app-card-actions">
-            <button className="app-button" disabled={verify.isPending} onClick={() => verify.mutate()} type="button">
+            <BusyButton
+              className="app-button"
+              disabled={verify.isPending}
+              onClick={() => verify.mutate()}
+              type="button"
+            >
               {verify.isPending ? "Checking…" : "Check DNS"}
-            </button>
+            </BusyButton>
           </div>
         </>
       )}

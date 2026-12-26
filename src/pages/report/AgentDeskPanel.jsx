@@ -8,6 +8,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Link } from "../../lib/router.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const PLATFORMS = [
   ["cloudflareWorker", "Cloudflare"],
@@ -117,15 +118,15 @@ export default function AgentDeskPanel({ reportId }) {
           <p className="quiet-note">
             Answers refresh with each audit{data.indexedAt ? <>; last on {data.indexedAt.slice(0, 10)}</> : ""}.
           </p>
-          <button className="app-button-secondary" disabled={busy} onClick={() => change("DELETE")} type="button">
+          <BusyButton className="app-button-secondary" disabled={busy} onClick={() => change("DELETE")} type="button">
             Turn the desk off
-          </button>
+          </BusyButton>
         </div>
       ) : (
         data && (
-          <button className="app-button-secondary" disabled={busy} onClick={() => change("POST")} type="button">
+          <BusyButton className="app-button-secondary" disabled={busy} onClick={() => change("POST")} type="button">
             Turn on the agent desk
-          </button>
+          </BusyButton>
         )
       )}
       {desk.error && <LoadError error={desk.error} onRetry={() => desk.refetch()} />}

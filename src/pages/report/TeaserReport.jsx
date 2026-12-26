@@ -17,6 +17,7 @@ import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useLocationSelector } from "../../lib/router-hooks.js";
 import { Link } from "../../lib/router.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 const CHECKOUT_LEFT_OPEN = "You opened checkout earlier and didn’t finish it, so nothing was charged.";
@@ -359,7 +360,7 @@ export function TeaserReport({ report }) {
             <p className="quiet-note">We don&rsquo;t guarantee rankings or traffic.</p>
           </div>
           <span className="checkout-action">
-            <button
+            <BusyButton
               className="action-link paid-action"
               disabled={status === "submitting" || !["available", "error"].includes(pricing.status)}
               onClick={unlock}
@@ -370,7 +371,7 @@ export function TeaserReport({ report }) {
                 : stakes.total === 1
                   ? "Unlock the fix"
                   : `Unlock all ${formatCount(stakes.total)} fixes`}
-            </button>
+            </BusyButton>
             <Link className="app-button-secondary" to="/beta/billing">
               See plans
             </Link>
@@ -565,14 +566,14 @@ function NewTeaser({
                   )}
                 </p>
                 <EarlyBird offer={report.earlyBird} />
-                <button
+                <BusyButton
                   className="app-button rnl-teaser-buy"
                   disabled={status === "submitting" || !["available", "error"].includes(pricing.status)}
                   onClick={unlock}
                   type="button"
                 >
                   {buttonText}
-                </button>
+                </BusyButton>
                 <Link className="rnl-link" to="/beta/billing">
                   Or see plans that unlock every report
                 </Link>

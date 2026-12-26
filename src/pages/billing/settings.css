@@ -333,7 +333,7 @@
   padding: 0 14px;
 }
 
-.settings-dialog .danger-button:disabled {
+.settings-dialog .danger-button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.45;
 }
 
@@ -354,66 +354,6 @@
   color: var(--ink-3);
   font-size: 13px;
   white-space: nowrap;
-}
-
-.audit-widget-preview {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  margin: 0;
-}
-
-.audit-widget-preview-box {
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow-card, 0 1px 2px rgba(13, 19, 17, 0.06));
-  display: grid;
-  gap: 6px;
-  max-width: 340px;
-  padding: 20px;
-  width: 100%;
-}
-
-.audit-widget-preview-box strong {
-  color: var(--ink);
-  font-size: 16px;
-}
-
-.audit-widget-preview-box > span:nth-child(2) {
-  color: var(--ink-2);
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-
-.audit-widget-preview-label {
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.audit-widget-preview-field {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--ink-3);
-  font-size: 13px;
-  padding: 8px 10px;
-}
-
-.audit-widget-preview-button {
-  background: var(--btn-primary-bg);
-  border-radius: var(--radius);
-  color: var(--accent-ink, var(--bg));
-  font-size: 13px;
-  font-weight: 600;
-  margin-top: 6px;
-  padding: 9px 12px;
-  text-align: center;
-}
-
-.audit-widget-preview figcaption {
-  color: var(--ink-3);
-  font-size: 12px;
 }
 
 .plan-card {

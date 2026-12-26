@@ -5,6 +5,7 @@ import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSecurity } from "../../lib/requests.js";
 import { storageGet, storageSet } from "../../storage.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const DISMISSED_KEY = "sfk_passkey_nudge_dismissed";
 
@@ -29,9 +30,9 @@ export default function PasskeyNudge() {
     <section className="passkey-line" aria-label="Sign in without email">
       <p>
         Skip the email next time: sign in with Face ID, Touch ID, Windows Hello or your phone.{" "}
-        <button className="text-button" disabled={add.isPending} onClick={() => add.mutate()} type="button">
+        <BusyButton className="text-button" disabled={add.isPending} onClick={() => add.mutate()} type="button">
           {add.isPending ? "Waiting for your device…" : "Add a passkey"}
-        </button>
+        </BusyButton>
       </p>
       <button aria-label="Dismiss" className="passkey-line-dismiss" onClick={dismiss} type="button">
         ×
