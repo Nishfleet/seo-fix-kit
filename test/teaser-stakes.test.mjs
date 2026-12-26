@@ -73,7 +73,11 @@ test("the summary cards count problems the way the heading does, and a checkout 
   ];
   assert.deepEqual(problemCounts(problems), { critical: 0, warning: 2, notice: 4 });
   assert.equal(checkoutLeftOpen({ status: "checkout_created" }, null), true);
-  assert.equal(checkoutLeftOpen({ status: "checkout_created" }, "return"), false, "just back from Dodo: show the panel");
+  assert.equal(
+    checkoutLeftOpen({ status: "checkout_created" }, "return"),
+    false,
+    "just back from Dodo: show the panel"
+  );
   assert.equal(checkoutLeftOpen({ status: "paid" }, null), false);
   assert.equal(checkoutLeftOpen(null, null), false);
 });
