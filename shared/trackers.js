@@ -234,7 +234,13 @@ export function trackerRequest(provider, config, item, reportUrl = "", now = Dat
       },
       { title, body: markdown, labels: ["seo"] }
     );
-  if (provider === "gitlab") return gitlabIssueRequest(config, title, markdown, item.severity);
+  if (provider === "gitlab") {
+    const gitlab =
+      /** @type {{ site?: string, project: string, token: string }} @description cleanTrackerConfig keeps a GitLab config only with its token and project */ (
+        config
+      );
+    return gitlabIssueRequest(gitlab, title, markdown, item.severity);
+  }
   if (provider === "linear")
     return json(
       "https://api.linear.app/graphql",
