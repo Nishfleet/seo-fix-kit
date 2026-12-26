@@ -16,6 +16,14 @@ import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 import { workspaceSettings } from "./workspace-settings.js";
 import { DELETED_ACCOUNT_PREFIX, cleanText, isoSecondsFromNow, normalizeEmail } from "./text.js";
 
+/** @typedef {import("./shopify-billing.js").ShopifyConnection} ShopifyConnection */
+/** @typedef {keyof typeof BLOCKER_MESSAGES} DeletionBlocker */
+/** @typedef {{ count: number }} CountRow A SELECT COUNT(*) AS count row; an aggregate always returns one */
+/** @typedef {{ id: string, offer_key: string, status: string, subscription_id: string | null }} PlanRow An offer_entitlements row */
+/** @typedef {{ id: string, blob_key?: string }} DeletedReportRow */
+/** @typedef {{ reportId: string, key: string }} BlobKey */
+/** @typedef {{ reports: number, rowsChanged: number, storedFilesDeleted: number, storedFilesFailed: number, paymentRecordsKept: number }} DeletionSummary */
+
 const LIVE_DODO_PLAN = `source = 'dodo_subscription' AND (revoked_at IS NULL OR status IN ('paused', 'on_hold',
   'failed'))`;
 
@@ -89,7 +97,9 @@ const LATE_WRITE_PASSES = 2;
 
 const WHOLE_ADDRESS_EDGE_PUNCTUATION = ".,;:!?)]}>\"'`";
 
+/** @param {string} expression @param {string} needle */
 function wholeAddressMatch(expression, needle) {
+  /** @param {string} value */
   const spaced = (value) => `replace(replace(replace(replace(${value}, '@', ' '), '-', ' '), '_', ' '), '+', ' ')`;
   return `instr(' ' || rtrim(${spaced(expression)}, '${WHOLE_ADDRESS_EDGE_PUNCTUATION.replaceAll("'", "''")}') || ' ', ' ' || ${spaced(needle)} || ' ')`;
 }
@@ -103,51 +113,56 @@ const BLOCKER_MESSAGES = {
   open_checkout: `This account has a checkout that is still open. Finish the payment, or wait for the checkout to expire (${CHECKOUT_URL_TTL_HOURS} hours after it was opened), then delete the account.`
 };
 
+/** @param {string[]} blockers */
 const deletionBlockedMessage = (blockers) =>
   blockers
-    .map((blocker) => BLOCKER_MESSAGES[blocker])
+    .map((blocker) => BLOCKER_MESSAGES[/** @type {DeletionBlocker} */ (blocker)])
     .filter(Boolean)
     .join(" ") || BLOCKER_MESSAGES.invalid_email;
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<DeletionBlocker[]>} */
 async function accountDeletionBlockers(env, ownerEmail) {
   const now = new Date().toISOString();
   const cutoff = isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60);
   const [openRequests, subscriptions, shopifyPlans, fixPackCheckouts, monitoringCheckouts, planCheckouts] =
-    await Promise.all([
-      countFixRequestsIn(env, ownerEmail, OPEN_FIX_REQUEST_STATUSES).then((count) => ({ count })),
-      env.WAITLIST_DB.prepare(
-        `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_DODO_PLAN}`
-      )
-        .bind(ownerEmail)
-        .first(),
-      env.WAITLIST_DB.prepare(
-        `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_SHOPIFY_PLAN}`
-      )
-        .bind(ownerEmail)
-        .first(),
-      env.WAITLIST_DB.prepare(
-        `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND ${UNPAID_FIX_REQUEST} AND (
+    /** @type {CountRow[]} */ (
+      await Promise.all([
+        countFixRequestsIn(env, ownerEmail, OPEN_FIX_REQUEST_STATUSES).then((count) => ({ count })),
+        env.WAITLIST_DB.prepare(
+          `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_DODO_PLAN}`
+        )
+          .bind(ownerEmail)
+          .first(),
+        env.WAITLIST_DB.prepare(
+          `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_SHOPIFY_PLAN}`
+        )
+          .bind(ownerEmail)
+          .first(),
+        env.WAITLIST_DB.prepare(
+          `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND ${UNPAID_FIX_REQUEST} AND (
         checkout_lock_until > ? OR (COALESCE(checkout_session_id, '') != '' AND checkout_created_at > ?) )`
-      )
-        .bind(ownerEmail, now, cutoff)
-        .first(),
-      env.WAITLIST_DB.prepare(
-        `SELECT COUNT(*) AS count FROM monitoring_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
+        )
+          .bind(ownerEmail, now, cutoff)
+          .first(),
+        env.WAITLIST_DB.prepare(
+          `SELECT COUNT(*) AS count FROM monitoring_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
         COALESCE(s.checkout_session_id, '') != '' AND s.checkout_created_at > ? AND NOT EXISTS ( SELECT 1 FROM
         offer_entitlements e WHERE e.owner_email = s.owner_email AND e.source = 'dodo_subscription' AND e.updated_at
         >= s.checkout_created_at ) ) )`
-      )
-        .bind(ownerEmail, now, cutoff)
-        .first(),
-      env.WAITLIST_DB.prepare(
-        `SELECT COUNT(*) AS count FROM plan_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
+        )
+          .bind(ownerEmail, now, cutoff)
+          .first(),
+        env.WAITLIST_DB.prepare(
+          `SELECT COUNT(*) AS count FROM plan_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
         COALESCE(s.checkout_session_id, '') != '' AND s.checkout_created_at > ? AND NOT EXISTS ( SELECT 1 FROM
         offer_entitlements e WHERE e.owner_email = s.owner_email AND e.offer_key = s.offer_key AND e.source IN
         ('dodo_subscription', 'shopify_billing', 'shopify_billing_test') AND e.updated_at >= s.checkout_created_at ) ) )`
-      )
-        .bind(ownerEmail, now, cutoff)
-        .first()
-    ]);
+        )
+          .bind(ownerEmail, now, cutoff)
+          .first()
+      ])
+    );
+  /** @type {DeletionBlocker[]} */
   const blockers = [];
   if (openRequests.count) blockers.push("open_fix_pack");
   if (subscriptions.count || shopifyPlans.count) blockers.push("active_subscription");
@@ -157,6 +172,7 @@ async function accountDeletionBlockers(env, ownerEmail) {
 
 const DODO_ENDED = new Set(["cancelled", "canceled", "expired", "failed"]);
 
+/** @param {Env} env @param {string} subscriptionId */
 async function dodoSubscriptionEnded(env, subscriptionId) {
   try {
     await cancelDodoNow(env, subscriptionId, { comment: "Account deleted." });
@@ -164,13 +180,14 @@ async function dodoSubscriptionEnded(env, subscriptionId) {
   } catch (error) {
     const current = await fetchDodoSubscription(env, subscriptionId).catch(() => null);
     if (current && DODO_ENDED.has(current.status)) return true;
-    console.error("Dodo cancel on account deletion failed", error?.message || "");
+    console.error("Dodo cancel on account deletion failed", /** @type {Error | undefined} */ (error)?.message || "");
     return false;
   }
 }
 
 const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED"]);
 
+/** @param {ShopifyConnection} connection @param {string} id */
 async function shopifySubscriptionEnded(connection, id) {
   try {
     await cancelShopifySubscription(connection, id);
@@ -178,11 +195,12 @@ async function shopifySubscriptionEnded(connection, id) {
   } catch (error) {
     const current = await shopifyCharge(connection, id).catch(() => null);
     if (current && SHOPIFY_ENDED.has(current.status)) return true;
-    console.error("Shopify cancel on account deletion failed", error?.message || "");
+    console.error("Shopify cancel on account deletion failed", /** @type {Error | undefined} */ (error)?.message || "");
     return false;
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {PlanRow} row @param {string} live */
 async function markPlanCancelled(env, ownerEmail, row, live) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.batch([
@@ -205,7 +223,9 @@ async function markPlanCancelled(env, ownerEmail, row, live) {
   ]);
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function cancelShopifyPlansForDeletion(env, ownerEmail) {
+  /** @type {D1Result<PlanRow>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, status, subscription_id FROM offer_entitlements WHERE owner_email = ? AND
       ${LIVE_SHOPIFY_PLAN}`
@@ -222,21 +242,28 @@ async function cancelShopifyPlansForDeletion(env, ownerEmail) {
   if (lookupFailed) return;
   for (const row of results) {
     const ended = connection
-      ? Boolean(row.subscription_id) && (await shopifySubscriptionEnded(connection, row.subscription_id))
+      ? Boolean(row.subscription_id) &&
+        (await shopifySubscriptionEnded(
+          connection,
+          /** @type {string} Boolean() just checked it */ (row.subscription_id)
+        ))
       : Boolean(env.SHOPIFY_API_KEY && env.SHOPIFY_API_SECRET);
     if (ended) await markPlanCancelled(env, ownerEmail, row, LIVE_SHOPIFY_PLAN);
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function cancelSubscriptionsForDeletion(env, ownerEmail) {
   await cancelShopifyPlansForDeletion(env, ownerEmail);
   if (!dodoRetentionReady(env)) return;
+  /** @type {D1Result<PlanRow & { subscription_id: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, status, subscription_id FROM offer_entitlements WHERE owner_email = ? AND
       ${LIVE_DODO_PLAN} AND COALESCE(subscription_id, '') != ''`
   )
     .bind(ownerEmail)
     .all();
+  /** @type {Map<string, boolean>} */
   const ended = new Map();
   for (const row of results) {
     if (!ended.has(row.subscription_id)) {
@@ -246,7 +273,9 @@ async function cancelSubscriptionsForDeletion(env, ownerEmail) {
   }
 }
 
+/** @param {DeletedReportRow[]} reportRows @param {{ id: string }[]} shareRows */
 function reportBlobKeys(reportRows, shareRows) {
+  /** @type {BlobKey[]} */
   const keys = [];
   for (const row of reportRows) {
     if (row.blob_key) keys.push({ reportId: row.id, key: row.blob_key });
@@ -258,8 +287,10 @@ function reportBlobKeys(reportRows, shareRows) {
   return keys;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} pseudonym @param {string} now @param {string} loginBucketHash */
 function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
   const db = env.WAITLIST_DB;
+  /** @param {string} sql @param {...unknown} values */
   const run = (sql, ...values) => db.prepare(sql).bind(...values);
   const ownedReports = "SELECT id FROM audit_reports WHERE owner_email = ?";
   const ownedFixRequests = "SELECT id FROM fix_requests WHERE owner_email = ?";
@@ -538,6 +569,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
   return { statements, shareLinks, reports };
 }
 
+/** @param {Env} env @param {string} key */
 async function blobIsStored(env, key) {
   try {
     return Boolean(await env.REPORTS.head(key));
@@ -546,6 +578,7 @@ async function blobIsStored(env, key) {
   }
 }
 
+/** @param {Env} env @param {string[]} keys */
 async function clearReportBlobDeletionFailures(env, keys) {
   if (!keys.length) return;
   try {
@@ -558,13 +591,17 @@ async function clearReportBlobDeletionFailures(env, keys) {
   }
 }
 
+/** @param {Env} env @param {BlobKey[]} keys */
 async function deleteBlobs(env, keys) {
   if (!keys.length) return { deleted: 0, failed: 0 };
   let deleted = 0;
+  /** @type {string[]} */
   const confirmed = [];
+  /** @type {BlobKey[]} */
   const stillPresent = [];
   for (let index = 0; index < keys.length; index += R2_DELETE_CHUNK) {
     const chunk = keys.slice(index, index + R2_DELETE_CHUNK);
+    /** @type {BlobKey[]} */
     const stored = [];
     for (const entry of chunk) {
       if (await blobIsStored(env, entry.key)) stored.push(entry);
@@ -589,6 +626,7 @@ async function deleteBlobs(env, keys) {
   return { deleted, failed: stillPresent.length };
 }
 
+/** @param {Env} env @param {{ deletionId: string, actor: string, now: string, summary: DeletionSummary }} entry */
 async function recordDeletion(env, { deletionId, actor, now, summary }) {
   try {
     await env.WAITLIST_DB.prepare(
@@ -604,6 +642,7 @@ async function recordDeletion(env, { deletionId, actor, now, summary }) {
   }
 }
 
+/** @param {{ paymentRecordsKept: number, storedFilesFailed: number, t?: (text: string) => string }} details */
 function buildDeletionEmail({ paymentRecordsKept, storedFilesFailed, t = same }) {
   const kept = !paymentRecordsKept
     ? ""
@@ -670,11 +709,16 @@ async function sendDeletionConfirmation(env, ownerEmail, details, { language = "
     await sendWorkerEmail(env, { to: ownerEmail, ...message, tag: "account-deleted" });
     return true;
   } catch (error) {
-    console.error("Account deletion confirmation email failed", error?.message || "");
+    console.error(
+      "Account deletion confirmation email failed",
+      /** @type {Error | undefined} */ (error)?.message || ""
+    );
     return false;
   }
 }
 
+/** @param {Env} env @param {unknown} rawEmail @param {{ actor?: string }} [options]
+ * @returns {Promise<{ ok: false, blockers: DeletionBlocker[] } | ({ ok: true, deletionId: string, deletedAt: string, confirmationSent: boolean, auditRecorded: boolean } & DeletionSummary)>} */
 async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
   const ownerEmail = normalizeEmail(rawEmail);
   if (!ownerEmail) return { ok: false, blockers: ["invalid_email"] };
@@ -685,8 +729,9 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
   }
   if (blockers.length) return { ok: false, blockers };
 
-  const known = await env.WAITLIST_DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM audit_reports WHERE
+  const known = /** @type {CountRow} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM audit_reports WHERE
       owner_email = ?) + (SELECT COUNT(*) FROM audit_jobs WHERE owner_email = ?) + (SELECT COUNT(*) FROM
       audit_schedules WHERE owner_email = ?) + (SELECT COUNT(*) FROM beta_sessions WHERE owner_email = ?) + (SELECT
       COUNT(*) FROM access_events WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE owner_email
@@ -695,9 +740,10 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
       (SELECT COUNT(*) FROM email_preferences WHERE owner_email = ?) + (SELECT COUNT(*) FROM site_claims WHERE
       owner_email = ?) + (SELECT COUNT(*) FROM large_crawl_jobs WHERE owner_email = ?) + (SELECT COUNT(*) FROM
       team_members WHERE owner_email = ?) AS count`
-  )
-    .bind(...Array(14).fill(ownerEmail))
-    .first();
+    )
+      .bind(...Array(14).fill(ownerEmail))
+      .first()
+  );
   if (!known.count) return { ok: false, blockers: ["no_account"] };
 
   const regional = await workspaceSettings(env, ownerEmail);
@@ -715,7 +761,11 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     now,
     await sha256Hex(ownerEmail)
   );
-  const returned = (batchResults, statement) => batchResults[statements.indexOf(statement)].results;
+  /** @param {D1Result<unknown>[]} batchResults @param {D1PreparedStatement} statement */
+  const returned = (batchResults, statement) =>
+    /** @type {DeletedReportRow[]} the RETURNING id (and blob_key) rows */ (
+      batchResults[statements.indexOf(statement)].results
+    );
   const firstPass = await env.WAITLIST_DB.batch(statements);
   const reportRows = returned(firstPass, reports);
   const blobKeys = reportBlobKeys(reportRows, returned(firstPass, shareLinks));
@@ -740,12 +790,14 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     return 0;
   });
   blobs = { ...blobs, deleted: blobs.deleted + briefFiles + bingFiles };
-  const kept = await env.WAITLIST_DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE
+  const kept = /** @type {CountRow} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE
       owner_email = ?) AS count`
-  )
-    .bind(pseudonym, pseudonym)
-    .first();
+    )
+      .bind(pseudonym, pseudonym)
+      .first()
+  );
   const paymentRecordsKept = kept.count;
 
   const summary = {

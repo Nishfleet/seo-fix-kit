@@ -133,6 +133,7 @@ export interface ApplyResult extends BatchFailure {
   rolledBack?: boolean;
   restoreErrors?: { pageUrl: string; error: string }[];
   afterApply?: unknown;
+  heldKinds?: string[];
 }
 
 export interface RollbackResult {

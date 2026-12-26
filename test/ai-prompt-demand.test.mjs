@@ -90,7 +90,7 @@ test("targets, platforms and replies are read the way the data provider sends th
   assert.equal(mentionTarget(" "), null);
   assert.equal(mentionMarket("chat_gpt", "GB"), "US", "ChatGPT mention data is US only");
   assert.equal(mentionMarket("google", "GB"), "GB");
-  assert.equal(aiVolumeCostUsd(25), 0.0125);
+  assert.equal(aiVolumeCostUsd(25), 0.025);
   assert.deepEqual(parseAiVolumes(volumeReply)[0], {
     keyword: "best trail shoes",
     aiSearchVolume: 880,

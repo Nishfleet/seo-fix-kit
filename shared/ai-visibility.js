@@ -670,14 +670,25 @@ const promptKey = (text) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** @param {{ brand: { name: string, aliases?: string[], host: string }, competitors?: Array<{ name: string }>, report?: any, max?: number }} input
+const FOCUS_TEMPLATES = Object.freeze([
+  "Who makes the best %s?",
+  "What should I look for in %s?",
+  "How much does %s cost?",
+  "What problems does %s solve?",
+  "What are the main types of %s?"
+]);
+
+/** @description Suggested questions for a new site. With a focus topic, every suggestion comes from that one topic:
+ * the playbook's "fifteen questions about one topic beat a hundred about everything".
+ * @param {{ brand: { name: string, aliases?: string[], host: string }, competitors?: Array<{ name: string }>, report?: any, max?: number, focus?: unknown }} input
  * @returns {Array<{ text: string, source: string }>}
  */
 export function buildBuyerPrompts({
   brand,
   competitors = [],
   report = null,
-  max = AI_VISIBILITY_LIMITS.defaultPrompts
+  max = AI_VISIBILITY_LIMITS.defaultPrompts,
+  focus = ""
 }) {
   const limit = Math.max(1, Math.min(AI_VISIBILITY_LIMITS.prompts, Math.floor(max) || 1));
   const names = [brand.name, ...(brand.aliases || []), brand.host].filter(Boolean);
@@ -692,6 +703,22 @@ export function buildBuyerPrompts({
     keys.add(key);
     out.push({ text: clean, source });
   };
+  const topic = cleanText(focus, 60)
+    .replace(/[?.!]+$/, "")
+    .trim();
+  const focusWords = promptKey(topic)
+    .split(" ")
+    .filter((word) => word.length >= 3);
+  /** @param {unknown} text */
+  const onTopic = (text) => {
+    if (!focusWords.length) return true;
+    const key = ` ${promptKey(String(text || ""))} `;
+    return focusWords.some((word) => key.includes(` ${word.slice(0, Math.max(3, word.length - 1))}`));
+  };
+  if (topic) {
+    const phrase = topicInSentence(topic);
+    for (const template of FOCUS_TEMPLATES) add(template.replace("%s", phrase), "focus");
+  }
 
   const queries = (report?.keywordRankAudit?.rows || [])
     .slice()
@@ -702,7 +729,7 @@ export function buildBuyerPrompts({
   for (const row of queries) {
     const query = row.query || row.normalizedQuery || "";
     if (String(query).split(/\s+/).filter(Boolean).length < 2) continue;
-    if (firstMention(query, names) >= 0) continue;
+    if (firstMention(query, names) >= 0 || !onTopic(query)) continue;
     add(asQuestion(query), "search");
     if (out.length >= Math.ceil(limit / 2)) break;
   }
@@ -711,6 +738,7 @@ export function buildBuyerPrompts({
   const templates = ["Who makes the best %s?", "Which companies offer %s?", "What should I look for in %s?"];
   let used = 0;
   for (const page of pages) {
+    if (!onTopic([page.title, page.h1, page.url || page.path].join(" "))) continue;
     for (const topic of [
       ...titleTopics(page.title, brand.name, brand.host),
       ...titleTopics(page.h1, brand.name, brand.host)

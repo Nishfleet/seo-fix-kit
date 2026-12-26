@@ -8,16 +8,19 @@ import { dataAllowanceForOwner } from "../../lib/spend-budget.js";
 import { apiTokenResponse } from "./tokens.js";
 import { apiWebhookResponse } from "./webhooks.js";
 
+/** @param {Request} request @param {Env} env */
 export async function getDeveloperApiSummary(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
+  /** @type {Promise<D1Result<import("./tokens.js").ApiTokenView & { id: string }>>} */
+  const tokenRows = env.WAITLIST_DB.prepare(
+    `SELECT * FROM api_tokens WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 20`
+  )
+    .bind(access.ownerEmail)
+    .all();
   const [tokens, webhooks] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT * FROM api_tokens WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 20`
-    )
-      .bind(access.ownerEmail)
-      .all(),
+    tokenRows,
     env.WAITLIST_DB.prepare(
       `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 20`
     )
@@ -76,6 +79,7 @@ export async function getDeveloperApiSummary(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetUsage(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -87,6 +91,10 @@ export async function apiGetUsage(request, env) {
   const used = (await apiKeyUsage(env, [access.apiTokenId]))[access.apiTokenId] || 0;
   const limit = apiKeyMonthlyLimit(row?.monthly_limit) || null;
   const allowance = await dataAllowanceForOwner(env, access.ownerEmail, access.accessMode);
+  const byFeature =
+    /** @type {{ byFeature?: ReturnType<typeof import("../../../shared/pricing-flags.js").spendByFeature> }} the no-plan answer has none */ (
+      allowance
+    ).byFeature || [];
   return jsonNoStore({
     ok: true,
     key: {
@@ -106,7 +114,7 @@ export async function apiGetUsage(request, env) {
       spent_usd: allowance.spentUsd,
       left_usd: allowance.leftUsd,
       percent: allowance.percent,
-      by_feature: (allowance.byFeature || []).map((row) => ({ feature: row.feature, usd: row.usd, calls: row.calls }))
+      by_feature: byFeature.map((row) => ({ feature: row.feature, usd: row.usd, calls: row.calls }))
     }
   });
 }

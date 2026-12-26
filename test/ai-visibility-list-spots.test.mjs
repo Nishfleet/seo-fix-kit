@@ -67,3 +67,20 @@ test("cited lists are sorted by how many questions cite them, then by citations"
     ]
   );
 });
+
+test("standing says who most of the cited lists put first, because answers side with most lists", () => {
+  const lists = [
+    { includesYou: true, yourSpot: 3, rivalSpots: [{ name: "Rival", spot: 1 }] },
+    { includesYou: true, yourSpot: 2, rivalSpots: [{ name: "Rival", spot: 1 }] },
+    { includesYou: true, yourSpot: 1, rivalSpots: [{ name: "Rival", spot: 2 }] },
+    { includesYou: false, yourSpot: null, rivalSpots: [{ name: "Other", spot: 4 }] }
+  ];
+  assert.deepEqual(listStanding(lists).firstPick, { name: "Rival", you: false, lists: 2, of: 3 });
+  assert.deepEqual(listStanding(lists.slice(2)).firstPick, undefined, "one list with a first pick isn't a poll");
+  const youLead = [
+    { includesYou: true, yourSpot: 1, rivalSpots: [] },
+    { includesYou: true, yourSpot: 1, rivalSpots: [{ name: "Rival", spot: 2 }] },
+    { includesYou: true, yourSpot: 2, rivalSpots: [{ name: "Rival", spot: 1 }] }
+  ];
+  assert.deepEqual(listStanding(youLead).firstPick, { name: "", you: true, lists: 2, of: 3 });
+});

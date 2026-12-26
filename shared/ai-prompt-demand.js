@@ -1,5 +1,5 @@
 export const AI_VOLUME_MAX_KEYWORDS = 50;
-export const aiVolumeCostUsd = (count) => Math.round((0.01 + 0.0001 * count) * 10000) / 10000;
+export const aiVolumeCostUsd = (count) => Math.round((0.02 + 0.0002 * count) * 10000) / 10000;
 export const LLM_MENTION_CALLS = 3;
 export const LLM_MENTION_CALL_USD = 0.1;
 export const LLM_MENTIONS_COST_USD = LLM_MENTION_CALLS * LLM_MENTION_CALL_USD;
