@@ -17,6 +17,8 @@ import { TREND_CHECKS, enc, get, send, KEYS, plural, signed } from "./helpers.js
 import { Dialog } from "./Dialog.jsx";
 import { AccessChecklist, IntakeLink, IntakeAnswers } from "./Intake.jsx";
 import { Link } from "../../../lib/router.jsx";
+import { BusyButton } from "../../../components/BusyButton.jsx";
+import { busyControl } from "../../../lib/busy-control.js";
 
 export function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevious = null, position = "" }) {
   const name = client.name || client.host;
@@ -192,9 +194,9 @@ function ClientDetails({ client, look, workspace }) {
                   type="email"
                   value={portalEmail}
                 />
-                <button className="app-button-secondary" disabled={addUser.isPending} type="submit">
+                <BusyButton className="app-button-secondary" disabled={addUser.isPending} type="submit">
                   {addUser.isPending ? "Adding…" : "Add login"}
-                </button>
+                </BusyButton>
               </div>
               {portalChecks.errorFor(`portal-${client.host}`)}
             </form>
@@ -219,7 +221,7 @@ function ClientDetails({ client, look, workspace }) {
               <div className="regional-field">
                 <label htmlFor={`client-language-${client.host}`}>Report and email language</label>
                 <select
-                  disabled={update.isPending}
+                  {...busyControl(update.isPending)}
                   id={`client-language-${client.host}`}
                   onChange={(event) => setRegionalField("language", event.target.value)}
                   value={regional.language}
@@ -236,7 +238,7 @@ function ClientDetails({ client, look, workspace }) {
                 <label htmlFor={`client-zone-${client.host}`}>Time zone for report emails</label>
                 <TimeZoneSelect
                   defaultLabel={`Workspace default (${workspace?.timeZone || "UTC"})`}
-                  disabled={update.isPending}
+                  busy={update.isPending}
                   id={`client-zone-${client.host}`}
                   onChange={(timeZone) => setRegionalField("timeZone", timeZone)}
                   value={regional.timeZone}
@@ -248,14 +250,14 @@ function ClientDetails({ client, look, workspace }) {
         <Section label="More" value={client.archived ? "Restore client" : "Intake link, archive"}>
           <div className="agency-actions">
             {!client.archived && <IntakeLink host={client.host} manage url={client.intakeUrl} />}
-            <button
+            <BusyButton
               className="text-button"
               disabled={update.isPending}
               onClick={() => update.mutate({ archived: !client.archived })}
               type="button"
             >
               {client.archived ? "Restore client" : "Archive client"}
-            </button>
+            </BusyButton>
           </div>
         </Section>
       </div>
@@ -338,9 +340,9 @@ function WorkLog({ host }) {
           required
           value={note}
         />
-        <button className="app-button-secondary" disabled={add.isPending} type="submit">
+        <BusyButton className="app-button-secondary" disabled={add.isPending} type="submit">
           Add note
-        </button>
+        </BusyButton>
       </form>
       {checks.errorFor(`log-note-${host}`)}
       {log.isPending && <SkeletonRows rows={2} label="Loading the work log" />}

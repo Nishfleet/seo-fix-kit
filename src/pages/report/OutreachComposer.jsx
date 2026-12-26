@@ -20,6 +20,7 @@ import {
 } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const PROVIDER_LABELS = { google: "Gmail", microsoft: "Outlook" };
 
@@ -285,9 +286,14 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
           </option>
         ))}
       </select>
-      <button className="app-button-secondary outreach-ai" disabled={state.busy} onClick={writeWithAi} type="button">
+      <BusyButton
+        className="app-button-secondary outreach-ai"
+        disabled={state.busy}
+        onClick={writeWithAi}
+        type="button"
+      >
         Write it for this site with AI
-      </button>
+      </BusyButton>
       {(template.body || "").includes("{proof_lines}") && (
         <ProofFields onChange={changeProof} proof={proof} site={site} />
       )}
@@ -380,7 +386,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       )}
       {state.message && <StatusMessage tone={state.tone || undefined}>{state.message}</StatusMessage>}
       <div className="link-engine-actions">
-        <button
+        <BusyButton
           className="app-button"
           disabled={!connected || state.busy || blanks.length > 0 || Boolean(contactCheck.blocked)}
           type="submit"
@@ -392,7 +398,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
           ) : (
             "Connect a mailbox to send"
           )}
-        </button>
+        </BusyButton>
         {templateName === null ? (
           <button className="app-button-secondary" onClick={() => setTemplateName("")} type="button">
             Save as template
@@ -405,14 +411,14 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
               placeholder="Template name"
               value={templateName}
             />
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={!templateName.trim()}
               onClick={saveAsTemplate}
               type="button"
             >
               Save template
-            </button>
+            </BusyButton>
           </>
         )}
       </div>

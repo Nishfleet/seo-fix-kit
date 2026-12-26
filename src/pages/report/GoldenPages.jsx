@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queries.js";
 import { loadGoldenPages } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const percent = (value) => `${Math.round((Number(value) || 0) * 1000) / 10}%`;
 const number = (value) => new Intl.NumberFormat().format(Math.round(Number(value) || 0));
@@ -69,14 +70,14 @@ export default function GoldenPages({ reportId, busy, onWrite }) {
           </p>
         </div>
         {writable.length > 0 && (
-          <button
+          <BusyButton
             className="app-button"
             disabled={busy}
             onClick={() => onWrite(writable.map((page) => page.pageUrl))}
             type="button"
           >
             {busy ? "Writing…" : <>Write {writable.length} from top searches</>}
-          </button>
+          </BusyButton>
         )}
       </div>
       {golden.pages.length > 0 && (

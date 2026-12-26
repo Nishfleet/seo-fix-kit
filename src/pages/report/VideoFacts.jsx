@@ -4,6 +4,8 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { fetchLinkOutreach, runLinkOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { focusRevealed } from "../../lib/focus-revealed.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 /** @description Facts from one of the prospect's own recent YouTube videos, each linked to the moment it was said,
  * so a pitch can open with something new. Shows nothing unless the server says the feature is on.
@@ -50,14 +52,15 @@ export function VideoFacts({ reportId, domain }) {
         inputMode="url"
         onChange={(event) => setLink(event.target.value)}
         placeholder="https://www.youtube.com/watch?v=…"
+        ref={focusRevealed}
         required
         type="url"
         value={link}
       />
       {checks.errorFor(field)}
-      <button className="app-button-secondary" disabled={state.busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={state.busy} type="submit">
         {state.busy ? "Watching…" : "Find facts"}
-      </button>
+      </BusyButton>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.read && !facts.length && (
         <StatusMessage>No specific facts in the first 20 minutes. Try a different video.</StatusMessage>

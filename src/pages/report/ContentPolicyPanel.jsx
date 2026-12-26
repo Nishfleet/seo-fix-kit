@@ -3,6 +3,8 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { contentPolicyQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const EXAMPLE = `ban: guaranteed results
 require /blog/: This post contains affiliate links
@@ -90,7 +92,7 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
         <label>
           Rules
           <textarea
-            disabled={loaded.isPending}
+            {...busyControl(loaded.isPending)}
             onChange={(event) => setTyped(event.target.value)}
             placeholder={EXAMPLE}
             rows={5}
@@ -102,9 +104,9 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
           Start each line with ban:, require: or brand:. Add a path after require to limit it to a section, like require
           /blog/:. Wrap a phrase in slashes for a pattern, like ban: /free\s+forever/i.
         </p>
-        <button className="app-button-secondary" disabled={state.busy || rules === saved} type="submit">
+        <BusyButton className="app-button-secondary" disabled={state.busy || rules === saved} type="submit">
           {state.busy ? "Saving…" : "Save rules"}
-        </button>
+        </BusyButton>
         {state.note && <p role="status">{state.note}</p>}
         {state.error && <p role="alert">{state.error}</p>}
       </form>

@@ -667,7 +667,7 @@ details:not([open]) > .report-menu-panel {
   color: var(--ink);
 }
 
-.app-shell .report-layout .paid-panel-line .paid-action:hover:not(:disabled) {
+.app-shell .report-layout .paid-panel-line .paid-action:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--surface-hover);
   color: var(--ink);
 }

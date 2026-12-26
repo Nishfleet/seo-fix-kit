@@ -3,6 +3,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { beforeAfterText, formatDate, datetimeLocalValue } from "../../lib/format.js";
 import { statusLabel } from "../../lib/labels.js";
 import { patchAdminFixRequest } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export function FixPackQueue({ adminToken, emailConfigured, requests, opsHealth, statusCounts, onUpdated }) {
   const [drafts, setDrafts] = useState({});
@@ -178,14 +179,14 @@ export function FixPackQueue({ adminToken, emailConfigured, requests, opsHealth,
                   {request.lastNotificationAt && <span> · Notified {formatDate(request.lastNotificationAt)}</span>}
                   {request.notificationError && <span> · {request.notificationError}</span>}
                 </div>
-                <button
+                <BusyButton
                   className="action-link paid-action"
                   disabled={savingId === request.id}
                   onClick={() => save(request)}
                   type="button"
                 >
                   {savingId === request.id ? "Saving" : "Save"}
-                </button>
+                </BusyButton>
               </div>
             </article>
           );

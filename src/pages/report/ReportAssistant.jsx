@@ -2,6 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { askReportAssistant } from "../../lib/requests.js";
 import { tidySpokenQuestion } from "../../lib/spoken-question.js";
+import { focusIfLost } from "../../lib/focus-revealed.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const STARTERS = ["What should I fix first?", "Why is my score not higher?", "Which pages need the most work?"];
 const MAX_QUESTION = 500;
@@ -100,7 +102,7 @@ export default function ReportAssistant({ reportId }) {
         <h2 id="assistant-heading">Questions about your audit, answered from its findings</h2>
       </div>
       {turns.map((turn, index) => (
-        <div className="cms-edge" key={`${index}-${turn.question}`}>
+        <div className="cms-edge" key={`${index}-${turn.question}`} ref={focusIfLost} tabIndex={-1}>
           <p>
             <strong>{turn.question}</strong>
           </p>
@@ -116,9 +118,9 @@ export default function ReportAssistant({ reportId }) {
       {turns.length === 0 && (
         <div className="severity-filter" role="group" aria-label="Suggested questions">
           {STARTERS.map((starter) => (
-            <button disabled={ask.isPending} key={starter} onClick={() => submit(starter)} type="button">
+            <BusyButton disabled={ask.isPending} key={starter} onClick={() => submit(starter)} type="button">
               {starter}
-            </button>
+            </BusyButton>
           ))}
         </div>
       )}
@@ -139,11 +141,11 @@ export default function ReportAssistant({ reportId }) {
           value={question}
         />
         <div className="cms-edge-actions">
-          <button className="app-button" disabled={ask.isPending} type="submit">
+          <BusyButton className="app-button" disabled={ask.isPending} type="submit">
             {ask.isPending ? "Thinking…" : "Ask"}
-          </button>
+          </BusyButton>
           {voice.supported && (
-            <button
+            <BusyButton
               aria-pressed={voice.listening}
               className="text-button assistant-voice"
               disabled={ask.isPending}
@@ -152,7 +154,7 @@ export default function ReportAssistant({ reportId }) {
               type="button"
             >
               {voice.listening ? "Stop listening" : "Ask by voice"}
-            </button>
+            </BusyButton>
           )}
         </div>
         {voice.listening && (

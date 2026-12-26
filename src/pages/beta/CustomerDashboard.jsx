@@ -23,6 +23,7 @@ import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const IntegrationsTab = lazy(() => import("./IntegrationsTab.jsx"));
 const WebhookEventsEditor = lazy(() => import("./WebhookEvents.jsx"));
@@ -195,14 +196,14 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
           )}
           {loaded ? <ReportRows detailed reports={reports} /> : <SkeletonRows label="Loading reports" />}
           {reportPages.hasNextPage && (
-            <button
+            <BusyButton
               className="app-button-secondary app-load-more"
               disabled={reportPages.isFetchingNextPage}
               onClick={() => reportPages.fetchNextPage()}
               type="button"
             >
               {reportPages.isFetchingNextPage ? "Loading…" : "Show older reports"}
-            </button>
+            </BusyButton>
           )}
         </section>
       )}
@@ -304,12 +305,12 @@ function KeyCapCell({ busy, onSave, token }) {
           type="number"
           value={value}
         />
-        <button className="app-button-secondary" disabled={busy} type="submit">
+        <BusyButton className="app-button-secondary" disabled={busy} type="submit">
           Save
-        </button>
-        <button className="key-cap-link" disabled={busy} onClick={() => setEditing(false)} type="button">
+        </BusyButton>
+        <BusyButton className="key-cap-link" disabled={busy} onClick={() => setEditing(false)} type="button">
           Cancel
-        </button>
+        </BusyButton>
         {checks.errorFor(`key-cap-${token.id}`)}
       </form>
     );
@@ -326,7 +327,7 @@ function KeyCapCell({ busy, onSave, token }) {
           <>{`${used} units`}</>
         )}
       </span>
-      <button
+      <BusyButton
         className="key-cap-link"
         disabled={busy}
         onClick={() => {
@@ -336,7 +337,7 @@ function KeyCapCell({ busy, onSave, token }) {
         type="button"
       >
         {capped ? "Change cap" : "Set cap"}
-      </button>
+      </BusyButton>
     </span>
   );
 }
@@ -567,7 +568,7 @@ export function DeveloperApiPanel({
                 <label htmlFor="api-key-name">Name (optional)</label>
                 <input
                   autoComplete="off"
-                  disabled={busy || loading}
+                  {...busyControl(busy || loading)}
                   id="api-key-name"
                   maxLength={80}
                   onChange={(event) => setKeyName(event.target.value)}
@@ -578,7 +579,7 @@ export function DeveloperApiPanel({
                 />
                 <label htmlFor="api-key-access">Access</label>
                 <select
-                  disabled={busy || loading}
+                  {...busyControl(busy || loading)}
                   id="api-key-access"
                   onChange={(event) => setKeyAccess(event.target.value)}
                   value={keyAccess}
@@ -590,7 +591,7 @@ export function DeveloperApiPanel({
                   <label className="checkbox-row" htmlFor="api-key-cms-write">
                     <input
                       checked={keyCmsWrite}
-                      disabled={busy || loading}
+                      {...busyControl(busy || loading)}
                       id="api-key-cms-write"
                       onChange={(event) => setKeyCmsWrite(event.target.checked)}
                       type="checkbox"
@@ -601,7 +602,7 @@ export function DeveloperApiPanel({
                 )}
                 <label htmlFor="api-key-expiry">Expires</label>
                 <select
-                  disabled={busy || loading}
+                  {...busyControl(busy || loading)}
                   id="api-key-expiry"
                   onChange={(event) => setKeyExpiry(event.target.value)}
                   value={keyExpiry}
@@ -827,7 +828,7 @@ export function DeveloperApiPanel({
                       {webhook.lastDeliveryStatus ? <>{` · last delivery: ${webhook.lastDeliveryStatus}`}</> : ""}
                     </span>
                     <span role="cell" className="app-table-action">
-                      <button
+                      <BusyButton
                         aria-expanded={editingHook === webhook.id}
                         className="text-button"
                         disabled={busy}
@@ -835,7 +836,7 @@ export function DeveloperApiPanel({
                         type="button"
                       >
                         Edit alerts
-                      </button>
+                      </BusyButton>
                       {webhook.kind === "webhook" && onWebhookRotate && (
                         <ConfirmButton
                           confirmLabel="Replace secret"

@@ -11,6 +11,7 @@ import {
 } from "../../lib/requests.js";
 import { REMIND_DAY_CHOICES, parseCustomers } from "../../../shared/review-request-send.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const MAILBOX_LABELS = { google: "Gmail", microsoft: "Outlook" };
 const STATUS_LABELS = {
@@ -122,9 +123,9 @@ function SmsLine({ sms, onChange }) {
           />
         </label>
       </div>
-      <button className="app-button-secondary" disabled={busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={busy} type="submit">
         {busy ? "Checking…" : "Connect Twilio"}
-      </button>
+      </BusyButton>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </form>
   );
@@ -238,13 +239,13 @@ export default function ReviewRequestSender({ reportId, subject, email, sms, des
                 ))}
               </select>
             </label>
-            <button className="app-button" disabled={!reachable || busy === "send"} onClick={submit} type="button">
+            <BusyButton className="app-button" disabled={!reachable || busy === "send"} onClick={submit} type="button">
               {busy === "send"
                 ? "Sending…"
                 : reachable
                   ? `Send to ${formatCount(reachable)} ${reachable === 1 ? "customer" : "customers"}`
                   : "Send requests"}
-            </button>
+            </BusyButton>
           </div>
           <p className="quiet-note">
             Everyone gets the same message, with an opt-out link. Nobody is asked twice within 90 days, and anyone who
@@ -264,9 +265,9 @@ export default function ReviewRequestSender({ reportId, subject, email, sms, des
           {totals.queued > 0 && (
             <p className="quiet-note">
               {formatCount(totals.queued)} waiting to send, up to 100 emails or 200 texts a day.{" "}
-              <button className="text-button" disabled={busy === "stop"} onClick={stop} type="button">
+              <BusyButton className="text-button" disabled={busy === "stop"} onClick={stop} type="button">
                 Stop them
-              </button>
+              </BusyButton>
             </p>
           )}
           <ul className="review-sender-recent">

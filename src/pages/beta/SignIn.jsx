@@ -5,6 +5,7 @@ import { CHECK_URL_KEY } from "../../lib/constants.js";
 import { storageGet } from "../../storage.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import "./sign-in.css";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const loadSent = () => import("./SignInSent.jsx");
 const SignInSent = lazy(() => loadSent().then((module) => ({ default: module.SignInSent })));
@@ -212,7 +213,7 @@ export function SignIn({
                   )}
                 </>
               )}
-              <button className="signin-submit" disabled={busy} type="submit">
+              <BusyButton className="signin-submit" disabled={busy} type="submit">
                 {busy
                   ? useCode
                     ? "Signing in…"
@@ -222,7 +223,7 @@ export function SignIn({
                     : signingUp
                       ? "Create my account"
                       : "Email me a sign-in link"}
-              </button>
+              </BusyButton>
               <p className={`form-message ${passkey.message ? "error" : status}`} aria-live="polite">
                 {passkey.message ||
                   message ||
@@ -250,9 +251,9 @@ export function SignIn({
             </Suspense>
             <div className="signin-alt">
               {canUsePasskey && (
-                <button className="signin-secondary" disabled={busy} onClick={passkeySignIn} type="button">
+                <BusyButton className="signin-secondary" disabled={busy} onClick={passkeySignIn} type="button">
                   {passkey.status === "working" ? "Waiting for your passkey…" : "Sign in with a passkey"}
-                </button>
+                </BusyButton>
               )}
               {useCode ? (
                 <button className="text-button" onClick={() => setUseCode(false)} type="button">

@@ -4,6 +4,7 @@ import { formatDate } from "../../lib/format.js";
 import { auditLogQuery } from "../../lib/settings-tab-queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export default function ActivityCard() {
   const log = useInfiniteQuery(auditLogQuery);
@@ -55,14 +56,15 @@ export default function ActivityCard() {
             ))}
           </div>
           {(log.hasNextPage || log.data.pages.length > 1) && (
-            <button
-              aria-disabled={log.isFetchingNextPage || !log.hasNextPage || undefined}
+            <BusyButton
+              busy={log.isFetchingNextPage}
               className="text-button"
-              onClick={() => log.hasNextPage && !log.isFetchingNextPage && log.fetchNextPage()}
+              disabled={!log.hasNextPage}
+              onClick={() => log.fetchNextPage()}
               type="button"
             >
               {log.isFetchingNextPage ? "Loading…" : log.hasNextPage ? "Show older activity" : "No older activity"}
-            </button>
+            </BusyButton>
           )}
         </>
       ) : (

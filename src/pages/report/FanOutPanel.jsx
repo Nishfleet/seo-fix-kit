@@ -6,6 +6,7 @@ import { fanOutQuery } from "./report-view-queries.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const ENGINE_LABELS = { perplexity: "Perplexity", gemini: "Gemini", openai: "ChatGPT", anthropic: "Claude" };
 
@@ -60,7 +61,7 @@ export function FanOutPanel({ reportId }) {
         <StatusMessage>This check isn&apos;t switched on yet.</StatusMessage>
       ) : (
         <div className="fan-out-actions">
-          <button
+          <BusyButton
             type="button"
             className="app-button"
             onClick={run}
@@ -71,7 +72,7 @@ export function FanOutPanel({ reportId }) {
               : result
                 ? "Check again"
                 : "Find the follow-up searches"}
-          </button>
+          </BusyButton>
           {result && !view.canRun && view.refreshAt ? (
             <small>Next check available {dateOnly(view.refreshAt)}.</small>
           ) : null}

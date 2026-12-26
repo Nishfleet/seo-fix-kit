@@ -1,4 +1,5 @@
 import { FREE_TOOLS, TOOL_CATEGORIES, defaultValues, toolBySlug } from "../../shared/free-tools/catalog.js";
+import { SEO_CHECKLIST } from "../../shared/free-tools/checklist.js";
 import {
   esc,
   renderChecklist,
@@ -249,7 +250,7 @@ function toolPageHtml(origin, tool, { newLook = false } = {}) {
   const values = defaultValues(shown);
   const related = tool.related.map(toolBySlug).filter(Boolean);
   const workspace = tool.checklist
-    ? renderChecklist(tool.checklist)
+    ? renderChecklist(SEO_CHECKLIST)
     : `<div class="tool-workspace${newLook && tool.live ? " is-live" : ""}" data-tool="${esc(tool.slug)}">
         <section class="tool-panel" aria-labelledby="tool-input-title">
           <div class="tool-panel-head">

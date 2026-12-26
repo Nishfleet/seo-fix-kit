@@ -6,6 +6,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { disconnectBingWebmaster, fetchBingWebmasterStatus, saveBingWebmasterKey } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export function BingWebmasterCard() {
   const queryClient = useQueryClient();
@@ -103,22 +104,22 @@ export function BingWebmasterCard() {
           {checks.errorFor("bing-api-key")}
           <StatusMessage tone="error">{save.error?.message}</StatusMessage>
           <div className="google-data-actions">
-            <button className="app-button" disabled={save.isPending} type="submit">
+            <BusyButton className="app-button" disabled={save.isPending} type="submit">
               {save.isPending ? "Checking with Bing…" : "Save key"}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}
       {connection && (
         <div className="google-data-actions">
-          <button
+          <BusyButton
             className="text-button"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate()}
             type="button"
           >
             {disconnect.isPending ? "Removing…" : "Remove key"}
-          </button>
+          </BusyButton>
         </div>
       )}
     </section>

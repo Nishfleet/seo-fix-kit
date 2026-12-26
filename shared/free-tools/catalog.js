@@ -15,7 +15,6 @@ import {
   utmLink,
   wordCount
 } from "./generators.js";
-import { SEO_CHECKLIST } from "./checklist.js";
 import {
   aiCrawlerCheck,
   headerCheck,
@@ -33,7 +32,7 @@ import {
 /** @typedef {{ value: string, label: string }} ToolOption */
 /** @typedef {{ placeholder?: string, rows?: number, wide?: boolean, lines?: boolean, help?: string, showWhen?: { field: string, values: string[] } }} FieldExtra */
 /** @typedef {{ name: string, label: string, type: string, value: string, options?: ToolOption[] } & FieldExtra} ToolField */
-/** @typedef {{ slug: string, category: string, name: string, short: string, title: string, description: string, lead: string, generate?: ToolGenerate, live?: boolean, checklist?: typeof SEO_CHECKLIST, fields: ToolField[], howTo: string[], faq: { q: string, a: string }[], related: string[], examples?: Record<string, Record<string, string>> }} FreeTool */
+/** @typedef {{ slug: string, category: string, name: string, short: string, title: string, description: string, lead: string, generate?: ToolGenerate, live?: boolean, checklist?: boolean, fields: ToolField[], howTo: string[], faq: { q: string, a: string }[], related: string[], examples?: Record<string, Record<string, string>> }} FreeTool */
 
 export const TOOL_CATEGORIES = [
   {
@@ -915,7 +914,7 @@ export const FREE_TOOLS = [
     description:
       "A practical checklist for technical SEO, on-page, content and AI search, with progress saved in your browser and the items a free page check tests for you.",
     lead: "Work through the basics in order. Your progress stays in this browser. Items marked “Checked for you” are tested automatically by the free page check.",
-    checklist: SEO_CHECKLIST,
+    checklist: true,
     fields: [],
     howTo: [
       "Start with the technical section: if crawlers can’t reach a page, nothing else matters.",

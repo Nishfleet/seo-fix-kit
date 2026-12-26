@@ -8,6 +8,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount, hostKey } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { clearAiSearchPerformance, fetchAiSearchPerformance, importAiSearchPerformance } from "../../lib/requests.js";
+import { busyControl } from "../../lib/busy-control.js";
 
 const SOURCES = [
   {
@@ -59,7 +60,7 @@ function SourceBlock({ host, source, history }) {
       <input
         accept={source.accept}
         className="visually-hidden"
-        disabled={upload.isPending}
+        {...busyControl(upload.isPending)}
         id={id}
         onChange={(event) => {
           const file = event.target.files?.[0];

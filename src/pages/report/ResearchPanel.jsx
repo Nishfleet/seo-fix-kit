@@ -22,6 +22,7 @@ import { PlanBriefButton } from "./PlanBriefButton.jsx";
 import { APP_MODES, ENGINE_LABELS } from "../../../shared/engine-keywords.js";
 import { trafficEstimateLines } from "../../../shared/traffic-estimate.js";
 import { researchQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
@@ -188,7 +189,7 @@ function KeywordTable({
         {canTrack && (
           <>
             {" · "}
-            <button
+            <BusyButton
               className="text-button"
               disabled={!pickedShown.length || trackState.busy}
               onClick={trackPicked}
@@ -199,7 +200,7 @@ function KeywordTable({
                 : pickedShown.length
                   ? `Track ${formatCount(pickedShown.length)} selected`
                   : "Track selected"}
-            </button>
+            </BusyButton>
             {" · "}
             {formatCount(list.keywords.length)} of {formatCount(list.cap)} tracked
           </>
@@ -1052,9 +1053,9 @@ export default function ResearchPanel({ reportId }) {
             </select>
           </label>
         )}
-        <button className="app-button-secondary" disabled={action.status === "loading"} type="submit">
+        <BusyButton className="app-button-secondary" disabled={action.status === "loading"} type="submit">
           {action.status === "loading" ? "Looking up…" : "Look up"}
-        </button>
+        </BusyButton>
       </form>
       {shownAction.status === "error" && <StatusMessage tone="error">{shownAction.error}</StatusMessage>}
       {gapResult && (
@@ -1199,9 +1200,9 @@ export default function ResearchPanel({ reportId }) {
           )}
         </label>
         {linkChecks.errorFor("research-link-targets")}
-        <button className="app-button-secondary" disabled={links.status === "loading"} type="submit">
+        <BusyButton className="app-button-secondary" disabled={links.status === "loading"} type="submit">
           {links.status === "loading" ? "Looking up…" : "Check backlinks"}
-        </button>
+        </BusyButton>
       </form>
       {links.status === "error" && <StatusMessage tone="error">{links.error}</StatusMessage>}
       {linkRows && (

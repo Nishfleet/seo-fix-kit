@@ -49,6 +49,18 @@ button[aria-disabled="true"] {
   opacity: 0.45;
 }
 
+:is(input, select, textarea)[aria-disabled="true"],
+fieldset[aria-disabled="true"] :is(input, select, textarea) {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.revealed {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
 a {
   color: inherit;
   text-decoration: none;

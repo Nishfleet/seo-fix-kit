@@ -7,6 +7,7 @@ import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { get, send, KEYS } from "./helpers.js";
 import { IntakeLink } from "./Intake.jsx";
 import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../../components/BusyButton.jsx";
 
 export function SettingsTab() {
   const queryClient = useQueryClient();
@@ -99,9 +100,9 @@ export function SettingsTab() {
             )}
           </div>
           <div className="agency-actions">
-            <button className="app-button" disabled={save.isPending || !form} type="submit">
+            <BusyButton className="app-button" disabled={save.isPending || !form} type="submit">
               {save.isPending ? "Saving…" : "Save"}
-            </button>
+            </BusyButton>
           </div>
         </form>
         {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
@@ -148,14 +149,14 @@ export function SettingsTab() {
                 </div>
               </dl>
               <div className="agency-actions">
-                <button
+                <BusyButton
                   className="app-button-secondary"
                   disabled={verify.isPending}
                   onClick={() => verify.mutate()}
                   type="button"
                 >
                   {verify.isPending ? "Checking…" : "Check DNS"}
-                </button>
+                </BusyButton>
               </div>
             </>
           )}

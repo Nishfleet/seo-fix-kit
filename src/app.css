@@ -1308,7 +1308,7 @@
   color: var(--ink);
 }
 
-.team-sites-toggle button:disabled {
+.team-sites-toggle button:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -3469,7 +3469,7 @@
   outline: none;
 }
 
-.app-switch:disabled {
+.app-switch:is(:disabled, [aria-disabled="true"]) {
   cursor: progress;
   opacity: 0.7;
 }
@@ -3987,7 +3987,7 @@
   padding: 6px 0;
 }
 
-.signin-sent-actions .text-button:disabled {
+.signin-sent-actions .text-button:is(:disabled, [aria-disabled="true"]) {
   color: var(--ink-muted);
   cursor: default;
 }
@@ -5257,7 +5257,7 @@
   filter: brightness(1.06);
 }
 
-.app-page .action-link.paid-action:disabled {
+.app-page .action-link.paid-action:is(:disabled, [aria-disabled="true"]) {
   filter: saturate(0.4);
   opacity: 0.6;
 }
@@ -6946,7 +6946,7 @@
   min-height: 36px;
 }
 
-.keyword-filter-count .text-button:disabled {
+.keyword-filter-count .text-button:is(:disabled, [aria-disabled="true"]) {
   cursor: default;
   opacity: 0.6;
 }
