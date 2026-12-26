@@ -292,6 +292,7 @@ export interface DudaTarget {
   kind: string;
   label: string;
   adminUrl: string;
+  sitePublishedAt?: string;
 }
 
 export interface DatoTarget {
