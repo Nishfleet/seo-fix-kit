@@ -82,7 +82,8 @@ export const firstName = (name) => cleanText(String(name || "").split(/\s+/)[0] 
 
 /** @param {unknown} template @param {unknown} name */
 function fill(template, name) {
-  return String(template || "").replace(/\{first[ _]name\}/gi, firstName(name) || "there");
+  const first = firstName(name) || "there";
+  return String(template || "").replace(/\{first[ _]name\}/gi, () => first);
 }
 
 /** @param {string} text @param {string | null | undefined} reviewLink @param {string} tracked */

@@ -48,6 +48,7 @@ export const PLAYBOOKS = Object.freeze([
   { id: "customer-research", title: "Customer research brief", skills: ["understand-customers"] },
   { id: "customer-journey", title: "Customer journey map", skills: ["customer-journey"] },
   { id: "comparison-pages", title: "Comparison and alternative pages", skills: ["vs-and-alternatives"] },
+  { id: "own-best-list", title: "Your own best-of list", skills: ["vs-and-alternatives"] },
   { id: "proof-kb", title: "First-hand proof knowledge base", skills: ["proof-kb"] },
   { id: "one-topic", title: "One-topic plan", skills: ["blitz-seo"] },
   { id: "30-day-sprint", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
@@ -462,6 +463,61 @@ function comparisonPages(report, pages, spec) {
     "7. FAQ with the questions from the Customer research brief section.",
     "",
     "Link each new page from your footer and from the most related blog post.",
+    ""
+  );
+  return lines.join("\n");
+}
+
+/** @type {PlaybookGenerator} */
+function ownBestList(report, pages, spec) {
+  const name = siteName(report);
+  const rivals = (report.competitorBenchmark?.competitors || [])
+    .map((/** @type {any} */ site) => competitorLabel(site.host || hostOf(site.url)))
+    .filter(Boolean)
+    .slice(0, 5);
+  const picks = [name, ...rivals];
+  while (picks.length < 6) picks.push(NEEDS(`real rival ${picks.length}`));
+  const year = auditYear(report);
+  const lines = header(
+    report,
+    spec.title,
+    spec.skills,
+    `When buyers ask AI "what's the best [category] for [buyer]?", the answers lean on best-of lists, and the brands most lists put first tend to be named first. A list you write yourself counts only if it is fair: real rivals, a clear method, and a line saying you wrote it and sell one of the tools.`
+  );
+  lines.push(
+    "## Page to ship",
+    "",
+    `Route: /best/${NEEDS("category")}-for-${NEEDS("buyer")}`,
+    `Title: Best ${NEEDS("category")} for ${NEEDS("buyer")} in ${year}`,
+    "",
+    "Opening line, word for word in spirit:",
+    "",
+    `> We make ${name}, one of the tools on this list. Here is how we chose and ranked them, and where each one beats ours.`,
+    "",
+    "## The list",
+    "",
+    table([
+      ["Tool", "Best for", "Price (checked on its own pricing page, with the date)", "Where it beats the others"],
+      ...picks.map((pick) => [
+        pick,
+        NEEDS("who it suits"),
+        NEEDS("price and date checked"),
+        NEEDS("one honest strength")
+      ])
+    ]),
+    "",
+    "## Rules that make it count",
+    "",
+    "1. At least five real rivals that buyers actually compare you with. Leave none out because they beat you.",
+    "2. Write the method in three lines: what you tested, on what, and how you ordered the list.",
+    `3. Put ${name} where the method puts it. If it isn't first for this buyer, say who is and why.`,
+    "4. Every price links to the tool's own pricing page and carries the date you checked it.",
+    "5. Update it at least every quarter and show the date at the top.",
+    "",
+    "## Don't",
+    "",
+    "- Don't pay for, swap or ask for spots on other people's lists in return.",
+    "- Don't list a rival's weaknesses you can't link to a public source.",
     ""
   );
   return lines.join("\n");
@@ -1340,6 +1396,7 @@ const GENERATORS = {
   "customer-research": customerResearch,
   "customer-journey": customerJourney,
   "comparison-pages": comparisonPages,
+  "own-best-list": ownBestList,
   "proof-kb": proofKb,
   "one-topic": oneTopicPlan,
   "30-day-sprint": sprint,

@@ -90,9 +90,11 @@ test("the bulk bar's More menu works from the keyboard", async ({ page }, testIn
   const items = menu.getByRole("menuitem");
   const names = await items.allTextContents();
   expect(names).toEqual(expect.arrayContaining(["Draft fixes", "Ignore"]));
-  await expect(items.first()).toBeFocused();
+  const opensOn = menu.locator('[role="menuitem"]:not([aria-disabled="true"])').first();
+  await expect(opensOn, "the menu opens on its first item that can be picked").toBeFocused();
+  const at = await items.evaluateAll((all) => all.indexOf(/** @type {Element} */ (document.activeElement)));
   await page.keyboard.press("ArrowDown");
-  await expect(items.nth(1)).toBeFocused();
+  await expect(items.nth(at + 1)).toBeFocused();
   await page.keyboard.press("End");
   await expect(items.last()).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -103,7 +105,7 @@ test("the bulk bar's More menu works from the keyboard", async ({ page }, testIn
   await expect(bar, "Esc closes the menu, not the selection").toBeVisible();
 
   await page.keyboard.press("Enter");
-  await expect(items.first()).toBeFocused();
+  await expect(opensOn).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(menu, "Tab leaves the menu and closes it").toBeHidden();
 });

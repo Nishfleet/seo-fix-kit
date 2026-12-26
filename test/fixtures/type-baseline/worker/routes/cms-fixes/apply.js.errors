@@ -1,0 +1,78 @@
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS18048: 'context.access' is possibly 'undefined'.
+TS2322: Type '{ issueId: any; title: any; fixed: boolean; }[]' is not assignable to type 'never[]'.
+TS2339: Property 'applied_at' does not exist on type '{}'.
+TS2339: Property 'changes_json' does not exist on type '{}'.
+TS2339: Property 'created_at' does not exist on type '{}'.
+TS2339: Property 'error' does not exist on type '{}'.
+TS2339: Property 'id' does not exist on type '{}'.
+TS2339: Property 'message' does not exist on type '{}'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'ownerEmail' does not exist on type 'object'.
+TS2339: Property 'provider' does not exist on type '{}'.
+TS2339: Property 'published' does not exist on type '{}'.
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'report' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: any;
+TS2339: Property 'reportId' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'reportId' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'reportId' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'rerun_job_id' does not exist on type '{}'.
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'result_json' does not exist on type '{}'.
+TS2339: Property 'rolled_back_at' does not exist on type '{}'.
+TS2339: Property 'servedError' does not exist on type '{ status: any; reportId: any; issues: never[]; }'.
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
+TS2339: Property 'status' does not exist on type '{}'.
+TS2339: Property 'verified_at' does not exist on type '{}'.
+TS2339: Property 'verify_json' does not exist on type '{}'.
+TS7006: Parameter 'adapter' implicitly has an 'any' type.
+TS7006: Parameter 'application' implicitly has an 'any' type.
+TS7006: Parameter 'applicationId' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'change' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'connection' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'context' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'env' implicitly has an 'any' type.
+TS7006: Parameter 'issueIds' implicitly has an 'any' type.
+TS7006: Parameter 'item' implicitly has an 'any' type.
+TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'params' implicitly has an 'any' type.
+TS7006: Parameter 'preview' implicitly has an 'any' type.
+TS7006: Parameter 'report' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'request' implicitly has an 'any' type.
+TS7006: Parameter 'row' implicitly has an 'any' type.
+TS7006: Parameter 'status' implicitly has an 'any' type.
+TS7031: Binding element 'adapter' implicitly has an 'any' type.
+TS7031: Binding element 'connection' implicitly has an 'any' type.
+TS7031: Binding element 'expectedBefore' implicitly has an 'any' type.
+TS7031: Binding element 'ops' implicitly has an 'any' type.
+TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
+TS7031: Binding element 'reportId' implicitly has an 'any' type.

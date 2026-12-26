@@ -154,7 +154,7 @@ export function headerCheck(_values, _measure, data) {
   if (data.finalUrl.startsWith("https:") && !header(data, "strict-transport-security"))
     notes.push(info("No Strict-Transport-Security header. Add one so browsers always use HTTPS."));
   if (!header(data, "x-content-type-options")) notes.push(info("Add X-Content-Type-Options: nosniff."));
-  return result({
+  const output = result({
     notes,
     preview: {
       kind: "stats",
@@ -172,6 +172,7 @@ export function headerCheck(_values, _measure, data) {
       ]
     }
   });
+  return { ...output, countsTips: true };
 }
 
 const LINK_ENTRY = /<([^>]*)>([^<]*)/g;

@@ -44,7 +44,7 @@ export function checksIndexHtml(origin, { newLook = false } = {}) {
         ${filterBoxHtml("Find a check")}`
       : "",
     body: `
-      <section class="band">
+      <section class="band${newLook ? " check-summary" : ""}">
         <ul class="check-totals">
           <li><strong>${summary.total}</strong><span>Checks</span></li>
           <li><strong>${summary.critical}</strong><span>Critical</span></li>

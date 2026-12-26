@@ -5,6 +5,7 @@ import { CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
 import { TEMPLATES } from "../../shared/templates.js";
 import { FREE_TOOLS, defaultValues } from "../../shared/free-tools/catalog.js";
+import { INTEGRATION_STEP_NAMES } from "./integration-step-names.js";
 import { renderOutput } from "../../shared/free-tools/render.js";
 import { CHECK_AREAS, CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
 import { issueSlugFor } from "../../shared/issue-match.js";
@@ -383,7 +384,7 @@ const toolResultArt = (tool, values, data, path) =>
     kind: "result",
     label: `Example result of the ${tool.name.toLowerCase()} for ${site.host}${path}`,
     head: `<span>${site.host}${path}</span><span>Result</span>`,
-    body: `<div class="art-result">${renderOutput(cropResult({ ...tool.generate(values, undefined, data), code: "" })).replace(/ role="status"/g, "")}</div>`,
+    body: `<div class="art-result">${renderOutput(cropResult({ ...tool.generate(values, undefined, data), code: "" }), { countTips: true }).replace(/ role="status"/g, "")}</div>`,
     note: "Example result"
   });
 
@@ -407,7 +408,7 @@ const toolsIndexArt = () => {
 };
 
 const setupLine = (item) =>
-  `${plural(item.steps?.length || 1, "step")}. ${firstSentence(item.plan || "Free with any account.")}`;
+  `${plural(item.steps?.length || 1, "step")}: ${INTEGRATION_STEP_NAMES[item.slug].join(", ")}. ${firstSentence(item.plan || "Free with any account.")}`;
 
 const integrationArt = (item, others = []) =>
   figure({
@@ -423,12 +424,11 @@ const integrationArt = (item, others = []) =>
       .map((one) => `<span class="art-tile"><b>${esc(one.name.charAt(0))}</b>${esc(one.name)}</span>`)
       .join("")}</span></div>${
       item
-        ? `<ul class="art-facts"><li><span>Setup</span><b class="art-steps">${Array.from(
-            { length: item.steps?.length || 1 },
-            (_, index) => `<i>${index + 1}</i>`
-          ).join(
-            ""
-          )}</b><em>${plural(item.steps?.length || 1, "step")}</em></li><li><span>Plan</span><em>${esc(firstSentence(item.plan || "Free with any account."))}</em></li></ul>`
+        ? `<ul class="art-facts"><li><span>Setup</span><b class="art-steps">${INTEGRATION_STEP_NAMES[item.slug]
+            .map((name, index) => `<span><i>${index + 1}</i>${esc(name)}</span>`)
+            .join(
+              ""
+            )}</b></li><li><span>Plan</span><em>${esc(firstSentence(item.plan || "Free with any account."))}</em></li></ul>`
         : `<p class="art-evidence"><span>In the report</span>Clicks, visits and edits sit beside the fix they belong to.</p>`
     }`,
     note: item ? "" : "Three of the integrations"
@@ -471,7 +471,7 @@ const weekOf = (date) => {
 };
 
 const shortDay = (date) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 
 export const changelogWeeks = (entries = CHANGELOG, limit = 6) => {
   const weeks = [];

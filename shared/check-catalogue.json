@@ -1246,6 +1246,13 @@
     "issue": ""
   },
   {
+    "title": "Help docs send visitors to a sign-in page",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit/rules/site-links.js",
+    "issue": ""
+  },
+  {
     "title": "Hidden instructions aimed at AI assistants",
     "severity": "warning",
     "area": "content",

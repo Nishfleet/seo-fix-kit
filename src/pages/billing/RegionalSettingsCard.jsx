@@ -63,7 +63,7 @@ function RegionalForm({ settings }) {
       className="regional-form"
       onSubmit={(event) => {
         event.preventDefault();
-        if (dirty && !save.isPending) save.mutate();
+        if (!save.isPending) save.mutate();
       }}
     >
       <div className="regional-grid">

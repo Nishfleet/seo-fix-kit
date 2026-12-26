@@ -49,7 +49,7 @@ test("buttons that sit together in a tool's bar rest alike: Download as Copy, Cl
   expect([...new Set([...exampleStyle, ...(await resting(clearTicks))])]).toHaveLength(1);
 });
 
-test("at 320 px the bordered Example and Clear buttons line up with the panel heading by their edge", async ({
+test("at 320 px the bordered Example and Clear buttons share the heading's line and end at the panel's edge", async ({
   page
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -58,10 +58,13 @@ test("at 320 px the bordered Example and Clear buttons line up with the panel he
   const gap = await page.evaluate(() => {
     const head = document.querySelector(".tool-panel-head");
     const heading = head.querySelector("h2").getBoundingClientRect();
-    const button = head.querySelector("[data-tool-example]").getBoundingClientRect();
-    return { offset: button.left - heading.left, below: button.top >= heading.bottom - 1 };
+    const button = head.querySelector("[data-tool-clear]").getBoundingClientRect();
+    return {
+      offset: head.getBoundingClientRect().right - button.right,
+      below: button.top >= heading.bottom - 1
+    };
   });
-  expect(gap.below, "the buttons wrap under the heading at this width").toBe(true);
+  expect(gap.below, "the buttons stay on the heading's line at this width").toBe(false);
   expect(Math.abs(gap.offset)).toBeLessThanOrEqual(1);
 });
 
