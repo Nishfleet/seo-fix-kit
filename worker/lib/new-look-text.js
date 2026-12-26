@@ -46,6 +46,16 @@ const withClass = (attrs, name) =>
 
 const LINK_THEN_DOT = /(<a\b[^>]*>(?:(?!<\/a>)[\s\S])*<\/a>)(?: (?:·|&middot;)(?= )|(\.)$)?/g;
 
+const LONG_HEADING = 58;
+
+/** @param {string} html */
+const markLongHeading = (html) =>
+  html.replace(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/, (whole, attrs, inner) =>
+    decode(inner.replace(/<[^>]*>/g, "")).trim().length < LONG_HEADING
+      ? whole
+      : `<h1${withClass(attrs, "long-heading")}>${inner}</h1>`
+  );
+
 /** @param {string} inner */
 const linkItems = (inner) =>
   inner
@@ -125,5 +135,5 @@ export function typesetPreviewMain(html) {
   const start = html.search(/<main\b/);
   const end = html.lastIndexOf("</main>");
   if (start < 0 || end < start) return html;
-  return html.slice(0, start) + typesetMain(markDotLinks(html.slice(start, end))) + html.slice(end);
+  return html.slice(0, start) + typesetMain(markDotLinks(markLongHeading(html.slice(start, end)))) + html.slice(end);
 }
