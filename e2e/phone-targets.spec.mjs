@@ -104,3 +104,27 @@ test("the lead widget's area tick boxes take a press across 24px on a desktop an
   expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(isMobile ? 40 : 24);
   expect(await smallerSide(option.getByRole("checkbox")), "drawn box").toBeGreaterThanOrEqual(16);
 });
+
+test("on a phone the Sites list's sort headers and pager, and the See all links, take a press across 40px", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(!isMobile, "40px is the phone target");
+  const email = uniqueEmail(testInfo, "list-targets");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace", subscription: true } });
+  const hosts = Array.from({ length: 28 }, (_, index) => `shop-${index}-${testInfo.workerIndex}.example`);
+  for (const host of hosts) {
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, busy: true, reportUrl: `https://${host}/` } });
+  }
+  await page.goto("/beta?look=new");
+  expect(await takes40px(page.getByRole("link", { name: "See all 28 sites" })), "See all sites").toBe(true);
+  await page.goto("/beta/sites?look=new");
+  expect(await takes40px(page.locator(".nl-sites-table th .rl-sort").first()), "sort header").toBe(true);
+  expect(await takes40px(page.locator(".nl-list-pager").getByRole("button", { name: "Next" })), "Next").toBe(true);
+  await page.goto(`/beta/sites/${hosts[0]}?look=new`);
+  expect(await takes40px(page.getByRole("link", { name: /^See all \d+ in the report$/ })), "See all in report").toBe(
+    true
+  );
+});
