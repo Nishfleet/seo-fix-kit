@@ -1,3 +1,4 @@
+import { SearchShape, TabStrip } from "../../../components/AuditStates.jsx";
 import { Badge } from "../../../components/AppStates.jsx";
 import EmptyArt from "../../../components/look/EmptyArt.jsx";
 import { Icon } from "../../../components/Icon.jsx";
@@ -177,11 +178,8 @@ export function ClientsLoading() {
   const bar = (className = "") => <span className={`nl-loading-bar agency-nl-bar ${className}`} />;
   return (
     <div aria-busy="true" aria-label="Loading clients" className="agency-nl-loading" role="status">
-      <div aria-hidden="true" className="agency-nl-loading-tabs">
-        {["Clients", "Prospects", "Proposals", "Lead widget"].map((label) => (
-          <span key={label}>{label}</span>
-        ))}
-      </div>
+      <TabStrip className="agency-tabs" labels={["Clients", "Prospects", "Proposals", "Lead widget"]} />
+      <SearchShape />
       <table aria-hidden="true" className="nl-table agency-nl-table agency-nl-clients">
         <thead>
           <tr>

@@ -60,6 +60,11 @@ export function AuditWidgetCard() {
             </a>
           </div>
         )}
+        {newLook && widgetQuery.isPending && (
+          <div aria-hidden="true" className="app-card-actions">
+            <span className="nl-loading-bar audit-widget-action-shape" />
+          </div>
+        )}
         {widgetQuery.isSuccess && !widget && !locked && (
           <div className="app-card-actions">
             <button className="app-button" disabled={turnOn.isPending} onClick={() => turnOn.mutate()} type="button">
@@ -68,8 +73,13 @@ export function AuditWidgetCard() {
           </div>
         )}
       </div>
-      {newLook && widgetQuery.isSuccess && !widget && <WidgetPreview newLook={newLook} />}
-      {widgetQuery.isPending && <SkeletonRows rows={1} label="Loading your audit widget" />}
+      {newLook && !widgetQuery.isError && !widget && <WidgetPreview newLook={newLook} />}
+      {widgetQuery.isPending &&
+        (newLook ? (
+          <p aria-label="Loading your audit widget" className="nl-visually-hidden" role="status" />
+        ) : (
+          <SkeletonRows rows={1} label="Loading your audit widget" />
+        ))}
       {widgetQuery.isError && <LoadError error={widgetQuery.error} onRetry={() => widgetQuery.refetch()} />}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {widget && (

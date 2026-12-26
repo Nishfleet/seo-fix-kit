@@ -1,0 +1,65 @@
+/** @description The rows the Integrations list draws, in order. Their names and descriptions are fixed, so the loading
+ * shape can set them unseen and wrap exactly as the list will. */
+export const INTEGRATION_ROWS = /** @type {const} */ ([
+  {
+    mark: "google",
+    name: "Google Search Console and Analytics",
+    text: "Real queries, clicks and conversions in every audit."
+  },
+  { mark: "bing", name: "Bing Webmaster Tools", text: "Links pointing at your pages, checked every audit." },
+  { mark: "microsoft", name: "Microsoft Advertising", text: "Wasted spend and negative keywords." },
+  { mark: "openai", name: "ChatGPT ads", text: "ChatGPT ad spend next to how often ChatGPT names you." },
+  { mark: "highlevel", name: "HighLevel", text: "Widget leads become contacts and opportunities." },
+  { mark: "cms", name: "Your CMS", text: "Publish fixes to WordPress, Ghost, Contentful and more." },
+  { mark: "github", name: "GitHub", text: "Open a pull request from a report’s fixes." }
+]);
+
+/** @param {{ children: import("react").ReactNode, label?: string }} props
+ * The Integrations card around its rows; with a label it announces itself as loading. */
+export function IntegrationsCard({ children, label }) {
+  return (
+    <section
+      aria-busy={label ? true : undefined}
+      aria-label={label}
+      aria-labelledby={label ? undefined : "integrations-title"}
+      className="app-card"
+      role={label ? "status" : undefined}
+    >
+      <div className="app-card-head">
+        <div>
+          <h2 id="integrations-title">Integrations</h2>
+          <p className="app-card-subtle">
+            What’s connected, and where to set it up.{" "}
+            <a className="inline-link" href="/integrations">
+              All integrations
+            </a>
+          </p>
+        </div>
+      </div>
+      <ul aria-hidden={label ? true : undefined} className="settings-list integrations-list">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+/** @param {{ label: string }} props */
+export function IntegrationsShape({ label }) {
+  return (
+    <IntegrationsCard label={label}>
+      {INTEGRATION_ROWS.map((row) => (
+        <li className="integrations-loading" key={row.mark}>
+          <span className="integrations-mark nl-loading-bar" />
+          <span className="integrations-text">
+            <strong>{row.name}</strong>
+            <span className="app-card-subtle">{row.text}</span>
+          </span>
+          <span className="integrations-list-end">
+            <span className="integrations-state">Not connected</span>
+            <span className="inline-link">Set up</span>
+          </span>
+        </li>
+      ))}
+    </IntegrationsCard>
+  );
+}

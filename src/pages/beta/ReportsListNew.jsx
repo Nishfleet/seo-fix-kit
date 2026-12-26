@@ -424,7 +424,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 type="button"
               >
                 {item.label}
-                {loaded && <span className="rl-count">{count(item.count)}</span>}
+                <span className="rl-count">{loaded ? count(item.count) : ""}</span>
               </button>
             ))}
           </div>

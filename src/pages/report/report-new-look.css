@@ -1748,6 +1748,11 @@
   line-height: 1.3;
 }
 
+/* Five counts on the Repair board: narrow enough tracks that a phone keeps them to two rows. */
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+
 /* The Repair board's counts take their tone: drafted and approved are amber, applied and fixed green. A count above
    zero stands up in weight; a zero recedes, light and muted, so four zeros read as an empty board, not four figures.
    The size stays the same, so the counts arriving never move the board. */

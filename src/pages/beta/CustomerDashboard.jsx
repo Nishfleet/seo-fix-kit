@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import "../billing/settings.css";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
-import { Badge, CardSkeletons, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
@@ -15,6 +15,7 @@ import { formatDate, safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchReportsPage } from "../../lib/requests.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
+import { IntegrationsShape } from "./IntegrationsCard.jsx";
 import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
@@ -510,7 +511,7 @@ export function DeveloperApiPanel({
           <Suspense
             fallback={
               newLook ? (
-                <CardSkeletons cards={[7]} label="Loading integrations" />
+                <IntegrationsShape label="Loading integrations" />
               ) : (
                 <SkeletonRows rows={2} label="Loading integrations" />
               )

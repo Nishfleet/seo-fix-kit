@@ -97,7 +97,7 @@ function PageScroll() {
     if (moved && navigationType === "POP") window.scrollTo(0, offsets.current.get(pathname) ?? 0);
   }, [pathname, navigationType]);
   useEffect(() => {
-    if (navigationType === "PUSH") window.scrollTo(0, 0);
+    if (navigationType === "PUSH" && !window.history.state?.usr?.keepScroll) window.scrollTo(0, 0);
   }, [pathname, navigationType]);
   return null;
 }

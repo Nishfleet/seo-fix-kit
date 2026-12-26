@@ -146,3 +146,173 @@ for (const [name, path, chunk, title] of /** @type {const} */ ([
     await context.close();
   });
 }
+
+/** @param {import("@playwright/test").Locator} locator */
+const top = (locator) => locator.evaluate((node) => Math.round(node.getBoundingClientRect().top + window.scrollY));
+
+/** @param {import("@playwright/test").Page} page @param {import("@playwright/test").APIRequestContext} request
+ * @param {import("@playwright/test").TestInfo} testInfo @param {boolean} paid */
+async function openedBusyReport(page, request, testInfo, paid) {
+  const email = uniqueEmail(testInfo, `shape-blocks-${paid}`);
+  await signIn(page, request, email, { look: "new" });
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" }
+    })
+  ).json();
+  if (paid) await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
+  return id;
+}
+
+for (const paid of [false, true]) {
+  test(`in the new look the ${paid ? "paid " : ""}report's loading shape puts its blocks where the report draws them`, async ({
+    page,
+    request
+  }, testInfo) => {
+    const id = await openedBusyReport(page, request, testInfo, paid);
+    await page.goto(`/beta/reports/${id}?look=new`);
+    const tabs = page.getByRole("tablist", { name: "Report sections" });
+    const map = page.locator(".rnl-bands");
+    await expect(map).toBeVisible();
+    await expect(page.getByRole("link", { name: "Download fix files" }).or(page.locator("#fix-pack"))).toBeVisible();
+    const drawnMap = await top(map);
+    const drawnTabs = await top(tabs);
+
+    const release = await hold(page, `**/api/reports/${id}`);
+    await page.reload();
+    const skeleton = page.getByRole("status", { name: "Loading report" });
+    await expect(skeleton.locator(".nl-skel-map")).toBeVisible();
+    await expect(skeleton.locator(".nl-skel-strip")).toHaveCount(paid ? 1 : 0);
+    expect(Math.abs((await top(skeleton.locator(".nl-skel-map"))) - drawnMap), "section map").toBeLessThanOrEqual(40);
+    expect(Math.abs((await top(skeleton.locator(".nl-skel-tabs"))) - drawnTabs), "tabs").toBeLessThanOrEqual(32);
+    release();
+  });
+}
+
+test("in the new look the Repair board's loading shape overlaps its filters, counts and rows", async ({
+  page,
+  request
+}, testInfo) => {
+  const id = await openedBusyReport(page, request, testInfo, true);
+  await page.goto(`/beta/reports/${id}?look=new#repair`);
+  const board = page.locator("#report-panel-repair .team-repair-panel");
+  const firstRow = board.locator(".issue-board-row:not(.issue-board-row-loading)").first();
+  await expect(firstRow).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download fix files" })).toBeVisible();
+  const drawn = [
+    await top(board.locator(".repair-filters")),
+    await top(board.locator(".team-board-summary")),
+    await top(firstRow)
+  ];
+
+  const release = await hold(page, `**/api/reports/${id}`);
+  await page.reload();
+  const skeleton = page.getByRole("status", { name: "Loading Repair board" });
+  await expect(skeleton.locator(".nl-skel-board")).toBeVisible();
+  const shape = [
+    await top(skeleton.locator(".nl-skel-board-filters")),
+    await top(skeleton.locator(".nl-skel-board-counts")),
+    await top(skeleton.locator(".nl-skel-board-row").first())
+  ];
+  for (const [index, name] of ["filters", "counts", "first row"].entries())
+    expect(Math.abs(shape[index] - drawn[index]), name).toBeLessThanOrEqual(16);
+  release();
+});
+
+/** @param {import("@playwright/test").Locator} locator */
+const box = (locator) =>
+  locator.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    return { top: Math.round(rect.top + window.scrollY), height: Math.round(rect.height) };
+  });
+
+/** @param {import("@playwright/test").Locator} shape @param {{ top: number, height: number }} drawn @param {string} name */
+async function overlaps(shape, drawn, name) {
+  const held = await box(shape);
+  expect(Math.abs(held.top - drawn.top), `${name} top`).toBeLessThanOrEqual(4);
+  expect(Math.abs(held.height - drawn.height), `${name} height`).toBeLessThanOrEqual(4);
+}
+
+/** @param {import("@playwright/test").Page} page @param {import("@playwright/test").APIRequestContext} request
+ * @param {import("@playwright/test").TestInfo} testInfo @param {string} label */
+async function agencyAccount(page, request, testInfo, label) {
+  const email = uniqueEmail(testInfo, label);
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 70, reportUrl: "https://a.example/" } });
+}
+
+test("in the new look Clients holds the places of its buttons, tabs, search and table while the list loads", async ({
+  page,
+  request
+}, testInfo) => {
+  await agencyAccount(page, request, testInfo, "clients-blocks");
+  await page.goto("/beta/agency?look=new");
+  await expect(page.getByRole("table", { name: /^Clients/ })).toBeVisible();
+  const loaded = {
+    actions: await box(page.locator(".app-page-actions")),
+    tabs: await box(page.locator(".agency-tabs")),
+    search: await box(page.locator(".agency-page .rl-search")),
+    head: await box(page.locator(".agency-nl-clients thead"))
+  };
+  const release = await hold(page, "**/api/agency/clients*");
+  await page.reload();
+  const loading = page.locator(".agency-nl-loading");
+  await expect(loading).toBeVisible();
+  await overlaps(page.locator(".app-page-actions"), loaded.actions, "buttons");
+  await overlaps(loading.locator(".agency-tabs"), loaded.tabs, "tabs");
+  await overlaps(loading.locator(".nl-skel-search-box"), loaded.search, "search");
+  await overlaps(loading.locator("thead"), loaded.head, "table head");
+  release();
+});
+
+test("in the new look the audit widget loads with its button and preview where they land", async ({
+  page,
+  request
+}, testInfo) => {
+  await agencyAccount(page, request, testInfo, "widget-blocks");
+  await page.goto("/beta/developers/widget?look=new");
+  const card = page.locator(".audit-widget-card");
+  await expect(card.getByRole("button", { name: "Get the widget" })).toBeVisible();
+  const actions = await box(card.locator(".app-card-actions"));
+  const preview = await box(card.locator(".audit-widget-preview"));
+  const release = await hold(page, "**/api/widget");
+  await page.reload();
+  await expect(page.getByRole("status", { name: "Loading your audit widget" })).toBeAttached();
+  await overlaps(card.locator(".app-card-actions"), actions, "button");
+  await overlaps(card.locator(".audit-widget-preview"), preview, "preview");
+  release();
+});
+
+test("in the new look Integrations loads as its own rows, mark and text where they land", async ({
+  page,
+  request
+}, testInfo) => {
+  await agencyAccount(page, request, testInfo, "integration-blocks");
+  await page.goto("/beta/developers/integrations?look=new");
+  const rows = page.locator(".integrations-list li");
+  await expect(rows.first()).toBeVisible();
+  const loaded = [await box(rows.nth(0)), await box(rows.nth(1)), await box(rows.nth(2))];
+  const release = await hold(page, "**/api/gohighlevel");
+  await page.reload();
+  const loading = page.getByRole("status", { name: "Loading integrations" });
+  await expect(loading).toBeVisible();
+  for (const [index, drawn] of loaded.entries())
+    await overlaps(loading.locator("li").nth(index), drawn, `row ${index + 1}`);
+  release();
+});
+
+test("in the new look the Reports tabs stay put when their counts arrive", async ({ page, request }, testInfo) => {
+  await agencyAccount(page, request, testInfo, "report-tabs-still");
+  const release = await hold(page, "**/api/reports?*");
+  const releaseFirst = await hold(page, /\/api\/reports$/);
+  await page.goto("/beta/reports?look=new");
+  const fixPacks = page.getByRole("tab", { name: /^Fix packs/ });
+  await expect(page.getByRole("status", { name: "Loading reports" })).toBeVisible();
+  const before = await left(fixPacks);
+  release();
+  releaseFirst();
+  await expect(page.getByRole("status", { name: "Loading reports" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /^All/ })).toContainText("1");
+  expect(await left(fixPacks)).toBe(before);
+});

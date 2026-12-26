@@ -80,6 +80,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
+import { rememberReportShape } from "../../lib/report-shape.js";
 import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/delta-problems.js";
@@ -90,7 +91,7 @@ import { HostName } from "../../components/look/HostName.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
 import { IssueTable } from "./IssueTable.jsx";
-import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
+import { crawlMapSections, pagesOf, sectionRows } from "../../lib/crawl-map.js";
 import ShareTabNew from "./ShareTabNew.jsx";
 import { InsightsViewShape } from "../../components/AuditStates.jsx";
 
@@ -658,6 +659,14 @@ function ReportPage({
     loadReportAssistant().catch(() => {});
   }, [newLook, fixesUnlocked]);
   const filesNeedFixPack = !fixesUnlocked && !fixPackBought && !report.teaser && topFixes.length > 0;
+  const showsPayment = checkoutReturned || Boolean(report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt));
+  const offersFixPack = !fixPackBought && !fixesUnlocked && topFixes.length > 0;
+  const mapRows = sectionRows(mapPages);
+  const paymentStrip = showsPayment ? "paid" : fixKit?.unlockedBy === "grant" ? "note" : "";
+  useEffect(() => {
+    if (!newLook || unlockUnknown || !report.id) return;
+    rememberReportShape(report.id, { rows: mapRows, offer: offersFixPack, strip: paymentStrip, files: filesReady });
+  }, [newLook, unlockUnknown, report.id, mapRows, offersFixPack, paymentStrip, filesReady]);
   const proposals = report.repairProposals?.length > 0 &&
     (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
       <RepairProposalPanel
@@ -1085,9 +1094,7 @@ function ReportPage({
                 tabsRef.current?.("problems");
               }}
               offer={
-                !fixPackBought &&
-                !fixesUnlocked &&
-                topFixes.length > 0 && (
+                offersFixPack && (
                   <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
                     <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
                   </section>
@@ -1199,7 +1206,7 @@ function ReportPage({
         {checkoutParam === "cancelled" && (
           <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
         )}
-        {(checkoutReturned || (report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt))) && (
+        {showsPayment && (
           <ReportOnly>
             <FixRequestStatusPanel
               action={

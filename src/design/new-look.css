@@ -3375,7 +3375,40 @@
 
 :root[data-look="new"] .nl-skel-card {
   border: 1px solid var(--line-1);
-  min-height: 240px;
+  min-height: 260px;
+}
+
+:root[data-look="new"] .nl-skel-map {
+  display: grid;
+  gap: 0;
+}
+
+:root[data-look="new"] .nl-skel-card > .nl-skel-map {
+  margin-top: 72px;
+}
+
+:root[data-look="new"] .nl-skel-map > .nl-skel-head {
+  margin-bottom: 11px;
+}
+
+:root[data-look="new"] .nl-skel-map-row {
+  background-clip: content-box;
+  height: 24px;
+  padding-block: 7px;
+}
+
+:root[data-look="new"] .nl-skel-map-card,
+:root[data-look="new"] .nl-skel-strip {
+  border: 1px solid var(--line-1);
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .nl-skel-strip {
+  min-height: 125px;
+}
+
+:root[data-look="new"] .nl-skel-strip[data-strip="note"] {
+  min-height: 56px;
 }
 
 :root[data-look="new"] .nl-skel-head {
@@ -3405,8 +3438,8 @@
   box-shadow: inset 0 -1px 0 var(--line-1);
   display: flex;
   gap: 24px;
-  margin-top: 16px;
-  padding: 8px 0 12px;
+  margin-top: 8px;
+  padding: 14px 0 16px;
 }
 
 :root[data-look="new"] .nl-skel-tab {
@@ -3441,6 +3474,150 @@
 
   :root[data-look="new"] .nl-skel-card + .nl-skel-card {
     display: none;
+  }
+
+  :root[data-look="new"] .nl-skel-report .nl-skel-meta {
+    margin-bottom: 79px;
+  }
+
+  :root[data-look="new"] .nl-skel-card {
+    min-height: 220px;
+  }
+
+  :root[data-look="new"] .nl-skel-map-row:nth-child(n + 5) {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-skel-map-row {
+    height: 29px;
+    padding-block: 9px;
+  }
+
+  :root[data-look="new"] .nl-skel-map {
+    padding-bottom: 62px;
+  }
+
+  :root[data-look="new"] .nl-skel-card > .nl-skel-map {
+    margin-top: 39px;
+  }
+
+  :root[data-look="new"] .nl-skel-strip {
+    min-height: 169px;
+  }
+}
+
+/* A list page's header buttons and search field while its list loads, at the sizes they draw. */
+:root[data-look="new"] :is(.nl-skel-action-menu, .nl-skel-action-main) {
+  border-radius: 6px;
+  display: block;
+  height: var(--control-h);
+  width: 40px;
+}
+
+:root[data-look="new"] .nl-skel-action-main {
+  width: 100px;
+}
+
+:root[data-look="new"] .nl-skel-search {
+  margin-bottom: 24px;
+}
+
+:root[data-look="new"] .nl-skel-search > .nl-skel-search-box {
+  border-radius: 6px;
+  display: block;
+  height: var(--control-h);
+  width: var(--list-search-w);
+}
+
+:root[data-look="new"] .audit-widget-action-shape {
+  border-radius: 6px;
+  display: block;
+  height: calc(var(--control-h) + 12px);
+  width: 140px;
+}
+
+:root[data-look="new"] .integrations-loading .integrations-text,
+:root[data-look="new"] .integrations-loading .integrations-list-end {
+  visibility: hidden;
+}
+
+/* The Repair board's loading shape, box for box with the board: filters, counts, the count line, "Select all" and rows. */
+:root[data-look="new"] .nl-skel-board {
+  display: grid;
+  gap: 16px;
+}
+
+:root[data-look="new"] .nl-skel-board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+:root[data-look="new"] .nl-skel-board-filter {
+  height: 56px;
+  width: 150px;
+}
+
+:root[data-look="new"] .nl-skel-board-filter:nth-child(3) {
+  align-self: end;
+  height: 32px;
+  width: 70px;
+}
+
+:root[data-look="new"] .nl-skel-board-counts {
+  display: grid;
+  gap: 16px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+
+:root[data-look="new"] .nl-skel-board-count {
+  height: 49px;
+}
+
+:root[data-look="new"] .nl-skel-board-line {
+  height: 16px;
+  width: 220px;
+}
+
+:root[data-look="new"] .nl-skel-board-all {
+  display: block;
+  height: 16px;
+  margin-top: 4px;
+  width: 90px;
+}
+
+:root[data-look="new"] .nl-skel-board-row {
+  background: none;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  display: block;
+  height: 71px;
+  position: relative;
+}
+
+:root[data-look="new"] .nl-skel-board-row::before {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  content: "";
+  height: 12px;
+  inset: 30px 30% auto 48px;
+  position: absolute;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-skel-board-filter {
+    flex: 1 1 140px;
+    height: 64px;
+  }
+
+  :root[data-look="new"] .nl-skel-board-filter:nth-child(3) {
+    flex: 0 0 70px;
+    height: 40px;
+    margin-right: calc(100% - 70px);
+  }
+
+  :root[data-look="new"] .nl-skel-board-row {
+    height: 88px;
   }
 }
 
@@ -3501,6 +3678,10 @@
 @media (max-width: 720px) {
   :root[data-look="new"] .nl-skel-view-title h1 {
     font-size: 24px;
+  }
+
+  :root[data-look="new"] .nl-skel-view-head[data-files] > .nl-skel-view-actions {
+    flex-basis: 100%;
   }
 }
 
@@ -3744,11 +3925,19 @@
 
 /* Pages that load their code on first visit (Settings, AI visibility, Clients) load inside the same page frame as
    the page itself: the real title and tab row, so neither the title nor the top bar moves when the page arrives. */
-:root[data-look="new"] .nl-skel-page .nl-skel-lede {
+:root[data-look="new"] :is(.nl-skel-page, .agency-page) .nl-skel-lede {
   display: inline-block;
   max-width: 100%;
   vertical-align: middle;
   width: 320px;
+}
+
+:root[data-look="new"] :is(.nl-skel-page, .agency-page) p:has(> .nl-skel-lede) {
+  height: 20px;
+}
+
+:root[data-look="new"] .agency-nl-loading > .nl-skel-search {
+  margin-top: 24px;
 }
 
 :root[data-look="new"] .nl-skel-tabstrip > a {

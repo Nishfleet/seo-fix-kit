@@ -308,7 +308,7 @@ export function TeamRepairBoard({ report }) {
   const nothingMoving =
     newLook &&
     !board.isPending &&
-    boardCounts.drafted + boardCounts.approved + boardCounts.applied + boardCounts.fixed === 0;
+    ["in_progress", "drafted", "approved", "applied", "fixed"].every((key) => boardCounts[key] === 0);
   const assigneeFilter = boardFilters.assignee;
   const visibleIssues = useMemo(
     () => boardIssues(issues, { status: statusFilter, assignee: assigneeFilter, me: myEmail }),
@@ -788,6 +788,7 @@ export function TeamRepairBoard({ report }) {
             value={formatCount(reportCounts.problems)}
           />
         )}
+        {newLook && <Metric label="In progress" tone="warning" value={metricValue(boardCounts.in_progress)} />}
         <Metric label="Drafted" tone={newLook ? "warning" : undefined} value={metricValue(boardCounts.drafted)} />
         <Metric label="Approved" tone={newLook ? "warning" : undefined} value={metricValue(boardCounts.approved)} />
         {newLook && <Metric label="Applied" tone="good" value={metricValue(boardCounts.applied)} />}

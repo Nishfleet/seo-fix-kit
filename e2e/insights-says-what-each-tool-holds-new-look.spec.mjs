@@ -139,6 +139,26 @@ test("a Repair board with nothing in progress says so beside its counts, and the
   expect((text?.y ?? 0) - ((line?.y ?? 0) + (line?.height ?? 0)), "room below the hairline").toBeGreaterThanOrEqual(16);
 });
 
+test("a Repair board with fixes In progress counts them instead of saying nothing is in progress", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "repair-in-progress");
+  const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
+  await page.goto(`/beta/reports/${id}?look=new#repair`);
+  const summary = page.locator("#report-panel-repair .team-board-summary");
+  await expect(summary.locator(".team-board-zero")).toBeVisible();
+
+  await page.locator(".team-repair-panel .issue-board-row input[type='checkbox']").first().check();
+  const bar = page.getByRole("toolbar", { name: "1 problem selected" });
+  if (testInfo.project.name === "mobile") await bar.getByRole("button", { name: "Actions" }).click();
+  await bar.getByRole("combobox", { name: /Status/ }).selectOption("in_progress");
+
+  await expect(summary.locator("> div").filter({ hasText: "In progress" }).locator("strong")).toHaveText("1");
+  await expect(summary.locator(".team-board-zero")).toHaveCount(0);
+});
+
 test("an empty Fixed tab draws a problem list with fixes ticked off", async ({ page, request }, testInfo) => {
   const email = await signIn(page, request, testInfo, "fixed-empty-art");
   const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });

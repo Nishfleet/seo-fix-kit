@@ -1,5 +1,6 @@
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount } from "../lib/format.js";
+import { rememberedReportShape } from "../lib/report-shape.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
 import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
@@ -10,24 +11,36 @@ import "../design/audit-form-new.css";
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
 
-/** @param {{ label: string }} props */
-function ReportSkeleton({ label }) {
+/** @description The report's loading shape. It holds a place for the "Pages by section" map, and for the payment
+ * strip when this report showed one before.
+ * @param {{ label: string, id?: string }} props */
+function ReportSkeleton({ label, id = "" }) {
+  const { rows = 6, offer = false, strip = "" } = rememberedReportShape(id);
+  const map = rows > 0 && (
+    <div className="nl-skel-map">
+      {bar("nl-skel-head")}
+      {bars(rows, "nl-skel-map-row")}
+    </div>
+  );
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
       {bar("nl-skel-title")}
       {bar("nl-skel-meta")}
       <div className="nl-cols nl-skel-cols">
-        <div className="nl-card nl-skel-card">
+        <div className="nl-card nl-skel-card" data-offer={offer || undefined}>
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}
           {bars(3, "nl-skel-line")}
+          {offer && map}
         </div>
         <div className="nl-card nl-skel-card">
           {bar("nl-skel-head")}
           {bars(5, "nl-skel-line")}
         </div>
       </div>
+      {!offer && map && <div className="nl-card nl-skel-map-card">{map}</div>}
+      {strip && <div className="nl-card nl-skel-strip" data-strip={strip} />}
       <div className="nl-skel-tabs">{bars(4, "nl-skel-tab")}</div>
       <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>
     </div>
@@ -113,17 +126,34 @@ export function InsightsViewShape({ label = "" }) {
   );
 }
 
+/** @description The Repair board while it loads: its filters, its counts, the count line, "Select all" and the rows. */
+function RepairViewShape() {
+  return (
+    <div aria-hidden="true" className="nl-skel-board">
+      <div className="nl-skel-board-filters">{bars(3, "nl-skel-board-filter")}</div>
+      <div className="nl-skel-board-counts">{bars(5, "nl-skel-board-count")}</div>
+      {bar("nl-skel-board-line")}
+      <div className="nl-skel-board-list">
+        {bar("nl-skel-board-all")}
+        {bars(6, "nl-skel-board-row")}
+      </div>
+    </div>
+  );
+}
+
 const VIEW_SHAPES = {
+  repair: { Body: RepairViewShape, files: true },
   share: { actions: 2, Body: ShareViewShape },
   insights: { Body: InsightsViewShape }
 };
 
-/** @param {{ label: string, title: string, view?: string }} props */
-function ViewSkeleton({ label, title, view = "" }) {
-  const { actions = 0, Body = null } = VIEW_SHAPES[view] || {};
+/** @param {{ label: string, title: string, view?: string, id?: string }} props */
+function ViewSkeleton({ label, title, view = "", id = "" }) {
+  const { actions: fixed = 0, Body = null, files = false } = VIEW_SHAPES[view] || {};
+  const actions = files && rememberedReportShape(id).files ? 1 : fixed;
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-view" role="status">
-      <div className="nl-skel-view-head">
+      <div className="nl-skel-view-head" data-files={(files && actions > 0) || undefined}>
         <div className="nl-skel-view-title">
           <h1>{title}</h1>
           {bar("nl-skel-view-meta")}
@@ -136,7 +166,7 @@ function ViewSkeleton({ label, title, view = "" }) {
 }
 
 /** @param {{ labels: string[], current?: string, className?: string }} props */
-function TabStrip({ labels, current = "", className = "" }) {
+export function TabStrip({ labels, current = "", className = "" }) {
   return (
     <div aria-hidden="true" className={`report-tabs nl-skel-tabstrip ${className}`.trim()} inert>
       {labels.map((label) => (
@@ -177,12 +207,32 @@ function SettingsSkeleton({ label }) {
   );
 }
 
-/** @param {{ label: string, title: string, body: "cards" | "table", described?: boolean, tabs?: string[] }} props */
-function PageSkeleton({ label, title, body, described = false, tabs = [] }) {
+/** @description Holds the places of a list page's header buttons: a "more" menu and the primary action. */
+export function HeaderActionsShape() {
+  return (
+    <>
+      {bar("nl-skel-action-menu", "menu")}
+      {bar("nl-skel-action-main", "main")}
+    </>
+  );
+}
+
+/** @description Holds the place of a list's search field. */
+export function SearchShape() {
+  return <div className="nl-skel-search">{bar("nl-skel-search-box")}</div>;
+}
+
+/** @param {{ label: string, title: string, body: "cards" | "table", described?: boolean, tabs?: string[], tools?: boolean }} props */
+function PageSkeleton({ label, title, body, described = false, tabs = [], tools = false }) {
   return (
     <div aria-busy="true" aria-label={label} className="app-page nl-page nl-skel-page" role="status">
-      <PageHeader description={described ? bar("nl-skel-lede") : undefined} title={title} />
+      <PageHeader
+        actions={tools ? <HeaderActionsShape /> : undefined}
+        description={described ? bar("nl-skel-lede") : undefined}
+        title={title}
+      />
       {tabs.length > 0 && <TabStrip labels={tabs} />}
+      {tools && <SearchShape />}
       {body === "cards" && (
         <div aria-hidden="true" className="nl-cols nl-skel-cols">
           <div className="nl-card nl-skel-card">
@@ -238,13 +288,13 @@ export function AuditFormShape({ hidden = false }) {
   );
 }
 
-/** @typedef {{ shape: "report" } | { shape: "view", title: string, view?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[] }} PageShape */
+/** @typedef {{ shape: "report", id?: string } | { shape: "view", title: string, view?: string, id?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[], tools?: boolean }} PageShape */
 
 /** @param {{ message?: import("react").ReactNode, page?: boolean, shape?: PageShape }} props */
 export function LoadingAuditState({ message, page = false, shape }) {
   const newLook = useNewLook();
   const label = String(message || "Loading").replace(/…$/, "");
-  if (page && newLook && shape?.shape === "report") return <ReportSkeleton label={label} />;
+  if (page && newLook && shape?.shape === "report") return <ReportSkeleton label={label} id={shape.id} />;
   if (page && newLook && shape?.shape === "view") return <ViewSkeleton label={label} {...shape} />;
   if (page && newLook && shape?.shape === "settings") return <SettingsSkeleton label={label} />;
   if (page && newLook && (shape?.shape === "cards" || shape?.shape === "table"))

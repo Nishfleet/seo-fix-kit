@@ -68,3 +68,29 @@ test("the Pages tab's segments action reads as a link with an arrow", async ({ p
   await expect(start).toHaveCSS("color", accent);
   await expect(start).toHaveCSS("font-weight", "500");
 });
+
+test("the report Pages tab keeps its page and sort in the URL, so reload and Back show the same rows", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await busyReport(page, request, testInfo, "pages-url");
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  const footer = page.locator(".page-table-footer");
+  await expect(footer).toContainText(/1–25 of/);
+  await footer.getByRole("button", { name: "Next" }).click();
+  await expect(footer).toContainText(/26–50 of/);
+  await expect(page).toHaveURL(/[?&]pp=2.*#pages$/);
+  await expect(footer.getByRole("button", { name: "Next" }), "turning a page keeps the pager in view").toBeInViewport();
+  await page.reload();
+  await expect(footer).toContainText(/26–50 of/);
+  await page.goBack();
+  await expect(footer).toContainText(/1–25 of/);
+  if (isMobile) return;
+  const table = page.getByRole("table", { name: "Crawled pages" });
+  const problems = table.getByRole("columnheader", { name: /Problems/ });
+  await problems.getByRole("button").click();
+  await expect(page).toHaveURL(/[?&]sort=problems-desc/);
+  await page.reload();
+  await expect(problems).toHaveAttribute("aria-sort", "descending");
+});

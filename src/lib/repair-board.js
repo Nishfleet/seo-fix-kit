@@ -48,7 +48,7 @@ export function repairBoardCounts(issues = []) {
       if (issue.status in counts) counts[issue.status] += 1;
       return counts;
     },
-    { total: 0, drafted: 0, approved: 0, applied: 0, fixed: 0 }
+    { total: 0, in_progress: 0, drafted: 0, approved: 0, applied: 0, fixed: 0 }
   );
 }
 

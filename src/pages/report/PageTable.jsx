@@ -4,6 +4,8 @@ import { scoreClass } from "../../lib/score-tone.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
 import { newLookOn } from "../../lib/new-look.js";
 import { fitColumns } from "./fit-columns.js";
+import { useUrlState } from "../../lib/use-url-state.js";
+import { useUrlSort } from "../../lib/use-url-list.js";
 
 const redirects = (page) => Number(page.status) >= 300 && Number(page.status) < 400;
 /** @param {{ status?: number | string }} page
@@ -115,6 +117,9 @@ function pagePathOf(page) {
   }
 }
 const SORTABLE = new Set(["score", "problems"]);
+const SORT_KEYS = [...SORTABLE];
+const FIRST_SORT = /** @type {{ key: string, dir: "asc" | "desc" }} */ ({ key: "score", dir: "asc" });
+const SORT_RESETS = ["pp"];
 const FIRST_DIR = { score: "asc", problems: "desc" };
 const ORDER_NOTE = {
   "score-asc": "Lowest score first.",
@@ -176,8 +181,8 @@ function cell(key, page, problems) {
 
 export function PageSummaryTable({ pages, problemsByPage = null }) {
   const [picked, setPicked] = useState(() => new Set(COLUMNS.filter((column) => column.shown).map((c) => c.key)));
-  const [start, setStart] = useState(null);
-  const [sort, setSort] = useState({ key: "score", dir: "asc" });
+  const [batch, setBatch] = useUrlState("pp", "", { push: true, keepScroll: true });
+  const [sort, setSort] = useUrlSort(FIRST_SORT, SORT_KEYS, { resets: SORT_RESETS });
   const [linked] = useState(linkedPagePath);
   const [space, tableRef] = useRowRoom(Boolean(pages?.length));
   useEffect(() => {
@@ -203,15 +208,16 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
   const sortable = newLookOn();
   const sorted = sortable ? sortPages(pages, sort, problemsOf, sortable) : pages;
   const linkedIndex = linked ? sorted.findIndex((page) => pagePathOf(page) === linked) : -1;
-  const begin = start ?? (linkedIndex > 0 ? Math.floor(linkedIndex / PAGE_SIZE) * PAGE_SIZE : 0);
+  const asked = Math.floor(Number(batch) || 0);
+  const begin =
+    asked > 0 ? (asked - 1) * PAGE_SIZE : linkedIndex > 0 ? Math.floor(linkedIndex / PAGE_SIZE) * PAGE_SIZE : 0;
   const first = paged ? Math.min(begin, Math.floor((pages.length - 1) / PAGE_SIZE) * PAGE_SIZE) : 0;
   const isLinked = (page) => linkedIndex >= 0 && pagePathOf(page) === linked;
-  const sortBy = (key) => {
+  const sortBy = (key) =>
     setSort((current) =>
       current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: FIRST_DIR[key] }
     );
-    setStart(0);
-  };
+  const turnTo = (start) => setBatch(String(start / PAGE_SIZE + 1));
   const rows = paged ? sorted.slice(first, first + PAGE_SIZE) : sorted;
   return (
     <>
@@ -370,7 +376,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
             <button
               className="app-button-secondary"
               disabled={first === 0}
-              onClick={() => setStart(Math.max(0, first - PAGE_SIZE))}
+              onClick={() => turnTo(Math.max(0, first - PAGE_SIZE))}
               type="button"
             >
               Previous
@@ -378,7 +384,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
             <button
               className="app-button-secondary"
               disabled={first + PAGE_SIZE >= pages.length}
-              onClick={() => setStart(first + PAGE_SIZE)}
+              onClick={() => turnTo(first + PAGE_SIZE)}
               type="button"
             >
               Next

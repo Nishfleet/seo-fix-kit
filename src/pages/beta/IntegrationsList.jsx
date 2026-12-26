@@ -8,6 +8,7 @@ import {
   microsoftAdsStatusQuery,
   openaiAdsStatusQuery
 } from "../../lib/integration-status-queries.js";
+import { INTEGRATION_ROWS, IntegrationsCard } from "./IntegrationsCard.jsx";
 
 const TONES = /** @type {const} */ ({ good: "good", warn: "warning", muted: "neutral" });
 
@@ -62,97 +63,45 @@ export function IntegrationsList() {
   const microsoft = useQuery(microsoftAdsStatusQuery);
   const openai = useQuery(openaiAdsStatusQuery);
   const highlevel = useQuery(highLevelStatusQuery);
-  const rows = [
-    {
-      name: "Google Search Console and Analytics",
-      mark: "google",
-      text: "Real queries, clicks and conversions in every audit.",
-      state: stateOf(google),
-      to: "/beta/sites?google=open"
-    },
-    {
-      name: "Bing Webmaster Tools",
-      mark: "bing",
-      text: "Links pointing at your pages, checked every audit.",
-      state: stateOf(bing),
-      to: "/beta/sites?bing=open"
-    },
-    {
-      name: "Microsoft Advertising",
-      mark: "microsoft",
-      text: "Wasted spend and negative keywords.",
-      state: stateOf(microsoft),
-      to: "/beta/sites?microsoft=open"
-    },
-    {
-      name: "ChatGPT ads",
-      mark: "openai",
-      text: "ChatGPT ad spend next to how often ChatGPT names you.",
-      state: stateOf(openai),
-      to: "/beta/sites?openai=open"
-    },
-    {
-      name: "HighLevel",
-      mark: "highlevel",
-      text: "Widget leads become contacts and opportunities.",
-      state: stateOf(highlevel),
-      href: "#highlevel-title"
-    },
-    {
-      name: "Your CMS",
-      mark: "cms",
-      text: "Publish fixes to WordPress, Ghost, Contentful and more.",
-      state: { label: "Per site", tone: "muted" },
-      to: "/beta/sites"
-    },
-    {
-      name: "GitHub",
-      mark: "github",
-      text: "Open a pull request from a report’s fixes.",
-      state: { label: "From a report", tone: "muted" },
-      to: "/beta/reports"
-    }
-  ].filter((row) => row.state);
+  const setUps = {
+    google: { state: stateOf(google), to: "/beta/sites?google=open" },
+    bing: { state: stateOf(bing), to: "/beta/sites?bing=open" },
+    microsoft: { state: stateOf(microsoft), to: "/beta/sites?microsoft=open" },
+    openai: { state: stateOf(openai), to: "/beta/sites?openai=open" },
+    highlevel: { state: stateOf(highlevel), href: "#highlevel-title" },
+    cms: { state: { label: "Per site", tone: "muted" }, to: "/beta/sites" },
+    github: { state: { label: "From a report", tone: "muted" }, to: "/beta/reports" }
+  };
+  const rows = INTEGRATION_ROWS.map((row) => ({ to: "", href: "", ...row, ...setUps[row.mark] })).filter(
+    (row) => row.state
+  );
   return (
-    <section className="app-card" aria-labelledby="integrations-title">
-      <div className="app-card-head">
-        <div>
-          <h2 id="integrations-title">Integrations</h2>
-          <p className="app-card-subtle">
-            What’s connected, and where to set it up.{" "}
-            <a className="inline-link" href="/integrations">
-              All integrations
-            </a>
-          </p>
-        </div>
-      </div>
-      <ul className="settings-list integrations-list">
-        {rows.map((row) => (
-          <li key={row.name}>
-            <span aria-hidden="true" className="integrations-mark" data-tone={TONES[row.state.tone]}>
-              <PartnerMark kind={/** @type {keyof typeof MARKS} */ (row.mark)} />
-            </span>
-            <span className="integrations-text">
-              <strong>{row.name}</strong>
-              <span className="app-card-subtle">{row.text}</span>
-            </span>
-            <span className="integrations-list-end">
-              <StatusLabel className="integrations-state" tone={TONES[row.state.tone]}>
-                {row.state.label}
-              </StatusLabel>
-              {row.to ? (
-                <Link className="inline-link" to={row.to}>
-                  {row.state.tone === "good" ? "Manage" : "Set up"}
-                </Link>
-              ) : (
-                <a className="inline-link" href={row.href}>
-                  {row.state.tone === "good" ? "Manage" : "Set up"}
-                </a>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <IntegrationsCard>
+      {rows.map((row) => (
+        <li key={row.name}>
+          <span aria-hidden="true" className="integrations-mark" data-tone={TONES[row.state.tone]}>
+            <PartnerMark kind={/** @type {keyof typeof MARKS} */ (row.mark)} />
+          </span>
+          <span className="integrations-text">
+            <strong>{row.name}</strong>
+            <span className="app-card-subtle">{row.text}</span>
+          </span>
+          <span className="integrations-list-end">
+            <StatusLabel className="integrations-state" tone={TONES[row.state.tone]}>
+              {row.state.label}
+            </StatusLabel>
+            {row.to ? (
+              <Link className="inline-link" to={row.to}>
+                {row.state.tone === "good" ? "Manage" : "Set up"}
+              </Link>
+            ) : (
+              <a className="inline-link" href={row.href}>
+                {row.state.tone === "good" ? "Manage" : "Set up"}
+              </a>
+            )}
+          </span>
+        </li>
+      ))}
+    </IntegrationsCard>
   );
 }
