@@ -63,7 +63,7 @@ export function ShareViewShape({ label = "" }) {
       </div>
       <div className="nl-skel-share-more">
         {bar("nl-skel-share-head")}
-        <div className="nl-skel-share-rows">{bars(5, "nl-skel-share-row")}</div>
+        <div className="nl-skel-share-rows">{bars(4, "nl-skel-share-row")}</div>
       </div>
     </div>
   );

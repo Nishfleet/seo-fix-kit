@@ -125,6 +125,11 @@
   margin: 0;
 }
 
+/* A refusal that belongs to the whole form, not one field, uses the same red as a field's error. */
+:root[data-look="new"] .form-message.error {
+  color: var(--bad);
+}
+
 /* A button that opens a form in place reads as pressed while its form is open. */
 :root[data-look="new"] .app-shell [data-in-place-opener][aria-expanded="true"] {
   background: var(--accent-soft);

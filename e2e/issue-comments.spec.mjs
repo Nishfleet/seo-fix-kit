@@ -54,3 +54,24 @@ test("a comment on a repair board item mentions a teammate picked from the @ men
   await comment.getByRole("button", { name: "Delete comment" }).click();
   await expect(card.locator(".issue-comment")).toHaveCount(0);
 });
+
+test("Enter in a comment box sends the comment, and Shift+Enter starts a new line", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signInOwner(page, request, testInfo, uniqueEmail(testInfo, "comment-enter"));
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board" }).click();
+  const card = page.locator(".issue-board-card").first();
+  await card.locator("summary").click();
+  const box = card.getByRole("combobox", { name: "Add a comment" });
+  await box.fill("First line");
+  await box.press("Shift+Enter");
+  await box.pressSequentially("second line");
+  await expect(box).toHaveValue("First line\nsecond line");
+  await box.press("Enter");
+  await expect(card.locator(".issue-comment").first()).toContainText("second line");
+  await expect(box).toHaveValue("");
+});
