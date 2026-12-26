@@ -673,3 +673,11 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
   }
   return sameFieldValue(key, expected, liveFields[key] ?? null);
 }
+
+/** @param {string} message
+ * @returns {Error & { code: string }} the error an adapter's write throws, before writing anything, when the platform's version check says the page changed since it was read */
+export const versionConflict = (message) => Object.assign(new Error(message), { code: "CMS_VERSION_CONFLICT" });
+
+/** @param {unknown} error */
+export const isVersionConflict = (error) =>
+  /** @type {{ code?: unknown } | null | undefined} */ (error)?.code === "CMS_VERSION_CONFLICT";

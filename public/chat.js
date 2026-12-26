@@ -277,7 +277,7 @@
     const problem = !message.value.trim()
       ? [message, "Write your question first."]
       : !("signedIn" in form.dataset) && (!email.checkValidity() || !email.value)
-        ? [email, "Enter your email so we can reply."]
+        ? [email, email.value ? "Enter a full email address." : "Enter your email so we can reply."]
         : null;
     fieldError(message, "");
     fieldError(email, "");

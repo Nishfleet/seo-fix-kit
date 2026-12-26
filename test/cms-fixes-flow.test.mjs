@@ -8,6 +8,7 @@ import {
   WORDPRESS_PLUGIN_README,
   WORDPRESS_PLUGIN_VERSION
 } from "../shared/fix-apply/wordpress-plugin.js";
+import { WORDPRESS_RELEASE } from "../shared/fix-apply/wordpress-release.js";
 import {} from "../worker/lib/secret-box.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { fakeWordPress } from "./support/fake-wordpress.mjs";
@@ -589,7 +590,7 @@ test("the WordPress connector offers its own updates from seofixkit.com", async 
   );
   assert.equal(response.status, 200);
   const info = await response.json();
-  assert.equal(info.version, WORDPRESS_PLUGIN_VERSION);
+  assert.equal(info.version, WORDPRESS_RELEASE.version);
   assert.equal(info.package, "https://seofixkit.com/downloads/seo-fix-kit-connector.zip");
   assert.match(info.tested, /^\d+\.\d+$/);
   const header = WORDPRESS_PLUGIN_PHP.slice(0, WORDPRESS_PLUGIN_PHP.indexOf("*/"));

@@ -1,5 +1,5 @@
 import { headWithJsonLd, jsonLdFromHead, nullable } from "./head-html.js";
-import { comparableHost } from "./ops.js";
+import { comparableHost, fieldLabel, sameFieldValue } from "./ops.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
 /** @typedef {import("./types").StatusError} StatusError */
@@ -135,9 +135,50 @@ const decodePath = (path) => {
   }
 };
 
+/** @description The draft fields a write would replace although they hold the customer's unpublished value:
+ * a PATCH to a published page changes its draft along with the live page.
+ * @param {HubSpotRecord} live
+ * @param {HubSpotRecord | null} draft
+ * @param {Record<string, string | null>} update */
+const draftClashes = (live, draft, update) =>
+  Object.entries(update)
+    .filter(([field, value]) => {
+      const pending = String(draft?.[field] ?? live[field] ?? "");
+      return pending !== String(live[field] ?? "") && pending !== (value ?? "");
+    })
+    .map(([field]) => field);
+
+/** @param {HubSpotRecord} item */
+const neverPublished = (item) => /^(?!.*PUBLISHED).*(DRAFT|SCHEDULED)/.test(String(item.currentState || ""));
+
+/** @param {FieldValues} values
+ * @param {HubSpotRecord} live
+ * @returns {Record<string, string | null>} */
+function pageUpdate(values, live) {
+  /** @type {Record<string, string | null>} */
+  const update = {};
+  if ("jsonLd" in values) update.headHtml = headWithJsonLd(live.headHtml, values.jsonLd);
+  for (const [key, value] of Object.entries(values)) if (FIELDS[key]) update[FIELDS[key]] = value ?? "";
+  return update;
+}
+
 /** @param {{ request: FixRequest }} deps
  * @returns {import("./types").FixAdapter<HubSpotConnection, HubSpotTarget>} */
 export function createHubSpotAdapter({ request }) {
+  /** @param {HubSpotConnection} connection
+   * @param {HubSpotTarget} target
+   * @returns {Promise<{ path: string, live: HubSpotRecord, draft: HubSpotRecord | null }>} the published copy and the draft */
+  async function versions(connection, target) {
+    const path = `${KINDS[target.kind]}/${encodeURIComponent(target.id)}`;
+    const live = (await hubspotJson(request, connection, "GET", path)) || {};
+    const draft = neverPublished(live)
+      ? null
+      : await hubspotJson(request, connection, "GET", `${path}/draft`).catch((error) =>
+          error.status === 404 ? null : Promise.reject(error)
+        );
+    return { path, live, draft };
+  }
+
   return {
     provider: "hubspot",
     label: "HubSpot",
@@ -214,19 +255,32 @@ export function createHubSpotAdapter({ request }) {
           });
         return;
       }
-      /** @type {Record<string, string | null>} */
-      const update = {};
-      if ("jsonLd" in values) {
-        const item = await hubspotJson(
-          request,
-          connection,
-          "GET",
-          `${KINDS[target.kind]}/${encodeURIComponent(target.id)}`
+      const { path, live, draft } = await versions(connection, target);
+      const update = pageUpdate(values, live);
+      if (draftClashes(live, draft, update).length)
+        throw new Error(
+          `"${target.label}" has unpublished changes to the same setting in HubSpot, and saving would overwrite them. Publish or discard them in HubSpot, then try again.`
         );
-        update.headHtml = headWithJsonLd(item?.headHtml, values.jsonLd);
-      }
-      for (const [key, value] of Object.entries(values)) if (FIELDS[key]) update[FIELDS[key]] = value ?? "";
-      await hubspotJson(request, connection, "PATCH", `${KINDS[target.kind]}/${encodeURIComponent(target.id)}`, update);
+      await hubspotJson(request, connection, "PATCH", path, update);
+    },
+    async undoLimit(connection, target, changes) {
+      if (target.kind === SITE_KIND) return null;
+      const { live, draft } = await versions(connection, target);
+      if (neverPublished(live)) return null;
+      const blocked = changes.filter((change) => {
+        const now = change.key === "jsonLd" ? jsonLdFromHead(live.headHtml) : nullable(live[FIELDS[change.key]]);
+        const restore = pageUpdate({ [change.key]: change.before }, live);
+        return sameFieldValue(change.key, now, change.after) && draftClashes(live, draft, restore).length > 0;
+      });
+      if (!blocked.length) return null;
+      const steps = blocked
+        .map((change) =>
+          change.key === "jsonLd"
+            ? "remove the structured data block marked seofixkit:json-ld from the page's head HTML"
+            : `set the ${fieldLabel(change.key)} to ${change.before ? `"${change.before}"` : "empty"}`
+        )
+        .join(", and ");
+      return `Our change to the ${blocked.map((change) => fieldLabel(change.key)).join(", ")} is still live. Undo can't restore it without overwriting your unpublished changes to "${target.label}". To finish, open the page in HubSpot, ${steps}, then click Update or Publish. That also puts your other unpublished changes live.`;
     }
   };
 }

@@ -20,7 +20,11 @@ function improved(proof) {
 /** @param {{ beforeScore: number, afterScore: number, beforeFindings: number, afterFindings: number }} proof */
 function deliveryNote(proof) {
   const fixed = Math.max(0, proof.beforeFindings - proof.afterFindings);
-  return `Your re-audit scored ${proof.afterScore}, up from ${proof.beforeScore}, with ${fixed} finding${
+  const score =
+    proof.afterScore > proof.beforeScore
+      ? `${proof.afterScore}, up from ${proof.beforeScore},`
+      : `${proof.afterScore}, the same as before,`;
+  return `Your re-audit scored ${score} with ${fixed} finding${
     fixed === 1 ? "" : "s"
   } fixed and ${proof.afterFindings} left. The before-and-after report is at the link.`;
 }
@@ -120,4 +124,4 @@ async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 
   return started;
 }
 
-export { deliverFixPackFromReport, deliverFixPacksForReport, rerunPaidFixPacks };
+export { deliveryNote, deliverFixPackFromReport, deliverFixPacksForReport, rerunPaidFixPacks };

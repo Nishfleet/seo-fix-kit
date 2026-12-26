@@ -418,15 +418,17 @@ const csvPreview = (/** @type {string} */ content) => {
     total > rows.length - 1 ? `First ${rows.length - 1} of ${total} rows. The download has all of them.` : "",
     trim ? `Blank columns to fill in: ${names.join(", ")}.` : ""
   ].filter(Boolean);
-  const head = kept(rows[0])
-    .map((cell) => `<th scope="col">${esc(cell)}</th>`)
-    .join("");
+  const columns = kept(rows[0]);
+  const head = columns.map((cell) => `<th scope="col">${esc(cell)}</th>`).join("");
   const body = rows
     .slice(1)
     .map(
       (row) =>
         `<tr>${kept(row)
-          .map((cell) => `<td${cell === "Not started" ? ' class="csv-status"' : ""}>${esc(cell)}</td>`)
+          .map(
+            (cell, index) =>
+              `<td data-head="${esc(columns[index])}"${cell === "Not started" ? ' class="csv-status"' : ""}>${esc(cell)}</td>`
+          )
           .join("")}</tr>`
     )
     .join("");

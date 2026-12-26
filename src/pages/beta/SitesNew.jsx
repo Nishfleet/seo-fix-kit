@@ -122,11 +122,11 @@ function hostList(unsorted) {
 const plural = (value, word) => `${Number(value || 0).toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 
 /** @returns {string} a site row's short status line: verification, the weekly check (paused past the plan's limit) or why there is none */
-function shortStatus(entry, monitoringLocked, pausedHosts) {
+function shortStatus(entry, monitoringLocked) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
   if (!entry.site && !entry.schedule) return "Audited, not verified yet";
   if (!entry.schedule) return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
-  if (pausedHosts.includes(entry.schedule.targetHost)) return "Paused, over plan limit";
+  if (entry.schedule.overLimit) return "Paused, over plan limit";
   const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
   if (!entry.progress && !entry.schedule.lastRunAt) return next ? `First check ${shortDate(next)}` : "First check soon";
   return next ? `Weekly, next ${shortDate(next)}` : "Weekly";
@@ -154,7 +154,7 @@ export function SitesListNew({
   weeklyUsed,
   weeklyOver = []
 }) {
-  const statusFor = (entry) => shortStatus(entry, monitoringLocked, weeklyOver);
+  const statusFor = (entry) => shortStatus(entry, monitoringLocked);
   const navigate = useNavigate();
   const heading = useArrivalHeading();
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
@@ -175,7 +175,7 @@ export function SitesListNew({
   const first = firstOnPage(page, found.length);
   const scored = entries.filter((entry) => entry.progress);
   const problems = toFixTotal(scored.map((entry) => entry.progress));
-  const checked = entries.filter((entry) => !entry.schedule || !weeklyOver.includes(entry.schedule.targetHost));
+  const checked = entries.filter((entry) => !entry.schedule?.overLimit);
   const weekly = checked.filter((entry) => entry.schedule).length;
   const nextDays = [
     ...new Set(

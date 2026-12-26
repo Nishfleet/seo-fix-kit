@@ -299,6 +299,7 @@ function buildPaymentFailed({
     eyebrowTone: "bad",
     headline: subject,
     paragraphs: [
+      ...(amountMinor && currency ? ["Plus any tax that applies."] : []),
       shopify
         ? `Shopify paused the ${name} charge because your store's Shopify bill is unpaid. Your reports and settings are safe.`
         : followUpDay
@@ -356,6 +357,7 @@ function buildRecovered({
     eyebrow: "All set",
     headline: subject,
     paragraphs: [
+      ...(!resumed && amountMinor && currency ? ["Plus any tax that applies."] : []),
       resumed
         ? `Your ${name} plan has resumed. Every report is unlocked again and weekly checks pick up from here.`
         : `Thanks for updating your card. The payment went through and your ${name} plan is fully on again.`

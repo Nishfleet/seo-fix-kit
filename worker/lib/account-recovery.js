@@ -25,6 +25,7 @@ import {
 } from "./recovery-emails.js";
 import { checkQuotaSet, constantTimeEqual, sha256Hex } from "./security.js";
 import { normalizeEmail } from "./text.js";
+import { sendFailureIsRetryable } from "./email-guard.js";
 
 /** @typedef {{ id: string, account_email: string, contact_email: string, status: string, token_hash: string | null, finish_hash: string | null, cancel_hash: string | null, reminder_cancel_hash: string | null, renewals_stopped: string | null, created_at: string, start_expires_at: string | null, started_at: string | null, ready_at: string, finish_expires_at: string, finishing_at: string | null, cancelled_at: string | null, completed_at: string | null }} RecoveryRequestRow An account_recovery_requests row */
 /** @typedef {{ offerKey: string, subscriptionId: string }} RenewalPlan */
@@ -59,8 +60,9 @@ const later = (now, ms) => new Date(now.getTime() + ms).toISOString();
  * @param {(t: (text: string) => string) => any} build
  * @param {string} tag
  * @param {string} [languageOf] whose language the email uses: an account's address, or the recipient's
+ * @param {() => Promise<unknown>} [tryLater] run when the send failed for a passing reason
  * @returns {Promise<boolean>} whether it sent */
-async function send(env, to, build, tag, languageOf = to) {
+async function send(env, to, build, tag, languageOf = to, tryLater = undefined) {
   if (!isEmailConfigured(env)) return false;
   try {
     const language = await recipientLanguage(env, languageOf).catch(() => "en");
@@ -69,6 +71,7 @@ async function send(env, to, build, tag, languageOf = to) {
     return true;
   } catch (error) {
     console.error("Account recovery email failed", /** @type {Error | undefined} */ (error)?.message || "");
+    if (sendFailureIsRetryable(error)) await tryLater?.();
     return false;
   }
 }
@@ -462,9 +465,9 @@ async function mayResend(env, id, now) {
  * over, else a link that shows when it will be. Each new link replaces the last one.
  * @param {any} env
  * @param {any} row a waiting recovery
- * @param {{ origin: string, now: Date }} options
+ * @param {{ origin: string, now: Date, tryLater?: () => Promise<unknown> }} options
  * @returns {Promise<boolean>} whether it sent */
-async function sendFinishLink(env, row, { origin, now }) {
+async function sendFinishLink(env, row, { origin, now, tryLater }) {
   const token = randomHex32();
   await env.WAITLIST_DB.prepare("UPDATE account_recovery_requests SET finish_hash = ? WHERE id = ?")
     .bind(await sha256Hex(token), row.id)
@@ -479,7 +482,8 @@ async function sendFinishLink(env, row, { origin, now }) {
         ? recoveryReadyMessage({ link, finishBy: row.finish_expires_at, t })
         : recoveryWaitingMessage({ readyAt: row.ready_at, link, t }),
     ready ? "account-recovery:ready" : "account-recovery:waiting",
-    row.account_email
+    row.account_email,
+    tryLater
   );
 }
 
@@ -916,7 +920,14 @@ export async function sendRecoveryReadyEmails(env, { appOrigin, now = new Date()
       .bind(at, row.id)
       .run();
     if (Number(claimed?.meta?.changes || 0) !== 1) continue;
-    const sent = await sendFinishLink(env, row, { origin: appOrigin, now });
+    const sent = await sendFinishLink(env, row, {
+      origin: appOrigin,
+      now,
+      tryLater: () =>
+        env.WAITLIST_DB.prepare("UPDATE account_recovery_requests SET ready_emailed_at = NULL WHERE id = ?")
+          .bind(row.id)
+          .run()
+    });
     outcomes.push(sent ? "sent" : "error");
   }
   return outcomes;
@@ -957,7 +968,12 @@ export async function sendRecoveryOwnerReminders(env, { appOrigin, now = new Dat
           reminder: true,
           t
         }),
-      "account-recovery:reminder"
+      "account-recovery:reminder",
+      row.account_email,
+      () =>
+        env.WAITLIST_DB.prepare("UPDATE account_recovery_requests SET owner_reminded_at = NULL WHERE id = ?")
+          .bind(row.id)
+          .run()
     );
     outcomes.push(sent ? "sent" : "error");
   }

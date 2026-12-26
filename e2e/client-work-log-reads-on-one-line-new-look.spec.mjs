@@ -19,14 +19,15 @@ test("a client's work log keeps each time on one line and shows its whole note h
   await panel.getByRole("button", { name: "Add note" }).click();
   const times = panel.getByRole("list", { name: "Work log" }).locator("time");
   await expect(times.first()).toBeVisible();
-  const lines = await times.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      return range.getClientRects().length;
-    })
-  );
-  expect(new Set(lines)).toEqual(new Set([1]));
+  const lines = () =>
+    times.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length;
+      })
+    );
+  await expect.poll(async () => [...new Set(await lines())]).toEqual([1]);
   const fits = await note.evaluate((input) => {
     const style = getComputedStyle(input);
     const pen = document.createElement("canvas").getContext("2d");

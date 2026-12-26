@@ -37,6 +37,7 @@ test("public pages sell report domains only while they are switched on", async (
   assert.match(agencies, /Your logo and colours on client reports, share links and PDFs\./);
   const article = visibleText((await renderPublic("/docs/report-domains", OFF)).html);
   assert.match(article, /Report domains aren.t switched on yet/);
+  assert.doesNotMatch(article, /includes \d+ report domains/);
 });
 
 test("the report domain copy comes back when the feature is on", async () => {

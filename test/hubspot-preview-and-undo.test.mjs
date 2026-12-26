@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
+import { applyFixes, checkUndo, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createHubSpotAdapter } from "../shared/fix-apply/hubspot.js";
 
 const SITE = "https://acme.example";
@@ -20,7 +20,8 @@ const TEXTS = [
 const block = (json) =>
   `<!-- seofixkit:json-ld --><script type="application/ld+json">${json}</script><!-- /seofixkit:json-ld -->`;
 
-/** @description HubSpot: a PATCH changes only the properties sent, on pages and on URL redirects. */
+/** @description HubSpot: a PATCH changes only the properties sent, on pages and on URL redirects. A page PATCH
+ * changes the live page and its draft; state.draft holds what the draft has that is not yet published. */
 function fakeHubSpot(state) {
   const adapter = createHubSpotAdapter({
     request: async (url, init = {}) => {
@@ -41,7 +42,11 @@ function fakeHubSpot(state) {
           pathname.endsWith("/site-pages") && state.page?.url.endsWith(encodeURI(`/${searchParams.get("slug")}`));
         return Response.json({ results: found ? [state.page] : [] });
       }
-      if (method === "PATCH") Object.assign(state.page, body);
+      if (pathname.endsWith("/draft")) return Response.json({ ...state.page, ...state.draft });
+      if (method === "PATCH") {
+        Object.assign(state.page, body);
+        for (const field of Object.keys(body)) delete state.draft?.[field];
+      }
       return Response.json(state.page);
     }
   });
@@ -170,4 +175,40 @@ test("HubSpot: preview, apply and undo round-trip for pages (seeded)", async () 
     if (scenario === "edited-after") assert.equal(state.page.htmlTitle, "Customer edit", note);
     else assert.deepEqual(state.page, original, note);
   }
+});
+
+const TITLE_OP = { pageUrl: `${SITE}/about`, key: "title", value: "Ours" };
+
+test("HubSpot: undo keeps the customer's unpublished title and says our title is still live", async () => {
+  const state = { page: page(), redirects: [] };
+  const { adapter } = fakeHubSpot(state);
+  const applied = await applyFixes(adapter, CONNECTION, [TITLE_OP]);
+  state.draft = { htmlTitle: "Their next title" };
+  const undone = await rollbackFixes(adapter, CONNECTION, applied.changes);
+  assert.equal(undone.ok, false);
+  assert.match(undone.failed[0].error, /unpublished/);
+  assert.equal(state.page.htmlTitle, "Ours");
+  assert.equal(state.draft.htmlTitle, "Their next title");
+  assert.match((await checkUndo(adapter, CONNECTION, applied.changes)).limits[0].reason, /set the .* to "About"/);
+  state.page.htmlTitle = "About";
+  assert.deepEqual((await checkUndo(adapter, CONNECTION, applied.changes)).limits, []);
+});
+
+test("HubSpot: undo restores the live page and leaves unpublished edits to other settings", async () => {
+  const state = { page: page(), redirects: [] };
+  const { adapter } = fakeHubSpot(state);
+  const applied = await applyFixes(adapter, CONNECTION, [TITLE_OP]);
+  state.draft = { metaDescription: "Not published yet" };
+  assert.equal((await rollbackFixes(adapter, CONNECTION, applied.changes)).ok, true);
+  assert.equal(state.page.htmlTitle, "About");
+  assert.equal(state.draft.metaDescription, "Not published yet");
+});
+
+test("HubSpot: a fix does not overwrite an unpublished edit to the same setting", async () => {
+  const state = { page: page(), draft: { htmlTitle: "Their next title" }, redirects: [] };
+  const { adapter } = fakeHubSpot(state);
+  const applied = await applyFixes(adapter, CONNECTION, [TITLE_OP]);
+  assert.equal(applied.ok, false);
+  assert.equal(state.page.htmlTitle, "About");
+  assert.equal(state.draft.htmlTitle, "Their next title");
 });

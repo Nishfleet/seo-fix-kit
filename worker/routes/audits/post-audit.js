@@ -3,7 +3,6 @@ import { activeRecipients, summaryReviewMessage } from "../../lib/client-reports
 import { publishedClientSummary } from "../../lib/client-summary.js";
 import { deliverClientReport, holdClientReport } from "../../lib/client-send.js";
 import { hasAgencyWorkspace } from "../../lib/paid-features.js";
-import { sendWorkerEmail } from "../../lib/email.js";
 import { hasFullReportAccess } from "../../lib/plan-access.js";
 import { teaseReport } from "../../../shared/report-teaser.js";
 import { apiAuditResponse, apiReportResponse } from "../../lib/serializers.js";
@@ -21,6 +20,7 @@ import { submitFixedPagesToBing } from "../../lib/bing-webmaster.js";
 import { alertProfileLostLinks, alertProfileNewLinks, linkStateFor } from "../../lib/profile-lost-links.js";
 import { pushGhlSummaryForHost } from "../../lib/gohighlevel.js";
 import { logServerError, runIsolatedSteps } from "../../lib/server-errors.js";
+import { deliverAlertEmail } from "../../lib/alert-delivery.js";
 
 /** @typedef {{ domain?: string, device?: string, drops?: { rows?: Parameters<typeof deliverRankAlerts>[2]["drops"], moves?: Parameters<typeof deliverRankAlerts>[2]["moves"], threshold?: number } }} RankTracking What rank tracking found for this audit */
 /** @typedef {import("../../lib/client-reports.js").ClientSchedule} ScheduleRow An audit_schedules row */
@@ -56,9 +56,7 @@ async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold =
       fallback: schedule.client_summary_fallback === "skip" ? "skip" : "send",
       missing: drafted ? "" : unreachable ? "unreachable" : "unfinished"
     });
-    await sendWorkerEmail(env, { to: schedule.owner_email, ...message }).catch((error) =>
-      logServerError(env, "post-audit:clientSummaryEmail", error)
-    );
+    await deliverAlertEmail(env, { to: schedule.owner_email, build: () => message });
   }
   return drafted;
 }

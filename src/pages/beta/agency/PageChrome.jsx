@@ -17,8 +17,8 @@ export const LockedCard = () => (
     </div>
     <p className="app-card-text">
       Check a list of prospects at once and see who needs you most, turn an audit into a proposal with a price and a
-      booking link, give clients their own portal on your domain, and keep a dated log of every fix. Included with
-      Agency Workspace.
+      booking link, give clients their own branded portal, and keep a dated log of every fix. Included with Agency
+      Workspace.
     </p>
     <Link className="app-button" to="/beta/billing">
       See Agency Workspace

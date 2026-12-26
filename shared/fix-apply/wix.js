@@ -1,15 +1,16 @@
 import { lastPathSegment } from "./head-html.js";
 import { LOCALE_SEGMENT, translatedPageReason } from "./locale.js";
+import { fieldLabel, sameFieldValue, versionConflict } from "./ops.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
 /** @typedef {import("./types").StatusError} StatusError */
 /** @typedef {import("./types").FieldValues} FieldValues */
 /** @typedef {import("./types").FixConnection<Record<string, unknown>, { accessToken: string }>} WixConnection */
-/** @typedef {import("./types").FixTarget & { id: string, kind: string }} WixTarget */
+/** @typedef {import("./types").FixTarget & { id: string, kind: string, revision?: unknown }} WixTarget */
 /** @typedef {{ type?: string, children?: string | null, props?: { name?: string, content?: string | null }, custom?: boolean, disabled?: boolean }} WixTag */
 /** @typedef {{ tags?: WixTag[], [field: string]: unknown }} WixSeoData */
 /** @typedef {{ id?: string, name?: string, revision?: unknown, seoData?: WixSeoData }} WixProduct */
-/** @typedef {{ message?: unknown, catalogVersion?: unknown, product?: WixProduct, products?: WixProduct[], draftPost?: { seoData?: WixSeoData, hasUnpublishedChanges?: boolean }, post?: { id?: string, title?: string }, site?: { url?: string, siteDisplayName?: string }, instance?: { instanceId?: unknown } }} WixResponse */
+/** @typedef {{ message?: unknown, catalogVersion?: unknown, product?: WixProduct, products?: WixProduct[], draftPost?: { seoData?: WixSeoData, hasUnpublishedChanges?: boolean, status?: string }, post?: { id?: string, title?: string, seoData?: WixSeoData }, site?: { url?: string, siteDisplayName?: string }, instance?: { instanceId?: unknown } }} WixResponse */
 
 const API = "https://www.wixapis.com";
 
@@ -153,10 +154,7 @@ export function createWixAdapter({ request }) {
   /** @param {WixConnection} connection
    * @param {WixTarget} target
    * @returns {Promise<WixSeoData>} */
-  async function load(connection, target) {
-    if (target.kind === "post") return (await draftPost(connection, target.id))?.seoData || {};
-    return (await product(connection, target.id)).seoData || {};
-  }
+  const load = async (connection, target) => (await draftPost(connection, target.id))?.seoData || {};
 
   /** @param {WixConnection} connection
    * @param {string} slug */
@@ -172,6 +170,53 @@ export function createWixAdapter({ request }) {
       query: { filter: JSON.stringify({ slug }), paging: { limit: 1 } }
     });
     return data?.products?.[0];
+  }
+
+  /** @description Targets resolved for an apply that has not written yet. Only an apply refuses a post with
+   * unpublished edits: undo still restores the draft, without publishing it.
+   * @type {WeakSet<WixTarget>} */
+  const applying = new WeakSet();
+
+  /** @param {WixConnection} connection
+   * @param {WixTarget} target
+   * @param {FieldValues} values */
+  async function writePost(connection, target, values) {
+    const draft = await draftPost(connection, target.id);
+    const pending = Boolean(draft?.hasUnpublishedChanges);
+    if (pending && applying.has(target)) throw new Error(UNPUBLISHED_EDITS);
+    const path = `/blog/v3/draft-posts/${encodeURIComponent(target.id)}`;
+    /** @param {WixSeoData} seoData */
+    const save = (seoData) => wixJson(request, connection, "PATCH", path, { draftPost: { id: target.id, seoData } });
+    const previous = draft?.seoData || {};
+    await save(wixSeoData(previous, values));
+    if (pending || (draft?.status && draft.status !== "PUBLISHED")) return;
+    try {
+      await wixJson(request, connection, "POST", `${path}/publish`, {});
+    } catch (error) {
+      await save(previous).catch(() => null);
+      throw error;
+    }
+    applying.delete(target);
+  }
+
+  /** @param {WixConnection} connection
+   * @param {WixTarget} target
+   * @param {FieldValues} values */
+  async function writeProduct(connection, target, values) {
+    const version = await catalogVersion(connection);
+    const current = await product(connection, target.id);
+    const seoData = wixSeoData(current.seoData || {}, values);
+    const path = productPath(version, target.id);
+    if (version !== WIX_CATALOG_V3) {
+      await wixJson(request, connection, "PATCH", path, { product: { seoData } });
+      return;
+    }
+    const changed = `"${target.label}" was changed in Wix since we read it.`;
+    const revision = target.revision ?? current.revision;
+    if (revision !== current.revision) throw versionConflict(changed);
+    await wixJson(request, connection, "PATCH", path, { product: { id: target.id, revision, seoData } }).catch(
+      (error) => Promise.reject(error.status === 409 ? versionConflict(changed) : error)
+    );
   }
 
   return {
@@ -198,8 +243,11 @@ export function createWixAdapter({ request }) {
         ).catch((error) => (error.status === 404 ? null : Promise.reject(error)));
         if (data?.post?.id && (await draftPost(connection, data.post.id))?.hasUnpublishedChanges)
           return { ok: false, reason: UNPUBLISHED_EDITS };
-        if (data?.post?.id)
-          return { ok: true, target: { id: data.post.id, kind: "post", label: data.post.title || slug, adminUrl: "" } };
+        if (data?.post?.id) {
+          const target = { id: data.post.id, kind: "post", label: data.post.title || slug, adminUrl: "" };
+          applying.add(target);
+          return { ok: true, target };
+        }
       }
       if (parts.includes("product-page") && slug) {
         const found = await findProduct(connection, slug);
@@ -213,40 +261,35 @@ export function createWixAdapter({ request }) {
       };
     },
     async read(connection, target, keys) {
+      let seoData;
+      if (target.kind === "post") seoData = await load(connection, target);
+      else {
+        const current = await product(connection, target.id);
+        if (current.revision !== undefined) target.revision = current.revision;
+        seoData = current.seoData || {};
+      }
       /** @type {FieldValues} */
-      const values = wixSeoValues(await load(connection, target));
+      const values = wixSeoValues(seoData);
       return Object.fromEntries(keys.map((key) => [key, values[key] ?? null]));
     },
-    async write(connection, target, values) {
-      if (target.kind === "post") {
-        const draft = await draftPost(connection, target.id);
-        if (draft?.hasUnpublishedChanges) throw new Error(UNPUBLISHED_EDITS);
-        const path = `/blog/v3/draft-posts/${encodeURIComponent(target.id)}`;
-        /** @param {WixSeoData} seoData */
-        const save = (seoData) =>
-          wixJson(request, connection, "PATCH", path, { draftPost: { id: target.id, seoData } });
-        const previous = draft?.seoData || {};
-        await save(wixSeoData(previous, values));
-        try {
-          await wixJson(request, connection, "POST", `${path}/publish`, {});
-        } catch (error) {
-          await save(previous).catch(() => null);
-          throw error;
-        }
-        return;
-      }
-      const version = await catalogVersion(connection);
-      const current = await product(connection, target.id);
-      const seoData = wixSeoData(current.seoData || {}, values);
-      await wixJson(
+    write(connection, target, values) {
+      return target.kind === "post" ? writePost(connection, target, values) : writeProduct(connection, target, values);
+    },
+    async undoLimit(connection, target, changes) {
+      if (target.kind !== "post") return null;
+      const published = await wixJson(
         request,
         connection,
-        "PATCH",
-        productPath(version, target.id),
-        version === WIX_CATALOG_V3
-          ? { product: { id: target.id, revision: current.revision, seoData } }
-          : { product: { seoData } }
-      );
+        "GET",
+        `/blog/v3/posts/${encodeURIComponent(target.id)}?fieldsets=SEO`
+      ).catch((error) => (error.status === 404 ? null : Promise.reject(error)));
+      if (!published?.post) return null;
+      /** @type {FieldValues} */
+      const live = wixSeoValues(published.post.seoData);
+      const ours = changes.filter((change) => sameFieldValue(change.key, live[change.key] ?? null, change.after));
+      if (!ours.length || !(await draftPost(connection, target.id))?.hasUnpublishedChanges) return null;
+      const fields = ours.map((change) => fieldLabel(change.key)).join(", ");
+      return `Our change to the ${fields} is still live. Undo puts the old value back in the post's draft but does not publish it, because Wix can only publish the whole draft, including your unpublished edits. To finish, open "${target.label}" in the Wix Blog editor and publish it when your edits are ready.`;
     }
   };
 }
