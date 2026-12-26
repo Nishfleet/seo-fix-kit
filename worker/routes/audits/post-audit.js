@@ -22,12 +22,18 @@ import { alertProfileLostLinks, alertProfileNewLinks, linkStateFor } from "../..
 import { pushGhlSummaryForHost } from "../../lib/gohighlevel.js";
 import { logServerError, runIsolatedSteps } from "../../lib/server-errors.js";
 
+/** @typedef {{ domain?: string, device?: string, drops?: { rows?: Parameters<typeof deliverRankAlerts>[2]["drops"], moves?: Parameters<typeof deliverRankAlerts>[2]["moves"], threshold?: number } }} RankTracking What rank tracking found for this audit */
+/** @typedef {import("../../lib/client-reports.js").ClientSchedule} ScheduleRow An audit_schedules row */
+/** @typedef {import("../../lib/client-reports.js").ClientReport & import("../../lib/audit-emails.js").AuditEmailReport & { id: string, linkProfile?: Parameters<typeof linkStateFor>[1] & { status?: string } }} SavedReport The report this job saved */
+/** @typedef {NonNullable<Parameters<typeof apiAuditResponse>[0]> & import("../../lib/audit-emails.js").AuditEmailJob & { owner_email: string, target_host: string, schedule_id?: string | null, access_mode?: string }} JobRow An audit_jobs row */
+
 /** @description Drafts the client summary for a scheduled report and tells the agency when there is one to review. In
  * review mode with clients to email (`hold`), the agency is told even when there is no summary, because the site was
  * unreachable or the draft failed, since the report email waits for them either way.
- */
+ * @param {Env} env
+ * @param {{ schedule: ScheduleRow, report: SavedReport, appOrigin: string, hold?: boolean }} input1 */
 async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold = false }) {
-  if (!["review", "publish"].includes(schedule.client_summary_mode)) return null;
+  if (!["review", "publish"].includes(/** @type {string} */ (schedule.client_summary_mode))) return null;
   const unreachable = isServedErrorReport(report);
   const { draftScheduledSummary } = await import("../agency/client-summaries.js");
   const drafted = unreachable
@@ -54,11 +60,16 @@ async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold =
   return drafted;
 }
 
+/** @param {Env} env
+ * @param {{ jobId: string, row: JobRow, saved: SavedReport, completedAt: string, rankTracking: RankTracking | null | undefined, context: { appOrigin?: string } }} input1 */
 export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTracking, context }) {
   const appOrigin = context.appOrigin || "https://seofixkit.com";
+  /** @type {ScheduleRow | null} */
   let schedule = null;
+  /** @type {Awaited<ReturnType<typeof autoEnableWeeklyCheck>> | null} */
   let autoSchedule = null;
   let fullAccess = false;
+  /** @type {Awaited<ReturnType<typeof deployAuditFinished>> | null} */
   let deploy = null;
   const completedAudit = apiAuditResponse({
     ...row,
@@ -67,6 +78,7 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
     completed_at: completedAt,
     updated_at: completedAt
   });
+  /** @type {Array<[string, () => unknown]>} */
   const steps = [];
   if (row.schedule_id) {
     steps.push(
@@ -94,7 +106,11 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
             schedule,
             report: saved,
             appOrigin,
-            summary: drafted?.published ? await publishedClientSummary(env, saved.id, drafted.language) : null
+            summary: drafted?.published
+              ? /** @type {import("../../lib/client-reports.js").ClientSummary | null} */ (
+                  await publishedClientSummary(env, saved.id, drafted.language)
+                )
+              : null
           });
         }
       ],
@@ -123,7 +139,11 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
     [
       "autoWeeklyCheck",
       async () => {
-        autoSchedule = await autoEnableWeeklyCheck(env, row, completedAt);
+        autoSchedule = await autoEnableWeeklyCheck(
+          env,
+          /** @type {Parameters<typeof autoEnableWeeklyCheck>[1]} the same audit_jobs row */ (row),
+          completedAt
+        );
       }
     ],
     [
@@ -136,7 +156,10 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
         )
     ],
     ["completionEmail", () => sendAuditCompletedEmail(env, { job: row, autoSchedule, report: saved, appOrigin })],
-    ["bingSubmit", () => submitFixedPagesToBing(env, row, saved)],
+    [
+      "bingSubmit",
+      () => submitFixedPagesToBing(env, row, /** @type {Parameters<typeof submitFixedPagesToBing>[2]} */ (saved))
+    ],
     [
       "reportAccess",
       async () => {
@@ -146,7 +169,11 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
     [
       "deploySummary",
       async () => {
-        deploy = await deployAuditFinished(env, jobId, saved);
+        deploy = await deployAuditFinished(
+          env,
+          jobId,
+          /** @type {Parameters<typeof deployAuditFinished>[2]} */ (saved)
+        );
       }
     ],
     [
@@ -154,7 +181,9 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
       () =>
         deliverApiWebhooks(env, row.owner_email, "audit.completed", {
           audit: completedAudit,
-          report: fullAccess ? apiReportResponse(saved) : teaseReport(saved),
+          report: fullAccess
+            ? apiReportResponse(/** @type {Parameters<typeof apiReportResponse>[0]} */ (saved))
+            : teaseReport(saved),
           ...(deploy ? { deploy } : {})
         })
     ],
@@ -162,7 +191,7 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
       "criticalChangeWebhook",
       async () => {
         const pageChanges = saved.reportDelta?.pageChanges;
-        if (!fullAccess || !(Number(pageChanges?.criticalCount || 0) > 0)) return;
+        if (!fullAccess || !pageChanges || !(Number(pageChanges.criticalCount || 0) > 0)) return;
         await deliverApiWebhooks(env, row.owner_email, "page.critical_change", {
           audit: completedAudit,
           report_id: saved.id,
@@ -178,19 +207,23 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
         const drops = rankTracking?.drops?.rows || [];
         const moves = rankTracking?.drops?.moves || null;
         if (!fullAccess || (!drops.length && !hasRankMoves(moves))) return;
+        const tracked =
+          /** @type {RankTracking & { drops: NonNullable<RankTracking["drops"]> }} drops or moves exist */ (
+            rankTracking
+          );
         await deliverRankAlerts(env, row.owner_email, {
           drops,
           moves,
-          threshold: rankTracking.drops.threshold,
+          threshold: tracked.drops.threshold,
           email: {
-            site: rankTracking.domain || saved.url,
+            site: tracked.domain || saved.url,
             reportUrl: `${context.appOrigin || env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta/reports/${encodeURIComponent(saved.id)}`
           },
           payload: {
             audit: completedAudit,
             report_id: saved.id,
             url: saved.url,
-            device: rankTracking.device === "mobile" ? "mobile" : "desktop"
+            device: tracked.device === "mobile" ? "mobile" : "desktop"
           }
         });
       }
@@ -199,7 +232,7 @@ export async function runPostAuditSteps(env, { jobId, row, saved, completedAt, r
       "lostLinkAlert",
       async () => {
         if (!fullAccess || !row.schedule_id || saved.linkProfile?.status !== "ready") return;
-        const site = row.target_host || saved.url;
+        const site = /** @type {string} a saved report has a url */ (row.target_host || saved.url);
         const { sources: checked } = await linkStateFor(env, saved.linkProfile, site);
         await alertProfileLostLinks(env, row.owner_email, site, saved.linkProfile, { checked });
         await alertProfileNewLinks(env, row.owner_email, site, saved.linkProfile, { checked });

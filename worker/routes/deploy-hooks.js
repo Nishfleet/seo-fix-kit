@@ -220,7 +220,11 @@ export async function receiveDeployHook(request, env, params, options = {}) {
     .bind(new Date(now).toISOString(), hook.schedule_id, new Date(now - DEPLOY_DEBOUNCE_MS).toISOString())
     .run();
   if (!claimed.meta?.changes) return skip(debounceMessage);
-  const startAudit = options.startAudit || runAuditSchedule;
+  const startAudit =
+    options.startAudit ||
+    /** @type {NonNullable<typeof options.startAudit>} the same audit_schedules row */ (
+      /** @type {unknown} */ (runAuditSchedule)
+    );
   const jobId = await startAudit(env, schedule);
   if (typeof jobId === "object" && jobId?.skipped === "plan") return skip(SCHEDULE_PLAN_PAUSED);
   if (typeof jobId !== "string" || !jobId) return skip("An audit is already running for this site.");
