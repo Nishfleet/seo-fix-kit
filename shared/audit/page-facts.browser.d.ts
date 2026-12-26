@@ -5,3 +5,11 @@
 export declare function pageFacts(): Record<string, any>;
 
 export declare function waitForQuietDom(limits: { quietMs: number; maxMs: number }): Promise<boolean>;
+
+export declare function phoneFirstScreenFacts(): {
+  width: number;
+  fold: number;
+  call: string;
+  book: string;
+  proof: string;
+};
