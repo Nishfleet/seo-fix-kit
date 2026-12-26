@@ -13,6 +13,7 @@ import * as googleApi from "./google.js";
 import { cleanText, parseJson } from "./text.js";
 import { upcomingHolidays } from "../../shared/public-holidays.js";
 import { linkAttributeValues } from "../../shared/profile-actions.js";
+import { BUSINESS_PROFILE, pausedWriteHold } from "./fix-apply-controls.js";
 
 /** @typedef {any} GbpLocation A Business Profile location as Google's Business Information API sends it (vendor JSON) */
 /** @typedef {{ hours?: number, minutes?: number }} GbpTime */
@@ -31,6 +32,12 @@ import { linkAttributeValues } from "../../shared/profile-actions.js";
 const MAX_LOCATIONS_PER_EDIT = 50;
 const STATUS_LOOKUPS = 10;
 const RECENT_MS = 14 * 86_400_000;
+
+/** @param {Env} env */
+async function refuseWhilePaused(env) {
+  const hold = await pausedWriteHold(env, BUSINESS_PROFILE.provider, BUSINESS_PROFILE.label);
+  if (hold) throw new GbpEditError(hold.error, hold.status);
+}
 
 export class GbpEditError extends Error {
   /** @param {string} message @param {number} [status] */
@@ -299,6 +306,7 @@ async function sendPlan(env, google, accessToken, listing, field, edit, plan, co
 /** @param {Env} env @param {string} ownerEmail @param {unknown} site
  * @param {GbpEditBody | null | undefined} body @param {GbpEditOptions} [options] */
 export async function applyGbpEdit(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
+  await refuseWhilePaused(env);
   const cleaned = /** @type {CleanedGbpEdit} */ (cleanGbpEdit(body?.edit, now));
   if (!cleaned.edit) throw new GbpEditError(cleaned.error);
   const found = await listingsFor(env, ownerEmail, site, google);
@@ -351,6 +359,7 @@ export async function resolveGoogleUpdate(env, ownerEmail, site, body, { google 
     ["photo", "attributes", "links", "bookingLink"].includes(field)
   )
     throw new GbpEditError("Pick keep mine or take Google's.");
+  await refuseWhilePaused(env);
   const found = await listingsFor(env, ownerEmail, site, google);
   const [listing] = pickLocations(found.listings, [body?.location]);
   const updated = await google.googleUpdatedBusinessLocation(found.accessToken, listing.name, GBP_EDIT_READ_MASK);

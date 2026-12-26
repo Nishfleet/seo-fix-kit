@@ -106,7 +106,7 @@ date and timings here.
 
 ### Stop changes to customers' sites (bad fix or a platform misbehaving)
 
-One switch stops every write to customer sites, with no deploy. It covers CMS fixes, Autopilot, and GitHub and GitLab fix pull requests. Undo and revert-all keep working while writes are stopped. It's stored in D1 (`fix_apply_controls`) and checked on every apply.
+One switch stops every write to customer sites, with no deploy. It covers CMS fixes, Autopilot, GitHub and GitLab fix pull requests, and Google Business Profile edits, posts and review replies (manual and automatic; platform name `google-business`). Scheduled posts stay scheduled while paused and go out on the first run after. Undo and revert-all keep working while writes are stopped. It's stored in D1 (`fix_apply_controls`) and checked on every apply.
 
 1. Read the current settings: `GET /admin/fix-apply-controls` with the admin token. The answer lists the platform and fix-kind names.
 2. Stop everything: `PUT /admin/fix-apply-controls` with `{"paused": true, "reason": "Short note customers will see"}`.
