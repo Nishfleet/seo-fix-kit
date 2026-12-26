@@ -44,6 +44,7 @@
     "pretest": "node server/extract-ui-strings.js",
     "extension:zip": "node server/build-extension.js",
     "wordpress:zip": "node server/build-wordpress-plugin.js",
+    "wordpress:publish": "node server/publish-wordpress-plugin.js",
     "store:assets": "node server/store-assets.mjs"
   },
   "dependencies": {

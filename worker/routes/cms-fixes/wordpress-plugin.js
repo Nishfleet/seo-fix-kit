@@ -1,20 +1,15 @@
-import {
-  WORDPRESS_PLUGIN_README,
-  WORDPRESS_PLUGIN_SLUG,
-  WORDPRESS_PLUGIN_VERSION,
-  wordpressPluginZip,
-  wordpressPluginZipSha256
-} from "../../../shared/fix-apply/wordpress-plugin.js";
+import { WORDPRESS_PLUGIN_SLUG } from "../../../shared/fix-apply/wordpress-plugin.js";
+import { WORDPRESS_RELEASE } from "../../../shared/fix-apply/wordpress-release.js";
 import { secureHeaders } from "../../lib/http.js";
 
 export async function wordPressPluginUpdateInfo() {
   return new Response(
     JSON.stringify({
       slug: WORDPRESS_PLUGIN_SLUG,
-      version: WORDPRESS_PLUGIN_VERSION,
+      version: WORDPRESS_RELEASE.version,
       package: `https://seofixkit.com/downloads/${WORDPRESS_PLUGIN_SLUG}.zip`,
-      sha256: await wordpressPluginZipSha256(),
-      tested: WORDPRESS_PLUGIN_README.match(/^Tested up to: (.+)$/m)?.[1] || "",
+      sha256: WORDPRESS_RELEASE.sha256,
+      tested: WORDPRESS_RELEASE.tested,
       requires_php: "7.4"
     }),
     {
@@ -27,12 +22,11 @@ export async function wordPressPluginUpdateInfo() {
 }
 
 export function downloadWordPressPlugin() {
-  const folder = WORDPRESS_PLUGIN_SLUG;
-  const archive = wordpressPluginZip();
+  const archive = Uint8Array.from(atob(WORDPRESS_RELEASE.zip), (byte) => byte.charCodeAt(0));
   return new Response(archive, {
     headers: secureHeaders({
       "content-type": "application/zip",
-      "content-disposition": `attachment; filename="${folder}.zip"`,
+      "content-disposition": `attachment; filename="${WORDPRESS_PLUGIN_SLUG}.zip"`,
       "cache-control": "public, max-age=3600"
     })
   });
