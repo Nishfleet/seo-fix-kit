@@ -28,7 +28,9 @@ test("the widget preview has its own row, clear of the words above it", async ({
   const pick = page.getByText("Pick the areas you sell.");
   await expect(pick).toBeVisible();
   await expect(preview).toBeVisible();
-  const box = await preview.boundingBox();
-  const words = await pick.boundingBox();
-  expect(box.y >= words.y + words.height + 8 || box.x >= words.x + words.width).toBe(true);
+  await expect(async () => {
+    const box = await preview.boundingBox();
+    const words = await pick.boundingBox();
+    expect(box && words && (box.y >= words.y + words.height + 8 || box.x >= words.x + words.width)).toBe(true);
+  }).toPass();
 });
