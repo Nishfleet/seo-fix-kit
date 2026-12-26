@@ -692,9 +692,10 @@ async function updateRepairProposalApproval(request, env) {
     toStatus: nextApprovalStatus,
     detail: { reportId, hadOwnerNote: Boolean(ownerNote) }
   });
-  const updated = /** @type {import("../lib/serializers.js").RepairProposalRow} the row was just updated */ (
+  const updated = /** @type {import("../lib/serializers.js").RepairProposalRow | null} */ (
     await env.WAITLIST_DB.prepare("SELECT * FROM repair_proposals WHERE id = ? LIMIT 1").bind(proposalId).first()
   );
+  if (!updated) return json({ error: "Repair proposal not found." }, 404);
   return jsonNoStore({ ok: true, proposal: repairProposalResponse(updated) });
 }
 

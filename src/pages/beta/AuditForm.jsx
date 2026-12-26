@@ -5,6 +5,7 @@ import { CRAWL_DEPTH_TIERS, SELF_SERVE_MAX_CRAWL_PAGES } from "../../../shared/c
 import { RENDERED_CRAWL_TARGETS } from "../../../shared/rendered-crawl-scale.js";
 import { GRID_SIZES, GRID_SPACINGS_KM, MAPS_COST_USD, gridCostUsd } from "../../../shared/local-rank-grid.js";
 import { formatCount } from "../../lib/format.js";
+import { auditAddressError } from "../../../shared/audit-basics.js";
 
 const CrawlSettingsFields = lazyRetry(() =>
   import("./CrawlSettingsFields.jsx").then((module) => ({ default: module.CrawlSettingsFields }))
@@ -68,15 +69,19 @@ export default function AuditForm({ busy, fields, formRef, newLook, onSubmit, st
     setGridSpacingKm,
     setLocalCitations
   } = fields;
-  const [missing, setMissing] = useState(false);
+  const [urlError, setUrlError] = useState("");
   const submit = (event) => {
-    if (newLook && !targetUrl.trim()) {
+    const error = !newLook
+      ? ""
+      : targetUrl.trim()
+        ? auditAddressError(targetUrl)
+        : "Enter a page or site URL, like example.com.";
+    setUrlError(error);
+    if (error) {
       event.preventDefault();
-      setMissing(true);
       document.getElementById("audit-url")?.focus();
       return;
     }
-    setMissing(false);
     onSubmit(event);
   };
   const fold = (title, children) =>
@@ -131,11 +136,11 @@ export default function AuditForm({ busy, fields, formRef, newLook, onSubmit, st
           autoComplete="url"
           id="audit-url"
           inputMode="url"
-          aria-describedby={missing ? "audit-url-error" : undefined}
-          aria-invalid={missing || undefined}
+          aria-describedby={urlError ? "audit-url-error" : undefined}
+          aria-invalid={Boolean(urlError) || undefined}
           onChange={(event) => {
             setTargetUrl(event.target.value);
-            if (event.target.value.trim()) setMissing(false);
+            if (urlError && event.target.value.trim() && !auditAddressError(event.target.value)) setUrlError("");
           }}
           placeholder="https://example.com"
           required
@@ -147,9 +152,9 @@ export default function AuditForm({ busy, fields, formRef, newLook, onSubmit, st
           {status === "loading" ? "Running…" : newLook ? "Run an audit" : "Run audit"}
         </button>
       </div>
-      {missing && (
+      {urlError && (
         <p className="audit-url-error" id="audit-url-error" role="alert">
-          Enter a page or site URL, like example.com.
+          {urlError}
         </p>
       )}
       {newLook && auditBasics}

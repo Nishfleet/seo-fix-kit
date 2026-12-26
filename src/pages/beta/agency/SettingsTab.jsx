@@ -6,12 +6,14 @@ import { CopyButton } from "../../../components/CopyButton.jsx";
 import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { get, send, KEYS } from "./helpers.js";
 import { IntakeLink } from "./Intake.jsx";
+import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
 
 export function SettingsTab() {
   const queryClient = useQueryClient();
   const sender = useQuery({ queryKey: KEYS.sender, queryFn: () => get("/api/agency/sender") });
   const clients = useQuery({ queryKey: KEYS.clients, queryFn: () => get("/api/agency/clients") });
   const [form, setForm] = useState(/** @type {Record<string, string> | null} */ (null));
+  const checks = useFieldErrors();
   const save = useMutation({
     mutationFn: () => send("PUT", "/api/agency/sender", form),
     onSuccess: (data) => {
@@ -61,11 +63,12 @@ export function SettingsTab() {
           </div>
         </div>
         <form
+          {...checks.formProps}
           className="agency-form"
-          onSubmit={(event) => {
+          onSubmit={checks.guard((event) => {
             event.preventDefault();
             save.mutate();
-          }}
+          })}
         >
           <div className="agency-fields">
             <div>
@@ -74,17 +77,24 @@ export function SettingsTab() {
             </div>
             <div>
               <label htmlFor="sender-reply">Replies go to</label>
-              <input id="sender-reply" placeholder="you@youragency.com" type="email" {...field("replyTo")} />
+              <input
+                {...checks.fieldProps("sender-reply", "Replies go to")}
+                placeholder="you@youragency.com"
+                type="email"
+                {...field("replyTo")}
+              />
+              {checks.errorFor("sender-reply")}
             </div>
             {SENDER_DOMAINS_ENABLED && (
               <div>
                 <label htmlFor="sender-address">Send from your domain (optional)</label>
                 <input
-                  id="sender-address"
+                  {...checks.fieldProps("sender-address", "Send-from address")}
                   placeholder="reports@youragency.com"
                   type="email"
                   {...field("senderAddress")}
                 />
+                {checks.errorFor("sender-address")}
               </div>
             )}
           </div>

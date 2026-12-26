@@ -491,6 +491,7 @@ const units = (value) => Number(value || 0).toLocaleString("en-US");
 function KeyCapCell({ busy, onSave, token }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
+  const checks = useFieldErrors();
   const used = units(token.unitsThisMonth);
   const capped = Number(token.monthlyLimit || 0) > 0;
   const nearLimit = capped && token.unitsThisMonth >= token.monthlyLimit * 0.9;
@@ -498,18 +499,19 @@ function KeyCapCell({ busy, onSave, token }) {
   if (editing) {
     return (
       <form
+        {...checks.formProps}
         className="key-cap-form"
-        onSubmit={async (event) => {
+        onSubmit={checks.guard(async (event) => {
           event.preventDefault();
           const limit = value.trim() === "" ? null : Math.max(0, Math.floor(Number(value)));
           if (await onSave(token.id, limit)) setEditing(false);
-        }}
+        })}
       >
         <label className="visually-hidden" htmlFor={`key-cap-${token.id}`}>
           Monthly API units for {token.label || "this key"}
         </label>
         <input
-          id={`key-cap-${token.id}`}
+          {...checks.fieldProps(`key-cap-${token.id}`, "Monthly cap")}
           inputMode="numeric"
           min="0"
           onChange={(event) => setValue(event.target.value)}
@@ -524,6 +526,7 @@ function KeyCapCell({ busy, onSave, token }) {
         <button className="key-cap-link" disabled={busy} onClick={() => setEditing(false)} type="button">
           Cancel
         </button>
+        {checks.errorFor(`key-cap-${token.id}`)}
       </form>
     );
   }
@@ -951,7 +954,10 @@ export function DeveloperApiPanel({
             <form
               {...webhookChecks.formProps}
               className="developer-webhook-form"
-              onSubmit={webhookChecks.guard(onWebhookCreate)}
+              onSubmit={webhookChecks.guard(async (event) => {
+                const refused = await onWebhookCreate(event);
+                if (refused) webhookChecks.setError("webhook-url", refused);
+              })}
             >
               <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
               <div className="audit-row">
@@ -967,9 +973,9 @@ export function DeveloperApiPanel({
                   type="url"
                   value={webhookUrl}
                 />
-                <button disabled={busy || loading} type="submit">
+                <BusyButton busy={busy} disabled={loading} type="submit">
                   Add
-                </button>
+                </BusyButton>
               </div>
               {webhookChecks.errorFor("webhook-url")}
               {webhookSiteOptions.length > 1 && (

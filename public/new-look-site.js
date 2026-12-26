@@ -83,27 +83,6 @@
     picker.classList.add("is-wired");
   };
 
-  const toolsCheck = () => {
-    const form = document.querySelector("main form.tools-check");
-    const field = form?.querySelector("input");
-    const note = form?.querySelector(".field-error");
-    if (!field || !note) return;
-    form.addEventListener("submit", (event) => {
-      if (field.value.trim()) return;
-      event.preventDefault();
-      note.textContent = "Enter the address of a public page, like example.com/about.";
-      note.hidden = false;
-      field.setAttribute("aria-invalid", "true");
-      field.setAttribute("aria-describedby", note.id);
-      field.focus();
-    });
-    field.addEventListener("input", () => {
-      note.hidden = true;
-      field.removeAttribute("aria-invalid");
-      field.removeAttribute("aria-describedby");
-    });
-  };
-
   const linkOnly = (para) => {
     if (para.tagName !== "P" || para.className || !para.querySelector("a")) return false;
     const rest = [...para.childNodes]
@@ -293,7 +272,6 @@
     if (document.documentElement.dataset.look !== "new") return;
     planPicker();
     listFilter();
-    toolsCheck();
     linkRows();
     roundThree();
     roundFour();

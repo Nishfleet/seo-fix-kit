@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { fetchLinkOutreach, runLinkOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 /** @description Facts from one of the prospect's own recent YouTube videos, each linked to the moment it was said,
  * so a pitch can open with something new. Shows nothing unless the server says the feature is on.
@@ -18,6 +19,7 @@ export function VideoFacts({ reportId, domain }) {
   const [link, setLink] = useState("");
   const [state, setState] = useState({ busy: false, error: "", read: null });
   const field = useId();
+  const checks = useFieldErrors();
   if (!on.data?.on) return null;
 
   async function find(event) {
@@ -27,7 +29,9 @@ export function VideoFacts({ reportId, domain }) {
       const read = await runLinkOutreach(reportId, "video-facts", { videoUrl: link.trim(), domain });
       setState({ busy: false, error: "", read });
     } catch (error) {
-      setState({ busy: false, error: error.message, read: null });
+      const onField = isFieldError(error);
+      setState({ busy: false, error: onField ? "" : error.message, read: null });
+      if (onField) checks.setError(field, error.message);
     }
   }
 
@@ -39,17 +43,19 @@ export function VideoFacts({ reportId, domain }) {
     );
   const facts = state.read?.facts || [];
   return (
-    <form className="content-score-form" onSubmit={find}>
+    <form {...checks.formProps} className="content-score-form" onSubmit={checks.guard(find)}>
       <label htmlFor={field}>Link to one of their recent YouTube videos</label>
       <input
-        id={field}
+        {...checks.fieldProps(field, "Video link")}
         inputMode="url"
         onChange={(event) => setLink(event.target.value)}
         placeholder="https://www.youtube.com/watch?v=…"
+        required
         type="url"
         value={link}
       />
-      <button className="app-button-secondary" disabled={state.busy || !link.trim()} type="submit">
+      {checks.errorFor(field)}
+      <button className="app-button-secondary" disabled={state.busy} type="submit">
         {state.busy ? "Watching…" : "Find facts"}
       </button>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}

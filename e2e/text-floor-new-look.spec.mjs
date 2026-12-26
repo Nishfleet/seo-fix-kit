@@ -20,7 +20,7 @@ const ALLOWED_SMALLER = [
   {
     selector: ".crawl-demo-fix pre",
     reason:
-      "the code in the home crawl map's fix card is sized with that card's code layout, which scrolls instead of wrapping"
+      "from 721px the code in the home crawl map's fix card is sized with that card's code layout; on phones it wraps at 13px"
   }
 ];
 

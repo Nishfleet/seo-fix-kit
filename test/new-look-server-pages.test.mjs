@@ -88,7 +88,7 @@ const SERVED_PAGES = {
     /<section class="check-example" aria-label="Example result">[\s\S]*?<\/section><section class="grid check-facts"/
   ],
   "/security": [
-    /<main tabindex="-1" class="hero-light nl-prose nl-reading" id="main">/,
+    /<main tabindex="-1" class="hero-light nl-prose nl-reading nl-long-read" id="main">/,
     /<section class="band site-end" aria-labelledby="site-end-title">/
   ],
   "/accessibility": [
@@ -132,7 +132,7 @@ const SERVED_PAGES = {
 };
 
 const PREVIEW_ONLY =
-  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs|nl-reading|site-end|post-aside|post-read|hero-art|has-art|data-band|nl-end|nl-hub|post-cover/;
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs|nl-reading|nl-long-read|site-end|post-aside|post-read|hero-art|has-art|data-band|nl-end|nl-hub|post-cover/;
 
 test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
   for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
@@ -473,12 +473,10 @@ test("preview pricing with no recommended plan shows the first plan and makes it
   assert.match(html, /<button type="button" aria-pressed="true">Free audit<\/button>/);
 });
 
-test("the preview tools index arrives as a filterable list under the free page check form", () => {
+test("the preview tools index arrives as a filterable list that opens on Find a tool, with no page check form above it", () => {
   const html = toolsIndexHtml(ORIGIN, { newLook: true });
-  assert.match(
-    html,
-    /<form class="tools-check" action="\/check" method="get">[\s\S]*?<input id="tools-check-url" name="url" type="text"[^>]*>[\s\S]*?<p class="field-error" id="tools-check-error" role="alert" hidden><\/p>/
-  );
+  assert.doesNotMatch(html, /class="tools-check"/);
+  assert.ok(html.indexOf('placeholder="Find a tool"') < html.indexOf('class="tools-category"'));
   assert.match(
     html,
     /<div class="list-filter"><input type="search" placeholder="Find a tool" class="field" aria-label="Find a tool">/
