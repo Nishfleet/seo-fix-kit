@@ -7,7 +7,7 @@ import { ownerReportRow } from "../../lib/report-data.js";
 import { cleanText, isoDaysFromNow, parseJson, safeHostname } from "../../lib/text.js";
 import { parseJsonBody } from "../../lib/validation.js";
 import { reportClientLocale } from "../../lib/workspace-settings.js";
-import { primaryVerifiedReportDomain, savedBrandingForOwner } from "../../lib/report-branding.js";
+import { savedBrandingForOwner, workingReportDomain } from "../../lib/report-branding.js";
 import { REPORT_SHARE_PASSWORD_MIN_LENGTH, ReportBrandingBody, ReportShareBody } from "./bodies.js";
 import { reportDomainResponse } from "./domains.js";
 import { shareToCamel } from "./common.js";
@@ -75,7 +75,7 @@ export async function listReportShares(request, env) {
   )
     .bind(reportId, access.ownerEmail)
     .all();
-  const customDomain = await primaryVerifiedReportDomain(env, access.ownerEmail);
+  const customDomain = await workingReportDomain(env, access.ownerEmail);
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, {
     clientLinks: shares.results.length
   });
@@ -175,7 +175,7 @@ export async function createReportShare(request, env) {
     )
     .run();
 
-  const customDomain = await primaryVerifiedReportDomain(env, access.ownerEmail);
+  const customDomain = await workingReportDomain(env, access.ownerEmail);
   return jsonNoStore({ ok: true, share: reportShareResponse(share, url.origin, customDomain, env) });
 }
 
@@ -186,7 +186,7 @@ export const revokeReportShare = revokeOwnedRoute(
   { revokedAt: false }
 );
 
-/** @param {Partial<ShareRow>} [row] @param {string} [origin] @param {Awaited<ReturnType<typeof primaryVerifiedReportDomain>>} [customDomain] @param {Partial<Env>} [env] */
+/** @param {Partial<ShareRow>} [row] @param {string} [origin] @param {Awaited<ReturnType<typeof workingReportDomain>>} [customDomain] @param {Partial<Env>} [env] */
 export function reportShareResponse(row = {}, origin = "", customDomain = null, env = {}) {
   const shareOrigin = customDomain?.domain ? `https://${customDomain.domain}` : origin;
   return {

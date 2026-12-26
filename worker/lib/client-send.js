@@ -3,7 +3,7 @@ import { deliveryReport, recordEmailFailure, releaseExpiredEmailClaims, settleEm
 import { publishedClientSummary } from "./client-summary.js";
 import { reportJsonForRow } from "./report-data.js";
 import { parseJson } from "./text.js";
-import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./report-branding.js";
+import { reportBrandingForOwner, workingReportDomain } from "./report-branding.js";
 
 export const HOLD_HOURS = 72;
 export const SUMMARY_FALLBACKS = ["send", "skip"];
@@ -29,7 +29,7 @@ export async function deliverClientReport(
   env,
   { schedule, report, appOrigin, summary = null, resend = false, retryEmails = null, now = undefined }
 ) {
-  const domain = await primaryVerifiedReportDomain(env, schedule.owner_email);
+  const domain = await workingReportDomain(env, schedule.owner_email);
   return sendClientReports(env, {
     schedule,
     report,
