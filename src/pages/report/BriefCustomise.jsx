@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { BRIEF_NOTES_MAX } from "../../../shared/brief-overrides.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 function Removable({ items, label, onRemove, busy }) {
   if (!items.length) return null;
@@ -24,28 +25,34 @@ function Removable({ items, label, onRemove, busy }) {
   );
 }
 
-function AddLine({ label, placeholder, onAdd, busy }) {
+function AddLine({ label, name, placeholder, onAdd, busy }) {
   const [value, setValue] = useState("");
+  const checks = useFieldErrors();
+  const id = useId();
   return (
     <form
+      {...checks.formProps}
       className="content-brief-add"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
         if (!value.trim()) return;
         onAdd(value.trim());
         setValue("");
-      }}
+      })}
     >
       <label>
         {label}
         <input
+          {...checks.fieldProps(id, name)}
           maxLength={160}
           onChange={(event) => setValue(event.target.value)}
           placeholder={placeholder}
+          required
           value={value}
         />
       </label>
-      <button className="app-button-secondary" disabled={busy || !value.trim()} type="submit">
+      {checks.errorFor(id)}
+      <button className="app-button-secondary" disabled={busy} type="submit">
         Add
       </button>
     </form>
@@ -59,6 +66,8 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
   const [notes, setNotes] = useState(overrides.notes || "");
   const [words, setWords] = useState(overrides.targetWords ? String(overrides.targetWords) : "");
   const [rivals, setRivals] = useState((brief.benchmark.competitors || []).map((page) => page.url).join("\n"));
+  const checks = useFieldErrors();
+  const rivalChecks = useFieldErrors();
   const extraTerms = overrides.extraTerms || [];
   const without = (list, item) => list.filter((value) => value !== item);
   return (
@@ -69,11 +78,12 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
         API, and they stay when the brief is read again.
       </p>
       <form
+        {...checks.formProps}
         className="content-brief-notes-form"
-        onSubmit={(event) => {
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           save({ notes, targetWords: words ? Number(words) : null });
-        }}
+        })}
       >
         <label>
           Notes for the writer
@@ -88,6 +98,7 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
         <label>
           Word target
           <input
+            {...checks.fieldProps("brief-word-target", "Word target")}
             inputMode="numeric"
             max={20000}
             min={100}
@@ -97,6 +108,7 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
             value={words}
           />
         </label>
+        {checks.errorFor("brief-word-target")}
         <button className="app-button-secondary" disabled={busy} type="submit">
           Save notes and target
         </button>
@@ -105,6 +117,7 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
       <AddLine
         busy={busy}
         label="Add a term the page must use"
+        name="Term"
         onAdd={(term) => save({ extraTerms: [...extraTerms, { term, target: 1 }] })}
         placeholder="free returns"
       />
@@ -130,6 +143,7 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
       <AddLine
         busy={busy}
         label="Add a section"
+        name="Section"
         onAdd={(heading) => save({ extraHeadings: [...(overrides.extraHeadings || []), heading] })}
         placeholder="How to choose the right size"
       />
@@ -142,6 +156,7 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
       <AddLine
         busy={busy}
         label="Add a question to answer"
+        name="Question"
         onAdd={(question) => save({ extraQuestions: [...(overrides.extraQuestions || []), question] })}
         placeholder="Do they run small?"
       />
@@ -153,17 +168,25 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
       />
       <h4>Competing pages</h4>
       <form
+        {...rivalChecks.formProps}
         className="content-brief-notes-form"
-        onSubmit={(event) => {
+        onSubmit={rivalChecks.guard((event) => {
           event.preventDefault();
           onRivals(rivals.split(/\s+/).filter(Boolean).slice(0, 5));
-        }}
+        })}
       >
         <label>
           Pages to compare against, one per line (up to 5)
-          <textarea onChange={(event) => setRivals(event.target.value)} rows={5} value={rivals} />
+          <textarea
+            {...rivalChecks.fieldProps("brief-rival-pages", "Pages to compare against")}
+            onChange={(event) => setRivals(event.target.value)}
+            required
+            rows={5}
+            value={rivals}
+          />
         </label>
-        <button className="app-button-secondary" disabled={busy || !rivals.trim()} type="submit">
+        {rivalChecks.errorFor("brief-rival-pages")}
+        <button className="app-button-secondary" disabled={busy} type="submit">
           {rereading ? "Reading the pages…" : "Re-read these pages"}
         </button>
         <small className="field-note">

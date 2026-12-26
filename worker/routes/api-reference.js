@@ -416,7 +416,13 @@ export function apiReferenceHtml(origin, { newLook = false } = {}) {
         <p>Machine-readable spec: <a href="${origin}/openapi.json">openapi.json</a> (OpenAPI 3.1). Guides: <a href="${origin}/docs/api-keys">API keys</a>, <a href="${origin}/docs/webhooks">webhooks</a>, <a href="${origin}/docs/mcp">MCP</a>.</p>
         ${codeBlock(
           "Install the SDK",
-          `npm install @seofixkit/sdk      # JavaScript, no dependencies
+          newLook
+            ? `# JavaScript, no dependencies
+npm install @seofixkit/sdk
+
+# Python, standard library only
+pip install seofixkit`
+            : `npm install @seofixkit/sdk      # JavaScript, no dependencies
 pip install seofixkit           # Python, standard library only`
         )}
         <p>Until the packages are published, download <a href="https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/sdk-js/index.js">index.js</a> or <a href="https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/sdk-python/seofixkit.py">seofixkit.py</a> straight from GitHub.</p>

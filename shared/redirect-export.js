@@ -1,10 +1,17 @@
+/** @param {unknown} value */
 const quoteCsv = (value) => (/[",\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
+/** @param {string} value */
 const regexEscape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {string} path */
 const routePattern = (path) => path.replace(/[\\()[\]{}:*+?!]/g, "\\$&");
 
+/** @typedef {{ from: string, to?: string, fromUrl?: string, toUrl?: string, confidence?: string, reason?: string, clicks?: number, backlinks?: number }} RedirectRow */
+
+/** @param {{ rows?: RedirectRow[], sameSite?: boolean }} [map] @param {string} [format] @returns {string} */
 export function redirectExport(map = {}, format = "csv") {
   const rows = (map.rows || []).filter((row) => row.to && row.to !== row.from);
+  /** @param {RedirectRow} row */
   const target = (row) => (map.sameSite ? row.to : row.toUrl || row.to);
   if (format === "nginx") {
     return rows

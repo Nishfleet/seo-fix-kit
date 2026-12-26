@@ -4,11 +4,13 @@ import { DEVICE_LABELS, RANK_DEVICES } from "../../../shared/rank-devices.js";
 import { ENGINE_LABELS, EXTRA_ENGINES } from "../../../shared/rank-engines.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { COUNTRY_OPTIONS, countryName } from "../../lib/countries.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 export default function RankDevices({ reportId, current }) {
   const path = `/api/reports/${encodeURIComponent(reportId)}/rank-devices`;
   const [state, setState] = useState({ status: "loading", settings: null, error: "", saved: false });
   const [placeText, setPlaceText] = useState("");
+  const checks = useFieldErrors();
   const [suggestions, setSuggestions] = useState([]);
 
   useEffect(() => {
@@ -133,7 +135,7 @@ export default function RankDevices({ reportId, current }) {
           ? "Bing feeds Copilot and ChatGPT search. Extra engines check your tracked keywords’ top 10 after each audit, from your data allowance."
           : "Bing and Yahoo checks aren’t available yet."}
       </p>
-      <form className="rank-place" onSubmit={savePlace}>
+      <form {...checks.formProps} className="rank-place" onSubmit={checks.guard(savePlace)}>
         <label htmlFor={`rank-place-${reportId}`}>Also check from a city or ZIP code</label>
         {settings.place ? (
           <p className="field-note">
@@ -151,22 +153,24 @@ export default function RankDevices({ reportId, current }) {
           <div className="rank-place-row">
             <input
               autoComplete="off"
+              {...checks.fieldProps(`rank-place-${reportId}`, "City or ZIP code")}
               disabled={!settings.enginesReady || state.status === "saving"}
-              id={`rank-place-${reportId}`}
               onChange={(event) => setPlaceText(event.target.value)}
               placeholder="Leeds or 10001"
+              required
               type="text"
               value={placeText}
             />
             <button
               className="app-button-secondary"
-              disabled={!settings.enginesReady || state.status === "saving" || !placeText.trim()}
+              disabled={!settings.enginesReady || state.status === "saving"}
               type="submit"
             >
               Add
             </button>
           </div>
         )}
+        {checks.errorFor(`rank-place-${reportId}`)}
         {!settings.place && settings.businessPlace && suggestions.length === 0 && (
           <div className="severity-filter" role="group" aria-label="Place from your Business Profile">
             <button

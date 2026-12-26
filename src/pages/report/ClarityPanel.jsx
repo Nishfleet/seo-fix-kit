@@ -57,7 +57,7 @@ function ConnectClarity({ reportId, onSaved, reconnect }) {
         In Clarity, open your project’s Settings, then Data Export, and choose Generate new API token. We read once a
         day and use at most 6 of the project’s 10 daily exports.
       </small>
-      <button className="app-button-secondary" disabled={busy || !token.trim()} type="submit">
+      <button className="app-button-secondary" disabled={busy} type="submit">
         {busy ? "Importing…" : reconnect ? "Reconnect" : "Connect Clarity"}
       </button>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}

@@ -9,6 +9,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { removeRecoveryContact, saveRecoveryContact } from "../../lib/requests.js";
 import { accountRecoveryQuery } from "../../lib/settings-tab-queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const ROW_STYLE = {
   alignItems: "center",
@@ -26,6 +27,7 @@ export default function RecoveryContactCard() {
   const [code, setCode] = useState("");
   const [codeFor, setCodeFor] = useState("");
   const [notice, setNotice] = useState({ tone: "", text: "" });
+  const checks = useFieldErrors();
   const settle = (data, text) => {
     queryClient.setQueryData(queryKeys.accountRecovery, data);
     setNotice({ tone: "success", text });
@@ -44,7 +46,11 @@ export default function RecoveryContactCard() {
       setCodeFor("");
       settle(data, data.message);
     },
-    onError: failed
+    onError: (error, request) => {
+      if (!isFieldError(error)) return failed(error);
+      setNotice({ tone: "", text: "" });
+      checks.setError(request.code ? "recovery-contact-code" : "recovery-contact-email", error.message);
+    }
   });
   const remove = useMutation({
     mutationFn: removeRecoveryContact,
@@ -108,50 +114,54 @@ export default function RecoveryContactCard() {
           )}
           {!request && (
             <form
+              {...checks.formProps}
               className="developer-webhook-form settings-email-form"
-              onSubmit={(event) => {
+              onSubmit={checks.guard((event) => {
                 event.preventDefault();
                 if (!typed) return;
                 if (askingCode && code.trim()) invite.mutate({ email: typed, code: code.trim() });
                 else invite.mutate({ email: typed });
-              }}
+              })}
             >
               <label htmlFor="recovery-contact-email">{contact ? "Replace with" : "Their email"}</label>
               <div className="audit-row">
                 <input
+                  {...checks.fieldProps("recovery-contact-email", "Email")}
                   autoCapitalize="none"
                   autoComplete="off"
-                  id="recovery-contact-email"
                   inputMode="email"
                   onChange={(event) => {
                     setEmail(event.target.value);
                     setCode("");
                   }}
                   placeholder="Like a personal email"
+                  required
                   spellCheck={false}
                   type="email"
                   value={email}
                 />
                 {!askingCode && (
-                  <button className="app-button-secondary" disabled={!typed || busy} ref={continueButton} type="submit">
+                  <button className="app-button-secondary" disabled={busy} ref={continueButton} type="submit">
                     {invite.isPending ? "Sending…" : "Continue"}
                   </button>
                 )}
               </div>
+              {checks.errorFor("recovery-contact-email")}
               {askingCode && (
                 <>
                   <label htmlFor="recovery-contact-code">Code sent to your email</label>
                   <div className="audit-row">
                     <input
+                      {...checks.fieldProps("recovery-contact-code", "Code")}
                       autoComplete="one-time-code"
-                      id="recovery-contact-code"
                       inputMode="numeric"
                       maxLength={7}
                       onChange={(event) => setCode(event.target.value)}
                       ref={codeField}
+                      required
                       value={code}
                     />
-                    <button className="app-button-secondary" disabled={!code.trim() || busy} type="submit">
+                    <button className="app-button-secondary" disabled={busy} type="submit">
                       {invite.isPending ? "Checking…" : "Send invite"}
                     </button>
                     <button
@@ -163,6 +173,7 @@ export default function RecoveryContactCard() {
                       Send a new code
                     </button>
                   </div>
+                  {checks.errorFor("recovery-contact-code")}
                 </>
               )}
             </form>
