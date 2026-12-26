@@ -238,7 +238,7 @@ const AGENCY_STYLE = `
       .free-fix-field { display: grid; gap: 6px; }
       .free-fix-field label { color: var(--ink); font-weight: 600; }
       .free-fix-field textarea.field { min-height: 96px; padding: 12px 14px; resize: vertical; }
-      .free-fix-form .btn { justify-self: start; }
+      .free-fix-form .btn { justify-self: start; text-wrap: balance; }
       .free-fix-trap { height: 1px; left: -10000px; overflow: hidden; position: absolute; width: 1px; }
       .field-error, .free-fix-error { color: var(--bad, #b42318); font-size: 14px; margin: 0; }
       .free-fix-sent { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); max-width: 560px; padding: 16px 20px; }

@@ -72,7 +72,8 @@ const publishedSite = (overrides = {}) => ({
 test("undo on Webflow with unpublished Designer changes restores the field and does not publish the site", async () => {
   const { adapter, state } = fakeWebflow({ lastUpdated: LATER, lastPublished: EARLIER });
   const result = await rollbackFixes(adapter, WEBFLOW, titleChange({ id: "p1", kind: "page" }), { publish: true });
-  assert.equal(result.ok, true, result.error);
+  assert.equal(result.ok, false);
+  assert.equal(result.stillLive?.length, 1);
   assert.equal(state.page.seo.title, "Old title");
   assert.ok(!state.calls.includes("POST /v2/sites/site1/publish"), "the site is not published");
   assert.match(result.publishHeld, /not published/);
@@ -94,7 +95,8 @@ test("undo never reuses an old confirmation to publish everything", async () => 
     publish: true,
     publishAll: true
   });
-  assert.equal(result.ok, true, result.error);
+  assert.equal(result.ok, false);
+  assert.equal(result.stillLive?.length, 1);
   assert.ok(!state.calls.includes("POST /v2/sites/site1/publish"));
   assert.ok(result.publishHeld);
 });
@@ -151,7 +153,8 @@ test("Duda apply publishes a site with nothing else unpublished, or when the own
 test("Duda undo with unpublished changes restores the field without publishing", async () => {
   const { adapter, state } = fakeDuda(publishedSite({ modification_date: "2026-12-21T09:00:00" }));
   const result = await rollbackFixes(adapter, DUDA, titleChange({ id: "u1", kind: "page" }), { publish: true });
-  assert.equal(result.ok, true, result.error);
+  assert.equal(result.ok, false);
+  assert.equal(result.stillLive?.length, 1);
   assert.equal(state.page.seo.title, "Old title");
   assert.ok(!state.calls.some((call) => call.endsWith("/publish")));
   assert.match(result.publishHeld, /Undone in Duda, but not published/);
@@ -170,4 +173,18 @@ test("Autopilot's email says when an undo was left unpublished to protect the si
     { unsubscribeUrl: "https://x/u" }
   );
   assert.match(mail.text, /didn't publish them, because the site has other unpublished changes/);
+});
+
+test("Duda undo of an unpublished change says the site may need publishing", async () => {
+  const { adapter } = fakeDuda(publishedSite());
+  const result = await rollbackFixes(adapter, DUDA, titleChange({ id: "u1", kind: "page" }));
+  assert.equal(result.ok, false);
+  assert.match(result.stillLive?.[0].reason || "", /publish the site in Duda/);
+});
+
+test("Duda undo of an unpublished change is complete when the site wasn't published since", async () => {
+  const { adapter } = fakeDuda(publishedSite());
+  const changes = titleChange({ id: "u1", kind: "page", sitePublishedAt: "2026-12-20T10:00:00" });
+  const result = await rollbackFixes(adapter, DUDA, changes);
+  assert.equal(result.ok, true, result.error);
 });

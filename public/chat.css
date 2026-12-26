@@ -297,6 +297,18 @@
   border-color: #7d8a9c;
 }
 
+/* A field with an error turns red at rest and when focused, in both looks. */
+:root #sfk-chat :is(textarea, input)[aria-invalid="true"] {
+  border-color: #b42318;
+}
+:root #sfk-chat :is(textarea, input)[aria-invalid="true"]:focus-visible {
+  outline-color: #b42318;
+}
+:root:not([data-theme="light"]) body:not(:has(.site-header)) #sfk-chat :is(textarea, input)[aria-invalid="true"] {
+  border-color: #ff8a80;
+  outline-color: #ff8a80;
+}
+
 /* New look: a white launcher with the site's hairline and type. On wide screens it shrinks to a round icon so it stays out of the content column. */
 :root[data-look="new"] #sfk-chat {
   font-family: Inter, var(--font-sans, system-ui, sans-serif);

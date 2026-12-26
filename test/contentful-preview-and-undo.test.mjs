@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
+import { applyFixes, checkUndo, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createContentfulAdapter } from "../shared/fix-apply/contentful.js";
 import { existing, roundTrip, seeded, SITE, words } from "./support/preview-and-undo-kit.mjs";
 
@@ -34,6 +34,10 @@ function space(entry, { failPublish = false } = {}) {
         });
       if (pathname.endsWith("/locales"))
         return Response.json({ items: [{ code: "en-US", default: true }, { code: "de-DE" }] });
+      if (pathname.endsWith("/public/entries")) {
+        const live = state.published && { sys: { id: state.entry.sys.id }, fields: structuredClone(state.published) };
+        return Response.json({ items: live ? [live] : [] });
+      }
       if (pathname.endsWith("/entries")) return Response.json({ items: [structuredClone(state.entry)] });
       if (init.method === "PUT") {
         if (init.headers["x-contentful-version"] !== String(state.entry.sys.version))
@@ -129,4 +133,59 @@ test("Contentful: a publish that fails after the save leaves the entry's fields 
   assert.equal(result.rolledBack, true);
   assert.deepEqual(state.entry.fields, before.entry.fields);
   assert.deepEqual(state.published, before.published);
+});
+
+const title = [{ pageUrl: PAGE, key: "title", value: "New" }];
+const liveEntry = () => {
+  const entry = makeEntry(seeded(3));
+  entry.sys.publishedVersion = 4;
+  entry.fields.seoTitle = { "en-US": "Old" };
+  return space(entry);
+};
+const publish = (state) => {
+  state.published = structuredClone(state.entry.fields);
+  state.entry.sys.publishedVersion = state.entry.sys.version;
+  state.entry.sys.version += 1;
+};
+
+test("Contentful: undo never publishes the owner's newer draft, and says our change is still live until it isn't", async () => {
+  const { adapter, state, connection } = liveEntry();
+  const applied = await applyFixes(adapter, connection, title);
+  assert.equal(state.published.seoTitle["en-US"], "New");
+  assert.deepEqual(await checkUndo(adapter, connection, applied.changes), { limits: [] });
+  state.entry.fields.slug = { "en-US": "about", "de-DE": "draft-only" };
+  state.entry.sys.version += 1;
+  for (const attempt of [1, 2]) {
+    const back = await rollbackFixes(adapter, connection, applied.changes);
+    assert.equal(back.ok, false, `attempt ${attempt}`);
+    assert.match(back.stillLive[0].reason, /still live.*Publish changes/);
+    assert.equal(state.entry.fields.seoTitle["en-US"], "Old");
+    assert.equal(state.entry.fields.slug["de-DE"], "draft-only");
+    assert.equal(state.published.seoTitle["en-US"], "New");
+    assert.equal(state.published.slug["de-DE"], undefined);
+  }
+  publish(state);
+  const done = await rollbackFixes(adapter, connection, applied.changes);
+  assert.equal(done.ok, true, JSON.stringify(done));
+});
+
+test("Contentful: a fix that only reached a draft has nothing live to warn about", async () => {
+  const { adapter, state, connection } = liveEntry();
+  state.entry.sys.version += 3;
+  const applied = await applyFixes(adapter, connection, title);
+  assert.equal(state.published.seoTitle["en-US"], "Old");
+  assert.equal((await rollbackFixes(adapter, connection, applied.changes)).ok, true);
+});
+
+test("Contentful: an edit between our read and our write is refused before anything is written", async () => {
+  const { adapter, state, connection } = liveEntry();
+  const result = await applyFixes(adapter, connection, title, {
+    saveSnapshot: () => {
+      state.entry.fields.seoDescription = { "en-US": "Owner, just now" };
+      state.entry.sys.version += 1;
+    }
+  });
+  assert.equal(result.code, "CMS_CHANGED_SINCE_PREVIEW");
+  assert.equal(state.entry.fields.seoTitle["en-US"], "Old");
+  assert.equal(state.entry.fields.seoDescription["en-US"], "Owner, just now");
 });

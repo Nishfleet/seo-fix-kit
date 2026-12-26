@@ -12,12 +12,11 @@ import { KEY_PAGE_CADENCE, keyPageSnapshot, keyPageUrls } from "../../shared/key
 import { buildPageChanges } from "../../shared/page-changes.js";
 import { indexabilityOf, robotsRules } from "../../shared/site-audit-rules.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
-import { emailPreferencesFor } from "./audit-emails.js";
 import { runBounded } from "./bounded.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { hydrateReportRow } from "./report-data.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 const BATCH = 20;
 const MAX_BATCHES_PER_TICK = 3;
@@ -136,7 +135,7 @@ export function buildKeyPageEmail({ host, changes, cadence, appOrigin, unsubscri
     emailText(
       "We found this on the live site just now, so search engines may see it on their next visit. Fix it soon, or tell us it was on purpose by ignoring it in your next report."
     ),
-    emailList(lines.map((line) => line.replace(/[<>&]/g, ""))),
+    emailList(lines),
     emailDetails([["Checked", new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC"]]),
     emailButton(sitesUrl, "See your sites"),
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: "Stop audit emails" })
@@ -162,16 +161,11 @@ async function alertOwner(env, schedule, changes, cadence, appOrigin) {
     critical: changes.critical,
     critical_count: changes.criticalCount
   }).catch((error) => console.error("Key page webhook failed", error));
-  if (!env.EMAIL || !emailSender(env)) return;
-  try {
-    const preferences = await emailPreferencesFor(env, schedule.owner_email);
-    if (!preferences?.auditEmails) return;
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildKeyPageEmail({ host: schedule.target_host, changes, cadence, appOrigin, unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-  } catch (error) {
-    console.error("Key page email failed", error);
-  }
+  await deliverAlertEmail(env, {
+    ownerEmail: schedule.owner_email,
+    build: (unsubscribeUrl) =>
+      buildKeyPageEmail({ host: schedule.target_host, changes, cadence, appOrigin, unsubscribeUrl })
+  });
 }
 
 export async function checkKeyPages(env, schedule, now, deps) {

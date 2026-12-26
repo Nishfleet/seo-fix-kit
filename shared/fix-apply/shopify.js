@@ -1,5 +1,5 @@
 export const SHOPIFY_API_VERSION = "2026-10";
-import { ALT_KEYS, altSource, isAltKey } from "./ops.js";
+import { ALT_KEYS, altSource, isAltKey, versionConflict } from "./ops.js";
 import { LOCALE_SEGMENT, languageName, translatedPageReason } from "./locale.js";
 /** @import { FetchLike, FieldValues, FixOpLike, HandEdit, Resolved, ShopifyAnswer, ShopifyConnection, ShopifyData, ShopifyMediaNode, ShopifyPath, ShopifyRedirect, ShopifyResourceNode, ShopifySiteTarget, ShopifyTarget, ShopifyTheme, ShopifyTranslatable, ShopifyUserError, StatusError } from "./platform-types.js" */
 
@@ -244,10 +244,24 @@ function throwUserErrors(errors) {
     );
 }
 
+/** @typedef {{ type?: string, digest?: string | null }} MetafieldVersion digest is null when the field did not exist */
+
 /** @param {{ request: FetchLike, themeWrites?: boolean, translationWrites?: boolean }} options */
 export function createShopifyAdapter({ request, themeWrites = false, translationWrites = false }) {
-  /** @type {WeakMap<ShopifyTarget, Record<string, string>>} */
-  const types = new WeakMap();
+  /** @type {WeakMap<ShopifyTarget, Record<string, MetafieldVersion>>} what read saw, per target and key */
+  const seen = new WeakMap();
+  /** @type {Map<string, Set<MetafieldVersion>>} the same records by resource and key, as two addresses can be one resource */
+  const held = new Map();
+  /** @type {WeakSet<ShopifyTarget>} targets whose last read found no redirect on the path */
+  const noRedirect = new WeakSet();
+  /** @param {ShopifyTarget} target
+   * @param {string} key
+   * @param {string | null | undefined} from
+   * @param {string | null | undefined} to */
+  const moveDigest = (target, key, from, to) => {
+    if (from === undefined) return;
+    for (const record of held.get(`${target.id}|${key}`) || []) if (record.digest === from) record.digest = to;
+  };
   /** @param {ShopifyConnection} connection
    * @param {ShopifyPath} parsed */
   const canTranslate = (connection, parsed) =>
@@ -408,6 +422,8 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
       if (isSiteTarget(target)) {
         if (!keys.includes("redirect")) return {};
         const found = await this.pathRedirect(connection, target);
+        if (found) noRedirect.delete(target);
+        else noRedirect.add(target);
         return { redirect: found ? new URL(found.target, target.pageUrl).href : null };
       }
       if (target.kind === "theme") {
@@ -466,9 +482,12 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
     },
     /** @param {ShopifyConnection} connection
      * @param {ShopifySiteTarget} target
-     * @param {string | null | undefined} value */
+     * @param {string | null | undefined} value
+     * @description Creating is the one redirect write Shopify guards: it refuses a path that got a redirect since it
+     * was read. */
     async writeRedirect(connection, target, value) {
-      const found = await this.pathRedirect(connection, target);
+      const creating = Boolean(value) && noRedirect.has(target);
+      const found = creating ? null : await this.pathRedirect(connection, target);
       if (!value) {
         if (!found) return;
         const removed = await shopifyGraphql(
@@ -494,6 +513,11 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
             `mutation($urlRedirect: UrlRedirectInput!) { result: urlRedirectCreate(urlRedirect: $urlRedirect) { userErrors { field message } } }`,
             { urlRedirect: { path: shopifyRedirectPath(target.pageUrl), target: redirectTarget } }
           ).catch(navigationScopeHint);
+      if (creating && data?.result?.userErrors?.some((item) => /taken|already/i.test(String(item.message)))) {
+        const theirs = await this.pathRedirect(connection, target);
+        if (theirs?.target === redirectTarget) return;
+        if (theirs) throw versionConflict("Shopify has a new redirect on this path.");
+      }
       throwUserErrors(data?.result?.userErrors);
     },
     /** @param {ShopifyConnection} connection
@@ -514,7 +538,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
       const selections = wanted
         .map(
           (key, index) =>
-            `f${index}: metafield(namespace: "${METAFIELDS[key].namespace}", key: "${METAFIELDS[key].key}") { value type }`
+            `f${index}: metafield(namespace: "${METAFIELDS[key].namespace}", key: "${METAFIELDS[key].key}") { value type compareDigest }`
         )
         .join(" ");
       const data = await shopifyGraphql(
@@ -523,12 +547,15 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         `query($id: ID!) { node(id: $id) { ... on HasMetafields { ${selections} } } }`,
         { id: target.id }
       );
-      const known = types.get(target) || {};
+      const known = seen.get(target) || {};
       /** @type {FieldValues} */
       const values = {};
       wanted.forEach((key, index) => {
         const field = data?.node?.[`f${index}`];
-        if (field?.type) known[key] = field.type;
+        const record = { type: field?.type || known[key]?.type, digest: field ? field.compareDigest : null };
+        known[key] = record;
+        const name = `${target.id}|${key}`;
+        held.set(name, (held.get(name) || new Set()).add(record));
         values[key] =
           key === "robots"
             ? String(field?.value || "") === "1"
@@ -538,7 +565,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
               ? String(field.value)
               : null;
       });
-      types.set(target, known);
+      seen.set(target, known);
       return values;
     },
     /** @param {ShopifyConnection} connection
@@ -593,7 +620,9 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
     /** @param {ShopifyConnection} connection
      * @param {ShopifyTarget} target
      * @param {FieldValues} values
-     * @returns {Promise<void>} */
+     * @returns {Promise<void>}
+     * @description metafieldsSet compares the digests and writes all or nothing, so it goes before the deletes and the
+     * image alt text, which take no version: a refusal leaves the page untouched. */
     async write(connection, target, values) {
       if (target.kind === TRANSLATED_KIND) return this.writeTranslations(connection, target, values);
       if (isSiteTarget(target)) {
@@ -647,27 +676,26 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         throwUserErrors(data?.result?.userErrors);
         return;
       }
-      const known = types.get(target) || {};
-      /** @type {{ ownerId: string, namespace: string, key: string, type: string, value: string }[]} */
+      const known = seen.get(target) || {};
+      /** @type {{ ownerId: string, namespace: string, key: string, type: string, value: string, compareDigest?: string | null }[]} */
       const set = [];
       /** @type {{ ownerId: string, namespace: string, key: string }[]} */
       const remove = [];
       const alts = Object.entries(values).filter(([key]) => isAltKey(key));
+      /** @type {{ id: string, alt: string }[]} */
+      let files = [];
       if (alts.length) {
         const media = await productMedia(request, connection, target);
-        const files = alts.map(([key, value]) => {
+        files = alts.map(([key, value]) => {
           const found = matchingImage(media, altSource(key));
           if (!found) throw new Error("Shopify has no single product image with that address.");
           return { id: found.id, alt: value ?? "" };
         });
-        const data = await shopifyGraphql(
-          request,
-          connection,
-          `mutation($files: [FileUpdateInput!]!) { fileUpdate(files: $files) { userErrors { field message } } }`,
-          { files }
-        );
-        throwUserErrors(data?.fileUpdate?.userErrors);
       }
+      /** @type {string[]} */
+      const setKeys = [];
+      /** @type {string[]} */
+      const removeKeys = [];
       for (const [key, value] of Object.entries(values)) {
         if (isAltKey(key)) continue;
         const field = METAFIELDS[key];
@@ -675,29 +703,40 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         if (key === "robots") {
           if (value !== null && /nofollow/.test(value) && !/noindex/.test(value))
             throw new Error("Shopify can hide a page from search engines (noindex) but not set nofollow on its own.");
-          if (value !== null && /noindex/.test(value))
-            set.push({ ownerId: target.id, namespace: field.namespace, key: field.key, type: field.type, value: "1" });
-          else remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
+        }
+        if (value === null || (key === "robots" && !/noindex/.test(value))) {
+          removeKeys.push(key);
+          remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
           continue;
         }
-        if (value === null) remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
-        else
-          set.push({
-            ownerId: target.id,
-            namespace: field.namespace,
-            key: field.key,
-            type: known[key] || field.type,
-            value: key === "jsonLd" ? scriptSafeJson(value) : String(value)
-          });
+        const digest = known[key]?.digest;
+        setKeys.push(key);
+        set.push({
+          ownerId: target.id,
+          namespace: field.namespace,
+          key: field.key,
+          type: key === "robots" ? field.type : known[key]?.type || field.type,
+          value: key === "robots" ? "1" : key === "jsonLd" ? scriptSafeJson(value) : String(value),
+          ...(digest !== undefined && { compareDigest: digest })
+        });
       }
       if (set.length) {
         const data = await shopifyGraphql(
           request,
           connection,
-          `mutation($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { userErrors { field message } } }`,
+          `mutation($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { metafields { namespace key compareDigest } userErrors { field message code } } }`,
           { metafields: set }
         );
-        throwUserErrors(data?.metafieldsSet?.userErrors);
+        const errors = data?.metafieldsSet?.userErrors;
+        if (errors?.some((item) => item.code === "STALE_OBJECT"))
+          throw versionConflict("Shopify says this field changed since it was read.");
+        throwUserErrors(errors);
+        for (const key of setKeys) {
+          const stored = data?.metafieldsSet?.metafields?.find(
+            (item) => item.namespace === METAFIELDS[key].namespace && item.key === METAFIELDS[key].key
+          );
+          if (stored) moveDigest(target, key, known[key]?.digest, stored.compareDigest);
+        }
       }
       if (remove.length) {
         const data = await shopifyGraphql(
@@ -707,6 +746,16 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
           { metafields: remove }
         );
         throwUserErrors(data?.metafieldsDelete?.userErrors);
+        for (const key of removeKeys) moveDigest(target, key, known[key]?.digest, null);
+      }
+      if (files.length) {
+        const data = await shopifyGraphql(
+          request,
+          connection,
+          `mutation($files: [FileUpdateInput!]!) { fileUpdate(files: $files) { userErrors { field message } } }`,
+          { files }
+        );
+        throwUserErrors(data?.fileUpdate?.userErrors);
       }
     }
   };

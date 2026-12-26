@@ -1,8 +1,7 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {{ service: string, feeds: string, reconnect: string, lead?: string, impact?: string, path?: string, stopped?: boolean, products?: string, table?: string, label?: string | null }} BrokenService What an alert says about a connection that stopped working */
 /** @typedef {{ owner_email: string, site_host?: string | null, updated_at?: string | null, broken_at?: string | null }} BrokenRow */
@@ -166,9 +165,7 @@ export function connectionBrokenMessage(connection, reason, { appOrigin, unsubsc
 /** @param {Env} env @param {BrokenRow} row @param {BrokenService} connection @param {string} reason @param {string} appOrigin */
 async function alertOwner(env, row, connection, reason, appOrigin) {
   if (!(await hasSubscriptionPlan(env, row.owner_email).catch(() => false))) return "skipped";
-  await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin).catch((error) =>
-    console.error("Connection alert email failed", error)
-  );
+  if ((await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin)) === "failed") return "failed";
   await deliverApiWebhooks(env, row.owner_email, "connection.broken", {
     ...(row.site_host ? { site: { host: row.site_host } } : {}),
     connection: {
@@ -184,12 +181,10 @@ async function alertOwner(env, row, connection, reason, appOrigin) {
 
 /** @param {Env} env @param {string} ownerEmail @param {BrokenService} connection @param {string} reason @param {string} appOrigin */
 async function sendBrokenEmail(env, ownerEmail, connection, reason, appOrigin) {
-  if (!env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, ownerEmail);
-  if (!preferences?.auditEmails) return;
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  const message = connectionBrokenMessage(connection, reason, { appOrigin, unsubscribeUrl });
-  await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+  return deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => connectionBrokenMessage(connection, reason, { appOrigin, unsubscribeUrl })
+  });
 }
 
 /** @param {Env} env @param {number} [now] */
@@ -208,9 +203,10 @@ export async function runConnectionAlerts(env, now = Date.now()) {
       .all();
     for (const row of rows.results || []) {
       const outcome = await alertOwner(env, row, connection, String(row.last_error || ""), appOrigin);
-      await env.WAITLIST_DB.prepare(`UPDATE ${connection.table} SET broken_alerted_at = ? WHERE owner_email = ?`)
-        .bind(stamp, row.owner_email)
-        .run();
+      if (outcome !== "failed")
+        await env.WAITLIST_DB.prepare(`UPDATE ${connection.table} SET broken_alerted_at = ? WHERE owner_email = ?`)
+          .bind(stamp, row.owner_email)
+          .run();
       outcomes.push({ service: connection.service, outcome });
     }
   }
@@ -227,11 +223,12 @@ export async function runConnectionAlerts(env, now = Date.now()) {
   for (const row of broken.results || []) {
     const connection = { ...BROKEN_SERVICES[row.service], label: row.label };
     const outcome = connection.service ? await alertOwner(env, row, connection, row.reason, appOrigin) : "skipped";
-    await env.WAITLIST_DB.prepare(
-      `UPDATE broken_connections SET alerted_at = ? WHERE owner_email = ? AND service = ? AND ref = ?`
-    )
-      .bind(stamp, row.owner_email, row.service, row.ref)
-      .run();
+    if (outcome !== "failed")
+      await env.WAITLIST_DB.prepare(
+        `UPDATE broken_connections SET alerted_at = ? WHERE owner_email = ? AND service = ? AND ref = ?`
+      )
+        .bind(stamp, row.owner_email, row.service, row.ref)
+        .run();
     outcomes.push({ service: connection.service || row.service, outcome });
   }
   return outcomes;

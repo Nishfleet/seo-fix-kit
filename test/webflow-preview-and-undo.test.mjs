@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
+import { applyFixes, checkUndo, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createWebflowAdapter } from "../shared/fix-apply/webflow.js";
 
 const SITE = "https://acme.example";
@@ -25,11 +25,15 @@ const TEXTS = [
 /** @description
  * Webflow as the Data API behaves here: page metadata is updated field by field, a secondary locale
  * inherits what it has not set, and an item PATCH merges fieldData and takes isDraft false when omitted.
+ * Writes change the staged copy; only publishing changes what visitors get (state.live, state.livePage).
  */
 function fakeWebflow(state) {
   const calls = [];
   let clock = Date.parse(T1);
   const tick = () => new Date((clock += 5000)).toISOString();
+  const site = (state.site ||= { lastUpdated: T0, lastPublished: T1 });
+  state.live ??= state.item?.lastPublished ? structuredClone(state.item) : null;
+  state.livePage ??= structuredClone(state.page);
   const adapter = createWebflowAdapter({
     request: async (url, init = {}) => {
       const { pathname, searchParams } = new URL(url);
@@ -39,10 +43,14 @@ function fakeWebflow(state) {
       if (state.fail?.(method, pathname)) return Response.json({ message: "boom" }, { status: 500 });
       if (pathname === "/v2/sites/s1/pages")
         return Response.json({ pages: [{ id: "p1", publishedPath: "/about", title: "About" }] });
+      if (pathname === "/v2/sites/s1/publish") {
+        site.lastPublished = site.lastUpdated = tick();
+        state.livePage = structuredClone(state.page);
+        return Response.json({});
+      }
       if (pathname === "/v2/sites/s1")
         return Response.json({
-          lastUpdated: T0,
-          lastPublished: T1,
+          ...site,
           locales: { secondary: [{ id: "fr", subdirectory: "fr", tag: "fr" }] }
         });
       if (pathname === "/v2/sites/s1/collections") return Response.json({ collections: [{ id: "c", slug: "post" }] });
@@ -57,8 +65,11 @@ function fakeWebflow(state) {
       if (pathname === "/v2/collections/c/items") return Response.json({ items: [state.item] });
       if (pathname === "/v2/collections/c/items/publish") {
         Object.assign(state.item, { isDraft: false, lastPublished: state.item.lastUpdated });
+        state.live = structuredClone(state.item);
         return Response.json({});
       }
+      if (pathname === "/v2/collections/c/items/i1/live")
+        return state.live ? Response.json(state.live) : Response.json({ message: "Not published" }, { status: 404 });
       if (pathname === "/v2/collections/c/items/i1") {
         if (method === "PATCH") {
           Object.assign(state.item.fieldData, body.fieldData);
@@ -72,6 +83,7 @@ function fakeWebflow(state) {
         const own = locale ? state.fr : state.page;
         if (method === "PUT") {
           for (const group of ["seo", "openGraph"]) if (body[group]) Object.assign((own[group] ||= {}), body[group]);
+          site.lastUpdated = tick();
           return Response.json(own);
         }
         return Response.json({
@@ -155,7 +167,8 @@ test("Webflow: undo does not publish a CMS item the customer edited after the fi
   state.item.lastUpdated = "2026-12-25T10:00:00.000Z";
   const before = calls.length;
   const undone = await rollbackFixes(adapter, CONNECTION, applied.changes, { publish: true });
-  assert.equal(undone.ok, true);
+  assert.equal(undone.ok, false);
+  assert.match(undone.stillLive[0].reason, /still live/);
   assert.ok(undone.publishHeld);
   assert.ok(!calls.slice(before).some((call) => call.pathname.endsWith("/publish")));
 });
@@ -268,5 +281,73 @@ test("Webflow: preview, apply and undo round-trip for any page state (seeded)", 
         kind === "cms" ? data.fields["seo-title"] : data[kind === "locale" ? "fr" : "page"].seo.title;
       assert.equal(title(view()), title(edited), `${note}: the customer's edit stays`);
     } else if (scenario !== "edited-after") assert.deepEqual(view(), original, note);
+  }
+});
+
+const ITEM_OP = { pageUrl: `${SITE}/post/hello`, key: "title", value: "Ours" };
+const PAGE_OP = { pageUrl: `${SITE}/about`, key: "title", value: "Ours" };
+const publishSite = (adapter) => adapter.afterApply(CONNECTION, [], { publish: true, rollback: true });
+
+test("Webflow: undo of a CMS item with later unpublished edits warns until the live item loses our value", async () => {
+  const state = { item: publishedItem({ "seo-title": "Old" }) };
+  const { adapter } = fakeWebflow(state);
+  const applied = await applyFixes(adapter, CONNECTION, [ITEM_OP], { publish: true });
+  assert.equal(state.live.fieldData["seo-title"], "Ours");
+  state.item.fieldData.name = "Unfinished rename";
+  state.item.lastUpdated = "2026-12-25T10:00:00.000Z";
+  const undone = await rollbackFixes(adapter, CONNECTION, applied.changes, { publish: true });
+  assert.equal(undone.ok, false);
+  assert.equal(state.item.fieldData["seo-title"], "Old");
+  assert.equal(state.item.fieldData.name, "Unfinished rename");
+  assert.equal(state.live.fieldData["seo-title"], "Ours");
+  assert.equal((await checkUndo(adapter, CONNECTION, applied.changes)).limits.length, 1);
+  state.live = structuredClone(state.item);
+  assert.deepEqual((await checkUndo(adapter, CONNECTION, applied.changes)).limits, []);
+});
+
+test("Webflow: an unpublished fix warns of nothing, unless the customer then published it", async () => {
+  for (const op of [ITEM_OP, PAGE_OP]) {
+    for (const published of [false, true]) {
+      const state = { page: emptyPage(), item: publishedItem({ "seo-title": "Old" }) };
+      const { adapter } = fakeWebflow(state);
+      const applied = await applyFixes(adapter, CONNECTION, [op]);
+      assert.equal(applied.ok, true, applied.error);
+      if (published) {
+        if (op === ITEM_OP) state.live = structuredClone(state.item);
+        else await publishSite(adapter);
+      }
+      const undone = await rollbackFixes(adapter, CONNECTION, applied.changes);
+      assert.equal(Boolean(undone.stillLive), published, `${op.pageUrl} ${published}`);
+    }
+  }
+});
+
+test("Webflow: undo of a published page fix restores the live page, or says it could not", async () => {
+  for (const edited of [false, true]) {
+    const state = { page: emptyPage() };
+    const { adapter } = fakeWebflow(state);
+    const applied = await applyFixes(adapter, CONNECTION, [PAGE_OP], { publish: true });
+    assert.equal(state.livePage.seo.title, "Ours");
+    if (edited) state.site.lastUpdated = "2027-01-01T00:00:00.000Z";
+    const undone = await rollbackFixes(adapter, CONNECTION, applied.changes, { publish: true });
+    assert.equal(undone.ok, !edited, JSON.stringify(undone));
+    assert.equal(state.livePage.seo.title, edited ? "Ours" : "");
+    assert.equal((await checkUndo(adapter, CONNECTION, applied.changes)).limits.length, edited ? 1 : 0);
+  }
+});
+
+test("Webflow: a change saved without a note of its publishing is not reported live when undo will publish", async () => {
+  for (const op of [ITEM_OP, PAGE_OP]) {
+    const state = { page: emptyPage(), item: publishedItem({ "seo-title": "Old" }) };
+    const { adapter } = fakeWebflow(state);
+    const applied = await applyFixes(adapter, CONNECTION, [op], { publish: true });
+    const saved = JSON.parse(JSON.stringify(applied.changes));
+    delete saved[0].target.published;
+    const undone = await rollbackFixes(adapter, CONNECTION, saved, { publish: true });
+    assert.equal(undone.ok, true, JSON.stringify(undone));
+    assert.equal(
+      op === ITEM_OP ? state.live.fieldData["seo-title"] : state.livePage.seo.title,
+      op === ITEM_OP ? "Old" : ""
+    );
   }
 });
