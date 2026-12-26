@@ -4,6 +4,8 @@ import { cleanText, parseJson } from "./text.js";
 import { bareSiteHost, canReachMember } from "../../shared/team-access.js";
 import { memberHostsByEmail } from "./team-sites.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { queueAlert } from "./alert-outbox.js";
+import { sendFailureIsRetryable } from "./email-guard.js";
 
 /** @typedef {import("./slack.js").SlackEventData & { title?: string, body?: string, tag?: string, host?: string, target_url?: string, audit?: { target_host?: string }, repair_action?: { page_url?: string }, traffic_drop?: { site_url?: string } }} PushEventData */
 /** @typedef {{ title: string, body: string, url: string, tag: string }} PushMessage */
@@ -343,6 +345,19 @@ async function workspaceEmails(env, ownerEmail, host) {
   return [ownerEmail, ...members];
 }
 
+const PUSH_RETRY_TTL_MS = 24 * 3_600_000;
+
+/** @param {Env} env @param {PushSubscriptionRow} row @param {PushMessage} message @param {PushOptions} options @param {unknown} error */
+const queuePush = (env, row, message, { ttl, urgency }, error) =>
+  queueAlert(env, {
+    channel: "push",
+    ownerEmail: String(row.user_email),
+    recipient: String(row.id),
+    message: { message, ttl, urgency },
+    error,
+    ttlMs: PUSH_RETRY_TTL_MS
+  });
+
 /** @param {Env} env @param {PushSubscriptionRow[]} rows @param {string} eventType @param {PushMessage} message @param {PushOptions} options */
 async function deliverToSubscriptions(env, rows, eventType, message, options) {
   let sent = 0;
@@ -362,9 +377,11 @@ async function deliverToSubscriptions(env, rows, eventType, message, options) {
         await env.WAITLIST_DB.prepare(`UPDATE push_subscriptions SET failures = failures + 1 WHERE id = ?`)
           .bind(row.id)
           .run();
+        if (sendFailureIsRetryable({ status: result.status })) await queuePush(env, row, message, options, result);
       }
     } catch (error) {
       console.error("Push delivery failed", /** @type {Error | undefined} */ (error)?.message || error);
+      await queuePush(env, row, message, options, error);
     }
   }
   return sent;

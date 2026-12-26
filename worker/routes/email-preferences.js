@@ -1,3 +1,6 @@
+import { portalMessageHtml } from "../../shared/agency-kit.js";
+import { reportBrandingForOwner } from "../lib/report-branding.js";
+import { reportHostClaims } from "../lib/report-host.js";
 import { escapeHtml } from "../../shared/html.js";
 import {
   apiAccessResponse,
@@ -310,44 +313,74 @@ async function confirmMarketingUnsubscribe(request, env) {
   );
 }
 
-/** @param {string} origin */
-const clientLinkGone = (origin) =>
-  htmlResponse(
-    unsubscribePageHtml(origin, {
+/** @param {Env} env @param {URL} url @param {Awaited<ReturnType<typeof scheduleForClientToken>>} found */
+async function clientLinkHost(env, url, found) {
+  const claims = await reportHostClaims(env, url.host);
+  if (!claims) return { found, owner: "" };
+  const own = found && claims.find((claim) => claim.owner_email === found.schedule.owner_email);
+  const current = own || claims.find((claim) => !claim.revoked_at) || claims[0];
+  return { found: own ? found : null, owner: current.owner_email };
+}
+
+/** @param {Env} env @param {URL} url @param {string} owner
+ * @param {{ title: string, message: string, button?: string }} parts @param {number} [status] */
+async function clientPage(env, url, owner, { title, message, button = "" }, status = 200) {
+  if (!owner) {
+    const action = button
+      ? `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">${button}</button></form>`
+      : "";
+    return htmlResponse(unsubscribePageHtml(url.origin, { title, message: escapeHtml(message), action }), status);
+  }
+  return htmlResponse(
+    portalMessageHtml({
+      branding: await reportBrandingForOwner(env, owner),
+      origin: url.origin,
+      title,
+      message,
+      form: button ? { action: url.pathname, label: button } : null
+    }),
+    status
+  );
+}
+
+/** @param {Env} env @param {URL} url @param {string} owner */
+const clientLinkGone = (env, url, owner) =>
+  clientPage(
+    env,
+    url,
+    owner,
+    {
       title: "You’re not on this list",
       message: "This address doesn’t get these SEO reports any more, or the link was copied incompletely."
-    }),
+    },
     404
   );
 
 /** @param {Request} request @param {Env} env */
 async function showClientUnsubscribe(request, env) {
   const url = new URL(request.url);
-  const found = await scheduleForClientToken(env, url.pathname.split("/").pop());
-  if (!found) return clientLinkGone(url.origin);
-  const host = escapeHtml(found.schedule.target_host || "this site");
-  return htmlResponse(
-    unsubscribePageHtml(url.origin, {
-      title: "Stop these SEO reports?",
-      message: `${escapeHtml(maskEmail(found.recipient.email))} will stop getting the scheduled SEO report for ${host}.`,
-      action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop these reports</button></form>`
-    })
-  );
+  const match = await scheduleForClientToken(env, url.pathname.split("/").pop());
+  const { found, owner } = await clientLinkHost(env, url, match);
+  if (!found) return clientLinkGone(env, url, owner);
+  return clientPage(env, url, owner, {
+    title: "Stop these SEO reports?",
+    message: `${maskEmail(found.recipient.email)} will stop getting the scheduled SEO report for ${found.schedule.target_host || "this site"}.`,
+    button: "Stop these reports"
+  });
 }
 
 /** @param {Request} request @param {Env} env */
 async function confirmClientUnsubscribe(request, env) {
   const url = new URL(request.url);
   const token = url.pathname.split("/").pop();
-  const found = await scheduleForClientToken(env, token);
-  if (!found) return clientLinkGone(url.origin);
+  const match = await scheduleForClientToken(env, token);
+  const { found, owner } = await clientLinkHost(env, url, match);
+  if (!found) return clientLinkGone(env, url, owner);
   await removeClientRecipient(env, found.schedule, token);
-  return htmlResponse(
-    unsubscribePageHtml(url.origin, {
-      title: "You’re unsubscribed",
-      message: `${escapeHtml(maskEmail(found.recipient.email))} won’t get these reports any more.`
-    })
-  );
+  return clientPage(env, url, owner, {
+    title: "You’re unsubscribed",
+    message: `${maskEmail(found.recipient.email)} won’t get these reports any more.`
+  });
 }
 
 /** @param {Request} request @param {Env} env */

@@ -174,3 +174,17 @@ test("Autopilot's email says when an undo was left unpublished to protect the si
   );
   assert.match(mail.text, /didn't publish them, because the site has other unpublished changes/);
 });
+
+test("Duda undo of an unpublished change says the site may need publishing", async () => {
+  const { adapter } = fakeDuda(publishedSite());
+  const result = await rollbackFixes(adapter, DUDA, titleChange({ id: "u1", kind: "page" }));
+  assert.equal(result.ok, false);
+  assert.match(result.stillLive?.[0].reason || "", /publish the site in Duda/);
+});
+
+test("Duda undo of an unpublished change is complete when the site wasn't published since", async () => {
+  const { adapter } = fakeDuda(publishedSite());
+  const changes = titleChange({ id: "u1", kind: "page", sitePublishedAt: "2026-12-20T10:00:00" });
+  const result = await rollbackFixes(adapter, DUDA, changes);
+  assert.equal(result.ok, true, result.error);
+});
