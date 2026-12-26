@@ -63,7 +63,7 @@ test("chart note markers on a site's score chart are each their own tap target, 
   await expectSeparateTargets(page, chart.locator(".chart-notes-layer"));
 });
 
-test("chart note markers on the old look's score sparkline are each their own tap target", async ({
+test("chart note markers on the old look's score sparkline are each their own tap target @old-look", async ({
   page,
   request,
   isMobile

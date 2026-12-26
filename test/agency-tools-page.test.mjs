@@ -6,6 +6,7 @@ import { THIN_PATHS } from "../shared/thin-pages.js";
 import { OFFER_KEYS, PAID_AGENCY_LIMITS, PLAN_LIST_PRICES } from "../shared/offers.js";
 import { withLiveReportDomainClaims } from "../worker/lib/report-domain-claims.js";
 import { renderPublic, visibleText } from "./support/public-site.mjs";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const path = AGENCY_TOOLS_PATH;
 const LOOKS = ["", "sfk_look=new"];
@@ -42,7 +43,7 @@ test("the agency tools list renders in both looks with every tool, its facts and
   const preview = (await render("sfk_look=new")).html;
   assert.match(preview, /data-look-final/);
   assert.match(preview, /<div class="vs-strengths">/);
-  assert.doesNotMatch((await render()).html, /<div class="vs-strengths">/);
+  assert.equal(/<div class="vs-strengths">/.test((await render()).html), NEW_LOOK_ON, "others get it once switched on");
 });
 
 test("the agency tools list says near the top that we make and sell one of the tools", async () => {
@@ -169,7 +170,7 @@ test("the new look leads with a table of every tool, what it is best for and its
       assert.ok(tool.startsAt.includes(figure.replace(/ .*/, "")), `${tool.name}: ${figure}`);
   }
   assert.ok(table.includes(SEO_FIX_KIT_ENTRY.bestFor));
-  assert.doesNotMatch((await render()).html, /class="tool-summary"/);
+  assert.equal(/class="tool-summary"/.test((await render()).html), NEW_LOOK_ON);
 });
 
 test("the new look folds each tool's long lists under a summary and keeps its facts in view", async () => {
@@ -181,7 +182,7 @@ test("the new look folds each tool's long lists under a summary and keeps its fa
     assert.ok(fold > section.indexOf('<dl class="tool-facts">'), section.slice(0, 80));
     assert.ok(section.indexOf('<div class="vs-strengths">') > fold, section.slice(0, 80));
   }
-  assert.doesNotMatch((await render()).html, /class="tool-more"/);
+  assert.equal(/class="tool-more"/.test((await render()).html), NEW_LOOK_ON);
 });
 
 test("the new look's jump row starts with the summary and sits with the tools it links", async () => {
@@ -200,7 +201,7 @@ test("the new look lists which tool to pick as one line per buyer, naming the sa
   const text = textOf(`<main>${picks}</main>`);
   for (const name of ["Ahrefs", "Semrush", "SE Ranking", "AgencyAnalytics", "Search Atlas", "Alli AI", "SEO Fix Kit"])
     assert.ok(text.includes(name), name);
-  assert.match(textOf((await render()).html), /Pick Ahrefs or Semrush if research data is the job/);
+  assert.equal(/Pick Ahrefs or Semrush if research data is the job/.test(textOf((await render()).html)), !NEW_LOOK_ON);
 });
 
 test("the new look's summary table needs no sideways scrolling, and the jump row is watched for the section in view", async () => {
@@ -210,5 +211,5 @@ test("the new look's summary table needs no sideways scrolling, and the jump row
   assert.match(html, /new IntersectionObserver\(update/);
   assert.match(html, /setAttribute\("aria-current","true"\)/);
   const old = (await render()).html;
-  assert.doesNotMatch(old, /class="tool-table"|IntersectionObserver/);
+  assert.equal(/class="tool-table"|IntersectionObserver/.test(old), NEW_LOOK_ON);
 });

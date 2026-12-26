@@ -74,14 +74,14 @@ test("Home counts a site's problems the way the report's To fix list does", asyn
   const summary = newLook
     ? await page
         .getByRole("main")
-        .getByRole("link", { name: /problems? to fix/ })
+        .getByText(/[\d,]+ to fix|problems? to fix/)
         .first()
-        .getAttribute("aria-label")
+        .innerText()
     : await homeSites(page)
         .getByText(/problems? to fix/)
         .first()
         .innerText();
-  const homeCount = Number(summary.match(/([\d,]+) problems? to fix/)[1].replace(/,/g, ""));
+  const homeCount = Number(summary.match(/([\d,]+) (?:problems? )?to fix/)[1].replace(/,/g, ""));
   await page.goto(`/beta/reports/${id}`);
   const tab = page.getByRole("tab", { name: /To fix/ });
   await expect(tab).toBeVisible();

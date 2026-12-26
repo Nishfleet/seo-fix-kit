@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { app } from "../worker/index.js";
 import { proofCaseHtml, proofCaseMarkdown } from "../worker/routes/pages.js";
 import { ownScoreHistory, weekStart } from "../worker/lib/own-score-history.js";
@@ -133,7 +134,7 @@ test("/proof and /proof.md serve the live history, and nothing for it with no fo
     const fetchPath = async (path, extra) =>
       (await app.fetch(new Request(`${ORIGIN}${path}`), env(seeded(), extra), ctx)).text();
     const html = await fetchPath("/proof");
-    assert.ok(html.includes(`<dt>Latest</dt><dd>95/100, 2 problems, ${shownDay(day(1))}</dd>`));
+    assert.ok(html.includes(`<dt>Latest</dt><dd>95/100, 2 problems, ${shownDay(day(1), NEW_LOOK_ON)}</dd>`));
     const markdown = await fetchPath("/proof.md");
     assert.match(markdown, new RegExp(`- Lowest: 72/100, 14 problems \\(${day(10)}\\)`));
     const noFounder = await fetchPath("/proof", { OWN_BRAND_OWNER_EMAIL: "" });

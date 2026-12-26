@@ -78,17 +78,21 @@ function planNote(plan) {
 const hashAnchor = () =>
   location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
 
-const clearOfHeader = (title) => {
+const jumpedTo = (anchor) =>
+  Math.abs(anchor.getBoundingClientRect().top - parseFloat(getComputedStyle(anchor).scrollMarginTop || "0")) < 2;
+
+const clearOfHeader = (title, anchor) => {
   const header = document.querySelector(".site-header")?.getBoundingClientRect();
   const top = title?.getBoundingClientRect().top;
-  if (header && Number.isFinite(top) && top >= 0 && top < header.bottom) window.scrollBy(0, top - header.bottom - 16);
+  if (header && Number.isFinite(top) && top < header.bottom && (top >= 0 || jumpedTo(anchor)))
+    window.scrollBy(0, top - header.bottom - 16);
 };
 
 const landOn = (anchor, scroll = true) => {
   const form = anchor.id === "get-started";
   const title = form && document.getElementById("final-title");
   if (scroll) (title || anchor).scrollIntoView();
-  else if (title) clearOfHeader(title);
+  else if (title) clearOfHeader(title, anchor);
   const field = form && document.getElementById("email");
   const box = field && field.getBoundingClientRect();
   if (box && box.bottom > 0 && box.top < window.innerHeight) field.focus({ preventScroll: true });

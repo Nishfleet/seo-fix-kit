@@ -17,6 +17,7 @@ import { saveAuditReportWithContext } from "../worker/lib/report-data.js";
 import { apiReportResponse } from "../worker/lib/serializers.js";
 import { slackMessage } from "../worker/lib/slack.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "owner@example.com";
@@ -290,45 +291,49 @@ test("saved history: the error page is marked, never a baseline, and never the s
   assert.doesNotMatch(badge, /score: 0\//);
 });
 
-test("the web report leads with the error page and shows Not scored instead of a 0/100 dial @old-look", async () => {
-  const vite = await createServer({
-    root: process.cwd(),
-    configFile: false,
-    plugins: [react()],
-    logLevel: "error",
-    appType: "custom",
-    server: { middlewareMode: true, hmr: false }
-  });
-  try {
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    const { createElement } = await import("react");
-    const { ScoreRing, ServedErrorNotice } = await vite.ssrLoadModule("/src/pages/report/ScoreRing.jsx");
-    const ring = renderToStaticMarkup(createElement(ScoreRing, { report: served }));
-    assert.match(ring, /class="score-ring not-scored"/);
-    assert.match(ring, /aria-label="Not scored: we got an error page, not the site"/);
-    assert.match(ring, /<strong>Not scored<\/strong>/);
-    assert.doesNotMatch(ring, /\/100|<strong>0<\/strong>/);
-    const realRing = renderToStaticMarkup(createElement(ScoreRing, { report: { score: 82 } }));
-    assert.match(realRing, /aria-label="SEO score 82 out of 100"/);
+test(
+  "the web report leads with the error page and shows Not scored instead of a 0/100 dial @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    const vite = await createServer({
+      root: process.cwd(),
+      configFile: false,
+      plugins: [react()],
+      logLevel: "error",
+      appType: "custom",
+      server: { middlewareMode: true, hmr: false }
+    });
+    try {
+      const { renderToStaticMarkup } = await import("react-dom/server");
+      const { createElement } = await import("react");
+      const { ScoreRing, ServedErrorNotice } = await vite.ssrLoadModule("/src/pages/report/ScoreRing.jsx");
+      const ring = renderToStaticMarkup(createElement(ScoreRing, { report: served }));
+      assert.match(ring, /class="score-ring not-scored"/);
+      assert.match(ring, /aria-label="Not scored: we got an error page, not the site"/);
+      assert.match(ring, /<strong>Not scored<\/strong>/);
+      assert.doesNotMatch(ring, /\/100|<strong>0<\/strong>/);
+      const realRing = renderToStaticMarkup(createElement(ScoreRing, { report: { score: 82 } }));
+      assert.match(realRing, /aria-label="SEO score 82 out of 100"/);
 
-    const notice = renderToStaticMarkup(createElement(ServedErrorNotice, { report: served }));
-    assert.match(notice, /<h2 id="served-error-title">That domain is parked<\/h2>/);
-    assert.match(notice, /Next step:/);
-    assert.equal(renderToStaticMarkup(createElement(ServedErrorNotice, { report: { score: 82 } })), "");
+      const notice = renderToStaticMarkup(createElement(ServedErrorNotice, { report: served }));
+      assert.match(notice, /<h2 id="served-error-title">That domain is parked<\/h2>/);
+      assert.match(notice, /Next step:/);
+      assert.equal(renderToStaticMarkup(createElement(ServedErrorNotice, { report: { score: 82 } })), "");
 
-    const { QueryClient, QueryClientProvider } = await vite.ssrLoadModule("@tanstack/react-query");
-    const { ReportDeltaPanel } = await vite.ssrLoadModule("/src/pages/report/HistoryPanels.jsx");
-    const delta = buildReportDelta(served, realReport("r1", 37, ["Missing title"]));
-    const panel = renderToStaticMarkup(
-      createElement(
-        QueryClientProvider,
-        { client: new QueryClient() },
-        createElement(ReportDeltaPanel, { delta, reportId: "" })
-      )
-    );
-    assert.match(panel, /Not compared/);
-    assert.doesNotMatch(panel, /Fixed|Score change|-37/);
-  } finally {
-    await vite.close();
+      const { QueryClient, QueryClientProvider } = await vite.ssrLoadModule("@tanstack/react-query");
+      const { ReportDeltaPanel } = await vite.ssrLoadModule("/src/pages/report/HistoryPanels.jsx");
+      const delta = buildReportDelta(served, realReport("r1", 37, ["Missing title"]));
+      const panel = renderToStaticMarkup(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(ReportDeltaPanel, { delta, reportId: "" })
+        )
+      );
+      assert.match(panel, /Not compared/);
+      assert.doesNotMatch(panel, /Fixed|Score change|-37/);
+    } finally {
+      await vite.close();
+    }
   }
-});
+);

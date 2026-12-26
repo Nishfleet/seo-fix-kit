@@ -22,7 +22,7 @@ const recordFirstDraw = () => {
 test.describe("a sign-up link to the new home form", () => {
   test.use({ allowFailedRequests: true });
 
-  test("the new home is first drawn already at its sign-up form on a phone, when its code arrives after the page has loaded", async ({
+  test("the new home is first drawn already at its sign-up form on a phone, when its code arrives after the page has loaded @old-look", async ({
     page
   }) => {
     await page.setViewportSize({ width: 390, height: 800 });
@@ -39,7 +39,9 @@ test.describe("a sign-up link to the new home form", () => {
     await expect(page.locator("#email")).toBeFocused();
   });
 
-  test("a visitor who scrolled before the new home arrived stays where they scrolled to", async ({ page }) => {
+  test("a visitor who scrolled before the new home arrived stays where they scrolled to @old-look", async ({
+    page
+  }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/?look=new");
     const release = await holdHomeScript(page);

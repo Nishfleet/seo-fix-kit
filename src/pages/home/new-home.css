@@ -365,6 +365,7 @@
 
 .nh .crawl-demo-row canvas {
   display: block;
+  max-width: 398px;
   width: 100%;
 }
 
@@ -1636,4 +1637,20 @@
   .nh .crawl-demo-fix pre {
     padding-inline: 8px;
   }
+}
+
+.nh .crawl-demo-legend strong {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 761px) {
+  .nh .crawl-demo-legend strong {
+    display: inline-block;
+    min-width: 3ch;
+  }
+}
+
+.nh .crawl-demo-badge {
+  min-width: 80px;
+  text-align: center;
 }

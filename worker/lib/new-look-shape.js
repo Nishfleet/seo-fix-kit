@@ -147,7 +147,7 @@ const endFor = (path, html) => {
     return {
       kind: "end",
       title: "See it on your own pages.",
-      text: `The free page check flags ${entry ? entry.term.toLowerCase() : "this"} and every related problem, with the fix.`,
+      text: `See it on your own pages with the free page check, which flags ${entry ? entry.term.toLowerCase() : "this"} and every related problem, with the fix.`,
       primary: CHECK,
       secondary: { href: "/glossary", label: "All glossary terms" }
     };
@@ -171,7 +171,7 @@ const endFor = (path, html) => {
     return {
       kind: "split",
       title: `Audit first, then connect ${name}.`,
-      text: "A free account audits your site. Connect your tools when you want their data beside each fix.",
+      text: `Audit your site first with a free account, then connect ${name} and other tools when you want their data beside each fix.`,
       primary: SIGN_UP,
       secondary: { href: "/integrations", label: "All integrations" }
     };

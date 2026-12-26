@@ -12,7 +12,10 @@ async function agencyReport(page, request, testInfo, label) {
   return id;
 }
 
-test("the approval email's Review link opens the report on its client summary", async ({ page, request }, testInfo) => {
+test("the approval email's Review link opens the report on its client summary @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const id = await agencyReport(page, request, testInfo, "summary-link");
   await page.goto(`/beta/reports/${id}#client-summary`);
   const summary = page.locator("#client-summary");

@@ -24,10 +24,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npx playwright install chromium
       - name: Switch the new look on
         run: |
           sed -i 's/^export const NEW_LOOK_ON = false;$/export const NEW_LOOK_ON = true;/' shared/new-look-switch.js
           grep -q '^export const NEW_LOOK_ON = true;$' shared/new-look-switch.js
+          npm run sitemap:refresh
       - name: Unit tests with the switch on
         run: |
           set -o pipefail
@@ -61,6 +63,7 @@ jobs:
         run: |
           sed -i 's/^export const NEW_LOOK_ON = false;$/export const NEW_LOOK_ON = true;/' shared/new-look-switch.js
           grep -q '^export const NEW_LOOK_ON = true;$' shared/new-look-switch.js
+          npm run sitemap:refresh
       - run: npm run build
       - run: npx playwright test --shard=${{ matrix.shard }}/4 --grep-invert @old-look --reporter=list,json
         env:

@@ -491,16 +491,17 @@ test.describe("new public look", () => {
   });
 
   test("each page type closes with its own next step", async ({ page }) => {
+    const { NEW_LOOK_ON } = await import("../shared/new-look-switch.js");
     for (const [path, title] of [
       ["/pricing", "Start free. Upgrade when it pays."],
       ["/agencies", "Get one client site fixed free."],
       ["/vs/screaming-frog", "Run both on your own site."],
-      ["/issues/internal-links", "Check your site for this problem."],
+      ["/issues/internal-links", NEW_LOOK_ON ? "Is this on your site?" : "Check your site for this problem."],
       ["/security", "Questions about this page?"],
-      ["/about", "See what’s wrong with your site."]
+      ["/about", NEW_LOOK_ON ? "See the proof behind it." : "See what’s wrong with your site."]
     ]) {
       await page.goto(path);
-      await expect(page.locator("#site-cta-title")).toHaveText(title);
+      await expect(page.locator("#site-cta-title, #site-end-title")).toHaveText(title);
     }
   });
 
