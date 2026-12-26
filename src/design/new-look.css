@@ -3770,6 +3770,20 @@
   min-height: 32px;
 }
 
+/* Desktop: the site checkboxes sit in columns, not in rows that wrap by name length (app.css lists one per line on
+   narrower screens). */
+@media (min-width: 861px) {
+  :root[data-look="new"] .developer-webhook-form .webhook-sites {
+    display: grid;
+    gap: 4px 16px;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+
+  :root[data-look="new"] .developer-webhook-form .webhook-sites-hint {
+    grid-column: 1 / -1;
+  }
+}
+
 /* When a list row's own link has keyboard focus (Tab, or focus coming back after its drawer closes), the whole row
    shows the ring, the same as a report's problem row, instead of a ring around the text alone. */
 :root[data-look="new"] .app-shell .nl-table tr.nl-click-row [data-row-link]:focus-visible {
@@ -3946,6 +3960,20 @@
 
 :root[data-look="new"] .integrations-mark[data-tone="warning"]::after {
   background: var(--warn);
+}
+
+/* Phone: the words get the row's width, and the status and link sit under them. */
+@media (max-width: 600px) {
+  :root[data-look="new"] .integrations-list li {
+    align-items: start;
+    display: grid;
+    gap: 8px 16px;
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .integrations-list .integrations-list-end {
+    grid-column: 2;
+  }
 }
 
 /* Settings: the first block on a settings tab (the plan on Billing, the profile on General) is the primary one, in a

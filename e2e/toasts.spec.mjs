@@ -31,7 +31,7 @@ test("adding and removing a teammate each confirm with a short notice that goes 
   const confirm = page.getByRole("button", { name: "Confirm remove", exact: true });
   await expect(confirm).toHaveAccessibleDescription(`Removes ${mate} from the workspace`);
   await confirm.click();
-  await expect(notices.getByText("Teammate removed")).toBeVisible();
+  await expect(notices.getByText("Teammate removed.")).toBeVisible();
 });
 
 test("deleting a saved view can be undone from the notice @old-look", async ({ page, request }, testInfo) => {

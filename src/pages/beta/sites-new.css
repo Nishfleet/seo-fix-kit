@@ -546,6 +546,26 @@
   }
 }
 
+/* Phone: the Sites figure columns and the gaps beside them tighten, so an ordinary hostname stays whole. The end
+   padding still holds the sort arrow. */
+@media (max-width: 640px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 48px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-change {
+    width: 62px;
+  }
+
+  :root[data-look="new"] .nl-sites-table :is(th, td).nl-num {
+    padding-inline: 0 12px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-name {
+    padding-inline-end: 4px;
+  }
+}
+
 @media (max-width: 640px) {
   :root[data-look="new"] .app-site .site-connection-row .site-source-state {
     align-self: center;
