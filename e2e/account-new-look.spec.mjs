@@ -239,9 +239,7 @@ test("in the new look Home shows each site's progress and the Alerts page switch
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
   await page.goto("/beta");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("up 8 points");
-  const site = page
-    .getByRole("main")
-    .getByRole("link", { name: /^acme-widgets\.example: score 20, \+8 since the last check/ });
+  const site = page.getByRole("main").getByRole("link", { name: /^acme-widgets\.example Score 20 Change \+8 To fix/ });
   await expect(site).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);

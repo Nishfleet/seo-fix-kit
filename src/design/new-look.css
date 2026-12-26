@@ -1149,6 +1149,7 @@
   color: var(--ink);
   font-size: 16px;
   font-weight: 700;
+  letter-spacing: var(--tracking-tight);
   margin: 0;
 }
 

@@ -99,7 +99,7 @@ export function WidgetNew() {
     <div className="agency-nl-rows">
       <div className="agency-nl-setting">
         <div>
-          <h3 id="agency-widget-title">Widget</h3>
+          <h2 id="agency-widget-title">Widget</h2>
           <p>An audit box on your site that turns visitors into leads.</p>
           <p className="agency-nl-switch-state">
             {widget.data.active
@@ -129,7 +129,7 @@ export function WidgetNew() {
       </div>
       <div className="agency-nl-setting">
         <div>
-          <h3>Problems it shows</h3>
+          <h2>Problems it shows</h2>
           <p>Pick the areas you sell. With none picked, visitors see their biggest problems from any area.</p>
         </div>
         <div className="agency-nl-setting-control">
@@ -151,7 +151,7 @@ export function WidgetNew() {
       </div>
       <div className="agency-nl-setting">
         <div>
-          <h3>Where leads go</h3>
+          <h2>Where leads go</h2>
           <p>Every lead is emailed to you with their site, score and top problems.</p>
         </div>
         <div className="agency-nl-setting-control agency-nl-setting-stack">
