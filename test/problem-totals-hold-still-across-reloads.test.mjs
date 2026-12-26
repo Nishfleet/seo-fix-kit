@@ -63,7 +63,7 @@ function account(sites) {
     });
   }
   db.sqlite.exec(
-    readFileSync(new URL("../migrations/0265_report_counts_due.sql", import.meta.url), "utf8")
+    readFileSync(new URL("../migrations/0289_report_counts_due.sql", import.meta.url), "utf8")
       .split(";")
       .find((statement) => statement.includes("UPDATE audit_reports"))
   );

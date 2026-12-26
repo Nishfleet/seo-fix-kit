@@ -42,12 +42,16 @@ const ROOT_FILES = {
   }
 };
 
+const PYTHON_APP = /(^|\/)manage\.py$|^(requirements\.txt|pyproject\.toml|Pipfile)$/;
+
 /** @param {Set<string>} paths @returns {string | null} */
 export function detectWebRoot(paths) {
   /** @param {string} dir */
   const hasDir = (dir) => [...paths].some((path) => path.startsWith(`${dir}/`));
   if (hasDir("public")) return "public";
-  if (hasDir("static")) return "static";
+  const aspNet = new Set([...paths].flatMap((path) => /^((?:.*\/)?wwwroot)\//.exec(path)?.[1] ?? []));
+  if (aspNet.size) return aspNet.size === 1 ? [...aspNet][0] : null;
+  if (hasDir("static") && ![...paths].some((path) => PYTHON_APP.test(path))) return "static";
   if (paths.has("index.html") || paths.has("_config.yml")) return "";
   return null;
 }
@@ -146,7 +150,7 @@ export function planFixPullRequest(report, repo) {
     if (!file || !rootFileNeeded[name](report)) continue;
     let reason = "";
     if (repo.truncated) reason = "the repository is too large to check safely";
-    else if (webRoot === null) reason = "no public/ or static/ folder or root index.html was found";
+    else if (webRoot === null) reason = "no folder served at the site root (such as public/) was found";
     else if (ownsRootFile(name, paths, packages)) reason = "the repository already has or generates one";
     if (reason) {
       keptInKit.push({ name, reason });

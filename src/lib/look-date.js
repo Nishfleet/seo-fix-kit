@@ -30,7 +30,7 @@ export function shortDateTime(value, { timeZone, now = new Date() } = {}) {
   } catch {
     return shortDateTime(date, { now });
   }
-  const part = (type) => parts.find((item) => item.type === type)?.value || "";
+  const part = (/** @type {string} */ type) => parts.find((item) => item.type === type)?.value || "";
   const year = Number(part("year"));
   const day = `${Number(part("day"))} ${MONTHS[Number(part("month")) - 1]}`;
   const thisYear = Number(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric" }).format(now));

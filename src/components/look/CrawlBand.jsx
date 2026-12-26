@@ -21,7 +21,8 @@ export function CrawlBand({ cells, label }) {
   );
 }
 
-/** @param {{ rows: Array<{ key: string, label: string, href?: string, cells?: Array<{ state: string, pages: number }>, visual?: import("react").ReactNode, pages: number, losing: number, meta?: import("react").ReactNode, name?: string, sub?: string }>, head?: import("react").ReactNode, showKey?: boolean, per: number, keyNote?: string, formatCount?: (value: number) => string }} props
+/** @description A row that links is named by the words on it; `name` labels only a row that links nowhere.
+ * @param {{ rows: Array<{ key: string, label: string, href?: string, cells?: Array<{ state: string, pages: number }>, visual?: import("react").ReactNode, pages: number, losing: number, meta?: import("react").ReactNode, name?: string, sub?: string }>, head?: import("react").ReactNode, showKey?: boolean, per: number, keyNote?: string, formatCount?: (value: number) => string }} props
  */
 export function CrawlBandRows({
   rows,
@@ -52,7 +53,7 @@ export function CrawlBandRows({
           return (
             <li key={row.key}>
               {row.href ? (
-                <Link aria-label={name} className="nl-band-row" to={row.href}>
+                <Link className="nl-band-row" to={row.href}>
                   {body}
                 </Link>
               ) : (

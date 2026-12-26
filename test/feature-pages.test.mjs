@@ -67,9 +67,11 @@ for (const page of FEATURE_PAGES) {
   test(`${path} shows a real screenshot with its size set, then what it does, its limits, who it is for and the cost`, async () => {
     const { html } = await renderPublic(path);
     const phone = page.shot.src.replace(/\.webp$/, "-phone.webp");
+    const small = page.shot.src.replace(/\.webp$/, "-small.webp");
     for (const [src, size] of [
       [page.shot.src, { width: page.shot.width, height: page.shot.height }],
       [phone, page.shot.phone],
+      [small, page.shot.small],
       [page.shot.src.replace(/\.webp$/, "-card.webp"), { width: 716, height: 537 }]
     ]) {
       const file = new URL(`../public${src}`, import.meta.url);
@@ -88,6 +90,12 @@ for (const page of FEATURE_PAGES) {
         `<img src="${page.shot.src}" width="${page.shot.width}" height="${page.shot.height}" alt="${page.shot.alt}"`
       ),
       "the image carries its width and height"
+    );
+    assert.ok(
+      html.includes(
+        `<source media="(max-width: 374px)" srcset="${small}" width="${page.shot.small.width}" height="${page.shot.small.height}" />`
+      ),
+      "narrow phones get a narrower crop"
     );
     assert.match(html, /fernwaysupply\.example, a made-up outdoor shop/);
     const headings = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]);

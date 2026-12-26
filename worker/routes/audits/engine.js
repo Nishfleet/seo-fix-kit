@@ -5,6 +5,7 @@ import { resolvesToPrivateAddress } from "../../../shared/url-safety.js";
 import { timedBrowser } from "../../lib/spend-budget.js";
 import { selfAwareFetch } from "../../lib/self-fetch.js";
 
+/** @param {Env} env @param {AbortSignal} [signal] */
 export function workerAuditEngine(env, signal) {
   return createAuditEngine({
     launchBrowser: async () => {
@@ -24,7 +25,11 @@ export function workerAuditEngine(env, signal) {
   });
 }
 
-export async function auditUrl(inputUrl, env, options = {}) {
+export async function auditUrl(
+  /** @type {string} */ inputUrl,
+  /** @type {Env} */ env,
+  /** @type {{ signal?: AbortSignal, [option: string]: unknown }} */ options = {}
+) {
   const { signal, ...rest } = options;
   return workerAuditEngine(env, signal).auditUrl(inputUrl, rest);
 }

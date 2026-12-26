@@ -89,7 +89,7 @@ async function getAccountSummary(request, env) {
     .bind(access.ownerEmail)
     .all();
   /** @type {Promise<D1Result<ProgressRow>>} */
-  const progressRows = env.WAITLIST_DB.prepare(
+  const progressQuery = env.WAITLIST_DB.prepare(
     `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM
       audit_reports r WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM
       ( SELECT *, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS site_rank FROM score_history
@@ -98,7 +98,6 @@ async function getAccountSummary(request, env) {
   )
     .bind(new Date().toISOString(), access.ownerEmail)
     .all();
-  const progressQuery = progressRows.catch(() => ({ results: [] }));
   const [reports, fixRequests, auditJobs, siteClaims, auditSchedules, progressReports] = await Promise.all([
     reportsQuery,
     fixRequestsQuery,
@@ -267,9 +266,7 @@ async function reportSummaries(env, ownerEmail, ids) {
     )
       .bind(ownerEmail, JSON.stringify(ids))
       .all()
-  )
-    .then((result) => result.results || [])
-    .catch(() => []);
+  ).then((result) => result.results || []);
 }
 
 /** @param {string | undefined} [path] */

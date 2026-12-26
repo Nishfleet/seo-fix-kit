@@ -7,6 +7,7 @@ export const AUDIT_JOB_QUEUED_STALE_MINUTES = 10;
 
 export const AUDIT_JOB_TIMEOUT_MESSAGE = "The audit timed out before finishing. Run it again.";
 
+/** @param {Env} env */
 export async function failStaleRunningAuditJobs(env, ownerEmail = "") {
   const cutoff = isoSecondsFromNow(-AUDIT_JOB_RUNNING_STALE_MINUTES * 60);
   let where = `status = 'running' AND started_at IS NOT NULL AND started_at < ?`;
@@ -48,6 +49,7 @@ const QUEUED_RESENDS_PER_TICK = 20;
 const AUDIT_QUEUE_EXPIRED_MESSAGE =
   "This audit never started because our audit queue was unavailable for too long. Run it again.";
 
+/** @param {Env} env */
 export async function failExpiredQueuedAuditJobs(env) {
   const cutoff = isoSecondsFromNow(-AUDIT_JOB_QUEUED_MAX_AGE_HOURS * 60 * 60);
   const rows = await env.WAITLIST_DB.prepare(
@@ -69,7 +71,7 @@ export async function failExpiredQueuedAuditJobs(env) {
       .run();
     if (Number(updated?.meta?.changes || 0) !== 1) continue;
     failed += 1;
-    await env.REPORTS?.delete(auditCheckpointKey(job.id)).catch(() => {});
+    await env.REPORTS?.delete(auditCheckpointKey(/** @type {string} */ (job.id))).catch(() => {});
     if (job.schedule_id) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_schedules SET last_error = ?, next_run_at = ?, updated_at = ? WHERE id = ?`
@@ -81,7 +83,8 @@ export async function failExpiredQueuedAuditJobs(env) {
   return failed;
 }
 
-export async function resumeStaleQueuedAuditJobs(env, context = {}) {
+/** @param {Env} env */
+export async function resumeStaleQueuedAuditJobs(env, context = /** @type {{ appOrigin?: string }} */ ({})) {
   await failExpiredQueuedAuditJobs(env);
   if (!env.AUDIT_QUEUE) return 0;
   const cutoff = isoSecondsFromNow(-AUDIT_JOB_QUEUED_STALE_MINUTES * 60);
@@ -96,7 +99,16 @@ export async function resumeStaleQueuedAuditJobs(env, context = {}) {
   const tick = { queueDown: false };
   let resumed = 0;
   for (const job of rows.results) {
-    if (!(await enqueueAuditJob(env, null, job.id, context.appOrigin || "https://seofixkit.com", { tick }))) break;
+    if (
+      !(await enqueueAuditJob(
+        env,
+        null,
+        /** @type {string} */ (job.id),
+        context.appOrigin || "https://seofixkit.com",
+        /** @type {Parameters<typeof enqueueAuditJob>[4]} */ (/** @type {unknown} */ ({ tick }))
+      ))
+    )
+      break;
     resumed += 1;
   }
   return resumed;

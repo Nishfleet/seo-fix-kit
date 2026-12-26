@@ -29,6 +29,8 @@ import { clientReportHostAccess, reportBrandingForOwner } from "../shares.js";
 import { isRealView } from "../../lib/real-view.js";
 import { nowIso, agencyAccess, portalUrlFor, htmlResponse } from "./common.js";
 
+/** @typedef {{ id: string, owner_email: string, report_id: string, host: string, client_name: string | null, title: string, items_json: string, price_cents: number, currency: string, billing: string, booking_url: string | null, note: string | null, score: number | null, projected_score: number | null, first_viewed_at: string | null, view_count: number, revoked_at: string | null, created_at: string, updated_at: string, next_step: string, next_step_on: string, answer: string | null, answered_at: string | null }} ProposalRow An agency_proposals row */
+
 const PROPOSAL_ID = /^[a-f0-9]{24}$/;
 
 const ProposalBody = body({
@@ -45,6 +47,8 @@ const ProposalBody = body({
 });
 const ProposalAnswerBody = body({ answer: text(3) });
 
+/** @param {string} origin
+ * @param {ProposalRow} row */
 function proposalView(row, origin) {
   return {
     id: row.id,
@@ -53,7 +57,7 @@ function proposalView(row, origin) {
     clientName: row.client_name || "",
     title: row.title,
     price: formatMoney(row.price_cents, row.currency),
-    billing: PROPOSAL_BILLING[row.billing] || PROPOSAL_BILLING.once,
+    billing: PROPOSAL_BILLING[/** @type {keyof typeof PROPOSAL_BILLING} */ (row.billing)] || PROPOSAL_BILLING.once,
     items: sentProposalScope(parseJson(row.items_json, []), null, null, row.host).items.length,
     url: `${origin}/p/${row.id}`,
     firstViewedAt: row.first_viewed_at || "",
@@ -67,9 +71,12 @@ function proposalView(row, origin) {
   };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function listProposals(request, env) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
+  /** @type {D1Result<ProposalRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM agency_proposals WHERE owner_email = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 100`
   )
@@ -81,6 +88,9 @@ export async function listProposals(request, env) {
   return jsonNoStore({ ok: true, proposals, followUps: proposals.filter((row) => row.followUpDue).length });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function answerProposal(request, env, params) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -103,16 +113,24 @@ export async function answerProposal(request, env, params) {
   )
     .bind(answer, answer ? now : null, now, id, gate.owner)
     .run();
-  const saved = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ?`).bind(id).first();
+  const saved = /** @type {ProposalRow} the row written above */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ?`).bind(id).first()
+  );
   const origin = await proposalOrigin(env, gate.owner, new URL(request.url).origin);
   return jsonNoStore({ ok: true, proposal: proposalView(saved, origin) });
 }
 
+/** @param {Env} env
+ * @param {string} owner
+ * @param {string} origin */
 export async function proposalOrigin(env, owner, origin) {
   const portal = await portalUrlFor(env, owner, origin);
   return portal.endsWith("/portal") ? portal.slice(0, -"/portal".length) : origin;
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function createProposal(request, env, params) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -166,11 +184,16 @@ export async function createProposal(request, env, params) {
       now
     )
     .run();
-  const saved = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ?`).bind(id).first();
+  const saved = /** @type {ProposalRow} the row written above */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ?`).bind(id).first()
+  );
   const origin = await proposalOrigin(env, gate.owner, new URL(request.url).origin);
   return jsonNoStore({ ok: true, proposal: proposalView(saved, origin) }, 201);
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function revokeProposal(request, env, params) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -182,12 +205,18 @@ export async function revokeProposal(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {string} owner */
 async function workspaceViewer(request, env, owner) {
   if (new URL(request.url).searchParams.get("preview") === "1") return true;
   const viewer = await betaAccessStatus(request, env).catch(() => null);
   return Boolean(viewer?.ok && viewer.ownerEmail === owner);
 }
 
+/** @param {Env} env
+ * @param {ExecutionContext} ctx
+ * @param {ProposalRow} row */
 async function countProposalOpen(env, row, ctx) {
   const now = nowIso();
   await env.WAITLIST_DB.prepare(`UPDATE agency_proposals SET view_count = view_count + 1 WHERE id = ?`)
@@ -225,9 +254,14 @@ async function countProposalOpen(env, row, ctx) {
   if (ctx?.waitUntil) ctx.waitUntil(sending);
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @param {string} origin
+ * @param {ExecutionContext} ctx */
 export async function showProposal(request, env, params, origin, ctx) {
   const id = String(params.id || "");
-  const gone = (locale = null) => {
+  const gone = (locale = /** @type {Awaited<ReturnType<typeof clientLocaleFor>> | null} */ (null)) => {
     const language = locale?.language || requestLanguage(request.headers.get("accept-language"));
     return htmlResponse(
       portalMessageHtml({
@@ -246,6 +280,7 @@ export async function showProposal(request, env, params, origin, ctx) {
     );
   };
   if (!PROPOSAL_ID.test(id)) return gone();
+  /** @type {ProposalRow | null} */
   const found = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ?`).bind(id).first();
   const row = found && !found.revoked_at ? found : null;
   const hostCheck = await clientReportHostAccess(env, request, found ? { owner_email: found.owner_email } : null);
@@ -263,7 +298,7 @@ export async function showProposal(request, env, params, origin, ctx) {
       branding,
       origin,
       locale,
-      proposal: {
+      proposal: /** @type {Parameters<typeof proposalHtml>[0]["proposal"]} stored nulls render as blanks */ ({
         title: row.title,
         clientName: row.client_name,
         host: row.host,
@@ -278,7 +313,7 @@ export async function showProposal(request, env, params, origin, ctx) {
         nextStep: row.next_step || "",
         nextStepOn: row.next_step_on || "",
         answer: row.answer || ""
-      }
+      })
     })
   );
 }

@@ -49,6 +49,18 @@ interface EnvVars {
   SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS?: string;
   /** "true" once Google has approved the webmasters scope, so sitemap submission can be offered (worker/lib/google-oauth.js). */
   GOOGLE_SITEMAP_SCOPE_READY?: string;
+  /** "false" turns the monthly content inventory off (worker/lib/content-inventory.js). */
+  CONTENT_INVENTORY?: string;
+  /** "off" stops the app tracking its own brand, and the account it tracks it under (worker/lib/own-brand-visibility.js). */
+  OWN_BRAND_TRACKING?: string;
+  OWN_BRAND_OWNER_EMAIL?: string;
+  /** Other names the Chrome UX Report key may be set under (worker/lib/crux-history.js). */
+  GOOGLE_PAGESPEED_API_KEY?: string;
+  PAGESPEED_API_KEY?: string;
+  /** "1" skips the PageSpeed call in an audit (worker/routes/audits/engine.js). */
+  SEOFIXKIT_PAGESPEED_DISABLED?: string;
+  /** Durable Object that sends Shopify calls from one region (worker/lib/shopify-egress.js). */
+  SHOPIFY_EGRESS?: DurableObjectNamespace;
 }
 
 interface EnvSecrets {
