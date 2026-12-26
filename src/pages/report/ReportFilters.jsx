@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ReportMenu } from "./ReportMenu.jsx";
 
 /** @param {{
@@ -10,6 +11,7 @@ import { ReportMenu } from "./ReportMenu.jsx";
  * }} props
  */
 export function PillMenu({ label, value, options, onChange, clearable = true, children = null }) {
+  const trigger = useRef(/** @type {HTMLElement | null} */ (null));
   const current = options.find((option) => option.key === value);
   const set = clearable ? Boolean(current && current.key !== options[0]?.key) : false;
   return (
@@ -19,7 +21,7 @@ export function PillMenu({ label, value, options, onChange, clearable = true, ch
         panelClassName="report-menu-panel rnl-pill-panel"
         panelProps={{ role: "group", "aria-label": label }}
         summary={
-          <summary className="rnl-pill-summary">
+          <summary className="rnl-pill-summary" ref={trigger}>
             <span className="nl-pill-label">{label}</span>
             {(set || !clearable) && current && <span className="nl-pill-value">{current.label}</span>}
           </summary>
@@ -44,7 +46,10 @@ export function PillMenu({ label, value, options, onChange, clearable = true, ch
         <button
           aria-label={`Clear ${label}`}
           className="nl-pill-clear"
-          onClick={() => onChange(options[0].key)}
+          onClick={() => {
+            trigger.current?.focus();
+            onChange(options[0].key);
+          }}
           type="button"
         >
           <span aria-hidden="true">×</span>

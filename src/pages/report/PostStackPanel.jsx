@@ -18,6 +18,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { postStacksQuery, publishAccountsQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const NEXT_LABELS = {
   post: "Ready to post",
@@ -159,6 +160,7 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
           </div>
           {gist.connected ? (
             <BusyButton
+              ref={handOnFocus}
               type="button"
               className="app-button-secondary"
               disabled={busy}
@@ -217,6 +219,7 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
             </div>
             {linkedin.connected ? (
               <BusyButton
+                ref={handOnFocus}
                 type="button"
                 className="app-button-secondary"
                 disabled={busy}

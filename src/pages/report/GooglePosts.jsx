@@ -5,6 +5,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const ACTIONS = [
   ["", "No button"],
@@ -271,6 +272,7 @@ export default function GooglePosts({ reportId }) {
                 proof={
                   post.status === "scheduled" ? (
                     <BusyButton
+                      ref={handOnFocus}
                       className="app-button-secondary"
                       disabled={busy === post.id}
                       onClick={() => cancel(post.id)}

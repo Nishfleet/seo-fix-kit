@@ -6,6 +6,7 @@ import { disconnectGitHub, openFixPullRequest, startGitHubConnect } from "../../
 import { fixPullRequestsQuery, gitHubConnectionQuery } from "./report-view-queries.js";
 import { formatDay } from "../../lib/format.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const RETURN_MESSAGES = {
   connected: ["", "GitHub is connected. Pick a repository and open the pull request."],
@@ -85,6 +86,7 @@ export function GitHubPullRequest({ reportId }) {
             Add a repository
           </BusyButton>
           <BusyButton
+            ref={handOnFocus}
             className="text-button"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate()}

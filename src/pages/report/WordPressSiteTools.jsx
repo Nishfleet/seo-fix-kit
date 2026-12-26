@@ -6,6 +6,7 @@ import { loadWordPressSite, wordpressSiteAction } from "../../lib/requests.js";
 import "./WordPressSiteTools.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 function NotFoundRow({ item, onSave, busy }) {
   const [to, setTo] = useState(item.suggestion || "");
@@ -209,7 +210,7 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
           <h3>Your redirects</h3>
           <ul className="cms-site-list">
             {data.redirects.map((rule) => (
-              <li className="cms-site-row" key={rule.from}>
+              <li ref={handOnFocus} className="cms-site-row" key={rule.from}>
                 <span>
                   {rule.from} → {rule.to} ({rule.code})
                   {rule.source === "url-change" && <span className="cms-site-meta">Made when the address changed</span>}
@@ -245,7 +246,13 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
         {live ? "Live on every page" : "Add to every page"}
       </BusyButton>
       {data.siteSchema && (
-        <BusyButton className="cms-link" disabled={schema.isPending} onClick={() => schema.mutate("")} type="button">
+        <BusyButton
+          ref={handOnFocus}
+          className="cms-link"
+          disabled={schema.isPending}
+          onClick={() => schema.mutate("")}
+          type="button"
+        >
           Remove
         </BusyButton>
       )}

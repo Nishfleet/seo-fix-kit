@@ -17,6 +17,7 @@ import {
 } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const OUTCOMES = {
   connected: ["success", "Google is connected. Your next audit uses your Search Console and GA4 data."],
@@ -213,7 +214,7 @@ export function GoogleDataCard({ sites = [] }) {
               Verify a site above and its matching properties are picked on its first audit.
             </p>
           )}
-          <div className="google-data-actions">
+          <div ref={handOnFocus} className="google-data-actions">
             <ConfirmButton
               confirmLabel="Disconnect: audits stop reading Google, and your stored search history is kept"
               disabled={disconnect.isPending}

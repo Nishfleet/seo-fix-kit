@@ -5,6 +5,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { Link } from "../../lib/router.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const TABS = [
   { key: "vercel", label: "Vercel" },
@@ -181,7 +182,7 @@ export default function DeployHooksPanel({ reportId }) {
               ) : (
                 "none yet."
               )}{" "}
-              <button className="action-link" onClick={remove} type="button">
+              <button ref={handOnFocus} className="action-link" onClick={remove} type="button">
                 Remove deploy hook
               </button>
             </p>

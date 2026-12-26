@@ -6,6 +6,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { sentences } from "../../lib/sentences.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const QUERY_KEY = ["bigquery-export"];
 
@@ -165,7 +166,7 @@ export default function BigQueryPanel({ host }) {
             <BusyButton className="app-button-secondary" disabled={state.busy} onClick={exportNow} type="button">
               {state.busy ? "Exporting…" : "Export now"}
             </BusyButton>
-            <button className="action-link" onClick={disconnect} type="button">
+            <button ref={handOnFocus} className="action-link" onClick={disconnect} type="button">
               Disconnect
             </button>
           </p>

@@ -15,6 +15,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const STATUS = {
   live: ["Live on Google", "is-live"],
@@ -67,7 +68,7 @@ function SpecialHoursInput({ holidays = [], value, onChange }) {
     <fieldset className="content-score-form">
       <legend>Holiday hours</legend>
       {rows.map((row, index) => (
-        <div key={index} className="inline-fields">
+        <div ref={handOnFocus} key={index} className="inline-fields">
           <input
             aria-label="Date"
             onChange={(event) => set(index, { date: event.target.value })}

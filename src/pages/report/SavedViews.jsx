@@ -7,6 +7,7 @@ import { toast } from "../../lib/toast.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const sameFilters = (scope, a, b) => JSON.stringify(cleanFilters(scope, a)) === JSON.stringify(cleanFilters(scope, b));
 
@@ -98,6 +99,7 @@ export function SavedViews({ scope, filters, onApply }) {
       )}
       {active && (
         <BusyButton
+          ref={handOnFocus}
           className="text-button"
           disabled={remove.isPending}
           onClick={() => {

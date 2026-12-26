@@ -9,6 +9,7 @@ import { formatCount, hostKey } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { clearAiSearchPerformance, fetchAiSearchPerformance, importAiSearchPerformance } from "../../lib/requests.js";
 import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const SOURCES = [
   {
@@ -73,12 +74,14 @@ function SourceBlock({ host, source, history }) {
         {upload.isPending ? "Reading…" : latest ? "Import a newer export" : "Import an export"}
       </label>
       {(history?.days > 0 || latest) && (
-        <ConfirmButton
-          confirmLabel={`Clear all ${source.key === "bing" ? "Bing" : "Search Console"} AI data for ${host}`}
-          disabled={clear.isPending || upload.isPending}
-          label="Clear imported data"
-          onConfirm={() => clear.mutate()}
-        />
+        <span ref={handOnFocus}>
+          <ConfirmButton
+            confirmLabel={`Clear all ${source.key === "bing" ? "Bing" : "Search Console"} AI data for ${host}`}
+            disabled={clear.isPending || upload.isPending}
+            label="Clear imported data"
+            onConfirm={() => clear.mutate()}
+          />
+        </span>
       )}
       {upload.error && <StatusMessage tone="error">{upload.error.message}</StatusMessage>}
       {clear.error && <StatusMessage tone="error">{clear.error.message}</StatusMessage>}

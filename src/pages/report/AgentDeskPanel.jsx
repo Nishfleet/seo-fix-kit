@@ -9,6 +9,7 @@ import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const PLATFORMS = [
   ["cloudflareWorker", "Cloudflare"],
@@ -118,13 +119,25 @@ export default function AgentDeskPanel({ reportId }) {
           <p className="quiet-note">
             Answers refresh with each audit{data.indexedAt ? <>; last on {data.indexedAt.slice(0, 10)}</> : ""}.
           </p>
-          <BusyButton className="app-button-secondary" disabled={busy} onClick={() => change("DELETE")} type="button">
+          <BusyButton
+            ref={handOnFocus}
+            className="app-button-secondary"
+            disabled={busy}
+            onClick={() => change("DELETE")}
+            type="button"
+          >
             Turn the desk off
           </BusyButton>
         </div>
       ) : (
         data && (
-          <BusyButton className="app-button-secondary" disabled={busy} onClick={() => change("POST")} type="button">
+          <BusyButton
+            ref={handOnFocus}
+            className="app-button-secondary"
+            disabled={busy}
+            onClick={() => change("POST")}
+            type="button"
+          >
             Turn on the agent desk
           </BusyButton>
         )

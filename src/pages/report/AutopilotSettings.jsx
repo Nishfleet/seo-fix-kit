@@ -6,6 +6,7 @@ import { Link } from "../../lib/router.jsx";
 import { longDate } from "../../lib/look-date.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const RUN_LABELS = {
   kept: "Every change checked live",
@@ -103,7 +104,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
         </p>
       )}
       {staged && (
-        <section aria-label="Fixes waiting for your approval" className="cms-preview">
+        <section ref={handOnFocus} aria-label="Fixes waiting for your approval" className="cms-preview">
           <p className="cms-note" role="status">
             <strong>
               {staged.detail.staged.length === 1

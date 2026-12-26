@@ -8,6 +8,7 @@ import { fetchAnalyticsSources } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const QUERY_KEY = ["analytics-sources"];
 const FIELD_LABELS = {
@@ -142,6 +143,7 @@ function SourceRow({ host, source, providers, onChanged }) {
           </button>
           {source && (
             <BusyButton
+              ref={handOnFocus}
               className="text-button"
               disabled={remove.isPending}
               onClick={() => remove.mutate()}
