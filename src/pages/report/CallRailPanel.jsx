@@ -8,6 +8,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { callRailReportQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -163,7 +164,7 @@ export default function CallRailPanel() {
             <BusyButton className="app-button-secondary" disabled={state.busy} onClick={syncNow} type="button">
               {state.busy ? "Syncing…" : "Sync now"}
             </BusyButton>
-            <button className="action-link" onClick={disconnect} type="button">
+            <button ref={handOnFocus} className="action-link" onClick={disconnect} type="button">
               Disconnect
             </button>
           </p>

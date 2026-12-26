@@ -5,6 +5,7 @@ import { startGoogleConnect } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const ARRIVALS = {
   connected: ["good", "Connected."],
@@ -375,7 +376,13 @@ export default function ChannelsPanel({ reportId }) {
           {Object.keys(connected).length > 0 && (
             <p className="cms-edge-actions">
               {Object.entries(connected).map(([provider, info]) => (
-                <button className="action-link" key={provider} onClick={() => disconnect(provider)} type="button">
+                <button
+                  ref={handOnFocus}
+                  className="action-link"
+                  key={provider}
+                  onClick={() => disconnect(provider)}
+                  type="button"
+                >
                   Disconnect{" "}
                   {provider === "amazon" ? <>Amazon ({info.label})</> : provider === "etsy" ? "Etsy" : "Pinterest"}
                 </button>

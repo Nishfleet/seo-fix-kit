@@ -12,6 +12,7 @@ import {
 import { REMIND_DAY_CHOICES, parseCustomers } from "../../../shared/review-request-send.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const MAILBOX_LABELS = { google: "Gmail", microsoft: "Outlook" };
 const STATUS_LABELS = {
@@ -82,7 +83,7 @@ function SmsLine({ sms, onChange }) {
   }
   if (sms) {
     return (
-      <p className="quiet-note">
+      <p ref={handOnFocus} className="quiet-note">
         Texts go from {sms.from} through your Twilio account, which bills you per message.{" "}
         <button
           className="text-button"
@@ -263,7 +264,7 @@ export default function ReviewRequestSender({ reportId, subject, email, sms, des
             <Metric label="Opted out" value={formatCount(totals.optedOut)} />
           </div>
           {totals.queued > 0 && (
-            <p className="quiet-note">
+            <p ref={handOnFocus} className="quiet-note">
               {formatCount(totals.queued)} waiting to send, up to 100 emails or 200 texts a day.{" "}
               <BusyButton className="text-button" disabled={busy === "stop"} onClick={stop} type="button">
                 Stop them

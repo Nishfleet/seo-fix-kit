@@ -17,6 +17,8 @@ import "./agency-kit-new.css";
 import Sentence from "../../components/Sentence.jsx";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusRevealed } from "../../lib/focus-revealed.js";
 
 const enc = encodeURIComponent;
 
@@ -68,6 +70,8 @@ export function SummaryCard({ reportId, nl = false }) {
   const [language, setLanguage] = useState("en");
   const [draft, setDraft] = useState(/** @type {ReturnType<typeof summaryDraft> | null} */ (null));
   const [confirming, setConfirming] = useState(false);
+  const editButton = useFocusWhenGone(Boolean(draft));
+  const emailButton = useFocusWhenGone(confirming);
   const key = ["report", reportId, "client-summary", language];
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -253,12 +257,19 @@ export function SummaryCard({ reportId, nl = false }) {
               className={secondary}
               disabled={busy}
               onClick={() => setDraft(summaryDraft(data))}
+              ref={editButton}
               type="button"
             >
               Edit
             </BusyButton>
             {!held && recipients.length > 0 && !confirming && (
-              <BusyButton className="text-button" disabled={busy} onClick={() => setConfirming(true)} type="button">
+              <BusyButton
+                className="text-button"
+                disabled={busy}
+                onClick={() => setConfirming(true)}
+                ref={emailButton}
+                type="button"
+              >
                 Email it to the client
               </BusyButton>
             )}
@@ -268,6 +279,7 @@ export function SummaryCard({ reportId, nl = false }) {
                   className="text-button accent-text"
                   disabled={busy}
                   onClick={() => sendNow.mutate()}
+                  ref={focusRevealed}
                   type="button"
                 >
                   {sendNow.isPending ? "Sending…" : `Send to ${recipients.join(", ")}`}
@@ -293,6 +305,7 @@ export function SummaryCard({ reportId, nl = false }) {
           <input
             {...checks.fieldProps("summary-headline", "Headline")}
             maxLength={300}
+            ref={focusRevealed}
             required
             {...field("headline")}
           />

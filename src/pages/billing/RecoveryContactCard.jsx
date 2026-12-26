@@ -11,6 +11,7 @@ import { accountRecoveryQuery } from "../../lib/settings-tab-queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const ROW_STYLE = {
   alignItems: "center",
@@ -95,7 +96,7 @@ export default function RecoveryContactCard() {
       ) : (
         <>
           {contact && (
-            <div aria-label="Your recovery contact" role="group" style={ROW_STYLE}>
+            <div ref={handOnFocus} aria-label="Your recovery contact" role="group" style={ROW_STYLE}>
               <span>
                 <strong>{contact.email}</strong>
                 <span className="app-card-subtle">

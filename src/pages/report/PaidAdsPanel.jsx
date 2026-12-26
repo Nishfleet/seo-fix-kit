@@ -10,6 +10,8 @@ import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusRevealed } from "../../lib/focus-revealed.js";
 
 const CompetitorAdsPanel = lazy(() => import("./CompetitorAdsPanel.jsx"));
 
@@ -124,6 +126,7 @@ function AdsAccountSection({ account, reportId, platform = "google" }) {
 function ApplyChanges({ account, reportId, platform }) {
   const [picked, setPicked] = useState(() => new Set());
   const [confirming, setConfirming] = useState(false);
+  const applyButton = useFocusWhenGone(confirming);
   const [state, setState] = useState(
     /** @type {{ status: string, result?: { applied: number, failed: number, skippedAlreadyApplied: number, results: any[] }, message?: string }} */ ({
       status: "idle"
@@ -172,6 +175,7 @@ function ApplyChanges({ account, reportId, platform }) {
           className="app-button-secondary"
           disabled={!picked.size}
           onClick={() => setConfirming(true)}
+          ref={applyButton}
           type="button"
         >
           Apply {picked.size || ""} to {PLATFORM_NAMES[platform]}
@@ -184,6 +188,7 @@ function ApplyChanges({ account, reportId, platform }) {
             className="app-button-secondary"
             disabled={state.status === "loading"}
             onClick={apply}
+            ref={focusRevealed}
             type="button"
           >
             {state.status === "loading" ? "Applying…" : "Yes, apply"}

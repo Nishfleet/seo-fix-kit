@@ -36,6 +36,8 @@ import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const loadSecurityCard = () => import("./SecurityCard.jsx");
 const SecurityCard = lazy(loadSecurityCard);
@@ -403,7 +405,13 @@ function planStateOf(billing) {
 function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
   const next = upgrade.nextAmount && upgrade.nextBillingDate;
   return (
-    <div className="upgrade-confirm" role="group" aria-labelledby="upgrade-confirm-title">
+    <div
+      aria-labelledby="upgrade-confirm-title"
+      className="upgrade-confirm"
+      ref={focusIfLost}
+      role="group"
+      tabIndex={-1}
+    >
       <h3 id="upgrade-confirm-title">Upgrade Pro to Agency</h3>
       {upgrade.trial ? (
         <p className="app-card-text">
@@ -551,6 +559,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
   const [agencyCheckoutMessage, setAgencyCheckoutMessage] = useState("");
   const [agencyUpgrade, setAgencyUpgrade] = useState(null);
+  const upgradeOpener = useFocusWhenGone(Boolean(agencyUpgrade));
   const [chosen] = useState(() => chosenPlan(window.location.search));
   const [yearly, setYearly] = useState(chosen?.interval === "year");
   const annualReady = billing?.provider?.annualReady || {};
@@ -808,6 +817,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                         className={monitoringActive ? "app-button" : "app-button-secondary"}
                         disabled={agencyCheckoutStatus === "submitting"}
                         onClick={() => startAgencyCheckout()}
+                        ref={upgradeOpener}
                         type="button"
                       >
                         {agencyCheckoutStatus === "submitting"

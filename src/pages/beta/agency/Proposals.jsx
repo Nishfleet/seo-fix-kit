@@ -11,6 +11,7 @@ import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { Link } from "../../../lib/router.jsx";
 import { enc, get, send, KEYS, plural } from "./helpers.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
+import { handOnFocus } from "../../../lib/focus-revealed.js";
 
 function nextStepLine(row) {
   if (row.answer === "yes") return "Client said yes";
@@ -88,6 +89,7 @@ function AnswerButtons({ row, answer, className = undefined }) {
   if (row.answer) {
     return (
       <BusyButton
+        ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
         onClick={() => answer.mutate({ id: row.id, answer: "" })}
@@ -100,6 +102,7 @@ function AnswerButtons({ row, answer, className = undefined }) {
   return (
     <>
       <BusyButton
+        ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
         onClick={() => answer.mutate({ id: row.id, answer: "yes" })}
@@ -108,6 +111,7 @@ function AnswerButtons({ row, answer, className = undefined }) {
         Client said yes
       </BusyButton>
       <BusyButton
+        ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
         onClick={() => answer.mutate({ id: row.id, answer: "no" })}
@@ -142,7 +146,7 @@ export function ProposalsTab() {
       {answer.error && <StatusMessage tone="error">{answer.error.message}</StatusMessage>}
       <ul className="agency-list" aria-label="Proposals">
         {rows.map((row) => (
-          <li key={row.id}>
+          <li ref={handOnFocus} key={row.id}>
             <span>
               <strong>{row.title}</strong>
               <span className="app-card-subtle">
@@ -224,7 +228,7 @@ export function ProposalsNew() {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr className="agency-nl-hoverrow" key={row.id}>
+            <tr ref={handOnFocus} className="agency-nl-hoverrow" key={row.id}>
               <td className="agency-nl-client">
                 <a className="agency-nl-link" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                   {row.title}

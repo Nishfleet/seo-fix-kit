@@ -5,6 +5,7 @@ import { queryKeys } from "../lib/queries.js";
 import { cancelAccountRecovery, fetchAccountRecovery } from "../lib/requests.js";
 import "./billing-notice.css";
 import { BusyButton } from "./BusyButton.jsx";
+import { handOnFocus } from "../lib/focus-revealed.js";
 
 /** @description On every app page while someone is recovering this account: the owner sees it, not only in email. */
 export function RecoveryNotice() {
@@ -18,7 +19,7 @@ export function RecoveryNotice() {
   const request = recovery.data?.request;
   if (!request) return null;
   return (
-    <div className="billing-notice" role="alert">
+    <div ref={handOnFocus} className="billing-notice" role="alert">
       <p>
         <strong>{request.contactEmail} is recovering this account.</strong> It moves to them on{" "}
         {shortDate(request.readyAt)} and every device is signed out, unless you cancel.

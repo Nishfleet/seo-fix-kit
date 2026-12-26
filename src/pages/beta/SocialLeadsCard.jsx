@@ -10,6 +10,7 @@ import { useUrlState } from "../../lib/use-url-state.js";
 import "./social-leads.css";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t work. Try again." });
 const keyFor = (mode, status) => ["social-leads", mode, status];
@@ -198,7 +199,7 @@ function LeadItem({ lead, onChanged }) {
   const pending = lead.draftStatus !== "ready";
   const edited = !pending && draft.trim() !== "" && draft !== (lead.draft || "");
   return (
-    <li className="social-lead">
+    <li ref={handOnFocus} className="social-lead">
       <div className="social-lead-head">
         <Badge>{SOURCE_LABEL[lead.source] || lead.source}</Badge>
         {lead.community && <span className="social-leads-muted">r/{lead.community}</span>}

@@ -6,6 +6,7 @@ import { storageGet } from "../../storage.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import "./sign-in.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const loadSent = () => import("./SignInSent.jsx");
 const SignInSent = lazy(() => loadSent().then((module) => ({ default: module.SignInSent })));
@@ -39,6 +40,7 @@ export function SignIn({
   verifying = false
 }) {
   const newLook = useNewLook();
+  const [leftCode, setLeftCode] = useState(false);
   const [useCode, setUseCode] = useState(() => Boolean(inviteCode));
   const [linkSent, setLinkSent] = useState(
     () =>
@@ -256,7 +258,14 @@ export function SignIn({
                 </BusyButton>
               )}
               {useCode ? (
-                <button className="text-button" onClick={() => setUseCode(false)} type="button">
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    setLeftCode(true);
+                    setUseCode(false);
+                  }}
+                  type="button"
+                >
                   Email me a link instead
                 </button>
               ) : (
@@ -266,6 +275,7 @@ export function SignIn({
                     aria-expanded={codeChoices}
                     className="text-button"
                     onClick={() => setCodeChoices((value) => !value)}
+                    ref={leftCode ? focusIfLost : undefined}
                     type="button"
                   >
                     Have a code?

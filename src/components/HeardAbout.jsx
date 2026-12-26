@@ -5,6 +5,7 @@ import StatusMessage from "../StatusMessage.jsx";
 import { heardAboutQuery } from "../lib/heard-about-query.js";
 import "./heard-about.css";
 import { BusyButton } from "./BusyButton.jsx";
+import { handOnFocus } from "../lib/focus-revealed.js";
 
 const QUERY_KEY = heardAboutQuery.queryKey;
 
@@ -43,7 +44,7 @@ export default function HeardAbout({ on }) {
     if (source) save.mutate({ source, other, on });
   };
   return (
-    <form aria-label="How did you hear about us?" className="heard-about" onSubmit={submit}>
+    <form ref={handOnFocus} aria-label="How did you hear about us?" className="heard-about" onSubmit={submit}>
       <label htmlFor={`${id}-source`}>How did you hear about us?</label>
       <select id={`${id}-source`} onChange={(event) => setSource(event.target.value)} value={source}>
         <option value="">Pick one (optional)</option>

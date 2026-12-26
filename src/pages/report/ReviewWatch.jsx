@@ -4,6 +4,7 @@ import { REVIEW_WATCH_MODES } from "../../../shared/review-watch.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 export default function ReviewWatch({ reportId }) {
   const [state, setState] = useState({ status: "loading", watch: null, replies: [], error: "" });
@@ -97,6 +98,7 @@ export default function ReviewWatch({ reportId }) {
                 <small>Google didn’t publish it</small>
               ) : (
                 <BusyButton
+                  ref={handOnFocus}
                   className="app-button-secondary"
                   disabled={busy === row.reviewId}
                   onClick={() => undo(row.reviewId)}

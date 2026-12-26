@@ -11,6 +11,7 @@ import TagHistoryChart from "./TagHistoryChart.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
@@ -287,7 +288,7 @@ function TagRules({ rules, busy, onSave }) {
       {rules.length > 0 && (
         <ul className="tag-rule-list" aria-label="Group rules">
           {rules.map((rule) => (
-            <li key={rule.id}>
+            <li ref={handOnFocus} key={rule.id}>
               <span>
                 <strong>{rule.tag}</strong>: {TAG_RULE_LABELS[rule.match] || rule.match} “{rule.value}” ·{" "}
                 {formatCount(rule.keywords)} {rule.keywords === 1 ? "keyword" : "keywords"} now

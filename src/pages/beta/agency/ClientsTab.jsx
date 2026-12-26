@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Badge } from "../../../components/AppStates.jsx";
 import { ClickRow } from "../../../components/look/ClickRow.jsx";
 import EmptyArt from "../../../components/look/EmptyArt.jsx";
@@ -29,6 +30,7 @@ export function ClientsTab({
   sort,
   onSort
 }) {
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const list = (props) =>
     look ? (
       <ClientTable {...props} openHost={openHost} />
@@ -65,12 +67,25 @@ export function ClientsTab({
   return (
     <>
       {look && activeTotal > 0 && (
-        <ListSearch label="Search clients" onChange={onQuery} placeholder="Search by name or domain" value={query} />
+        <ListSearch
+          ref={searchBox}
+          label="Search clients"
+          onChange={onQuery}
+          placeholder="Search by name or domain"
+          value={query}
+        />
       )}
       {look && query.trim() && !active.length && !archived.length ? (
         <NoMatches
           actions={
-            <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+            <button
+              className="rl-text-link"
+              onClick={() => {
+                onQuery("");
+                searchBox.current?.focus();
+              }}
+              type="button"
+            >
               Clear search
             </button>
           }

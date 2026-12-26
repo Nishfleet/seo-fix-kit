@@ -52,6 +52,7 @@ import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repa
 import { TableExport } from "../../components/TableExport.jsx";
 import { preloadableLazy } from "../../lib/preloadable-lazy.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { focusIfLost, focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
 
 /** @type {Record<string, "good" | "warning" | "bad" | "neutral">} the tone of each repair status: in hand is amber,
  *   applied or fixed is green, regressed is red, and open or ignored stays neutral */
@@ -249,6 +250,7 @@ export function TeamRepairBoard({ report }) {
     queryClient.getQueryData(queryKeys.session)
   );
   const myEmail = String(session?.userEmail || session?.ownerEmail || "").toLowerCase();
+  const [lastEdited, setLastEdited] = useState("");
   const [editing, setEditing] = useState(
     /** @type {{ id: string, role: string, all: boolean, hosts: string[] } | null} */ (null)
   );
@@ -413,6 +415,7 @@ export function TeamRepairBoard({ report }) {
   }
 
   function startEdit(member) {
+    setLastEdited(member.id);
     setEditing({ id: member.id, role: member.role, all: !member.hosts?.length, hosts: member.hosts || [] });
   }
 
@@ -659,6 +662,7 @@ export function TeamRepairBoard({ report }) {
               <label htmlFor={`team-role-${member.id}`}>Role</label>
               <select
                 id={`team-role-${member.id}`}
+                ref={focusRevealed}
                 onChange={(event) => setEditing((current) => current && { ...current, role: event.target.value })}
                 value={editing.role}
               >
@@ -686,7 +690,11 @@ export function TeamRepairBoard({ report }) {
               </div>
             </form>
           ) : (
-            <div className={member.overLimit ? "team-member-row is-over-limit" : "team-member-row"} key={member.id}>
+            <div
+              ref={handOnFocus}
+              className={member.overLimit ? "team-member-row is-over-limit" : "team-member-row"}
+              key={member.id}
+            >
               <div>
                 <strong>
                   {member.name || member.email}
@@ -702,6 +710,7 @@ export function TeamRepairBoard({ report }) {
                   className="text-button"
                   disabled={status === "loading"}
                   onClick={() => startEdit(member)}
+                  ref={member.id === lastEdited ? focusIfLost : undefined}
                   type="button"
                 >
                   Edit

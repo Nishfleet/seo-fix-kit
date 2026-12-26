@@ -30,6 +30,7 @@ import { EmptyState as LookEmptyState } from "../../components/look/Look.jsx";
 import "./sites.css";
 import "./sites-new.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const EmptyArt = lazy(() => import("../../components/look/EmptyArt.jsx"));
 const SiteConnections = lazy(() =>
@@ -701,6 +702,7 @@ function SiteSettings({ entry, accountData, ...props }) {
               </Suspense>
             )}
             <BusyButton
+              ref={handOnFocus}
               className="app-button-secondary"
               disabled={scheduleStatus === "loading"}
               onClick={() => onScheduleDelete(monitor.id)}

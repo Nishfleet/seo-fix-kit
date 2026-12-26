@@ -427,6 +427,7 @@ test("in the new look Clients shows 25 at a time and a search narrows the list",
   await search.fill("nowhere");
   await expect(page.getByText("No clients match “nowhere”.")).toBeVisible();
   await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
   await expect(rows).toHaveCount(25);
   await expect(range).toHaveText("1 – 25 of 30 clients");
 });

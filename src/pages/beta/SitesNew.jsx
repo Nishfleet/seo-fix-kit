@@ -41,13 +41,19 @@ const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` 
 const PAGE_SIZE = 25;
 const count = (value) => Number(value || 0).toLocaleString("en-GB");
 
-/** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void }} props */
-function ListSearch({ label, placeholder, value, onChange }) {
+/** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void, ref?: import("react").Ref<HTMLInputElement> }} props */
+function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
   return (
     <label className="rl-search nl-list-search">
       <Icon name="search" size={16} />
       <span className="nl-visually-hidden">{label}</span>
-      <input onChange={(event) => onChange(event.target.value)} placeholder={placeholder} type="search" value={value} />
+      <input
+        ref={ref}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        type="search"
+        value={value}
+      />
     </label>
   );
 }
@@ -152,6 +158,7 @@ export function SitesListNew({
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
   const refreshing = useRefreshing(account.isFetching && loaded);
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(SITE_SORT_FIRST, SITE_SORT_KEYS);
   const onSort = (key) => {
@@ -233,12 +240,25 @@ export function SitesListNew({
       ) : (
         <>
           {entries.length > PAGE_SIZE && (
-            <ListSearch label="Search sites" onChange={onQuery} placeholder="Search by domain" value={query} />
+            <ListSearch
+              ref={searchBox}
+              label="Search sites"
+              onChange={onQuery}
+              placeholder="Search by domain"
+              value={query}
+            />
           )}
           {words && !found.length ? (
             <NoMatches
               actions={
-                <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+                <button
+                  className="rl-text-link"
+                  onClick={() => {
+                    onQuery("");
+                    searchBox.current?.focus();
+                  }}
+                  type="button"
+                >
                   Clear search
                 </button>
               }
@@ -687,6 +707,7 @@ function pageOrder(rows, sort) {
 /** @param {{ pages: any[], latestPath: string }} props */
 export function SitePagesNew({ pages, latestPath }) {
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(PAGE_SORT_FIRST, PAGE_SORT_KEYS);
   const onSort = (key) => {
@@ -707,11 +728,24 @@ export function SitePagesNew({ pages, latestPath }) {
   const first = firstOnPage(page, found.length);
   return (
     <>
-      <ListSearch label="Search pages" onChange={onQuery} placeholder="Search by path or H1" value={query} />
+      <ListSearch
+        ref={searchBox}
+        label="Search pages"
+        onChange={onQuery}
+        placeholder="Search by path or H1"
+        value={query}
+      />
       {words && !found.length ? (
         <NoMatches
           actions={
-            <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+            <button
+              className="rl-text-link"
+              onClick={() => {
+                onQuery("");
+                searchBox.current?.focus();
+              }}
+              type="button"
+            >
               Clear search
             </button>
           }

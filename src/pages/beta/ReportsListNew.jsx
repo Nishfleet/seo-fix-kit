@@ -314,6 +314,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const heading = useArrivalHeading();
   const [tab, setTab] = useUrlState("tab", "all", { push: true, resets: ["page"] });
   const [query, setQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [sort, setSort] = useUrlSort(SORT_FIRST, SORT_KEYS);
   const [page, setPage] = useUrlPage();
   const onSort = (key) => {
@@ -440,6 +441,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     <span className="nl-visually-hidden">Search reports</span>
                     <input
                       onChange={(event) => setQuery(event.target.value)}
+                      ref={searchBox}
                       placeholder="Search by site or page"
                       type="search"
                       value={query}
@@ -458,7 +460,14 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 ) : words && !shown.length && !shownJobs.length ? (
                   <NoMatches
                     actions={
-                      <button className="rl-text-link" onClick={() => setQuery("")} type="button">
+                      <button
+                        className="rl-text-link"
+                        onClick={() => {
+                          setQuery("");
+                          searchBox.current?.focus();
+                        }}
+                        type="button"
+                      >
                         Clear search
                       </button>
                     }

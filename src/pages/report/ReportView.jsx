@@ -94,6 +94,7 @@ import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
 import ShareTabNew from "./ShareTabNew.jsx";
 import { InsightsViewShape } from "../../components/AuditStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 /** @param {{ reportId: string }} props */
 function ShareViewActions({ reportId }) {
@@ -1267,7 +1268,12 @@ function ReportPage({
                 {issueFiltersOn && newLook && issueGroups.length === 0 && (
                   <NoMatches
                     actions={
-                      <button className="app-button-secondary" onClick={clearProblemFilters} type="button">
+                      <button
+                        className="app-button-secondary"
+                        onClick={clearProblemFilters}
+                        ref={handOnFocus}
+                        type="button"
+                      >
                         Clear filters
                       </button>
                     }
@@ -1277,7 +1283,7 @@ function ReportPage({
                 {issueFiltersOn && newLook && issueGroups.length > 0 && (
                   <p className="quiet-note" aria-live="polite">
                     {`Showing ${formatCount(issueGroups.length)} of ${formatCount(allGroups.length)}.`}{" "}
-                    <button className="text-button" onClick={clearProblemFilters} type="button">
+                    <button className="text-button" onClick={clearProblemFilters} ref={handOnFocus} type="button">
                       Clear filters
                     </button>
                   </p>
@@ -1297,6 +1303,7 @@ function ReportPage({
                     <button
                       className="text-button"
                       onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
+                      ref={handOnFocus}
                       type="button"
                     >
                       Clear filters
