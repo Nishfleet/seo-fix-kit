@@ -1,6 +1,0 @@
-TS7006: Parameter 'country' implicitly has an 'any' type.
-TS7006: Parameter 'current' implicitly has an 'any' type.
-TS7006: Parameter 'market' implicitly has an 'any' type.
-TS7006: Parameter 'runs' implicitly has an 'any[]' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ English: "en"; German: "de"; French: "fr";
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ US: { language: string; prior: number; 
