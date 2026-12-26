@@ -22,6 +22,5 @@ TS7031: Binding element 'localRankGrid' implicitly has an 'any' type.
 TS7031: Binding element 'localSeo' implicitly has an 'any' type.
 TS7031: Binding element 'localSeo' implicitly has an 'any' type.
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type 'Readonly<{ US: { language: string; prior: number; goo
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ founder: 40; agency_workspace: 30; proo
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ founder: 5; agency_workspace: 5; proof_

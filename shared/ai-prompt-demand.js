@@ -27,7 +27,7 @@ export function mentionTarget(value) {
 }
 
 /** @param {string} value */
-export const mentionPlatform = (value) => (LLM_PLATFORMS[value] ? value : "google");
+export const mentionPlatform = (value) => (Object.hasOwn(LLM_PLATFORMS, value) ? value : "google");
 
 /** @param {string} platform
  * @param {string} market */

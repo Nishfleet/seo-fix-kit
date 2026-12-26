@@ -110,27 +110,36 @@ function typeName(expected) {
 }
 
 /** @param {{ [key: string]: unknown, path?: PropertyKey[], code: string, message?: string, expected?: string, errors?: { code?: string, expected?: string }[][] }} issue
- * @returns {string}
+ * @returns {string} what is wrong, in words for a person. The field's own key never appears in it: parseJsonBody returns
+ *   the key as `field`, so a form can show the message under that field.
  */
 function describeIssue(issue) {
-  const field = issue.path?.length ? issue.path.join(".") : "Request body";
-  if (issue.code === "invalid_type") return `${field} must be ${typeName(issue.expected)}.`;
+  const key = issue.path?.length ? issue.path.join(".") : "";
+  const subject = key ? "This value" : "Request body";
+  if (issue.code === "invalid_type") return `${subject} must be ${typeName(issue.expected)}.`;
   if (issue.code === "invalid_union" && issue.errors?.length) {
     const expected = issue.errors.map((branch) => branch[0]?.code === "invalid_type" && branch[0].expected);
-    if (expected.every(Boolean)) return `${field} must be ${expected.map(typeName).join(" or ")}.`;
+    if (expected.every(Boolean)) return `${subject} must be ${expected.map(typeName).join(" or ")}.`;
   }
   if (issue.code === "too_big") {
     const max = Number(issue.maximum);
-    if (!Number.isFinite(max)) return `${field} is too long or too large.`;
+    if (!Number.isFinite(max)) return `${subject} is too long or too large.`;
     const limit = max.toLocaleString("en-US");
-    if (issue.origin === "string" && /(^|[._])url$|Url$/.test(field)) return urlTooLongMessage(max);
-    if (issue.origin === "string") return `${field} is too long. Use ${limit} characters or fewer.`;
-    if (issue.origin === "array" || issue.origin === "set")
-      return `${field} has too many items. Use ${limit} or fewer.`;
-    return `${field} must be ${limit} or less.`;
+    if (issue.origin === "string" && /(^|[._])url$|Url$/.test(key)) return urlTooLongMessage(max);
+    if (issue.origin === "string") return `That’s too long. Use ${limit} characters or fewer.`;
+    if (issue.origin === "array" || issue.origin === "set") return `That’s too many. Use ${limit} or fewer.`;
+    return `${subject} must be ${limit} or less.`;
   }
-  if (issue.code === "too_small") return `${field} is too short or too small.`;
-  return `${field} is invalid.`;
+  if (issue.code === "too_small") {
+    const min = Number(issue.minimum);
+    if (!Number.isFinite(min)) return `${subject} is too short or too small.`;
+    const limit = min.toLocaleString("en-US");
+    if (issue.origin === "string")
+      return min > 1 ? `That’s too short. Use at least ${limit} characters.` : "This can’t be empty.";
+    if (issue.origin === "array" || issue.origin === "set") return `That’s too few. Use at least ${limit}.`;
+    return `${subject} must be ${limit} or more.`;
+  }
+  return `${subject} is invalid.`;
 }
 
 /** @template T

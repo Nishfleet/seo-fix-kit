@@ -13,14 +13,19 @@ import {
 } from "../lib/social-leads.js";
 import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
-const camel = (key) => key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+/** @param {string} key */
+const camel = (key) => key.replace(/_([a-z])/g, (_, /** @type {string} */ letter) => letter.toUpperCase());
 
+/** @param {Request} request
+ * @returns {Promise<Record<string, unknown>>} */
 async function readBody(request) {
   const input = await request.json().catch(() => null);
   if (!input || typeof input !== "object" || Array.isArray(input)) return {};
   return Object.fromEntries(Object.entries(input).map(([key, value]) => [camel(key), value]));
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function accessFor(request, env) {
   const api = new URL(request.url).pathname.startsWith("/v1/");
   const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
@@ -28,6 +33,7 @@ async function accessFor(request, env) {
   return { response: api ? apiAccessResponse(access) : betaAccessResponse(access) };
 }
 
+/** @param {unknown} error */
 const failure = (error) => {
   if (isAiBudgetError(error)) return aiPausedResponse();
   if (error instanceof SocialLeadError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
@@ -35,14 +41,16 @@ const failure = (error) => {
   return jsonNoStore({ error: "That didn't work. Try again." }, 502);
 };
 
+/** @param {Request} request */
 function action(request) {
   const parts = new URL(request.url).pathname.split("/social-leads")[1]?.split("/").filter(Boolean) || [];
   return parts.map(decodeURIComponent);
 }
 
+/** @param {import("../lib/social-leads.js").LeadRunOptions & { enabled?: boolean }} [options] */
 export function socialLeadsHandler(options = {}) {
   const { enabled = SOCIAL_LEADS_ENABLED } = options;
-  return async (request, env, ctx) => {
+  return async (/** @type {Request} */ request, /** @type {Env} */ env, /** @type {ExecutionContext} */ ctx) => {
     if (!enabled) return jsonNoStore({ error: "Not found." }, 404);
     const gate = await accessFor(request, env);
     if (gate.response) return gate.response;

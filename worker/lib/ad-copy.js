@@ -43,7 +43,7 @@ export async function writeAdCopy(
       429,
       "ALLOWANCE_USED"
     );
-  const facts = adCopyFacts(report, {
+  const facts = adCopyFacts(/** @type {import("../../shared/ad-copy.js").AdReport} */ (report), {
     landingUrl,
     keywords: keywords
       .map((keyword) => cleanText(keyword, 80))

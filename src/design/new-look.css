@@ -142,7 +142,7 @@
 }
 
 /* A refusal that belongs to the whole form, not one field, uses the same red as a field's error. */
-:root[data-look="new"] .form-message.error {
+:root[data-look="new"] :is(.form-message.error, .cms-error) {
   color: var(--bad);
 }
 
@@ -3667,7 +3667,7 @@
   border-block: 1px solid var(--line-1);
   box-sizing: border-box;
   display: grid;
-  height: 47.4px;
+  height: 85px;
   margin-top: 16px;
   width: 100%;
 }
