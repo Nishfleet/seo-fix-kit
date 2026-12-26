@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { StatusLabel } from "../../components/look/Look.jsx";
 import { Link } from "../../lib/router.jsx";
 import {
@@ -8,7 +9,7 @@ import {
   microsoftAdsStatusQuery,
   openaiAdsStatusQuery
 } from "../../lib/integration-status-queries.js";
-import { INTEGRATION_ROWS, IntegrationsCard } from "./IntegrationsCard.jsx";
+import { INTEGRATION_ROWS, IntegrationsCard, rememberIntegrationRows } from "./IntegrationsCard.jsx";
 
 const TONES = /** @type {const} */ ({ good: "good", warn: "warning", muted: "neutral" });
 
@@ -75,6 +76,8 @@ export function IntegrationsList() {
   const rows = INTEGRATION_ROWS.map((row) => ({ to: "", href: "", ...row, ...setUps[row.mark] })).filter(
     (row) => row.state
   );
+  const shown = rows.map((row) => row.mark).join(" ");
+  useEffect(() => rememberIntegrationRows(shown.split(" ")), [shown]);
   return (
     <IntegrationsCard>
       {rows.map((row) => (

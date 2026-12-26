@@ -292,13 +292,15 @@ test("in the new look Integrations loads as its own rows, mark and text where th
   await page.goto("/beta/developers/integrations?look=new");
   const rows = page.locator(".integrations-list li");
   await expect(rows.first()).toBeVisible();
-  const loaded = [await box(rows.nth(0)), await box(rows.nth(1)), await box(rows.nth(2))];
+  const loaded = [];
+  for (const row of await rows.all()) loaded.push(await box(row));
   const release = await hold(page, "**/api/gohighlevel");
   const asked = page.waitForRequest("**/api/gohighlevel");
   await page.reload();
   await asked;
   const loading = page.getByRole("status", { name: "Loading integrations" });
   await expect(loading).toBeVisible();
+  await expect(loading.locator("li")).toHaveCount(loaded.length);
   for (const [index, drawn] of loaded.entries())
     await overlaps(loading.locator("li").nth(index), drawn, `row ${index + 1}`);
   release();

@@ -14,6 +14,29 @@ export const INTEGRATION_ROWS = /** @type {const} */ ([
   { mark: "github", name: "GitHub", text: "Open a pull request from a report’s fixes." }
 ]);
 
+const SHOWN_KEY = "sfk-integrations-rows";
+
+/** @param {string[]} marks
+ * Keeps which rows this server offered, so the next loading shape draws those and no others. */
+export function rememberIntegrationRows(marks) {
+  try {
+    window.localStorage.setItem(SHOWN_KEY, JSON.stringify(marks));
+  } catch {
+    return;
+  }
+}
+
+/** @returns the rows last shown here, or every row before the first look. */
+function rememberedRows() {
+  try {
+    const marks = JSON.parse(window.localStorage.getItem(SHOWN_KEY) || "null");
+    if (Array.isArray(marks)) return INTEGRATION_ROWS.filter((row) => marks.includes(row.mark));
+  } catch {
+    return INTEGRATION_ROWS;
+  }
+  return INTEGRATION_ROWS;
+}
+
 /** @param {{ children: import("react").ReactNode, label?: string }} props
  * The Integrations card around its rows; with a label it announces itself as loading. */
 export function IntegrationsCard({ children, label }) {
@@ -50,7 +73,7 @@ export function IntegrationsCard({ children, label }) {
 export function IntegrationsShape({ label }) {
   return (
     <IntegrationsCard label={label}>
-      {INTEGRATION_ROWS.map((row) => (
+      {rememberedRows().map((row) => (
         <li key={row.mark}>
           <span className="integrations-mark nl-loading-bar" />
           <span className="integrations-text">

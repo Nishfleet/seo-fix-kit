@@ -4210,14 +4210,14 @@
 
 /* Phone: the words get the row's width, and the status and link sit under them. */
 @media (max-width: 600px) {
-  :root[data-look="new"] .integrations-list li {
+  :root[data-look="new"] :is(.integrations-list, .integrations-shape) li {
     align-items: start;
     display: grid;
     gap: 8px 16px;
     grid-template-columns: 32px minmax(0, 1fr);
   }
 
-  :root[data-look="new"] .integrations-list .integrations-list-end {
+  :root[data-look="new"] :is(.integrations-list, .integrations-shape) .integrations-list-end {
     grid-column: 2;
   }
 }
