@@ -104,7 +104,7 @@ test("on a phone the Clients menus, dialog close and proposal page take a 40px p
   expect(await takes40px(page.getByRole("button", { name: "Close", exact: true })), "Close").toBe(true);
 
   await page.goto("/beta/agency?look=new&tab=proposals");
-  const more = page.locator(".agency-nl-proposals summary").first();
+  const more = page.getByLabel("More for Plan");
   expect(await takes40px(more), "More").toBe(true);
   await more.click();
   for (const name of ["Client said yes", "Withdraw"]) {

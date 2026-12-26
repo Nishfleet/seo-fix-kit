@@ -16,17 +16,17 @@ test("the app takes over the drawn form without a blank frame, keeping what was 
     await held;
     await route.continue();
   });
-  await page.addInitScript(() => {
-    window.__frames = [];
-    new window.MutationObserver(() => {
-      const root = document.getElementById("root");
-      if (root) window.__frames.push(root.querySelector("h1")?.textContent || "");
-    }).observe(document, { childList: true, subtree: true });
-  });
   await page.goto("/beta", { waitUntil: "commit" });
   const email = page.locator("#beta-email");
   await expect(email).toBeVisible();
   await expect(page.locator("[data-prerendered]")).toHaveCount(1);
+  /** Watched from the drawn form on: while the HTML is still being parsed, #root can exist before its heading does. */
+  await page.evaluate(() => {
+    window.__frames = [];
+    new window.MutationObserver(() => {
+      window.__frames.push(document.querySelector("#root h1")?.textContent || "");
+    }).observe(document, { childList: true, subtree: true });
+  });
   await email.click();
   await email.pressSequentially("early@example.com");
   release();
@@ -34,6 +34,7 @@ test("the app takes over the drawn form without a blank frame, keeping what was 
   await expect(email).toHaveValue("early@example.com");
   await expect(email).toBeFocused();
   const frames = await page.evaluate(() => window.__frames);
+  expect(frames.length).toBeGreaterThan(0);
   expect(frames.filter((heading) => heading !== "Sign in to SEO Fix Kit")).toEqual([]);
 });
 

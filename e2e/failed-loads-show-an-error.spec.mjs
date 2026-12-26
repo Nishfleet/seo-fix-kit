@@ -70,7 +70,7 @@ for (const look of ["old", "new"]) {
         const settled = seen.count;
         await page.waitForTimeout(2_500);
         expect(seen.count, "requests made after the tab was drawn").toBe(settled);
-        expect(settled).toBeLessThanOrEqual(2);
+        expect(settled).toBe(1);
         return;
       }
       const retry = panel.getByRole("alert").getByRole("button", { name: "Try again" });
