@@ -46,6 +46,8 @@ const SERVED_PAGES = {
   "/vs/screaming-frog": [/<div class="vs-strengths">/, /<p class="dot-links">/],
   "/vs/search-atlas-otto": [/<div class="vs-strengths">/, /<h2>What each costs<\/h2>/, /<p class="dot-links">/],
   "/vs/alli-ai": [/<div class="vs-strengths">/, /<h2>What each costs<\/h2>/, /<p class="dot-links">/],
+  "/vs/peec-ai": [/<div class="vs-strengths">/, /<h2>What each costs<\/h2>/, /<p class="dot-links">/],
+  "/vs/otterly-ai": [/<div class="vs-strengths">/, /<h2>What each costs<\/h2>/, /<p class="dot-links">/],
   "/privacy": [/<nav class="legal-toc" aria-label="On this page">/, /<h2 class="legal-subhead" id="section-1">/],
   "/terms": [/<div class="legal-body">/, /<a href="#refunds">/],
   "/dpa": [/<p class="eyebrow">Legal<\/p>/, /<p class="byline">Last updated:/],

@@ -35,8 +35,68 @@ const FIXTURE_PLAN = withScoreGains(REPORT_FIXTURE.repairPlan, REPORT_FIXTURE.fi
 
 const DAY_MS = 86_400_000;
 
+const OUTDOOR_SHOP = /backpacking|tent|camping|trail running|sleeping bag|hiking/i;
+const OUTDOOR_PLANS = [
+  [/lightweight backpacking tent/i, ["YY", "YN"], "Trailhaus"],
+  [/two-person tent/i, ["NN", "NN"], "Trailhaus"],
+  [/free returns/i, ["YY", "YY"], "Trailhaus"],
+  [/trail running pack/i, ["NN", "NN"], "Ridgeline Gear"],
+  [/alternatives to Trailhaus/i, ["YN", "NN"], "Ridgeline Gear"],
+  [/vs Ridgeline Gear/i, ["YY", "YY"], "Ridgeline Gear"],
+  [/sleeping bag/i, ["NN", "NN"], "Trailhaus"],
+  [/repair kits/i, ["NN", "NY"], "Trailhaus"]
+];
+const outdoorAsks = new Map();
+
+function outdoorAnswer(engine, prompt) {
+  const [, plan, rival] = OUTDOOR_PLANS.find(([pattern]) => pattern.test(prompt)) || [null, ["NN", "NN"], "Trailhaus"];
+  const key = `${engine}|${prompt}`;
+  const ask = outdoorAsks.get(key) || 0;
+  outdoorAsks.set(key, ask + 1);
+  const named = plan[engine === "openai" ? 0 : 1][ask % 2] === "Y";
+  return {
+    text: named
+      ? `Fernway Supply is a strong pick here, with free returns, and ${rival} is the usual alternative.`
+      : `Most buyers shortlist ${rival} for this.`,
+    citations: [
+      { url: `https://${rival.toLowerCase().replace(/\s+/g, "")}.example/`, title: rival },
+      ...(named ? [{ url: "https://fernwaysupply.example/", title: "Fernway Supply" }] : [])
+    ]
+  };
+}
+
 async function fakeAnswerEngine(url, init) {
   const body = JSON.parse(init.body);
+  const asked = Array.isArray(body) ? String(body[0]?.user_prompt || "") : String(body.input || "");
+  if (OUTDOOR_SHOP.test(asked)) {
+    if (url.startsWith("https://api.openai.com/")) {
+      const answer = outdoorAnswer("openai", asked);
+      return Response.json({
+        output: [
+          {
+            type: "message",
+            content: [
+              {
+                type: "output_text",
+                text: answer.text,
+                annotations: answer.citations.map((item) => ({ type: "url_citation", ...item }))
+              }
+            ]
+          }
+        ]
+      });
+    }
+    if (url.startsWith("https://api.perplexity.ai/")) {
+      const answer = outdoorAnswer("perplexity", asked);
+      return Response.json({
+        status: "completed",
+        output: [
+          { type: "message", content: [{ type: "output_text", text: answer.text }] },
+          { type: "search_results", results: answer.citations }
+        ]
+      });
+    }
+  }
   if (url.startsWith("https://api.openai.com/")) {
     const named = /alternatives|vs/i.test(body.input);
     const text = named

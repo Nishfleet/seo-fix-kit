@@ -8,7 +8,16 @@ export const SITE_NAV = [
       { href: "/check", label: "Free page check", text: "Check one public page in a real browser. No account." },
       { href: "/demo", label: "Sample report", text: "Real engine output for a test page, with the evidence." },
       { href: "/proof", label: "Case study", text: "Our founder’s site, from 85 to 100 in two fixes." },
-      { href: "/pricing#plans", label: "Fix Pack", text: "Unlock one report’s fixes, with a rerun that confirms them." }
+      {
+        href: "/features/fix-pack",
+        label: "Fix Pack",
+        text: "Unlock one report’s fixes, with a rerun that confirms them."
+      },
+      {
+        href: "/features",
+        label: "All features",
+        text: "AI answer tracking, Autopilot and link outreach, with their limits."
+      }
     ]
   },
   {
@@ -52,6 +61,7 @@ export const SITE_FOOTER = [
       { href: "/check", label: "Free page check" },
       { href: "/demo", label: "Sample report" },
       { href: "/proof", label: "Case study" },
+      { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },
       { href: "/methodology", label: "How it works" },
       { href: "/integrations", label: "Integrations" }
