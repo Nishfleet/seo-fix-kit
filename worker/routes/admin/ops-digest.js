@@ -5,7 +5,7 @@ import { revenueDigest } from "../admin-metrics.js";
 import { accountHealth, aiEngineHealth, salesBySource, subscriptionSummary } from "../../lib/attribution.js";
 import { adminNotificationEmail, buildOpsDigestEmail, isEmailConfigured } from "../../../shared/fulfillment.js";
 import { D1_MAX_CONCURRENCY, runBounded } from "../../lib/bounded.js";
-import { sendWorkerEmail } from "../../lib/email.js";
+import { sendOnce } from "../../lib/once-email.js";
 import { isoSecondsFromNow } from "../../lib/text.js";
 import { keptFixPackSql } from "../../lib/paid-features.js";
 import { countRows } from "../../lib/db.js";
@@ -171,14 +171,18 @@ export async function sendDailyOpsDigest(env) {
     }
 
     const email = buildOpsDigestEmail({ appOrigin, snapshot });
-    await sendWorkerEmail(env, {
-      to: adminEmail,
-      subject: email.subject,
-      text: email.text,
-      html: email.html,
-      preheader: email.preheader,
-      tag: "ops-digest"
+    const outcome = await sendOnce(env, {
+      key: `digest:${digestKey}`,
+      message: {
+        to: adminEmail,
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+        preheader: email.preheader,
+        tag: "ops-digest"
+      }
     });
+    if (outcome.status !== "sent" && outcome.status !== "duplicate") throw new Error(outcome.error);
     await env.WAITLIST_DB.prepare(
       `UPDATE ops_digest_runs SET status = 'sent', summary_json = ?, sent_at = ?, error = '', updated_at = ? WHERE digest_key = ?`
     )

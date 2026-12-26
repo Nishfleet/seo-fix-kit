@@ -461,6 +461,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM lost_link_alerts WHERE owner_email = ?`, e),
     run(`DELETE FROM new_link_alerts WHERE owner_email = ?`, e),
     run(`DELETE FROM alert_outbox WHERE owner_email = ? OR recipient = ?`, e, e),
+    run(`DELETE FROM once_emails WHERE owner_email = ? OR recipient = ?`, e, e),
     run(`DELETE FROM outreach_templates WHERE owner_email = ?`, e),
     run(`DELETE FROM mail_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM review_requests WHERE owner_email = ?`, e),

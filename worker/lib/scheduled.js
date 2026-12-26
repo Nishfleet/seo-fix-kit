@@ -60,6 +60,7 @@ import { runSelfAudit } from "./self-audit.js";
 import { runSyntheticProbes } from "./synthetic-probes.js";
 import { CRON_LANES, LANE_BUDGET_MS } from "../../shared/cron-lanes.js";
 import { retryQueuedAlerts } from "./alert-delivery.js";
+import { retryOnceEmails } from "./once-email.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 
@@ -88,6 +89,7 @@ function scheduledLanes(env, extra = {}) {
       ],
       ["retryWebhookDeliveries", (scheduledEnv) => retryDueWebhookDeliveries(scheduledEnv)],
       ["retryQueuedAlerts", (scheduledEnv) => retryQueuedAlerts(scheduledEnv)],
+      ["retryOnceEmails", (scheduledEnv) => retryOnceEmails(scheduledEnv)],
       ["sweepInterruptedFixApplications", (scheduledEnv) => sweepInterruptedFixApplications(scheduledEnv)],
       ["sweepStuckProspects", (scheduledEnv) => sweepStuckProspects(scheduledEnv)],
       ["recheckPendingSiteClaims", (scheduledEnv) => recheckPendingSiteClaims(scheduledEnv)],

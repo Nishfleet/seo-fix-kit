@@ -6,7 +6,8 @@ import { emailDetails, emailEyebrow, emailText } from "../../shared/email-layout
 import { escapeHtml } from "../../shared/html.js";
 import { adminAccessStatus, adminDeniedJson, betaAccessStatus, logAdminAction } from "../lib/auth.js";
 import { countRows } from "../lib/db.js";
-import { SUPPORT_EMAIL, sendWorkerEmail } from "../lib/email.js";
+import { SUPPORT_EMAIL } from "../lib/email.js";
+import { sendOnce } from "../lib/once-email.js";
 import { sendPushAlert } from "../lib/push-alerts.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, randomToken, requestNetworkHash } from "../lib/security.js";
@@ -125,19 +126,12 @@ export async function saveSupportMessage(
   const ownerEmail = access.ok ? access.ownerEmail : null;
   const cleanPath = cleanText(pagePath || "", 300);
   const now = new Date().toISOString();
+  const messageId = randomToken();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO support_messages (id, email, message, page_path, owner_email, created_at, chat_session)
       VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(
-      randomToken(),
-      from,
-      message,
-      cleanPath,
-      ownerEmail,
-      now,
-      SESSION_PATTERN.test(chatSession) ? chatSession : null
-    )
+    .bind(messageId, from, message, cleanPath, ownerEmail, now, SESSION_PATTERN.test(chatSession) ? chatSession : null)
     .run();
   if (!(await withinDailyEmailCap(request, env))) return { ok: true, replyTo: from };
   if (env.EMAIL) {
@@ -149,12 +143,16 @@ export async function saveSupportMessage(
       `Page: ${cleanPath || "/"}`
     ];
     const baseSubject = subject || `Chat: ${cleanText(message, 60)}`;
-    await sendWorkerEmail(env, {
-      to: SUPPORT_EMAIL,
-      replyTo: from,
-      subject: plan ? `[${plan}] ${baseSubject}` : baseSubject,
-      ...buildSupportChatEmail({ message, context }),
-      tag: "support-chat"
+    await sendOnce(env, {
+      key: `support:${messageId}`,
+      ownerEmail: ownerEmail || from,
+      message: {
+        to: SUPPORT_EMAIL,
+        replyTo: from,
+        subject: plan ? `[${plan}] ${baseSubject}` : baseSubject,
+        ...buildSupportChatEmail({ message, context }),
+        tag: "support-chat"
+      }
     }).catch((error) => console.error("Support chat email failed", error?.message || "unknown"));
   }
   return { ok: true, replyTo: from };
@@ -196,9 +194,10 @@ async function alertSupportFlood(env, appOrigin, dayKey) {
   const email = buildOpsAlertEmail({ appOrigin, line });
   await sendPushAlert(env, email.subject).catch(() => 0);
   if (!env.EMAIL) return;
-  await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch((error) =>
-    console.error("Support flood alert email failed", error?.message || "unknown")
-  );
+  await sendOnce(env, {
+    key: `support-flood:${dayKey}`,
+    message: { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }
+  }).catch((error) => console.error("Support flood alert email failed", error?.message || "unknown"));
 }
 
 /** @param {Request} request

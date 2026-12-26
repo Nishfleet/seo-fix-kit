@@ -1,9 +1,5 @@
-import {
-  EMAIL_PROVIDER,
-  sendWorkerEmail,
-  sendWorkerEmailWithRetry,
-  shouldSkipOwnedInternalEmail
-} from "../../lib/email.js";
+import { EMAIL_PROVIDER, shouldSkipOwnedInternalEmail } from "../../lib/email.js";
+import { contentKey, sendOnce } from "../../lib/once-email.js";
 import { OFFER_KEYS } from "../../../shared/offers.js";
 import {
   adminNotificationEmail,
@@ -71,13 +67,14 @@ export async function notifyAdminBillingAlert(
   ].filter((line, index, all) => line || all[index - 1]);
   const text = lines.join("\n");
   try {
-    const payload = await sendWorkerEmail(env, {
-      to: recipientEmail,
-      subject: `Billing alert: ${reason}${target ? ` for ${target}` : ""}`,
-      ...buildBillingAlertEmail({ text }),
-      tag: "billing-alert"
+    const subject = `Billing alert: ${reason}${target ? ` for ${target}` : ""}`;
+    const outcome = await sendOnce(env, {
+      key: `billing:${await contentKey(`${recipientEmail}\n${subject}\n${text}`)}`,
+      ownerEmail: owner,
+      message: { to: recipientEmail, subject, ...buildBillingAlertEmail({ text }), tag: "billing-alert" }
     });
-    await log("sent", "", payload.messageId);
+    if (outcome.status === "sent") await log("sent", "", outcome.messageId);
+    else if (outcome.status !== "duplicate") await log(outcome.status === "queued" ? "queued" : "error", outcome.error);
   } catch (error) {
     await log(
       "error",
@@ -179,19 +176,29 @@ async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType,
     return { recipientType, status: "skipped", reason: "owned_internal_email" };
   }
   try {
-    const payload = await sendWorkerEmailWithRetry(env, {
-      to: recipientEmail,
-      subject: email.subject,
-      text: email.text,
-      html: email.html,
-      preheader: email.preheader,
-      language: email.language,
-      layoutText: email.layoutText,
-      tag
+    const outcome = await sendOnce(env, {
+      key: `fix:${fixRequest.id}:${event}:${recipientType}`,
+      ownerEmail: normalizeEmail(fixRequest.owner_email),
+      log: { fixRequestId: fixRequest.id, event, recipientType },
+      message: {
+        to: recipientEmail,
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+        preheader: email.preheader,
+        language: email.language,
+        layoutText: email.layoutText,
+        tag
+      }
     });
-    const providerMessageId = payload.messageId;
-    await log("sent", { providerMessageId });
-    return { recipientType, status: "sent", providerMessageId };
+    if (outcome.status === "duplicate") return { recipientType, status: "duplicate" };
+    if (outcome.status === "sent") {
+      await log("sent", { providerMessageId: outcome.messageId });
+      return { recipientType, status: "sent", providerMessageId: outcome.messageId };
+    }
+    const status = outcome.status === "queued" ? "queued" : "error";
+    await log(status, { error: outcome.error });
+    return { recipientType, status, error: outcome.error };
   } catch (error) {
     const message = String(/** @type {Error | undefined} */ (error)?.message || "Email send failed.").slice(0, 1000);
     await log("error", { error: message });

@@ -217,6 +217,7 @@ const SHARED = ["lib/alert-delivery.js"];
 
 const ALLOWED = {
   "lib/email.js": 4,
+  "lib/once-email.js": 1,
   "lib/web-push.js": 2,
   "routes/push.js": 1,
   "lib/lifecycle-emails.js": 1,
@@ -228,19 +229,14 @@ const ALLOWED = {
   "lib/account-deletion.js": 1,
   "lib/email-change.js": 1,
   "lib/team-emails.js": 2,
-  "lib/spend-budget.js": 2,
   "routes/admin/ops-alerts.js": 1,
-  "routes/admin/ops-digest.js": 1,
   "routes/admin/sessions.js": 1,
   "routes/access/sign-in-links.js": 1,
   "routes/agency-onboarding.js": 1,
   "routes/agency/portal.js": 1,
   "routes/agency/portal-users.js": 1,
-  "routes/billing/fix-request-notifications.js": 2,
-  "routes/packaging.js": 2,
   "routes/passkeys.js": 1,
-  "routes/reports/team.js": 1,
-  "routes/support.js": 2
+  "routes/reports/team.js": 1
 };
 
 test("every email or push send outside the shared alert path is a listed transactional or self-retrying one", () => {
