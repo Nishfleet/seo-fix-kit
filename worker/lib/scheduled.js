@@ -41,6 +41,7 @@ import { runBigQueryExports } from "./bigquery.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
 import { refreshGoogleUpdates } from "./site-notes.js";
+import { backfillReportCounts } from "./report-counts.js";
 import { recordHeartbeats } from "./reliability.js";
 import { pollUpstreamStatus } from "./upstream-status.js";
 import { runOutreachMail } from "./outreach-mail.js";
@@ -179,6 +180,7 @@ function scheduledLanes(env, extra = {}) {
       ["runBigQueryExports", (scheduledEnv) => runBigQueryExports(scheduledEnv)],
       ["translateMissingUiStrings", (scheduledEnv) => translateMissingUiStrings(scheduledEnv)],
       ["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)],
+      ["backfillReportCounts", (scheduledEnv, lane) => backfillReportCounts(scheduledEnv, { stopAt: lane?.stopAt })],
       ...(extra.data || []),
       ["runAiVisibility", (scheduledEnv, lane) => runAiVisibility(scheduledEnv, { stopAt: lane?.stopAt })]
     ]

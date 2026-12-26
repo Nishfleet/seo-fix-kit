@@ -5,6 +5,7 @@ import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
 import { scoreBreakdown } from "../shared/fix-patterns.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 import { buildHomeDigest } from "../shared/home-digest.js";
+import { backfillReportCounts } from "../worker/lib/report-counts.js";
 import { applyIgnoredIssues } from "../shared/ignored-issues.js";
 import { buildBusyReport } from "./fixtures/busy-report.mjs";
 
@@ -129,7 +130,7 @@ async function fakeAnswerEngine(url, init) {
   });
 }
 
-function seedReport(db, ownerEmail, options) {
+async function seedReport(db, ownerEmail, options) {
   const {
     score,
     daysAgo = 0,
@@ -209,8 +210,10 @@ function seedReport(db, ownerEmail, options) {
     owner_session_hash: "e2e",
     target_host: new URL(report.url).hostname,
     expires_at: new Date(Date.now() + 30 * DAY_MS).toISOString(),
-    ...(servedError ? { served_error: servedError.code || "error" } : {})
+    ...(servedError ? { served_error: servedError.code || "error" } : {}),
+    counts_due: report.summary?.home?.fixNextComplete ? 0 : 1
   });
+  await backfillReportCounts({ WAITLIST_DB: db });
   for (const row of serpSnapshots || []) db.insert("serp_snapshots", { ...row, owner_email: ownerEmail });
   for (const row of keywordVolumeMonths || []) {
     db.sqlite
