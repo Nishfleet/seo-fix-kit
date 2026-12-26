@@ -1,4 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { settle } from "./layout-shift.mjs";
 import { busyReport, reportMenu } from "./support/report-session.mjs";
 
 /** @param {import("@playwright/test").Page} page */
@@ -101,6 +102,7 @@ test("toasts sit above the phone tab bar and their buttons are full-size targets
   await saveRegional(page);
   const toast = notices(page).locator(".toast");
   await expect(toast).toBeVisible();
+  await settle(page);
   const close = toast.getByRole("button", { name: "Dismiss" });
   const closeBox = await close.boundingBox();
   const toastBox = await toast.boundingBox();

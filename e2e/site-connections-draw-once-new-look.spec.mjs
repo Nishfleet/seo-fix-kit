@@ -46,9 +46,9 @@ test("in the new look site Connections draws its rows once, with their labels, s
   await expect(page.getByLabel("Loading connections")).toHaveCount(0);
   await expect(page.locator(".site-connection-row .site-source-state").first()).toBeVisible();
   await settle(page);
+  await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).rowFrames.at(-1)?.length)).toBeGreaterThan(0);
   const frames = /** @type {string[][]} */ (await page.evaluate(() => /** @type {any} */ (window).rowFrames));
   const final = frames.at(-1) || [];
-  expect(final.length).toBeGreaterThan(0);
   expect(
     frames.filter((drawn) => drawn.length && drawn.join("|") !== final.join("|")),
     "frames that drew the rows before all their labels"

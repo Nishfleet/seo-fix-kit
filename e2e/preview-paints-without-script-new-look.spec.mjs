@@ -102,6 +102,7 @@ test.describe("the preview paints from its HTML", () => {
       await page.goto(`${path}?look=new`, { waitUntil: "commit" });
       const filter = page.locator("main .list-filter").first();
       await expect(filter).toHaveCSS("visibility", "hidden");
+      await page.waitForFunction(() => document.readyState !== "loading");
       const before = await page.locator("main > :last-child").boundingBox();
       release();
       await expect(filter).toHaveClass(/is-wired/);
