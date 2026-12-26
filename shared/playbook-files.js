@@ -9,7 +9,7 @@ import { preambleOpener, staleTitleYear, vagueHeadings } from "./page-content-ru
 /** @typedef {{ title?: string, pageUrl?: string | null, severity?: string }} PlaybookRepairItem */
 /** @typedef {{ title?: string, pageUrl?: string | null, affectedPages?: ({ url?: string, lastDate?: string } | null)[] }} PlaybookFinding */
 /** @typedef {{ sourceUrl?: string, targetUrl?: string }} PlaybookBacklink */
-/** @typedef {{ url?: string, origin?: string, scannedAt?: string, pages?: AuditPage[], keywordRankAudit?: { rows?: (PlaybookKeywordInput | null)[] } | null, repairPlan?: PlaybookRepairItem[], findings?: PlaybookFinding[], competitorBenchmark?: { competitors?: { host?: string, url?: string }[] } | null, crawlIntelligence?: { checks?: { lowInboundPages?: { url?: string }[] } } | null, backlinkAudit?: { rows?: PlaybookBacklink[] } | null }} PlaybookReport */
+/** @typedef {{ url?: string, origin?: string, scannedAt?: string, pages?: AuditPage[], keywordRankAudit?: { rows?: (PlaybookKeywordInput | null)[] } | null, repairPlan?: PlaybookRepairItem[], findings?: PlaybookFinding[], competitorBenchmark?: { competitors?: { host?: string, url?: string }[] } | null, crawlIntelligence?: { checks?: { lowInboundPages?: { url?: string }[] } } | null, backlinkAudit?: { rows?: PlaybookBacklink[] } | null, serviceCity?: { status?: string, pages?: { url: string, service: string, city: string, gaps: string[] }[], missing?: { service: string, city: string, questions: string[] }[] } | null }} PlaybookReport */
 /** @typedef {ReturnType<typeof playbookPages>[number]} PlaybookPage */
 /** @typedef {ReturnType<typeof keywordRows>[number]} PlaybookKeyword */
 /** @typedef {{ id: string, title: string, skills: string[] }} PlaybookSpec */
@@ -52,6 +52,7 @@ export const PLAYBOOKS = Object.freeze([
   { id: "one-topic", title: "One-topic plan", skills: ["blitz-seo"] },
   { id: "30-day-sprint", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
   { id: "local-90-day", title: "90-day local plan", skills: ["seo-autopilot"] },
+  { id: "town-pages", title: "Town pages that each say something true", skills: ["service-area-pages"] },
   { id: "link-outreach", title: "Link outreach batch", skills: ["honest-link-outreach", "linkdr"] },
   { id: "reddit-threads", title: "Reddit threads to answer", skills: ["reddit-serp"] },
   {
@@ -744,6 +745,58 @@ function localNinetyDays(report, pages, spec) {
 }
 
 /** @type {PlaybookGenerator} */
+function townPages(report, pages, spec) {
+  const area = report.serviceCity;
+  if (area?.status !== "ready") return null;
+  const missing = (area.missing || []).slice(0, 12);
+  const unproven = (area.pages || []).filter((page) => page.gaps.some((gap) => gap.startsWith("no review from")));
+  if (!missing.length && !unproven.length) return null;
+  const lines = header(
+    report,
+    spec.title,
+    spec.skills,
+    "A town page earns its place only when it says something true about that town. Copies with the town name swapped are doorway pages and can get the whole site demoted, so write one only where you have something real, and merge the rest."
+  );
+  lines.push(
+    "## Before you write one",
+    "",
+    "Collect at least two of these for the town. With none, don't publish a page for it: name the town on the nearest area page instead.",
+    "",
+    "- A job you did there: what was wrong, what you did, how long it took.",
+    "- A review from a customer who lives there.",
+    "- A real price range and time range for work in that town.",
+    "- A local detail that changes the job (housing age, water hardness, permit office, parking).",
+    ""
+  );
+  if (missing.length) {
+    lines.push(
+      "## Missing service and town pages",
+      "",
+      table([
+        ["Page", "Questions to answer", "True thing about the town (required)"],
+        ...missing.map((row) => [
+          `${row.service} in ${row.city}`,
+          (row.questions || []).slice(0, 3).join(" "),
+          NEEDS("job, review, price or local detail")
+        ])
+      ]),
+      ""
+    );
+  }
+  if (unproven.length) {
+    lines.push(
+      "## Town pages with no proof from the town",
+      "",
+      "Add a review or a job from that town. If you have none, redirect the page to the nearest area page and merge what is worth keeping.",
+      "",
+      ...unproven.slice(0, 12).map((page) => `- [ ] ${page.url} (${page.service} in ${page.city})`),
+      ""
+    );
+  }
+  return lines.join("\n");
+}
+
+/** @type {PlaybookGenerator} */
 function linkOutreach(report, pages, spec) {
   const target = moneyPage(report);
   const lowInbound = (report.crawlIntelligence?.checks?.lowInboundPages || []).map((page) => page.url).slice(0, 5);
@@ -1344,6 +1397,7 @@ const GENERATORS = {
   "one-topic": oneTopicPlan,
   "30-day-sprint": sprint,
   "local-90-day": localNinetyDays,
+  "town-pages": townPages,
   "link-outreach": linkOutreach,
   "reddit-threads": redditThreads,
   "directory-submissions": directorySubmissions,
