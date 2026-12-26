@@ -11,6 +11,8 @@ import { customerSiteRequest } from "./fix-connections.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, accessMode: unknown, report: NonNullable<Parameters<typeof schemaRemixPrompt>[1]> & { id?: string }, pageUrl: string, sourceUrl: string }} input1 */
 export async function schemaFromUrl(
   env,
   { ownerEmail, accessMode, report, pageUrl, sourceUrl },
@@ -35,7 +37,7 @@ export async function schemaFromUrl(
     html = (await response.text()).slice(0, 3_000_000);
   } catch (error) {
     throw new AiFixError(
-      `That page didn't load: ${cleanText(String(error?.message || error), 160)}`,
+      `That page didn't load: ${cleanText(String(/** @type {Error} */ (error)?.message || error), 160)}`,
       422,
       "SOURCE_UNREADABLE"
     );

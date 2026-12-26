@@ -11,6 +11,8 @@ import { publicProductPageHtml } from "./pages.js";
 import { lowerFirst } from "../../shared/acquisition-pages.js";
 import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
 
+/** @typedef {import("../../shared/free-tools/catalog.js").FreeTool} FreeTool */
+
 const TOOLS_STYLE = `
       .tools-start { margin-bottom: 40px; }
       .tools-lede { color: var(--ink-muted); font-size: 14px; margin: 16px 0 0; }
@@ -146,7 +148,10 @@ const TOOLS_STYLE = `
       @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
 
-const toolCard = (origin, tool) => `<a class="card tool-card" href="${origin}/tools/${tool.slug}">
+const toolCard = (
+  /** @type {string} */ origin,
+  /** @type {FreeTool} */ tool
+) => `<a class="card tool-card" href="${origin}/tools/${tool.slug}">
             <h3>${esc(tool.name)}</h3>
             <p>${esc(tool.short)}</p>
           </a>`;
@@ -155,12 +160,12 @@ const toolCount = FREE_TOOLS.length;
 
 const START_TOOLS = ["meta-tags", "robots-txt"];
 
-const toolRows = (origin, tools) =>
+const toolRows = (/** @type {string} */ origin, /** @type {FreeTool[]} */ tools) =>
   rowListHtml(tools.map((tool) => ({ href: `${origin}/tools/${tool.slug}`, name: tool.name, line: tool.short })));
 
 const TOOLS_FILTER = filterBoxHtml("Find a tool");
 
-function toolsIndexHtml(origin, { newLook = false } = {}) {
+function toolsIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const listed = new Set(
     TOOL_CATEGORIES.flatMap((category) => FREE_TOOLS.filter((tool) => tool.category === category.id))
   );
@@ -172,7 +177,7 @@ function toolsIndexHtml(origin, { newLook = false } = {}) {
       <section class="tools-category" aria-labelledby="cat-${category.id}" data-filter-group>
         <h2 id="cat-${category.id}">${esc(category.title)}</h2>
         <p>${esc(category.text)}</p>
-        ${toolRows(origin, tools)}${index === 0 && unlisted.length ? toolRows(origin, unlisted) : ""}
+        ${toolRows(origin, tools)}${index === 0 && unlisted.length ? toolRows(origin, /** @type {FreeTool[]} filtered to non-null above */ (unlisted)) : ""}
       </section>`;
     return `
       <section class="tools-category" aria-labelledby="cat-${category.id}">
@@ -203,7 +208,7 @@ function toolsIndexHtml(origin, { newLook = false } = {}) {
           <h3>Free page check</h3>
           <p>Load any public page in a real browser and get its real problems with fixes.</p>
         </a>
-        ${START_TOOLS.map((slug) => toolCard(origin, toolBySlug(slug))).join("\n        ")}
+        ${START_TOOLS.map((slug) => toolCard(origin, /** @type {FreeTool} START_TOOLS are catalog slugs */ (toolBySlug(slug)))).join("\n        ")}
       </section>${categories}`,
     structuredData: [
       {
@@ -238,17 +243,17 @@ function toolsIndexHtml(origin, { newLook = false } = {}) {
 
 const LIVE_PLACEHOLDER = "https://example.com/page";
 
-const placeholderFields = (tool) => ({
+const placeholderFields = (/** @type {FreeTool} */ tool) => ({
   ...tool,
-  fields: tool.fields.map((field) =>
+  fields: tool.fields.map((/** @type {(typeof tool.fields)[number]} */ field) =>
     field.name === "url" ? { ...field, value: "", placeholder: LIVE_PLACEHOLDER } : field
   )
 });
 
-function toolPageHtml(origin, tool, { newLook = false } = {}) {
+function toolPageHtml(/** @type {string} */ origin, /** @type {FreeTool} */ tool, { newLook = false } = {}) {
   const shown = newLook && tool.live ? placeholderFields(tool) : tool;
   const values = defaultValues(shown);
-  const related = tool.related.map(toolBySlug).filter(Boolean);
+  const related = /** @type {FreeTool[]} */ (tool.related.map(toolBySlug).filter(Boolean));
   const workspace = tool.checklist
     ? renderChecklist(SEO_CHECKLIST)
     : `<div class="tool-workspace${newLook && tool.live ? " is-live" : ""}" data-tool="${esc(tool.slug)}">
@@ -267,7 +272,7 @@ function toolPageHtml(origin, tool, { newLook = false } = {}) {
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">
           <div class="tool-panel-head"><h2 id="tool-output-title">Result</h2></div>
           <div data-tool-output>
-        ${renderOutput(tool.generate(values))}
+        ${renderOutput(/** @type {NonNullable<FreeTool["generate"]>} tools without a checklist have one */ (tool.generate)(values))}
           </div>${
             newLook && tool.live
               ? `
@@ -290,12 +295,12 @@ function toolPageHtml(origin, tool, { newLook = false } = {}) {
       <section class="band" aria-labelledby="how-title">
         <h2 id="how-title">How to use the ${esc(lowerFirst(tool.name))}</h2>
         <p>${esc(`The ${lowerFirst(tool.name)} is free, needs no account and takes ${tool.howTo.length} steps:`)}</p>
-        <ol class="steps">${tool.howTo.map((step) => `<li>${esc(step)}</li>`).join("")}</ol>
+        <ol class="steps">${tool.howTo.map((/** @type {string} */ step) => `<li>${esc(step)}</li>`).join("")}</ol>
       </section>
       <section class="band" aria-labelledby="related-title">
         <h2 id="related-title">Related tools</h2>
         <div class="tool-grid">
-          ${related.map((item) => toolCard(origin, item)).join("\n          ")}
+          ${related.map((/** @type {FreeTool} */ item) => toolCard(origin, item)).join("\n          ")}
         </div>
         <p class="tools-lede"><a href="${origin}/tools">See all ${toolCount} free tools</a></p>
       </section>`,

@@ -10,6 +10,9 @@ import { isAiBudgetError, meteredAiFetch } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {Error & { paid?: boolean, status?: number, retryAfter?: number }} TranslatorError */
+/** @typedef {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} TranslatorFetch */
+
 const BATCH_SIZE = 50;
 const CONCURRENCY = 3;
 const PENDING_MINUTES = 10;
@@ -22,14 +25,14 @@ const SCHEMA = {
   additionalProperties: false
 };
 
-export const translatorConfigured = (env) => Boolean(env.AI_VISIBILITY_ANTHROPIC_API_KEY);
+export const translatorConfigured = (/** @type {Env} */ env) => Boolean(env.AI_VISIBILITY_ANTHROPIC_API_KEY);
 
 const REPORT_AUDIENCE = "for the owner of a website reading an SEO audit.";
 export const UI_TRANSLATION_MODEL = "claude-sonnet-5-6";
 export const UI_AUDIENCE =
   "for the buttons, labels and messages of an SEO audit web app. Some strings are pieces of one sentence split around a number or a name (they may start or end with a space or comma); translate each piece so the sentence still reads naturally when the pieces are joined back in order. Placeholders such as {0} and {1} stand for a number or a name: keep each one exactly as written, once, and move it where the language needs it.";
 
-function translatorPrompt(language, strings, audience = REPORT_AUDIENCE) {
+function translatorPrompt(/** @type {string} */ language, /** @type {string[]} */ strings, audience = REPORT_AUDIENCE) {
   return [
     `Translate each string in the JSON array below from English into ${language}, ${audience}`,
     "Return the translations in the same order, one per input string, with exactly as many items as the input.",
@@ -40,13 +43,19 @@ function translatorPrompt(language, strings, audience = REPORT_AUDIENCE) {
   ].join("\n");
 }
 
-function paidFailure(message) {
-  const error = new Error(message);
+function paidFailure(/** @type {string} */ message) {
+  const error = /** @type {TranslatorError} */ (new Error(message));
   error.paid = true;
   return error;
 }
 
-export async function translateBatch(env, language, strings, fetcher, audience = REPORT_AUDIENCE) {
+export async function translateBatch(
+  /** @type {Env} */ env,
+  /** @type {string} */ language,
+  /** @type {string[]} */ strings,
+  /** @type {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} */ fetcher,
+  audience = REPORT_AUDIENCE
+) {
   const model =
     audience === UI_AUDIENCE
       ? cleanText(env.AI_TRANSLATION_MODEL || "", 80) || UI_TRANSLATION_MODEL
@@ -72,45 +81,56 @@ export async function translateBatch(env, language, strings, fetcher, audience =
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
-    const error = new Error(`The translator answered ${response.status}.`);
+    const error = /** @type {TranslatorError} */ (new Error(`The translator answered ${response.status}.`));
     error.status = response.status;
     error.retryAfter = Number(response.headers.get("retry-after")) || 0;
     throw error;
   }
   if (payload.stop_reason !== "end_turn") throw paidFailure("The translator stopped early.");
-  const text = (payload.content || []).find((block) => block.type === "text")?.text || "";
+  const text =
+    (payload.content || []).find((/** @type {{ type?: string }} */ block) => block.type === "text")?.text || "";
   const translations = parseJson(text, null)?.translations;
   if (!Array.isArray(translations) || translations.length !== strings.length) {
     throw paidFailure("The translator returned a different number of strings.");
   }
-  return strings.map((source, index) => [source, cleanText(translations[index], 4000) || source]);
+  return strings.map((/** @type {string} */ source, /** @type {number} */ index) => [
+    source,
+    cleanText(translations[index], 4000) || source
+  ]);
 }
 
 const RETRY_DELAYS_MS = [2_000, 8_000];
 const MAX_RETRY_AFTER_MS = 20_000;
-const retryable = (error) =>
+const retryable = (/** @type {TranslatorError} */ error) =>
   !isAiBudgetError(error) &&
   ([429, 500, 502, 503, 529].includes(Number(error?.status)) || error?.name === "TimeoutError");
-const defaultWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const defaultWait = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function translateBatchWithRetry(env, language, strings, fetcher, { audience, wait = defaultWait } = {}) {
+export async function translateBatchWithRetry(
+  /** @type {Env} */ env,
+  /** @type {string} */ language,
+  /** @type {string[]} */ strings,
+  /** @type {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} */ fetcher,
+  /** @type {{ audience?: string, wait?: (ms: number) => Promise<unknown> }} */ { audience, wait = defaultWait } = {}
+) {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await translateBatch(env, language, strings, fetcher, audience);
     } catch (error) {
-      if (attempt >= RETRY_DELAYS_MS.length || !retryable(error)) throw error;
-      await wait(Math.min(MAX_RETRY_AFTER_MS, Math.max(RETRY_DELAYS_MS[attempt], (error.retryAfter || 0) * 1000)));
+      if (attempt >= RETRY_DELAYS_MS.length || !retryable(/** @type {TranslatorError} */ (error))) throw error;
+      const { retryAfter } = /** @type {TranslatorError} */ (error);
+      await wait(Math.min(MAX_RETRY_AFTER_MS, Math.max(RETRY_DELAYS_MS[attempt], (retryAfter || 0) * 1000)));
     }
   }
 }
 
-async function load(request, env) {
+async function load(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const match = new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\/translations\/([a-z]{2})$/);
   const language = match?.[2] || "";
   if (!isReportLanguage(language)) return { response: json({ error: "Pick a supported language." }, 400) };
-  const reportId = decodeURIComponent(match[1]);
+  const reportId = decodeURIComponent(/** @type {RegExpMatchArray} */ (match)[1]);
   const row = await ownerReportRow(env, reportId, access);
   const parsed = row ? parseJson(row.report_json, null) : null;
   if (!parsed) return { response: json({ error: "Report not found." }, 404) };
@@ -118,14 +138,17 @@ async function load(request, env) {
   return { access, reportId, language, paid, report: reportWithAuditRow(parsed, row, reportId) };
 }
 
-const storedRow = (env, reportId, language) =>
+const storedRow = (/** @type {Env} */ env, /** @type {string} */ reportId, /** @type {string} */ language) =>
   env.WAITLIST_DB.prepare(
     `SELECT status, result_json, updated_at FROM report_translations WHERE report_id = ? AND language = ? LIMIT 1`
   )
     .bind(reportId, language)
     .first();
 
-function view(row, { paid, enabled, language }) {
+function view(
+  /** @type {Record<string, unknown> | null | { status: string; result_json: string; }} */ row,
+  /** @type {{ paid: boolean, enabled: boolean, language: string }} */ { paid, enabled, language }
+) {
   return {
     ok: true,
     language,
@@ -138,7 +161,7 @@ function view(row, { paid, enabled, language }) {
   };
 }
 
-export async function getReportTranslation(request, env) {
+export async function getReportTranslation(/** @type {Request} */ request, /** @type {Env} */ env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
   const row = loaded.paid ? await storedRow(env, loaded.reportId, loaded.language) : null;
@@ -146,8 +169,8 @@ export async function getReportTranslation(request, env) {
 }
 
 export async function runReportTranslation(
-  request,
-  env,
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
   { fetcher = safeFetch, now = Date.now(), wait = defaultWait } = {}
 ) {
   const loaded = await load(request, env);
@@ -178,7 +201,13 @@ export async function runReportTranslation(
     batches.push(missing.slice(index, index + BATCH_SIZE));
   let failure = "";
   const pairs = await runBounded(batches, CONCURRENCY, (batch) =>
-    translateBatchWithRetry(env, REPORT_LANGUAGES[language], batch, fetcher, { wait }).catch((error) => {
+    translateBatchWithRetry(
+      env,
+      REPORT_LANGUAGES[/** @type {keyof typeof REPORT_LANGUAGES} */ (language)],
+      batch,
+      fetcher,
+      { wait }
+    ).catch((error) => {
       failure = cleanText(error?.message || "The translator did not answer.", 160);
       return [];
     })

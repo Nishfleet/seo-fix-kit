@@ -729,7 +729,11 @@ async function weeklyMoved(env, ownerEmail, host) {
     )
       .bind(ownerEmail, site, MOVED_HISTORY_DAYS)
       .all();
-    const notes = await siteNotes(env, ownerEmail, siteKey(host)).catch(() => []);
+    const notes = await siteNotes(
+      env,
+      /** @type {string} */ (ownerEmail),
+      /** @type {string} a host that matched a site has a key */ (siteKey(host))
+    ).catch(() => []);
     return whatMoved({ days: rows.results || [], notes, today: new Date().toISOString().slice(0, 10) });
   } catch (error) {
     console.error("Weekly what-moved lines failed", error);

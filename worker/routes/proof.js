@@ -19,6 +19,10 @@ import { parseJson } from "../lib/text.js";
 import { parseJsonBody, z } from "../lib/validation.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
 
+/** @typedef {{ id: string, provider: string, changes_json: string | null, applied_at: string }} ApplicationRow */
+/** @typedef {{ id: string, name: string, test_pages_json: string | null, control_pages_json: string | null, started_at: string, ended_at: string | null }} SplitTestRow */
+/** @typedef {{ metric: string, target: number, by_date: string | null }} GoalRow */
+
 const DAY_MS = 86_400_000;
 const MAX_HISTORY_DAYS = 480;
 const LOCKED = { error: "Proof and forecasts come with the Fix Pack for this report.", code: "PROOF_LOCKED" };
@@ -42,7 +46,12 @@ const SplitBody = z.object({
     .max(400)
 });
 
-async function context(request, env, reportId, { lockedAsData = false } = {}) {
+async function context(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {string} */ reportId,
+  { lockedAsData = false } = {}
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const row = await ownerReportRow(env, reportId, access);
@@ -52,9 +61,9 @@ async function context(request, env, reportId, { lockedAsData = false } = {}) {
   return { access, reportId, host: comparableHost(row.target_host) };
 }
 
-const isoDay = (value) => new Date(value).toISOString().slice(0, 10);
+const isoDay = (/** @type {number} */ value) => new Date(value).toISOString().slice(0, 10);
 
-async function applications(env, ownerEmail, host) {
+async function applications(/** @type {Env} */ env, /** @type {string} */ ownerEmail, /** @type {string} */ host) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, provider, changes_json, applied_at FROM fix_applications
       WHERE owner_email = ? AND site_host IN (?, ?) AND applied_at IS NOT NULL AND rolled_back_at IS NULL
@@ -62,16 +71,16 @@ async function applications(env, ownerEmail, host) {
   )
     .bind(ownerEmail, host, `www.${host}`)
     .all();
-  return (rows.results || []).map((row) => {
+  return /** @type {ApplicationRow[]} */ (rows.results || []).map((row) => {
     const changes = parseJson(row.changes_json, []);
     const pages = [
       ...new Set((Array.isArray(changes) ? changes : []).map((change) => change?.pageUrl).filter(Boolean))
     ];
-    const fields = [...new Set(changes.map((change) => change?.key).filter(Boolean))];
+    const fields = [...new Set(changes.map((/** @type {{ key?: string }} */ change) => change?.key).filter(Boolean))];
     return {
       id: row.id,
       source: row.provider,
-      label: `${PROVIDER_LABELS[row.provider] || row.provider}: ${fields.join(", ") || "fixes"} on ${pages.length} page${pages.length === 1 ? "" : "s"}`,
+      label: `${PROVIDER_LABELS[/** @type {keyof typeof PROVIDER_LABELS} */ (row.provider)] || row.provider}: ${fields.join(", ") || "fixes"} on ${pages.length} page${pages.length === 1 ? "" : "s"}`,
       appliedAt: row.applied_at,
       pages,
       fields
@@ -79,14 +88,14 @@ async function applications(env, ownerEmail, host) {
   });
 }
 
-async function splitTests(env, ownerEmail, host) {
+async function splitTests(/** @type {Env} */ env, /** @type {string} */ ownerEmail, /** @type {string} */ host) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, name, test_pages_json, control_pages_json, started_at, ended_at FROM split_tests
       WHERE owner_email = ? AND site_host = ? ORDER BY created_at DESC LIMIT 20`
   )
     .bind(ownerEmail, host)
     .all();
-  return (rows.results || []).map((row) => ({
+  return /** @type {SplitTestRow[]} */ (rows.results || []).map((row) => ({
     id: row.id,
     name: row.name,
     testPages: parseJson(row.test_pages_json, []),
@@ -96,16 +105,24 @@ async function splitTests(env, ownerEmail, host) {
   }));
 }
 
-async function goals(env, ownerEmail, host) {
+async function goals(/** @type {Env} */ env, /** @type {string} */ ownerEmail, /** @type {string} */ host) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT metric, target, by_date FROM site_goals WHERE owner_email = ? AND site_host = ? ORDER BY metric`
   )
     .bind(ownerEmail, host)
     .all();
-  return (rows.results || []).map((row) => ({ metric: row.metric, target: Number(row.target), by: row.by_date || "" }));
+  return /** @type {GoalRow[]} */ (rows.results || []).map((row) => ({
+    metric: row.metric,
+    target: Number(row.target),
+    by: row.by_date || ""
+  }));
 }
 
-export async function getProof(request, env, params) {
+export async function getProof(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id: string }} */ params
+) {
   const loaded = await context(request, env, params.id, { lockedAsData: true });
   if (loaded.response) return loaded.response;
   const { ownerEmail } = loaded.access;
@@ -128,12 +145,20 @@ export async function getProof(request, env, params) {
     pages,
     startDate: isoDay(Math.min(earliest, now - 31 * DAY_MS)),
     endDate: isoDay(now)
-  }).catch(() => ({ connected: false, daily: [], analytics: [], history: [] }));
+  }).catch(
+    () =>
+      /** @type {Awaited<ReturnType<typeof proofSearchData>>} */ ({
+        connected: false,
+        daily: [],
+        analytics: [],
+        history: []
+      })
+  );
   const calls = await callRailRows(env, ownerEmail, loaded.host, isoDay(earliest)).catch(() => []);
   return jsonNoStore({
     ok: true,
     connected: data.connected,
-    hasAnalytics: Boolean(data.hasAnalytics),
+    hasAnalytics: Boolean(/** @type {{ hasAnalytics?: boolean }} */ (data).hasAnalytics),
     hasCalls: calls.length > 0,
     impact: impactCalls(fixImpact(applied, data.daily, { now }), applied, calls, loaded.host).map((row) => {
       const test = workedIfFor(applied.find((item) => item.id === row.id)?.fields || []);
@@ -152,7 +177,11 @@ export async function getProof(request, env, params) {
   });
 }
 
-export async function saveGoal(request, env, params) {
+export async function saveGoal(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id: string }} */ params
+) {
   const loaded = await context(request, env, params.id);
   if (loaded.response) return loaded.response;
   const parsed = await parseJsonBody(request, GoalBody);
@@ -174,7 +203,11 @@ export async function saveGoal(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
-export async function startSplitTest(request, env, params) {
+export async function startSplitTest(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id: string }} */ params
+) {
   const loaded = await context(request, env, params.id);
   if (loaded.response) return loaded.response;
   const parsed = await parseJsonBody(request, SplitBody);
@@ -217,7 +250,11 @@ export async function startSplitTest(request, env, params) {
   );
 }
 
-export async function endSplitTest(request, env, params) {
+export async function endSplitTest(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id: string, testId?: string }} */ params
+) {
   const loaded = await context(request, env, params.id);
   if (loaded.response) return loaded.response;
   const result = await env.WAITLIST_DB.prepare(

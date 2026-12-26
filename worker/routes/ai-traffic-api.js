@@ -16,18 +16,20 @@ import { paidDataCovers, paidPlanKey } from "../lib/spend-budget.js";
 import { dayWindow } from "../lib/text.js";
 import { crawlerHitsView } from "./crawler-hits.js";
 
+/** @typedef {import("../lib/auth.js").ApiAccess} ApiAccess */
+
 export const AI_REFERRAL_PERIODS = { "7d": 7, "28d": 28, "90d": 90 };
 export const AI_REFERRAL_REPORTS_PER_DAY = 100;
 const PATH = /^\/v1\/sites\/([^/]+)\/(ai-crawlers|ai-referrals)$/;
 
-async function siteCovered(env, access, host) {
+async function siteCovered(/** @type {Env} */ env, /** @type {ApiAccess} */ access, /** @type {string} */ host) {
   for (const candidate of [host, `www.${host}`]) {
     if (await paidPlanKey(env, access.ownerEmail, access.accessMode, { host: candidate })) return true;
   }
   return false;
 }
 
-async function siteAccess(request, env) {
+async function siteAccess(/** @type {Request} */ request, /** @type {Env} */ env) {
   const origin = new URL(request.url).origin;
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
@@ -49,7 +51,7 @@ async function siteAccess(request, env) {
   return { access, host, origin };
 }
 
-async function beaconHost(env, ownerEmail, host) {
+async function beaconHost(/** @type {Env} */ env, /** @type {string} */ ownerEmail, /** @type {string} */ host) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT target_host FROM crawler_beacons WHERE owner_email = ? AND target_host IN (?, ?) LIMIT 1`
   )
@@ -58,7 +60,7 @@ async function beaconHost(env, ownerEmail, host) {
   return row?.target_host || "";
 }
 
-export async function apiGetAiCrawlers(request, env) {
+export async function apiGetAiCrawlers(/** @type {Request} */ request, /** @type {Env} */ env) {
   const site = await siteAccess(request, env);
   if (site.response) return site.response;
   const stored = await beaconHost(env, site.access.ownerEmail, site.host);
@@ -70,14 +72,21 @@ export async function apiGetAiCrawlers(request, env) {
       message: `No crawler beacon is set up for ${site.host}. Open the site's report in ${site.origin}/beta, choose AI crawlers, and add the beacon snippet to your server or CDN.`
     });
   }
-  return jsonNoStore({ site: stored, ...(await crawlerHitsView(env, site.access.ownerEmail, stored)) });
+  return jsonNoStore({
+    site: stored,
+    ...(await crawlerHitsView(
+      env,
+      /** @type {string} the signed-in owner */ (site.access.ownerEmail),
+      /** @type {string} a saved site name */ (stored)
+    ))
+  });
 }
 
-export async function apiGetAiReferrals(request, env) {
+export async function apiGetAiReferrals(/** @type {Request} */ request, /** @type {Env} */ env) {
   const site = await siteAccess(request, env);
   if (site.response) return site.response;
   const period = new URL(request.url).searchParams.get("period") || "28d";
-  const days = AI_REFERRAL_PERIODS[period];
+  const days = AI_REFERRAL_PERIODS[/** @type {keyof typeof AI_REFERRAL_PERIODS} */ (period)];
   if (!days) {
     return jsonNoStore({ error: `period must be one of ${Object.keys(AI_REFERRAL_PERIODS).join(", ")}.` }, 400);
   }
@@ -130,7 +139,13 @@ export async function apiGetAiReferrals(request, env) {
         { startDate: `${days}daysAgo`, endDate: "yesterday" },
         site.host
       ),
-      stored ? crawlerHitsView(env, ownerEmail, stored).catch(() => null) : null
+      stored
+        ? crawlerHitsView(
+            env,
+            /** @type {string} the signed-in owner */ (ownerEmail),
+            /** @type {string} a saved site name */ (stored)
+          ).catch(() => null)
+        : null
     ]);
     return jsonNoStore({
       ok: true,

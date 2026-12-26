@@ -9,12 +9,17 @@ const TIMEOUT_MS = 60_000;
 const CACHE_MS = 7 * 86_400_000;
 export const BACKLINKS_CALL_COST_USD = 0.03;
 
+/** @param {string} domain */
 export const vendorBacklinksKey = (domain) => `link-cache/dataforseo-backlinks/${domain}.json`;
 
+/** @param {Env} env */
 export function vendorBacklinksOn(env) {
   return dataForSeoOn(env) && String(env?.PAID_BACKLINKS ?? "").trim() !== "false";
 }
 
+/** @param {Env} env
+ * @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher
+ * @param {string} domain */
 async function askBacklinks(env, domain, fetcher) {
   const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
   const response = await fetcher(BACKLINKS_URL, {
@@ -41,6 +46,9 @@ async function askBacklinks(env, domain, fetcher) {
   return payload;
 }
 
+/** @param {Env} env
+ * @param {{ owner_email?: string | null, access_mode?: string | null }} job
+ * @param {string} domain */
 export async function vendorBacklinksFor(env, job, domain, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!vendorBacklinksOn(env) || !env.REPORTS || !domain) return null;
   const ownerEmail = String(job?.owner_email || "");

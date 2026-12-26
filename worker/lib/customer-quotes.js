@@ -2,12 +2,13 @@ export const QUOTE_LIMIT = 6;
 
 const QUOTE_CACHE_SECONDS = 300;
 
+/** @param {number} limit */
 function quoteCacheKey(limit) {
   return `https://quotes.cache.invalid/approved?limit=${limit}`;
 }
 
 function quoteCache() {
-  return globalThis.caches?.default || null;
+  return /** @type {{ caches?: { default?: Cache } }} */ (/** @type {unknown} */ (globalThis)).caches?.default || null;
 }
 
 export async function forgetApprovedQuotes() {
@@ -16,6 +17,7 @@ export async function forgetApprovedQuotes() {
     .catch(() => false);
 }
 
+/** @param {Env} env */
 export async function approvedQuotes(env, limit = QUOTE_LIMIT) {
   if (!env?.WAITLIST_DB) return [];
   const cache = quoteCache();
@@ -33,6 +35,8 @@ export async function approvedQuotes(env, limit = QUOTE_LIMIT) {
   return quotes;
 }
 
+/** @param {Env} env
+ * @param {number} limit */
 async function loadApprovedQuotes(env, limit) {
   try {
     const { results = [] } = await env.WAITLIST_DB.prepare(

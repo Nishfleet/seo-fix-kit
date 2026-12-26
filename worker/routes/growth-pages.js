@@ -7,6 +7,9 @@ import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";
 import { fitTitle, publicProductPageHtml } from "./pages.js";
 import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
 
+/** @typedef {import("../../shared/glossary.js").GlossaryExtra} GlossaryExtra */
+/** @typedef {ReturnType<typeof servedIntegrations>[number]} ServedIntegration */
+
 const esc = escapeHtml;
 
 const GROWTH_STYLE = `
@@ -31,12 +34,12 @@ const GROWTH_STYLE = `
       @media (max-width: 860px) { .growth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (max-width: 560px) { .growth-grid { grid-template-columns: 1fr; } }`;
 
-const crumbs = (origin, trail) =>
+const crumbs = (/** @type {string} */ origin, /** @type {string[][]} */ trail) =>
   `<nav class="growth-crumbs" aria-label="Breadcrumb">${trail
     .map(([href, label]) => (href ? `<a href="${origin}${href}">${esc(label)}</a>` : `<span>${esc(label)}</span>`))
     .join(" › ")}</nav>`;
 
-const breadcrumbLd = (origin, trail) => ({
+const breadcrumbLd = (/** @type {string} */ origin, /** @type {string[][]} */ trail) => ({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: trail.map(([href, label], index) => ({
@@ -47,7 +50,7 @@ const breadcrumbLd = (origin, trail) => ({
   }))
 });
 
-const itemListLd = (origin, name, items) => ({
+const itemListLd = (/** @type {string} */ origin, /** @type {string} */ name, /** @type {string[][]} */ items) => ({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name,
@@ -59,12 +62,19 @@ const itemListLd = (origin, name, items) => ({
   }))
 });
 
-const card = (origin, href, title, text, tag = "", tagClass = "") =>
+const card = (
+  /** @type {string} */ origin,
+  /** @type {string} */ href,
+  /** @type {string} */ title,
+  /** @type {string} */ text,
+  tag = "",
+  tagClass = ""
+) =>
   `<a class="card growth-card" href="${origin}${href}">${tag ? `<span class="growth-tag${tagClass}">${esc(tag)}</span>` : ""}<h3>${esc(title)}</h3><p>${esc(text)}</p></a>`;
 
-const list = (items) => items.map((item) => `<li>${esc(item)}</li>`).join("");
+const list = (/** @type {string[]} */ items) => items.map((item) => `<li>${esc(item)}</li>`).join("");
 
-const integrationRows = (origin, items) =>
+const integrationRows = (/** @type {string} */ origin, /** @type {ServedIntegration[]} */ items) =>
   rowListHtml(
     items.map((item) => ({
       href: `${origin}/integrations/${item.slug}`,
@@ -79,12 +89,16 @@ const integrationRows = (origin, items) =>
     }))
   );
 
-const servedIntegrations = (env) => {
+const servedIntegrations = (/** @type {Env | Record<string, unknown>} */ env) => {
   const ready = readyIntegrations(env);
   return INTEGRATIONS.map((item) => integrationAsServed(item, ready));
 };
 
-export function integrationsIndexHtml(origin, env = {}, { newLook = false } = {}) {
+export function integrationsIndexHtml(
+  /** @type {string} */ origin,
+  /** @type {Env | Record<string, unknown>} */ env = {},
+  { newLook = false } = {}
+) {
   const integrations = servedIntegrations(env);
   const live = integrations.filter((item) => item.status === "live").length;
   const sections = INTEGRATION_CATEGORIES.map((category, index) => {
@@ -156,11 +170,18 @@ export function integrationsIndexHtml(origin, env = {}, { newLook = false } = {}
   });
 }
 
-export function integrationHtml(origin, slug, env = {}, { newLook = false } = {}) {
+export function integrationHtml(
+  /** @type {string} */ origin,
+  /** @type {string} */ slug,
+  /** @type {Env | Record<string, unknown>} */ env = {},
+  { newLook = false } = {}
+) {
   const integrations = servedIntegrations(env);
   const item = integrations.find((entry) => entry.slug === slug);
   if (!item) return null;
-  const category = INTEGRATION_CATEGORIES.find((entry) => entry.id === item.category);
+  const category = /** @type {(typeof INTEGRATION_CATEGORIES)[number]} */ (
+    INTEGRATION_CATEGORIES.find((entry) => entry.id === item.category)
+  );
   const siblings = integrations.filter((entry) => entry.category === item.category && entry.slug !== item.slug);
   const trail = [
     ["/integrations", "Integrations"],
@@ -218,11 +239,14 @@ export function integrationHtml(origin, slug, env = {}, { newLook = false } = {}
   });
 }
 
-const firstSentence = (text) => String(text).split(/(?<=[.!?])\s+/)[0];
+const firstSentence = (/** @type {string} */ text) => String(text).split(/(?<=[.!?])\s+/)[0];
 
-const glossaryLink = (origin, entry) => `<a href="${origin}/glossary/${entry.slug}">${esc(entry.term)}</a>`;
+const glossaryLink = (
+  /** @type {string} */ origin,
+  /** @type {{ slug: string; term: string; definition: string; why: string; fix: string; lead?: string; } & GlossaryExtra} */ entry
+) => `<a href="${origin}/glossary/${entry.slug}">${esc(entry.term)}</a>`;
 
-export function glossaryIndexHtml(origin, { newLook = false } = {}) {
+export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const group = newLook ? " data-filter-group" : "";
   const item = newLook ? " data-filter-item" : "";
   const sections = GLOSSARY_CATEGORIES.map((category) => {
@@ -267,7 +291,7 @@ export function glossaryIndexHtml(origin, { newLook = false } = {}) {
   });
 }
 
-export function glossaryTermHtml(origin, slug, { newLook = false } = {}) {
+export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string} */ slug, { newLook = false } = {}) {
   const entry = GLOSSARY_BY_SLUG.get(slug);
   if (!entry) return null;
   const related = (entry.related || []).map((key) => GLOSSARY_BY_SLUG.get(key)).filter((other) => other !== undefined);
@@ -332,7 +356,7 @@ export function glossaryTermHtml(origin, slug, { newLook = false } = {}) {
   });
 }
 
-export function templatesIndexHtml(origin) {
+export function templatesIndexHtml(/** @type {string} */ origin) {
   return publicProductPageHtml({
     origin,
     path: "/templates",
@@ -369,16 +393,17 @@ export function templatesIndexHtml(origin) {
   });
 }
 
-export const templateDownloadPath = (item) => `/templates/${item.slug}/${item.filename}`;
+export const templateDownloadPath = (/** @type {{ slug: string, filename: string }} */ item) =>
+  `/templates/${item.slug}/${item.filename}`;
 
 const CSV_PREVIEW_ROWS = 13;
 
-const csvCells = (line) =>
+const csvCells = (/** @type {string} */ line) =>
   [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((match) =>
     match[1].replace(/^"|"$/g, "").replace(/""/g, '"')
   );
 
-const csvPreview = (content) => {
+const csvPreview = (/** @type {string} */ content) => {
   const text = content.replace(/^\n/, "");
   if (!/,/.test(text.split("\n")[0])) return "";
   const lines = text.trim().split("\n");
@@ -387,7 +412,7 @@ const csvPreview = (content) => {
   const blank = rows[0].map((cell, index) => rows.slice(1).every((row) => !row[index]?.trim()));
   const names = rows[0].filter((cell, index) => blank[index]).map((cell) => cell.trim());
   const trim = names.length && names.length < rows[0].length;
-  const kept = (row) => (trim ? row.filter((cell, index) => !blank[index]) : row);
+  const kept = (/** @type {string[]} */ row) => (trim ? row.filter((cell, index) => !blank[index]) : row);
   const total = lines.length - 1;
   const notes = [
     total > rows.length - 1 ? `First ${rows.length - 1} of ${total} rows. The download has all of them.` : "",
@@ -408,7 +433,7 @@ const csvPreview = (content) => {
   return `<div class="table-scroll csv-wrap"><table class="csv-table" data-trimmed="1"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${notes.length ? `<p class="csv-note">${notes.join(" ")}</p>` : ""}`;
 };
 
-export function templateHtml(origin, slug, { newLook = false } = {}) {
+export function templateHtml(/** @type {string} */ origin, /** @type {string} */ slug, { newLook = false } = {}) {
   const item = TEMPLATES.find((entry) => entry.slug === slug);
   if (!item) return null;
   const trail = [
@@ -458,29 +483,29 @@ export function templateHtml(origin, slug, { newLook = false } = {}) {
   });
 }
 
-export function templateDownload(slug, filename) {
+export function templateDownload(/** @type {string} */ slug, /** @type {string} */ filename) {
   const item = TEMPLATES.find((entry) => entry.slug === slug && entry.filename === filename);
   if (!item) return null;
   return {
     body: item.content,
-    contentType: `${TEMPLATE_TYPES[item.format]}; charset=utf-8`,
+    contentType: `${TEMPLATE_TYPES[/** @type {keyof typeof TEMPLATE_TYPES} */ (item.format)]}; charset=utf-8`,
     filename: item.filename
   };
 }
 
 const FIRST_COMPARISONS = 3;
 
-const compareBlock = (origin, item) => {
+const compareBlock = (/** @type {string} */ origin, /** @type {(typeof COMPARISONS)[number]} */ item) => {
   const href = `${origin}/vs/${item.slug}`;
   return `<li><div class="compare-block-head"><h3><a href="${href}">${esc(item.rival)}</a></h3></div><dl><div><dt>${esc(item.rival)} is stronger at</dt><dd>${esc(item.theyWin[0])}</dd></div><div><dt>SEO Fix Kit is stronger at</dt><dd>${esc(item.weWin[0])}</dd></div></dl><details class="compare-pick"><summary>Which to pick</summary><p>${esc(item.bestFor)}</p></details><p class="compare-block-links"><a href="${href}">Full comparison</a> · <a href="${href}#switching">Why teams switch</a></p></li>`;
 };
 
-const switchLinks = (origin, newLook) =>
+const switchLinks = (/** @type {string} */ origin, /** @type {boolean} */ newLook) =>
   newLook
     ? `<ul class="next-links">${COMPARISONS.map((item) => `<li><a href="${origin}/vs/${item.slug}#switching">Why teams switch from ${esc(item.rival)}<span class="next-arrow" aria-hidden="true">→</span></a></li>`).join("")}</ul>`
     : `<p>${COMPARISONS.map((item) => `<a href="${origin}/vs/${item.slug}#switching">Why teams switch from ${esc(item.rival)}</a>`).join(" · ")}</p>`;
 
-export function comparisonsIndexHtml(origin, { newLook = false } = {}) {
+export function comparisonsIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const covered = newLook ? " hidden" : "";
   return publicProductPageHtml({
     origin,

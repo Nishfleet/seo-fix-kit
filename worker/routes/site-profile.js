@@ -5,6 +5,9 @@ import { jsonNoStore } from "../lib/http.js";
 
 const PATH = /^\/(api|v1)\/sites\/([^/]+)\/profile$/;
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {boolean} api */
 async function access(request, env, api) {
   const status = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
   if (!status.ok) return { error: api ? apiAccessResponse(status) : betaAccessResponse(status) };
@@ -14,6 +17,9 @@ async function access(request, env, api) {
   return { ownerEmail: status.ownerEmail, host };
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {unknown} siteUrlOrHost */
 export async function siteProfileFor(env, ownerEmail, siteUrlOrHost) {
   const host = siteKey(siteUrlOrHost);
   if (!ownerEmail || !host) return { businessSize: "" };
@@ -27,16 +33,18 @@ export async function siteProfileFor(env, ownerEmail, siteUrlOrHost) {
   return { businessSize: businessSize in BUSINESS_SIZES ? businessSize : "" };
 }
 
+/** @param {string} host
+ * @param {{ businessSize: unknown }} profile */
 const profileResponse = (host, profile) =>
   jsonNoStore({ ok: true, site: host, business_size: profile.businessSize, business_sizes: BUSINESS_SIZES });
 
-const read = (api) => async (request, env) => {
+const read = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const owned = await access(request, env, api);
   if (owned.error) return owned.error;
   return profileResponse(owned.host, await siteProfileFor(env, owned.ownerEmail, owned.host));
 };
 
-const write = (api) => async (request, env) => {
+const write = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const owned = await access(request, env, api);
   if (owned.error) return owned.error;
   const input = await request.json().catch(() => null);

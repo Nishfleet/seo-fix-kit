@@ -7,10 +7,15 @@ import { loadGoogleUpdates } from "./site-notes.js";
 const ROWS_PER_INSERT = 16;
 const SHOW_ALERT_DAYS = 30;
 const HISTORY_TABLES = new Set(["search_history", "bing_search_history"]);
+/** @param {string} table */
 const historyTable = (table) => (HISTORY_TABLES.has(table) ? table : "search_history");
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} site */
 export async function loadSearchHistory(env, ownerEmail, site, { table = "search_history" } = {}) {
   if (!env?.WAITLIST_DB || !ownerEmail || !site) return [];
+  /** @type {D1Result<{ day: string, clicks: number, impressions: number }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT day, clicks, impressions FROM ${historyTable(table)} WHERE owner_email = ? AND site = ? ORDER BY day LIMIT 20000`
   )
@@ -19,6 +24,12 @@ export async function loadSearchHistory(env, ownerEmail, site, { table = "search
   return rows.results || [];
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} site
+ * @param {Parameters<typeof mergeSearchHistory>[0]} stored
+ * @param {Parameters<typeof mergeSearchHistory>[1]} fresh
+ * @param {{ daily: { startDate: string, endDate: string } }} ranges */
 export async function saveSearchHistory(
   env,
   ownerEmail,
@@ -48,6 +59,9 @@ export async function saveSearchHistory(
   return merged;
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} siteUrl */
 export async function latestTrafficAlert(env, ownerEmail, siteUrl, now = Date.now()) {
   if (!env?.WAITLIST_DB || !ownerEmail || !siteUrl) return null;
   const row = await env.WAITLIST_DB.prepare(
@@ -68,7 +82,7 @@ export async function latestTrafficAlert(env, ownerEmail, siteUrl, now = Date.no
     clicks: alert.clicks,
     baselineClicks: Math.round(alert.baselineClicks),
     drop: alert.drop,
-    active: row.status === "dropped",
+    active: row?.status === "dropped",
     recoveredDay: alert.recoveredDay || "",
     googleUpdates: alert.googleUpdates || [],
     causes: trafficAlertCauseLines(alert).slice(0, 3),

@@ -45,10 +45,12 @@ export async function writeAdCopy(
     );
   const facts = adCopyFacts(/** @type {import("../../shared/ad-copy.js").AdReport} */ (report), {
     landingUrl,
-    keywords: keywords
-      .map((keyword) => cleanText(keyword, 80))
-      .filter(Boolean)
-      .slice(0, 30)
+    keywords: /** @type {never[]} shared/ad-copy.js infers this from its empty default */ (
+      keywords
+        .map((keyword) => cleanText(keyword, 80))
+        .filter(Boolean)
+        .slice(0, 30)
+    )
   });
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
@@ -82,7 +84,9 @@ export async function writeAdCopy(
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-ad-copy", allowance, now);
   }
-  const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
+  const text =
+    (payload?.content || []).find((/** @type {{ type?: string, text?: string }} */ block) => block.type === "text")
+      ?.text || "";
   const adGroups = validAdGroups(parseJson(text, null));
   if (!adGroups.length)
     throw new AdCopyError("The ad writer didn't return usable ads. Try again.", 502, "AD_COPY_FAILED");

@@ -46,6 +46,7 @@ a:hover{text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
 @media (max-width:480px){main{padding:24px 20px}.row{flex-direction:column-reverse}.row .button,.row button{flex:none;width:100%}}`;
 
+/** @param {{ title: string, body: string, head?: string }} input */
 export function plainPageHtml({ title, body, head = "" }) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">${head}<title>${escapeHtml(title)} · SEO Fix Kit</title><style>${STYLE}</style></head><body><main><div class="brand">${ICON}<span>SEO Fix Kit</span></div>${body}</main></body></html>`;
 }

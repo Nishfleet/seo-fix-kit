@@ -22,12 +22,17 @@ export const LOCAL_AI_PROMPT_CAPS = Object.freeze({
 });
 const KEEP_SNAPSHOTS = 60;
 
+/** @param {{ business?: { checked?: boolean, locations?: import("../../shared/local-depth.js").DepthListing[] } } | null | undefined} googleListings
+ * @param {{ owner_email?: string, target_url?: string, access_mode?: string }} job */
 export function listingForJob(googleListings, job) {
   const business = googleListings?.business;
   if (!business?.checked) return null;
   return pickListing(business.locations || [], safeHostname(job.target_url)).listing || null;
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} site */
 async function localSnapshots(env, ownerEmail, site) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT checked_at, profile_json, grid_json FROM local_snapshots WHERE owner_email = ? AND site = ?
@@ -43,6 +48,12 @@ async function localSnapshots(env, ownerEmail, site) {
   }));
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} site
+ * @param {unknown} profile
+ * @param {unknown} grid
+ * @param {number} now */
 async function saveLocalSnapshot(env, ownerEmail, site, profile, grid, now) {
   const stamp = new Date(now).toISOString();
   await env.WAITLIST_DB.prepare(
@@ -58,19 +69,33 @@ async function saveLocalSnapshot(env, ownerEmail, site, profile, grid, now) {
     .run();
 }
 
+/** @typedef {import("../../shared/local-depth.js").RankGrid} DepthGrid The map grid */
+
+/** @param {Env} env
+ * @param {{ owner_email?: string, target_url?: string, access_mode?: string }} job
+ * @param {{ localSeo: { businessName?: string, address?: string, localKeywords?: string[], enabled?: boolean } | null | undefined, grid: DepthGrid | null | undefined, plan: string, fetcher?: typeof import("../../shared/url-safety.js").safeFetch, now: number }} input2 */
 async function localAiAnswers(env, job, { localSeo, grid, plan, fetcher, now }) {
   const engines = configuredEngines(env);
   const name = localSeo?.businessName || grid?.business?.name || "";
   if (!engines.length || !name) return null;
   const city = cityOf(localSeo?.address || grid?.business?.address || "");
-  const keywords = grid?.status === "ready" ? grid.keywords.map((row) => row.keyword) : localSeo?.localKeywords || [];
-  const prompts = localAiPrompts(keywords, city, LOCAL_AI_PROMPT_CAPS[plan] || 0);
+  const keywords =
+    grid?.status === "ready"
+      ? /** @type {NonNullable<DepthGrid["keywords"]>} */ (grid.keywords).map((row) => row.keyword)
+      : localSeo?.localKeywords || [];
+  const prompts = localAiPrompts(
+    keywords,
+    city,
+    LOCAL_AI_PROMPT_CAPS[/** @type {keyof typeof LOCAL_AI_PROMPT_CAPS} */ (plan)] || 0
+  );
   if (!prompts.length) return null;
   const costs = answerUnitCosts(env, { measured: await recentAnswerCosts(env, now) });
   const engine = engines.sort((a, b) => (costs[a.key] ?? 1) - (costs[b.key] ?? 1))[0];
   const ownerEmail = String(job.owner_email || "");
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  const rivals = (grid?.rivals || []).map((rival) => rival.name).filter(Boolean);
+  const rivals = /** @type {string[]} empty names filtered out */ (
+    /** @type {{ name?: string }[]} */ (grid?.rivals || []).map((rival) => rival.name).filter(Boolean)
+  );
   const host = safeHostname(job.target_url).replace(/^www\./, "");
   const rows = [];
   try {
@@ -82,8 +107,10 @@ async function localAiAnswers(env, job, { localSeo, grid, plan, fetcher, now }) 
         prompt,
         engine: PROVIDER_LABELS[engine.key] || engine.key,
         named: namedInAnswer(answer.text, name),
-        citesSite: (answer.citations || []).some((item) => safeHostname(item.url).replace(/^www\./, "") === host),
-        rivalsNamed: rivals.filter((rival) => namedInAnswer(answer.text, rival)).slice(0, 5),
+        citesSite: (answer.citations || []).some(
+          (/** @type {{ url?: string }} */ item) => safeHostname(item.url).replace(/^www\./, "") === host
+        ),
+        rivalsNamed: rivals.filter((/** @type {string} */ rival) => namedInAnswer(answer.text, rival)).slice(0, 5),
         excerpt: cleanText(answer.text, 400)
       });
     }
@@ -93,6 +120,9 @@ async function localAiAnswers(env, job, { localSeo, grid, plan, fetcher, now }) 
   return rows.length ? { checkedAt: new Date(now).toISOString(), prompts: rows } : null;
 }
 
+/** @param {Env} env
+ * @param {{ owner_email?: string, target_url?: string, access_mode?: string }} job
+ * @param {{ localSeo?: Parameters<typeof localAiAnswers>[2]["localSeo"], localRankGrid?: DepthGrid | null, googleListings?: Parameters<typeof listingForJob>[0], fetcher?: typeof import("../../shared/url-safety.js").safeFetch, now?: number }} [options] */
 export async function localDepthForAudit(
   env,
   job,
@@ -114,7 +144,12 @@ export async function localDepthForAudit(
       reviews: row.profile?.reviews || null,
       performance: row.profile?.performance || null,
       grid: row.grid?.keywords
-        ? { keywords: row.grid.keywords.map((item) => ({ top3: item.top3, points: item.points })) }
+        ? {
+            keywords: row.grid.keywords.map((/** @type {{ top3?: unknown, points?: unknown }} */ item) => ({
+              top3: item.top3,
+              points: item.points
+            }))
+          }
         : null
     }));
     const reviews = reviewCounts({ grid: localRankGrid, listing });

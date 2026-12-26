@@ -14,16 +14,20 @@ import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
+/** @typedef {{ url: string, pages?: { url: string, title?: string }[] }} PlaybookReport */
+/** @typedef {{ reportId: string, report: PlaybookReport }} LoadedReport */
+/** @typedef {{ fetcher?: typeof fetch, privateAddressResolver?: typeof resolvesToPrivateAddress, now?: number }} PlaybookOptions */
+
 const TOO_BIG = "That export is over 8 MB. Export the top 20,000 pages or fewer and try again.";
 
-export const playbookKey = (reportId) => `competitor-playbooks/${reportId}.json`;
+export const playbookKey = (/** @type {string} */ reportId) => `competitor-playbooks/${reportId}.json`;
 
-function reportIdFromPath(rawUrl) {
+function reportIdFromPath(/** @type {string} */ rawUrl) {
   const match = new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\/competitor-playbook$/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
-async function load(request, env) {
+async function load(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const reportId = reportIdFromPath(request.url);
@@ -33,7 +37,7 @@ async function load(request, env) {
   return { reportId, report: reportWithAuditRow(parsed, row, reportId) };
 }
 
-async function apiLoad(request, env) {
+async function apiLoad(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
   const reportId = apiAuditIdFromPath(request.url, "/v1/audits/", "/competitor-playbook");
@@ -42,26 +46,26 @@ async function apiLoad(request, env) {
     return {
       response: jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status)
     };
-  return { reportId: resolved.report.id || reportId, report: resolved.report };
+  return { reportId: /** @type {string} */ (resolved.report.id || reportId), report: resolved.report };
 }
 
-async function storedPlaybook(env, loaded) {
+async function storedPlaybook(/** @type {Env} */ env, /** @type {{ reportId: string }} */ loaded) {
   const object = await env.REPORTS?.get(playbookKey(loaded.reportId));
   const stored = object ? await object.json().catch(() => null) : null;
   return jsonNoStore({ ok: true, playbook: stored?.status === "ready" ? stored : null });
 }
 
-export async function getCompetitorPlaybook(request, env) {
+export async function getCompetitorPlaybook(/** @type {Request} */ request, /** @type {Env} */ env) {
   const loaded = await load(request, env);
-  return loaded.response || storedPlaybook(env, loaded);
+  return loaded.response || storedPlaybook(env, /** @type {LoadedReport} */ (loaded));
 }
 
-export async function apiGetCompetitorPlaybook(request, env) {
+export async function apiGetCompetitorPlaybook(/** @type {Request} */ request, /** @type {Env} */ env) {
   const loaded = await apiLoad(request, env);
-  return loaded.response || storedPlaybook(env, loaded);
+  return loaded.response || storedPlaybook(env, /** @type {LoadedReport} */ (loaded));
 }
 
-async function ownSitemapUrls(report, options) {
+async function ownSitemapUrls(/** @type {PlaybookReport} */ report, /** @type {PlaybookOptions} */ options) {
   try {
     const inventory = await buildCrawlInventory(report.url, {
       maxUrls: PLAYBOOK_MAX_PAGES,
@@ -76,17 +80,30 @@ async function ownSitemapUrls(report, options) {
   }
 }
 
-export async function uploadCompetitorPlaybook(request, env, options = {}) {
+export async function uploadCompetitorPlaybook(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {PlaybookOptions} */ options = {}
+) {
   const loaded = await load(request, env);
-  return loaded.response || playbookFromUpload(request, env, loaded, options);
+  return loaded.response || playbookFromUpload(request, env, /** @type {LoadedReport} */ (loaded), options);
 }
 
-export async function apiUploadCompetitorPlaybook(request, env, options = {}) {
+export async function apiUploadCompetitorPlaybook(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {PlaybookOptions} */ options = {}
+) {
   const loaded = await apiLoad(request, env);
-  return loaded.response || playbookFromUpload(request, env, loaded, options);
+  return loaded.response || playbookFromUpload(request, env, /** @type {LoadedReport} */ (loaded), options);
 }
 
-async function playbookFromUpload(request, env, loaded, options) {
+async function playbookFromUpload(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {LoadedReport} */ loaded,
+  /** @type {PlaybookOptions} */ options
+) {
   if (Number(request.headers.get("content-length") || 0) > PLAYBOOK_MAX_CSV_BYTES) {
     return jsonNoStore({ error: TOO_BIG }, 413);
   }
@@ -95,7 +112,10 @@ async function playbookFromUpload(request, env, loaded, options) {
     ? String(parseJson(raw, {})?.csv || "")
     : raw;
   if (text.length > PLAYBOOK_MAX_CSV_BYTES) return jsonNoStore({ error: TOO_BIG }, 413);
-  const parsed = parseTopPagesCsv(text);
+  const parsed =
+    /** @type {{ ok: boolean, error?: string, domain: string, source: string, pages: NonNullable<ReturnType<typeof parseTopPagesCsv>["pages"]>, assetRows?: number, otherDomainRows?: number, hasTraffic?: boolean }} */ (
+      parseTopPagesCsv(text)
+    );
   if (!parsed.ok) return jsonNoStore({ error: parsed.error }, 422);
   const { report, reportId } = loaded;
   if (parsed.domain === registrableDomain(report.url)) {
@@ -114,7 +134,7 @@ async function playbookFromUpload(request, env, loaded, options) {
   if (playbook.status !== "ready") {
     return jsonNoStore({ error: "No competitor pages could be compared. Check the export has page URLs." }, 422);
   }
-  playbook.upload = {
+  /** @type {typeof playbook & { upload?: unknown }} */ (playbook).upload = {
     domain: parsed.domain,
     rows: parsed.pages.length,
     assetRows: parsed.assetRows,

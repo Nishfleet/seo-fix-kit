@@ -25,7 +25,7 @@ export class VideoFactsError extends Error {
   }
 }
 
-/** @param {import("../env").Env | Record<string, any>} env
+/** @param {Partial<Env>} env
  * @returns {boolean} on only when VIDEO_FACTS_ENABLED is "true" and the Gemini key is set */
 export function videoFactsOn(env) {
   return String(env?.VIDEO_FACTS_ENABLED || "").toLowerCase() === "true" && Boolean(env?.AI_VISIBILITY_GEMINI_API_KEY);
@@ -33,7 +33,7 @@ export function videoFactsOn(env) {
 
 /** @description Reads up to the first 20 minutes of a public YouTube video with Gemini's YouTube-link input and
  * returns the facts said in it, each with its timestamp and a link to that moment. Nothing is sent to anyone.
- * @param {Record<string, any>} env
+ * @param {Env} env
  * @param {{ ownerEmail: string, accessMode?: string, report: any, videoUrl: string, prospect?: string }} input
  * @param {{ fetcher?: typeof fetch, now?: number }} [options] */
 export async function videoFactsFor(
@@ -117,7 +117,9 @@ export async function videoFactsFor(
       );
     throw new VideoFactsError("The video reader didn't answer. Try again in a minute.", 502, "VIDEO_FACTS_FAILED");
   }
-  const text = (payload?.candidates?.[0]?.content?.parts || []).map((part) => String(part?.text || "")).join("");
+  const text = (payload?.candidates?.[0]?.content?.parts || [])
+    .map((/** @type {{ text?: unknown }} */ part) => String(part?.text || ""))
+    .join("");
   const raw = parseJson(text, null);
   if (!raw)
     throw new VideoFactsError("The video reader didn't return usable facts. Try again.", 502, "VIDEO_FACTS_FAILED");

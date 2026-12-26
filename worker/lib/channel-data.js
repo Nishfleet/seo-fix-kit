@@ -17,13 +17,21 @@ const YOUTUBE_TERM_VIDEOS = 10;
 const ETSY_ATTRIBUTE_CHECKS = 30;
 const AMAZON_PAGE_SIZE = 20;
 
-export function googleApiFetch(url, init = {}) {
+/** @typedef {any} PinJson A Pinterest pin (vendor JSON) */
+/** @typedef {any} EtsyJson An Etsy listing (vendor JSON) */
+
+export function googleApiFetch(/** @type {string} */ url, init = {}) {
   const host = new URL(url).hostname;
   if (!GOOGLE_HOSTS.has(host)) return Promise.reject(new VendorError(`Refusing to call ${host}.`));
   return safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(15_000) });
 }
 
-async function getJson(fetcher, url, headers, label) {
+async function getJson(
+  /** @type {typeof googleApiFetch} */ fetcher,
+  /** @type {string} */ url,
+  /** @type {Record<string, string>} */ headers,
+  /** @type {string} */ label
+) {
   let response;
   try {
     response = await fetcher(url, { headers: { accept: "application/json", ...headers } });
@@ -41,8 +49,9 @@ async function getJson(fetcher, url, headers, label) {
   return payload;
 }
 
-const isoDay = (offsetDays) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
-const siteHost = (host) =>
+const isoDay = (/** @type {number} */ offsetDays) =>
+  new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+const siteHost = (/** @type {string} */ host) =>
   String(host || "")
     .replace(/^www\./, "")
     .toLowerCase();
@@ -60,7 +69,11 @@ export function linksBackTo(description = "", host = "") {
   });
 }
 
-export async function youtubeChannelData(accessToken, report, { analytics = false, fetcher = googleApiFetch } = {}) {
+export async function youtubeChannelData(
+  /** @type {string} */ accessToken,
+  /** @type {{ url?: string, origin?: string, pages?: Parameters<typeof youtubeEmbedsByVideo>[0], youtubeEmbeds?: { videos?: { id: string, pages?: string[] }[] } }} */ report,
+  { analytics = false, fetcher = googleApiFetch } = {}
+) {
   const headers = { authorization: `Bearer ${accessToken}` };
   const api = "https://www.googleapis.com/youtube/v3";
   const channels = await getJson(fetcher, `${api}/channels?part=snippet,contentDetails&mine=true`, headers, "YouTube");
@@ -90,7 +103,7 @@ export async function youtubeChannelData(accessToken, report, { analytics = fals
   }
   const host = (() => {
     try {
-      return new URL(report.url || report.origin).hostname;
+      return new URL(/** @type {string} */ (report.url || report.origin)).hostname;
     } catch {
       return "";
     }
@@ -127,7 +140,7 @@ export async function youtubeChannelData(accessToken, report, { analytics = fals
           headers,
           "YouTube Analytics"
         );
-        video.searchTerms = (result.rows || []).map(([term, views]) => ({
+        video.searchTerms = (result.rows || []).map((/** @type {[unknown, unknown]} */ [term, views]) => ({
           term: String(term),
           views: Number(views) || 0
         }));
@@ -147,7 +160,11 @@ export async function youtubeChannelData(accessToken, report, { analytics = fals
   };
 }
 
-export async function pinterestTopPages(accessToken, host, { fetcher = vendorFetch } = {}) {
+export async function pinterestTopPages(
+  /** @type {string} */ accessToken,
+  /** @type {string} */ host,
+  { fetcher = vendorFetch } = {}
+) {
   const headers = { authorization: `Bearer ${accessToken}` };
   const params = new URLSearchParams({
     start_date: isoDay(-90),
@@ -164,7 +181,7 @@ export async function pinterestTopPages(accessToken, host, { fetcher = vendorFet
   );
   const pins = (top.pins || [])
     .slice(0, PINTEREST_TOP_PINS)
-    .map((pin) => ({ id: String(pin.pin_id || ""), metrics: pin.metrics || {}, link: "" }));
+    .map((/** @type {PinJson} */ pin) => ({ id: String(pin.pin_id || ""), metrics: pin.metrics || {}, link: "" }));
   await runBounded(pins, 6, async (pin) => {
     try {
       const detail = await getJson(
@@ -181,12 +198,16 @@ export async function pinterestTopPages(accessToken, host, { fetcher = vendorFet
   return { pinsChecked: pins.length, ...pinsByPage(pins, host) };
 }
 
-export const etsyHeaders = (env, accessToken) => ({
+export const etsyHeaders = (/** @type {Env} */ env, /** @type {string} */ accessToken) => ({
   "x-api-key": `${env.ETSY_KEYSTRING}:${env.ETSY_SHARED_SECRET}`,
   authorization: `Bearer ${accessToken}`
 });
 
-export async function etsyShopId(env, accessToken, { fetcher = vendorFetch } = {}) {
+export async function etsyShopId(
+  /** @type {Env} */ env,
+  /** @type {string} */ accessToken,
+  { fetcher = vendorFetch } = {}
+) {
   const me = await getJson(
     fetcher,
     "https://openapi.etsy.com/v3/application/users/me",
@@ -196,7 +217,11 @@ export async function etsyShopId(env, accessToken, { fetcher = vendorFetch } = {
   return { shopId: String(me.shop_id || ""), userId: String(me.user_id || "") };
 }
 
-export async function etsyListingAudit(env, session, { fetcher = vendorFetch } = {}) {
+export async function etsyListingAudit(
+  /** @type {Env} */ env,
+  /** @type {{ shopId?: string, accessToken: string }} */ session,
+  { fetcher = vendorFetch } = {}
+) {
   if (!session.shopId) throw new VendorError("This Etsy account has no shop yet.", 404);
   const headers = etsyHeaders(env, session.accessToken);
   const base = `https://openapi.etsy.com/v3/application/shops/${encodeURIComponent(session.shopId)}`;
@@ -222,12 +247,12 @@ export async function etsyListingAudit(env, session, { fetcher = vendorFetch } =
     }
   });
   const audited = listings
-    .map((listing) =>
+    .map((/** @type {EtsyJson} */ listing) =>
       auditEtsyListing(listing, {
         properties: properties.has(listing.listing_id) ? properties.get(listing.listing_id) : null
       })
     )
-    .sort((a, b) => a.score - b.score);
+    .sort((/** @type {{ score: number }} */ a, /** @type {{ score: number }} */ b) => a.score - b.score);
   return {
     summary: summarizeEtsyAudit(audited),
     attributesChecked: Math.min(listings.length, ETSY_ATTRIBUTE_CHECKS),
@@ -235,7 +260,10 @@ export async function etsyListingAudit(env, session, { fetcher = vendorFetch } =
   };
 }
 
-export async function amazonListingAudit(session, { fetcher = vendorFetch } = {}) {
+export async function amazonListingAudit(
+  /** @type {{ sellerId?: string, region?: string, accessToken: string, marketplaceId: string }} */ session,
+  { fetcher = vendorFetch } = {}
+) {
   if (!session.sellerId) throw new VendorError("Connect Amazon again so we know your seller ID.", 401, "reconnect");
   const host = spApiHost(session.region);
   const headers = { "x-amz-access-token": session.accessToken, "user-agent": "SEO-Fix-Kit/1.0 (Language=JavaScript)" };

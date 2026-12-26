@@ -6,8 +6,11 @@ export const TOURS = ["first-report"];
 
 const SeenBody = body({ outcome: z.enum(["done", "skipped"]).optional() });
 
-const userOf = (access) => String(access.userEmail || access.memberEmail || access.ownerEmail).toLowerCase();
+const userOf = (/** @type {{ userEmail?: string, memberEmail?: string, ownerEmail?: string }} */ access) =>
+  String(access.userEmail || access.memberEmail || access.ownerEmail).toLowerCase();
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function listTours(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -17,6 +20,8 @@ export async function listTours(request, env) {
   return jsonNoStore({ ok: true, seen: (rows.results || []).map((row) => row.tour) });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function markTourSeen(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

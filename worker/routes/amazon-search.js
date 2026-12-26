@@ -15,6 +15,8 @@ import { ownedLocalReport } from "./local-report.js";
 
 const LOCKED = "Amazon search tracking comes with a Fix Pack, Pro or Agency Workspace.";
 
+/** @param {Request} request
+ * @param {Env} env */
 async function loadSite(request, env) {
   const loaded = await ownedLocalReport(request, env);
   if (loaded.response) return loaded;
@@ -28,6 +30,9 @@ async function loadSite(request, env) {
   return { ...loaded, who, tier, reportId, site: loaded.host.replace(/^www\./, "") };
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, site: string, report: Parameters<typeof amazonSearchView>[1]["report"], tier: Parameters<typeof amazonSearchView>[1]["tier"] }} loaded
+ * @param {Parameters<typeof amazonSearchView>[1]["tracking"]} tracking */
 const view = async (env, loaded, tracking) =>
   amazonSearchView(env, {
     ownerEmail: loaded.ownerEmail,
@@ -37,6 +42,8 @@ const view = async (env, loaded, tracking) =>
     tracking
   });
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getAmazonSearch(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -44,6 +51,8 @@ export async function getAmazonSearch(request, env) {
   return jsonNoStore(await view(env, loaded, await readTracking(env, loaded.ownerEmail, loaded.site)));
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function saveAmazonSearch(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -77,6 +86,8 @@ export async function saveAmazonSearch(request, env) {
   return jsonNoStore(await view(env, loaded, tracking));
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function checkAmazonSearch(request, env, options = {}) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -88,7 +99,9 @@ export async function checkAmazonSearch(request, env, options = {}) {
   const wanted = Array.isArray(body?.keywords)
     ? new Set(cleanAmazonKeywords(body.keywords).map((k) => k.toLowerCase()))
     : null;
-  const keywords = wanted ? tracked.filter((keyword) => wanted.has(keyword.toLowerCase())) : tracked;
+  const keywords = wanted
+    ? tracked.filter((/** @type {string} */ keyword) => wanted.has(keyword.toLowerCase()))
+    : tracked;
   if (!keywords.length) return jsonNoStore({ error: "None of those keywords are tracked." }, 400);
   try {
     const errors = await runAmazonChecks(env, loaded.who, tracking, loaded.report, keywords, options);

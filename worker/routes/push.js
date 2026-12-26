@@ -21,8 +21,10 @@ const SubscriptionBody = body({
 
 const EndpointBody = body({ endpoint: z.string().max(1000) });
 
-const userOf = (access) => String(access.userEmail || access.ownerEmail).toLowerCase();
+const userOf = (/** @type {{ userEmail?: string, ownerEmail?: string }} */ access) =>
+  String(access.userEmail || access.ownerEmail).toLowerCase();
 
+/** @param {Record<string, unknown>} row */
 function subscriptionResponse(row) {
   return {
     id: row.id,
@@ -34,6 +36,7 @@ function subscriptionResponse(row) {
   };
 }
 
+/** @param {{ p256dh: string, auth: string }} keys */
 function validKeys(keys) {
   try {
     const p256dh = b64urlDecode(keys.p256dh);
@@ -43,6 +46,8 @@ function validKeys(keys) {
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getPushSettings(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -61,6 +66,8 @@ export async function getPushSettings(request, env) {
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function savePushSubscription(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -102,9 +109,14 @@ export async function savePushSubscription(request, env) {
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM push_subscriptions WHERE endpoint = ?`)
     .bind(endpoint)
     .first();
-  return jsonNoStore({ ok: true, subscription: subscriptionResponse(row) });
+  return jsonNoStore({
+    ok: true,
+    subscription: subscriptionResponse(/** @type {Record<string, unknown>} the row just saved */ (row))
+  });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function deletePushSubscription(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -116,6 +128,10 @@ export async function deletePushSubscription(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {ExecutionContext} _ctx
+ * @param {{ fetcher?: NonNullable<Parameters<typeof sendPush>[3]>["fetcher"] }} [options] */
 export async function testPush(request, env, _ctx, { fetcher } = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -129,7 +145,7 @@ export async function testPush(request, env, _ctx, { fetcher } = {}) {
   const origin = String(env.SEOFIXKIT_APP_ORIGIN || new URL(request.url).origin).replace(/\/+$/, "");
   const result = await sendPush(
     env,
-    row,
+    /** @type {Parameters<typeof sendPush>[1]} a stored subscription row */ (/** @type {unknown} */ (row)),
     {
       title: "Push alerts are on",
       body: "You'll hear here when something needs you.",

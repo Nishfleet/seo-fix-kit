@@ -12,21 +12,26 @@ import { parseJson } from "../lib/text.js";
 import { playbookKey } from "./competitor-playbook.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
-const reportIdFromPath = (rawUrl) =>
+const reportIdFromPath = (/** @type {string} */ rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
-async function competitorPages(env, reportId) {
+async function competitorPages(/** @type {Env} */ env, /** @type {string} */ reportId) {
   if (!reportId || !env?.REPORTS) return [];
   const object = await env.REPORTS.get(playbookKey(reportId)).catch(() => null);
   const stored = object ? await object.json().catch(() => null) : null;
   return playbookAssetPages(stored);
 }
 
-export async function dataAssetsFor(env, reportId, report, now = Date.now()) {
+export async function dataAssetsFor(
+  /** @type {Env} */ env,
+  /** @type {string} */ reportId,
+  /** @type {Parameters<typeof reportDataAssetInput>[0]} */ report,
+  now = Date.now()
+) {
   return buildDataAssetIdeas(reportDataAssetInput(report, await competitorPages(env, reportId), now));
 }
 
-export async function getReportDataAssets(request, env) {
+export async function getReportDataAssets(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const reportId = reportIdFromPath(request.url);
@@ -37,7 +42,7 @@ export async function getReportDataAssets(request, env) {
   return jsonNoStore({ ok: true, assets: await dataAssetsFor(env, reportId, report) });
 }
 
-export async function apiGetDataAssets(request, env) {
+export async function apiGetDataAssets(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/data-assets");

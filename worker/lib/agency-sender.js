@@ -1,7 +1,7 @@
 import { allowedSenderDomains, resolveSender } from "../../shared/agency-kit.js";
 import { hasAgencyWorkspace } from "./paid-features.js";
 
-export function senderSettingsFromRow(row) {
+export function senderSettingsFromRow(/** @type {Record<string, unknown> | null} */ row) {
   return {
     senderName: row?.sender_name || "",
     replyTo: row?.reply_to || "",
@@ -13,14 +13,18 @@ export function senderSettingsFromRow(row) {
   };
 }
 
-export async function senderSettingsRow(env, owner) {
+export async function senderSettingsRow(/** @type {Env} */ env, /** @type {string} */ owner) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM agency_sender_settings WHERE owner_email = ?`)
     .bind(owner)
     .first()
     .catch(() => null);
 }
 
-export async function clientEmailSender(env, owner, agencyName) {
+export async function clientEmailSender(
+  /** @type {Env} */ env,
+  /** @type {string} */ owner,
+  /** @type {string} */ agencyName
+) {
   return resolveSender({
     fallback: String(env.SEOFIXKIT_EMAIL_FROM || ""),
     settings: senderSettingsFromRow(
@@ -31,6 +35,7 @@ export async function clientEmailSender(env, owner, agencyName) {
   });
 }
 
+/** @param {{ agencyName?: string, logoUrl?: string, brandColor?: string, footerText?: string }} [branding] @param {{ brandName?: string }} [sender] */
 export function clientEmailBrand(branding = {}, sender = {}) {
   return {
     name: sender.brandName || branding.agencyName || "",

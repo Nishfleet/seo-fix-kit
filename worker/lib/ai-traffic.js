@@ -6,6 +6,8 @@ const ANSWER_LOOKBACK_DAYS = 90;
 export const AI_TRAFFIC_ROWS = 5000;
 export const AI_ANSWER_ENGINES = Object.freeze({ google: "Google AI Overviews", bing: "Copilot" });
 
+/** @typedef {{ source: string, day: string, impressions: number | null, clicks: number | null, citations: number | null, estimated: number | null, hours: number | null }} AnswerRow A gsc_ai_history row */
+/** @param {number} ms */
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** @param {unknown} host */
 const bare = (host) =>
@@ -17,6 +19,10 @@ const marks = (list) => list.map(() => "?").join(", ");
 /** @param {unknown} value */
 const int = (value) => Math.round(Number(value) || 0);
 
+/** @param {Env} env
+ * @param {string} owner
+ * @param {string[]} hosts
+ * @param {string} since */
 export async function crawlToVisitFor(env, owner, hosts, since, now = Date.now()) {
   const [hits, visits] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -33,38 +39,56 @@ export async function crawlToVisitFor(env, owner, hosts, since, now = Date.now()
       .all()
       .catch(() => ({ results: [] }))
   ]);
-  return crawlToVisit(hits.results || [], visits.results || [], { now });
+  return crawlToVisit(
+    /** @type {Array<{ day: string, crawler: string, hits: number }>} */ (hits.results || []),
+    /** @type {Array<{ day: string, engine: string, views: number }>} */ (visits.results || []),
+    { now }
+  );
 }
 
+/** @param {{ aiReferrals?: { sessions?: number, keyEvents?: number, sources?: Array<{ source?: string, sessions?: number, keyEvents?: number }> }, range?: unknown } | null | undefined} search */
 function referralView(search) {
   const ai = search?.aiReferrals;
-  if (!(Number(ai?.sessions) > 0)) return null;
+  if (!ai || !(Number(ai.sessions) > 0)) return null;
   return {
     sessions: int(ai.sessions),
     keyEvents: int(ai.keyEvents),
     engines: (ai.sources || [])
-      .filter((row) => Number(row?.sessions) > 0)
-      .map((row) => ({ engine: String(row.source), sessions: int(row.sessions), keyEvents: int(row.keyEvents) })),
-    range: search.range || null
+      .filter((/** @type {{ sessions?: number }} */ row) => Number(row?.sessions) > 0)
+      .map((/** @type {{ source?: string, sessions?: number, keyEvents?: number }} */ row) => ({
+        engine: String(row.source),
+        sessions: int(row.sessions),
+        keyEvents: int(row.keyEvents)
+      })),
+    range: search?.range || null
   };
 }
 
+/** @param {Env} env
+ * @param {string} owner
+ * @param {string[]} hosts
+ * @param {number} now */
 async function answerTotals(env, owner, hosts, now) {
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT source, day, impressions, clicks, citations, estimated, hours FROM gsc_ai_history WHERE owner_email = ? AND
+  const { results = [] } = /** @type {D1Result<AnswerRow>} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT source, day, impressions, clicks, citations, estimated, hours FROM gsc_ai_history WHERE owner_email = ? AND
       target_host IN (${marks(hosts)}) AND day >= ? ORDER BY day`
-  )
-    .bind(owner, ...hosts, isoDay(now - ANSWER_LOOKBACK_DAYS * DAY_MS))
-    .all();
+    )
+      .bind(owner, ...hosts, isoDay(now - ANSWER_LOOKBACK_DAYS * DAY_MS))
+      .all()
+  );
+  /** @type {Partial<Record<string, { from: string, to: string, impressions: number, clicks: number, citations: number, estimated?: boolean }>>} */
   const answers = {};
   for (const source of Object.keys(AI_ANSWER_ENGINES)) {
+    /** @param {AnswerRow} row */
     const partDay = (row) => Number(row.estimated) === 1 && row.hours !== null && row.hours !== undefined;
     const own = results.filter((row) => row.source === source);
     const whole = own.filter((row) => !partDay(row));
     if (!whole.length) continue;
-    const to = whole.at(-1).day;
+    const to = whole[whole.length - 1].day;
     const from = isoDay(Date.parse(`${to}T00:00:00Z`) - (ANSWER_WINDOW_DAYS - 1) * DAY_MS);
     const days = own.filter((row) => row.day >= from && row.day <= to);
+    /** @param {"impressions" | "clicks" | "citations"} key */
     const sum = (key) => days.reduce((total, row) => total + int(row[key]), 0);
     const totals = {
       from: days[0].day,
@@ -79,6 +103,10 @@ async function answerTotals(env, owner, hosts, now) {
   return Object.keys(answers).length ? answers : null;
 }
 
+/** @param {Env} env
+ * @param {string} owner
+ * @param {string} host
+ * @param {object} [report] */
 export async function aiTrafficForReport(env, owner, host, report = {}, now = Date.now()) {
   const name = bare(host);
   if (!env.WAITLIST_DB || !owner || !name) return null;
@@ -88,7 +116,11 @@ export async function aiTrafficForReport(env, owner, host, report = {}, now = Da
       crawlToVisitFor(env, owner, hosts, isoDay(now - 31 * DAY_MS), now),
       answerTotals(env, owner, hosts, now)
     ]);
-    const referrals = referralView(report?.searchPerformance);
+    const referrals = referralView(
+      /** @type {Parameters<typeof referralView>[0]} */ (
+        /** @type {{ searchPerformance?: unknown } | undefined} */ (report)?.searchPerformance
+      )
+    );
     const crawlers = crawls.engines.length
       ? {
           windowDays: crawls.windowDays,

@@ -4,6 +4,7 @@ import { alertFreeChecksPausedOnce, browserSpentTodayUsd, freeCheckBrowserCeilin
 export const FREE_CHECK_CAPS = { hourly: 200, daily: 1500 };
 export const BROWSERS_KEPT_FOR_PAID = 2;
 
+/** @param {Env} env */
 export function freeCheckCaps(env) {
   return {
     hourly: envLimit(env, "PUBLIC_CHECK_HOURLY_CAP", FREE_CHECK_CAPS.hourly),
@@ -11,19 +12,22 @@ export function freeCheckCaps(env) {
   };
 }
 
+/** @param {Env} env */
 async function browserLimits(env) {
   if (!env?.BROWSER) return null;
   return (await import("@cloudflare/puppeteer")).default.limits(env.BROWSER);
 }
 
+/** @param {{ maxConcurrentSessions?: unknown, activeSessions?: unknown, allowedBrowserAcquisitions?: unknown } | null | undefined} limits */
 export function browsersLeftForFree(limits) {
   const max = Number(limits?.maxConcurrentSessions);
   if (!Number.isFinite(max)) return Infinity;
-  const open = max - (Array.isArray(limits.activeSessions) ? limits.activeSessions.length : 0);
-  const launches = Number(limits.allowedBrowserAcquisitions);
+  const open = max - (Array.isArray(limits?.activeSessions) ? limits.activeSessions.length : 0);
+  const launches = Number(limits?.allowedBrowserAcquisitions);
   return Math.min(open, Number.isFinite(launches) ? launches : Infinity) - BROWSERS_KEPT_FOR_PAID;
 }
 
+/** @param {Env} env */
 export async function freeCheckCapacity(env, { limits = browserLimits, now = Date.now() } = {}) {
   const spent = await browserSpentTodayUsd(env, now);
   const ceiling = freeCheckBrowserCeiling(env);

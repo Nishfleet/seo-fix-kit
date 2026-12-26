@@ -7,9 +7,6 @@ TS2339: Property 'domain' does not exist on type '{}'.
 TS2339: Property 'domain' does not exist on type '{}'.
 TS2339: Property 'domain' does not exist on type '{}'.
 TS2339: Property 'domain' does not exist on type '{}'.
-TS2339: Property 'error' does not exist on type '{ ok: boolean; }'.
-TS2339: Property 'error' does not exist on type '{ ok: boolean; }'.
-TS2339: Property 'error' does not exist on type '{ ok: boolean; }'.
 TS2339: Property 'id' does not exist on type '{}'.
 TS2339: Property 'last_checked_at' does not exist on type '{}'.
 TS2339: Property 'last_error' does not exist on type '{}'.
@@ -20,8 +17,6 @@ TS2339: Property 'verification_token' does not exist on type '{}'.
 TS2339: Property 'verification_token' does not exist on type '{}'.
 TS2339: Property 'verification_token' does not exist on type '{}'.
 TS2339: Property 'verified_at' does not exist on type '{}'.
-TS7006: Parameter 'data' implicitly has an 'any' type.
-TS7006: Parameter 'data' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

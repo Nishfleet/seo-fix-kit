@@ -23,6 +23,9 @@ const TIMEOUT_MS = 120_000;
 const STALE_MS = 7 * 86_400_000;
 
 export class ReviewThemesError extends Error {
+  /** @param {string} message
+   * @param {number} status
+   * @param {string} code */
   constructor(message, status, code) {
     super(message);
     this.status = status;
@@ -30,11 +33,15 @@ export class ReviewThemesError extends Error {
   }
 }
 
+/** @param {string} site */
 const bare = (site) =>
   String(site || "")
     .toLowerCase()
     .replace(/^www\./, "");
 
+/** @param {Env} env
+ * @param {{ cid?: string, name?: string }} rival
+ * @param {{ gl: string, fetcher: typeof import("../../shared/url-safety.js").safeFetch, allowance: { take: (usd: number) => Promise<boolean>, refund: (usd: number) => void } }} input2 */
 async function rivalReviews(env, rival, { gl, fetcher, allowance }) {
   const reviews = [];
   let nextPageToken = "";
@@ -66,6 +73,8 @@ async function rivalReviews(env, rival, { gl, fetcher, allowance }) {
   return reviews;
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, accessMode: unknown, host: string, report: { id?: string, localRankGrid?: { rivals?: { name?: string, cid?: string }[], market?: unknown } | null } | null | undefined }} input1 */
 export async function runReviewThemes(
   env,
   { ownerEmail, accessMode, host, report },
@@ -99,7 +108,7 @@ export async function runReviewThemes(
       throw new ReviewThemesError("We need at least 5 reviews with text to find themes.", 409, "TOO_FEW_REVIEWS");
     }
     const rivals = (report?.localRankGrid?.rivals || [])
-      .filter((rival) => rival?.cid && rival.name)
+      .filter((/** @type {{ cid?: string, name?: string }} */ rival) => rival?.cid && rival.name)
       .slice(0, REVIEW_THEME_LIMITS.rivals);
     if (String(env.SERPER_API_KEY || "").trim()) {
       const gl = String(report?.localRankGrid?.market || "us").toLowerCase();
@@ -142,13 +151,19 @@ export async function runReviewThemes(
       if (!vendorCallBilled(error)) allowance.refund(REVIEW_THEMES_COST_USD);
       throw error;
     }
-    const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
+    const text =
+      (payload?.content || []).find((/** @type {{ type?: string, text?: string }} */ block) => block.type === "text")
+        ?.text || "";
     const ids = new Set(groups.flatMap((group) => group.reviews.map((review) => review.id)));
     const tags = parseThemeTags(parseJson(text, null), ids);
     if (!tags.size)
       throw new ReviewThemesError("The theme reader didn't return usable results. Try again.", 502, "THEMES_FAILED");
     const compared = compareThemes(groups.map((group) => themeProfile(group, tags)));
-    const result = { checkedAt: new Date(now).toISOString(), ...compared };
+    const result =
+      /** @type {{ checkedAt: string, findings?: ReturnType<typeof reviewThemeFindings> } & typeof compared} */ ({
+        checkedAt: new Date(now).toISOString(),
+        ...compared
+      });
     result.findings = reviewThemeFindings(result);
     await env.WAITLIST_DB.prepare(
       `INSERT OR REPLACE INTO review_themes (owner_email, site, checked_at, result_json) VALUES (?, ?, ?, ?)`
@@ -161,6 +176,9 @@ export async function runReviewThemes(
   }
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host */
 export async function latestReviewThemes(env, ownerEmail, host, now = Date.now()) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT result_json FROM review_themes WHERE owner_email = ? AND site = ? ORDER BY checked_at DESC LIMIT 1`
