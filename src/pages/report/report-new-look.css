@@ -1295,6 +1295,11 @@
   :root[data-look="new"] .rnl-checks tbody th {
     font-size: 13px;
   }
+
+  /* A check's notes wrap, so the Score and Change columns stay on the narrowest phones. */
+  :root[data-look="new"] .rnl-checks :is(tbody th, .rnl-check-toggle, .rnl-check-when, .rnl-check-note) {
+    white-space: normal;
+  }
 }
 
 :root[data-look="new"] .rnl-check-label {
@@ -3035,6 +3040,13 @@
 :root[data-look="new"] .nl-insights {
   display: grid;
   gap: 40px;
+}
+
+:root[data-look="new"] .nl-insights-offer {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  padding-inline: 16px;
 }
 
 :root[data-look="new"] .nl-insights-group-name {
