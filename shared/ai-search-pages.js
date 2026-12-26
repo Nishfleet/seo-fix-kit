@@ -3,6 +3,9 @@ import { GENERATIVE_AI_FIRST_DAY } from "./search-data.js";
 export const GENERATIVE_AI_SCOPE = "GENERATIVE_AI";
 export const AI_PAGE_LIMIT = 25;
 
+/** @typedef {{ keys?: unknown[], clicks?: unknown, impressions?: unknown }} SearchRow */
+
+/** @param {SearchRow | null | undefined} row */
 const counts = (row) => ({
   clicks: Math.max(0, Math.round(Number(row?.clicks) || 0)),
   impressions: Math.max(0, Math.round(Number(row?.impressions) || 0))
@@ -11,7 +14,7 @@ const counts = (row) => ({
 /** @param {unknown} rows Search Console rows keyed by page @returns {Map<string, { clicks: number, impressions: number }>} */
 function byPage(rows) {
   const pages = new Map();
-  for (const row of Array.isArray(rows) ? rows : []) {
+  for (const row of Array.isArray(rows) ? /** @type {SearchRow[]} @description Search Console rows */ (rows) : []) {
     const url = String(row?.keys?.[0] || "");
     if (!/^https?:\/\//i.test(url)) continue;
     const value = counts(row);
@@ -21,6 +24,8 @@ function byPage(rows) {
   return pages;
 }
 
+/** @param {number} part
+ * @param {number} whole */
 const share = (part, whole) => (whole > 0 ? Math.min(1, part / whole) : null);
 
 /** @param {{ startDate: string, endDate: string }} range @returns {{ startDate: string, endDate: string } | null}
@@ -64,7 +69,9 @@ export function aiSearchPages({ current, previous, allPages, range, limit = AI_P
         url,
         clicks: value.clicks,
         impressions: value.impressions,
-        previousClicks: before.has(url) ? before.get(url).clicks : null,
+        previousClicks: before.has(url)
+          ? /** @type {{ clicks: number }} @description has() was checked */ (before.get(url)).clicks
+          : null,
         clickShare: whole ? share(value.clicks, whole.clicks) : null,
         impressionShare: whole ? share(value.impressions, whole.impressions) : null
       };

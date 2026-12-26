@@ -1,6 +1,0 @@
-TS2339: Property 'length' does not exist on type 'never'.
-TS2339: Property 'length' does not exist on type 'never'.
-TS2339: Property 'reduce' does not exist on type 'never'.
-TS7006: Parameter 'day' implicitly has an 'any' type.
-TS7006: Parameter 'sum' implicitly has an 'any' type.
-TS7031: Binding element 'snapshots' implicitly has an 'any[]' type.

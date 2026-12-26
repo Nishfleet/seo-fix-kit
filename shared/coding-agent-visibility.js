@@ -61,6 +61,7 @@ const PROSE = new Set([
 ]);
 
 /** @param {string} token
+ * @param {string} manager
  * @returns {string} the package name without a version or extras, like "stripe" from "stripe@^14" or "requests" from
  *   "requests[socks]>=2" */
 function packageName(token, manager) {
@@ -137,12 +138,15 @@ export function importedPackages(text) {
   return found;
 }
 
+/** @param {string} value */
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** @param {unknown} value */
 const slug = (value) =>
   String(value || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "");
 
+/** @param {unknown} host */
 function hostLabel(host) {
   const parts = String(host || "")
     .toLowerCase()
@@ -173,6 +177,10 @@ function entityMatcher(entity = {}) {
   };
 }
 
+/** @typedef {ReturnType<typeof entityMatcher>} Matcher */
+
+/** @param {Matcher} matcher
+ * @param {PackageRef} pkg */
 function ownsPackage(matcher, pkg) {
   const name = pkg.name.toLowerCase();
   if (matcher.packages.has(name)) return true;
@@ -180,6 +188,8 @@ function ownsPackage(matcher, pkg) {
   return matcher.slugs.some((item) => parts.includes(item) || slug(name) === item);
 }
 
+/** @param {Matcher} matcher
+ * @param {string} text */
 function firstMention(matcher, text) {
   let first = -1;
   for (const pattern of matcher.patterns) {
@@ -208,7 +218,9 @@ export function agentPick(text, brand = {}, rivals = []) {
     seen.add(key);
     unique.push(pkg);
   }
+  /** @type {string[]} */
   const installed = [];
+  /** @type {string | null} */
   let pick = null;
   for (const pkg of unique) {
     const owner = entities.find((entity) => ownsPackage(entity, pkg));
@@ -229,13 +241,20 @@ export function agentPick(text, brand = {}, rivals = []) {
   };
 }
 
+/** @param {number} part
+ * @param {number} whole */
 const percent = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
 
+/** @typedef {{ agent: ReturnType<typeof agentPick> }} AskedRow */
+
+/** @param {AskedRow[]} rows
+ * @param {string} name */
 function rates(rows, name) {
   const answers = rows.length;
   const picked = rows.filter((row) => row.agent.pick === name).length;
   const installed = rows.filter((row) => row.agent.installed.includes(name)).length;
   const named = rows.filter((row) => row.agent.named.includes(name)).length;
+  /** @param {number} part */
   const range = (part) => {
     const found = wilsonRange(part, answers);
     return found ? { low: found.low, high: found.high } : null;
@@ -252,18 +271,24 @@ function rates(rows, name) {
   };
 }
 
-/** @param {Array<{ provider: string, prompt: string, error?: string | null, agent?: any }>} samples a run's coding
+/** @param {Array<{ provider: string, prompt: string, error?: string | null, coding?: unknown,
+ *   agent?: ReturnType<typeof agentPick> | null }>} [samples] a run's coding
  *   agent answers
- * @param {{ brand?: any, competitors?: any[], codingAgent?: { readiness?: any } }} plan
- * @returns {any} how often coding agents pick, install and name the brand and each rival, each with its 95% range,
+ * @param {{ brand?: { name?: string, host?: string } | null, competitors?: Array<{ name?: string }> | null,
+ *   codingAgent?: { readiness?: unknown } | null }} [plan]
+ * @returns how often coding agents pick, install and name the brand and each rival, each with its 95% range,
  *   the brand per engine and per question, the packages agents chose most, and the readiness checklist. Null when the
  *   run asked no coding agent question. */
 export function codingAgentSummary(samples = [], plan = {}) {
   const asked = samples.filter((sample) => sample.agent);
   if (!asked.length && !samples.some((sample) => sample.coding)) return null;
-  const answered = asked.filter((sample) => !sample.error);
+  const answered = /** @type {Array<(typeof asked)[number] & AskedRow>} @description asked rows all carry an agent */ (
+    asked.filter((sample) => !sample.error)
+  );
   const brandName = String(plan.brand?.name || plan.brand?.host || "");
-  const rivalNames = (plan.competitors || []).map((entity) => entity.name).filter(Boolean);
+  const rivalNames = /** @type {string[]} @description empty names are filtered out */ (
+    (plan.competitors || []).map((entity) => entity.name).filter(Boolean)
+  );
   const engines = [...new Set(answered.map((sample) => sample.provider))];
   const prompts = [...new Set(answered.map((sample) => sample.prompt))];
   const packageCounts = new Map();
@@ -310,6 +335,7 @@ export function codingAgentSummary(samples = [], plan = {}) {
   };
 }
 
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     return new URL(url).pathname.toLowerCase();
@@ -318,6 +344,13 @@ const pathOf = (url) => {
   }
 };
 
+/** @typedef {string | { href?: string } | null} PageLink */
+/** @typedef {string | { text?: string } | null | undefined} PageText */
+/** @typedef {{ links?: PageLink[] | null, externalLinks?: PageLink[] | null, title?: PageText, metaDescription?: PageText,
+ *   bodySample?: PageText, h1s?: PageText[] | null, schemaTypes?: unknown[] | null }} PageFacts */
+/** @typedef {{ isHtml?: boolean, url?: string, finalUrl?: string, static?: PageFacts | null, rendered?: PageFacts | null }} ReportPage */
+
+/** @param {ReportPage} page */
 const pageLinks = (page) =>
   [...(page.static?.links || []), ...(page.rendered?.links || []), ...(page.static?.externalLinks || [])]
     .map((link) => (typeof link === "string" ? link : link?.href || ""))
@@ -332,13 +365,15 @@ const DEV_WORDS =
 const REGISTRY_LINK =
   /^https?:\/\/(?:www\.)?(?:npmjs\.com\/package\/((?:@[\w.-]+\/)?[\w.-]+)|pypi\.org\/project\/([\w.-]+))/i;
 
-/** @param {any} report the site's latest saved audit report
+/** @param {{ pages?: Array<ReportPage | null> | null } | null} [report] the site's latest saved audit report
  * @returns {{ devTool: boolean, score: number, signals: string[], packages: PackageRef[], docsUrls: string[],
  *   quickstartUrl: string }} whether the site looks like a developer tool, SaaS API or SDK (so coding agents are a
  *   channel worth tracking), the signals behind that, packages it links to on npm or PyPI, and the docs pages worth
  *   reading for install commands */
 export function devToolSignals(report = {}) {
-  const pages = (report?.pages || []).filter((page) => page && page.isHtml !== false);
+  const pages = /** @type {ReportPage[]} @description missing pages are filtered out */ (
+    (report?.pages || []).filter((page) => page && page.isHtml !== false)
+  );
   const links = pages.flatMap(pageLinks);
   const packages = [];
   const seen = new Set();
@@ -400,20 +435,27 @@ export function devToolSignals(report = {}) {
   };
 }
 
-/** @param {{ report?: any, pages?: Array<{ url: string, text: string, ok: boolean }>, packages?: Array<PackageRef &
+/** @typedef {{ llmsTxt?: { ok?: unknown, html?: unknown, url?: string } | null, crawlerAccess?: { agents?: {
+ *   markdown?: { served?: unknown, via?: string }, files?: Array<{ key: string, present?: unknown }> } } | null }} ReadinessReport */
+
+/** @param {{ report?: ReadinessReport | null, pages?: Array<{ url: string, text: string, ok: boolean }>, packages?: Array<PackageRef &
  *   { found: boolean }>, mcpRegistry?: { name: string, url: string } | null }} input the saved report, the docs pages
  *   read without JavaScript, registry lookups for the packages the site names, and a matching MCP Registry entry
  * @returns {{ passed: number, total: number, items: Array<{ key: string, label: string, passed: boolean, detail:
  *   string, fix: string }>, packages: string[] }} the things that decide whether a coding agent can find, install and use the product */
 export function codingAgentReadiness({ report = {}, pages = [], packages = [], mcpRegistry = null } = {}) {
-  const llms = report?.llmsTxt || {};
+  const llms =
+    report?.llmsTxt || /** @type {NonNullable<ReadinessReport["llmsTxt"]>} @description no llms.txt result */ ({});
   const llmsOk = Boolean(llms.ok) && !llms.html;
-  const markdown = report?.crawlerAccess?.agents?.markdown || {};
+  const markdown =
+    report?.crawlerAccess?.agents?.markdown ||
+    /** @type {{ served?: unknown, via?: string }} @description not probed */ ({});
   const mcpCard = (report?.crawlerAccess?.agents?.files || []).find((file) => file.key === "mcpServerCard");
   const read = pages.filter((page) => page.ok);
   const mcpOnSite = read.some((page) => /\bMCP server\b/i.test(page.text));
   const published = packages.filter((pkg) => pkg.found);
   const quickstart = read.find((page) => installCommands(page.text).length);
+  /** @param {PackageRef} pkg */
   const label = (pkg) => `${pkg.name} on ${pkg.manager === "pypi" ? "PyPI" : "npm"}`;
   const items = [
     {
@@ -485,7 +527,13 @@ export function codingAgentReadiness({ report = {}, pages = [], packages = [], m
 /** @param {{ brand: { name?: string, host?: string }, facts?: string, rivals?: string[] }} input
  * @returns {{ system: string, user: string }} the request asking the judge model for tasks a developer would give a
  *   coding agent where the brand is one of the right answers */
-export function codingPromptRequest({ brand = {}, facts = "", rivals = [] } = {}) {
+export function codingPromptRequest(
+  {
+    brand = {},
+    facts = "",
+    rivals = []
+  } = /** @type {{ brand: { name?: string, host?: string }, facts?: string, rivals?: string[] }} @description every field has a default */ ({})
+) {
   return {
     system: `You write test prompts for tracking which tools AI coding agents (Claude Code, Cursor, Codex) choose. Write ${CODING_AGENT_LIMITS.prompts} short tasks a developer would type into a coding agent where this kind of product is a natural pick. Phrase them like real requests, for example "Add auth to this Next.js app" or "Which library should I use to send email from Python?". Never name the product or its alternatives. Vary the language and framework. Reply with JSON only: {"prompts": ["...", "..."]}`,
     user: [
@@ -531,12 +579,15 @@ export function cleanCodingPrompts(list, brand = {}) {
   return out;
 }
 
-/** @param {any} input the owner's change, like { mode: "on", prompts: [...] }
- * @param {any} current the saved settings
- * @returns {{ mode: string, prompts: string[], devTool: boolean | null, readiness: any, checkedAt: string }} */
+/** @param {{ mode?: string, prompts?: unknown } | null | undefined} input the owner's change, like { mode: "on", prompts: [...] }
+ * @param {{ mode?: string, prompts?: unknown, devTool?: unknown, readiness?: unknown, checkedAt?: unknown } | null} [current]
+ *   the saved settings
+ * @returns {{ mode: string, prompts: string[], devTool: boolean | null, readiness: unknown, checkedAt: string }} */
 export function cleanCodingAgentSettings(input, current = {}) {
   const base = {
-    mode: CODING_AGENT_MODES.includes(current?.mode) ? current.mode : "auto",
+    mode: CODING_AGENT_MODES.includes(/** @type {string} @description includes only matches a mode */ (current?.mode))
+      ? /** @type {string} @description it is a listed mode */ (current?.mode)
+      : "auto",
     prompts: cleanCodingPrompts(current?.prompts),
     devTool: typeof current?.devTool === "boolean" ? current.devTool : null,
     readiness: current?.readiness || null,
@@ -545,7 +596,9 @@ export function cleanCodingAgentSettings(input, current = {}) {
   if (!input || typeof input !== "object") return base;
   return {
     ...base,
-    ...(CODING_AGENT_MODES.includes(input.mode) ? { mode: input.mode } : {}),
+    ...(CODING_AGENT_MODES.includes(/** @type {string} @description includes only matches a mode */ (input.mode))
+      ? { mode: input.mode }
+      : {}),
     ...(Array.isArray(input.prompts) ? { prompts: cleanCodingPrompts(input.prompts) } : {})
   };
 }
