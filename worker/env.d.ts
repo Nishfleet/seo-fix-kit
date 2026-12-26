@@ -34,6 +34,8 @@ interface EnvVars {
   AGENCY_BOOKING_URL?: string;
   /** Extra hosts, comma-separated, that serve the app (worker/lib/text.js workerAppHost). */
   SEOFIXKIT_APP_HOSTS?: string;
+  /** The host a customer's report domain points its CNAME at; custom report domains stay off without it. */
+  SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET?: string;
   /** Extra hosts, comma-separated, a Dodo checkout link may point at (worker/routes/billing/dodo-client.js). */
   DODO_SEOFIXKIT_CHECKOUT_HOST_ALLOWLIST?: string;
   /** "true" opens large crawls to every account, "false" pauses them; unset leaves them to Pro and Agency plans. */
@@ -64,6 +66,8 @@ interface EnvVars {
 }
 
 interface EnvSecrets {
+  /** Signs the cookie that keeps a password-protected client report unlocked. */
+  SEOFIXKIT_COOKIE_SECRET?: string;
   /** Seeds each developer webhook's signing secret (worker/lib/webhooks.js). */
   SEOFIXKIT_API_WEBHOOK_SECRET?: string;
   /** Lets an outside renderer save large crawl proof, and signs the proof token handed out with each batch lease. */
@@ -236,6 +240,8 @@ interface EnvSecrets {
   /** Where billing alerts and Fix Pack admin copies go (shared/fulfillment.js adminNotificationEmail). */
   SEOFIXKIT_ADMIN_EMAIL?: string;
   SEOFIXKIT_APP_ORIGIN?: string;
+  /** The CNAME target an agency's custom report domain must point to. */
+  SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET?: string;
   // Web Push alerts (worker/lib/web-push.js). Push stays off until both keys are set.
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;

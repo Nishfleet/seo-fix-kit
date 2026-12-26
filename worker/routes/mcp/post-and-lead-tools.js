@@ -4,6 +4,7 @@ import { apiPostStacks } from "../post-stack.js";
 import { socialLeads } from "../social-leads.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerPostAndLeadTools(server, { call }) {
   server.registerTool(
     "list_post_stacks",

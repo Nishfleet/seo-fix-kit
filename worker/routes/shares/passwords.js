@@ -14,17 +14,25 @@ import { ClientReportUnlockBody } from "./bodies.js";
 
 export const REPORT_SHARE_PASSWORD_PBKDF2_ITERATIONS = 120_000;
 
+/** @typedef {{ id?: unknown, password_hash?: unknown }} SharePasswordRow The parts of a report_share_links row passwords use */
+
+/** @param {SharePasswordRow} share */
 export const clientReportCookieName = (share) =>
   `sfk_report_${String(share.id || "")
     .replace(/[^a-z0-9]/gi, "")
     .slice(0, 36)}`;
 
+/** @param {Env} env
+ * @param {SharePasswordRow} share */
 export async function clientReportCookieValue(env, share) {
   const secret = String(env.SEOFIXKIT_COOKIE_SECRET || "");
   if (!secret) throw new Error("Report cookie signing is not configured. Set the SEOFIXKIT_COOKIE_SECRET secret.");
   return hmacSha256Hex(secret, `${share.id}:${share.password_hash || ""}:client-report`);
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {SharePasswordRow} share */
 export const clientReportCookie = async (request, env, share) =>
   stringifySetCookie({
     name: clientReportCookieName(share),
@@ -36,11 +44,15 @@ export const clientReportCookie = async (request, env, share) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {SharePasswordRow} share */
 export async function clientReportUnlocked(request, env, share) {
   const value = cookieValue(request, clientReportCookieName(share));
   return Boolean(value) && constantTimeEqual(value, await clientReportCookieValue(env, share));
 }
 
+/** @param {Request} request */
 export async function passwordFromRequest(request) {
   const contentType = request.headers.get("content-type") || "";
   if (contentType.includes("application/json")) return parseJsonBody(request, ClientReportUnlockBody);
@@ -63,6 +75,9 @@ const CLIENT_REPORT_UNLOCK_ERROR = "Too many wrong password attempts for this re
 /** @description Counts a password attempt against the link before it is checked. Only wrong passwords stay counted:
  * the caller releases the count when the password is right. The per-link cap only stops networks that have already
  * guessed wrong this hour, so strangers guessing cannot lock the client out.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {SharePasswordRow} [share]
  * @returns {Promise<{ ok: true, release: () => Promise<void> } | { ok: false, error: string, resetAt: string }>}
  */
 export async function clientReportUnlockQuotaStatus(request, env, share = {}) {
@@ -71,7 +86,7 @@ export async function clientReportUnlockQuotaStatus(request, env, share = {}) {
   const shareKey = String(share.id || "")
     .replace(/[^a-f0-9-]/gi, "")
     .slice(0, 40);
-  const quotaCheck = (bucket, limit) => ({
+  const quotaCheck = (/** @type {string} */ bucket, /** @type {number} */ limit) => ({
     bucket,
     limit,
     windowStart: hour.key,
@@ -103,6 +118,10 @@ export async function clientReportUnlockQuotaStatus(request, env, share = {}) {
 
 /** @description Rehashes a share password still stored as unsalted SHA-256 with the PBKDF2 scheme new passwords use,
  * once the right password has been typed. Returns the share as it is now stored.
+ * @template {SharePasswordRow} T
+ * @param {Env} env
+ * @param {T} share
+ * @param {string} password
  */
 export async function upgradeLegacySharePassword(env, share, password) {
   if (String(share.password_hash || "").startsWith("pbkdf2$")) return share;

@@ -39,18 +39,28 @@ import { clientLocaleFor } from "../../lib/workspace-settings.js";
 import { reportBrandingForOwner, reportDomainForHost } from "../shares.js";
 import { nowIso, clientEmailFailed, htmlResponse } from "./common.js";
 
+/** @typedef {{ host: string, name: string | null }} PortalHost A site this client may see */
+/** @typedef {Awaited<ReturnType<typeof reportBrandingForOwner>>} PortalBranding */
+/** @typedef {{ owner: string, hosts: PortalHost[], reportId: string, branding: PortalBranding, origin: string, base: string, userEmail: string }} PortalPage */
+
+/** @typedef {{ report_id: string, id: string, url: string, target_host: string, report_json: string, created_at: string, updated_at: string, title: string | null }} DecisionRow The drafted fix a client is deciding on, with its report */
+/** @typedef {{ id: string, report_json: string, target_host: string, expires_at: string | null }} PortalReportRow */
+/** @typedef {{ id: string, score: number | null, created_at: string, served_error: string | null }} PortalListRow */
+
 const PORTAL_ID = /^[a-f0-9]{16}$/;
 
 const PORTAL_COOKIE = "sfk_portal";
 const LOGIN_MINUTES = 15;
 const SESSION_DAYS = 30;
 
+/** @param {Request} request @param {Env} env */
 async function portalContext(request, env) {
   const url = new URL(request.url);
   const segments = url.pathname.split("/").filter(Boolean).slice(1);
   if (workerAppHost(url.host, env) || !url.host) {
     const pid = segments.shift() || "";
     if (!PORTAL_ID.test(pid)) return null;
+    /** @type {{ owner_email: string } | null} */
     const row = await env.WAITLIST_DB.prepare(`SELECT owner_email FROM agency_portals WHERE id = ?`).bind(pid).first();
     return row ? { owner: row.owner_email, base: `/portal/${pid}`, rest: segments } : null;
   }
@@ -58,7 +68,7 @@ async function portalContext(request, env) {
   return domain ? { owner: domain.owner_email, base: "/portal", rest: segments } : null;
 }
 
-const portalCookie = (request, value, maxAge) =>
+const portalCookie = (/** @type {Request} */ request, /** @type {string} */ value, /** @type {number} */ maxAge) =>
   stringifySetCookie({
     name: PORTAL_COOKIE,
     value,
@@ -69,9 +79,11 @@ const portalCookie = (request, value, maxAge) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request @param {Env} env @param {string} owner */
 async function portalSession(request, env, owner) {
   const token = cookieValue(request, PORTAL_COOKIE);
   if (!token) return null;
+  /** @type {{ email: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT t.email FROM client_portal_tokens t WHERE t.token_hash = ? AND t.kind = 'session' AND t.owner_email = ? AND
       t.expires_at > ? AND EXISTS (SELECT 1 FROM client_portal_users u WHERE u.owner_email = t.owner_email AND u.email =
@@ -82,7 +94,9 @@ async function portalSession(request, env, owner) {
   return row?.email || null;
 }
 
+/** @param {Env} env @param {string} owner @param {string} userEmail */
 async function portalHosts(env, owner, userEmail) {
+  /** @type {D1Result<PortalHost>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT u.host, c.name FROM client_portal_users u LEFT JOIN agency_clients c ON c.owner_email = u.owner_email AND
       c.host = u.host WHERE u.owner_email = ? AND u.email = ? AND u.revoked_at IS NULL AND c.archived_at IS NULL`
@@ -92,6 +106,7 @@ async function portalHosts(env, owner, userEmail) {
   return rows.results;
 }
 
+/** @param {Request} request @param {Env} env @param {string} userEmail */
 async function portalLoginQuota(request, env, userEmail) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [
@@ -112,6 +127,7 @@ async function portalLoginQuota(request, env, userEmail) {
   ]);
 }
 
+/** @param {Request} request @param {Env} env @param {unknown} _params @param {string} origin @param {ExecutionContext} ctx */
 export async function clientPortal(request, env, _params, origin, ctx) {
   const context = await portalContext(request, env);
   if (!context || !(await hasAgencyWorkspace(env, context.owner))) {
@@ -131,8 +147,10 @@ export async function clientPortal(request, env, _params, origin, ctx) {
     reportBrandingForOwner(env, owner),
     clientLocaleFor(env, owner, "")
   ]);
-  const login = (options, locale = workspaceLocale) =>
-    portalLoginHtml({ branding, origin, action: `${base}/login`, minutes: LOGIN_MINUTES, locale, ...options });
+  const login = (
+    /** @type {Omit<NonNullable<Parameters<typeof portalLoginHtml>[0]>, "branding" | "origin" | "action" | "minutes" | "locale">} */ options,
+    locale = workspaceLocale
+  ) => portalLoginHtml({ branding, origin, action: `${base}/login`, minutes: LOGIN_MINUTES, locale, ...options });
   const [action, value] = rest;
   if (request.method === "POST" && action === "login") {
     const form = await request.formData().catch(() => null);
@@ -163,6 +181,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       const link = `${origin}${base}/verify/${token}`;
       const sender = await clientEmailSender(env, owner, branding.agencyName);
       const { language } = await clientLocaleFor(env, owner, userHosts[0].host);
+      /** @param {string} key @param {Parameters<typeof clientText>[2]} [vars] */
       const t = (key, vars) => clientText(language, key, vars);
       const note = t("loginNote", { minutes: LOGIN_MINUTES });
       const subject = t("loginSubject", { agency: sender.brandName || branding.agencyName });
@@ -192,6 +211,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
     )
       .bind(nowIso(), hash, owner, nowIso())
       .run();
+    /** @type {{ email: string } | null} */
     const row = Number(used?.meta?.changes || 0)
       ? await env.WAITLIST_DB.prepare(`SELECT email FROM client_portal_tokens WHERE token_hash = ?`).bind(hash).first()
       : null;
@@ -250,18 +270,22 @@ export async function clientPortal(request, env, _params, origin, ctx) {
   ).catch(() => new Map());
   for (const { host, name } of hosts) {
     const [reports, proposals] = await Promise.all([
-      env.WAITLIST_DB.prepare(
-        `SELECT id, score, created_at, served_error FROM audit_reports WHERE owner_email = ? AND target_host = ? AND
+      /** @type {Promise<D1Result<PortalListRow>>} */ (
+        env.WAITLIST_DB.prepare(
+          `SELECT id, score, created_at, served_error FROM audit_reports WHERE owner_email = ? AND target_host = ? AND
           (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 12`
-      )
-        .bind(owner, host, nowIso())
-        .all(),
-      env.WAITLIST_DB.prepare(
-        `SELECT id, title FROM agency_proposals WHERE owner_email = ? AND host = ? AND revoked_at IS NULL ORDER BY
+        )
+          .bind(owner, host, nowIso())
+          .all()
+      ),
+      /** @type {Promise<D1Result<{ id: string, title: string }>>} */ (
+        env.WAITLIST_DB.prepare(
+          `SELECT id, title FROM agency_proposals WHERE owner_email = ? AND host = ? AND revoked_at IS NULL ORDER BY
           created_at DESC LIMIT 10`
+        )
+          .bind(owner, host)
+          .all()
       )
-        .bind(owner, host)
-        .all()
     ]);
     const latest = reports.results[0]
       ? await env.WAITLIST_DB.prepare(
@@ -289,12 +313,16 @@ export async function clientPortal(request, env, _params, origin, ctx) {
   return htmlResponse(portalHomeHtml({ branding, origin, base, email: userEmail, clients, locale }));
 }
 
-const portalCsrf = async (request) => {
+const portalCsrf = async (/** @type {Request} */ request) => {
   const token = cookieValue(request, PORTAL_COOKIE);
   return token ? hmacSha256Hex(token, "portal-csrf") : "";
 };
 
+/** @typedef {{ id: string, proposed_change: string | null, title: string | null, severity: string | null, page_label: string | null, page_url: string | null }} PendingFixRow */
+
+/** @param {Env} env @param {string} owner @param {string} host */
 async function pendingClientFixes(env, owner, host) {
+  /** @type {D1Result<PendingFixRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT a.id, a.proposed_change, q.title, q.severity, q.page_label, q.page_url FROM repair_agent_actions a JOIN
       repair_queue_items q ON q.id = a.queue_item_id JOIN audit_reports r ON r.id = a.report_id WHERE a.owner_email = ?
@@ -313,6 +341,7 @@ async function pendingClientFixes(env, owner, host) {
   }));
 }
 
+/** @param {Request} request @param {Env} env @param {string} owner @param {string} userEmail */
 async function portalDecisionQuota(request, env, owner, userEmail) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [
@@ -333,8 +362,9 @@ async function portalDecisionQuota(request, env, owner, userEmail) {
   ]);
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx @param {PortalPage} page */
 async function portalDecision(request, env, ctx, { owner, hosts, reportId, branding, origin, base, userEmail }) {
-  const back = (notice) =>
+  const back = (/** @type {string} */ notice) =>
     new Response(null, {
       status: 303,
       headers: secureHeaders({
@@ -357,11 +387,13 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
       403
     );
   }
-  const decision = { approve: "approved", reject: "rejected" }[String(form.get("decision") || "")];
-  const actionId = String(form.get("action_id") || "").slice(0, 80);
+  const choice = String(form?.get("decision") || "");
+  const decision = choice === "approve" ? "approved" : choice === "reject" ? "rejected" : "";
+  const actionId = String(form?.get("action_id") || "").slice(0, 80);
   if (!decision || !actionId) return back("stale");
   const quota = await portalDecisionQuota(request, env, owner, userEmail);
   if (!quota.ok) return back("limit");
+  /** @type {DecisionRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT a.report_id, r.id, r.url, r.target_host, r.report_json, r.created_at, r.updated_at, q.title FROM
       repair_agent_actions a JOIN audit_reports r ON r.id = a.report_id JOIN repair_queue_items q ON q.id =
@@ -384,7 +416,7 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
     );
   }
   const report = { ...parseJson(await reportJsonForRow(env, row), {}), id: row.id };
-  const note = decision === "rejected" ? cleanText(String(form.get("note") || ""), 300) : "";
+  const note = decision === "rejected" ? cleanText(String(form?.get("note") || ""), 300) : "";
   const result = await updateRepairActionRecord(
     env,
     { ownerEmail: owner },
@@ -418,7 +450,9 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
   return back(decision);
 }
 
+/** @param {Env} env @param {{ owner: string, hosts: PortalHost[], reportId: string }} page */
 async function portalReportRow(env, { owner, hosts, reportId }) {
+  /** @type {PortalReportRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json, target_host, expires_at FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
   )
@@ -430,11 +464,16 @@ async function portalReportRow(env, { owner, hosts, reportId }) {
   return row;
 }
 
+/** @param {{ findings?: { id?: string, title?: string, severity?: string }[] }} report */
 const portalIssues = (report) =>
   (report.findings || [])
     .filter((finding) => finding?.id && finding.title && finding.severity !== "good")
-    .map((finding) => ({ id: finding.id, title: finding.title }));
+    .map((finding) => ({
+      id: /** @type {string} the filter above keeps findings with an id and a title */ (finding.id),
+      title: /** @type {string} */ (finding.title)
+    }));
 
+/** @param {Request} request @param {Env} env @param {Omit<PortalPage, "userEmail">} page */
 async function portalReport(request, env, { owner, hosts, reportId, branding, origin, base }) {
   const row = await portalReportRow(env, { owner, hosts, reportId });
   if (!row) {
@@ -496,6 +535,7 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
   );
 }
 
+/** @param {Request} request @param {Env} env @param {Omit<PortalPage, "branding">} page */
 async function portalComment(request, env, { owner, hosts, reportId, base, origin, userEmail }) {
   const row = await portalReportRow(env, { owner, hosts, reportId });
   if (!row) return jsonNoStore({ error: "Report not available." }, 404);

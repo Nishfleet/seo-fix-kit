@@ -36,6 +36,9 @@ import { signedIn, planLocked, siteIdFrom, NOT_TRACKED, ownedSite, readBody } fr
 
 const EXPLORE_PROMPT_LENGTH = 400;
 
+/** @typedef {{ prompt?: unknown, engines?: unknown, host?: unknown, brand?: unknown, competitors?: unknown, country?: unknown }} ExploreBody */
+
+/** @param {ExploreBody} input @param {ReturnType<typeof configuredEngines>} on */
 function exploreInput(input, on) {
   const prompt = String(input.prompt || "")
     .replace(/\s+/g, " ")
@@ -43,7 +46,7 @@ function exploreInput(input, on) {
     .slice(0, EXPLORE_PROMPT_LENGTH);
   const wanted =
     Array.isArray(input.engines) && input.engines.length
-      ? input.engines.map((value) => engineKey(value) || String(value))
+      ? input.engines.map((/** @type {unknown} */ value) => engineKey(value) || String(value))
       : on.map((e) => e.key);
   const engines = on.filter((engine) => wanted.includes(engine.key));
   const host = normalizeHost(input.host || "");
@@ -58,6 +61,7 @@ function exploreInput(input, on) {
   return { prompt, engines, unknown: wanted.filter((key) => !on.some((e) => e.key === key)), settings, host, country };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function exploreAiVisibility(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -76,7 +80,7 @@ export async function exploreAiVisibility(request, env) {
     );
   const market = askMarket(country || (host ? await siteMarket(env, access.ownerEmail, host) : ""));
   const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
-  const cap = EXPLORE_DAILY_ANSWERS[tier] || 0;
+  const cap = EXPLORE_DAILY_ANSWERS[/** @type {keyof typeof EXPLORE_DAILY_ANSWERS} */ (tier)] || 0;
   const day = new Date().toISOString().slice(0, 10);
   const used = Number(
     (
@@ -135,8 +139,9 @@ export async function exploreAiVisibility(request, env) {
           ...(answer.fanOut ? { fanOut: answer.fanOut } : {}),
           ...(answer.retrieved
             ? {
-                retrieved: answer.retrieved.map((page) =>
-                  host ? { ...page, own: hostMatches(citationHost(page), host) } : page
+                retrieved: answer.retrieved.map(
+                  (/** @type {NonNullable<Parameters<typeof citationHost>[0]>} */ page) =>
+                    host ? { ...page, own: hostMatches(citationHost(page), host) } : page
                 )
               }
             : {}),
@@ -151,7 +156,11 @@ export async function exploreAiVisibility(request, env) {
             : {})
         };
       } catch (caught) {
-        console.warn("AI explore answer failed", engine.key, String(caught?.message || "").slice(0, 300));
+        console.warn(
+          "AI explore answer failed",
+          engine.key,
+          String(/** @type {{ message?: string }} */ (caught)?.message || "").slice(0, 300)
+        );
         return { engine: engine.key, error: engineFailureText(caught) };
       }
     })
@@ -173,6 +182,7 @@ export async function exploreAiVisibility(request, env) {
   });
 }
 
+/** @param {unknown} error */
 function demandFailure(error) {
   if (error instanceof ResearchError) return jsonNoStore({ error: error.message }, error.status);
   console.error("AI prompt data call failed", error);
@@ -182,12 +192,14 @@ function demandFailure(error) {
 const demandOff = () =>
   json({ error: "AI search volumes and mentions need the data provider to be set up.", code: "DATA_OFF" }, 503);
 
+/** @param {unknown} value */
 const cleanQuestion = (value) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, EXPLORE_PROMPT_LENGTH);
 
+/** @param {Request} request @param {Env} env */
 export async function getAiPromptVolumes(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -198,7 +210,13 @@ export async function getAiPromptVolumes(request, env) {
   const input = await readBody(request);
   const site = siteFromRow(row);
   const extra = Array.isArray(input.keywords) ? input.keywords.map(cleanQuestion) : [];
-  const list = [...new Set([...site.prompts.map((prompt) => cleanQuestion(prompt.text)), ...extra].filter(Boolean))];
+  const list = [
+    ...new Set(
+      [...site.prompts.map((/** @type {{ text?: string }} */ prompt) => cleanQuestion(prompt.text)), ...extra].filter(
+        Boolean
+      )
+    )
+  ];
   if (!list.length) return json({ error: "Track a question first, or send keywords.", field: "keywords" }, 400);
   if (list.length > AI_VOLUME_MAX_KEYWORDS)
     return json({ error: `Send at most ${AI_VOLUME_MAX_KEYWORDS} questions at once.`, field: "keywords" }, 400);
@@ -220,6 +238,7 @@ export async function getAiPromptVolumes(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function lookupAiMentions(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;

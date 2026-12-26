@@ -3,6 +3,14 @@ import { READ_ONLY_KEY_VARIANTS } from "../../../shared/read-only-keys.js";
 import { mcpInnerRequests } from "../../lib/api-key-caps.js";
 import { z } from "zod";
 
+/** @typedef {import("@modelcontextprotocol/server").McpServer} McpServer */
+/** @typedef {{ content: { type: "text", text: string }[], isError: boolean }} ToolAnswer */
+/** @typedef {{ method?: string, body?: unknown }} CallOptions */
+/** @typedef {ExecutionContext & { fetcher?: undefined, now?: undefined }} ToolContext The request's context, which carries none of the options a handler reads from its third argument in tests */
+/** @typedef {(request: Request, env: Env, ctx: ToolContext) => Promise<Response>} ToolHandler */
+/** @typedef {(path: string, handler: ToolHandler, options?: CallOptions) => Promise<ToolAnswer>} ToolCall Forwards a tool call to a REST handler */
+/** @typedef {<P extends Record<string, string>>(path: string, handler: (request: Request, env: Env, params: P, ctx: ExecutionContext) => Promise<Response>, params: P, options?: CallOptions) => Promise<ToolAnswer>} ToolCallWithParams */
+
 export const siteParam = z
   .string()
   .optional()
@@ -65,7 +73,7 @@ function errorResult(response, parsed = {}) {
   };
 }
 
-/** @param {Response} response @param {(body: any) => Promise<any>} [cover] */
+/** @param {Response} response @param {(body: any) => Promise<any>} [cover] @returns {Promise<ToolAnswer>} */
 export async function toolResult(response, cover = async (body) => body) {
   const parsed = await response.json().catch(() => ({}));
   const result = response.ok ? await cover(parsed).catch(() => parsed) : errorResult(response, parsed);

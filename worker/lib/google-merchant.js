@@ -17,7 +17,9 @@ import { accessTokenFor, loadGoogleConnection } from "./google-connection.js";
 import { googleApi } from "./google-http.js";
 import { grantedScopes } from "./google-oauth.js";
 
-/** @typedef {any} GoogleJson A Merchant API record (vendor JSON) */
+/** @typedef {{ name?: string } | null} MerchantAccountJson A Merchant API account (vendor JSON) */
+/** @typedef {{ name?: string, offerId?: string, productAttributes?: { link?: string, title?: string, availability?: string, adult?: boolean, price?: { amountMicros?: string, currencyCode?: string } }, productStatus?: { itemLevelIssues?: { severity?: string, code?: string, description?: string }[] } } | null} MerchantProductJson A Merchant API product (vendor JSON) */
+/** @typedef {{ productPerformanceView?: { marketingMethod?: string, offerId?: string, title?: string, clicks?: string, impressions?: string } } | null} MerchantReportRowJson A product_performance_view report row (vendor JSON) */
 
 /** @typedef {{ owner_email?: string, access_mode?: string, target_url?: string }} ListingsJob */
 
@@ -27,14 +29,14 @@ const MERCHANT_PAGE_SIZE = 1000;
 async function merchantProducts(/** @type {string} */ accessToken) {
   const accounts = await googleApi(accessToken, `${MERCHANT_API}/accounts/v1/accounts?pageSize=50`);
   const names = (accounts?.accounts || [])
-    .map((/** @type {GoogleJson} */ account) => String(account?.name || ""))
+    .map((/** @type {MerchantAccountJson} */ account) => String(account?.name || ""))
     .filter((/** @type {string} */ name) => /^accounts\/\d+$/.test(name))
     .slice(0, MAX_LISTING_ACCOUNTS);
   const pages = await Promise.all(
     names.map((/** @type {string} */ name) =>
       googleApi(accessToken, `${MERCHANT_API}/products/v1/${name}/products?pageSize=${MERCHANT_PAGE_SIZE}`).then(
         (payload) =>
-          (payload?.products || []).map((/** @type {GoogleJson} */ product) => ({
+          (payload?.products || []).map((/** @type {MerchantProductJson} */ product) => ({
             name: String(product?.name || ""),
             offerId: String(product?.offerId || "").slice(0, 150),
             productAttributes: {
@@ -78,7 +80,9 @@ async function merchantFreeListingClicks(
     }).catch(() => null);
     if (!payload) continue;
     reached = true;
-    for (const row of payload.results || []) {
+    /** @type {MerchantReportRowJson[]} */
+    const rows = payload.results || [];
+    for (const row of rows) {
       const view = row?.productPerformanceView || {};
       if (String(view.marketingMethod || "") !== "ORGANIC" || !view.offerId) continue;
       const key = String(view.offerId).slice(0, 150);

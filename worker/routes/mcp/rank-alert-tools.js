@@ -3,6 +3,7 @@ import { apiGetLinkAlerts, apiUpdateLinkAlerts } from "../email-preferences.js";
 import { apiGetRankDepth, apiSaveRankDepth } from "../rank-depth.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerRankAlertTools(server, { call }) {
   server.registerTool(
     "get_rank_positions",

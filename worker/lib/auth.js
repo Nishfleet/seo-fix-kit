@@ -252,7 +252,7 @@ function grantAccess(request, access) {
   return request;
 }
 
-/** @param {Request} request env stays untyped until worker/routes/cms-fixes.js stops declaring its env as object */
+/** @param {Request} request @param {Env} env */
 async function betaAccessStatus(request, env) {
   const granted = grantedAccess.get(request);
   if (granted) return granted;
@@ -458,7 +458,7 @@ function readOnlyKey(scopesJson) {
   }
 }
 
-/** @param {Request} request env stays untyped until worker/routes/cms-fixes.js stops declaring its env as object
+/** @param {Request} request @param {Env} env
  * @returns {Promise<ApiAccess | ApiAccessDenied>} */
 async function apiAccessStatus(request, env) {
   const bearer = bearerToken(request);

@@ -22,15 +22,23 @@ import {
   verifyReportSharePassword
 } from "./passwords.js";
 
+/** @typedef {import("./common.js").ShareRow} ShareRow */
+/** @typedef {import("../../../shared/repair-types").ReportShare} ReportShare */
+/** @typedef {import("../../../shared/repair-types").BrandingInput} BrandingInput */
+/** @typedef {import("../../../shared/repair-types").StoredReport} StoredReport */
+
+/** @param {{ agencyName?: string | null } | null | undefined} branding @param {string} language */
 const senderName = (branding, language) => {
   const name = branding?.agencyName;
   return name && name !== defaultBranding().agencyName ? name : clientText(language, "theSender");
 };
 
 const shareMessage =
+  /** @param {string} key */
   (key) =>
-  (branding, language = "en") =>
-    clientText(language, key, { agency: senderName(branding, language) });
+    /** @param {{ agencyName?: string | null } | null} [branding] @param {string} [language] */
+    (branding, language = "en") =>
+      clientText(language, key, { agency: senderName(branding, language) });
 
 export const sharePaused = shareMessage("sharePaused");
 
@@ -38,11 +46,13 @@ export const linkGoneText = shareMessage("linkGone");
 
 export const reportGoneText = shareMessage("reportGone");
 
+/** @param {Request} request @param {Env} env @param {string} id @param {Awaited<ReturnType<typeof clientReportHostAccess>> | null} [domainCheck] @param {string} [error] */
 async function linkGone(request, env, id, domainCheck = null, error = "") {
   const check = domainCheck || (await clientReportHostAccess(env, request, null));
-  let owner = check.domain?.owner_email || "";
+  let owner = /** @type {string} */ (check.domain?.owner_email || "");
   let reportId = "";
   if (check.ok && isSafeUuid(id)) {
+    /** @type {{ owner_email: string, report_id: string } | null} */
     const row = await env.WAITLIST_DB.prepare(
       `SELECT owner_email, report_id FROM report_share_links WHERE id = ? LIMIT 1`
     )
@@ -60,6 +70,7 @@ async function linkGone(request, env, id, domainCheck = null, error = "") {
   return clientReportLockedResponse(request, branding, share, 404, error || linkGoneText(branding, locale?.language));
 }
 
+/** @param {Env} env @param {ShareRow} share */
 export async function liveShareReportRow(env, share) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT report_json, expires_at FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
@@ -70,11 +81,12 @@ export async function liveShareReportRow(env, share) {
 }
 
 /** @description The agency (or a teammate in its workspace) checking its own client link is not the client opening it. */
-async function ownerViewing(request, env, ownerEmail) {
+async function ownerViewing(/** @type {Request} */ request, /** @type {Env} */ env, /** @type {string} */ ownerEmail) {
   const viewer = await betaAccessStatus(request, env).catch(() => null);
   return Boolean(viewer?.ok && viewer.ownerEmail === ownerEmail);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getClientReport(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname);
@@ -134,6 +146,7 @@ export async function getClientReport(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function unlockClientReport(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, "/unlock");
@@ -179,6 +192,7 @@ export async function unlockClientReport(request, env) {
   );
 }
 
+/** @param {Request} request @param {BrandingInput} branding @param {ReportShare} share @param {number} [status] @param {string} [error] @param {StoredReport} [report] */
 export function clientReportLockedResponse(request, branding, share, status = 401, error = "", report = {}) {
   const url = new URL(request.url);
   const gone = status === 403 || status === 404;

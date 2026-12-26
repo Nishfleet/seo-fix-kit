@@ -92,6 +92,8 @@ export async function getContentScores(/** @type {Request} */ request, /** @type
   });
 }
 
+/** @param {string} url
+ * @param {Parameters<typeof fetchPublicUrl>[0]} fetcher */
 export async function pageFacts(url, fetcher, privateAddressResolver = resolvesToPrivateAddress) {
   const { response, finalUrl } = await fetchPublicUrl(
     fetcher,

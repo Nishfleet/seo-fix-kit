@@ -7,6 +7,9 @@ import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "../aud
 import { appOrigin, unlockedReportContext, connectionForReport, cmsError } from "./common.js";
 import { publicApplication, loadApplication, setQueueStatus, withRerun, finishApplication } from "./apply.js";
 
+/** @typedef {import("./common.js").FixContext} FixContext */
+
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function rollbackCmsFix(request, env, params) {
   const context = await unlockedReportContext(request, env, params.id);
   if (context.response) return context.response;
@@ -45,10 +48,15 @@ export async function rollbackCmsFix(request, env, params) {
     ok: result.ok,
     ...(result.rateLimited && { rateLimited: true, error: result.error }),
     ...(result.publishHeld && { publishHeld: result.publishHeld }),
-    application: publicApplication(await loadApplication(env, context, row.id))
+    application: publicApplication(
+      /** @type {import("./apply.js").ApplicationRow} rows are never deleted while their account exists */ (
+        await loadApplication(env, context, row.id)
+      )
+    )
   });
 }
 
+/** @param {string} pageUrl */
 export async function fetchLiveHtml(pageUrl) {
   const url = new URL(pageUrl);
   url.searchParams.set("sfk_verify", String(Date.now()));
@@ -67,6 +75,7 @@ export async function fetchLiveHtml(pageUrl) {
   return (await response.text()).slice(0, 2_000_000);
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params @param {ExecutionContext | null} ctx */
 export async function verifyCmsFix(request, env, params, ctx) {
   const context = await unlockedReportContext(request, env, params.id);
   if (context.response) return context.response;
@@ -84,7 +93,7 @@ export async function verifyCmsFix(request, env, params, ctx) {
       (await createAuditJob(env, context.access, targetUrl, maxPages));
     if (job.status === "queued" && !job.started_at)
       await enqueueAuditJob(env, ctx, /** @type {string} a queued job has an id */ (job.id), appOrigin(request));
-    rerunJobId = job.id;
+    rerunJobId = /** @type {string} */ (job.id);
   }
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
@@ -92,7 +101,11 @@ export async function verifyCmsFix(request, env, params, ctx) {
   )
     .bind(JSON.stringify({ ...verify, checkedAt: now }), now, rerunJobId, now, row.id)
     .run();
-  const application = await withRerun(env, context, publicApplication(await loadApplication(env, context, row.id)));
+  const verified =
+    /** @type {import("./apply.js").ApplicationRow} rows are never deleted while their account exists */ (
+      await loadApplication(env, context, row.id)
+    );
+  const application = await withRerun(env, context, publicApplication(verified));
   return jsonNoStore({ ok: true, application });
 }
 
@@ -101,6 +114,7 @@ const APPLYING_STALE_MINUTES = 15;
 const INTERRUPTED_APPLY_MESSAGE =
   "This change was interrupted before it finished, so some edits may already be live in your CMS. Roll it back to restore the previous values, then apply it again.";
 
+/** @param {Env} env @param {{ now?: number }} [options] */
 export async function sweepInterruptedFixApplications(env, { now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
   const result = await env.WAITLIST_DB.prepare(

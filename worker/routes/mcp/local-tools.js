@@ -15,6 +15,7 @@ import { getReportReviewRequests, sendReportReviewRequests } from "../review-req
 import { getReportReviewSources, putReportReviewSource, replyReportSourceReview } from "../review-sources.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerLocalTools(server, { call }) {
   server.registerTool(
     "get_reviews",

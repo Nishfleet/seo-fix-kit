@@ -24,8 +24,14 @@ const MONTHS = 12;
 const WEEKS = 8;
 const MAX_CHANNELS = 10;
 
-const iso = (ms) => new Date(ms).toISOString();
-const rows = async (statement) => (await statement.all()).results || [];
+const iso = (/** @type {number} */ ms) => new Date(ms).toISOString();
+/** @template T @param {D1PreparedStatement} statement @returns {Promise<T[]>} */
+const rows = async (statement) => /** @type {T[]} */ ((await statement.all()).results || []);
+/** @typedef {{ paid?: number | null, refunded?: number | null, disputed?: number | null }} PaymentCounts */
+/** @typedef {{ owner: string, created_at: string }} OwnerCreatedRow */
+/** @typedef {{ feature: string, owner: string, day: string }} FeatureUseRow */
+
+/** @param {string | null | undefined} text @returns {{ saveOffer?: unknown, saveOfferAccepted?: unknown }} */
 const parse = (text) => {
   try {
     return JSON.parse(text || "{}") || {};
@@ -34,6 +40,7 @@ const parse = (text) => {
   }
 };
 
+/** @param {Env} env @param {number} [now] */
 export async function refundDisputeRates(env, now = Date.now()) {
   const since = iso(now - 30 * DAY_MS);
   const [fixPacks, dodo, shopify] = await Promise.all([
@@ -70,7 +77,7 @@ export async function refundDisputeRates(env, now = Date.now()) {
       .first()
       .catch(() => null)
   ]);
-  const shape = (row) => {
+  const shape = (/** @type {PaymentCounts | null} */ row) => {
     const paid = Number(row?.paid || 0);
     const refunded = Number(row?.refunded || 0);
     const disputed = Number(row?.disputed || 0);
@@ -84,7 +91,9 @@ export async function refundDisputeRates(env, now = Date.now()) {
   return { fixPacks: shape(fixPacks), allPayments: shape(both), shopifyPayments: shape(shopify) };
 }
 
+/** @param {Env} env @param {number} now */
 async function cancellations(env, now) {
+  /** @type {{ owner: string, created_at: string, detail_json: string | null, reason: string | null }[]} */
   const list = await rows(
     env.WAITLIST_DB.prepare(
       `SELECT lower(e.owner_email) AS owner, e.created_at, e.detail_json, f.reason
@@ -105,8 +114,10 @@ async function cancellations(env, now) {
   });
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function cancelCategories(env, now = Date.now()) {
   const since = iso(now - 90 * DAY_MS);
+  /** @type {{ reason: string | null, comment: string | null, category: string | null, outcome: string, at: string }[]} */
   const list = await rows(
     env.WAITLIST_DB.prepare(
       `SELECT reason, comment, reason_category AS category, outcome, created_at AS at FROM retention_actions
@@ -118,12 +129,14 @@ export async function cancelCategories(env, now = Date.now()) {
             AND r.created_at >= ?1)`
     ).bind(since)
   );
-  const within = (days) => list.filter((row) => Date.parse(row.at) >= now - days * DAY_MS);
+  const within = (/** @type {number} */ days) => list.filter((row) => Date.parse(row.at) >= now - days * DAY_MS);
   return { d30: cancelCategoryBreakdown(within(30)), d90: cancelCategoryBreakdown(list) };
 }
 
+/** @param {Env} env @param {number} now */
 async function featureUses(env, now) {
   const since = iso(weekStarts(now, WEEKS)[0]);
+  /** @type {FeatureUseRow[][]} */
   const lists = await Promise.all(
     [
       `SELECT 'fix_pr' AS feature, lower(owner_email) AS owner, substr(created_at, 1, 10) AS day
@@ -148,23 +161,29 @@ async function featureUses(env, now) {
     .map((row) => ({ feature: row.feature, owner: row.owner, at: Date.parse(`${row.day}T00:00:00.000Z`) }));
 }
 
+/** @param {Env} env @param {number} now */
 async function cohortInputs(env, now) {
   const since = iso(monthStartMs(lastMonths(now, MONTHS)[0]));
   const [signups, audits] = await Promise.all([
-    rows(
-      env.WAITLIST_DB.prepare(
-        `SELECT lower(email) AS owner, created_at FROM waitlist_leads WHERE created_at >= ?`
-      ).bind(since)
+    /** @type {Promise<OwnerCreatedRow[]>} */ (
+      rows(
+        env.WAITLIST_DB.prepare(
+          `SELECT lower(email) AS owner, created_at FROM waitlist_leads WHERE created_at >= ?`
+        ).bind(since)
+      )
     ),
-    rows(
-      env.WAITLIST_DB.prepare(
-        `SELECT DISTINCT lower(owner_email) AS owner, substr(created_at, 1, 7) AS month FROM audit_jobs WHERE created_at >= ?`
-      ).bind(since)
+    /** @type {Promise<{ owner: string, month: string }[]>} */ (
+      rows(
+        env.WAITLIST_DB.prepare(
+          `SELECT DISTINCT lower(owner_email) AS owner, substr(created_at, 1, 7) AS month FROM audit_jobs WHERE created_at >= ?`
+        ).bind(since)
+      )
     )
   ]);
   return { signups: signups.map((row) => ({ owner: row.owner, at: Date.parse(row.created_at) })), audits };
 }
 
+/** @param {Env} env @param {Awaited<ReturnType<typeof revenueTimeline>>["timeline"]} timeline @param {number} now */
 async function ltvByChannel(env, timeline, now) {
   const [leads, fixPacks, payments] = await Promise.all([
     rows(env.WAITLIST_DB.prepare(`SELECT lower(email) AS owner, utm_source, referrer, created_at FROM waitlist_leads`)),
@@ -207,7 +226,9 @@ async function ltvByChannel(env, timeline, now) {
   }).slice(0, MAX_CHANNELS);
 }
 
+/** @param {Env} env */
 async function heardAboutAnswers(env) {
+  /** @type {{ owner: string, source: string, other: string | null, utm_source: string | null, utm_campaign: string | null }[]} */
   const list = await rows(
     env.WAITLIST_DB.prepare(
       `SELECT lower(h.owner_email) AS owner, h.source, h.other_text AS other, l.utm_source, l.utm_campaign
@@ -224,6 +245,7 @@ async function heardAboutAnswers(env) {
   }));
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function revenueDigest(env, now = Date.now()) {
   const { timeline } = await revenueTimeline(env);
   const movements = mrrMovements(timeline, { now, months: 2 });
@@ -235,6 +257,7 @@ export async function revenueDigest(env, now = Date.now()) {
   };
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function revenueAndProductMetrics(env, now = Date.now()) {
   const { timeline, priced, estimated } = await revenueTimeline(env);
   const [cohortData, uses, cancels, rates, channels, funnelRows, experiments, categories, heard] = await Promise.all([
@@ -264,6 +287,7 @@ export async function revenueAndProductMetrics(env, now = Date.now()) {
   };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getRevenueMetrics(request, env) {
   const admin = await adminAccessStatus(request, env, "view-summary");
   if (!admin.ok) return adminDeniedJson(admin);

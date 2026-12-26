@@ -9,7 +9,7 @@ import { runBounded } from "./bounded.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
-/** @typedef {any} SerperJson A serper.dev organic result (vendor JSON) */
+/** @typedef {{ link?: string, title?: string, snippet?: string } | null} SerperJson A serper.dev organic result (vendor JSON) */
 
 /** @typedef {{ owner_email?: string, access_mode?: string, target_url: string }} CitationJob */
 /** @typedef {{ enabled?: boolean, businessName?: string, phone?: string, address?: string, country?: string, localKeywords?: string[] }} LocalSeoInput */
