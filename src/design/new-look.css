@@ -269,6 +269,12 @@
     --icon-target-reach: 11px;
   }
 
+  /* A row's own link takes the press for the whole row, and a control already 40 px high needs no reach, so both keep
+     their own boxes. */
+  :root[data-look="new"] .app-shell :is(.rl-link, .nl-home-site, .agency-nl-open, .site-remove > .text-button) {
+    --target-reach: max(5px, (26px - 1lh) / 2);
+  }
+
   /* A confirm and its Cancel stacked on one another keep their reaches apart, each on one line. */
   :root[data-look="new"] .app-shell .confirm-inline {
     row-gap: calc(2 * var(--target-reach)) !important;
