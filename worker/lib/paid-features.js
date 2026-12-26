@@ -212,8 +212,8 @@ export async function fixPacksAwaitingDelivery(env, ownerEmail, host) {
  */
 export async function fixPacksDueRerun(env, { paidBefore, paidSince, limit }) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT f.* FROM fix_requests f WHERE f.status IN ('paid', 'in_progress') AND f.paid_at IS NOT NULL AND
-      f.paid_at <= ? AND f.paid_at >= ? AND COALESCE(f.is_test, 0) = 0 AND NOT EXISTS (SELECT 1 FROM audit_jobs j
+    `SELECT f.* FROM fix_requests f WHERE f.status IN ('paid', 'in_progress', 'delivered') AND ${MONEY_KEPT_SQL}
+      AND f.paid_at IS NOT NULL AND f.paid_at <= ? AND f.paid_at >= ? AND COALESCE(f.is_test, 0) = 0 AND NOT EXISTS (SELECT 1 FROM audit_jobs j
       WHERE j.owner_email = f.owner_email AND ${bareHostSql("j.target_host")} = ${bareHostSql("f.target_host")} AND
       (j.created_at > ? OR j.status IN ('queued', 'running'))) ORDER BY f.paid_at ASC LIMIT ?`
   )

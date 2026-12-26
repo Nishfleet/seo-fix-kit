@@ -688,10 +688,33 @@ async function weeklyMoved(env, ownerEmail, host) {
   }
 }
 
+/** @param {any} delta */
+function reportUnchanged(delta) {
+  return (
+    delta?.status === "ready" && !delta.summary?.scoreDelta && !delta.fixedIssues?.length && !delta.newIssues?.length
+  );
+}
+
+/** @param {Env} env
+ * @param {{ access_mode?: string, schedule_id?: string }} job
+ * @param {{ reportDelta?: any }} report
+ */
+async function repeatsEarlierRerun(env, job, report) {
+  if (job.access_mode !== "schedule" || job.schedule_id || !reportUnchanged(report.reportDelta)) return false;
+  const earlier = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS found FROM audit_jobs WHERE report_id = ? AND access_mode = 'schedule' AND schedule_id IS NULL LIMIT 1`
+  )
+    .bind(report.reportDelta.previous?.id || "")
+    .first();
+  return Boolean(earlier);
+}
+
 async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrigin }) {
   try {
     if (!env.EMAIL || !emailSender(env)) return { sent: false, reason: "email-not-configured" };
-    if (!shouldEmailAudit(job, report)) return { sent: false, reason: "not-needed" };
+    if (!shouldEmailAudit(job, report) || (await repeatsEarlierRerun(env, job, report))) {
+      return { sent: false, reason: "not-needed" };
+    }
     const preferences = await emailPreferencesFor(env, job.owner_email);
     if (!preferences) return { sent: false, reason: "no-preferences" };
     if (!preferences.auditEmails) return { sent: false, reason: "unsubscribed" };
