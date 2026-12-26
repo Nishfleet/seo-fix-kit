@@ -80,7 +80,7 @@ export async function siteView(env, row, { detail = false, runs: loaded = null }
     latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: withRateRanges(latest.summary) } : null,
     market: await siteMarket(env, row.owner_email, row.target_host),
     trend: modelShifts(
-      currentMarketRuns(runs.filter((run) => run.status === "done"))
+      currentMarketRuns(runs.filter((run) => run.status === "done" && Number(run.summary?.answers) > 0))
         .reverse()
         .map(trendPoint)
     )
