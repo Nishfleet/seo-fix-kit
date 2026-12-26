@@ -14,25 +14,34 @@ export const SCHEMA_REMIX_SCHEMA = Object.freeze({
   additionalProperties: false
 });
 
+/** @typedef {Record<string, unknown>} JsonNode */
+
 const SITE_WIDE = new Set(["BreadcrumbList", "SpeakableSpecification", "WebSite", "Organization", "WebPage"]);
+/** @type {(value: unknown) => string[]} */
 const nestedTypes = (value) =>
   !value || typeof value !== "object"
     ? []
     : Array.isArray(value)
       ? value.flatMap(nestedTypes)
       : [
-          [value["@type"]].flat().filter((type) => typeof type === "string"),
+          [/** @type {JsonNode} @description checked above to be a non-array object */ (value)["@type"]]
+            .flat()
+            .filter((type) => typeof type === "string"),
           Object.values(value).flatMap(nestedTypes)
         ].flat();
 
+/** @type {(node: unknown) => string[]} */
 const typesOf = (node) => {
   if (!node || typeof node !== "object") return [];
-  const own = [node["@type"]].flat().filter((type) => typeof type === "string");
-  const graph = Array.isArray(node["@graph"]) ? node["@graph"].flatMap(typesOf) : [];
+  const record = /** @type {JsonNode} @description checked above to be an object */ (node);
+  const own = [record["@type"]].flat().filter((type) => typeof type === "string");
+  const graph = Array.isArray(record["@graph"]) ? record["@graph"].flatMap(typesOf) : [];
   return [...own, ...graph];
 };
 
+/** @param {string} [html] @returns {{ template: JsonNode, types: string[] } | null} */
 export function sourceSchema(html = "") {
+  /** @type {JsonNode[]} */
   const blocks = [];
   for (const match of String(html).matchAll(SCRIPT)) {
     try {
@@ -56,6 +65,7 @@ export function sourceSchema(html = "") {
   return { template: main.node, types: [...new Set(main.types)] };
 }
 
+/** @param {unknown} template @param {Parameters<typeof metaFacts>[0]} report @param {string} pageUrl */
 export function schemaRemixPrompt(template, report, pageUrl) {
   const facts = metaFacts(report, [pageUrl])[0] || { url: pageUrl };
   return [
@@ -78,6 +88,7 @@ const mentionsHost = (text, host) =>
     text.toLowerCase()
   );
 
+/** @param {{ json_ld?: unknown, left_out?: unknown } | null | undefined} payload @param {{ pageUrl: string, sourceUrl: string }} urls */
 export function checkRemixedSchema(payload, { pageUrl, sourceUrl }) {
   const value = canonicalJsonLd(String(payload?.json_ld || ""));
   if (!value) return { ok: false, error: "The rewritten structured data isn't valid JSON." };
