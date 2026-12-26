@@ -32,10 +32,16 @@ export function robotsLiquid(text) {
 export function robotsFromLiquid(source) {
   const text = String(source ?? "");
   const trimmed = text.trim();
-  if (trimmed.startsWith(RAW_OPEN) && trimmed.endsWith(RAW_CLOSE))
-    return trimmed.slice(RAW_OPEN.length, -RAW_CLOSE.length).replace(/^\n/, "");
+  const inner = trimmed.slice(RAW_OPEN.length, -RAW_CLOSE.length);
+  if (trimmed.startsWith(RAW_OPEN) && trimmed.endsWith(RAW_CLOSE) && !/\{%-?\s*endraw/i.test(inner))
+    return inner.replace(/^\n/, "");
   return text;
 }
+
+/** @description A value holding Liquid is the store's own template source, read from the theme, so undo writes it
+ * back as it was. Wrapping it in raw would serve the Liquid code as the robots.txt.
+ * @param {unknown} value */
+const robotsFile = (value) => (/\{%|\{\{/.test(String(value)) ? String(value) : robotsLiquid(value));
 
 const THEME_ROBOTS = `query { themes(first: 1, roles: [MAIN]) { nodes { id files(filenames: ["${SHOPIFY_ROBOTS_FILE}"], first: 1) { nodes { filename body { ... on OnlineStoreThemeFileBodyText { content } } } } } } }`;
 
@@ -90,7 +96,7 @@ export function shopifyRedirectPath(pageUrl = "") {
  * @param {string} pageUrl */
 function shopifyRedirectTarget(value, pageUrl) {
   const url = new URL(value, pageUrl);
-  return url.origin === new URL(pageUrl).origin ? `${url.pathname}${url.search}` : url.href;
+  return url.origin === new URL(pageUrl).origin ? `${url.pathname}${url.search}${url.hash}` : url.href;
 }
 
 /** @param {ShopifyConnection} connection
@@ -220,7 +226,8 @@ export async function shopifyGraphql(request, connection, query, variables = {})
       (typeof errors === "string" ? undefined : errors?.[0]?.message) || errors || `HTTP ${response.status}`;
     /** @type {StatusError} */
     const error = new Error(`Shopify: ${String(message).slice(0, 300)}`);
-    error.status = response.status;
+    const throttled = typeof errors !== "string" && errors?.[0]?.extensions?.code === "THROTTLED";
+    error.status = throttled ? 429 : response.status;
     throw error;
   }
   return /** @type {ShopifyData} @description an ok answer without errors carries data. */ (data?.data);
@@ -409,6 +416,8 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         if (keys.includes("robotsTxt")) {
           const theme = await this.mainTheme(connection);
           const content = theme.files?.nodes?.[0]?.body?.content;
+          if (theme.files?.nodes?.length && typeof content !== "string")
+            throw new Error("Shopify did not return the text of robots.txt.liquid.");
           values.robotsTxt = typeof content === "string" ? robotsFromLiquid(content) : null;
         }
         if (keys.includes("indexNowKey")) {
@@ -422,7 +431,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
       if (altKeys.length) {
         const media = await productMedia(request, connection, target);
         for (const key of altKeys) {
-          const found = media.find((item) => item.stem === shopifyImageStem(altSource(key)));
+          const found = matchingImage(media, altSource(key));
           values[key] = found ? found.alt : null;
         }
       }
@@ -523,7 +532,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         values[key] =
           key === "robots"
             ? String(field?.value || "") === "1"
-              ? "noindex, follow"
+              ? "noindex, nofollow"
               : null
             : field?.value
               ? String(field.value)
@@ -631,7 +640,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
                 {
                   themeId: theme.id,
                   files: [
-                    { filename: SHOPIFY_ROBOTS_FILE, body: { type: "TEXT", value: robotsLiquid(values.robotsTxt) } }
+                    { filename: SHOPIFY_ROBOTS_FILE, body: { type: "TEXT", value: robotsFile(values.robotsTxt) } }
                   ]
                 }
               ).catch(themeScopeHint);
@@ -647,8 +656,8 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
       if (alts.length) {
         const media = await productMedia(request, connection, target);
         const files = alts.map(([key, value]) => {
-          const found = media.find((item) => item.stem === shopifyImageStem(altSource(key)));
-          if (!found) throw new Error("Shopify has no product image with that address.");
+          const found = matchingImage(media, altSource(key));
+          if (!found) throw new Error("Shopify has no single product image with that address.");
           return { id: found.id, alt: value ?? "" };
         });
         const data = await shopifyGraphql(
@@ -706,7 +715,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
 /** @param {FetchLike} request
  * @param {ShopifyConnection} connection
  * @param {ShopifyTarget} target
- * @returns {Promise<{ id: string, alt: string | null, stem: string }[]>} */
+ * @returns {Promise<{ id: string, alt: string | null, url: string }[]>} */
 async function productMedia(request, connection, target) {
   const data = await shopifyGraphql(request, connection, PRODUCT_MEDIA, { id: target.id });
   return (data?.node?.media?.nodes || [])
@@ -715,7 +724,40 @@ async function productMedia(request, connection, target) {
        * @returns {item is ShopifyMediaNode & { id: string, image: { url: string } }} */
       (item) => Boolean(item?.id && item.image?.url)
     )
-    .map((item) => ({ id: item.id, alt: item.alt ? String(item.alt) : null, stem: shopifyImageStem(item.image.url) }));
+    .map((item) => ({ id: item.id, alt: item.alt ? String(item.alt) : null, url: item.image.url }));
+}
+
+/** @param {string} src */
+const imageName = (src) => {
+  try {
+    return decodeURIComponent(new URL(src, "https://cdn.shopify.com/").pathname.split("/").pop() || "").toLowerCase();
+  } catch {
+    return "";
+  }
+};
+
+/** @description shirt.jpg, shirt.png and shirt_large.jpg can be three different uploads, so the closest name wins and
+ * a tie matches nothing: the wrong picture's alt text is never changed.
+ * @template {{ url: string }} Image
+ * @param {Image[]} media
+ * @param {string} src
+ * @returns {Image | null} */
+function matchingImage(media, src) {
+  const name = imageName(src);
+  const stem = shopifyImageStem(src);
+  /** @param {string} file */
+  const sized = (file) => `${shopifyImageStem(file)}${file.slice(file.lastIndexOf("."))}`;
+  /** @type {((file: string) => boolean)[]} */
+  const rules = [
+    (file) => file === name,
+    (file) => sized(file) === sized(name),
+    (file) => shopifyImageStem(file) === stem
+  ];
+  for (const rule of rules) {
+    const found = media.filter((item) => rule(imageName(item.url)));
+    if (found.length) return found.length === 1 ? found[0] : null;
+  }
+  return null;
 }
 
 /** @param {FetchLike} request
