@@ -97,7 +97,7 @@ test("rank drops from any check name the Google updates that overlap the last we
     { site: "site.com", drops, threshold: 3, reportUrl: "https://seofixkit.com/beta", googleUpdates: updates },
     { unsubscribeUrl: "https://seofixkit.com/u" }
   );
-  assert.match(email.text, /Google's December 2026 spam update has been rolling out since 2026-12-08/);
+  assert.match(email.text, /Google's December 2026 spam update ran from 2026-12-08 to 2026-12-09/);
   assert.match(email.html, /December 2026 spam update/);
   assert.equal(email.text.match(/Tell Google about this update/g)?.length, 1);
   assert.match(
