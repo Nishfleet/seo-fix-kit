@@ -4,15 +4,12 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
 TS7006: Parameter 'rows' implicitly has an 'any' type.
-TS7006: Parameter 'sites' implicitly has an 'any[]' type.
 TS7006: Parameter 'statement' implicitly has an 'any' type.

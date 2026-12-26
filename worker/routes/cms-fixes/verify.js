@@ -82,7 +82,8 @@ export async function verifyCmsFix(request, env, params, ctx) {
     const job =
       (await activeAuditJobForTarget(env, context.access, targetUrl, [], [], {}, [], 0, maxPages)) ||
       (await createAuditJob(env, context.access, targetUrl, maxPages));
-    if (job.status === "queued" && !job.started_at) await enqueueAuditJob(env, ctx, job.id, appOrigin(request));
+    if (job.status === "queued" && !job.started_at)
+      await enqueueAuditJob(env, ctx, /** @type {string} a queued job has an id */ (job.id), appOrigin(request));
     rerunJobId = job.id;
   }
   const now = new Date().toISOString();

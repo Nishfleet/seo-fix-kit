@@ -8,6 +8,11 @@ import { agencyBookingForm } from "../../../shared/agency-booking.js";
 import { longDate, PROOF_LINK, publicProductPageHtml, serviceLd } from "./layout.js";
 import { caseStudyBandHtml, customerQuotesHtml, QUOTES_STYLE } from "./proof.js";
 
+/** @typedef {ReturnType<typeof publicPlans> & { backlinksOn?: boolean }} PublicPricing */
+/** @typedef {{ label: string, all?: unknown, values?: (teaser: boolean) => Record<string, unknown>, on?: (pricing: PublicPricing) => boolean, tableOnly?: boolean }} PricingFeature */
+/** @typedef {{ key: string, name: string, price: string, cadence: string, summary: string, short?: string, cta: { label: string, href: string }, badge?: string, earlyBird?: { endsLabel?: string, regularPrice: string, savePercent: number } | null, annual?: { price: string, perMonth?: string, [key: string]: unknown } | null, featured?: boolean, trialDays?: number }} PricingPlan A plan as publicPlans lists it */
+
+/** @type {PricingFeature[]} */
 const PRICING_FEATURES = [
   { label: "Real-browser audit, false alarms filtered out", all: true },
   { label: "Pages per standard audit", all: "Up to 1,000" },
@@ -87,11 +92,15 @@ const PRICING_FEATURES = [
 
 const SUBSCRIPTION_KEYS = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE];
 
+/** @param {PricingFeature} feature
+ * @param {string} planKey
+ * @param {boolean} teaser */
 function featureValue(feature, planKey, teaser) {
   if (feature.all !== undefined) return feature.all;
   return feature.values?.(teaser)[planKey] || false;
 }
 
+/** @param {unknown} value */
 function pricingCheck(value) {
   if (typeof value === "string") return escapeHtml(value);
   return value
@@ -99,27 +108,36 @@ function pricingCheck(value) {
     : `<span class="dash" aria-label="Not included">–</span>`;
 }
 
+/** @param {PricingPlan["earlyBird"] | undefined} offer */
 function earlyBirdLine(offer) {
   if (!offer) return "";
   return `<p class="plan-early"><span class="plan-early-badge">Early bird: save ${offer.savePercent}%</span> Regular price <s>${escapeHtml(offer.regularPrice)}</s>. Offer ends ${escapeHtml(offer.endsLabel)}.</p>`;
 }
 
+/** @param {PricingPlan} plan */
 const trialLabel = (plan) => `How the ${plan.trialDays}-day free trial works`;
 
+/** @param {PricingPlan} plan */
 function trialTimelineHtml(plan) {
-  const steps = trialTimeline({ days: plan.trialDays, price: plan.price, cadence: plan.cadence });
+  const steps = trialTimeline({
+    days: /** @type {number} only trial plans get here */ (plan.trialDays),
+    price: plan.price,
+    cadence: plan.cadence
+  });
   return `<ol class="trial-timeline" aria-label="${trialLabel(plan)}">${steps
     .map((step) => `<li><strong>${escapeHtml(step.when)}</strong> <span>${escapeHtml(step.what)}</span></li>`)
     .join("")}</ol>
           <p class="plan-annual">Card required. One trial per account, for accounts that haven’t had a plan before.</p>`;
 }
 
+/** @param {PricingPlan | null | undefined} plan */
 const trialStripHtml = (plan) =>
   plan
     ? `
       <section class="trial-strip" aria-label="${trialLabel(plan)}"><p class="trial-strip-title">${trialLabel(plan)}</p>${trialTimelineHtml(plan)}</section>`
     : "";
 
+/** @type {Array<[string, string[]]>} */
 const COMPARE_GROUPS = [
   [
     "Audits and reports",
@@ -142,21 +160,24 @@ const COMPARE_GROUPS = [
   ["Connections", ["Search Console", "Bing Webmaster Tools", "API, MCP server", "Webhooks"]]
 ];
 
+/** @param {PricingFeature[]} features */
 function groupedFeatures(features) {
   const used = new Set();
+  /** @type {Array<[string, PricingFeature[]]>} */
   const groups = COMPARE_GROUPS.map(([title, prefixes]) => [
     title,
-    prefixes.flatMap((prefix) => {
+    prefixes.flatMap((/** @type {string} */ prefix) => {
       const feature = features.find((item) => !used.has(item) && item.label.trim().startsWith(prefix));
       if (!feature) return [];
       used.add(feature);
       return [feature];
     })
   ]);
-  groups.push(["More", features.filter((feature) => !used.has(feature))]);
+  groups.push(["More", features.filter((/** @type {PricingFeature} */ feature) => !used.has(feature))]);
   return groups.filter(([, picked]) => picked.length);
 }
 
+/** @param {PricingPlan} plan */
 function pricedHeading(plan) {
   const price = String(plan.price ?? "").trim();
   if (!/\d/.test(price)) return plan.price;
@@ -166,6 +187,8 @@ function pricedHeading(plan) {
   return plan.price;
 }
 
+/** @param {string} key
+ * @param {Partial<ReturnType<typeof publicPlans>["packaging"]>} packaging */
 function planPackagingLines(key, packaging) {
   const lines = [];
   if (key === "proof_monitoring" && packaging.proSeats) {
@@ -180,14 +203,21 @@ function planPackagingLines(key, packaging) {
   return lines.map((line) => `<p class="plan-annual">${escapeHtml(line)}</p>`).join("");
 }
 
+/** @param {string} origin
+ * @param {PricingPlan} plan
+ * @param {string} line */
 function yearlyLink(origin, plan, line) {
   const href = String(plan.cta?.href || "");
   if (!href.includes("interval=month")) return line;
   return `<a href="${escapeHtml(`${origin}${href.replace("interval=month", "interval=year")}`)}">${line}</a>`;
 }
 
+/** @param {string} origin
+ * @param {Parameters<typeof customerQuotesHtml>[0]} [quotes]
+ * @param {PublicPricing} [pricing] */
 export function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = false } = {}) {
-  const { teaser, plans } = pricing;
+  const { teaser } = pricing;
+  const plans = /** @type {PricingPlan[]} */ (pricing.plans);
   const packaging = pricing.packaging || {};
   const features = [
     ...PRICING_FEATURES.filter((feature) => !feature.on || feature.on(pricing)),
@@ -216,6 +246,7 @@ export function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newL
           plans.findIndex((plan) => plan.badge)
         );
   const trialPlan = newLook ? plans.find((plan) => plan.trialDays) : null;
+  /** @param {string} label */
   const ctaLabel = (label) => (newLook && label.trim() === "Choose Agency Workspace" ? "Choose Agency" : label);
   const cards = plans
     .map(
@@ -248,7 +279,9 @@ export function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newL
     )
     .join("");
   const shownAt = featuredAt >= 0 ? featuredAt : 0;
+  /** @param {number} index */
   const off = (index) => (newLook && index !== shownAt ? ' class="compare-off"' : "");
+  /** @param {PricingFeature} feature */
   const row = (feature) => `
             <tr>
               <th scope="row">${escapeHtml(feature.label)}</th>
