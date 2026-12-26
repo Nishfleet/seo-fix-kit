@@ -3,7 +3,7 @@ import { issuePatternKey } from "./fix-patterns.js";
 import { reportFramework } from "./framework-detect.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
-/** @typedef {{ title?: string, pageUrl?: string, finalUrl?: string, pages?: string[], evidence?: unknown, proof?: unknown, why?: unknown, fix?: unknown, snippet?: string, acceptance?: unknown, patternFor?: string }} FixPromptItem */
+/** @typedef {{ title?: string, pageUrl?: string | null, finalUrl?: string, pages?: string[], evidence?: unknown, proof?: unknown, why?: unknown, fix?: unknown, snippet?: string, acceptance?: unknown, patternFor?: string }} FixPromptItem */
 /** @typedef {{ url?: string, origin?: string, score?: number | null, pages?: (AuditPage | null | undefined)[], platformSeoAudit?: { summary?: { detectedPlatformNames?: string[] } | null } | null, findings?: FixPromptItem[] | null, repairPlan?: FixPromptItem[] | null }} FixPromptReport */
 /** @typedef {ReturnType<typeof frameworkGuide>} FixGuide */
 
