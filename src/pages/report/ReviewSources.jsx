@@ -15,6 +15,8 @@ import {
 import { REVIEW_SOURCES } from "../../../shared/review-sources.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { reviewSourcesQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const PROMPTS = {
   tripadvisor: { placeholder: "https://www.tripadvisor.com/Restaurant_Review-g…-d12345-…", button: "Add Tripadvisor" },
@@ -52,7 +54,7 @@ function SourceReview({ reportId, source, review, onPosted }) {
             value={text}
           />
           <div className="review-link-row">
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={Boolean(busy)}
               onClick={() =>
@@ -64,8 +66,8 @@ function SourceReview({ reportId, source, review, onPosted }) {
               type="button"
             >
               {busy === "draft" ? "Drafting…" : "Draft a reply"}
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               className="app-button"
               disabled={Boolean(busy) || !text.trim()}
               onClick={() =>
@@ -76,7 +78,7 @@ function SourceReview({ reportId, source, review, onPosted }) {
               type="button"
             >
               {busy === "post" ? "Posting…" : `Post on ${REVIEW_SOURCES[source]}`}
-            </button>
+            </BusyButton>
           </div>
         </>
       ) : null}
@@ -89,7 +91,7 @@ function SourceRow({ row, onRemove, busy }) {
   const rating = row.rating ? `${Number(row.rating).toFixed(1)}★` : "No rating yet";
   const pace = row.velocity ? ` · ${row.velocity.perMonth} new a month` : "";
   return (
-    <article className="keyword-rank-row">
+    <article ref={handOnFocus} className="keyword-rank-row">
       <div>
         <span>
           {REVIEW_SOURCES[row.source]}
@@ -101,9 +103,9 @@ function SourceRow({ row, onRemove, busy }) {
             : `${rating} · ${formatCount(row.count || 0)} reviews${pace}${row.checkedAt ? ` · checked ${row.checkedAt.slice(0, 10)}` : ""}`}
         </small>
       </div>
-      <button className="app-button-secondary" disabled={busy} onClick={onRemove} type="button">
+      <BusyButton className="app-button-secondary" disabled={busy} onClick={onRemove} type="button">
         Remove
-      </button>
+      </BusyButton>
     </article>
   );
 }
@@ -180,7 +182,7 @@ export default function ReviewSources({ reportId, standalone = false }) {
           </details>
         ))}
       {data.trustpilotReplies && data.sources.some((row) => row.source === "trustpilot" && !row.canReply) && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={busy === "trustpilot-reply"}
           onClick={() =>
@@ -192,7 +194,7 @@ export default function ReviewSources({ reportId, standalone = false }) {
           type="button"
         >
           Sign in with Trustpilot to reply
-        </button>
+        </BusyButton>
       )}
       {open
         .filter((source) => source !== "facebook")
@@ -211,14 +213,14 @@ export default function ReviewSources({ reportId, standalone = false }) {
               placeholder={PROMPTS[source].placeholder}
               value={inputs[source]}
             />
-            <button className="app-button-secondary" disabled={busy === source} type="submit">
+            <BusyButton className="app-button-secondary" disabled={busy === source} type="submit">
               {busy === source ? "Checking…" : PROMPTS[source].button}
-            </button>
+            </BusyButton>
           </form>
         ))}
       {open.includes("facebook") &&
         (data.facebookPages.length ? (
-          <div className="review-link-row">
+          <div ref={handOnFocus} className="review-link-row">
             <select
               aria-label="Facebook Page"
               onChange={(event) => setInputs((current) => ({ ...current, facebook: event.target.value }))}
@@ -231,7 +233,7 @@ export default function ReviewSources({ reportId, standalone = false }) {
                 </option>
               ))}
             </select>
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={!inputs.facebook || busy === "facebook"}
               onClick={() =>
@@ -240,7 +242,7 @@ export default function ReviewSources({ reportId, standalone = false }) {
               type="button"
             >
               Add Facebook
-            </button>
+            </BusyButton>
             <button
               className="text-button"
               onClick={() =>
@@ -255,14 +257,14 @@ export default function ReviewSources({ reportId, standalone = false }) {
             </button>
           </div>
         ) : (
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={busy === "facebook"}
             onClick={connectFacebook}
             type="button"
           >
             Connect Facebook
-          </button>
+          </BusyButton>
         ))}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </div>

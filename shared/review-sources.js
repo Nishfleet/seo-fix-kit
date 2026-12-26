@@ -37,55 +37,75 @@ export function trustpilotDomain(value, fallback = "") {
 }
 
 /** @typedef {{ id?: unknown, stars?: unknown, reviewer?: unknown, comment?: unknown, createTime?: unknown }} RawReview */
-/** @typedef {{ id: string, stars: number | null }} Review */
+/** @description One review as any of the three providers sends it; no field is guaranteed.
+ * @typedef {{
+ *   id?: unknown, rating?: unknown, stars?: unknown, title?: unknown, text?: unknown, published_date?: unknown,
+ *   createdAt?: unknown, user?: { username?: unknown } | null, consumer?: { displayName?: unknown } | null,
+ *   open_graph_story?: { id?: unknown } | null, created_time?: unknown, recommendation_type?: unknown,
+ *   review_text?: unknown, reviewer?: { id?: unknown, name?: unknown } | null
+ * }} ProviderReview
+ */
+/** @typedef {{ data?: (ProviderReview | null)[] | null, reviews?: (ProviderReview | null)[] | null } | null | undefined} ReviewPayload */
 /** @typedef {{ at?: unknown, count?: unknown }} HistoryPoint */
 
-const clean = (/** @type {RawReview} */ review) => ({
+/** @param {RawReview} review */
+const clean = (review) => ({
   id: cleanText(String(review.id || ""), 200),
-  stars: Math.max(1, Math.min(5, Math.round(Number(review.stars) || 0))) || null,
+  stars: /** @type {number} @description clamped to 1 to 5, so the null arm is never taken */ (
+    Math.max(1, Math.min(5, Math.round(Number(review.stars) || 0))) || null
+  ),
   reviewer: cleanText(review.reviewer || "", 80),
   comment: cleanText(review.comment || "", 1000),
   createTime: String(review.createTime || "")
 });
 
-export const tripadvisorReviews = (/** @type {any} */ payload) =>
-  (payload?.data || []).map((/** @type {any} */ row) =>
-    clean({
-      id: row.id,
-      stars: row.rating,
-      reviewer: row.user?.username,
-      comment: [row.title, row.text].filter(Boolean).join(". "),
-      createTime: row.published_date
-    })
-  );
+/** @param {ReviewPayload} payload */
+export const tripadvisorReviews = (payload) =>
+  (payload?.data || [])
+    .filter((row) => !!row)
+    .map((row) =>
+      clean({
+        id: row.id,
+        stars: row.rating,
+        reviewer: row.user?.username,
+        comment: [row.title, row.text].filter(Boolean).join(". "),
+        createTime: row.published_date
+      })
+    );
 
-export const trustpilotReviews = (/** @type {any} */ payload) =>
-  (payload?.reviews || []).map((/** @type {any} */ row) =>
-    clean({
-      id: row.id,
-      stars: row.stars,
-      reviewer: row.consumer?.displayName,
-      comment: [row.title, row.text].filter(Boolean).join(". "),
-      createTime: row.createdAt
-    })
-  );
+/** @param {ReviewPayload} payload */
+export const trustpilotReviews = (payload) =>
+  (payload?.reviews || [])
+    .filter((row) => !!row)
+    .map((row) =>
+      clean({
+        id: row.id,
+        stars: row.stars,
+        reviewer: row.consumer?.displayName,
+        comment: [row.title, row.text].filter(Boolean).join(". "),
+        createTime: row.createdAt
+      })
+    );
 
-export const facebookReviews = (/** @type {any} */ payload) =>
-  (payload?.data || []).map((/** @type {any} */ row) =>
-    clean({
-      id: row.open_graph_story?.id || `${row.created_time}:${row.reviewer?.id || ""}`,
-      stars:
-        row.rating || (row.recommendation_type === "negative" ? 1 : row.recommendation_type === "positive" ? 5 : 0),
-      reviewer: row.reviewer?.name,
-      comment: row.review_text,
-      createTime: row.created_time
-    })
-  );
+/** @param {ReviewPayload} payload */
+export const facebookReviews = (payload) =>
+  (payload?.data || [])
+    .filter((row) => !!row)
+    .map((row) =>
+      clean({
+        id: row.open_graph_story?.id || `${row.created_time}:${row.reviewer?.id || ""}`,
+        stars:
+          row.rating || (row.recommendation_type === "negative" ? 1 : row.recommendation_type === "positive" ? 5 : 0),
+        reviewer: row.reviewer?.name,
+        comment: row.review_text,
+        createTime: row.created_time
+      })
+    );
 
-/** @template {Review} T
- * @param {T[]} reviews
+/** @param {ReturnType<typeof clean>[]} reviews
  * @param {string[] | null | undefined} seenIds
- * @param {{ first?: boolean }} [options] */
+ * @param {{ first?: boolean }} [options]
+ */
 export function newLowReviews(reviews, seenIds, { first = false } = {}) {
   const seen = new Set(seenIds || []);
   const fresh = reviews.filter((review) => review.id && !seen.has(review.id));
@@ -96,7 +116,8 @@ export function newLowReviews(reviews, seenIds, { first = false } = {}) {
 /** @template {HistoryPoint} T
  * @param {T[] | null | undefined} history
  * @param {T} point
- * @returns {T[]} */
+ * @returns {T[]}
+ */
 export function addHistory(history, point) {
   const rows = Array.isArray(history) ? history : [];
   const day = String(point.at || "").slice(0, 10);
@@ -104,15 +125,19 @@ export function addHistory(history, point) {
   return [...kept, point].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-HISTORY_POINTS);
 }
 
-/** @param {unknown} history @param {number} [now] */
+/** @param {HistoryPoint[] | null | undefined} history @param {number} [now] */
 export function sourceVelocity(history, now = Date.now()) {
-  /** @type {{ at: string, count: number }[]} */
-  const points = Array.isArray(history) ? history : [];
-  const rows = points.filter((row) => Number.isFinite(Number(row.count)));
+  const rows = (Array.isArray(history) ? history : []).filter((row) => Number.isFinite(Number(row.count)));
   if (rows.length < 2) return null;
-  const latest = /** @type {{ at: string, count: number }} */ (rows.at(-1));
-  const oldest = rows.find((row) => now - Date.parse(row.at) <= 120 * 86_400_000) || rows[0];
-  const days = (Date.parse(latest.at) - Date.parse(oldest.at)) / 86_400_000;
+  const latest = rows.at(-1);
+  /** @param {HistoryPoint | undefined} row */
+  const time = (row) =>
+    Date.parse(/** @type {string} @description Date.parse stringifies whatever was stored */ (row?.at));
+  const oldest = rows.find((row) => now - time(row) <= 120 * 86_400_000) || rows[0];
+  const days = (time(latest) - time(oldest)) / 86_400_000;
   if (!(days >= 14)) return null;
-  return { perMonth: Number((((latest.count - oldest.count) / days) * 30).toFixed(1)), days: Math.round(days) };
+  const gained =
+    /** @type {number} @description rows with a non-numeric count were filtered out */ (latest?.count) -
+    /** @type {number} @description rows with a non-numeric count were filtered out */ (oldest.count);
+  return { perMonth: Number(((gained / days) * 30).toFixed(1)), days: Math.round(days) };
 }

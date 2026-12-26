@@ -4,6 +4,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { saveMetaTemplates } from "../../lib/requests.js";
 import { metaTemplatesQuery } from "./report-view-queries.js";
 import "./MetaTemplates.css";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const FIELDS = [
   ["title", "Title"],
@@ -171,9 +172,9 @@ function TemplateForm({ reportId, connectionId, data, queryKey: key }) {
             )}
           </p>
         )}
-        <button className="app-button" disabled={save.isPending} type="submit">
+        <BusyButton className="app-button" disabled={save.isPending} type="submit">
           {save.isPending ? "Saving…" : "Save templates"}
-        </button>
+        </BusyButton>
       </form>
       {message && (
         <p className={`cms-note ${message.tone === "error" ? "cms-error" : ""}`} role="status">

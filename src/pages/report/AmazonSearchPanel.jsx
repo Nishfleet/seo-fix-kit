@@ -4,6 +4,8 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { amazonSearchQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const day = (value) => (value ? DAY.format(new Date(value)) : "");
@@ -100,6 +102,9 @@ export default function AmazonSearchPanel({ reportId }) {
   const data = useQuery(query).data;
   const [state, setState] = useState({ error: "", busy: "" });
   const [form, setForm] = useState(null);
+  const { opener, region, field } = useInPlaceForm(Boolean(form), (open) => {
+    if (!open) setForm(null);
+  });
 
   if (!data) return null;
 
@@ -182,10 +187,11 @@ export default function AmazonSearchPanel({ reportId }) {
           )}
           {!form && <Details results={data.results} />}
           {form ? (
-            <div className="content-score-form">
+            <div className="content-score-form" ref={region}>
               <label>
                 Amazon keywords, one per line (up to {data.limits.keywords})
                 <textarea
+                  ref={field}
                   onChange={(event) => setForm({ ...form, keywords: event.target.value })}
                   rows={5}
                   value={form.keywords}
@@ -225,9 +231,14 @@ export default function AmazonSearchPanel({ reportId }) {
                 Check every week
               </label>
               <p className="cms-edge-actions">
-                <button className="app-button-secondary" disabled={Boolean(state.busy)} onClick={save} type="button">
+                <BusyButton
+                  className="app-button-secondary"
+                  disabled={Boolean(state.busy)}
+                  onClick={save}
+                  type="button"
+                >
                   {state.busy === "save" ? "Saving…" : "Save"}
-                </button>
+                </BusyButton>
                 <button className="action-link" onClick={() => setForm(null)} type="button">
                   Cancel
                 </button>
@@ -235,18 +246,18 @@ export default function AmazonSearchPanel({ reportId }) {
             </div>
           ) : (
             <p className="cms-edge-actions">
-              <button className="action-link" onClick={edit} type="button">
+              <button className="action-link" onClick={edit} ref={opener} type="button">
                 {data.keywords.length ? "Edit keywords and brands" : "Add Amazon keywords"}
               </button>
               {data.keywords.length > 0 && data.available && (
-                <button
+                <BusyButton
                   className="app-button-secondary"
                   disabled={Boolean(state.busy)}
                   onClick={() => run("check", { method: "POST", body: {} })}
                   type="button"
                 >
                   {state.busy === "check" ? "Checking Amazon…" : "Check now"}
-                </button>
+                </BusyButton>
               )}
             </p>
           )}

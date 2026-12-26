@@ -207,9 +207,8 @@ function statTile(row) {
 /** @param {Note} note */
 function noteBody(note) {
   const text = note.href ? `<a href="${note.href}">${clipQuotes(note.text)}</a>` : clipQuotes(note.text);
-  if (note.level !== "fail") return text;
   const retry =
-    note.retry === false
+    note.level !== "fail" || note.retry === false
       ? ""
       : `<button class="btn btn-secondary btn-sm" type="button" data-tool-retry>Try again</button>`;
   return `<span class="note-text">${text}</span>${retry}`;

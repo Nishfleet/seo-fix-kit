@@ -74,8 +74,8 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
   const intents = new Map();
   const topics = new Map();
   let total = 0;
-  const add = (/** @type {Map<string, number>} */ map, /** @type {string} */ key, /** @type {number} */ citations) =>
-    key && map.set(key, (map.get(key) || 0) + citations);
+  /** @param {Map<string, number>} map @param {string} key @param {number} citations */
+  const add = (map, key, citations) => key && map.set(key, (map.get(key) || 0) + citations);
   for (const cells of citationsAt === -1 ? [] : rows.slice(1)) {
     const citations = number(cells[citationsAt]);
     if (!citations) continue;
@@ -86,7 +86,8 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
     if (intentAt !== -1) add(intents, cells[intentAt].trim(), citations);
     if (topicAt !== -1) add(topics, cells[topicAt].trim(), citations);
   }
-  const top = (/** @type {Map<string, number>} */ map, limit = 20) =>
+  /** @param {Map<string, number>} map @param {number} [limit] */
+  const top = (map, limit = 20) =>
     [...map.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, limit)
@@ -150,7 +151,8 @@ const siteList = (value) =>
   ].slice(0, 5);
 
 /** @param {string[][]} rows
- * @param {Record<"topicAt" | "queryAt" | "citationsAt" | "gapAt" | "youAt" | "sitesAt", number>} columns */
+ * @param {{ topicAt: number, queryAt: number, citationsAt: number, gapAt: number, youAt: number, sitesAt: number }} columns
+ */
 function topicGaps(rows, { topicAt, queryAt, citationsAt, gapAt, youAt, sitesAt }) {
   /** @type {Map<string, { topic: string, cited: number, citedQueries: number, gapQueries: number, rivals: Map<string, number> }>} */
   const topics = new Map();

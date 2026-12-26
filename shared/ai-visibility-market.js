@@ -1,6 +1,5 @@
 import { KEYWORD_MARKETS } from "./keyword-volume.js";
 
-/** @type {Readonly<Record<string, string>>} */
 const LANGUAGE_CODES = Object.freeze({
   English: "en",
   German: "de",
@@ -18,22 +17,33 @@ const LANGUAGE_CODES = Object.freeze({
 /** @param {unknown} country */
 export function askMarket(country) {
   const code = String(country || "").toUpperCase();
-  const market = /** @type {Readonly<Record<string, { language: string, googleGeo: number } | undefined>>} */ (
-    KEYWORD_MARKETS
-  )[code];
+  const market =
+    KEYWORD_MARKETS[/** @type {keyof typeof KEYWORD_MARKETS} @description an unknown code gives no market */ (code)];
   return market
-    ? { country: code, languageCode: LANGUAGE_CODES[market.language] || "en", locationCode: market.googleGeo }
+    ? {
+        country: code,
+        languageCode:
+          LANGUAGE_CODES[
+            /** @type {keyof typeof LANGUAGE_CODES} @description an unlisted language falls back to English */ (
+              market.language
+            )
+          ] || "en",
+        locationCode: market.googleGeo
+      }
     : null;
 }
 
-/** @param {string | null | undefined} market
- * @param {string | null | undefined} current */
+/** @param {string} [market]
+ * @param {string} [current] */
 export const sameMarket = (market, current) => !market || !current || market === current;
 
-/** @template {{ status?: string, summary?: { market?: string } | null } | null | undefined} T
- * @param {T[]} [runs]
- * @returns {T[]} */
+/** @typedef {{ status?: string, summary?: { market?: string } | null } | null | undefined} MarketRun */
+
+/** @template R
+ * @param {R[]} [runs]
+ * @returns {R[]} */
 export function currentMarketRuns(runs = []) {
-  const current = runs.find((run) => run?.status === "done" && run.summary)?.summary?.market || "";
-  return runs.filter((run) => sameMarket(run?.summary?.market || "", current));
+  const list = /** @type {MarketRun[]} @description the fields read here */ (runs);
+  const current = list.find((run) => run?.status === "done" && run.summary)?.summary?.market || "";
+  return runs.filter((_, index) => sameMarket(list[index]?.summary?.market || "", current));
 }

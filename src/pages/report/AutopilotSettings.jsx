@@ -4,6 +4,9 @@ import { fieldLabel } from "../../../shared/fix-apply/ops.js";
 import { decideAutopilotRun, loadAutopilot, saveAutopilot } from "../../lib/requests.js";
 import { Link } from "../../lib/router.jsx";
 import { longDate } from "../../lib/look-date.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const RUN_LABELS = {
   kept: "Every change checked live",
@@ -101,7 +104,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
         </p>
       )}
       {staged && (
-        <section aria-label="Fixes waiting for your approval" className="cms-preview">
+        <section ref={handOnFocus} aria-label="Fixes waiting for your approval" className="cms-preview">
           <p className="cms-note" role="status">
             <strong>
               {staged.detail.staged.length === 1
@@ -134,7 +137,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
             <p className="cms-note">A workspace editor, admin or owner can approve these.</p>
           ) : (
             <div className="cms-apply-row">
-              <button
+              <BusyButton
                 className="app-button"
                 disabled={decide.isPending}
                 onClick={() => decide.mutate({ runId: staged.id, decision: "approve" })}
@@ -145,15 +148,15 @@ export default function AutopilotSettings({ reportId, connectionId }) {
                   : staged.detail.staged.length === 1
                     ? "Approve 1 fix"
                     : `Approve ${staged.detail.staged.length} fixes`}
-              </button>
-              <button
+              </BusyButton>
+              <BusyButton
                 className="action-link"
                 disabled={decide.isPending}
                 onClick={() => decide.mutate({ runId: staged.id, decision: "dismiss" })}
                 type="button"
               >
                 Dismiss
-              </button>
+              </BusyButton>
             </div>
           )}
           {decide.error && (
@@ -168,7 +171,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
           {settings.pausedReason}
         </p>
       )}
-      <fieldset className="cms-autopilot-kinds" disabled={save.isPending || data.canDecide === false}>
+      <fieldset className="cms-autopilot-kinds" {...busyControl(save.isPending || data.canDecide === false)}>
         <legend>What Autopilot may change</legend>
         {data.kinds.map((kind) => (
           <label className="cms-row-check" key={kind.id}>
@@ -180,20 +183,20 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       <label className="cms-row-check">
         <input
           checked={current.askFirst}
-          disabled={save.isPending || data.canDecide === false}
+          {...busyControl(save.isPending || data.canDecide === false)}
           onChange={() => save.mutate({ askFirst: !current.askFirst })}
           type="checkbox"
         />{" "}
         Ask me before changing the site
       </label>
-      <button
+      <BusyButton
         className="app-button"
         disabled={save.isPending || data.canDecide === false}
         onClick={() => save.mutate({ enabled: !current.enabled })}
         type="button"
       >
         {save.isPending ? "Saving…" : current.enabled ? "Turn Autopilot off" : "Turn Autopilot on"}
-      </button>
+      </BusyButton>
       {save.error && (
         <p className="cms-note cms-error" role="alert">
           {save.error.message}

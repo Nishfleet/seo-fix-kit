@@ -11,7 +11,7 @@ export const lastGoodCaptureUrl = (url) =>
     fastLatest: "true"
   })}`;
 
-/** @param {unknown} payload the Wayback CDX answer: a header row, then captures */
+/** @param {unknown} payload */
 export function parseLastCapture(payload) {
   if (!Array.isArray(payload) || payload.length < 2) return null;
   const header = payload[0];
@@ -35,7 +35,7 @@ export function htmlTitle(html) {
   const match = /<title\b[^>]*>([\s\S]{0,600}?)<\/title>/i.exec(String(html || ""));
   if (!match) return "";
   return match[1]
-    .replace(/&(#?\w+);/g, (/** @type {string} */ all, /** @type {string} */ name) => ENTITIES[name] ?? all)
+    .replace(/&(#?\w+);/g, (all, name) => ENTITIES[name] ?? all)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 200);
@@ -50,7 +50,7 @@ function hostOf(value) {
   }
 }
 
-/** @param {unknown} links backlinks, each with a target and a source @param {number} [limit] */
+/** @param {({ target?: unknown, source?: unknown } | null)[] | null | undefined} links @param {number} [limit] */
 export function linkTargets(links, limit) {
   /** @type {Map<string, { url: string, links: number, sources: Set<string> }>} */
   const byTarget = new Map();
@@ -59,7 +59,7 @@ export function linkTargets(links, limit) {
     if (!/^https?:\/\//i.test(target)) continue;
     const entry = byTarget.get(target) || { url: target, links: 0, sources: new Set() };
     entry.links += 1;
-    const source = hostOf(link.source);
+    const source = hostOf(link?.source);
     if (source) entry.sources.add(source);
     byTarget.set(target, entry);
   }

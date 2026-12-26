@@ -1,18 +1,10 @@
-/** @param {Uint8Array | null | undefined} bytes */
+/** @param {Uint8Array} bytes */
 export const isZip = (bytes) =>
-  bytes !== null &&
-  bytes !== undefined &&
-  bytes.length > 4 &&
-  bytes[0] === 0x50 &&
-  bytes[1] === 0x4b &&
-  bytes[2] === 3 &&
-  bytes[3] === 4;
+  bytes?.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
 
-/** @param {Uint8Array} data
- * @param {number} maxBytes */
+/** @param {Uint8Array} data @param {number} maxBytes */
 async function inflateRaw(data, maxBytes) {
   const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
-  /** @type {Uint8Array[]} */
   const chunks = [];
   let length = 0;
   while (true) {
@@ -34,8 +26,7 @@ async function inflateRaw(data, maxBytes) {
   return out;
 }
 
-/** @param {Uint8Array} bytes
- * @param {{ maxBytes?: number, maxEntries?: number }} [options] */
+/** @param {Uint8Array} bytes */
 export async function readZipEntries(bytes, { maxBytes = 20_000_000, maxEntries = 200 } = {}) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
@@ -48,6 +39,7 @@ export async function readZipEntries(bytes, { maxBytes = 20_000_000, maxEntries 
   if (eocd < 0) throw new Error("not a zip file");
   const count = Math.min(view.getUint16(eocd + 10, true), maxEntries);
   let at = view.getUint32(eocd + 16, true);
+  /** @type {Map<string, Uint8Array>} */
   const entries = new Map();
   let total = 0;
   const decoder = new TextDecoder();
@@ -97,12 +89,10 @@ function columnIndex(ref) {
   return index - 1;
 }
 
-/** @param {Uint8Array} bytes
- * @param {{ maxRows?: number }} [options] */
+/** @param {Uint8Array} bytes */
 export async function xlsxSheets(bytes, { maxRows = 20_000 } = {}) {
   const entries = await readZipEntries(bytes);
-  /** @param {string} name */
-  const read = (name) => (entries.has(name) ? new TextDecoder().decode(entries.get(name)) : "");
+  const read = (/** @type {string} */ name) => (entries.has(name) ? new TextDecoder().decode(entries.get(name)) : "");
   const shared = [...read("xl/sharedStrings.xml").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((match) =>
     textRuns(match[1])
   );
@@ -121,7 +111,6 @@ export async function xlsxSheets(bytes, { maxRows = 20_000 } = {}) {
     const rows = [];
     for (const row of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
       if (rows.length >= maxRows) break;
-      /** @type {string[]} */
       const cells = [];
       for (const cell of row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const attrs = cell[1];

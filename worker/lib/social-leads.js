@@ -306,7 +306,7 @@ export async function updateLead(env, access, id, input = {}, { now = Date.now()
     .run();
   /** @type {LeadRow | null} */
   const saved = await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(row.id).first();
-  return leadView(/** @type {LeadRow} */ (saved));
+  return leadView(/** @type {LeadRow} @description the row was just written */ (saved));
 }
 
 const NO_LINKS = "This community bans self-promotion: the draft has no links.";
@@ -700,14 +700,14 @@ export async function addManualLead(env, access, mode, input = {}, options = {})
     )
       .bind(owner, mode, thread.source, thread.postId)
       .first();
-    return { lead: leadView(/** @type {LeadRow} */ (existing)), duplicate: true };
+    return { lead: leadView(/** @type {LeadRow} @description the row was just written */ (existing)), duplicate: true };
   }
   await markSeen(env, owner, mode, [post], now);
   await addUsage(env, scope, "manual", 1, now);
   await dispatch(env, [inserted.id], { ...options, plan });
   /** @type {LeadRow | null} */
   const saved = await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(inserted.id).first();
-  return { lead: leadView(/** @type {LeadRow} */ (saved)), duplicate: false };
+  return { lead: leadView(/** @type {LeadRow} @description the row was just written */ (saved)), duplicate: false };
 }
 
 const publicCheck = () => import("../routes/public-check.js");
@@ -855,8 +855,11 @@ export async function processLead(env, id, options = {}) {
       id
     )
     .run();
-  const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(id).first();
-  return leadView(/** @type {LeadRow} */ (updated));
+  return leadView(
+    /** @type {LeadRow} @description the row was just written */ (
+      await env.WAITLIST_DB.prepare(`SELECT * FROM social_leads WHERE id = ?`).bind(id).first()
+    )
+  );
 }
 
 /** @param {Env} env @param {{ owner_email: string, mode: string }} row @returns {Promise<LeadOwnerAccess | null>} */

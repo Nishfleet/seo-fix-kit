@@ -14,7 +14,7 @@ const ok = (description) => ({
   description,
   content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
 });
-/** @param {Record<string, object>} properties @param {{ required?: string[], example?: object }} [options] */
+/** @param {Record<string, unknown>} properties @param {{ required?: string[], example?: unknown }} [options] */
 const body = (properties, { required = [], example } = {}) => ({
   required: true,
   content: {

@@ -1,7 +1,7 @@
 import { EXTRA_ENGINES } from "./rank-engines.js";
 import { placeCodeOfMarket } from "./rank-places.js";
 
-/** @param {unknown} value a market with its suffixes, such as us:mobile */
+/** @param {unknown} value */
 export function splitRankMarket(value) {
   const [market, ...suffixes] = String(value || "").split(":");
   return {
@@ -12,5 +12,6 @@ export function splitRankMarket(value) {
   };
 }
 
-/** @param {number | null | undefined} code @param {Map<unknown, string>} [names] */
+/** @param {number | string | null | undefined} code
+ * @param {{ get: (code: number | string) => string | undefined }} [names] */
 export const placeName = (code, names = new Map()) => (code ? names.get(code) || `Place ${code}` : "Whole country");

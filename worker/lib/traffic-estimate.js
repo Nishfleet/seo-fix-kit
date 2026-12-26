@@ -9,17 +9,17 @@ const TIMEOUT_MS = 15_000;
 const TRANCO_API = "https://tranco-list.eu/api/ranks/domain/";
 const RADAR_API = "https://api.cloudflare.com/client/v4/radar/ranking/domain/";
 /** @typedef {(input: string, init?: RequestInit) => Promise<Response>} RankFetcher */
-/** @template T @typedef {{ value: T | null, status: "off" | "used" | "none" | "capped" | "failed" }} Settled */
+/** @typedef {{ value: unknown, status: "off" | "used" | "none" | "capped" | "failed" }} Settled */
 
 /** @param {Env | null | undefined} env */
 export const trancoOn = (env) => String(env?.TRAFFIC_TRANCO ?? "").trim() !== "false";
 /** @param {Env | null | undefined} env */
 export const radarOn = (env) => Boolean(String(env?.CLOUDFLARE_RADAR_TOKEN || "").trim());
 
-/** @template T @param {Env} env @param {string} key @param {number} now @param {() => Promise<T>} load @returns {Promise<T>} */
+/** @param {Env} env @param {string} key @param {number} now @param {() => Promise<unknown>} load */
 async function cachedRank(env, key, now, load) {
   const object = await env.REPORTS?.get(key);
-  /** @type {{ value: T, checkedAt: string } | null} */
+  /** @type {{ value: unknown, checkedAt: string } | null} */
   const body = object ? await object.json().catch(() => null) : null;
   if (body && now - Date.parse(body.checkedAt) < RANK_CACHE_MS) return body.value;
   const value = await load();
@@ -56,7 +56,7 @@ function radarRank(env, target, fetcher, now) {
   );
 }
 
-/** @template T @param {unknown} on @param {() => Promise<T>} run @returns {Promise<Settled<T>>} */
+/** @param {unknown} on @param {() => Promise<unknown>} run @returns {Promise<Settled>} */
 async function settle(on, run) {
   if (!on) return { value: null, status: "off" };
   try {
@@ -68,6 +68,8 @@ async function settle(on, run) {
     return { value: null, status: "failed" };
   }
 }
+
+/** @typedef {Parameters<typeof buildTrafficEstimate>[0]} TrafficInput */
 
 /** @param {Env} env @param {import("./paid-research.js").ResearchWho} who
  * @param {{ target: string, own: string, market: string, measured?: { searchClicks?: number | null } | null, compare?: string[] }} input
@@ -96,11 +98,8 @@ export async function trafficEstimate(
     settle(radarOn(env), () => radarRank(env, target, rankFetcher, now)),
     settle(paid && rivals.length > 0, () =>
       bulkTraffic(env, who, { targets: [target, ...rivals], market }, { fetcher, now }).then((result) =>
-        [target, ...rivals].map(
-          (domain) =>
-            /** @type {import("../../shared/traffic-estimate.js").TrafficRow} bulk traffic has a row for every target */ (
-              result.rows.find((/** @type {{ domain?: string }} */ row) => row.domain === domain)
-            )
+        [target, ...rivals].map((domain) =>
+          result.rows.find((/** @type {{ domain?: string }} */ row) => row.domain === domain)
         )
       )
     )
@@ -112,11 +111,13 @@ export async function trafficEstimate(
     ...buildTrafficEstimate({
       target,
       own,
-      overview: overview.value,
-      ownOverview: ownOverview.value,
-      tranco: tranco.value,
-      radar: radar.value,
-      compare: compared.value || [],
+      overview: /** @type {TrafficInput["overview"]} @description what its source call resolves to */ (overview.value),
+      ownOverview: /** @type {TrafficInput["ownOverview"]} @description what its source call resolves to */ (
+        ownOverview.value
+      ),
+      tranco: /** @type {TrafficInput["tranco"]} @description what its source call resolves to */ (tranco.value),
+      radar: /** @type {TrafficInput["radar"]} @description what its source call resolves to */ (radar.value),
+      compare: /** @type {TrafficInput["compare"]} @description one row per asked domain */ (compared.value || []),
       measured,
       sources: {
         dataforseo: overview.status === "used" ? undefined : overview.status,

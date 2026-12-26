@@ -21,7 +21,7 @@ const PROSPECT_TIMEOUT_ERROR = "This check timed out. Add the site again to retr
 
 const ProspectBody = body({ list: z.string().max(200_000).nullish() });
 
-function prospectView(/** @type {Record<string, unknown>} */ row) {
+function prospectView(/** @type {ProspectRow} */ row) {
   return {
     id: row.id,
     url: row.url,
@@ -53,9 +53,9 @@ async function latestBatch(/** @type {Env} */ env, /** @type {string} */ owner) 
   return {
     batchId: latest.batch_id,
     prospects: rankProspects(
-      /** @type {import("../../../shared/agency-prospects.js").ProspectRow[]} agency_prospects rows */ (
-        rows.results.map(prospectView)
-      )
+      /** @type {ProspectRow[]} @description SELECT * returns whole agency_prospects rows */ (
+        /** @type {unknown} */ (rows.results)
+      ).map(prospectView)
     )
   };
 }

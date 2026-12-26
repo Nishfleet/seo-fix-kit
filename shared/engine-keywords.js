@@ -19,10 +19,15 @@ const num = (value) => {
   const n = Number(value);
   return value !== null && value !== undefined && value !== "" && Number.isFinite(n) ? n : null;
 };
-/** @param {any} payload DataForSEO's JSON */
+/** @typedef {{ suggestion?: unknown, keyword_data?: { keyword?: unknown, keyword_info?: { search_volume?: unknown } },
+ *   ranked_serp_element?: { serp_item?: { rank_group?: unknown, title?: unknown } } }} EngineItem */
+/** @typedef {{ tasks?: Array<{ result?: Array<{ items?: EngineItem[] | null } | null> | null }> } | null | undefined} EnginePayload */
+
+/** @param {EnginePayload} payload */
 const firstResult = (payload) => payload?.tasks?.[0]?.result?.[0] || null;
 
-/** @param {string} mode @param {unknown} value */
+/** @param {string} mode
+ * @param {unknown} value */
 export function appIdFrom(mode, value) {
   const text = String(value || "").trim();
   if (mode === "app_store") {
@@ -37,34 +42,28 @@ export function appIdFrom(mode, value) {
   return "";
 }
 
-/** @param {any} payload DataForSEO's JSON */
+/** @param {Parameters<typeof parseKeywordList>[0]} payload */
 export const parseAmazonKeywords = (payload) => parseKeywordList(payload);
 
-/** @param {any} payload DataForSEO's JSON @param {unknown} [seed] */
+/** @param {EnginePayload} payload
+ * @param {string} [seed] */
 export function parseYoutubeSuggestions(payload, seed = "") {
   const seen = new Set([String(seed).trim().toLowerCase()]);
   return (firstResult(payload)?.items || [])
-    .map((/** @type {{ suggestion?: unknown } | null} */ item) =>
+    .map((item) =>
       String(item?.suggestion || "")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 200)
     )
-    .filter(
-      (/** @type {string} */ keyword) => keyword && !seen.has(keyword.toLowerCase()) && seen.add(keyword.toLowerCase())
-    )
+    .filter((keyword) => keyword && !seen.has(keyword.toLowerCase()) && seen.add(keyword.toLowerCase()))
     .slice(0, RESEARCH_ROWS)
-    .map((/** @type {string} */ keyword, /** @type {number} */ index) => ({
-      keyword,
-      order: index + 1,
-      monthly: null
-    }));
+    .map((keyword, index) => ({ keyword, order: index + 1, monthly: null }));
 }
 
-/** @param {any} payload DataForSEO's JSON */
+/** @param {EnginePayload} payload */
 export function parseAppKeywords(payload) {
   const seen = new Set();
-  /** @type {{ keyword: string, monthly: number | null, position: number | null, title: string }[]} */
   const rows = [];
   for (const item of firstResult(payload)?.items || []) {
     const keyword = String(item?.keyword_data?.keyword || "")
@@ -73,7 +72,9 @@ export function parseAppKeywords(payload) {
       .slice(0, 200);
     if (!keyword || seen.has(keyword.toLowerCase())) continue;
     seen.add(keyword.toLowerCase());
-    const serp = item?.ranked_serp_element?.serp_item || {};
+    const serp =
+      item?.ranked_serp_element?.serp_item ||
+      /** @type {{ rank_group?: unknown, title?: unknown }} @description no result page entry */ ({});
     rows.push({
       keyword,
       monthly: num(item?.keyword_data?.keyword_info?.search_volume),

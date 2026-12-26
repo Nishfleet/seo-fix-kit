@@ -1,9 +1,3 @@
-/** @typedef {{ term: string, target: number }} ExtraTerm */
-/** @typedef {{ notes: string, excludedTerms: string[], extraTerms: ExtraTerm[], extraHeadings: string[],
- *   extraQuestions: string[], targetWords: number | null }} BriefOverrides */
-/** @typedef {{ benchmark?: { terms?: Array<{ term: string }>, sections?: unknown[], wordCount?: number } | null,
- *   plan?: { targetWords?: number | null, outline?: unknown[] } | null, overrides?: Partial<BriefOverrides> | null }} Brief */
-
 export const BRIEF_NOTES_MAX = 2000;
 export const BRIEF_OVERRIDE_FIELDS = [
   "notes",
@@ -13,7 +7,11 @@ export const BRIEF_OVERRIDE_FIELDS = [
   "extraQuestions",
   "targetWords"
 ];
-/** @type {Record<string, string>} */
+/** @typedef {{ term: string, target: number }} ExtraTerm
+ * @typedef {{ notes: string, excludedTerms: string[], extraTerms: ExtraTerm[], extraHeadings: string[],
+ *   extraQuestions: string[], targetWords: number | null }} BriefOverrides
+ * @typedef {{ notes?: unknown, excludedTerms?: unknown, extraTerms?: unknown, extraHeadings?: unknown,
+ *   extraQuestions?: unknown, targetWords?: unknown }} OverrideInput */
 const SNAKE = {
   exclude_terms: "excludedTerms",
   excluded_terms: "excludedTerms",
@@ -26,13 +24,14 @@ const SNAKE = {
   target_words: "targetWords"
 };
 
-/** @param {object | null} [input]
- * @returns {Record<string, unknown>} */
+/** @param {Record<string, unknown> | null} [input]
+ * @returns {OverrideInput} */
 export function pickOverrides(input = {}) {
   /** @type {Record<string, unknown>} */
   const out = {};
   for (const [name, value] of Object.entries(input || {})) {
-    const field = SNAKE[name] || name;
+    const field =
+      /** @type {Record<string, string | undefined>} @description looked up by any name */ (SNAKE)[name] || name;
     if (BRIEF_OVERRIDE_FIELDS.includes(field) && value !== undefined) out[field] = value;
   }
   return out;
@@ -65,10 +64,9 @@ const list = (value, max, size, lower = false) =>
 /** @param {unknown} value */
 function extraTerms(value) {
   const seen = new Set();
+  /** @type {ExtraTerm[]} */
   const out = [];
-  /** @type {Array<string | { term?: unknown, target?: unknown } | null>} */
-  const items = Array.isArray(value) ? value : list(value, EXTRA_TERMS_MAX, 60);
-  for (const item of items) {
+  for (const item of Array.isArray(value) ? value : list(value, EXTRA_TERMS_MAX, 60)) {
     const term = line(typeof item === "string" ? item : item?.term, 60).toLowerCase();
     if (!term || seen.has(term)) continue;
     seen.add(term);
@@ -78,8 +76,8 @@ function extraTerms(value) {
   return out.slice(0, EXTRA_TERMS_MAX);
 }
 
-/** @param {{ [field: string]: unknown }} [input]
- * @param {Partial<BriefOverrides> | null} [before] */
+/** @param {OverrideInput} [input]
+ * @param {Partial<BriefOverrides>} [before] */
 export function cleanBriefOverrides(input = {}, before = {}) {
   const next = { ...emptyOverrides(), ...before };
   if (input.notes !== undefined) {
@@ -120,12 +118,19 @@ export const hasOverrides = (overrides) =>
       overrides.targetWords)
   );
 
-/** @template {Brief | null | undefined} T
- * @param {T} brief */
+/** @typedef {{ overrides?: Partial<BriefOverrides> | null,
+ *   benchmark?: { terms?: { term: string }[], sections?: { heading: string, competitors: number }[], wordCount?: number } | null,
+ *   plan?: { targetWords?: number | null, outline?: { h2: string, competitors: number, h3: string[] }[] } | null }} Brief */
+
+/** @template T
+ * @param {T} brief
+ * @returns {T} */
 export function customiseBrief(brief) {
-  if (!brief?.benchmark) return brief;
-  const overrides = { ...emptyOverrides(), ...(brief.overrides || {}) };
-  if (!hasOverrides(overrides)) return { ...brief, overrides };
+  const stored = /** @type {Brief | null | undefined} @description briefs are saved as JSON in this shape */ (brief);
+  if (!stored?.benchmark) return brief;
+  const overrides = { ...emptyOverrides(), ...(stored.overrides || {}) };
+  if (!hasOverrides(overrides))
+    return /** @type {T} @description the same brief with overrides */ ({ ...brief, overrides });
   const excluded = new Set(overrides.excludedTerms);
   const added = overrides.extraTerms.filter((item) => !excluded.has(item.term));
   const addedTerms = new Set(added.map((item) => item.term));
@@ -137,26 +142,26 @@ export function customiseBrief(brief) {
       bigram: item.term.includes(" "),
       yoursOnly: true
     })),
-    ...(brief.benchmark.terms || []).filter((entry) => !excluded.has(entry.term) && !addedTerms.has(entry.term))
+    ...(stored.benchmark.terms || []).filter((entry) => !excluded.has(entry.term) && !addedTerms.has(entry.term))
   ];
   const sections = [
     ...[...overrides.extraHeadings, ...overrides.extraQuestions].map((heading) => ({ heading, competitors: 0 })),
-    ...(brief.benchmark.sections || [])
+    ...(stored.benchmark.sections || [])
   ];
-  const wordCount = overrides.targetWords || brief.benchmark.wordCount;
-  const benchmark = { ...brief.benchmark, terms, sections, wordCount };
-  const plan = brief.plan
+  const wordCount = overrides.targetWords || stored.benchmark.wordCount;
+  const benchmark = { ...stored.benchmark, terms, sections, wordCount };
+  const plan = stored.plan
     ? {
-        ...brief.plan,
-        targetWords: overrides.targetWords || brief.plan.targetWords,
+        ...stored.plan,
+        targetWords: overrides.targetWords || stored.plan.targetWords,
         outline: [
-          ...(brief.plan.outline || []),
+          ...(stored.plan.outline || []),
           ...overrides.extraHeadings.map((h2) => ({ h2, competitors: 0, h3: [], yours: true })),
           ...(overrides.extraQuestions.length
             ? [{ h2: "Questions to answer", competitors: 0, h3: overrides.extraQuestions, yours: true }]
             : [])
         ]
       }
-    : brief.plan;
-  return { ...brief, benchmark, plan, overrides };
+    : stored.plan;
+  return /** @type {T} @description the same brief, customised */ ({ ...brief, benchmark, plan, overrides });
 }

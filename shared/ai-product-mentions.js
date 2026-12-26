@@ -1,7 +1,3 @@
-/** @typedef {{ name: string, brand: string, price: number | null, currency: string, url: string }} Product */
-/** @typedef {{ name: string, price: number | null, currency: string }} ProductMention */
-/** @typedef {{ error?: unknown, provider?: string, products?: ProductMention[] }} MentionSample */
-
 /** @type {Record<string, string>} */
 const SYMBOLS = { $: "$", "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR" };
 const DOLLARS = new Set(["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]);
@@ -23,6 +19,10 @@ const words = (value) =>
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
+
+/** @typedef {{ name?: unknown, brand?: unknown, price?: unknown, currency?: unknown, url?: unknown, page?: unknown }} ProductInput */
+/** @typedef {{ name: string, brand: string, price: number | null, currency: string, url: string }} Product */
+/** @typedef {{ name: string, price: number | null, currency: string }} ProductMention */
 
 /** @param {unknown} raw */
 export function parseAmount(raw) {
@@ -67,8 +67,7 @@ function priceWindow(text, from) {
   return slice;
 }
 
-/** @param {Array<{ name?: unknown, brand?: unknown, price?: unknown, currency?: unknown, url?: unknown,
- *   page?: unknown } | null | undefined>} [products]
+/** @param {ProductInput[]} [products]
  * @returns {Product[]} */
 export function productList(products = []) {
   const seen = new Set();
@@ -81,19 +80,19 @@ export function productList(products = []) {
     seen.add(key);
     list.push({
       name: name.slice(0, 150),
-      brand: String(product?.brand || "").slice(0, 80),
-      price: parseAmount(product?.price),
-      currency: String(product?.currency || "").toUpperCase(),
-      url: String(product?.url || product?.page || "").slice(0, 300)
+      brand: String(product.brand || "").slice(0, 80),
+      price: parseAmount(product.price),
+      currency: String(product.currency || "").toUpperCase(),
+      url: String(product.url || product.page || "").slice(0, 300)
     });
     if (list.length >= MAX_PRODUCTS) break;
   }
   return list;
 }
 
-/** @param {unknown} text
- * @param {Array<{ name: string, brand?: unknown }>} [products]
- * @returns {ProductMention[]} */
+/** @template {{ name: string, brand?: unknown }} P
+ * @param {unknown} text
+ * @param {P[]} [products] */
 export function productMentions(text, products = []) {
   const answer = String(text || "");
   if (!answer || !products.length) return [];
@@ -111,8 +110,8 @@ export function productMentions(text, products = []) {
   return found;
 }
 
-/** @param {string | undefined} stated
- * @param {string | undefined} actual */
+/** @param {string} [stated]
+ * @param {string} [actual] */
 const sameCurrency = (stated, actual) =>
   !stated || !actual || stated === actual || (stated === "$" && DOLLARS.has(actual));
 
@@ -125,14 +124,14 @@ export function priceDiffers(stated, product) {
   return gap > 0.5 && gap / product.price > 0.02;
 }
 
-/** @param {MentionSample[]} [samples]
- * @param {Product[]} [products] */
+/** @param {Array<{ error?: unknown, provider?: string, products?: ProductMention[] | null }>} [samples]
+ * @param {Array<{ name: string, url?: string, price?: number | null, currency?: string }>} [products] */
 export function productSummary(samples = [], products = []) {
   if (!products.length) return null;
   const answered = samples.filter((sample) => !sample.error && Array.isArray(sample.products));
   const rows = products.map((product) => {
     const hits = answered.flatMap((sample) =>
-      /** @type {ProductMention[]} */ (sample.products)
+      /** @type {ProductMention[]} @description answered samples have a product list */ (sample.products)
         .filter((item) => item.name === product.name)
         .map((item) => ({ ...item, engine: sample.provider }))
     );
@@ -159,7 +158,10 @@ export function productSummary(samples = [], products = []) {
   return {
     tracked: products.length,
     named: named.length,
-    answers: answered.filter((sample) => sample.products?.length).length,
+    answers: answered.filter(
+      (sample) =>
+        /** @type {ProductMention[]} @description answered samples have a product list */ (sample.products).length
+    ).length,
     wrongPrices: named.filter((row) => row.wrongPrice > 0).length,
     rows: named.slice(0, 25)
   };

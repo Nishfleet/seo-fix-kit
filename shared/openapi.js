@@ -15,11 +15,7 @@ const LOCAL_ERRORS = {
   409: { $ref: "#/components/responses/Conflict" }
 };
 
-/** @param {string} operationId
- * @param {string} summary
- * @param {string} description
- * @param {object} [body] request body schema fields
- * @param {string} [tag] */
+/** @param {string} operationId @param {string} summary @param {string} description @param {object | null} [body] @param {string} [tag] */
 const localOp = (operationId, summary, description, body, tag = "Local") => ({
   operationId,
   summary,
@@ -92,7 +88,9 @@ function webhookDocs() {
   return Object.fromEntries(
     WEBHOOK_EVENTS.map((event) => {
       const [title = event, about = ""] =
-        WEBHOOK_EVENT_DETAILS[/** @type {keyof typeof WEBHOOK_EVENT_DETAILS} */ (event)] || [];
+        WEBHOOK_EVENT_DETAILS[
+          /** @type {keyof typeof WEBHOOK_EVENT_DETAILS} @description every listed event has details */ (event)
+        ] || [];
       return [
         event,
         {
@@ -110,7 +108,12 @@ function webhookDocs() {
                     id: "6f1c2b9e-0c4e-4f5a-9d2b-1a7e3c5d8f90",
                     event,
                     created_at: "2026-12-05T09:00:00.000Z",
-                    data: WEBHOOK_EVENT_SAMPLES[/** @type {keyof typeof WEBHOOK_EVENT_SAMPLES} */ (event)] || {}
+                    data:
+                      WEBHOOK_EVENT_SAMPLES[
+                        /** @type {keyof typeof WEBHOOK_EVENT_SAMPLES} @description an event without a sample falls back to an empty object */ (
+                          event
+                        )
+                      ] || {}
                   }
                 }
               }

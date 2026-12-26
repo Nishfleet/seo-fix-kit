@@ -1,17 +1,16 @@
 import { clickShare } from "./serp-insights.js";
 
 const DAY_MS = 86_400_000;
-const round = (/** @type {number} */ value) => Math.round(value * 10) / 10;
+/** @param {number} value */
+const round = (value) => Math.round(value * 10) / 10;
 
-/** @param {({ history?: unknown[] | null } | null | undefined)[]} [keywords]
- * @param {{ depth?: number }} [options] */
+/** @typedef {import("./rank-history.js").HistoryPoint} HistoryPoint */
+
+/** @param {Array<{ history?: HistoryPoint[] }>} [keywords]
+ * @param {{ depth?: number | string }} [options] */
 export function rankTrend(keywords = [], { depth = 10 } = {}) {
   const histories = keywords
-    .map((row) =>
-      /** @type {[string, unknown][]} */ (row?.history || []).filter(([day]) =>
-        /^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))
-      )
-    )
+    .map((row) => (row?.history || []).filter(([day]) => /^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))))
     .filter((history) => history.length);
   const days = [...new Set(histories.flatMap((history) => history.map(([day]) => day)))].sort();
   const deepest = Math.max(10, Number(depth) || 10, ...histories.flat().map(([, position]) => Number(position) || 0));

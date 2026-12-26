@@ -1,7 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { queryKeys } from "../../lib/queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 function useIgnoreRequest(reportId) {
   const queryClient = useQueryClient();
@@ -27,6 +31,7 @@ export function IgnoreIssueControl({ finding, reportId }) {
   const [note, setNote] = useState("");
   const [everyPage, setEveryPage] = useState(false);
   const { busy, error, send } = useIgnoreRequest(reportId);
+  const { opener, region, field } = useInPlaceForm(open, setOpen);
   if (!reportId || !finding?.id) return null;
   if (!open)
     return (
@@ -35,6 +40,7 @@ export function IgnoreIssueControl({ finding, reportId }) {
         className="app-button-secondary"
         data-shortcut-key="i"
         onClick={() => setOpen(true)}
+        ref={opener}
         type="button"
       >
         Ignore this problem
@@ -43,6 +49,7 @@ export function IgnoreIssueControl({ finding, reportId }) {
   return (
     <form
       className="ignore-issue-form"
+      ref={region}
       onSubmit={(event) => {
         event.preventDefault();
         send("POST", { findingId: finding.id, everyPage, note });
@@ -54,6 +61,7 @@ export function IgnoreIssueControl({ finding, reportId }) {
           maxLength={300}
           onChange={(event) => setNote(event.target.value)}
           placeholder="e.g. intentional"
+          ref={field}
           value={note}
         />
       </label>
@@ -64,9 +72,9 @@ export function IgnoreIssueControl({ finding, reportId }) {
         </label>
       )}
       <div>
-        <button className="app-button-secondary" disabled={busy} type="submit">
+        <BusyButton className="app-button-secondary" disabled={busy} type="submit">
           {busy ? "Saving…" : "Ignore"}
-        </button>
+        </BusyButton>
         <button className="app-button-secondary" onClick={() => setOpen(false)} type="button">
           Cancel
         </button>
@@ -79,6 +87,11 @@ export function IgnoreIssueControl({ finding, reportId }) {
 
 export function IgnoredIssuesList({ findings = [], reportId }) {
   const { busy, error, send } = useIgnoreRequest(reportId);
+  const summary = useRef(/** @type {HTMLElement | null} */ (null));
+  const removal = useRemovalFocus(
+    findings.map((finding) => `${finding.ignorePattern}|${finding.ignorePageUrl}`),
+    summary
+  );
   const rules = new Map();
   for (const finding of findings) {
     const key = `${finding.ignorePattern}|${finding.ignorePageUrl}`;
@@ -86,8 +99,8 @@ export function IgnoredIssuesList({ findings = [], reportId }) {
   }
   if (!findings.length) return null;
   return (
-    <details className="ignored-issues">
-      <summary>Ignored ({findings.length})</summary>
+    <details className="ignored-issues" ref={handOnFocus}>
+      <summary ref={summary}>Ignored ({findings.length})</summary>
       <ul>
         {[...rules.values()].map((finding) => (
           <li key={`${finding.ignorePattern}|${finding.ignorePageUrl}`}>
@@ -98,14 +111,18 @@ export function IgnoredIssuesList({ findings = [], reportId }) {
                 {finding.ignoreNote ? <> · {finding.ignoreNote}</> : ""}
               </small>
             </div>
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={busy}
-              onClick={() => send("DELETE", { pattern: finding.ignorePattern, pageUrl: finding.ignorePageUrl })}
+              onClick={() => {
+                removal.removing(`${finding.ignorePattern}|${finding.ignorePageUrl}`);
+                send("DELETE", { pattern: finding.ignorePattern, pageUrl: finding.ignorePageUrl });
+              }}
+              ref={removal.actionRef(`${finding.ignorePattern}|${finding.ignorePageUrl}`)}
               type="button"
             >
               Stop ignoring
-            </button>
+            </BusyButton>
           </li>
         ))}
       </ul>

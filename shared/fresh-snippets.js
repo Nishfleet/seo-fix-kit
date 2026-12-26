@@ -48,8 +48,9 @@ const headingSnippetFits = (snippet, facts = {}, context = {}) => {
   return Boolean(text) && !isBrandHeading(text, facts, context);
 };
 
-/** @typedef {{ build: (facts: any, context: any) => string, fromSummary?: boolean,
- *   check?: (snippet: string, facts?: any, context?: any) => boolean }} Builder */
+/** @typedef {import("./audit/types").SnippetFacts} SnippetFacts */
+/** @typedef {ReturnType<ReturnType<typeof siteHeadingContext>>} HeadingContext */
+/** @typedef {{ build: (facts?: SnippetFacts, context?: HeadingContext) => string, fromSummary?: boolean, check?: (snippet: string, facts?: SnippetFacts, context?: HeadingContext) => boolean }} Builder */
 
 /** @type {Record<string, Builder>} */
 const BUILDERS = {
@@ -59,7 +60,7 @@ const BUILDERS = {
   "Missing or weak title": { build: titleSnippet }
 };
 
-/** @param {any} [report] */
+/** @param {{ url?: string, pages?: { url?: string, finalUrl?: string, rendered?: unknown }[], pageSummaries?: { url?: string, title?: string }[] }} report */
 function pageFacts(report = {}) {
   const facts = new Map();
   for (const page of report.pages || []) {

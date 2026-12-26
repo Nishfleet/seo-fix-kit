@@ -9,7 +9,7 @@ export function fieldErrorMessage(field, name) {
     .replace(/\s*\(.*\)\s*$/, "")
     .trim();
   const { validity } = field;
-  if (validity.valueMissing) return `${label} is required.`;
+  if (validity.valueMissing) return field.dataset?.errorMissing || `${label} is required.`;
   if (validity.typeMismatch && field.type === "email") return "Enter a full email address, like name@example.com.";
   if (validity.typeMismatch && field.type === "url") return "Enter a full web address, like https://example.com.";
   if (validity.patternMismatch && field.title) return field.title;

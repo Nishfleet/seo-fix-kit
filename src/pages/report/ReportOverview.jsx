@@ -6,6 +6,7 @@ import { CrawlBand } from "../../components/look/CrawlBand.jsx";
 import { sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const PHONE_SECTIONS = 3;
 const BAND_MIN_PAGES = 10;
@@ -48,8 +49,7 @@ function SectionBands({ pages, section, onSection, onAll, card = false }) {
           const pressed = section === item.label;
           return (
             <li className={index >= PHONE_SECTIONS ? "rnl-band-extra" : undefined} key={item.label}>
-              <button
-                aria-label={`${item.label} ${formatCount(count)} ${count === 1 ? "page" : "pages"}, ${formatCount(item.losing)} losing ${item.losing === 1 ? "point" : "points"}`}
+              <BusyButton
                 aria-pressed={pressed}
                 className="rnl-band-row"
                 disabled={!onSection}
@@ -62,8 +62,11 @@ function SectionBands({ pages, section, onSection, onAll, card = false }) {
                 <CrawlBand cells={bandCells(item.tones, per)} />
                 <span className="rnl-band-meta">
                   {formatCount(count)} {count === 1 ? "page" : "pages"}
+                  <span className="nl-visually-hidden">
+                    , {formatCount(item.losing)} losing {item.losing === 1 ? "point" : "points"}
+                  </span>
                 </span>
-              </button>
+              </BusyButton>
             </li>
           );
         })}

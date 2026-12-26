@@ -1,7 +1,6 @@
-/** @typedef {{ host: string, status: string, need?: number | null, score?: number | null, critical?: number | null,
- *   warnings?: number | null, notices?: number | null, top?: { title: string }[] | null }} ProspectRow */
+/** @typedef {{ status: string, host?: unknown, need?: number | null, score?: number | null, critical?: number | null, warnings?: number | null, notices?: number | null, top?: { title: string }[] | null }} ProspectRow */
 
-/** @template {ProspectRow} Row @param {Row[]} [rows] */
+/** @template {ProspectRow} T @param {T[]} [rows] @returns {T[]} */
 export function rankProspects(rows = []) {
   /** @type {Record<string, number>} */
   const order = { done: 0, running: 1, queued: 2, failed: 3 };

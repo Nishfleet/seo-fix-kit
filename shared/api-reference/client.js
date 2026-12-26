@@ -1,4 +1,4 @@
-import { LANGUAGES, requestFromCurl, requestSnippet } from "./snippets.js";
+import { LANGUAGES, atSlashes, requestFromCurl, requestSnippet } from "./snippets.js";
 
 const STORAGE_KEY = "seofixkit.api-language";
 const PHONE = "(max-width: 760px)";
@@ -96,7 +96,11 @@ function requestTabs(wrap, index, select) {
       tab.tabIndex = chosen ? 0 : -1;
       if (chosen) pre.setAttribute("aria-labelledby", tab.id);
     }
-    code.textContent = snippets[language];
+    if (document.documentElement.dataset.look !== "new") code.textContent = snippets[language];
+    else
+      code.replaceChildren(
+        ...atSlashes(snippets[language]).flatMap((part, at) => (at ? [document.createElement("wbr"), part] : [part]))
+      );
   };
 }
 

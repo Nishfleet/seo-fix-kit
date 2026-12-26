@@ -7,11 +7,11 @@ const MIN_KEY = 3;
 const LONG_RUN = 60;
 const WINDOW = 40;
 
-const stem = (/** @type {string} */ word) =>
-  word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word;
+/** @param {string} word */
+const stem = (word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word);
 
 /** @typedef {{ text: string, key: string[], fact: boolean }} FactSentence */
-/** @typedef {{ text: string, key?: string[], competitors: number, overview?: unknown }} Fact */
+/** @typedef {{ text: string, key: string[], competitors: number, overview: boolean }} Fact */
 
 /** @param {unknown} text */
 export function factKey(text) {
@@ -26,7 +26,8 @@ export function factKey(text) {
   return [...new Set(tokens)];
 }
 
-/** @param {unknown[]} [blocks] */
+/** @param {unknown[]} [blocks]
+ * @returns {FactSentence[]} */
 export function factSentences(blocks = []) {
   /** @type {FactSentence[]} */
   const out = [];
@@ -48,13 +49,16 @@ export function factSentences(blocks = []) {
   return out;
 }
 
-const overlap = (/** @type {Iterable<string>} */ a, /** @type {Set<string>} */ b) => {
+/** @param {Iterable<string>} a
+ * @param {Set<string>} b */
+const overlap = (a, b) => {
   let shared = 0;
   for (const token of a) if (b.has(token)) shared += 1;
   return shared;
 };
 
-/** @param {Set<string>} a @param {Set<string>} b */
+/** @param {Set<string>} a
+ * @param {Set<string>} b */
 function sameFact(a, b) {
   const shared = overlap(a, b);
   return shared >= MIN_KEY && shared / Math.min(a.size, b.size) >= MATCH_SHARE;
@@ -68,19 +72,18 @@ export function overviewBlocks(text) {
     .filter(Boolean);
 }
 
-/** @param {{ competitors?: any[], overview?: string }} [input] */
+/** @param {{ competitors?: Array<{ sentences?: FactSentence[] | null }>, overview?: string }} [input]
+ * @returns {Fact[]} */
 export function buildFactBenchmark({ competitors = [], overview = "" } = {}) {
   const candidates = [
     ...factSentences(overviewBlocks(overview))
       .filter((row) => row.key.length >= MIN_KEY)
       .map((row) => ({ ...row, source: "overview" })),
     ...competitors.flatMap((facts, index) =>
-      /** @type {FactSentence[]} */ (facts.sentences || [])
-        .filter((row) => row.fact)
-        .map((row) => ({ ...row, source: `rival-${index}` }))
+      (facts.sentences || []).filter((row) => row.fact).map((row) => ({ ...row, source: `rival-${index}` }))
     )
   ];
-  /** @type {{ text: string, key: Set<string>, sources: Set<string> }[]} */
+  /** @type {Array<{ text: string, key: Set<string>, sources: Set<string> }>} */
   const clusters = [];
   for (const candidate of candidates) {
     const key = new Set(candidate.key);
@@ -104,14 +107,16 @@ export function buildFactBenchmark({ competitors = [], overview = "" } = {}) {
     .slice(0, FACT_LIMIT);
 }
 
-/** @param {{ key?: string[] }} fact @param {Set<string>[]} sentenceKeys */
+/** @param {{ key?: string[] }} fact
+ * @param {Set<string>[]} sentenceKeys */
 export function factCovered(fact, sentenceKeys) {
   const key = fact.key || [];
   if (!key.length) return false;
   return sentenceKeys.some((sentence) => overlap(key, sentence) / key.length >= MATCH_SHARE);
 }
 
-/** @param {Fact[]} [facts] @param {{ key?: string[] }[]} [sentences] */
+/** @param {Array<{ text?: string, key?: string[], competitors?: number, overview?: unknown }>} [facts]
+ * @param {Array<{ key?: string[] }>} [sentences] */
 export function scoreFacts(facts = [], sentences = []) {
   if (!facts.length) return null;
   const keys = sentences.map((row) => new Set(row.key || []));

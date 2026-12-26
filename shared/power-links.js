@@ -15,13 +15,14 @@ export const POWER_LINK_LIMITS = {
   backlinkWeight: 5
 };
 
-export const DEFAULT_SENTENCE = (/** @type {unknown} */ anchor) =>
-  `Read more about [${String(anchor).replace(/[[\]]/g, "")}].`;
+/** @param {unknown} anchor */
+export const DEFAULT_SENTENCE = (anchor) => `Read more about [${String(anchor).replace(/[[\]]/g, "")}].`;
 
 const MIN_PARAGRAPH = 40;
 const SNIPPET = 240;
 
-const pathOf = (/** @type {string} */ url) => {
+/** @param {string} url */
+const pathOf = (url) => {
   try {
     const parsed = new URL(url);
     return `${parsed.pathname}${parsed.search}` || "/";
@@ -30,26 +31,43 @@ const pathOf = (/** @type {string} */ url) => {
   }
 };
 
-const number = (/** @type {unknown} */ value) => {
+/** @param {unknown} value */
+const number = (value) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 };
 
-const round1 = (/** @type {number} */ value) => Math.round(value * 10) / 10;
+/** @param {number} value */
+const round1 = (value) => Math.round(value * 10) / 10;
 
-/** @typedef {{ query: string, pageUrl: string, clicks: number, impressions: number, position: number }} SearchRow */
-/** @typedef {{ url: string, path: string, title: string, inlinks: number, backlinks: number, score: number }} PowerPage */
-/** @typedef {{ url: string, path: string, position: number, clicks: number, impressions: number, query: string,
- *   queryClicks: number, queryImpressions: number }} AlmostPage */
+/** @typedef {{ query: string, pageUrl: string, clicks: number, impressions: number, position: number }} QueryRow
+ * @typedef {{ query?: string, pageUrl?: string, clicks?: unknown, impressions?: unknown, position?: unknown }} RawRow
+ * @typedef {{ url?: string, queries?: { query?: string, impressions?: unknown, position?: unknown }[] }} StrikingPage
+ * @typedef {{ url?: string, finalUrl?: string, title?: string, indexable?: boolean, status?: number,
+ *   inlinks?: unknown }} PageSummary
+ * @typedef {{ rows?: { lost?: boolean, live?: boolean, targetUrl?: string }[] }} BacklinkAudit
+ * @typedef {{ url: string, clicks?: unknown, impressions?: unknown, position?: unknown }} PerformancePage
+ * @typedef {{ checks?: { linkGraph?: { edges?: { from?: string, to?: string }[] } } }} Crawl
+ * @typedef {{ url?: string, origin?: string, keywordRankAudit?: { rows?: RawRow[] },
+ *   keyword_rank_audit?: { rows?: RawRow[] }, keywordRows?: RawRow[], keyword_rows?: RawRow[],
+ *   searchOpportunities?: { strikingDistance?: StrikingPage[] },
+ *   search_opportunities?: { strikingDistance?: StrikingPage[] }, backlinkAudit?: BacklinkAudit,
+ *   backlink_audit?: BacklinkAudit, pageSummaries?: PageSummary[], page_summaries?: PageSummary[],
+ *   searchPerformance?: { pages?: PerformancePage[] }, search_performance?: { pages?: PerformancePage[] },
+ *   crawlIntelligence?: Crawl, crawl_intelligence?: Crawl }} PowerReport
+ * @typedef {{ url: string, path: string, title: string, inlinks: number, backlinks: number, score: number }} PowerPage
+ * @typedef {{ url: string, path: string, position: number, clicks: number, impressions: number, query: string,
+ *   queryClicks: number, queryImpressions: number }} AlmostPage
+ * @typedef {{ html: string, text: string }} Paragraph */
 
-/** @param {any} [report] an audit report
- * @returns {SearchRow[]} */
+/** @param {PowerReport} [report]
+ * @returns {QueryRow[]} */
 export function searchRows(report = {}) {
   const rows =
     report.keywordRankAudit?.rows || report.keyword_rank_audit?.rows || report.keywordRows || report.keyword_rows || [];
   const out = rows
-    .filter((/** @type {any} */ row) => row?.query && row?.pageUrl)
-    .map((/** @type {any} */ row) => ({
+    .filter((row) => row?.query && row?.pageUrl)
+    .map((row) => ({
       query: String(row.query).trim(),
       pageUrl: String(row.pageUrl),
       clicks: number(row.clicks),
@@ -58,8 +76,8 @@ export function searchRows(report = {}) {
     }));
   if (out.length) return out;
   const striking = (report.searchOpportunities || report.search_opportunities)?.strikingDistance || [];
-  return striking.flatMap((/** @type {any} */ page) =>
-    (page.queries || []).map((/** @type {any} */ query) => ({
+  return striking.flatMap((page) =>
+    (page.queries || []).map((query) => ({
       query: String(query.query || "").trim(),
       pageUrl: String(page.url || ""),
       clicks: 0,
@@ -69,8 +87,9 @@ export function searchRows(report = {}) {
   );
 }
 
-/** @param {any} [report] @returns {Map<string, number>} */
+/** @param {PowerReport} [report] */
 function liveBacklinks(report = {}) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const row of (report.backlinkAudit || report.backlink_audit)?.rows || []) {
     if (row?.lost || row?.live === false) continue;
@@ -80,16 +99,17 @@ function liveBacklinks(report = {}) {
   return counts;
 }
 
-/** @param {any} [report] an audit report
- * @param {number} [limit]
- * @returns {PowerPage[]} */
+/** @param {PowerReport} [report]
+ * @param {number} [limit] */
 export function powerPages(report = {}, limit = POWER_LINK_LIMITS.powerPages) {
   const backlinks = liveBacklinks(report);
   const seen = new Set();
   /** @type {PowerPage[]} */
   const pages = [];
   for (const page of report.pageSummaries || report.page_summaries || []) {
-    const url = page?.finalUrl || page?.url;
+    const url = /** @type {string} @description a page without an address has no key and is skipped */ (
+      page?.finalUrl || page?.url
+    );
     const key = pageKey(url);
     if (!key || seen.has(key) || page.indexable === false) continue;
     if (page.status && (page.status < 200 || page.status >= 300)) continue;
@@ -102,19 +122,18 @@ export function powerPages(report = {}, limit = POWER_LINK_LIMITS.powerPages) {
   return pages.sort((a, b) => b.score - a.score || a.url.localeCompare(b.url)).slice(0, limit);
 }
 
-/** @param {any} [report] an audit report
- * @param {SearchRow[]} [rows]
- * @returns {AlmostPage[]} */
+/** @param {PowerReport} [report]
+ * @param {QueryRow[]} [rows] */
 export function almostPages(report = {}, rows = searchRows(report)) {
   const site = report.url || report.origin || "";
   const host = comparableHost(site);
   const brand = brandToken(host);
   const blocked = new Set(
     (report.pageSummaries || report.page_summaries || [])
-      .filter((/** @type {any} */ page) => page?.indexable === false)
-      .map((/** @type {any} */ page) => pageKey(page.finalUrl || page.url))
+      .filter((page) => page?.indexable === false)
+      .map((page) => pageKey(page.finalUrl || page.url))
   );
-  /** @type {Map<string, { url: string, clicks: number, impressions: number, weighted: number, queries: SearchRow[] }>} */
+  /** @type {Map<string, { url: string, clicks: number, impressions: number, weighted: number, queries: QueryRow[] }>} */
   const pages = new Map();
   for (const row of rows) {
     const key = pageKey(row.pageUrl);
@@ -127,10 +146,7 @@ export function almostPages(report = {}, rows = searchRows(report)) {
     pages.set(key, page);
   }
   const performance = new Map(
-    ((report.searchPerformance || report.search_performance)?.pages || []).map((/** @type {any} */ page) => [
-      pageKey(page.url),
-      page
-    ])
+    ((report.searchPerformance || report.search_performance)?.pages || []).map((page) => [pageKey(page.url), page])
   );
   /** @type {AlmostPage[]} */
   const out = [];
@@ -173,7 +189,6 @@ function withoutHidden(html) {
   return source;
 }
 
-/** @param {string} [html] */
 function mainHtml(html = "") {
   const source = withoutHidden(html);
   const main =
@@ -183,13 +198,15 @@ function mainHtml(html = "") {
     : source.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/^[\s\S]*?<body\b[^>]*>/i, "");
 }
 
-const plainText = (/** @type {string} */ html) =>
+/** @param {unknown} html */
+const plainText = (html) =>
   decodeEntities(String(html).replace(/<[^>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 
 /** @param {string} [html] */
 export function paragraphsOf(html = "") {
+  /** @type {Paragraph[]} */
   const out = [];
   for (const match of mainHtml(html).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p\s*>/gi)) {
     const text = plainText(match[1]);
@@ -198,17 +215,16 @@ export function paragraphsOf(html = "") {
   return out;
 }
 
-const snippet = (/** @type {string} */ text) =>
-  text.length > SNIPPET ? `${text.slice(0, SNIPPET - 1).trimEnd()}…` : text;
+/** @param {string} text */
+const snippet = (text) => (text.length > SNIPPET ? `${text.slice(0, SNIPPET - 1).trimEnd()}…` : text);
 
-/** @param {string} [html] @param {string} [query] */
 export function pickSpot(html = "", query = "") {
   const paragraphs = paragraphsOf(html);
   for (const paragraph of paragraphs) {
     if (linkMention(paragraph.html, query, "#").linked) return { kind: "mention", text: snippet(paragraph.text) };
   }
   const wanted = contentTokens(query);
-  /** @type {{ paragraph: { html: string, text: string }, shared: string[] } | null} */
+  /** @type {{ paragraph: Paragraph, shared: string[] } | null} */
   let best = null;
   for (const paragraph of paragraphs) {
     const words = new Set(contentTokens(paragraph.text));
@@ -219,31 +235,31 @@ export function pickSpot(html = "", query = "") {
   return { kind: "end", text: "" };
 }
 
-/** @param {string} [html] @param {string} [pageUrl] */
 export function linkedTargets(html = "", pageUrl = "") {
   return new Set(Object.keys(readLinks(html, pageUrl)).map(pageKey).filter(Boolean));
 }
 
-/** @param {any} [report] @returns {Map<string, Set<string>>} */
+/** @param {PowerReport} [report] */
 function crawlLinks(report = {}) {
+  /** @type {Map<string, Set<string>>} */
   const links = new Map();
   for (const edge of (report.crawlIntelligence || report.crawl_intelligence)?.checks?.linkGraph?.edges || []) {
     const from = pageKey(edge?.from);
     const to = pageKey(edge?.to);
     if (!from || !to) continue;
     if (!links.has(from)) links.set(from, new Set());
-    links.get(from).add(to);
+    /** @type {Set<string>} @description set just above */ (links.get(from)).add(to);
   }
   return links;
 }
 
-/** @param {any} [report] an audit report */
+/** @param {PowerReport} [report] */
 export function powerLinkPlan(report = {}) {
   const rows = searchRows(report);
   return { power: powerPages(report), almost: almostPages(report, rows), rows: rows.length };
 }
 
-/** @param {{ report?: any, power?: PowerPage[], almost?: AlmostPage[], htmlByUrl?: Map<string, string>,
+/** @param {{ report?: PowerReport, power?: PowerPage[], almost?: AlmostPage[], htmlByUrl?: Map<string, string | null>,
  *   limits?: Partial<typeof POWER_LINK_LIMITS> }} [input] */
 export function powerLinkSuggestions({
   report = {},
@@ -257,11 +273,12 @@ export function powerLinkSuggestions({
   const sources = power
     .filter((page) => typeof htmlByUrl.get(page.url) === "string")
     .map((page) => {
-      const html = /** @type {string} */ (htmlByUrl.get(page.url));
+      const html = /** @type {string} @description filtered to strings above */ (htmlByUrl.get(page.url));
       const key = pageKey(page.url);
       return { ...page, key, html, links: new Set([...linkedTargets(html, page.url), ...(crawl.get(key) || [])]) };
     });
   const perSource = new Map();
+  /** @type {object[]} */
   const suggestions = [];
   const skipped = { alreadyLinked: 0, self: 0 };
   for (const target of almost) {
@@ -304,7 +321,7 @@ export function powerLinkSuggestions({
 }
 
 /** @param {{ power?: unknown[], almost?: unknown[], rows?: number }} [plan]
- * @param {number} [read] power pages whose HTML loaded */
+ * @param {number} [read] */
 export function powerLinkReason({ power = [], almost = [], rows = 0 } = {}, read = 0) {
   if (!rows) return "no_search_data";
   if (!almost.length) return "no_almost_pages";

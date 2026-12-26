@@ -11,7 +11,8 @@ export function cleanEngines(value) {
   return EXTRA_ENGINES.filter((engine) => wanted.has(engine));
 }
 
-/** @param {string} market @param {string} [engine] */
+/** @param {string} market
+ * @param {string | null} [engine] */
 export const engineMarket = (market, engine) => (engine && engine !== "google" ? `${market}:${engine}` : market);
 
 /** @param {unknown} market */
@@ -20,6 +21,7 @@ export function engineOfMarket(market) {
   return EXTRA_ENGINES.includes(suffix) ? suffix : "google";
 }
 
-/** @param {string} engine @param {unknown} depth */
+/** @param {string} engine
+ * @param {unknown} depth */
 export const enginePages = (engine, depth) =>
   Math.ceil(Math.max(1, Number(depth) || 10) / 10) * (PAGES_PER_TEN[engine] || 1);

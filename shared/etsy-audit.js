@@ -3,10 +3,11 @@ export const ETSY_TAG_SLOTS = 13;
 const TITLE_SOFT_MAX = 70;
 const TITLE_WORDS_MAX = 15;
 const FRONT_CHARS = 40;
-/** @typedef {keyof typeof PENALTY} EtsySeverity */
-/** @typedef {{ severity: EtsySeverity, title: string, detail: string }} EtsyFinding */
-/** @typedef {{ listing_id?: unknown, title?: unknown, url?: unknown, tags?: unknown, images?: unknown, image_count?: unknown, videos?: unknown, description?: unknown }} EtsyListing a listing from Etsy's API */
 const PENALTY = { critical: 25, warning: 10, notice: 4 };
+
+/** @description An Etsy Open API listing; no field is guaranteed.
+ * @typedef {{ listing_id?: unknown, title?: unknown, url?: unknown, tags?: unknown, images?: unknown, image_count?: unknown, videos?: unknown, description?: unknown }} EtsyListing
+ */
 
 /** @param {unknown} text */
 const words = (text) =>
@@ -21,10 +22,10 @@ export function auditEtsyListing(listing = {}, { properties = null } = {}) {
   const tags = (Array.isArray(listing.tags) ? listing.tags : []).map((tag) => String(tag).trim()).filter(Boolean);
   const photos = Array.isArray(listing.images) ? listing.images.length : Number(listing.image_count || 0);
   const videos = Array.isArray(listing.videos) ? listing.videos.length : 0;
-  /** @type {EtsyFinding[]} */
+  /** @type {{ severity: keyof typeof PENALTY, title: string, detail: string }[]} */
   const findings = [];
-  const add = (/** @type {EtsySeverity} */ severity, /** @type {string} */ heading, /** @type {string} */ detail) =>
-    findings.push({ severity, title: heading, detail });
+  /** @param {keyof typeof PENALTY} severity @param {string} heading @param {string} detail */
+  const add = (severity, heading, detail) => findings.push({ severity, title: heading, detail });
 
   const titleWords = words(title);
   if (!title) add("critical", "Missing title", "Write a short title that says what the item is.");

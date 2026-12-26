@@ -20,6 +20,9 @@ import {
 } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusRevealed } from "../../lib/focus-revealed.js";
 
 const PROVIDER_LABELS = { google: "Gmail", microsoft: "Outlook" };
 
@@ -221,6 +224,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
   }
 
   const [templateName, setTemplateName] = useState(null);
+  const templateButton = useFocusWhenGone(templateName !== null);
 
   async function saveAsTemplate() {
     if (!templateName?.trim()) return;
@@ -285,9 +289,14 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
           </option>
         ))}
       </select>
-      <button className="app-button-secondary outreach-ai" disabled={state.busy} onClick={writeWithAi} type="button">
+      <BusyButton
+        className="app-button-secondary outreach-ai"
+        disabled={state.busy}
+        onClick={writeWithAi}
+        type="button"
+      >
         Write it for this site with AI
-      </button>
+      </BusyButton>
       {(template.body || "").includes("{proof_lines}") && (
         <ProofFields onChange={changeProof} proof={proof} site={site} />
       )}
@@ -380,7 +389,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       )}
       {state.message && <StatusMessage tone={state.tone || undefined}>{state.message}</StatusMessage>}
       <div className="link-engine-actions">
-        <button
+        <BusyButton
           className="app-button"
           disabled={!connected || state.busy || blanks.length > 0 || Boolean(contactCheck.blocked)}
           type="submit"
@@ -392,9 +401,14 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
           ) : (
             "Connect a mailbox to send"
           )}
-        </button>
+        </BusyButton>
         {templateName === null ? (
-          <button className="app-button-secondary" onClick={() => setTemplateName("")} type="button">
+          <button
+            className="app-button-secondary"
+            onClick={() => setTemplateName("")}
+            ref={templateButton}
+            type="button"
+          >
             Save as template
           </button>
         ) : (
@@ -403,16 +417,17 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
               aria-label="Template name"
               onChange={(event) => setTemplateName(event.target.value)}
               placeholder="Template name"
+              ref={focusRevealed}
               value={templateName}
             />
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={!templateName.trim()}
               onClick={saveAsTemplate}
               type="button"
             >
               Save template
-            </button>
+            </BusyButton>
           </>
         )}
       </div>

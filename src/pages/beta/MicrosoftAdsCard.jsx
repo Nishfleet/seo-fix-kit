@@ -3,6 +3,8 @@ import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { Badge, LoadError } from "../../components/AppStates.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 
 const KEY = ["microsoft-ads"];
 const OUTCOMES = {
@@ -31,6 +33,7 @@ export function MicrosoftAdsCard() {
   const [outcome] = useState(
     () => OUTCOMES[new URLSearchParams(window.location.search).get("microsoft") || ""] || null
   );
+  const heading = useFocusWhenGone(Boolean(status.data?.connection));
   const data = status.data;
   if (!status.isError && !data?.configured) return null;
   const connection = data?.connection;
@@ -40,7 +43,9 @@ export function MicrosoftAdsCard() {
     <section className="app-card" aria-labelledby="microsoft-ads-title">
       <div className="app-card-head">
         <div>
-          <h2 id="microsoft-ads-title">Microsoft Advertising</h2>
+          <h2 id="microsoft-ads-title" ref={heading} tabIndex={-1}>
+            Microsoft Advertising
+          </h2>
           <p className="app-card-subtle">
             Connect once. Every audit then checks the last 30 days of spend for searches that never convert, Quality
             Score and budgets, and suggests negative keywords. Nothing changes in your account unless you approve a
@@ -56,9 +61,14 @@ export function MicrosoftAdsCard() {
         )}
         {data?.eligible && (!connection || connection.status !== "active") && (
           <div className="app-card-actions">
-            <button className="app-button" disabled={connect.isPending} onClick={() => connect.mutate()} type="button">
+            <BusyButton
+              className="app-button"
+              disabled={connect.isPending}
+              onClick={() => connect.mutate()}
+              type="button"
+            >
               {connect.isPending ? "Opening Microsoft…" : connection ? "Reconnect" : "Connect Microsoft Advertising"}
-            </button>
+            </BusyButton>
           </div>
         )}
       </div>
@@ -73,14 +83,14 @@ export function MicrosoftAdsCard() {
             <Badge tone="bad">Needs reconnecting</Badge>
           )}{" "}
           {connection.email || "Microsoft account"}{" "}
-          <button
+          <BusyButton
             className="action-link"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate()}
             type="button"
           >
             Disconnect
-          </button>
+          </BusyButton>
         </p>
       )}
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}

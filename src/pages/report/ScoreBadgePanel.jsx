@@ -3,6 +3,8 @@ import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { createScoreBadge, loadScoreBadge, revokeScoreBadge } from "../../lib/requests.js";
+import { focusIfLost } from "../../lib/focus-revealed.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const shareText = (score, scoreDelta) =>
   scoreDelta > 0
@@ -38,7 +40,13 @@ export function ScoreBadgePanel({ report }) {
       </p>
       {badge ? (
         <>
-          <a className="score-badge-preview" href={badge.pageUrl} target="_blank" rel="noreferrer">
+          <a
+            className="score-badge-preview"
+            href={badge.pageUrl}
+            target="_blank"
+            ref={turnOn.isSuccess ? focusIfLost : undefined}
+            rel="noreferrer"
+          >
             <img alt="Your SEO Fix Kit score badge" height="24" src={badge.imageUrl} width="150" />
           </a>
           <div className="score-badge-actions">
@@ -64,26 +72,27 @@ export function ScoreBadgePanel({ report }) {
             >
               Share on LinkedIn
             </a>
-            <button
+            <BusyButton
               className="text-button"
               disabled={turnOff.isPending}
               onClick={() => turnOff.mutate(badge.id)}
               type="button"
             >
               Turn off badge
-            </button>
+            </BusyButton>
           </div>
         </>
       ) : (
         <div className="score-badge-actions">
-          <button
+          <BusyButton
             className="app-button"
             disabled={badgeQuery.isLoading || turnOn.isPending}
             onClick={() => turnOn.mutate()}
+            ref={turnOff.isSuccess ? focusIfLost : undefined}
             type="button"
           >
             {turnOn.isPending ? "Turning on…" : "Get my score badge"}
-          </button>
+          </BusyButton>
         </div>
       )}
       {error && (

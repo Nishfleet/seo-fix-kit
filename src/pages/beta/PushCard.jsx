@@ -7,6 +7,8 @@ import { queryKeys } from "../../lib/queries.js";
 import { pushSettingsQuery } from "../../lib/settings-tab-queries.js";
 import { deletePushSubscription, savePushSubscription, sendTestPush } from "../../lib/requests.js";
 import { currentPushSubscription, deviceLabel, pushSupport, subscribeToPush } from "../../lib/push.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 export default function PushCard() {
   const queryClient = useQueryClient();
@@ -102,7 +104,7 @@ export default function PushCard() {
           </p>
         </div>
         {settings.isSuccess && configured && support === "ready" && (
-          <button
+          <BusyButton
             aria-checked={on}
             aria-labelledby="push-title"
             className={`app-switch${on ? " on" : ""}`}
@@ -112,7 +114,7 @@ export default function PushCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         )}
       </div>
       {settings.isPending && <SkeletonRows rows={1} label="Loading push settings" />}
@@ -143,7 +145,7 @@ export default function PushCard() {
             <label key={kind.key}>
               <input
                 checked={mine.kinds.includes(kind.key)}
-                disabled={saveKinds.isPending}
+                {...busyControl(saveKinds.isPending)}
                 onChange={(event) =>
                   saveKinds.mutate(
                     event.target.checked ? [...mine.kinds, kind.key] : mine.kinds.filter((item) => item !== kind.key)
@@ -154,14 +156,14 @@ export default function PushCard() {
               {kind.label}
             </label>
           ))}
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={test.isPending}
             onClick={() => test.mutate()}
             type="button"
           >
             Send a test
-          </button>
+          </BusyButton>
         </fieldset>
       )}
       {settings.data?.subscriptions?.length > (on ? 1 : 0) && (

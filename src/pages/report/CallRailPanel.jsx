@@ -7,6 +7,8 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { callRailReportQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -102,9 +104,9 @@ function ConnectCallRail({ onSaved }) {
           </select>
         </label>
       )}
-      <button className="app-button-secondary" disabled={busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={busy} type="submit">
         {busy ? "Checking…" : choices && form.accountId ? "Connect" : "Check key"}
-      </button>
+      </BusyButton>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </form>
   );
@@ -159,10 +161,10 @@ export default function CallRailPanel() {
         <>
           <p className="cms-edge-actions">
             <strong>CallRail</strong> <span>{connection.label}</span>
-            <button className="app-button-secondary" disabled={state.busy} onClick={syncNow} type="button">
+            <BusyButton className="app-button-secondary" disabled={state.busy} onClick={syncNow} type="button">
               {state.busy ? "Syncing…" : "Sync now"}
-            </button>
-            <button className="action-link" onClick={disconnect} type="button">
+            </BusyButton>
+            <button ref={handOnFocus} className="action-link" onClick={disconnect} type="button">
               Disconnect
             </button>
           </p>

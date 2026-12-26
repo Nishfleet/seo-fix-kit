@@ -518,7 +518,7 @@ async function betaShell(c) {
     });
   }
   const summary = account
-    .getAccountSummary(c.req.raw, c.env, executionContext(c))
+    .getAccountSummary(c.req.raw, c.env)
     .then(async (response) => ({ status: response.status, text: await response.text() }));
   const page = withPrivateHeaders(await shell);
   if (page.status !== 200 || !(page.headers.get("content-type") || "").includes("text/html")) return page;

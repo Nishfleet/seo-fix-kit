@@ -3,6 +3,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { apiFetch } from "../../api.js";
 import { fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const ROLE_LABELS = { admin: "an admin", editor: "an editor", viewer: "a viewer" };
 
@@ -31,7 +33,12 @@ export default function TeamInviteCard() {
   const invites = workspaces.data?.invites || [];
   if (!invites.length) return null;
   return invites.map((invite) => (
-    <section className="app-card nl-home-note" aria-labelledby={`invite-${invite.owner}`} key={invite.owner}>
+    <section
+      ref={handOnFocus}
+      className="app-card nl-home-note"
+      aria-labelledby={`invite-${invite.owner}`}
+      key={invite.owner}
+    >
       <div className="app-card-head">
         <div>
           <h2 id={`invite-${invite.owner}`}>{invite.owner} invited you to their workspace</h2>
@@ -41,22 +48,22 @@ export default function TeamInviteCard() {
           </p>
         </div>
         <div className="app-card-actions">
-          <button
+          <BusyButton
             className={button}
             disabled={reply.isPending}
             onClick={() => reply.mutate({ owner: invite.owner, accept: true })}
             type="button"
           >
             Join
-          </button>
-          <button
+          </BusyButton>
+          <BusyButton
             className="text-button"
             disabled={reply.isPending}
             onClick={() => reply.mutate({ owner: invite.owner, accept: false })}
             type="button"
           >
             Decline
-          </button>
+          </BusyButton>
         </div>
       </div>
       {reply.isError && <StatusMessage tone="error">{reply.error.message}</StatusMessage>}

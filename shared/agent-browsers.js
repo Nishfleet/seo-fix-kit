@@ -1,4 +1,3 @@
-/** @typedef {{ userAgent?: unknown, signatureAgent?: string, status?: number, path?: unknown }} AgentRequest one log line */
 /** @type {[RegExp, string][]} */
 const AGENT_HOSTS = [
   [/(^|\.)(chatgpt\.com|openai\.com)$/, "ChatGPT agent"],
@@ -20,7 +19,7 @@ const AGENT_TOKENS = [
   [/Project ?Mariner|Google-Agent/i, "Google agent"]
 ];
 
-/** @type {[step: "checkout" | "cart" | "product", pattern: RegExp][]} */
+/** @type {[string, RegExp][]} */
 const STEPS = [
   ["checkout", /\/(checkout|checkouts|payment|pay|order(s)?\/(new|confirm))(\/|$|\?)/i],
   ["cart", /\/(cart|basket|bag)(\/|$|\?)|[?&]add-to-cart=/i],
@@ -39,7 +38,6 @@ function signatureHost(raw = "") {
   }
 }
 
-/** @param {AgentRequest} [request] */
 export function agentBrowserName({ userAgent = "", signatureAgent = "" } = {}) {
   const ua = String(userAgent);
   if (!/Chrome\/\d/.test(ua) || /bot|crawler|spider/i.test(ua)) return "";
@@ -48,16 +46,14 @@ export function agentBrowserName({ userAgent = "", signatureAgent = "" } = {}) {
   return AGENT_TOKENS.find(([pattern]) => pattern.test(ua))?.[1] || "";
 }
 
-/** @param {string} [path] */
 export function shoppingStep(path = "") {
   return STEPS.find(([, pattern]) => pattern.test(path))?.[0] || "other";
 }
 
 export function createAgentBrowserTally() {
-  /** @type {Map<string, { agent: string, hits: number, blocked: number, steps: Record<"product" | "cart" | "checkout" | "other", number>, paths: Map<string, number> }>} */
   const agents = new Map();
   return {
-    /** @param {AgentRequest} entry */
+    /** @param {{ userAgent?: string, signatureAgent?: string, status?: number, path?: string }} entry */
     add(entry) {
       const agent = agentBrowserName(entry);
       if (!agent) return false;

@@ -10,6 +10,8 @@ import { removeRecoveryContact, saveRecoveryContact } from "../../lib/requests.j
 import { accountRecoveryQuery } from "../../lib/settings-tab-queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const ROW_STYLE = {
   alignItems: "center",
@@ -94,7 +96,7 @@ export default function RecoveryContactCard() {
       ) : (
         <>
           {contact && (
-            <div aria-label="Your recovery contact" role="group" style={ROW_STYLE}>
+            <div ref={handOnFocus} aria-label="Your recovery contact" role="group" style={ROW_STYLE}>
               <span>
                 <strong>{contact.email}</strong>
                 <span className="app-card-subtle">
@@ -141,9 +143,9 @@ export default function RecoveryContactCard() {
                   value={email}
                 />
                 {!askingCode && (
-                  <button className="app-button-secondary" disabled={busy} ref={continueButton} type="submit">
+                  <BusyButton className="app-button-secondary" disabled={busy} ref={continueButton} type="submit">
                     {invite.isPending ? "Sending…" : "Continue"}
-                  </button>
+                  </BusyButton>
                 )}
               </div>
               {checks.errorFor("recovery-contact-email")}
@@ -161,17 +163,17 @@ export default function RecoveryContactCard() {
                       required
                       value={code}
                     />
-                    <button className="app-button-secondary" disabled={busy} type="submit">
+                    <BusyButton className="app-button-secondary" disabled={busy} type="submit">
                       {invite.isPending ? "Checking…" : "Send invite"}
-                    </button>
-                    <button
+                    </BusyButton>
+                    <BusyButton
                       className="text-button"
                       disabled={busy}
                       onClick={() => invite.mutate({ email: typed })}
                       type="button"
                     >
                       Send a new code
-                    </button>
+                    </BusyButton>
                   </div>
                   {checks.errorFor("recovery-contact-code")}
                 </>

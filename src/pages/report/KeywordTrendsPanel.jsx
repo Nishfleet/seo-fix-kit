@@ -5,6 +5,7 @@ import { monthLabel, TREND_MAX_KEYWORDS, TREND_RANGES, TREND_SOURCE_LABELS } fro
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { keywordTrendsQuery } from "./report-view-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const COLORS = [1, 2, 3, 4, 5].map((n) => `var(--series-${n})`);
 const WIDTH = 720;
@@ -281,7 +282,7 @@ export default function KeywordTrendsPanel({ reportId }) {
       <div className="keyword-trends-controls">
         <div className="severity-filter" role="group" aria-label="What to chart">
           {MEASURES.map((row) => (
-            <button
+            <BusyButton
               aria-pressed={measure === row.key}
               data-tone="all"
               disabled={row.key === "position" && !ranked}
@@ -290,7 +291,7 @@ export default function KeywordTrendsPanel({ reportId }) {
               type="button"
             >
               {row.label}
-            </button>
+            </BusyButton>
           ))}
         </div>
         <div className="severity-filter" role="group" aria-label="Time range">
@@ -313,7 +314,7 @@ export default function KeywordTrendsPanel({ reportId }) {
         aria-label={`Keywords, up to ${TREND_MAX_KEYWORDS}`}
       >
         {trends.choices.map((keyword) => (
-          <button
+          <BusyButton
             aria-pressed={chosen.has(keyword)}
             data-tone={chosen.has(keyword) ? "series" : "all"}
             disabled={!chosen.has(keyword) && trends.keywords.length >= TREND_MAX_KEYWORDS}
@@ -323,7 +324,7 @@ export default function KeywordTrendsPanel({ reportId }) {
             type="button"
           >
             {keyword}
-          </button>
+          </BusyButton>
         ))}
       </div>
       {trends.status === "ready" && trends.series.some((row) => row.monthsOfData > 0) ? (

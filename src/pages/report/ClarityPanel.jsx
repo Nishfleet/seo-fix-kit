@@ -7,6 +7,8 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount, formatDay, formatPercent } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}/clarity`;
 
@@ -57,9 +59,9 @@ function ConnectClarity({ reportId, onSaved, reconnect }) {
         In Clarity, open your project’s Settings, then Data Export, and choose Generate new API token. We read once a
         day and use at most 6 of the project’s 10 daily exports.
       </small>
-      <button className="app-button-secondary" disabled={busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={busy} type="submit">
         {busy ? "Importing…" : reconnect ? "Reconnect" : "Connect Clarity"}
-      </button>
+      </BusyButton>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </form>
   );
@@ -175,16 +177,16 @@ export default function ClarityPanel({ reportId }) {
           <p className="cms-edge-actions">
             <strong>Clarity</strong> <span translate="no">{connection.tokenHint}</span>
             {live && (
-              <button
+              <BusyButton
                 className="app-button-secondary"
                 disabled={state.busy || connection.callsLeftToday < 2}
                 onClick={syncNow}
                 type="button"
               >
                 {state.busy ? "Importing…" : "Import now"}
-              </button>
+              </BusyButton>
             )}
-            <button className="action-link" onClick={disconnect} type="button">
+            <button ref={handOnFocus} className="action-link" onClick={disconnect} type="button">
               Disconnect
             </button>
           </p>

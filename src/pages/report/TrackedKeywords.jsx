@@ -4,6 +4,8 @@ import { apiErrorMessage } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useRankKeywords } from "./useRankKeywords.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 export default function TrackedKeywords({ reportId }) {
   const { list, save } = useRankKeywords(reportId);
@@ -40,16 +42,16 @@ export default function TrackedKeywords({ reportId }) {
       {list.keywords.length > 0 && (
         <ul className="tracked-keyword-list" aria-label="Saved keywords">
           {list.keywords.map((row) => (
-            <li key={row.keyword}>
+            <li ref={handOnFocus} key={row.keyword}>
               <span>{row.keyword}</span>
-              <button
+              <BusyButton
                 aria-label={`Stop tracking ${row.keyword}`}
                 disabled={state.busy}
                 onClick={() => change({ remove: [row.keyword] })}
                 type="button"
               >
                 ×
-              </button>
+              </BusyButton>
             </li>
           ))}
         </ul>
@@ -66,9 +68,9 @@ export default function TrackedKeywords({ reportId }) {
           rows={3}
           value={draft}
         />
-        <button className="app-button-secondary" disabled={state.busy} type="submit">
+        <BusyButton className="app-button-secondary" disabled={state.busy} type="submit">
           {state.busy ? "Saving…" : "Track"}
-        </button>
+        </BusyButton>
       </form>
       <p className="field-note" id="tracked-keyword-hint">
         To put a keyword in groups, write it, a comma, then the groups separated by semicolons.

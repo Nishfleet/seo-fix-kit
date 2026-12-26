@@ -17,6 +17,8 @@ import {
 import StatusMessage from "../../StatusMessage.jsx";
 import { postStacksQuery, publishAccountsQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const NEXT_LABELS = {
   post: "Ready to post",
@@ -81,19 +83,19 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
             Open {OPEN_LABELS[post.channel] || post.label}
           </a>
           {post.status === "draft" && post.publishable && account?.connected && (
-            <button type="button" className="app-button" disabled={busy} onClick={() => onPublish(post.channel)}>
+            <BusyButton type="button" className="app-button" disabled={busy} onClick={() => onPublish(post.channel)}>
               {busy ? "Publishing…" : `Publish to ${OPEN_LABELS[post.channel]}`}
-            </button>
+            </BusyButton>
           )}
           {post.status === "draft" && (
-            <button
+            <BusyButton
               type="button"
               className="app-button-secondary"
               disabled={busy}
               onClick={() => onRecord(post.channel, { status: "skipped" })}
             >
               Skip
-            </button>
+            </BusyButton>
           )}
         </div>
       )}
@@ -118,9 +120,9 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
             />
           </label>
           {checks.errorFor(urlId)}
-          <button type="submit" className="app-button-secondary" disabled={busy || url === post.postUrl}>
+          <BusyButton type="submit" className="app-button-secondary" disabled={busy || url === post.postUrl}>
             Save link
-          </button>
+          </BusyButton>
         </form>
       )}
     </article>
@@ -157,14 +159,15 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
             )}
           </div>
           {gist.connected ? (
-            <button
+            <BusyButton
+              ref={handOnFocus}
               type="button"
               className="app-button-secondary"
               disabled={busy}
               onClick={() => onDisconnect("github_gist")}
             >
               Disconnect
-            </button>
+            </BusyButton>
           ) : (
             <form
               {...gistChecks.formProps}
@@ -187,9 +190,9 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
                 />
               </label>
               {gistChecks.errorFor(tokenId)}
-              <button type="submit" className="app-button-secondary" disabled={busy}>
+              <BusyButton type="submit" className="app-button-secondary" disabled={busy}>
                 Connect
-              </button>
+              </BusyButton>
             </form>
           )}
         </article>
@@ -215,14 +218,15 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
               <small>Posts go out publicly as you. LinkedIn asks you to sign in again every 60 days.</small>
             </div>
             {linkedin.connected ? (
-              <button
+              <BusyButton
+                ref={handOnFocus}
                 type="button"
                 className="app-button-secondary"
                 disabled={busy}
                 onClick={() => onDisconnect("linkedin")}
               >
                 Disconnect
-              </button>
+              </BusyButton>
             ) : (
               <button
                 type="button"
@@ -334,16 +338,16 @@ export function PostStackPanel({ reportId }) {
           Your subreddit (optional)
           <input value={subreddit} placeholder="r/yourbrand" onChange={(event) => setSubreddit(event.target.value)} />
         </label>
-        <button type="submit" className="app-button" disabled={state.busy === "create" || data.weeklyLimitReached}>
+        <BusyButton type="submit" className="app-button" disabled={state.busy === "create" || data.weeklyLimitReached}>
           {state.busy === "create" ? "Writing posts…" : "Draft posts"}
-        </button>
+        </BusyButton>
       </form>
       {data.candidates.length > 0 && (
         <>
           <h3>Keywords to start with</h3>
           <div className="link-engine-actions">
             {data.candidates.slice(0, 8).map((row) => (
-              <button
+              <BusyButton
                 key={row.keyword}
                 type="button"
                 className="app-button-secondary"
@@ -351,7 +355,7 @@ export function PostStackPanel({ reportId }) {
                 onClick={() => draft(row.keyword)}
               >
                 {row.keyword} {row.position ? <>(#{row.position})</> : "(not in top 10)"}
-              </button>
+              </BusyButton>
             ))}
           </div>
         </>
@@ -370,7 +374,7 @@ export function PostStackPanel({ reportId }) {
           </h3>
           <p>Links to {stack.targetUrl}</p>
           <div className="link-engine-actions">
-            <button
+            <BusyButton
               type="button"
               className="app-button-secondary"
               disabled={Boolean(state.busy) || !stack.summary.posted}
@@ -383,7 +387,7 @@ export function PostStackPanel({ reportId }) {
               }
             >
               Check posts are live
-            </button>
+            </BusyButton>
             <a
               className="app-button-secondary"
               href={`https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(data.searchConsoleProperty || `sc-domain:${data.site}`)}&id=${encodeURIComponent(stack.targetUrl)}`}
@@ -392,7 +396,7 @@ export function PostStackPanel({ reportId }) {
             >
               Request indexing in Search Console
             </a>
-            <button
+            <BusyButton
               type="button"
               className="app-button-secondary"
               disabled={Boolean(state.busy)}
@@ -408,7 +412,7 @@ export function PostStackPanel({ reportId }) {
               }
             >
               Send your page to Bing
-            </button>
+            </BusyButton>
           </div>
           <div className="keyword-rank-grid">
             {stack.posts.map((post) => (

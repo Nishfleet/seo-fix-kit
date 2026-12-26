@@ -111,14 +111,16 @@ function problemBlock(item = {}, index = null, guide = null, report = {}) {
   const where = whereToFix(topic, guide);
   if (where)
     lines.push(
-      `Where to change it in ${/** @type {NonNullable<FixGuide>} whereToFix gave a place */ (guide).name}: ${where}`
+      `Where to change it in ${/** @type {NonNullable<FixGuide>} @description a place to change is only named with a guide */ (guide).name}: ${where}`
     );
   if (item.snippet) {
     const placeholder = /\[[^\]\n]{3,}\]/.test(item.snippet)
       ? " Text in [brackets] is a placeholder: write it from the page's real content, or ask me."
       : "";
     const api =
-      where && /** @type {NonNullable<FixGuide>} */ (guide).id !== "html"
+      where &&
+      /** @type {NonNullable<FixGuide>} @description a place to change is only named with a guide */ (guide).id !==
+        "html"
         ? " (the result to produce; write it with the API above)"
         : "";
     const own = OWN_TEXT[topic] || "text";

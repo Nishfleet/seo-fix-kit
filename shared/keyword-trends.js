@@ -6,13 +6,19 @@ export const TREND_RANGES = Object.freeze([
 ]);
 const MONTH_NAMES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
-/** @param {number} year @param {number} month */
+/** @param {number} year
+ * @param {number} month */
 const monthKey = (year, month) => `${year}-${String(month).padStart(2, "0")}`;
 
-/** @param {unknown} series a vendor's monthly rows of year, month and count */
+/** @param {unknown} series */
 export function monthPoints(series) {
+  /** @type {Map<string, number>} */
   const out = new Map();
-  for (const row of Array.isArray(series) ? series : []) {
+  for (const row of Array.isArray(series)
+    ? /** @type {Array<{ year?: unknown, month?: unknown, count?: unknown } | null>} @description monthly volume rows */ (
+        series
+      )
+    : []) {
     const year = Number(row?.year);
     const month = Number(row?.month);
     const volume = Number(row?.count);
@@ -23,7 +29,8 @@ export function monthPoints(series) {
   return [...out.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, volume]) => ({ month, volume }));
 }
 
-/** @param {string} first a YYYY-MM month @param {string} last */
+/** @param {string} first
+ * @param {string} last */
 export function monthRange(first, last) {
   const months = [];
   let [year, month] = first.split("-").map(Number);
@@ -39,25 +46,28 @@ export function monthRange(first, last) {
   return months;
 }
 
-/** @param {unknown} key */
+/** @param {string} key */
 export const monthLabel = (key) => {
   const [year, month] = String(key).split("-").map(Number);
   return `${MONTH_NAMES[month - 1]} ${year}`;
 };
 
-/** @param {Map<string, number>} byMonth @param {string[]} months */
+/** @param {Map<string, number>} byMonth
+ * @param {string[]} months */
 function yearOverYear(byMonth, months) {
   const recent = months.slice(-3);
   const before = recent.map((key) => {
     const [year, month] = key.split("-").map(Number);
     return monthKey(year - 1, month);
   });
-  const now = /** @type {number[]} a gap returns below */ (recent.map((key) => byMonth.get(key)));
-  const then = /** @type {number[]} */ (before.map((key) => byMonth.get(key)));
+  const now = recent.map((key) => byMonth.get(key));
+  const then = before.map((key) => byMonth.get(key));
   if (now.some((value) => value === undefined) || then.some((value) => value === undefined)) return null;
-  const total = then.reduce((sum, value) => sum + value, 0);
+  const recentTotal = /** @type {number[]} @description missing months returned above */ (now);
+  const earlierTotal = /** @type {number[]} @description missing months returned above */ (then);
+  const total = earlierTotal.reduce((sum, value) => sum + value, 0);
   if (!total) return null;
-  return Math.round((now.reduce((sum, value) => sum + value, 0) / total - 1) * 100);
+  return Math.round((recentTotal.reduce((sum, value) => sum + value, 0) / total - 1) * 100);
 }
 
 /** @param {Map<string, number>} byMonth */
@@ -103,14 +113,19 @@ export function buildKeywordTrends({
       )
     ])
   );
-  const positionBy = new Map(wanted.map((keyword) => [keyword, /** @type {Map<string, number>} */ (new Map())]));
+  const positionBy = new Map(
+    wanted.map((keyword) => [
+      keyword,
+      /** @type {Map<string, number>} @description filled from the positions below */ (new Map())
+    ])
+  );
   for (const row of positions) {
     const map = positionBy.get(String(row.keyword).toLowerCase());
     if (map && row.month >= floor && row.month <= last && row.position > 0) map.set(row.month, row.position);
   }
   const seen = [...volumeBy.values(), ...positionBy.values()].flatMap((map) => [...map.keys()]).sort();
   if (!seen.length) return { status: "empty", keywords: wanted, months: [], series: [], scale: 0 };
-  const months = monthRange(seen[0], /** @type {string} */ (seen.at(-1)));
+  const months = monthRange(seen[0], /** @type {string} @description the list is not empty */ (seen.at(-1)));
   const scale = Math.max(0, ...[...volumeBy.values()].flatMap((map) => [...map.values()]));
   return {
     status: "ready",
@@ -118,13 +133,19 @@ export function buildKeywordTrends({
     months,
     scale,
     series: wanted.map((keyword) => {
-      const byMonth = /** @type {Map<string, number>} every wanted keyword has one */ (volumeBy.get(keyword));
-      const ranks = /** @type {Map<string, number>} */ (positionBy.get(keyword));
+      const byMonth = /** @type {Map<string, number>} @description every wanted keyword has one */ (
+        volumeBy.get(keyword)
+      );
+      /** @param {string} key */
+      const volumeOf = (key) => /** @type {number} @description only read after has() */ (byMonth.get(key));
+      const ranks = /** @type {Map<string, number>} @description every wanted keyword has one */ (
+        positionBy.get(keyword)
+      );
       return {
         keyword,
         source: byMonth.size ? sources[keyword] || null : null,
         interest: months.map((key) =>
-          byMonth.has(key) ? (scale ? Math.round((Number(byMonth.get(key)) / scale) * 100) : 0) : null
+          byMonth.has(key) ? (scale ? Math.round((volumeOf(key) / scale) * 100) : 0) : null
         ),
         volume: months.map((key) => (byMonth.has(key) ? byMonth.get(key) : null)),
         position: months.map((key) => (ranks.has(key) ? ranks.get(key) : null)),

@@ -13,6 +13,9 @@ import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { accountSecurityQuery } from "../../lib/settings-tab-queries.js";
 import { removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
 
 const ACTIVE_NOW_MS = 5 * 60_000;
 
@@ -46,12 +49,19 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm }) {
   const [asking, setAsking] = useState(false);
+  const opener = useFocusWhenGone(asking);
   const [revokeKeys, setRevokeKeys] = useState(true);
   if (!asking) {
     return (
-      <button className="text-button" disabled={disabled} onClick={() => setAsking(true)} type="button">
+      <BusyButton
+        className="text-button"
+        disabled={disabled}
+        onClick={() => setAsking(true)}
+        ref={opener}
+        type="button"
+      >
         {label}
-      </button>
+      </BusyButton>
     );
   }
   return (
@@ -68,17 +78,18 @@ function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm 
         </label>
       )}
       <span className="confirm-inline">
-        <button
+        <BusyButton
           className="text-button danger-text"
           disabled={disabled}
           onClick={() => {
             setAsking(false);
             onConfirm(apiKeys > 0 && !revokeKeys);
           }}
+          ref={focusRevealed}
           type="button"
         >
           Yes, sign out everywhere
-        </button>
+        </BusyButton>
         <button className="text-button" onClick={() => setAsking(false)} type="button">
           Cancel
         </button>
@@ -163,9 +174,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               Passkeys
             </h3>
             {supported && (
-              <button className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
+              <BusyButton className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
                 {add.isPending ? "Waiting for your device…" : "Add a passkey"}
-              </button>
+              </BusyButton>
             )}
           </div>
           {passkeys.length ? (
@@ -227,7 +238,12 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               </span>
             </div>
             {sessions.map((session) => (
-              <div className="app-table-row app-table-row-keys app-table-row-security" role="row" key={session.id}>
+              <div
+                ref={handOnFocus}
+                className="app-table-row app-table-row-keys app-table-row-security"
+                role="row"
+                key={session.id}
+              >
                 <span role="cell" className="app-table-primary">
                   {session.device}
                   {session.country ? <>, {countryName(session.country)}</> : ""}

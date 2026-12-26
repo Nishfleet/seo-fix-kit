@@ -42,7 +42,13 @@ test("request snippets send the key from the environment and turn the JSON body 
   const curl = requestSnippet("curl", request);
   assert.match(curl, /^curl -X POST "https:\/\/seofixkit\.com\/v1\/things" \\$/m);
   assert.match(curl, /-H "Authorization: Bearer \$SEOFIXKIT_KEY"/);
-  assert.ok(curl.endsWith(`-d '{"name":"it'\\''s","on":true,"off":false,"none":null,"list":[1,{"a":"b"}]}'`));
+  const [, data] = curl.split("\n  -d ");
+  assert.deepEqual(data.split("\n").slice(0, 4), [
+    `'{`,
+    `    "name": "it'\\''s",`,
+    `    "on": true,`,
+    `    "off": false,`
+  ]);
   assert.deepEqual(requestFromCurl(curl).body, request.body);
   assert.equal(
     requestSnippet("javascript", request),

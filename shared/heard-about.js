@@ -13,9 +13,6 @@ export const HEARD_ABOUT_SKIPPED = "skipped";
 export const HEARD_ABOUT_PLACES = ["signup", "checkout"];
 export const HEARD_ABOUT_OTHER_MAX = 120;
 
-/** @typedef {import("./revenue-metrics.js").TimelineEntry} TimelineEntry */
-/** @typedef {{ owner: string, source: string, other?: string, utmSource?: string, utmCampaign?: string }} HeardAnswer */
-
 const KEYS = new Set(HEARD_ABOUT_SOURCES.map(([key]) => key));
 const PLANS = ["free", "proof_monitoring", "agency_workspace"];
 const TOP_TAGS = 3;
@@ -45,7 +42,7 @@ export function heardAboutLabel(key) {
   return HEARD_ABOUT_SOURCES.find(([value]) => value === key)?.[1] || key;
 }
 
-/** @param {{ source?: unknown, other?: unknown, on?: unknown } | null} [input] */
+/** @param {{ source?: unknown, other?: unknown, on?: unknown }} [input] */
 export function cleanHeardAbout(input = {}) {
   const source = String(input?.source || "").trim();
   if (source !== HEARD_ABOUT_SKIPPED && !KEYS.has(source)) return null;
@@ -56,11 +53,19 @@ export function cleanHeardAbout(input = {}) {
           .trim()
           .slice(0, HEARD_ABOUT_OTHER_MAX)
       : "";
-  const on = HEARD_ABOUT_PLACES.find((place) => place === input?.on) || "signup";
+  const on = HEARD_ABOUT_PLACES.includes(
+    /** @type {string} @description anything else is not in the list */ (input?.on)
+  )
+    ? /** @type {string} @description found in the list above */ (input.on)
+    : "signup";
   return { source, other, on };
 }
 
-/** @param {{ answers?: HeardAnswer[], timeline?: Map<string, TimelineEntry> | null, now: number }} input */
+/** @param {{
+ *   answers?: { source: string, owner: string, other?: string | null, utmSource?: string, utmCampaign?: string }[],
+ *   timeline?: import("./revenue-metrics.js").Timeline | null,
+ *   now: number
+ * }} input */
 export function heardAboutByPlan({ answers = [], timeline, now }) {
   const rows = new Map(
     [...HEARD_ABOUT_SOURCES.map(([key]) => key), HEARD_ABOUT_SKIPPED].map((key) => [
@@ -97,7 +102,9 @@ export function heardAboutByPlan({ answers = [], timeline, now }) {
   return {
     plans: PLANS,
     answered,
-    skipped: rows.get(HEARD_ABOUT_SKIPPED)?.total ?? 0,
+    skipped: /** @type {{ total: number }} @description the skipped row is always in the map */ (
+      rows.get(HEARD_ABOUT_SKIPPED)
+    ).total,
     rows: list
       .filter((row) => row.key !== HEARD_ABOUT_SKIPPED)
       .map(({ tagCounts, ...row }) => ({

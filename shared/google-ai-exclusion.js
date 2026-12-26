@@ -2,9 +2,10 @@ const MIN_RANKED = 5;
 const MIN_RANKED_WITHOUT_GSC = 10;
 const MIN_GSC_DAYS = 28;
 
-/** @typedef {{ aiSources?: string[] | null, keyword: string, market?: string, checkedAt?: unknown, position?: unknown }} Snapshot */
+/** @typedef {{ keyword?: string, market?: string | null, checkedAt?: unknown, position?: unknown,
+ *   aiSources?: string[] | null }} Snapshot */
 
-/** @param {{ snapshots?: Snapshot[], domain?: string, aiDays?: { impressions?: unknown }[] | null }} [input] */
+/** @param {{ snapshots?: Snapshot[], domain?: string, aiDays?: Array<{ impressions?: unknown }> | null }} [input] */
 export function googleAiExclusion({ snapshots = [], domain = "", aiDays = null } = {}) {
   if (!domain) return null;
   /** @type {Map<string, Snapshot>} */
@@ -19,13 +20,18 @@ export function googleAiExclusion({ snapshots = [], domain = "", aiDays = null }
   }
   const ranked = [...latest.values()].filter(
     (row) =>
-      /** @type {string[]} */ (row.aiSources).length > 0 && Number(row.position) >= 1 && Number(row.position) <= 10
+      /** @type {string[]} @description only rows with a list are kept */ (row.aiSources).length > 0 &&
+      Number(row.position) >= 1 &&
+      Number(row.position) <= 10
   );
-  const days = Array.isArray(aiDays) ? aiDays : null;
+  const days = /** @type {Array<{ impressions?: unknown }> | null} @description isArray narrows a list or null */ (
+    Array.isArray(aiDays) ? aiDays : null
+  );
   const gscImpressions = days ? days.reduce((sum, day) => sum + (Number(day.impressions) || 0), 0) : null;
   const gscZero = days ? days.length >= MIN_GSC_DAYS && gscImpressions === 0 : false;
   const enough = gscZero ? ranked.length >= MIN_RANKED : ranked.length >= MIN_RANKED_WITHOUT_GSC;
-  const likely = !cited && enough && !(Number(gscImpressions) > 0);
+  const likely =
+    !cited && enough && !(/** @type {number} @description no data compares as none */ (gscImpressions) > 0);
   return {
     likely,
     confidence: likely ? (gscZero ? "strong" : "possible") : null,

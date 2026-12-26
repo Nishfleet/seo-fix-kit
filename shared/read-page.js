@@ -1,8 +1,7 @@
 import { HEAD_SCAN_MAX_CHARS, JSON_LD_BLOCK_MAX_CHARS, JSON_LD_MAX_BLOCKS } from "./free-tools/live-config.js";
 import { lowerAscii, nextOpenTag, openTagPattern, stripTags } from "./html-scan.js";
+import { words } from "./words.js";
 import { describeSchemaProblem, structuredDataProblems } from "./site-audit-rules.js";
-
-/** @typedef {NonNullable<ReturnType<typeof nextOpenTag>>} OpenTag */
 
 const decode = (value = "") =>
   value
@@ -18,9 +17,6 @@ function attr(tag, name) {
   return decode((match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim());
 }
 
-/** @param {Record<string, unknown>} node @returns {unknown[]} */
-const graphOf = (node) => (Array.isArray(node["@graph"]) ? node["@graph"] : []);
-
 /** @param {unknown} node @returns {string[]} */
 const typesOf = (node) =>
   !node || typeof node !== "object"
@@ -28,8 +24,17 @@ const typesOf = (node) =>
     : Array.isArray(node)
       ? node.flatMap(typesOf)
       : [
-          ...[/** @type {Record<string, unknown>} */ (node)["@type"]].flat().filter(Boolean).map(String),
-          ...graphOf(/** @type {Record<string, unknown>} */ (node)).flatMap(typesOf)
+          ...[/** @type {Record<string, unknown>} @description a parsed JSON-LD object */ (node)["@type"]]
+            .flat()
+            .filter(Boolean)
+            .map(String),
+          ...(Array.isArray(
+            /** @type {Record<string, unknown>} @description a parsed JSON-LD object */ (node)["@graph"]
+          )
+            ? /** @type {{ "@graph": unknown[] }} @description checked to be an array on the line above */ (node)[
+                "@graph"
+              ].flatMap(typesOf)
+            : [])
         ];
 
 const META_OR_LINK = openTagPattern("meta", "link");
@@ -80,7 +85,9 @@ function jsonLdTexts(html, lower, limit) {
 function withoutHead(html, lower) {
   const tag = nextOpenTag(HEAD, lower);
   const close = tag ? lower.indexOf("</head>", tag.at + 5) : -1;
-  return close === -1 ? html : `${html.slice(0, /** @type {OpenTag} */ (tag).at)} ${html.slice(close + 7)}`;
+  return close === -1
+    ? html
+    : `${html.slice(0, /** @type {{ at: number }} @description a closing head tag is only found after an opening one */ (tag).at)} ${html.slice(close + 7)}`;
 }
 
 /** @param {string} html */
@@ -142,7 +149,7 @@ export function readPage(html, baseUrl) {
     canonical: canonicals[0] ? resolve(attr(canonicals[0], "href")) : "",
     canonicalCount: canonicals.length,
     metaRobots,
-    rawWords: (text.match(/[\p{L}\p{N}]+/gu) || []).length,
+    rawWords: words(text).length,
     jsonLd: jsonLd.map(({ text: blockText, types }) => ({ text: blockText.slice(0, JSON_LD_BLOCK_MAX_CHARS), types })),
     jsonLdProblems: problems,
     microdata: /\sitemscope\b/i.test(html)

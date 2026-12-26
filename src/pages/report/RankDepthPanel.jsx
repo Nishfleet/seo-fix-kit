@@ -9,6 +9,9 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
 import { serpInsightsQuery } from "./report-view-queries.js";
 import { Link } from "../../lib/router.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 function pagePath(url) {
   try {
@@ -50,7 +53,12 @@ function GroupBar({ reportId, selected, groups, onSaved, onClear }) {
   }
 
   return (
-    <div aria-label={`${plural(keywords.length, "keyword")} selected`} className="bulk-bar" role="toolbar">
+    <div
+      ref={handOnFocus}
+      aria-label={`${plural(keywords.length, "keyword")} selected`}
+      className="bulk-bar"
+      role="toolbar"
+    >
       <strong className="bulk-bar-count">{keywords.length} selected</strong>
       <label className="bulk-bar-field">
         <span>Group</span>
@@ -68,25 +76,25 @@ function GroupBar({ reportId, selected, groups, onSaved, onClear }) {
         </datalist>
       </label>
       <div className="bulk-bar-actions">
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={Boolean(busy) || !group.trim()}
           onClick={() => save("add")}
           type="button"
         >
           {busy === "add" ? "Adding…" : "Add to group"}
-        </button>
-        <button
+        </BusyButton>
+        <BusyButton
           className="app-button-secondary"
           disabled={Boolean(busy) || !group.trim()}
           onClick={() => save("remove")}
           type="button"
         >
           {busy === "remove" ? "Removing…" : "Remove from group"}
-        </button>
-        <button className="text-button" disabled={Boolean(busy)} onClick={onClear} type="button">
+        </BusyButton>
+        <BusyButton className="text-button" disabled={Boolean(busy)} onClick={onClear} type="button">
           Clear
-        </button>
+        </BusyButton>
       </div>
     </div>
   );
@@ -223,7 +231,12 @@ export default function RankDepthPanel({ reportId }) {
       </div>
       {data.plan.daily > 0 && (
         <label className="rank-depth-toggle">
-          <input checked={data.daily.enabled} disabled={state.status === "saving"} onChange={toggle} type="checkbox" />
+          <input
+            checked={data.daily.enabled}
+            {...busyControl(state.status === "saving")}
+            onChange={toggle}
+            type="checkbox"
+          />
           Check my {formatCount(Math.min(dailyCount, data.rows.length))} busiest keywords every day{onDevices}
         </label>
       )}

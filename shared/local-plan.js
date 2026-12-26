@@ -1,8 +1,17 @@
 const APP = "https://seofixkit.com";
 
-/** @param {any} report an audit report
+/** @typedef {{ localDepth?: { status?: string } | null, localRankGrid?: { status?: string,
+ *     keywords?: { keyword: string, summary?: { top3?: number } | null }[] } | null,
+ *   serviceCity?: { status?: string, missing?: { service: string, city: string }[] } | null,
+ *   multiLocation?: { status?: string } | null, findings?: { title?: string }[],
+ *   reviewRequest?: { focus?: { name: string, reason: string } | null } | null,
+ *   authorityTarget?: { gap?: unknown, own?: unknown, target?: unknown } | null,
+ *   updateImpact?: { state?: string, name?: string, judgeAfter?: string }[] }} LocalReport */
+
+/** @param {object} [input] an audit report
  * @returns {boolean} true when the report has local data to plan around */
-export function hasLocalData(report = {}) {
+export function hasLocalData(input = {}) {
+  const report = /** @type {LocalReport} @description stored report data */ (input);
   return Boolean(
     report.localDepth?.status === "ready" ||
     report.localRankGrid?.status === "ready" ||
@@ -11,25 +20,31 @@ export function hasLocalData(report = {}) {
   );
 }
 
-const titles = (/** @type {any} */ report, /** @type {RegExp} */ pattern) =>
+/** @param {LocalReport} report
+ * @param {RegExp} pattern */
+const titles = (report, pattern) =>
   (report.findings || [])
-    .filter((/** @type {any} */ finding) => pattern.test(String(finding.title || "")))
-    .map((/** @type {any} */ finding) => finding.title);
+    .filter((finding) => pattern.test(String(finding.title || "")))
+    .map((finding) => finding.title);
 
-/** @param {any} report an audit report
+/** @param {{ summary?: { top3?: number } | null }} row */
+const top3 = (row) => row.summary?.top3 || 0;
+
+/** @param {object} [input] an audit report
  * @returns {{ weeks: string, title: string, detail: string, tool: { label: string, href: string } }[]} a week-by-week 90-day local plan, each step linked to the tool that does it */
-export function localPlan(report = {}) {
+export function localPlan(input = {}) {
+  const report = /** @type {LocalReport} @description stored report data */ (input);
   const categoryIssues = titles(report, /categor/i);
   const hoursIssues = titles(report, /hours|holiday/i);
   const missing = report.serviceCity?.missing || [];
   const weakGrid = (report.localRankGrid?.keywords || [])
-    .filter((/** @type {any} */ row) => row?.summary)
-    .sort((/** @type {any} */ a, /** @type {any} */ b) => (a.summary.top3 || 0) - (b.summary.top3 || 0))
+    .filter((row) => row?.summary)
+    .sort((a, b) => top3(a) - top3(b))
     .slice(0, 2)
-    .map((/** @type {any} */ row) => row.keyword);
+    .map((row) => row.keyword);
   const focus = report.reviewRequest?.focus;
   const target = report.authorityTarget;
-  const update = (report.updateImpact || []).find((/** @type {any} */ card) => card.state !== "ready");
+  const update = (report.updateImpact || []).find((card) => card.state !== "ready");
   return [
     {
       weeks: "Week 1",
@@ -61,7 +76,7 @@ export function localPlan(report = {}) {
       detail: missing.length
         ? `${missing.length} service and town pairs have no page, for example ${missing
             .slice(0, 3)
-            .map((/** @type {any} */ row) => `${row.service} in ${row.city}`)
+            .map((row) => `${row.service} in ${row.city}`)
             .join(", ")}.`
         : "List every service you sell against every town you serve and mark the pairs with no page.",
       tool: { label: "Service-in-town check", href: `${APP}/docs/read-report` }
@@ -100,7 +115,7 @@ export function localPlan(report = {}) {
       weeks: "Week 11",
       title: "Add pages where the grid is weak",
       detail: weakGrid.length
-        ? `You're weakest for ${weakGrid.map((/** @type {string} */ keyword) => `"${keyword}"`).join(" and ")}. Add a page or section for the areas where you don't show in the top 3.`
+        ? `You're weakest for ${weakGrid.map((keyword) => `"${keyword}"`).join(" and ")}. Add a page or section for the areas where you don't show in the top 3.`
         : "Add a page or section for the areas and keywords where you don't show in the top 3.",
       tool: { label: "Maps rankings", href: `${APP}/docs/maps-rankings` }
     },
@@ -113,7 +128,7 @@ export function localPlan(report = {}) {
   ];
 }
 
-/** @param {any} report an audit report
+/** @param {object} [report] an audit report
  * @returns {string} the plan as a markdown checklist */
 export function localPlanMarkdown(report = {}) {
   return localPlan(report)

@@ -5,6 +5,7 @@ import { canSeeHost, cleanDueOn, sortByDueOn } from "../shared/team-access.js";
 import { myFixes } from "../src/lib/repair-board.js";
 import { buildAuditEmail, overdueFixCount } from "../worker/lib/audit-emails.js";
 import { sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
+import { backfillReportCounts } from "../worker/lib/report-counts.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.test";
@@ -612,6 +613,8 @@ test("the report list counts problems to fix the way the report groups them", as
   await env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ?")
     .bind(JSON.stringify({ ...older, home: { toFix: 7 } }), REPORT_B)
     .run();
+  await env.WAITLIST_DB.prepare("UPDATE audit_reports SET counts_due = 1 WHERE id = ?").bind(REPORT_A).run();
+  await backfillReportCounts(env);
   const listed = await call(env, "/api/reports", { cookie: owner });
   assert.equal(listed.status, 200, listed.text);
   const byId = Object.fromEntries(listed.json.reports.map((item) => [item.id, item]));

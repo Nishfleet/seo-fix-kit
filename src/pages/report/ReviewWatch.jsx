@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { fetchReviewWatch, saveReviewWatch, undoAutoReply } from "../../lib/requests.js";
 import { REVIEW_WATCH_MODES } from "../../../shared/review-watch.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 export default function ReviewWatch({ reportId }) {
   const [state, setState] = useState({ status: "loading", watch: null, replies: [], error: "" });
@@ -57,7 +60,7 @@ export default function ReviewWatch({ reportId }) {
     <div className="content-score-form">
       <label>
         New review alerts
-        <select disabled={busy === "mode"} onChange={(event) => change(event.target.value)} value={mode}>
+        <select {...busyControl(busy === "mode")} onChange={(event) => change(event.target.value)} value={mode}>
           {Object.entries(REVIEW_WATCH_MODES).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -94,14 +97,15 @@ export default function ReviewWatch({ reportId }) {
               ) : row.status === "rejected" ? (
                 <small>Google didn’t publish it</small>
               ) : (
-                <button
+                <BusyButton
+                  ref={handOnFocus}
                   className="app-button-secondary"
                   disabled={busy === row.reviewId}
                   onClick={() => undo(row.reviewId)}
                   type="button"
                 >
                   {busy === row.reviewId ? "Removing…" : "Remove reply"}
-                </button>
+                </BusyButton>
               )}
             </article>
           ))}

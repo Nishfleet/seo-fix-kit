@@ -5,34 +5,37 @@ export const LABS_COST_USD = Number((0.012 + 0.00012 * RESEARCH_ROWS).toFixed(4)
 export const BACKLINKS_SUMMARY_COST_USD = 0.025;
 export const BACKLINKS_HISTORY_COST_USD = 0.025;
 
-/** @typedef {{ pos_1?: unknown, pos_2_3?: unknown, pos_4_10?: unknown, etv?: unknown, count?: unknown,
- *   estimated_paid_traffic_cost?: unknown, is_new?: unknown, is_lost?: unknown }} ApiMetrics */
-/** @typedef {{ organic?: ApiMetrics, paid?: ApiMetrics }} ApiMetricsSet */
-/** @typedef {{ keyword?: unknown, keyword_info?: { search_volume?: unknown, competition_level?: unknown, cpc?: unknown },
- *   keyword_properties?: { keyword_difficulty?: unknown }, search_intent_info?: { main_intent?: unknown } | null }} ApiKeywordData */
-/** @typedef {ApiKeywordData & { keyword_data?: ApiKeywordData, page_address?: unknown, metrics?: ApiMetricsSet,
- *   full_domain_metrics?: ApiMetricsSet, year?: unknown, month?: unknown,
- *   ranked_serp_element?: { serp_item?: { rank_group?: unknown, url?: unknown, etv?: unknown, title?: unknown,
- *     description?: unknown, estimated_paid_traffic_cost?: unknown } },
- *   domain?: unknown, main_domain?: unknown, intersections?: unknown, avg_position?: unknown, date?: unknown, rank?: unknown,
- *   backlinks?: unknown, referring_domains?: unknown, referring_main_domains?: unknown, new_backlinks?: unknown,
- *   lost_backlinks?: unknown, new_referring_domains?: unknown, lost_referring_domains?: unknown, target?: unknown,
- *   url_from?: unknown, domain_from?: unknown, url_to?: unknown, anchor?: unknown, dofollow?: unknown,
- *   domain_from_rank?: unknown, first_seen?: unknown, lost_date?: unknown, is_lost?: unknown, url_to_status_code?: unknown,
- *   referring_links_attributes?: { nofollow?: unknown }, backlinks_spam_score?: unknown,
- *   domain_intersection?: Record<string, { domain?: unknown, target?: unknown, backlinks?: unknown, rank?: unknown } | null>,
- *   url?: unknown, content_info?: { main_title?: unknown, title?: unknown, snippet?: unknown, date_published?: unknown },
- *   domain_rank?: unknown, url_rank?: unknown, spam_score?: unknown, search_volume?: unknown,
- *   country_distribution?: Array<{ country_iso_code?: unknown, search_volume?: unknown, percentage?: unknown } | null> }} ApiItem */
-/** @typedef {{ items?: ApiItem[] | null, metrics?: ApiMetricsSet, total_count?: unknown, target?: unknown, rank?: unknown,
- *   backlinks?: unknown, referring_domains?: unknown, referring_main_domains?: unknown, referring_ips?: unknown,
- *   broken_backlinks?: unknown, backlinks_spam_score?: unknown, first_seen?: unknown }} ApiResult */
-/** @typedef {{ tasks?: Array<{ result?: Array<ApiResult | null> | null } | null> | null } | null | undefined} ApiPayload */
-/** @typedef {{ keyword: string, monthly: number | null, competition: string | null, cpc: number | null,
- *   difficulty: number | null, intent: string | null }} KeywordRow */
-/** @typedef {KeywordRow & { position?: number | null, url?: string }} RankedKeywordRow */
-/** @typedef {{ month: string, referringDomains: number | null, backlinks: number | null,
- *   newReferringDomains: number | null, lostReferringDomains: number | null }} BacklinkMonth */
+/** @typedef {{ pos_1?: unknown, pos_2_3?: unknown, pos_4_10?: unknown, etv?: unknown, count?: unknown, estimated_paid_traffic_cost?: unknown, is_new?: unknown, is_lost?: unknown }} ProviderMetrics */
+/** @typedef {{ organic?: ProviderMetrics | null, paid?: ProviderMetrics | null }} ProviderMetricSet */
+/** @typedef {{ keyword?: unknown, keyword_info?: { search_volume?: unknown, competition_level?: unknown, cpc?: unknown } | null, keyword_properties?: { keyword_difficulty?: unknown } | null, search_intent_info?: { main_intent?: unknown } | null }} KeywordData */
+/** @typedef {{ rank_group?: unknown, url?: unknown, etv?: unknown, title?: unknown, description?: unknown, estimated_paid_traffic_cost?: unknown }} SerpItem */
+/** @typedef {{ target?: unknown, domain?: unknown, rank?: unknown, backlinks?: unknown }} IntersectionSide */
+/** @description One row of any DataForSEO list; which fields arrive depends on the endpoint, and none is guaranteed.
+ * @typedef {KeywordData & {
+ *   keyword_data?: KeywordData | null, ranked_serp_element?: { serp_item?: SerpItem | null } | null,
+ *   metrics?: ProviderMetricSet | null, full_domain_metrics?: ProviderMetricSet | null,
+ *   page_address?: unknown, year?: unknown, month?: unknown, date?: unknown, domain?: unknown, target?: unknown,
+ *   intersections?: unknown, avg_position?: unknown, rank?: unknown, backlinks?: unknown,
+ *   referring_domains?: unknown, referring_main_domains?: unknown, new_backlinks?: unknown, lost_backlinks?: unknown,
+ *   new_referring_domains?: unknown, lost_referring_domains?: unknown, url_from?: unknown, domain_from?: unknown,
+ *   url_to?: unknown, anchor?: unknown, dofollow?: unknown, domain_from_rank?: unknown, first_seen?: unknown,
+ *   lost_date?: unknown, is_lost?: unknown, url_to_status_code?: unknown,
+ *   referring_links_attributes?: { nofollow?: unknown } | null, backlinks_spam_score?: unknown,
+ *   domain_intersection?: Record<string, IntersectionSide | null> | null, url?: unknown,
+ *   content_info?: { main_title?: unknown, title?: unknown, snippet?: unknown, date_published?: unknown } | null,
+ *   main_domain?: unknown, domain_rank?: unknown, url_rank?: unknown, spam_score?: unknown,
+ *   search_volume?: unknown, country_distribution?: unknown
+ * }} ResearchItem
+ */
+/** @typedef {{
+ *   items?: (ResearchItem | null)[] | null, metrics?: ProviderMetricSet | null, total_count?: unknown, target?: unknown,
+ *   rank?: unknown, backlinks?: unknown, referring_domains?: unknown, referring_main_domains?: unknown,
+ *   referring_ips?: unknown, broken_backlinks?: unknown, backlinks_spam_score?: unknown, first_seen?: unknown
+ * }} ResearchResult
+ */
+/** @typedef {{ tasks?: ({ result?: (ResearchResult | null)[] | null } | null)[] | null } | null | undefined} ResearchPayload */
+/** @typedef {{ keyword: string, monthly: number | null, competition: string | null, cpc: number | null, difficulty: number | null, intent: string | null }} KeywordRow */
+/** @typedef {{ keyword: string, monthly: number | null, cpc: number | null, difficulty: number | null, intent: string | null, position?: number | null, url?: string }} GapRow */
 
 /** @param {unknown} value */
 const num = (value) => {
@@ -40,11 +43,10 @@ const num = (value) => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 const firstResult = (payload) => payload?.tasks?.[0]?.result?.[0] || null;
 
-/** @param {ApiKeywordData | undefined} data
- * @returns {KeywordRow | null} */
+/** @param {KeywordData | null | undefined} data @returns {KeywordRow | null} */
 function keywordRow(data) {
   const info = data?.keyword_info || {};
   const keyword = String(data?.keyword || "")
@@ -64,8 +66,7 @@ function keywordRow(data) {
   };
 }
 
-/** @param {{ keyword: string, monthly?: number | null }} a
- * @param {{ keyword: string, monthly?: number | null }} b */
+/** @param {{ keyword: string, monthly: number | null }} a @param {{ keyword: string, monthly: number | null }} b */
 const byVolume = (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.localeCompare(b.keyword);
 
 export const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
@@ -88,8 +89,7 @@ export const QUESTION_REGEX = `^(${QUESTION_WORDS}) `;
 /** @param {unknown} keyword */
 export const isQuestion = (keyword) => new RegExp(`^(${QUESTION_WORDS})\\b`, "i").test(String(keyword).trim());
 
-/** @param {ApiPayload} payload
- * @param {{ questionsOnly?: boolean }} [options] */
+/** @param {ResearchPayload} payload @param {{ questionsOnly?: boolean }} [options] */
 export function parseKeywordList(payload, { questionsOnly = false } = {}) {
   const items = firstResult(payload)?.items;
   const seen = new Set();
@@ -102,10 +102,10 @@ export function parseKeywordList(payload, { questionsOnly = false } = {}) {
     .slice(0, RESEARCH_ROWS);
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export const parseRelatedKeywords = (payload) => parseKeywordList(payload);
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseTopPages(payload) {
   const items = firstResult(payload)?.items;
   const seen = new Set();
@@ -127,22 +127,21 @@ export function parseTopPages(payload) {
     .slice(0, RESEARCH_ROWS);
 }
 
-/** @param {ApiMetrics} [organic] */
+/** @param {ProviderMetrics | null} [organic] */
 function organicSnapshot(organic = {}) {
-  const top3 = (num(organic.pos_1) || 0) + (num(organic.pos_2_3) || 0);
+  const top3 = (num(organic?.pos_1) || 0) + (num(organic?.pos_2_3) || 0);
   return {
-    traffic: num(organic.etv),
-    keywords: num(organic.count),
+    traffic: num(organic?.etv),
+    keywords: num(organic?.count),
     top3,
-    top10: top3 + (num(organic.pos_4_10) || 0),
-    trafficValue: num(organic.estimated_paid_traffic_cost),
-    newKeywords: num(organic.is_new),
-    lostKeywords: num(organic.is_lost)
+    top10: top3 + (num(organic?.pos_4_10) || 0),
+    trafficValue: num(organic?.estimated_paid_traffic_cost),
+    newKeywords: num(organic?.is_new),
+    lostKeywords: num(organic?.is_lost)
   };
 }
 
-/** @param {ApiPayload} rankPayload
- * @param {ApiPayload} historyPayload */
+/** @param {ResearchPayload} rankPayload @param {ResearchPayload} historyPayload */
 export function parseDomainOverview(rankPayload, historyPayload) {
   const metrics = firstResult(rankPayload)?.items?.[0]?.metrics || {};
   const items = firstResult(historyPayload)?.items;
@@ -163,7 +162,7 @@ export function parseDomainOverview(rankPayload, historyPayload) {
 
 export const DOMAIN_OVERVIEW_COST_USD = Number((0.02 + 0.0001 * 13).toFixed(4));
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseRankedKeywords(payload) {
   const items = firstResult(payload)?.items;
   const seen = new Set();
@@ -180,15 +179,14 @@ export function parseRankedKeywords(payload) {
     .slice(0, RESEARCH_ROWS);
 }
 
-/** @param {unknown} value
- * @param {number} max */
+/** @param {unknown} value @param {number} max */
 const adText = (value, max) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parsePaidKeywords(payload) {
   const items = firstResult(payload)?.items;
   const seen = new Set();
@@ -214,18 +212,24 @@ export function parsePaidKeywords(payload) {
     .slice(0, RESEARCH_ROWS);
 }
 
-/** @param {Array<{ keyword: string, position?: number | null }>} ownRows
- * @param {RankedKeywordRow[]} rivalRows */
+/** @template {GapRow} T
+ * @param {GapRow[]} ownRows
+ * @param {T[]} rivalRows
+ */
 export function keywordGap(ownRows, rivalRows) {
   const own = new Map(ownRows.map((row) => [row.keyword.toLowerCase(), row]));
   return rivalRows
     .filter((row) => row.position && row.position <= 20)
     .map((row) => ({ ...row, yourPosition: own.get(row.keyword.toLowerCase())?.position ?? null }))
-    .filter((row) => !row.yourPosition || row.yourPosition > Number(row.position))
+    .filter(
+      (row) =>
+        !row.yourPosition ||
+        row.yourPosition > /** @type {number} @description rows without a position were filtered out */ (row.position)
+    )
     .sort(byVolume);
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseBacklinkSummary(payload) {
   const result = firstResult(payload);
   if (!result) return null;
@@ -242,7 +246,7 @@ export function parseBacklinkSummary(payload) {
   };
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseBacklinkHistory(payload) {
   const items = firstResult(payload)?.items;
   return (Array.isArray(items) ? items : [])
@@ -260,13 +264,17 @@ export function parseBacklinkHistory(payload) {
     .sort((a, b) => a.month.localeCompare(b.month));
 }
 
-/** @param {BacklinkMonth[]} rows */
+/** @param {ReturnType<typeof parseBacklinkHistory>} rows */
 export function historyTrend(rows) {
   if (rows.length < 2) return null;
   const first = rows[0];
   const last = rows[rows.length - 1];
   /** @param {"referringDomains" | "backlinks"} field */
-  const delta = (field) => (first[field] === null || last[field] === null ? null : last[field] - first[field]);
+  const delta = (field) => {
+    const before = first[field];
+    const after = last[field];
+    return before === null || after === null ? null : after - before;
+  };
   return {
     from: first.month,
     to: last.month,
@@ -283,10 +291,9 @@ export const COMPETITOR_ROWS = 20;
 /** @param {number} count */
 export const OVERVIEW_COST_USD = (count) => Number((0.01 + 0.0001 * count).toFixed(4));
 export const COMPETITORS_COST_USD = Number((0.01 + 0.0001 * COMPETITOR_ROWS).toFixed(4));
-/** @type {ReadonlyArray<string | null>} */
 const INTENTS = ["commercial", "transactional", "informational", "navigational"];
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function paidSize(payload) {
   const result = firstResult(payload);
   if (!result) return null;
@@ -294,7 +301,7 @@ export function paidSize(payload) {
   return { keywords: num(paid.count) ?? num(result.total_count), traffic: num(paid.etv) };
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function rankedSize(payload) {
   const result = firstResult(payload);
   if (!result) return null;
@@ -302,7 +309,7 @@ export function rankedSize(payload) {
   return { keywords: num(organic.count) ?? num(result.total_count), traffic: num(organic.etv) };
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseKeywordOverview(payload) {
   const items = firstResult(payload)?.items;
   const seen = new Set();
@@ -317,7 +324,7 @@ export function parseKeywordOverview(payload) {
     .sort(byVolume);
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload @param {string} [ownDomain] */
 export function parseCompetitorDomains(payload, ownDomain = "") {
   const items = firstResult(payload)?.items;
   return (Array.isArray(items) ? items : [])
@@ -342,8 +349,7 @@ export function brandTokens(domain) {
   return [label.replace(/-/g, ""), ...label.split("-")].filter((token) => token.length >= 3);
 }
 
-/** @param {unknown} keyword
- * @param {string[]} tokens */
+/** @param {unknown} keyword @param {string[]} tokens */
 export const isBranded = (keyword, tokens) => {
   const flat = String(keyword)
     .toLowerCase()
@@ -351,14 +357,13 @@ export const isBranded = (keyword, tokens) => {
   return tokens.some((token) => flat.includes(token));
 };
 
-/** @param {Array<{ keyword: string, position?: number | null }>} ownRows
- * @param {Array<{ domain: string, keywords: RankedKeywordRow[] }>} rivals
- * @param {{ ownDomain?: string, limit?: number }} [options] */
+/** @param {GapRow[]} ownRows
+ * @param {{ domain: string, keywords: GapRow[] }[]} rivals
+ * @param {{ ownDomain?: string, limit?: number }} [options]
+ */
 export function multiKeywordGap(ownRows, rivals, { ownDomain = "", limit = RESEARCH_ROWS } = {}) {
   const tokens = [ownDomain, ...rivals.map((rival) => rival.domain)].flatMap(brandTokens);
   const own = new Map(ownRows.map((row) => [row.keyword.toLowerCase(), row]));
-  /** @type {Map<string, Pick<KeywordRow, "keyword" | "monthly" | "cpc" | "difficulty" | "intent"> & {
-   *   yourPosition: number | null, competitors: Array<{ domain: string, position?: number | null, url?: string }> }>} */
   const merged = new Map();
   let branded = 0;
   for (const rival of rivals) {
@@ -373,9 +378,12 @@ export function multiKeywordGap(ownRows, rivals, { ownDomain = "", limit = RESEA
         monthly: row.monthly,
         cpc: row.cpc,
         difficulty: row.difficulty,
-        intent: INTENTS.includes(row.intent) ? row.intent : null,
+        intent: INTENTS.includes(/** @type {string} @description a null intent is simply not listed */ (row.intent))
+          ? row.intent
+          : null,
         yourPosition: own.get(key)?.position ?? null,
-        competitors: []
+        competitors:
+          /** @type {{ domain: string, position: number | null | undefined, url: string | undefined }[]} @description filled below */ ([])
       };
       entry.competitors.push({ domain: rival.domain, position: row.position, url: row.url });
       merged.set(key, entry);
@@ -420,10 +428,12 @@ export const bulkCostUsd = (count) =>
   Number((2 * BULK_LINKS_COST_USD(count) + BULK_TRAFFIC_COST_USD(count)).toFixed(4));
 
 /** @param {string[]} targets
- * @param {{ ranks?: ApiPayload, referring?: ApiPayload, traffic?: ApiPayload }} [payloads] */
+ * @param {{ ranks?: ResearchPayload, referring?: ResearchPayload, traffic?: ResearchPayload }} [payloads]
+ */
 export function parseBulkDomains(targets, { ranks = null, referring = null, traffic = null } = {}) {
-  /** @param {ApiPayload} payload */
+  /** @param {ResearchPayload} payload */
   const byTarget = (payload) => {
+    /** @type {Map<string, ResearchItem | null>} */
     const found = new Map();
     for (const item of items(payload)) {
       const key = text(item?.target, 200).toLowerCase();
@@ -436,33 +446,35 @@ export function parseBulkDomains(targets, { ranks = null, referring = null, traf
     const rank = rankRows.get(target);
     const refs = referringRows.get(target);
     const organic = trafficRows.get(target)?.metrics?.organic;
-    const etv = num(organic?.etv);
     return {
       domain: target,
       rank: num(rank?.rank),
       referringDomains: num(refs?.referring_domains),
       referringMainDomains: num(refs?.referring_main_domains),
-      organicTraffic: etv === null ? null : Math.round(etv),
+      organicTraffic:
+        num(organic?.etv) === null
+          ? null
+          : Math.round(/** @type {number} @description checked non-null above */ (num(organic?.etv))),
       organicKeywords: num(organic?.count)
     };
   });
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 const items = (payload) => {
   const list = firstResult(payload)?.items;
   return Array.isArray(list) ? list : [];
 };
 /** @param {unknown} value */
 const day = (value) => (value ? String(value).slice(0, 10) : null);
-/** @param {unknown} value */
+/** @param {unknown} value @param {number} [max] */
 const text = (value, max = 300) =>
   String(value ?? "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseBacklinkList(payload) {
   return items(payload)
     .map((item) => ({
@@ -479,7 +491,7 @@ export function parseBacklinkList(payload) {
     .filter((row) => row.from && row.to);
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseBrokenBacklinks(payload) {
   return items(payload)
     .map((item) => ({
@@ -494,25 +506,30 @@ export function parseBrokenBacklinks(payload) {
     .filter((row) => row.from && /^https?:\/\//i.test(row.to));
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseReferringDomains(payload) {
   return items(payload)
-    .map((item) => {
-      const nofollow = num(item?.referring_links_attributes?.nofollow);
-      const backlinks = num(item?.backlinks);
-      return {
-        domain: text(item?.domain, 200),
-        rank: num(item?.rank),
-        backlinks,
-        dofollowBacklinks: nofollow === null || backlinks === null ? null : Math.max(0, backlinks - nofollow),
-        firstSeen: day(item?.first_seen),
-        spamScore: num(item?.backlinks_spam_score)
-      };
-    })
+    .map((item) => ({
+      domain: text(item?.domain, 200),
+      rank: num(item?.rank),
+      backlinks: num(item?.backlinks),
+      dofollowBacklinks:
+        num(item?.referring_links_attributes?.nofollow) === null || num(item?.backlinks) === null
+          ? null
+          : Math.max(
+              0,
+              /** @type {number} @description both counts were checked non-null above */ (num(item?.backlinks)) -
+                /** @type {number} @description both counts were checked non-null above */ (
+                  num(item?.referring_links_attributes?.nofollow)
+                )
+            ),
+      firstSeen: day(item?.first_seen),
+      spamScore: num(item?.backlinks_spam_score)
+    }))
     .filter((row) => row.domain);
 }
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseAnchors(payload) {
   return items(payload)
     .map((item) => ({
@@ -524,12 +541,11 @@ export function parseAnchors(payload) {
     .filter((row) => row.anchor || row.backlinks);
 }
 
-/** @param {ApiPayload} payload
- * @param {string[]} rivals */
+/** @param {ResearchPayload} payload @param {string[]} rivals */
 export function parseDomainIntersection(payload, rivals) {
   return items(payload)
     .map((item) => {
-      const sides = Object.values(item?.domain_intersection || {}).filter(Boolean);
+      const sides = Object.values(item?.domain_intersection || {}).filter((side) => !!side);
       const domain = text(sides.find((side) => side?.domain)?.domain, 200);
       /** @type {Record<string, number | null>} */
       const linksTo = {};
@@ -555,7 +571,7 @@ const hostOf = (url) => {
   }
 };
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseContentPages(payload) {
   const seen = new Set();
   const rows = [];
@@ -578,9 +594,9 @@ export function parseContentPages(payload) {
   return rows;
 }
 
-/** @template {{ domain: string }} T
- * @param {T[]} rows
- * @param {{ own?: string, linkingDomains?: string[] }} [options] */
+/** @param {ReturnType<typeof parseContentPages>} rows
+ * @param {{ own?: string, linkingDomains?: string[] }} [options]
+ */
 export function markContentPages(rows, { own = "", linkingDomains = [] } = {}) {
   const linking = new Set(linkingDomains.map(registrableDomain).filter(Boolean));
   return rows
@@ -591,7 +607,7 @@ export function markContentPages(rows, { own = "", linkingDomains = [] } = {}) {
 export const GLOBAL_VOLUME_COST_USD = 0.18;
 export const GLOBAL_COUNTRY_ROWS = 10;
 
-/** @param {ApiPayload} payload */
+/** @param {ResearchPayload} payload */
 export function parseGlobalVolume(payload) {
   const rows = [];
   for (const item of firstResult(payload)?.items || []) {
@@ -601,13 +617,19 @@ export function parseGlobalVolume(payload) {
       .toLowerCase();
     if (!keyword) continue;
     const countries = (Array.isArray(item?.country_distribution) ? item.country_distribution : [])
-      .map((row) => ({
-        country: String(row?.country_iso_code || "").toUpperCase(),
-        monthly: num(row?.search_volume),
-        share: num(row?.percentage)
-      }))
+      .map(
+        (/** @type {{ country_iso_code?: unknown, search_volume?: unknown, percentage?: unknown } | null} */ row) => ({
+          country: String(row?.country_iso_code || "").toUpperCase(),
+          monthly: num(row?.search_volume),
+          share: num(row?.percentage)
+        })
+      )
       .filter((row) => /^[A-Z]{2}$/.test(row.country) && row.monthly !== null)
-      .sort((a, b) => Number(b.monthly) - Number(a.monthly))
+      .sort(
+        (a, b) =>
+          /** @type {number} @description rows without a volume were filtered out */ (b.monthly) -
+          /** @type {number} @description rows without a volume were filtered out */ (a.monthly)
+      )
       .slice(0, GLOBAL_COUNTRY_ROWS);
     rows.push({ keyword, global: num(item?.search_volume), countries });
   }

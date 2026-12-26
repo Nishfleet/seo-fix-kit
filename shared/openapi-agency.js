@@ -22,7 +22,7 @@ const errors = (...codes) =>
       )
     ])
   );
-/** @param {Record<string, object>} properties @param {{ required?: string[], example?: object }} [options] */
+/** @param {Record<string, unknown>} properties @param {{ required?: string[], example?: unknown }} [options] */
 const jsonBody = (properties, { required = [], example } = {}) => ({
   required: true,
   content: {

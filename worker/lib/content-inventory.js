@@ -127,7 +127,7 @@ export async function gradePage(env, row, options = {}) {
   const result = buildContentScore({
     keyword: row.query,
     page: own,
-    competitors: /** @type {import("../routes/content-score.js").FetchedFacts[]} */ (rivals.filter(Boolean)),
+    competitors: rivals.filter(Boolean),
     overview: found.overview || ""
   });
   if (result.status !== "ready") return { status: "failed", note: "competitors-unreadable" };

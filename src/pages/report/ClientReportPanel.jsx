@@ -223,9 +223,9 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     <form {...brandChecks.formProps} className="client-report-card" onSubmit={brandChecks.guard(onBrandingSave)}>
       <div className="client-report-card-head">
         <strong>Branding</strong>
-        <button className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
+        <BusyButton className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
           Save branding
-        </button>
+        </BusyButton>
       </div>
       <label htmlFor="agency-name">Agency name</label>
       <input
@@ -291,9 +291,9 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     <form {...domainChecks.formProps} className="client-report-card" onSubmit={domainChecks.guard(onDomainCreate)}>
       <div className="client-report-card-head">
         <strong>Custom domain</strong>
-        <button className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
+        <BusyButton className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
           Add domain
-        </button>
+        </BusyButton>
       </div>
       <label htmlFor="report-domain">Report subdomain</label>
       <input
@@ -329,14 +329,14 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
             </div>
             <div className="domain-actions">
               {domain.status !== "verified" && (
-                <button
+                <BusyButton
                   className="text-button accent-text"
                   disabled={status === "loading"}
                   onClick={() => onDomainVerify(domain.id)}
                   type="button"
                 >
                   Verify
-                </button>
+                </BusyButton>
               )}
               <ConfirmButton
                 confirmLabel="Remove domain"

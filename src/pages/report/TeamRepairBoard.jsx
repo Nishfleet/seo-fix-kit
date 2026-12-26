@@ -51,6 +51,8 @@ import {
 import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repair-board-data.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { preloadableLazy } from "../../lib/preloadable-lazy.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { focusIfLost, focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
 
 /** @type {Record<string, "good" | "warning" | "bad" | "neutral">} the tone of each repair status: in hand is amber,
  *   applied or fixed is green, regressed is red, and open or ignored stays neutral */
@@ -184,7 +186,7 @@ function SitesPicker({ id, sites, value, onChange }) {
         >
           All sites
         </button>
-        <button
+        <BusyButton
           aria-checked={!pickedAll}
           className={pickedAll ? "" : "active"}
           disabled={!sites.length}
@@ -193,7 +195,7 @@ function SitesPicker({ id, sites, value, onChange }) {
           type="button"
         >
           Choose sites
-        </button>
+        </BusyButton>
       </div>
       {!pickedAll && (
         <div className="team-sites-list">
@@ -248,6 +250,7 @@ export function TeamRepairBoard({ report }) {
     queryClient.getQueryData(queryKeys.session)
   );
   const myEmail = String(session?.userEmail || session?.ownerEmail || "").toLowerCase();
+  const [lastEdited, setLastEdited] = useState("");
   const [editing, setEditing] = useState(
     /** @type {{ id: string, role: string, all: boolean, hosts: string[] } | null} */ (null)
   );
@@ -412,6 +415,7 @@ export function TeamRepairBoard({ report }) {
   }
 
   function startEdit(member) {
+    setLastEdited(member.id);
     setEditing({ id: member.id, role: member.role, all: !member.hosts?.length, hosts: member.hosts || [] });
   }
 
@@ -569,9 +573,12 @@ export function TeamRepairBoard({ report }) {
           {!newLook && (
             <div className="client-report-card-head">
               <strong>Teammates</strong>
-              <button disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)} type="submit">
+              <BusyButton
+                disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)}
+                type="submit"
+              >
                 Add
-              </button>
+              </BusyButton>
             </div>
           )}
           <label htmlFor="team-email">Email</label>
@@ -623,13 +630,13 @@ export function TeamRepairBoard({ report }) {
               <button className="text-button" onClick={() => closeInvite()} type="button">
                 Cancel
               </button>
-              <button
+              <BusyButton
                 className="action-link paid-action"
                 disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)}
                 type="submit"
               >
                 Send invite
-              </button>
+              </BusyButton>
             </div>
           )}
         </form>
@@ -655,6 +662,7 @@ export function TeamRepairBoard({ report }) {
               <label htmlFor={`team-role-${member.id}`}>Role</label>
               <select
                 id={`team-role-${member.id}`}
+                ref={focusRevealed}
                 onChange={(event) => setEditing((current) => current && { ...current, role: event.target.value })}
                 value={editing.role}
               >
@@ -672,17 +680,21 @@ export function TeamRepairBoard({ report }) {
                 <button className="text-button" onClick={() => setEditing(null)} type="button">
                   Cancel
                 </button>
-                <button
+                <BusyButton
                   className="action-link paid-action"
                   disabled={status === "loading" || (!editing.all && !editing.hosts.length)}
                   type="submit"
                 >
                   Save
-                </button>
+                </BusyButton>
               </div>
             </form>
           ) : (
-            <div className={member.overLimit ? "team-member-row is-over-limit" : "team-member-row"} key={member.id}>
+            <div
+              ref={handOnFocus}
+              className={member.overLimit ? "team-member-row is-over-limit" : "team-member-row"}
+              key={member.id}
+            >
               <div>
                 <strong>
                   {member.name || member.email}
@@ -694,22 +706,23 @@ export function TeamRepairBoard({ report }) {
                 </span>
               </div>
               <span className="team-member-actions">
-                <button
+                <BusyButton
                   className="text-button"
                   disabled={status === "loading"}
                   onClick={() => startEdit(member)}
+                  ref={member.id === lastEdited ? focusIfLost : undefined}
                   type="button"
                 >
                   Edit
-                </button>
-                <button
+                </BusyButton>
+                <BusyButton
                   className="text-button"
                   disabled={status === "loading"}
                   onClick={() => onMemberRevoke(member.id)}
                   type="button"
                 >
                   Remove
-                </button>
+                </BusyButton>
               </span>
             </div>
           )
@@ -806,6 +819,7 @@ export function TeamRepairBoard({ report }) {
         {!newLook && teamCard}
         <div className="issue-board-column">
           {!newLook && exportControl}
+          <h2 className="visually-hidden">Page fixes</h2>
           {newLook && (
             <p
               aria-live="polite"
@@ -1002,14 +1016,14 @@ export function TeamRepairBoard({ report }) {
                       ) : (
                         <span />
                       )}
-                      <button
+                      <BusyButton
                         className="action-link paid-action"
                         disabled={savingIssueId === issue.issueId || status === "loading"}
                         onClick={() => onIssueSave(issue)}
                         type="button"
                       >
                         {savingIssueId === issue.issueId ? "Saving…" : "Save"}
-                      </button>
+                      </BusyButton>
                     </div>
                     <div className="repair-action-strip">
                       <div>
@@ -1062,17 +1076,17 @@ export function TeamRepairBoard({ report }) {
                             Proof receipt
                           </a>
                         )}
-                        <button
+                        <BusyButton
                           className="action-link"
                           disabled={actingIssueId === issue.issueId || status === "loading"}
                           onClick={() => onActionDraft(issue)}
                           type="button"
                         >
                           Draft change
-                        </button>
+                        </BusyButton>
                         {issue.latestAction?.approvalState === "drafted" && (
                           <>
-                            <button
+                            <BusyButton
                               className="action-link paid-action"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
                               onClick={() =>
@@ -1085,8 +1099,8 @@ export function TeamRepairBoard({ report }) {
                               type="button"
                             >
                               Approve
-                            </button>
-                            <button
+                            </BusyButton>
+                            <BusyButton
                               className="text-button"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
                               onClick={() =>
@@ -1099,12 +1113,12 @@ export function TeamRepairBoard({ report }) {
                               type="button"
                             >
                               Ignore
-                            </button>
+                            </BusyButton>
                           </>
                         )}
                         {issue.latestAction?.approvalState === "approved" &&
                           issue.latestAction?.executionState !== "applied" && (
-                            <button
+                            <BusyButton
                               className="action-link paid-action"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
                               onClick={() =>
@@ -1117,34 +1131,34 @@ export function TeamRepairBoard({ report }) {
                               type="button"
                             >
                               Mark applied
-                            </button>
+                            </BusyButton>
                           )}
                         {issue.latestAction?.executionState === "applied" && (
                           <>
-                            <button
+                            <BusyButton
                               className="action-link paid-action"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
                               onClick={() => onActionRerun(issue, "fixed")}
                               type="button"
                             >
                               Mark fixed
-                            </button>
-                            <button
+                            </BusyButton>
+                            <BusyButton
                               className="text-button"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
                               onClick={() => onActionRerun(issue, "still_open")}
                               type="button"
                             >
                               Mark still open
-                            </button>
-                            <button
+                            </BusyButton>
+                            <BusyButton
                               className="text-button"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
                               onClick={() => onActionRerun(issue, "regressed")}
                               type="button"
                             >
                               Mark regressed
-                            </button>
+                            </BusyButton>
                           </>
                         )}
                       </div>

@@ -56,20 +56,31 @@ export const AMAZON_SEARCH_MARKETS = Object.freeze({
   AU: { location: 2036, language: "en_AU", domain: "amazon.com.au" }
 });
 
-const list = (/** @type {unknown} */ value) => (Array.isArray(value) ? value : []);
-const words = (/** @type {unknown} */ text) =>
+/** @typedef {{ value?: unknown, votes_count?: unknown }} ProviderRating */
+/** @description A DataForSEO Amazon SERP item; no field is guaranteed.
+ * @typedef {{ type?: unknown, rank_absolute?: unknown, rank_group?: unknown, data_asin?: unknown, title?: unknown, url?: unknown, brand?: unknown, price_from?: unknown, currency?: unknown, rating?: unknown, is_amazon_choice?: unknown, is_best_seller?: unknown }} ProviderItem
+ */
+/** @typedef {{ check_url?: unknown, se_domain?: unknown, se_results_count?: unknown, items?: unknown }} ProviderResult */
+/** @typedef {{ tasks?: ({ result?: (ProviderResult | null)[] | null } | null)[] | null } | null | undefined} AmazonPayload */
+/** @typedef {ReturnType<typeof itemRow>} AmazonItem */
+/** @typedef {{ organicRank: number | null, sponsoredRank?: number | null }} RankSnapshot */
+
+/** @param {unknown} value @returns {unknown[]} */
+const list = (value) => (Array.isArray(value) ? value : []);
+/** @param {unknown} text */
+const words = (text) =>
   String(text || "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 1);
 
-/** @typedef {keyof typeof AMAZON_SEARCH_MARKETS} MarketCode */
-
-/** @param {unknown} code @returns {MarketCode} */
+/** @param {unknown} code @returns {keyof typeof AMAZON_SEARCH_MARKETS} */
 export const amazonMarket = (code) =>
-  /** @type {MarketCode} */ (
-    Object.hasOwn(AMAZON_SEARCH_MARKETS, String(code || "").toUpperCase()) ? String(code).toUpperCase() : "US"
-  );
+  Object.hasOwn(AMAZON_SEARCH_MARKETS, String(code || "").toUpperCase())
+    ? /** @type {keyof typeof AMAZON_SEARCH_MARKETS} @description just checked to be a key */ (
+        String(code).toUpperCase()
+      )
+    : "US";
 
 /** @param {unknown} values @param {number} [limit] */
 export function cleanAmazonKeywords(values, limit = 100) {
@@ -127,7 +138,12 @@ export function amazonSearchTask(keyword, marketplace) {
   };
 }
 
-const brandText = (/** @type {any} */ value) => (typeof value === "string" ? value : value?.name || value?.brand || "");
+/** @param {unknown} value @returns {unknown} */
+const brandText = (value) => {
+  if (typeof value === "string") return value;
+  const named = /** @type {{ name?: unknown, brand?: unknown } | null | undefined} @description not a string */ (value);
+  return named?.name || named?.brand || "";
+};
 
 /** @param {{ brand?: unknown, title?: unknown }} [item] @param {string[]} [knownBrands] */
 export function amazonBrandOf(item = {}, knownBrands = []) {
@@ -143,9 +159,12 @@ export function amazonBrandOf(item = {}, knownBrands = []) {
   return title.split(/\s+/)[0]?.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || "";
 }
 
-/** @param {any} item a DataForSEO result item @param {string} type */
+/** @param {ProviderItem} item @param {string} type */
 function itemRow(item, type) {
-  const rating = item?.rating && typeof item.rating === "object" ? item.rating : null;
+  const rating =
+    item?.rating && typeof item.rating === "object"
+      ? /** @type {ProviderRating} @description checked to be an object */ (item.rating)
+      : null;
   return {
     position: Number(item?.rank_absolute) || 0,
     rank: Number(item?.rank_group) || 0,
@@ -163,14 +182,13 @@ function itemRow(item, type) {
   };
 }
 
-/** @typedef {ReturnType<typeof itemRow>} AmazonItem */
-
-/** @param {any} payload the DataForSEO response */
+/** @param {AmazonPayload} payload */
 export function parseAmazonSearch(payload) {
   const result = payload?.tasks?.[0]?.result?.[0] || {};
-  /** @type {AmazonItem[]} */
   const rows = [];
-  for (const item of list(result.items)) {
+  for (const item of /** @type {(ProviderItem | null)[]} @description provider items, every field optional */ (
+    list(result.items)
+  )) {
     if (item?.type === "amazon_serp" || item?.type === "amazon_paid") {
       const row = itemRow(item, item.type);
       if (row.asin || row.title) rows.push(row);
@@ -195,8 +213,9 @@ function overlap(a, b) {
   return shared / Math.min(left.size, right.size);
 }
 
-/** @param {{ items?: AmazonItem[] }} [parsed]
- * @param {{ asins?: unknown, brands?: unknown, titles?: unknown }} [targets] */
+/** @param {{ items?: AmazonItem[] | null }} [parsed]
+ * @param {{ asins?: unknown, brands?: unknown, titles?: unknown }} [targets]
+ */
 export function matchAmazonSearch(parsed = {}, targets = {}) {
   const asins = new Set(cleanAsins(targets.asins));
   const brands = cleanBrands(targets.brands);
@@ -205,11 +224,10 @@ export function matchAmazonSearch(parsed = {}, targets = {}) {
     .map((title) => String(title || ""))
     .filter((title) => words(title).length >= 3)
     .slice(0, 300);
-  /** @type {(Pick<AmazonItem, "asin" | "title" | "position" | "rank" | "sponsored"> & { matchedBy: string })[]} */
   const ours = [];
+  /** @type {Map<string, { brand: string, organic: number, sponsored: number, best: number }>} */
   const brandSlots = new Map();
-  /** @type {AmazonItem[]} */
-  const items = list(parsed.items);
+  const items = /** @type {AmazonItem[]} @description rows parseAmazonSearch built */ (list(parsed.items));
   let productIndex = 0;
   for (const item of items) {
     productIndex += 1;
@@ -273,21 +291,21 @@ export function matchAmazonSearch(parsed = {}, targets = {}) {
   };
 }
 
-/** @param {{ organicRank?: number | null } | null | undefined} latest
- * @param {{ organicRank?: number | null } | null | undefined} previous */
+/** @param {RankSnapshot | null | undefined} latest @param {RankSnapshot | null | undefined} previous */
 export function amazonRankChange(latest, previous) {
   if (!previous) return null;
   const now = latest?.organicRank ?? null;
   const before = previous?.organicRank ?? null;
   if (now === null && before === null) return 0;
-  if (now === null) return -(AMAZON_SEARCH_DEPTH + 1 - /** @type {number} */ (before));
+  if (now === null)
+    return -(AMAZON_SEARCH_DEPTH + 1 - /** @type {number} @description both null returned above */ (before));
   if (before === null) return AMAZON_SEARCH_DEPTH + 1 - now;
   return before - now;
 }
 
-/** @param {{ latest?: { organicRank: number | null, sponsoredRank: number | null } | null }[]} [rows] */
+/** @param {{ latest?: RankSnapshot | null }[]} [rows] */
 export function amazonSearchSummary(rows = []) {
-  const checked = /** @type {{ latest: { organicRank: number | null, sponsoredRank: number | null } }[]} */ (
+  const checked = /** @type {{ latest: RankSnapshot }[]} @description filtered to rows with a check */ (
     rows.filter((row) => row.latest)
   );
   return {

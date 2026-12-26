@@ -27,7 +27,7 @@ import {
   sinceLastCheck,
   toFixChange,
   toFixChangeTotal,
-  toFixOf,
+  toFixTotal,
   TREND_CHECKS,
   trendWait,
   weeklyAverage
@@ -273,6 +273,7 @@ function Glance({ glance }) {
 }
 
 const MONTH_MS = 28 * 86_400_000;
+const HOME_SITE_ROWS = 25;
 
 function fixHref(item, hosts, fallback) {
   if (hosts.length > 1) return "/beta/reports";
@@ -322,7 +323,7 @@ export function HomeNew({
   const fixList = useMemo(() => fixNextFrom(progress, fixes), [progress, fixes]);
   const latest = series.at(-1)?.value ?? null;
   const first = series.length > 1 ? series[0].value : null;
-  const problems = progress.reduce((sum, site) => sum + toFixOf(site), 0);
+  const problems = toFixTotal(progress);
   const problemsChange = toFixChangeTotal(progress);
   const pagesKnown = progress.some((site) => site.pageStates && Number(site.pagesNow) > 0);
   const pagesWithProblems = progress.reduce(
@@ -505,11 +506,13 @@ export function HomeNew({
                         <Figure
                           bad={problemsChange != null && problemsChange > 0}
                           label="To fix"
-                          value={problems.toLocaleString("en-GB")}
-                          {...lastCheckFigure(problemsChange, {
-                            first: "problems",
-                            since: "problems, since the last check"
-                          })}
+                          value={problems == null ? "—" : problems.toLocaleString("en-GB")}
+                          {...(problems == null
+                            ? { change: "", note: "Counting older reports" }
+                            : lastCheckFigure(problemsChange, {
+                                first: "problems",
+                                since: "problems, since the last check"
+                              }))}
                         />
                         {pagesKnown && (
                           <Figure
@@ -537,7 +540,10 @@ export function HomeNew({
                     ) : (
                       <p className="nl-caption nl-home-onecheck">{trendWait(checks)}</p>
                     )}
-                    <SiteRows sites={progress} />
+                    <SiteRows sites={progress.slice(0, HOME_SITE_ROWS)} />
+                    {progress.length > HOME_SITE_ROWS && (
+                      <Link className="nl-home-more" to="/beta/sites">{`See all ${progress.length} sites`}</Link>
+                    )}
                   </Card>
                 </Panel>
                 <Glance glance={accountData?.glance} />

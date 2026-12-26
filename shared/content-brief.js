@@ -5,17 +5,22 @@ export const BRIEF_SECONDARY_CANDIDATES = 9;
 const BOILERPLATE =
   /^(related|share|comments?|leave a (reply|comment)|about the author|table of contents|contents|subscribe|newsletter|recent posts|you may also like|sources|references)\b/i;
 
-const sentence = (/** @type {unknown} */ text) =>
+/** @param {unknown} text */
+const sentence = (text) =>
   String(text || "")
     .replace(/\s+/g, " ")
     .trim();
-const capital = (/** @type {string} */ text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
-const key = (/** @type {unknown} */ text) =>
+/** @param {string} text */
+const capital = (text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
+/** @param {unknown} text */
+const key = (text) =>
   sentence(text)
     .toLowerCase()
     .replace(/[?:.!]+$/, "");
 
-/** @param {string} text @param {number} limit @param {(text: string) => number} measure */
+/** @param {string} text
+ * @param {number} limit
+ * @param {(value: string) => number} measure */
 function fit(text, limit, measure) {
   let out = sentence(text);
   while (out && measure(out) > limit)
@@ -27,22 +32,20 @@ function fit(text, limit, measure) {
   return out;
 }
 
-/** @typedef {{ level: number, text: string }} Heading */
-/** @typedef {{ text: string, pages: number, spots: number[],
- *   children: Map<string, { text: string, pages: number }> }} Section */
-/** @typedef {{ h2: string, competitors: number, h3: string[] }} BriefSection */
-/** @typedef {{ keyword: string, monthly?: number | null, cpc?: number | null, difficulty?: number | null,
- *   intent?: string | null }} KeywordRow */
-/** @typedef {{ terms?: { term: string, bigram?: unknown }[], wordCount?: number | null }} Benchmark */
+/** @typedef {{ level: number, text: string }} OutlineHeading
+ * @typedef {{ text: string, pages: number, spots: number[], children: Map<string, { text: string, pages: number }> }} Section
+ * @typedef {{ h2: string, competitors: number, h3: string[] }} OutlineEntry
+ * @typedef {{ url: string, title?: string, h1?: string, indexable?: boolean, status?: number, inlinks?: number | string }} SitePage
+ * @typedef {{ keyword: string, monthly?: number | null, cpc?: number | null, difficulty?: number | null,
+ *   intent?: string | null }} KeywordMetric
+ * @typedef {{ wordCount?: number, terms?: { term: string, bigram?: boolean }[] }} BriefBenchmark */
 
-/** @param {any[]} rivals page facts of ranking pages
- * @param {string[]} [questions]
- * @returns {BriefSection[]} */
+/** @param {unknown[]} rivals page facts
+ * @param {unknown[]} [questions] */
 export function briefOutline(rivals, questions = []) {
   /** @type {Map<string, Section>} */
   const sections = new Map();
-  for (const facts of rivals) {
-    /** @type {Heading[]} */
+  for (const facts of /** @type {({ outline?: OutlineHeading[] } | null)[]} @description page facts */ (rivals)) {
     const outline = Array.isArray(facts?.outline) ? facts.outline : [];
     const h2s = outline.filter((heading) => heading.level === 2);
     const seen = new Set();
@@ -61,7 +64,7 @@ export function briefOutline(rivals, questions = []) {
         entry.spots.push(h2s.length > 1 ? h2s.findIndex((item) => key(item.text) === name) / (h2s.length - 1) : 0);
         sections.set(name, entry);
       } else if (current && sections.has(current)) {
-        const children = /** @type {Section} */ (sections.get(current)).children;
+        const children = /** @type {Section} @description has() was just checked */ (sections.get(current)).children;
         children.set(name, { text: sentence(heading.text), pages: (children.get(name)?.pages || 0) + 1 });
       }
     });
@@ -89,7 +92,8 @@ export function briefOutline(rivals, questions = []) {
   ];
 }
 
-/** @param {string} keyword @param {BriefSection[]} outline */
+/** @param {unknown} keyword
+ * @param {{ h2: string, competitors: number }[]} outline */
 export function briefTitle(keyword, outline) {
   const lead = capital(sentence(keyword));
   const topics = outline.filter((entry) => entry.competitors > 0).map((entry) => entry.h2.toLowerCase());
@@ -109,16 +113,21 @@ export function briefTitle(keyword, outline) {
   return { title, metaDescription: meta };
 }
 
-/** @param {any} pages page summaries @param {string} keyword @param {{ exclude?: string, limit?: number }} [options] */
+/** @param {SitePage[] | null | undefined} pages
+ * @param {unknown} keyword
+ * @param {{ exclude?: string, limit?: number }} [options] */
 export function internalLinkSources(pages, keyword, { exclude = "", limit = 5 } = {}) {
   const wanted = new Set(contentWords(keyword));
   if (!wanted.size) return [];
   return (Array.isArray(pages) ? pages : [])
     .filter(
-      (/** @type {any} */ page) =>
-        page?.url && page.url !== exclude && page.indexable !== false && !(page.status >= 300)
+      (page) =>
+        page?.url &&
+        page.url !== exclude &&
+        page.indexable !== false &&
+        !(/** @type {number} @description a missing status compares false */ (page.status) >= 300)
     )
-    .map((/** @type {any} */ page) => {
+    .map((page) => {
       const own = new Set(
         contentWords(`${page.title || ""} ${page.h1 || ""} ${String(page.url).replace(/[/_.-]+/g, " ")}`)
       );
@@ -131,7 +140,8 @@ export function internalLinkSources(pages, keyword, { exclude = "", limit = 5 } 
     .map(({ url, title, matches }) => ({ url, title, sharedWords: matches }));
 }
 
-/** @param {Benchmark | null | undefined} benchmark @param {string} keyword */
+/** @param {BriefBenchmark | null | undefined} benchmark
+ * @param {unknown} keyword */
 export function secondaryCandidates(benchmark, keyword) {
   const target = key(keyword);
   return (benchmark?.terms || [])
@@ -140,8 +150,9 @@ export function secondaryCandidates(benchmark, keyword) {
     .map((entry) => entry.term);
 }
 
-/** @param {{ keyword: string, benchmark?: Benchmark | null, rivals?: any[], questions?: string[],
- *   metrics?: { keywords?: KeywordRow[] } | null, pages?: any, exclude?: string }} input */
+/** @param {{ keyword: string, benchmark?: BriefBenchmark | null,
+ *   rivals?: unknown[], questions?: string[],
+ *   metrics?: { keywords?: KeywordMetric[] } | null, pages?: SitePage[], exclude?: string }} input */
 export function buildBriefPlan({
   keyword,
   benchmark,
@@ -157,7 +168,11 @@ export function buildBriefPlan({
   const secondary = metrics
     ? [...byKeyword.values()]
         .filter((row) => row.keyword.toLowerCase() !== sentence(keyword).toLowerCase() && (row.monthly || 0) > 0)
-        .sort((a, b) => Number(b.monthly) - Number(a.monthly))
+        .sort(
+          (a, b) =>
+            /** @type {number} @description filtered to above zero */ (b.monthly) -
+            /** @type {number} @description filtered to above zero */ (a.monthly)
+        )
         .slice(0, 8)
         .map((row) => ({ keyword: row.keyword, monthly: row.monthly, cpc: row.cpc, difficulty: row.difficulty }))
     : secondaryCandidates(benchmark, keyword).map((term) => ({
@@ -180,7 +195,7 @@ export function buildBriefPlan({
     outline,
     questions: questions.map(sentence).filter(Boolean).slice(0, 10),
     ...briefTitle(keyword, outline),
-    rivalTitles: rivals
+    rivalTitles: /** @type {{ title?: string }[]} @description page facts */ (rivals)
       .map((facts) => facts.title)
       .filter(Boolean)
       .slice(0, 5),

@@ -20,10 +20,11 @@ export function fixTopic(title = "") {
   return TOPICS.find(({ pattern }) => pattern.test(String(title)))?.topic || "";
 }
 
-/** @typedef {{ head: string, schema: string, body: string, jsContent: string, files: Record<string, string> }} FrameworkGuide */
 const HEAD_TOPICS = new Set(["title", "description", "canonical", "robots-meta", "hreflang", "social", "lang"]);
 
-/** @type {Record<string, FrameworkGuide>} */
+/** @typedef {{ head: string, schema: string, body: string, jsContent: string, files: Record<string, string> }} Guide */
+
+/** @type {Record<string, Guide>} */
 const GUIDES = {
   "next-app": {
     head: "Set it in the route's `export const metadata` (or `generateMetadata` when it depends on data) in app/**/page.tsx; site-wide defaults go in app/layout.tsx. Use `alternates.canonical`, `alternates.languages`, `openGraph` and `robots`, not hand-written <meta> tags.",
@@ -148,7 +149,7 @@ const GUIDES = {
 /** @type {Record<string, string>} */
 const FAMILY_GUIDE = { next: "next-app", remix: "remix", "static-site": "html" };
 
-/** @param {{ id: string, family: string, name?: string } | null | undefined} framework */
+/** @param {{ id: string, name?: string, family: string } | null | undefined} framework */
 export function frameworkGuide(framework) {
   if (!framework) return null;
   const id = GUIDES[framework.id]
@@ -160,7 +161,7 @@ export function frameworkGuide(framework) {
   return guide ? { id, name: framework.name || id, ...guide } : null;
 }
 
-/** @param {string} topic @param {FrameworkGuide | null | undefined} guide */
+/** @param {string} topic @param {Guide | null | undefined} guide */
 export function whereToFix(topic, guide) {
   if (!guide || !topic) return "";
   if (HEAD_TOPICS.has(topic)) return guide.head;
@@ -188,7 +189,7 @@ const GREP = {
   "js-content": "<h1[^<]*|<p[^<]{20,}"
 };
 
-/** @param {string} topic @param {string | undefined} pageUrl */
+/** @param {string} topic @param {string | null | undefined} pageUrl */
 export function verifyCommand(topic, pageUrl) {
   if (!pageUrl) return "";
   let url;
@@ -198,8 +199,7 @@ export function verifyCommand(topic, pageUrl) {
     return "";
   }
   if (topic === "robots-txt" || topic === "llms" || topic === "sitemap") {
-    const files = { "robots-txt": "robots.txt", llms: "llms.txt", sitemap: "sitemap.xml" };
-    const file = files[topic];
+    const file = { "robots-txt": "robots.txt", llms: "llms.txt", sitemap: "sitemap.xml" }[topic];
     return `curl -sS -o /dev/null -w '%{http_code} %{content_type}\\n' ${shellQuote(`${url.origin}/${file}`)}`;
   }
   const pattern = GREP[topic];

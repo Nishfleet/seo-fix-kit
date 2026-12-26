@@ -1,11 +1,4 @@
 import { csvCell } from "./table-csv.js";
-/** @typedef {{ name: string, keywords: string[], headlines: string[], descriptions: string[], path1: string, path2: string }} AdGroup */
-/** @typedef {{ title?: string, description?: string, h1s?: string[], headings?: { level?: string, text?: string }[],
- *   leadText?: string, bodyText?: string, ads?: { ctaSample?: string[] } }} PageView */
-/** @typedef {{ url?: string, finalUrl?: string, rendered?: PageView, static?: PageView }} ReportPage */
-/** @typedef {{ url?: string, pages?: ReportPage[],
- *   paidAds?: { keywordPlan?: { bidGaps: { source?: string, keyword: string }[] } } }} AdReport */
-
 export const AD_LIMITS = Object.freeze({
   headline: 30,
   description: 90,
@@ -46,12 +39,22 @@ const clean = (value) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** @param {AdReport} [report] @param {{ landingUrl?: string, keywords?: string[] }} [options] */
-export function adCopyFacts(report = {}, { landingUrl = "", keywords = [] } = {}) {
+/** @typedef {{ title?: string, description?: string, h1s?: string[], headings?: { level: string, text: string }[],
+ *   leadText?: string, bodyText?: string, ads?: { ctaSample?: string[] } | null }} PageView
+ * @typedef {{ url?: string, finalUrl?: string, rendered?: PageView | null, static?: PageView | null }} AdPage
+ * @typedef {{ url?: string, pages?: AdPage[],
+ *   paidAds?: { keywordPlan?: { bidGaps: { source?: string, keyword: string }[] } | null } | null }} AdReport
+ * @typedef {{ name: string, keywords: string[], headlines: string[], descriptions: string[], path1: string,
+ *   path2: string }} AdGroup */
+
+/** @param {object} [input]
+ * @param {{ landingUrl?: string, keywords?: string[] }} [options] */
+export function adCopyFacts(input = {}, { landingUrl = "", keywords = [] } = {}) {
+  const report = /** @type {AdReport} @description stored report data */ (input);
   const pages = report.pages || [];
   const wanted = landingUrl ? pages.find((page) => (page.finalUrl || page.url) === landingUrl) : null;
-  const page = wanted || pages[0] || {};
-  const view = page.rendered || page.static || /** @type {PageView} */ ({});
+  const page = wanted || pages[0] || /** @type {AdPage} @description a report with no pages */ ({});
+  const view = page.rendered || page.static || /** @type {PageView} @description an unread page */ ({});
   const plan = report.paidAds?.keywordPlan || { bidGaps: [], alreadyWinning: [] };
   const chosen = keywords.length
     ? keywords
@@ -71,7 +74,7 @@ export function adCopyFacts(report = {}, { landingUrl = "", keywords = [] } = {}
   };
 }
 
-/** @param {ReturnType<typeof adCopyFacts>} facts */
+/** @param {object} facts from adCopyFacts */
 export function adCopyPrompt(facts) {
   return [
     "Write Google responsive search ads for the landing page below.",
@@ -87,10 +90,13 @@ export function adCopyPrompt(facts) {
 /** @param {number} max */
 const fits = (max) => (/** @type {string} */ text) => text.length >= 2 && text.length <= max;
 
-/** @param {unknown} payload @returns {AdGroup[]} */
+/** @param {unknown} payload the model's answer
+ * @returns {AdGroup[]} */
 export function validAdGroups(payload) {
-  const list = /** @type {{ ad_groups?: unknown } | null | undefined} */ (payload)?.ad_groups;
-  const groups = /** @type {(Partial<Record<keyof AdGroup, unknown>> | null)[]} */ (Array.isArray(list) ? list : []);
+  const answer = /** @type {{ ad_groups?: unknown } | null | undefined} @description checked below */ (payload);
+  const groups = /** @type {(Partial<Record<keyof AdGroup, unknown>> | null)[]} @description each field is checked */ (
+    Array.isArray(answer?.ad_groups) ? answer.ad_groups : []
+  );
   return groups
     .slice(0, AD_LIMITS.groups)
     .map((group) => {
@@ -123,7 +129,8 @@ export function validAdGroups(payload) {
 
 export const AI_GENERATED_LABEL = "AI-generated - review before publishing";
 
-/** @param {AdGroup[]} [groups] */
+/** @param {AdGroup[]} [groups]
+ * @param {string} [finalUrl] */
 export function adGroupsCsv(groups = [], finalUrl = "") {
   const header = [
     "Campaign",

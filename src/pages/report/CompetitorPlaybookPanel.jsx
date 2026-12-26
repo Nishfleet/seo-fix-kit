@@ -7,6 +7,7 @@ import { formatCount } from "../../lib/format.js";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { competitorPlaybookQuery } from "./report-view-queries.js";
+import { busyControl } from "../../lib/busy-control.js";
 
 async function uploadTopPagesExport(reportId, file) {
   const text = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
@@ -124,7 +125,7 @@ export default function CompetitorPlaybookPanel({ reportId, fromAudit }) {
         type="file"
         accept=".csv,.tsv,.txt,text/csv,text/plain"
         onChange={onFile}
-        disabled={state.status === "loading"}
+        {...busyControl(state.status === "loading")}
       />
       <label className="app-button-secondary log-upload" htmlFor="top-pages-file">
         {state.status === "loading" ? "Reading the export…" : "Upload a Top Pages export"}

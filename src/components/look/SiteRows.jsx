@@ -1,6 +1,6 @@
 import { CrawlBandRows } from "./CrawlBand.jsx";
 import { TrendLine } from "./TrendLine.jsx";
-import { lastCheckChange, toFixOf, TREND_CHECKS } from "../../lib/home-summary.js";
+import { lastCheckChange, toFixText, TREND_CHECKS } from "../../lib/home-summary.js";
 import { SITE_SQUARES, bandFromCounts, sitePagesPerSquare } from "../../lib/crawl-band.js";
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
@@ -55,7 +55,7 @@ export function SiteRows({
     scales.length > 1 ? `Up to ${per} pages a square, so each site fits in ${SITE_SQUARES} squares` : undefined;
   const rows = sites.map((site) => {
     const change = lastCheckChange(site);
-    const toFix = toFixOf(site);
+    const toFix = toFixText(site);
     const pages = Number(site.pagesNow) || 0;
     return {
       key: site.host,
@@ -64,7 +64,6 @@ export function SiteRows({
       href: hrefFor(site.host),
       pages,
       losing: Number(site.pageStates?.critical) || 0,
-      name: `${site.host}: score ${site.scoreNow}${change == null ? "" : `, ${signed(change)} since the last check`}, ${count(toFix, "problem")} to fix${pages ? `, ${count(pages, "page")}` : ""}`,
       ...(banded && hasPageCounts(site)
         ? { cells: bandFromCounts({ pages, ...site.pageStates }, sitePagesPerSquare(pages)) }
         : { visual: <SiteTrend others={trends} points={site.points || []} /> }),
@@ -80,8 +79,9 @@ export function SiteRows({
           </span>
           <span>
             <small className="nl-home-rowlabel">To fix </small>
-            {toFix.toLocaleString("en-GB")}
+            {toFix}
           </span>
+          {pages > 0 && <span className="nl-visually-hidden">{count(pages, "page")}</span>}
         </span>
       )
     };

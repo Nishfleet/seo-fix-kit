@@ -49,7 +49,7 @@ export function pageLinkAssets(html, pageUrl) {
   };
 }
 
-/** @type {Array<[string, (n: number) => string]>} */
+/** @type {[string, (n: number) => string][]} */
 const ASSETS = [
   ["study", () => "its own study or data, with how it was gathered"],
   ["tool", () => "a calculator or tool readers can use on the page"],
@@ -94,8 +94,7 @@ export function rivalPageGap(rival, ours) {
  * @param {{ url: string, title?: string }[]} pages the owner's crawled pages
  * @returns {string} the owner's page on the same subject, or "" when none shares enough words with it */
 export function matchingPage(rivalTitle, pages = []) {
-  /** @param {unknown} value */
-  const words = (value) =>
+  const words = (/** @type {unknown} */ value) =>
     new Set(
       String(value || "")
         .toLowerCase()

@@ -1,28 +1,6 @@
 import { REPLY_NOTES, replyDraft } from "./outreach-replies.js";
 import { registrableDomain } from "./link-graph.js";
 
-/** @typedef {{ prospect_domain: string, status: string, note?: string | null, link_url?: string | null, link_status?: string | null, link_checked_at?: string | null, contacted_at?: string | null, replied_at?: string | null, won_at?: string | null, updated_at?: string | null, reply_kind?: string | null, reply_snippet?: string | null }} OutreachRow */
-/** @typedef {{ deadTitle?: unknown, to?: unknown }} DeadLink */
-/** @typedef {{ url?: string, title?: string }} OwnPage */
-/** @typedef {{ rival?: string, from?: string, deadUrl?: string, deadTitle: string }} BrokenLink */
-/** @typedef {{ keyword: string, results?: { url: string, position: number }[] | null, aiSources?: unknown[] | null, position?: number | null, url?: string | null }} SerpEntry */
-/** @typedef {object} OpportunityInput
- * @property {string} site
- * @property {string[] | null} [competitors]
- * @property {{ domain: string, authority?: number | null, linksTo?: string[] | null }[] | null} [linkGap]
- * @property {{ fromDomain?: unknown, from?: unknown, to?: unknown, rival?: string, rank?: unknown, deadTitle?: unknown }[] | null} [broken]
- * @property {(string | undefined)[] | null} [existing]
- * @property {SerpEntry[] | null} [serp]
- * @property {{ host: string, provider: string, prompt?: string, listUrl?: string, listTitle?: string }[] | null} [aiCitations]
- * @property {{ referrers?: { domain: string }[], aiPaths?: unknown[], aiReferrals?: unknown[] } | null} [logSignals]
- * @property {Map<string, number> | null} [authority]
- * @property {OutreachRow[] | null} [outreach]
- * @property {Iterable<string> | null} [blocked]
- * @property {Map<string, unknown>} [elsewhere]
- * @property {string[]} [cities]
- * @property {OwnPage[]} [ownPages]
- */
-/** @typedef {{ domain: string, authority: number | null, linksTo: Set<string>, engines: Set<string>, prompts: Set<string>, keywords: Map<string, { position: number, url: string }>, lists: Map<string, string>, broken: BrokenLink | null }} Candidate */
 export const OUTREACH_STATUSES = Object.freeze(["contacted", "replied", "won", "lost", "skipped"]);
 export const LINK_OPPORTUNITIES_SHOWN = 50;
 
@@ -67,7 +45,6 @@ const AI_REFERRERS = new Map([
   ["copilot.microsoft.com", "Copilot"]
 ]);
 
-/** @type {Readonly<Record<string, string>>} */
 export const ENGINE_LABELS = Object.freeze({
   openai: "ChatGPT",
   anthropic: "Claude",
@@ -97,18 +74,18 @@ export function outreachStatus(value) {
   return OUTREACH_STATUSES.includes(status) ? status : "";
 }
 
-/** @param {string[]} items @param {number} [limit] */
+/** @param {string[]} items */
 const listText = (items, limit = 2) =>
   items.length <= limit ? items.join(" and ") : `${items.slice(0, limit).join(", ")} and ${items.length - limit} more`;
 
-/** @param {number} count @param {number} cap */
+/** @param {number} count
+ * @param {number} cap */
 const capped = (count, cap) => Math.min(count, cap) / cap;
 
 const PRESS =
   /(news|times|gazette|herald|post|chronicle|tribune|journal|courier|echo|press|mercury|observer|examiner|telegraph|standard|daily|weekly|magazine|mag)/;
 const SPONSOR =
   /(club|league|fc|sports|school|pta|charity|foundation|trust|association|festival|fair|rotary|lions|chamber|council|church|scouts|team)/;
-/** @type {Readonly<Record<string, number>>} */
 export const PROSPECT_KIND_BOOST = Object.freeze({ "local sponsorship": 15, "local press": 15, local: 10, niche: 5 });
 
 /** @param {string} domain a prospect's domain
@@ -134,7 +111,6 @@ export function prospectKind(domain, cities = [], relevant = false) {
   return relevant ? "niche" : "";
 }
 
-/** @param {{ competitors?: number, engines?: number, keywords?: number, authority?: unknown }} signals */
 export function opportunityScore({ competitors = 0, engines = 0, keywords = 0, authority = null }) {
   const score =
     30 * capped(competitors, 3) +
@@ -144,8 +120,13 @@ export function opportunityScore({ competitors = 0, engines = 0, keywords = 0, a
   return Math.round(score);
 }
 
-/** @param {Map<string, Candidate>} map @param {string} domain
- * @returns {Candidate} */
+/** @typedef {{ rival?: string, from?: string, deadUrl?: string, deadTitle: string }} BrokenLink
+ * @typedef {{ domain: string, authority: number | null, linksTo: Set<string>, engines: Set<string>,
+ *   prompts: Set<string>, keywords: Map<string, { position: number, url: string }>, lists: Map<string, string>,
+ *   broken: BrokenLink | null }} Candidate */
+
+/** @param {Map<string, Candidate>} map
+ * @param {string} domain */
 function candidate(map, domain) {
   if (!map.has(domain)) {
     map.set(domain, {
@@ -159,7 +140,7 @@ function candidate(map, domain) {
       broken: null
     });
   }
-  return /** @type {Candidate} */ (map.get(domain));
+  return /** @type {Candidate} @description set just above when missing */ (map.get(domain));
 }
 
 const STOP_WORDS = new Set(["the", "and", "for", "you", "your", "how", "with", "www", "html", "php", "index"]);
@@ -173,7 +154,10 @@ const titleWords = (value) =>
       .filter((word) => word.length > 2 && !STOP_WORDS.has(word))
   );
 
-/** @param {DeadLink | null | undefined} dead @param {OwnPage[]} [pages] */
+/** @typedef {{ url?: string, title?: string }} OwnPage */
+
+/** @param {{ deadTitle?: string, to?: string } | null | undefined} dead
+ * @param {OwnPage[]} [pages] */
 export function matchingOwnPage(dead, pages = []) {
   const wanted = titleWords(`${dead?.deadTitle || ""} ${dead?.to || ""}`);
   if (!wanted.size) return "";
@@ -186,7 +170,22 @@ export function matchingOwnPage(dead, pages = []) {
   return best.score >= 2 ? best.url : "";
 }
 
-/** @param {OpportunityInput} input */
+/** @typedef {{ keyword: string, position?: number, url?: string, results?: { url: string, position: number }[],
+ *   aiSources?: unknown[] | null }} SerpSnapshot
+ * @typedef {{ domain: string, authority?: number | null, linksTo?: string[] }} GapRow
+ * @typedef {{ fromDomain?: string, from?: string, rank?: number, rival?: string, to?: string,
+ *   deadTitle?: string }} BrokenRow
+ * @typedef {{ host: string, provider: string, prompt?: string, listUrl?: string, listTitle?: string }} Citation
+ * @typedef {{ referrers?: { domain: string }[], aiPaths?: unknown[], aiReferrals?: unknown[] }} LogSignals
+ * @typedef {{ prospect_domain: string, status: string, note?: string, link_url?: string, link_status?: string,
+ *   link_checked_at?: string | null, contacted_at?: string | null, replied_at?: string | null,
+ *   won_at?: string | null, reply_kind?: string, reply_snippet?: string, updated_at?: string }} OutreachRecord
+ * @typedef {{ site: unknown, competitors?: unknown[], linkGap?: unknown[], existing?: unknown[], serp?: SerpSnapshot[],
+ *   aiCitations?: Citation[], logSignals?: LogSignals | null, outreach?: unknown[], blocked?: Iterable<unknown>,
+ *   elsewhere?: unknown, broken?: unknown[], ownPages?: OwnPage[], cities?: string[],
+ *   authority?: Map<string, number | null> }} LinkOpportunityInput */
+
+/** @param {LinkOpportunityInput} input */
 export function buildLinkOpportunities(input) {
   const site = registrableDomain(input.site);
   const competitors = new Set((input.competitors || []).map(registrableDomain).filter(Boolean));
@@ -200,25 +199,22 @@ export function buildLinkOpportunities(input) {
 
   /** @type {Map<string, Candidate>} */
   const found = new Map();
-  for (const row of input.linkGap || []) {
+  for (const row of /** @type {GapRow[]} @description the link profile's gap rows */ (input.linkGap || [])) {
     const domain = registrableDomain(row.domain);
     if (excluded(domain)) continue;
     const entry = candidate(found, domain);
-    if (Number.isFinite(row.authority)) entry.authority = /** @type {number} */ (row.authority);
+    if (Number.isFinite(row.authority))
+      entry.authority = /** @type {number} @description checked finite */ (row.authority);
     for (const rival of row.linksTo || []) entry.linksTo.add(rival);
   }
-  for (const row of input.broken || []) {
+  for (const row of /** @type {BrokenRow[]} @description broken backlink prospects */ (input.broken || [])) {
     const domain = registrableDomain(row.fromDomain || row.from);
     if (excluded(domain)) continue;
     const entry = candidate(found, domain);
-    if (Number.isFinite(row.rank) && entry.authority === null) entry.authority = /** @type {number} */ (row.rank);
+    if (Number.isFinite(row.rank) && entry.authority === null)
+      entry.authority = /** @type {number} @description checked finite */ (row.rank);
     if (!entry.broken)
-      entry.broken = {
-        rival: row.rival,
-        from: /** @type {string} */ (row.from),
-        deadUrl: /** @type {string} */ (row.to),
-        deadTitle: /** @type {string} */ (row.deadTitle || "")
-      };
+      entry.broken = { rival: row.rival, from: row.from, deadUrl: row.to, deadTitle: row.deadTitle || "" };
   }
   for (const snapshot of input.serp || []) {
     for (const result of snapshot.results || []) {
@@ -248,17 +244,20 @@ export function buildLinkOpportunities(input) {
   }
   const authority = input.authority || new Map();
   const outreach = new Map(
-    (input.outreach || [])
+    /** @type {OutreachRecord[]} @description outreach_prospects rows */ (input.outreach || [])
       .filter((row) => outreachStatus(row.status))
       .map((row) => [registrableDomain(row.prospect_domain), row])
   );
-  const pitchFor = /** @type {Map<string, string>} */ (
-    new Map(
-      (input.serp || []).filter((row) => Number(row.position) > 0 && row.url).map((row) => [row.keyword, row.url])
-    )
+  const pitchFor = new Map(
+    (input.serp || [])
+      .filter(
+        (row) => /** @type {number} @description a missing position compares false */ (row.position) > 0 && row.url
+      )
+      .map((row) => [row.keyword, row.url])
   );
 
   const blocked = new Set([...(input.blocked || [])].map(registrableDomain));
+  /** @type {Map<string, unknown>} */
   const elsewhere = input.elsewhere instanceof Map ? input.elsewhere : new Map();
   const rows = [];
   let alreadyLinking = 0;
@@ -283,6 +282,7 @@ export function buildLinkOpportunities(input) {
       Boolean
     ).length;
     if (!signals) continue;
+    /** @type {string[]} */
     const reasons = [];
     if (entry.broken)
       reasons.push(
@@ -291,8 +291,12 @@ export function buildLinkOpportunities(input) {
     if (linksTo.length) reasons.push(`Links to ${listText(linksTo)}, not to you`);
     if (engines.length) {
       const prompts = entry.prompts.size;
+      const labels =
+        /** @type {Readonly<Record<string, string | undefined>>} @description looked up by any provider */ (
+          ENGINE_LABELS
+        );
       reasons.push(
-        `Cited by ${listText(engines.map((key) => ENGINE_LABELS[key] || key))}${prompts ? ` for ${prompts} question${prompts === 1 ? "" : "s"} your buyers ask` : ""}`
+        `Cited by ${listText(engines.map((key) => labels[key] || key))}${prompts ? ` for ${prompts} question${prompts === 1 ? "" : "s"} your buyers ask` : ""}`
       );
     }
     const [listUrl, listTitle] = [...entry.lists.entries()][0] || [];
@@ -306,6 +310,9 @@ export function buildLinkOpportunities(input) {
     const pitchKeyword = keywords.find((row) => pitchFor.has(row.keyword));
     const kind = prospectKind(entry.domain, input.cities, keywords.length > 0);
     if (kind && kind !== "niche") reasons.unshift(`A ${kind} site: links from your own area count most for Maps`);
+    const boosts = /** @type {Readonly<Record<string, number | undefined>>} @description niche and nothing included */ (
+      PROSPECT_KIND_BOOST
+    );
     rows.push({
       domain: entry.domain,
       score: Math.min(
@@ -315,7 +322,7 @@ export function buildLinkOpportunities(input) {
           engines: engines.length,
           keywords: keywords.length,
           authority: known
-        }) + (PROSPECT_KIND_BOOST[kind] || 0)
+        }) + (boosts[kind] || 0)
       ),
       ...(kind ? { kind } : {}),
       signals,
@@ -342,6 +349,9 @@ export function buildLinkOpportunities(input) {
   for (const record of outreach.values()) counts[record.status] += 1;
   const fresh = rows.filter((row) => !row.outreach);
   const scored = new Map(rows.map((row) => [row.domain, row]));
+  const notes = /** @type {Readonly<Record<string, string | undefined>>} @description only some kinds have a note */ (
+    REPLY_NOTES
+  );
   const pipeline = [...outreach.entries()]
     .map(([domain, record]) => ({
       domain,
@@ -358,9 +368,7 @@ export function buildLinkOpportunities(input) {
             replyKind: record.reply_kind,
             replySnippet: record.reply_snippet || "",
             replyDraft: replyDraft(record.reply_kind, { myPage: scored.get(domain)?.pitchUrl || "" }),
-            ...(REPLY_NOTES[/** @type {keyof typeof REPLY_NOTES} */ (record.reply_kind)]
-              ? { replyNote: REPLY_NOTES[/** @type {keyof typeof REPLY_NOTES} */ (record.reply_kind)] }
-              : {})
+            ...(notes[record.reply_kind] ? { replyNote: notes[record.reply_kind] } : {})
           }
         : {}),
       updatedAt: record.updated_at || "",
@@ -394,62 +402,71 @@ export function buildLinkOpportunities(input) {
   };
 }
 
-/** @param {any} report a stored audit report */
+/** @typedef {{ keyword: string, top?: { position: number, domain: string }[],
+ *   aiOverview?: { sources?: unknown[] } | null }} TrackedKeyword
+ * @typedef {{ url?: string, origin?: string,
+ *   rankTracking?: { status?: string, competitors?: string[], keywords?: object[] } | null,
+ *   linkProfile?: { status?: string, competitors?: { domain: string }[], linkGap?: unknown[],
+ *     target?: object | null, backlinks?: object | null } | null }} TrackedReport */
+
+/** @param {TrackedReport | null | undefined} report */
 export function reportLinkOpportunities(report) {
   const tracking = report?.rankTracking?.status === "ready" ? report.rankTracking : null;
   const profile = report?.linkProfile?.status === "ready" ? report.linkProfile : null;
   if (!tracking && !profile) return null;
+  const target =
+    /** @type {{ topReferringDomains?: { domain: string }[] } | null | undefined} @description link profile target */ (
+      profile?.target
+    );
+  const backlinks =
+    /** @type {{ links?: { source?: string }[] } | null | undefined} @description link profile backlinks */ (
+      profile?.backlinks
+    );
+  const keywords = /** @type {TrackedKeyword[]} @description rank tracking rows */ (tracking?.keywords || []);
   return buildLinkOpportunities({
-    site: report.url || report.origin || "",
-    competitors: [
-      ...(profile?.competitors || []).map((/** @type {{ domain: string }} */ row) => row.domain),
-      ...(tracking?.competitors || [])
-    ],
+    site:
+      /** @type {TrackedReport} @description a ready part means there is a report */ (report).url ||
+      report?.origin ||
+      "",
+    competitors: [...(profile?.competitors || []).map((row) => row.domain), ...(tracking?.competitors || [])],
     linkGap: profile?.linkGap || [],
     existing: [
-      ...(profile?.target?.topReferringDomains || []).map((/** @type {{ domain: string }} */ ref) => ref.domain),
-      ...(profile?.backlinks?.links || []).map((/** @type {{ source: string }} */ link) => link.source)
+      ...(target?.topReferringDomains || []).map((ref) => ref.domain),
+      ...(backlinks?.links || []).map((link) => link.source)
     ],
-    serp: (tracking?.keywords || []).map(
-      (
-        /** @type {{ keyword: string, top?: { position: number, domain: string }[] | null, aiOverview?: { sources?: unknown[] } | null }} */ row
-      ) => ({
-        keyword: row.keyword,
-        results: (row.top || []).map((/** @type {{ position: number, domain: string }} */ hit) => ({
-          position: hit.position,
-          url: `https://${hit.domain}/`
-        })),
-        aiSources: row.aiOverview ? row.aiOverview.sources : null
-      })
-    )
+    serp: keywords.map((row) => ({
+      keyword: row.keyword,
+      results: (row.top || []).map((hit) => ({ position: hit.position, url: `https://${hit.domain}/` })),
+      aiSources: row.aiOverview ? row.aiOverview.sources : null
+    }))
   });
 }
 
-/** @param {{ status: string, summary?: { found: number, multiSignal: number } } | null | undefined} result */
+/** @param {{ status?: string, summary?: { found: number, multiSignal: number } } | null | undefined} result */
 export function linkOpportunitiesTeaser(result) {
   if (result?.status !== "ready") return null;
-  return {
-    status: "locked",
-    found: /** @type {{ found: number, multiSignal: number }} a ready result has one */ (result.summary).found,
-    multiSignal: /** @type {{ multiSignal: number }} */ (result.summary).multiSignal
-  };
+  const summary = /** @type {{ found: number, multiSignal: number }} @description a ready result has one */ (
+    result.summary
+  );
+  return { status: "locked", found: summary.found, multiSignal: summary.multiSignal };
 }
 
-/** @param {{ keyword: string, checkedAt: string, position?: unknown }[] | null | undefined} rows */
+/** @param {{ keyword: string, checkedAt: string, position: unknown }[] | null | undefined} rows */
 export function serpMovement(rows) {
   /** @type {Map<string, { checkedAt: string, position: number }[]>} */
   const byKeyword = new Map();
   for (const row of rows || []) {
     if (!byKeyword.has(row.keyword)) byKeyword.set(row.keyword, []);
-    /** @type {{ checkedAt: string, position: number }[]} */ (byKeyword.get(row.keyword)).push({
-      checkedAt: row.checkedAt,
-      position: Number(row.position) || 0
-    });
+    /** @type {{ checkedAt: string, position: number }[]} @description set just above */ (
+      byKeyword.get(row.keyword)
+    ).push({ checkedAt: row.checkedAt, position: Number(row.position) || 0 });
   }
   return [...byKeyword.entries()]
     .map(([keyword, points]) => {
       points.sort((a, b) => (a.checkedAt < b.checkedAt ? -1 : a.checkedAt > b.checkedAt ? 1 : 0));
-      const latest = /** @type {(typeof points)[number]} */ (points.at(-1));
+      const latest = /** @type {{ checkedAt: string, position: number }} @description every group has a point */ (
+        points.at(-1)
+      );
       const first = points[0];
 
       const rank = (/** @type {number} */ value) => value || 11;
