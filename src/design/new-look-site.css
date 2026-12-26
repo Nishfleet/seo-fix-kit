@@ -3910,6 +3910,28 @@
   }
 }
 
+/* Each footer column is as wide as its longest label, so a label never wraps into the one below it. */
+@media (min-width: 961px) {
+  :root[data-look="new"] body[data-site-header] .site-foot {
+    grid-template-columns: minmax(0, 1fr) repeat(4, max-content);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 960px) {
+  :root[data-look="new"] body[data-site-header] .site-foot {
+    grid-template-columns: repeat(4, max-content);
+    justify-content: space-between;
+  }
+}
+
+/* Where a phone column is too narrow for a label, the wrapped link keeps air around it and reads as one item. */
+@media (max-width: 760px) {
+  :root[data-look="new"] body[data-site-header] .site-foot nav > a {
+    line-height: 1.3;
+    padding-block: 6px;
+  }
+}
+
 @media (max-width: 760px) {
   :root[data-look="new"] body[data-site-header] .site-foot {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4609,7 +4631,8 @@
     min-height: 44px;
   }
 
-  :root[data-look="new"] body[data-site-header] main :is(.check-list, .myth-checks, .myth-sources) li > a,
+  :root[data-look="new"] body[data-site-header] main :is(.myth-checks, .myth-sources) li > a,
+  :root[data-look="new"] body[data-site-header] main .check-list li > .check-sev + a,
   :root[data-look="new"] body[data-site-header] main .roadmap-item > a {
     align-items: center;
     display: inline-flex;
@@ -5551,8 +5574,8 @@
 }
 
 /* Sample report: the lead stops after one sentence so the buttons sit high; the rest of it is one tap away. */
-:root[data-look="new"] body[data-site-header] main .demo-lead-more {
-  margin: 16px 0 0;
+:root[data-look="new"] body[data-site-header] main details.demo-lead-more {
+  margin: 24px 0 0;
   max-width: 760px;
 }
 
@@ -6145,6 +6168,28 @@
   }
 }
 
+/* A link inside a sentence stays on its line: padding on an inline box makes it at least 24px tall (WCAG 2.5.8)
+   without pushing the lines apart, on any pointer. */
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  :is(.check-list li, .skill-grid li > p, .pick-list + p, p.dot-links + p, td[data-label="Starting price"], p.link-line)
+  > a:not(.btn, .check-sev + a) {
+  padding-block: 5px;
+}
+
+/* Where such a sentence is little more than its link, touch screens get a 44px hit area from padding, which still
+   moves no line. */
+@media (pointer: coarse) {
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    :is(.skill-grid li > p, .pick-list + p, p.dot-links + p, td[data-label="Starting price"], p.link-line, .feature-see)
+    > a:not(.btn, .check-sev + a) {
+    padding-block: 14px;
+  }
+}
+
 /* The API reference's error-code links are short numbers inside a line; padding gives each a 24px target, and on
    touch each code is a 44px square. A plain attribute selector keeps the cost low across the page's 564 codes. */
 :root[data-look="new"] body[data-site-header] main a[href^="#err-"] {
@@ -6187,11 +6232,7 @@
     .myth-index li > a,
     .fold-link > a,
     .demo-facts + p > a,
-    .skill-grid li > p:last-child > a,
-    :is(.pick-list, p.dot-links) + p > a,
-    td[data-label="Starting price"] > a,
-    .growth-terms li > a,
-    p.link-line > a
+    .growth-terms li > a
   ) {
   align-items: center;
   display: inline-flex;
@@ -6223,11 +6264,7 @@
       .myth-index li > a,
       .fold-link > a,
       .demo-facts + p > a,
-      .skill-grid li > p:last-child > a,
-      :is(.pick-list, p.dot-links) + p > a,
-      td[data-label="Starting price"] > a,
-      .growth-terms li > a,
-      p.link-line > a
+      .growth-terms li > a
     ) {
     min-height: 44px;
   }
@@ -7172,6 +7209,7 @@
 :root[data-look="new"] body[data-site-header] main .nl-end-check {
   display: grid;
   gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 24px;
 }
 
@@ -7200,13 +7238,11 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-alt {
-  align-items: center;
-  display: inline-flex;
+  display: inline-block;
   font-size: 14px;
   font-weight: var(--weight-medium);
-  gap: 6px;
-  min-height: 24px;
-  width: fit-content;
+  justify-self: start;
+  line-height: 24px;
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-navy {
@@ -7231,7 +7267,7 @@
 
 @media (pointer: coarse) {
   :root[data-look="new"] body[data-site-header] main .nl-end-alt {
-    min-height: 44px;
+    padding-block: 10px;
   }
 }
 
@@ -7398,6 +7434,18 @@
 
   :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="compact"] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  }
+}
+
+/* Below 1180px the 520px picture would leave the headline a 350px column, so it goes under the text. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="wide"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .has-art[data-art-size="wide"] > .hero-art {
+    max-width: 640px;
+    width: 100%;
   }
 }
 

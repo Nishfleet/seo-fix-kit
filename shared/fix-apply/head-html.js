@@ -3,7 +3,6 @@ import { canonicalJsonLd } from "./ops.js";
 const START = "<!-- seofixkit:json-ld -->";
 const END = "<!-- /seofixkit:json-ld -->";
 const BLOCK = /<!-- seofixkit:json-ld -->[\s\S]*?<!-- \/seofixkit:json-ld -->\n?/;
-const BLOCK_ALONE = /<!-- seofixkit:json-ld -->[\s\S]*?<!-- \/seofixkit:json-ld -->/;
 
 export function jsonLdFromHead(html = "") {
   const block = String(html || "").match(BLOCK)?.[0] || "";
@@ -20,8 +19,8 @@ export function headWithJsonLd(html = "", jsonLd = null) {
   if (jsonLd === null || jsonLd === "") return source.replace(BLOCK, "");
   const json = canonicalJsonLd(jsonLd).replace(/</g, "\\u003c");
   const block = `${START}<script type="application/ld+json">${json}</script>${END}`;
-  /** @description A block already there is replaced where it stands, so the owner's code around it does not move. */
-  return BLOCK_ALONE.test(source) ? source.replace(BLOCK_ALONE, () => block) : `${block}\n${source}`;
+  if (BLOCK.test(source)) return source.replace(BLOCK, (old) => (old.endsWith("\n") ? `${block}\n` : block));
+  return `${block}\n${source}`;
 }
 
 export function lastPathSegment(pageUrl = "") {

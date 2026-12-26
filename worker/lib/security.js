@@ -1,3 +1,4 @@
+import { csvCell } from "../../shared/table-csv.js";
 /** @param {string} [prefix]
  * @returns {string}
  */
@@ -189,16 +190,6 @@ function constantTimeEqual(left, right) {
   }
 
   return maxLength > 0 && diff === 0;
-}
-
-/** @param {unknown} value
- * @returns {string}
- */
-function csvCell(value) {
-  let text = String(value ?? "");
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  if (/[",\n\r]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
-  return text;
 }
 
 export {

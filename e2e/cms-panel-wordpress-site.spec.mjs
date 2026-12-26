@@ -196,6 +196,37 @@ for (const look of ["old", "new"]) {
   });
 }
 
+test("a value the CMS stored differently from the preview is shown with what was stored", async ({
+  page,
+  request
+}, testInfo) => {
+  const { email, site } = siteFor(testInfo, "cms-stored");
+  await signIn(page, request, email);
+  const id = await seedWordPressReport(request, email, site);
+  await page.route(`**/api/reports/${id}/cms-fixes`, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const body = await response.json();
+    body.applications = [
+      {
+        id: "app-e2e-stored",
+        status: "applied",
+        provider: "wordpress",
+        createdAt: new Date().toISOString(),
+        changes: [
+          { pageUrl: `${site}/`, key: "title", label: "title", after: "Boots & shoes", requested: "Boots and shoes" },
+          { pageUrl: `${site}/`, key: "description", label: "meta description", after: "Kept as previewed" }
+        ]
+      }
+    ];
+    return route.fulfill({ response, json: body });
+  });
+
+  const panel = await openApplyFixes(page, id, "new");
+  await expect(panel.getByText("Your CMS saved these differently from the preview:")).toBeVisible();
+  await expect(panel.locator(".cms-application li")).toHaveText([`title on ${site}/: Boots & shoes`]);
+});
+
 test("a site known to run another CMS shows that CMS first and folds the rest, WordPress included", async ({
   page,
   request

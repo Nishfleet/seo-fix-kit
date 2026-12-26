@@ -61,10 +61,10 @@ export const FEATURE_PAGES = [
     summary: "Weekly checks of whether AI answers name and cite you, and who they name instead.",
     shot: {
       src: "/features/ai-answer-tracking.webp",
-      width: 1168,
-      height: 741,
-      small: { width: 592, height: 1537 },
-      phone: { width: 780, height: 1463 },
+      width: 913,
+      height: 742,
+      small: { width: 592, height: 1539 },
+      phone: { width: 780, height: 1499 },
       alt: "AI visibility in SEO Fix Kit for fernwaysupply.example: named in 13 of 32 answers, the share of mentions for each brand, and each question per engine",
       caption: EXAMPLE
     },
@@ -105,10 +105,10 @@ export const FEATURE_PAGES = [
     summary: "One report unlocked for good, with fix files and a rerun that confirms them.",
     shot: {
       src: "/features/fix-pack.webp",
-      width: 1168,
-      height: 835,
-      small: { width: 592, height: 1787 },
-      phone: { width: 780, height: 1711 },
+      width: 913,
+      height: 815,
+      small: { width: 592, height: 1771 },
+      phone: { width: 780, height: 1695 },
       alt: "A paid SEO Fix Kit report for fernwaysupply.example: 36 pages checked, the score now and after the first three fixes, and the payment confirmed",
       caption: EXAMPLE
     },
@@ -142,10 +142,10 @@ export const FEATURE_PAGES = [
     summary: "Safe CMS fixes after each audit, checked on the live page and undone if they don't show.",
     shot: {
       src: "/features/autopilot.webp",
-      width: 1120,
-      height: 678,
-      small: { width: 592, height: 1957 },
-      phone: { width: 644, height: 1566 },
+      width: 713,
+      height: 695,
+      small: { width: 576, height: 1958 },
+      phone: { width: 780, height: 1676 },
       alt: "Autopilot in SEO Fix Kit for fernwaysupply.example: fixes waiting for approval, each with its before and after",
       caption: EXAMPLE
     },
@@ -179,10 +179,10 @@ export const FEATURE_PAGES = [
     summary: "A ranked list of sites to ask for a link, with contacts, drafts and live-link checks.",
     shot: {
       src: "/features/link-outreach.webp",
-      width: 1143,
-      height: 846,
-      small: { width: 592, height: 1583 },
-      phone: { width: 780, height: 1444 },
+      width: 743,
+      height: 561,
+      small: { width: 592, height: 1563 },
+      phone: { width: 780, height: 1423 },
       alt: "Who to ask for a link next, in SEO Fix Kit for fernwaysupply.example: sites to ask, with each score and why it is on the list",
       caption: EXAMPLE
     },
@@ -214,21 +214,23 @@ export const FEATURE_PAGES = [
 export const FEATURE_PATHS = ["/features", ...FEATURE_PAGES.map((page) => `/features/${page.slug}`)];
 
 const SHOT_STYLE = `
-      .feature-shot { margin: 0 0 48px; }
+      .feature-shot { margin: 0 0 48px; width: 100%; }
       .feature-shot-frame { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-      .feature-shot img { display: block; height: auto; max-width: 100%; width: 100%; }
-      @media (max-width: 900px) { .feature-shot { margin-inline: auto; max-width: 440px; } }
+      .feature-shot img { display: block; height: auto; margin-inline: auto; max-width: 100%; width: 100%; }
+      @media (max-width: 900px) { .feature-shot { margin-inline: auto; } }
       .feature-shot figcaption { color: var(--ink-muted); font-size: 14px; margin-top: 12px; }
       .feature-limits li { background: none; border: 0; border-left: 3px solid var(--line); border-radius: 0; padding: 4px 0 4px 14px; }
       .feature-list { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0 0 40px; padding: 0; }
       .feature-list li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; padding: 20px; }
       .feature-list h2 { font-size: 20px; margin: 0; }
       .feature-list h2 a, .feature-see a { display: inline-block; padding: 12px 0; }
+      :root[data-look="new"] .feature-see a { display: inline; padding: 5px 0; }
       .feature-list p { margin: 0; }
       .feature-list .feature-plan { color: var(--ink-muted); font-size: 14px; }
-      .feature-list img { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; display: block; height: auto; margin-bottom: 8px; max-width: 100%; padding: 8px; width: 100%; }
+      .feature-list img { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; display: block; height: auto; margin-bottom: 8px; margin-inline: auto; max-width: min(100%, 555px); padding: 8px; width: 100%; }
       :root[data-look="new"] .feature-list li { align-content: start; background: #fff; border-color: #dbe2eb; }
       :root[data-look="new"] .feature-shot-frame { background: #fff; border-color: #dbe2eb; }
+      @media (min-width: 901px) { :root[data-look="new"] .feature-shot-frame { background: #f5f7fa; border: 0; padding: 32px; } :root[data-look="new"] .feature-shot img { background: #fff; border-radius: 8px; } }
       @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }`;
 
 const PHONE_SHOT = "(max-width: 900px)";
@@ -238,10 +240,19 @@ const CARD_SHOT = { width: 716, height: 537 };
 /** @param {FeatureShot} shot @param {"small" | "phone" | "card"} kind */
 const variant = (shot, kind) => shot.src.replace(/\.webp$/, `-${kind}.webp`);
 
+/** @param {string} src */
+const twice = (src) => `${src} 1x, ${src.replace(/\.webp$/, "-2x.webp")} 2x`;
+
+/** @param {FeatureShot} shot */
+const shotStyle = (shot) => `
+      .feature-shot img { max-width: min(100%, ${shot.width}px); }
+      @media (max-width: 900px) { .feature-shot { max-width: ${shot.phone.width / 2}px; } }
+      @media (max-width: 374px) { .feature-shot { max-width: ${shot.small.width / 2}px; } }`;
+
 /** @param {FeatureShot} shot @param {boolean} eager */
 const shotHtml = (shot, eager) => `
       <figure class="feature-shot">
-        <div class="feature-shot-frame"><picture><source media="${SMALL_SHOT}" srcset="${variant(shot, "small")}" width="${shot.small.width}" height="${shot.small.height}" /><source media="${PHONE_SHOT}" srcset="${variant(shot, "phone")}" width="${shot.phone.width}" height="${shot.phone.height}" /><img src="${shot.src}" width="${shot.width}" height="${shot.height}" alt="${escapeHtml(shot.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></picture></div>
+        <div class="feature-shot-frame"><picture><source media="${SMALL_SHOT}" srcset="${variant(shot, "small")}" width="${shot.small.width}" height="${shot.small.height}" /><source media="${PHONE_SHOT}" srcset="${variant(shot, "phone")}" width="${shot.phone.width}" height="${shot.phone.height}" /><img src="${shot.src}" width="${shot.width}" height="${shot.height}" alt="${escapeHtml(shot.alt)}" srcset="${twice(shot.src)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></picture></div>
         <figcaption>${escapeHtml(shot.caption)}</figcaption>
       </figure>`;
 
@@ -273,7 +284,7 @@ export const featurePageHtml = (origin, slug, env = {}, { newLook = false } = {}
     lead: page.lead(on),
     withHeroActions: true,
     afterHero: shotHtml(page.shot, true),
-    extraStyle: SHOT_STYLE,
+    extraStyle: SHOT_STYLE + shotStyle(page.shot),
     nextSteps: false,
     body: `
       <section class="band">
@@ -313,7 +324,7 @@ export const featuresIndexHtml = (origin) =>
     body: `
       <ul class="feature-list" aria-label="Features">${FEATURE_PAGES.map(
         (page) => `
-        <li><img src="${variant(page.shot, "card")}" width="${CARD_SHOT.width}" height="${CARD_SHOT.height}" alt="" loading="lazy" decoding="async" /><h2><a href="${origin}/features/${page.slug}">${escapeHtml(page.name)}</a></h2><p>${escapeHtml(page.summary)}</p><p class="feature-plan">Comes with ${escapeHtml(page.plans)}.</p></li>`
+        <li><img src="${variant(page.shot, "card")}" srcset="${twice(variant(page.shot, "card"))}" width="${CARD_SHOT.width}" height="${CARD_SHOT.height}" alt="" loading="lazy" decoding="async" /><h2><a href="${origin}/features/${page.slug}">${escapeHtml(page.name)}</a></h2><p>${escapeHtml(page.summary)}</p><p class="feature-plan">Comes with ${escapeHtml(page.plans)}.</p></li>`
       ).join("")}
       </ul>
       <p class="feature-see">See <a href="${origin}/pricing#plans">plans and prices</a> or <a href="${origin}/demo">a sample report</a>.</p>`

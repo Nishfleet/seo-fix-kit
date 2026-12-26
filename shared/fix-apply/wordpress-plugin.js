@@ -1,7 +1,7 @@
 import { zipFiles } from "../zip.js";
 import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "./wordpress-uninstall.js";
 
-export const WORDPRESS_PLUGIN_VERSION = "1.14.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.15.0";
 export const WORDPRESS_PLUGIN_UPDATE_URL = "https://seofixkit.com/downloads/seo-fix-kit-connector.json";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
@@ -537,7 +537,8 @@ JS;
 		$params = $request->get_json_params();
 		if (is_array($params) && array_key_exists('robotsTxt', $params)) {
 			$text = is_string($params['robotsTxt']) ? str_replace(array("\r\n", "\r"), "\n", $params['robotsTxt']) : '';
-			$text = substr(wp_strip_all_tags($text), 0, 32000);
+			// Characters, not bytes, so a long non-English file is not cut in the middle of one.
+			$text = mb_substr(wp_strip_all_tags($text), 0, 32000, 'UTF-8');
 			if ('' === trim($text)) {
 				delete_option(self::ROBOTS_TXT);
 			} else {
@@ -847,7 +848,8 @@ JS;
 	}
 
 	private static function request_path() {
-		$uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
+		// Not sanitize_text_field: it removes %xx, so a non-English address would never match its redirect.
+		$uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
 		$path = (string) wp_parse_url($uri, PHP_URL_PATH);
 		$path = '/' . trim($path, '/');
 		return '/' === $path ? '/' : $path;
@@ -866,10 +868,18 @@ JS;
 		}
 		$path = self::request_path();
 		$map = get_option(self::REDIRECTS, array());
-		if (is_array($map) && isset($map[$path]['to'])) {
-			$code = 302 === (int) $map[$path]['code'] ? 302 : 301;
-			wp_safe_redirect($map[$path]['to'], $code, 'SEO Fix Kit');
-			exit;
+		// A browser may send %C3 where the saved path has %c3, or the other way round.
+		$escapes = '/%[0-9a-f]{2}/i';
+		foreach (array($path, preg_replace_callback($escapes, function ($m) {
+			return strtoupper($m[0]);
+		}, $path), preg_replace_callback($escapes, function ($m) {
+			return strtolower($m[0]);
+		}, $path)) as $from) {
+			if (is_array($map) && isset($map[$from]['to'])) {
+				$code = 302 === (int) $map[$from]['code'] ? 302 : 301;
+				wp_safe_redirect($map[$from]['to'], $code, 'SEO Fix Kit');
+				exit;
+			}
 		}
 		if (!is_404() || strlen($path) > 300 || preg_match('#(\.(php|env|git|bak|sql|ini|log)$)|wp-login|xmlrpc|/\.well-known/#i', $path)) {
 			return;
@@ -1021,7 +1031,9 @@ JS;
 			if (wp_parse_url($to, PHP_URL_HOST) !== $home || self::clean_path($to) === $from) {
 				return new WP_Error('seofixkit_bad_redirect', 'Redirects must point to another page on this site.', array('status' => 400));
 			}
-			$map[$from] = array('to' => $to, 'code' => isset($rule['code']) && 302 === (int) $rule['code'] ? 302 : 301);
+			$old = isset($map[$from]) && is_array($map[$from]) ? $map[$from] : array();
+			$code = isset($rule['code']) ? (int) $rule['code'] : (int) (isset($old['code']) ? $old['code'] : 301);
+			$map[$from] = array_merge($old, array('to' => $to, 'code' => 302 === $code ? 302 : 301));
 			unset($log[$from]);
 		}
 		update_option(self::REDIRECTS, $map, true);
@@ -1039,8 +1051,8 @@ JS;
 			delete_option(self::SITE_SCHEMA);
 			return self::site_schema_get();
 		}
-		$decoded = json_decode($value, true);
-		if (!is_array($decoded)) {
+		$decoded = json_decode($value);
+		if (!is_array($decoded) && !is_object($decoded)) {
 			return new WP_Error('seofixkit_bad_json', 'The structured data is not valid JSON.', array('status' => 400));
 		}
 		update_option(self::SITE_SCHEMA, wp_json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP), true);
@@ -1247,8 +1259,7 @@ JS;
 		}
 		if ('rankmath' === $plugin) {
 			$robots = (array) get_post_meta($id, 'rank_math_robots', true);
-			$robots = array_filter($robots);
-			return $robots ? self::robots_text(in_array('noindex', $robots, true), in_array('nofollow', $robots, true)) : '';
+			return array_intersect(array('index', 'noindex', 'nofollow'), $robots) ? self::robots_text(in_array('noindex', $robots, true), in_array('nofollow', $robots, true)) : '';
 		}
 		if ('seopress' === $plugin) {
 			$index = (string) get_post_meta($id, '_seopress_robots_index', true);
@@ -1284,10 +1295,15 @@ JS;
 				update_post_meta($id, '_yoast_wpseo_meta-robots-nofollow', $nofollow ? '1' : '0');
 			}
 		} elseif ('rankmath' === $plugin) {
-			if ($clear) {
-				delete_post_meta($id, 'rank_math_robots');
+			// noarchive, nosnippet and the like are the owner's own settings and stay.
+			$kept = array_values(array_diff(array_filter((array) get_post_meta($id, 'rank_math_robots', true)), array('index', 'noindex', 'follow', 'nofollow')));
+			if (!$clear) {
+				$kept = array_merge(array($noindex ? 'noindex' : 'index'), $nofollow ? array('nofollow') : array(), $kept);
+			}
+			if ($kept) {
+				update_post_meta($id, 'rank_math_robots', $kept);
 			} else {
-				update_post_meta($id, 'rank_math_robots', array($noindex ? 'noindex' : 'index', $nofollow ? 'nofollow' : 'follow'));
+				delete_post_meta($id, 'rank_math_robots');
 			}
 		} elseif ('seopress' === $plugin) {
 			if ($clear || !$noindex) {
@@ -1366,8 +1382,9 @@ JS;
 		return $x === $y || self::unsized($x) === self::unsized($y);
 	}
 
-	// Finds an image in post content by its address and, when $alt is a string, sets its alt text.
-	private static function content_alt($content, $src, $alt = null) {
+	// Finds an image in post content by its address and, when $write is true, sets its alt text (null removes it).
+	// Copies of the image whose alt differs from the first one's keep theirs, so Undo can't overwrite them.
+	private static function content_alt($content, $src, $write = false, $alt = null) {
 		$result = array('found' => false, 'alt' => null, 'html' => $content);
 		if (!class_exists('WP_HTML_Tag_Processor')) {
 			return $result;
@@ -1378,15 +1395,23 @@ JS;
 			if ('' === $tag_src || !self::same_image($tag_src, $src)) {
 				continue;
 			}
+			$current = $tags->get_attribute('alt');
+			$current = is_string($current) ? $current : null;
 			if (!$result['found']) {
-				$current = $tags->get_attribute('alt');
-				$result['alt'] = is_string($current) ? $current : null;
+				$result['alt'] = $current;
 			}
 			$result['found'] = true;
-			if (null === $alt) {
+			if (!$write) {
 				break;
 			}
-			$tags->set_attribute('alt', $alt);
+			if ($current !== $result['alt']) {
+				continue;
+			}
+			if (null === $alt) {
+				$tags->remove_attribute('alt');
+			} else {
+				$tags->set_attribute('alt', $alt);
+			}
 		}
 		$result['html'] = $tags->get_updated_html();
 		return $result;
@@ -1417,7 +1442,7 @@ JS;
 		$updated = $content;
 		$attachments = array();
 		foreach ($alts as $src => $alt) {
-			$hit = self::content_alt($updated, $src, $alt);
+			$hit = self::content_alt($updated, $src, true, $alt);
 			if ($hit['found']) {
 				$updated = $hit['html'];
 				continue;
@@ -1435,7 +1460,11 @@ JS;
 			}
 		}
 		foreach ($attachments as $attachment => $alt) {
-			update_post_meta($attachment, '_wp_attachment_image_alt', wp_slash($alt));
+			if (null === $alt) {
+				delete_post_meta($attachment, '_wp_attachment_image_alt');
+			} else {
+				update_post_meta($attachment, '_wp_attachment_image_alt', wp_slash($alt));
+			}
 		}
 		return true;
 	}
@@ -1446,19 +1475,28 @@ JS;
 		}
 		$value = (string) $value;
 		if ('canonical' === $field || 'og:image' === $field) {
-			return esc_url_raw($value, array('http', 'https'));
+			return preg_match('#^(https?://|/)[^\x00-\x1f<>"]*$#i', $value) ? $value : esc_url_raw($value, array('http', 'https'));
 		}
 		if ('jsonLd' === $field) {
-			$decoded = json_decode($value, true);
-			if (!is_array($decoded)) {
+			$decoded = json_decode($value);
+			if (!is_array($decoded) && !is_object($decoded)) {
 				return null;
 			}
 			return wp_json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+		}
+		if (self::is_plain_text($value)) {
+			return $value;
 		}
 		if ('description' === $field || 'og:description' === $field) {
 			return sanitize_textarea_field($value);
 		}
 		return sanitize_text_field($value);
+	}
+
+	// Text with no tag or control character is kept exactly: sanitize_text_field would remove "%da" from "%%date%%",
+	// and Undo has to put back what the page had.
+	private static function is_plain_text($value) {
+		return !preg_match('#<[a-zA-Z/!?]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]#', $value) && wp_check_invalid_utf8($value) === $value;
 	}
 
 	public static function write($request) {
@@ -1477,7 +1515,7 @@ JS;
 				continue;
 			}
 			if (0 === strpos((string) $field, 'alt:')) {
-				$alts[substr((string) $field, 4)] = sanitize_text_field((string) $value);
+				$alts[substr((string) $field, 4)] = null === $value || self::is_plain_text((string) $value) ? $value : sanitize_text_field((string) $value);
 				continue;
 			}
 			if (!in_array($field, self::FIELDS, true)) {
@@ -2015,8 +2053,8 @@ JS;
 		}
 		$json = get_post_meta($id, '_seofixkit_json_ld', true);
 		if ('' !== $json) {
-			$decoded = json_decode($json, true);
-			if (is_array($decoded)) {
+			$decoded = json_decode($json);
+			if (is_array($decoded) || is_object($decoded)) {
 				echo '<script type="application/ld+json">' . wp_json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON_HEX_TAG keeps the JSON from closing the script tag.
 			}
 		}
@@ -2089,6 +2127,10 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress, All in One SEO and The SEO F
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.15.0 =
+* Undo puts back exactly what a page had, including % signs, missing alt text and Rank Math's other robots settings.
+* Redirects work for non-English addresses and keep a 302 as a 302.
 
 = 1.14.0 =
 * New: updates from seofixkit.com install only when the download matches the checksum SEO Fix Kit publishes for it.

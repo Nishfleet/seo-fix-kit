@@ -156,6 +156,20 @@ export const webflowFieldNote = (target = {}, key = "") => {
 
 /** @param {unknown} value */
 const nullable = (value) => (value === undefined || value === null || value === "" ? null : String(value));
+/** @description For fields where "" is stored on purpose, so undo can put back "" and not null.
+ * @param {unknown} value */
+const textOrNull = (value) => (value === undefined || value === null ? null : String(value));
+/** @description An own social value: null while Webflow copies the SEO one, "" when it is switched off and empty.
+ * @param {boolean | undefined} copied
+ * @param {string | null | undefined} value */
+const socialValue = (copied, value) => (copied ? null : copied === false ? (value ?? "") : nullable(value));
+
+/** @description A draft, or staged edits that are not live yet: publishing the item would push them out.
+ * @param {WebflowItem | null} item */
+function hasUnpublishedEdits(item) {
+  if (item?.isDraft === true || item?.lastPublished === null) return true;
+  return Date.parse(item?.lastUpdated || "") > Date.parse(item?.lastPublished || "") + 1000;
+}
 
 /** @param {StatusError | null | undefined} error */
 const nativeUnavailable = (error) => {
@@ -376,6 +390,15 @@ export function createWebflowAdapter({ request }) {
    * @param {string} key */
   const keyField = (fields, key) => /** @type {WebflowCmsField | undefined} */ (fields[key]);
 
+  /** @description The image at this exact address, else one with the same file name.
+   * @param {Record<string, unknown>} data
+   * @param {WebflowFieldMap} fields
+   * @param {string} src */
+  function findImage(data, fields, src) {
+    const images = itemImages(data, fields[ALT_KEYS]?.slugs);
+    return images.find((entry) => entry.image.url === src) || images.find((entry) => sameImage(entry.image.url, src));
+  }
+
   /** @param {WebflowConnection} connection
    * @param {WebflowTarget} target
    * @param {string[]} keys
@@ -386,22 +409,20 @@ export function createWebflowAdapter({ request }) {
     return Object.fromEntries(
       keys.map((key) => {
         if (isAltKey(key)) {
-          const found = itemImages(data, fields[ALT_KEYS]?.slugs).find((entry) =>
-            sameImage(entry.image.url, altSource(key))
-          );
-          return [key, found ? nullable(found.image.alt) : null];
+          const found = findImage(data, fields, altSource(key));
+          return [key, textOrNull(found?.image.alt)];
         }
         const field = keyField(fields, key);
         if (!field) return [key, null];
         return [
           key,
-          nullable(
-            field.image
-              ? /** @type {WebflowImage | null | undefined} @description an image field holds an image object. */ (
+          field.image
+            ? nullable(
+                /** @type {WebflowImage | null | undefined} @description an image field holds an image object. */ (
                   data[field.slug]
                 )?.url
-              : data[field.slug]
-          )
+              )
+            : textOrNull(data[field.slug])
         ];
       })
     );
@@ -411,15 +432,14 @@ export function createWebflowAdapter({ request }) {
    * @param {WebflowTarget} target
    * @param {FieldValues} values */
   async function writeCmsItem(connection, target, values) {
-    const data = (await readItem(connection, target))?.fieldData || {};
+    const item = await readItem(connection, target);
+    const data = item?.fieldData || {};
     const fields = target.fields || {};
     /** @type {Record<string, unknown>} */
     const fieldData = {};
     for (const [key, value] of Object.entries(values)) {
       if (isAltKey(key)) {
-        const found = itemImages(data, fields[ALT_KEYS]?.slugs).find((entry) =>
-          sameImage(entry.image.url, altSource(key))
-        );
+        const found = findImage(data, fields, altSource(key));
         if (!found) throw new Error("This Webflow CMS item has no image field holding that image.");
         fieldData[found.slug] ??= structuredClone(data[found.slug]);
         const copy = fieldData[found.slug];
@@ -427,14 +447,18 @@ export function createWebflowAdapter({ request }) {
           /** @type {WebflowImage} @description itemImages found an image object at this slug and index. */ (
             found.multi ? /** @type {unknown[]} */ (copy)[found.index] : copy
           );
-        image.alt = value ?? "";
+        image.alt = value;
         continue;
       }
       const field = keyField(fields, key);
       if (!field) throw new Error(`This Webflow collection has no field for the ${key}.`);
       fieldData[field.slug] = field.image ? (value === null ? null : { url: value }) : value;
     }
-    await webflowJson(request, connection, "PATCH", itemPath(target), { fieldData }).catch(cmsHint);
+    await webflowJson(request, connection, "PATCH", itemPath(target), {
+      ...(typeof item?.isDraft === "boolean" && { isDraft: item.isDraft }),
+      ...(typeof item?.isArchived === "boolean" && { isArchived: item.isArchived }),
+      fieldData
+    }).catch(cmsHint);
   }
 
   /** @param {WebflowTarget} target */
@@ -692,8 +716,8 @@ export function createWebflowAdapter({ request }) {
       const values = {
         title: nullable(page?.seo?.title),
         description: nullable(page?.seo?.description),
-        "og:title": page?.openGraph?.titleCopied ? null : nullable(page?.openGraph?.title),
-        "og:description": page?.openGraph?.descriptionCopied ? null : nullable(page?.openGraph?.description),
+        "og:title": socialValue(page?.openGraph?.titleCopied, page?.openGraph?.title),
+        "og:description": socialValue(page?.openGraph?.descriptionCopied, page?.openGraph?.description),
         jsonLd
       };
       return Object.fromEntries(keys.map((key) => [key, values[key] ?? null]));
@@ -727,7 +751,10 @@ export function createWebflowAdapter({ request }) {
         openGraph.description = values["og:description"] ?? "";
         openGraph.descriptionCopied = values["og:description"] === null;
       }
-      await webflowJson(request, connection, "PUT", pageUrlPath(target), { seo, openGraph });
+      await webflowJson(request, connection, "PUT", pageUrlPath(target), {
+        ...(("title" in values || "description" in values) && { seo }),
+        ...(("og:title" in values || "og:description" in values) && { openGraph })
+      });
     },
     /** @param {WebflowConnection} connection
      * @param {PublishOptions} [options]
@@ -735,7 +762,17 @@ export function createWebflowAdapter({ request }) {
      * @returns {Promise<PrecheckResult>} */
     async precheck(connection, options = {}, targets = []) {
       if (!options.publish || options.publishAll) return { ok: true };
-      if (targets.length && targets.every((target) => target?.kind === "cms-item")) return { ok: true };
+      const items = targets.flatMap((target) => (target?.kind === "cms-item" ? [target] : []));
+      for (const target of items) {
+        if (hasUnpublishedEdits(await readItem(connection, target)))
+          return {
+            ok: false,
+            code: "WEBFLOW_UNPUBLISHED_CHANGES",
+            error:
+              "This Webflow CMS item is a draft or has other unpublished changes. Publishing would push them live too. Apply without publishing, or confirm you want everything published."
+          };
+      }
+      if (items.length && items.length === targets.length) return { ok: true };
       const site = await webflowJson(
         request,
         connection,
