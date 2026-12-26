@@ -47,7 +47,10 @@
         if (hit) shown += 1;
       }
       for (const group of document.querySelectorAll("main [data-filter-group]")) {
-        group.hidden = ![...group.querySelectorAll("[data-filter-item]")].some((item) => !item.hidden);
+        const matches = [...group.querySelectorAll("[data-filter-item]")].filter((item) => !item.hidden).length;
+        group.hidden = !matches;
+        const count = group.querySelector(".side-count")?.firstChild;
+        if (count && count.nodeValue !== String(matches)) count.nodeValue = String(matches);
         if (group.tagName !== "DETAILS") continue;
         if (query && !("filterOpen" in group.dataset)) group.dataset.filterOpen = String(group.open);
         if (query) group.open = true;

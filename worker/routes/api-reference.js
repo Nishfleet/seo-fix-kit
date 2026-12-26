@@ -1,7 +1,7 @@
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { OPENAPI } from "../../shared/openapi.js";
 import { publicProductPageHtml } from "./pages.js";
-import { requestSnippet } from "../../shared/api-reference/snippets.js";
+import { atSlashes, requestSnippet } from "../../shared/api-reference/snippets.js";
 import { filterBoxHtml } from "../lib/new-look.js";
 
 /** @typedef {{ $ref?: string, description?: string, summary?: string, example?: unknown, examples?: unknown, const?: unknown, default?: unknown, enum?: unknown[], allOf?: SpecNode[], oneOf?: SpecNode[], anyOf?: SpecNode[], type?: string | string[], items?: SpecNode, properties?: Record<string, SpecNode>, required?: string[] | boolean, format?: string, name?: string, in?: string, schema?: SpecNode, content?: Record<string, SpecNode> }} SpecNode A schema, parameter, request body, response or media type of the OpenAPI document, or a $ref to one */
@@ -335,9 +335,12 @@ const responsesHtml = (operation, common) => {
   return `<ul class="api-responses">${items.join("")}</ul>`;
 };
 
-/** @param {string} label @param {string} code @param {string} [attributes] */
-const codeBlock = (label, code, attributes = "") =>
-  `<div class="code-wrap"${attributes}><pre class="api-code" tabindex="0" role="group" aria-label="${escapeHtml(label)}"><code>${text(code)}</code></pre></div>`;
+/** @param {string} label @param {string} code @param {string} [attributes] @param {(code: string) => string} [markup] */
+const codeBlock = (label, code, attributes = "", markup = text) =>
+  `<div class="code-wrap"${attributes}><pre class="api-code" tabindex="0" role="group" aria-label="${escapeHtml(label)}"><code>${markup(code)}</code></pre></div>`;
+
+/** @param {string} code */
+const breakable = (code) => atSlashes(code).map(text).join("<wbr>");
 
 /** @param {string} summary @param {string} content */
 const fold = (summary, content) => `<details class="api-fold" open><summary>${summary}</summary>${content}</details>`;
@@ -370,12 +373,13 @@ const sdkLine = (operation) =>
 const paramsTable = (rows) =>
   `<table class="api-params"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>`;
 
-/** @param {Operation} operation @param {ReturnType<typeof requestOf>} request */
-const requestBlock = (operation, request) =>
+/** @param {Operation} operation @param {ReturnType<typeof requestOf>} request @param {(code: string) => string} [markup] */
+const requestBlock = (operation, request, markup) =>
   codeBlock(
     `${operation.summary} request example`,
     requestSnippet("curl", request),
-    request.text ? ' data-request="text"' : " data-request"
+    request.text ? ' data-request="text"' : " data-request",
+    markup
   );
 
 /** @param {Operation} operation */
@@ -411,7 +415,7 @@ const foldedOperationHtml = (operation, origin, common) => {
   return `
 <article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(lead)}</p><details class="api-fold api-more"><summary>${foldLabel(count)}</summary>${
     rest ? `<p>${prose(rest)}</p>` : ""
-  }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request)}${
+  }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request, breakable)}${
     response
       ? `<h4 class="api-response-title">Response <code>${response.status}</code></h4><details class="api-fold api-response"><summary><span>Response <code>${response.status}</code></span></summary>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}</details>`
       : ""

@@ -99,7 +99,11 @@ const AuditRunBody = body({
   ...auditInputFields
 });
 
-export async function runPrivateAudit(request, env, ctx) {
+export async function runPrivateAudit(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {ExecutionContext} */ ctx
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, AuditRunBody);
@@ -188,7 +192,9 @@ export async function runPrivateAudit(request, env, ctx) {
     renderedCrawlTarget,
     maxPages,
     extractionRules,
-    crawlSettings
+    /** @type {Parameters<typeof activeAuditJobForTarget>[10]} jobs.js infers only null from the default */ (
+      /** @type {unknown} */ (crawlSettings)
+    )
   );
   if (existingJob) {
     return jsonNoStore(
@@ -255,6 +261,10 @@ export async function runPrivateAudit(request, env, ctx) {
   );
 }
 
-async function lastCrawlAuthSealed(env, ownerEmail, targetUrl) {
+async function lastCrawlAuthSealed(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ targetUrl
+) {
   return (await lastCrawlSettingsRow(env, ownerEmail, targetUrl))?.crawl_auth_sealed || "";
 }

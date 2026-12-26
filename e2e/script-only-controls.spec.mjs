@@ -94,7 +94,7 @@ test("the hreflang generator quotes a wrong code exactly as typed", async ({ pag
   await entries.fill("english-version | https://site.example/\nen_gb | https://site.example/uk/");
   const output = page.locator("[data-tool-output]");
   await expect(output.getByText('"english-version" is not a valid language code', { exact: false })).toBeVisible();
-  await expect(output.locator("[data-code]")).toContainText('hreflang="english-version"');
+  await expect(output.locator("[data-code]")).not.toContainText("english-version");
   await expect(output.locator("[data-code]")).toContainText('hreflang="en-GB"');
   await expect(output).not.toContainText("VERSION");
 });

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { StatusLabel } from "../../components/look/Look.jsx";
+import { EmptyState, StatusLabel } from "../../components/look/Look.jsx";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { useLocationSelector } from "../../lib/router-hooks.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
@@ -14,6 +14,7 @@ import {
   contentPolicyQuery,
   contentScoreQuery,
   fanOutQuery,
+  fixKitQuery,
   linkOpportunitiesQuery,
   proofQuery,
   reviewRepliesQuery,
@@ -159,6 +160,11 @@ export default function InsightsOverviewNew({ report, panels }) {
     proof: useQuery(cached(proofQuery(reportId))).data,
     contentScore: useQuery(cached(contentScoreQuery(reportId))).data
   };
+  const fixKit = /** @type {{ unlocked?: boolean } | undefined} */ (useQuery(cached(fixKitQuery(reportId))).data);
+  const fixPackOnOffer =
+    fixKit?.unlocked === false &&
+    report.repairPlan?.length > 0 &&
+    !["paid", "in_progress", "delivered"].includes(report.fixRequest?.status);
   const [choices, setChoices] = useState(() => storedChoices(reportId));
   const [empty, setEmpty] = useState(() => /** @type {Set<string>} */ (new Set()));
   const [filledBy] = useState(() => /** @type {Map<string, (filled: boolean) => void>} */ (new Map()));
@@ -222,6 +228,20 @@ export default function InsightsOverviewNew({ report, panels }) {
 
   return (
     <div className="nl-insights">
+      {fixPackOnOffer && (
+        <section aria-label="Fix Pack" className="nl-insights-offer">
+          <EmptyState
+            action={
+              <a className="app-button" href="#fix-pack">
+                See the Fix Pack
+              </a>
+            }
+            art="first-check"
+            text="The Fix Pack writes the fixes for this site. Apply them and check again to see the change."
+            title="See what your fixes change"
+          />
+        </section>
+      )}
       {groups.filter((group) => group.shown.length).length > 1 && (
         <nav aria-label="Insights overview" className="nl-insights-overview">
           {groups

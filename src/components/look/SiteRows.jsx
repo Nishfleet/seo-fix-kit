@@ -64,7 +64,6 @@ export function SiteRows({
       href: hrefFor(site.host),
       pages,
       losing: Number(site.pageStates?.critical) || 0,
-      name: `${site.host}: score ${site.scoreNow}${change == null ? "" : `, ${signed(change)} since the last check`}, ${count(toFix, "problem")} to fix${pages ? `, ${count(pages, "page")}` : ""}`,
       ...(banded && hasPageCounts(site)
         ? { cells: bandFromCounts({ pages, ...site.pageStates }, sitePagesPerSquare(pages)) }
         : { visual: <SiteTrend others={trends} points={site.points || []} /> }),
@@ -82,6 +81,7 @@ export function SiteRows({
             <small className="nl-home-rowlabel">To fix </small>
             {toFix.toLocaleString("en-GB")}
           </span>
+          {pages > 0 && <span className="nl-visually-hidden">{count(pages, "page")}</span>}
         </span>
       )
     };

@@ -59,6 +59,8 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .brand-lockup { gap: 10px; }
   ${N} .brand-logo { border-radius: 6px; flex-basis: 32px; font-size: 13px; height: 32px; width: 32px; }
   ${N} .brand-lockup .brand-logo { color: #fff; display: inline-flex; font-size: 12px; font-weight: 600; margin: 0; }
+  ${N}:has(.brand-logo[data-stock]) { --brand: #0f7a56; --brand-ink: ${darkReadable("#0f7a56")}; }
+  ${N} .brand-logo[data-stock] { background: none; box-shadow: none; }
   ${N} .brand-lockup strong { font-size: 15px; font-weight: 600; }
   ${N} .brand-lockup span { font-size: 12px; margin-top: 0; }
   ${N} .cover { gap: 24px; grid-template-columns: minmax(0, 1fr) auto; padding: 40px 0 24px; }

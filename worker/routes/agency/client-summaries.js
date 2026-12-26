@@ -18,6 +18,8 @@ import { meteredAiFetch } from "../../lib/spend-budget.js";
 import { aiPausedResponse, isAiBudgetError } from "../../lib/ai-spend-guard.js";
 import { nowIso, hostVariants, agencyAccess, logWork } from "./common.js";
 
+/** @typedef {import("../../lib/report-data.js").ReportRow} ClientReportRow The report row the client gate loaded */
+
 const SUMMARIES_PER_DAY = 40;
 
 const SUMMARY_TIMEOUT_MS = 90_000;
@@ -26,6 +28,9 @@ const SummaryBody = body({ language: text(4) });
 
 const summaryLanguages = () => ({ en: "English", ...REPORT_LANGUAGES });
 
+/** @param {Env} env
+ * @param {string} reportId
+ * @param {string} language */
 async function storedSummary(env, reportId, language) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT status, result_json, note, published_at FROM report_client_summaries WHERE report_id = ? AND language = ?`
@@ -35,10 +40,13 @@ async function storedSummary(env, reportId, language) {
   const summary =
     row?.status === "ready" ? cleanSummary(parseJson(row.result_json, null), { maxItems: SUMMARY_ITEMS }) : null;
   return summary
-    ? { summary, note: row.note || "", published: Boolean(row.published_at), publishedAt: row.published_at || "" }
+    ? { summary, note: row?.note || "", published: Boolean(row?.published_at), publishedAt: row?.published_at || "" }
     : { summary: null, note: "", published: false, publishedAt: "" };
 }
 
+/** @param {Env} env
+ * @param {string} owner
+ * @param {string} host */
 async function recentWork(env, owner, host) {
   if (!host) return [];
   const since = new Date(Date.now() - 35 * 86_400_000).toISOString();
@@ -75,6 +83,9 @@ async function recentWork(env, owner, host) {
     .slice(0, 10);
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function getClientSummary(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -93,7 +104,7 @@ export async function getClientSummary(request, env, params) {
     note: stored?.note || "",
     published: Boolean(stored?.published),
     publishedAt: stored?.publishedAt || "",
-    recentWork: unlocked ? await recentWork(env, access.ownerEmail, row.target_host) : [],
+    recentWork: unlocked ? await recentWork(env, access.ownerEmail, /** @type {string} */ (row.target_host)) : [],
     clientEmail: unlocked
       ? clientEmailState(await clientScheduleFor(env, access.ownerEmail, row.target_host), row.id)
       : clientEmailState(null)
@@ -113,6 +124,8 @@ const SummaryEditBody = body({
 
 const CLIENT_SENDS_PER_DAY = 20;
 
+/** @param {Env} env
+ * @param {string} owner */
 async function clientSendQuota(env, owner) {
   const day = dayWindow(new Date());
   return checkQuotaSet(env, [
@@ -126,6 +139,8 @@ async function clientSendQuota(env, owner) {
   ]);
 }
 
+/** @param {Env} env
+ * @param {{ owner: string, row: ClientReportRow, origin: string }} input1 */
 async function sendNow(env, { owner, row, origin }) {
   const quota = await clientSendQuota(env, owner);
   if (!quota.ok) return { error: jsonNoStore({ error: quota.error }, 429) };
@@ -155,6 +170,10 @@ async function sendNow(env, { owner, row, origin }) {
   return { sent: { count: result.sent, failed: result.failed || [], summaryIncluded: result.summaryIncluded } };
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @param {string} origin */
 export async function sendReportToClientsNow(request, env, params, origin) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -165,6 +184,10 @@ export async function sendReportToClientsNow(request, env, params, origin) {
   return jsonNoStore({ ok: true, sent: done.sent, clientEmail: clientEmailState(null) });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @param {string} origin */
 export async function updateClientSummary(request, env, params, origin) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -231,18 +254,31 @@ export async function updateClientSummary(request, env, params, origin) {
     note,
     published: Boolean(publishedAt),
     publishedAt: publishedAt || "",
-    recentWork: await recentWork(env, gate.owner, row.target_host)
+    recentWork: await recentWork(env, gate.owner, /** @type {string} */ (row.target_host))
   });
 }
 
+/** @param {Env} env
+ * @param {{ schedule: import("../../lib/client-reports.js").ClientSchedule | null | undefined, report: (NonNullable<Parameters<typeof summaryFacts>[0]> & { id?: string }) | null | undefined, fetcher?: typeof import("../../../shared/url-safety.js").safeFetch }} input1 */
 export async function draftScheduledSummary(env, { schedule, report, fetcher = safeFetch }) {
   const mode = schedule?.client_summary_mode;
-  if (!["review", "publish"].includes(mode) || !report?.id || !translatorConfigured(env)) return null;
+  if (
+    !schedule ||
+    !["review", "publish"].includes(/** @type {string} */ (mode)) ||
+    !report?.id ||
+    !translatorConfigured(env)
+  )
+    return null;
   if (!(await hasAgencyWorkspace(env, schedule.owner_email))) return null;
   const locale = await clientLocaleFor(env, schedule.owner_email, schedule.target_host || "");
   const languages = summaryLanguages();
   const language = Object.hasOwn(languages, locale.language) ? locale.language : "en";
-  const summary = await writeSummary(env, languages[language], summaryFacts(report), fetcher);
+  const summary = await writeSummary(
+    env,
+    languages[/** @type {keyof typeof languages} */ (language)],
+    summaryFacts(report),
+    fetcher
+  );
   const now = nowIso();
   const publishedAt = mode === "publish" ? now : null;
   await env.WAITLIST_DB.prepare(
@@ -256,6 +292,9 @@ export async function draftScheduledSummary(env, { schedule, report, fetcher = s
   return { summary, language, published: Boolean(publishedAt) };
 }
 
+/** @param {Env} env
+ * @param {string} languageName
+ * @param {ReturnType<typeof summaryFacts>} facts */
 export async function writeSummary(env, languageName, facts, unmetered = safeFetch) {
   const fetcher = meteredAiFetch(env, "client-summary", unmetered);
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
@@ -279,14 +318,20 @@ export async function writeSummary(env, languageName, facts, unmetered = safeFet
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) throw new Error(`The writer answered ${response.status}.`);
-  const textBlock = (payload.content || []).find((block) => block.type === "text")?.text || "";
+  const textBlock =
+    (payload.content || []).find((/** @type {{ type?: string, text?: string }} */ block) => block.type === "text")
+      ?.text || "";
   const summary = cleanSummary(parseJson(textBlock, null));
   if (!summary) throw new Error("The summary came back empty.");
   return summary;
 }
 
 export function clientSummaryHandler({ fetcher = safeFetch } = {}) {
-  return async (request, env, params) => {
+  return async (
+    /** @type {Request} */ request,
+    /** @type {Env} */ env,
+    /** @type {Record<string, string>} */ params
+  ) => {
     const gate = await agencyAccess(request, env);
     if (gate.response) return gate.response;
     const parsed = await parseJsonBody(request, SummaryBody);
@@ -312,10 +357,20 @@ export function clientSummaryHandler({ fetcher = safeFetch } = {}) {
     if (!quota.ok) return json({ error: quota.error, resetAt: quota.resetAt }, 429);
     let summary;
     try {
-      summary = await writeSummary(env, languages[language], summaryFacts(report), fetcher);
+      summary = await writeSummary(
+        env,
+        languages[/** @type {keyof typeof languages} */ (language)],
+        summaryFacts(report),
+        fetcher
+      );
     } catch (error) {
       if (isAiBudgetError(error)) return aiPausedResponse();
-      return json({ error: `${cleanText(error?.message || "The summary didn't finish.", 160)} Try again.` }, 502);
+      return json(
+        {
+          error: `${cleanText(/** @type {Error} */ (error)?.message || "The summary didn't finish.", 160)} Try again.`
+        },
+        502
+      );
     }
     const now = nowIso();
     await env.WAITLIST_DB.prepare(
@@ -333,7 +388,7 @@ export function clientSummaryHandler({ fetcher = safeFetch } = {}) {
       languages,
       language,
       ...saved,
-      recentWork: await recentWork(env, gate.owner, row.target_host)
+      recentWork: await recentWork(env, gate.owner, /** @type {string} */ (row.target_host))
     });
   };
 }

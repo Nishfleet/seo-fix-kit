@@ -20,6 +20,11 @@ import { localDepthForAudit } from "../../lib/local-depth.js";
 import { addRivalAuthority, localRankGridForAudit } from "../../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../../lib/rank-tracking.js";
 
+/** @typedef {{ id: string, owner_email: string, target_url: string, target_host: string, access_mode?: string, local_seo_input_json: string }} InputsJobRow The audit_jobs columns the inputs are gathered for */
+
+/** @param {Env} env
+ * @param {InputsJobRow} row
+ * @param {{ competitorUrls: string[], importedBacklinkRows: unknown[], importedKeywordRows: import("../../../shared/keyword-rank-audit.js").KeywordRow[] }} imported */
 export async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows }) {
   const [searchData, bingBacklinks, bingOrganic, links, webRisk, googleListings] = await Promise.all([
     searchDataForAudit(env, row),
@@ -60,12 +65,20 @@ export async function gatherAuditInputs(env, row, { competitorUrls, importedBack
     keywordVolumesForAudit(env, row, keywordInput),
     keywordIdeasForAudit(env, row, keywordInput),
     rankTrackingForAudit(env, row, { ...keywordInput, competitorUrls }),
-    localRankGridForAudit(env, row, { ...keywordInput, localSeo }),
+    localRankGridForAudit(
+      env,
+      row,
+      /** @type {Parameters<typeof localRankGridForAudit>[2]} */ (
+        /** @type {unknown} */ ({ ...keywordInput, localSeo })
+      )
+    ),
     localCitationsForAudit(env, row, { localSeo }),
     googleAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
     microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
     openaiAdsAccountForAudit(env, row).catch(() => null),
-    cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null),
+    cruxHistoryForAudit(env, row, {
+      competitorUrls: /** @type {never[]} inferred from its empty default */ (competitorUrls)
+    }).catch(() => null),
     importHistoryForAudit(env, row, {
       backlinks: importedBacklinkRows.length > 0,
       keywords: importedKeywordRows.length > 0
@@ -78,9 +91,16 @@ export async function gatherAuditInputs(env, row, { competitorUrls, importedBack
     /** @type {NonNullable<typeof localCitations> & { gap?: unknown }} citationGap is only set when localCitations is ready */ (
       localCitations
     ).gap = citationGap.status === "ready" ? citationGap : null;
-    localCitations.warnings = [...(localCitations.warnings || []), ...(citationGap.warnings || [])];
+    const found = /** @type {NonNullable<typeof localCitations>} same object as above */ (localCitations);
+    found.warnings = [...(found.warnings || []), ...(citationGap.warnings || [])];
   }
-  const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);
+  const localDepth = await localDepthForAudit(
+    env,
+    row,
+    /** @type {Parameters<typeof localDepthForAudit>[2]} */ (
+      /** @type {unknown} */ ({ localSeo, localRankGrid, googleListings })
+    )
+  ).catch(() => null);
   if (localRankGrid?.status === "ready") await addRivalAuthority(env, localRankGrid).catch(() => {});
   return {
     searchData,
@@ -107,6 +127,9 @@ export async function gatherAuditInputs(env, row, { competitorUrls, importedBack
   };
 }
 
+/** @param {Awaited<ReturnType<typeof gatherAuditInputs>>} inputs
+ * @param {InputsJobRow} row
+ * @param {{ importedBacklinkRows: unknown[], importedKeywordRows: unknown[] }} imported */
 export function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows }) {
   const { searchData, bingBacklinks, links, keywordVolumes, keywordIdeas, rankTracking, localRankGrid } = inputs;
   return {
@@ -134,8 +157,8 @@ export function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, impo
     openaiAdsAccount: inputs.openaiAdsAccount || null,
     cruxHistory: inputs.cruxHistory || null,
     importHistory: inputs.importHistory || null,
-    discoverNews: searchData.discoverNews || null,
-    visualSearch: searchData.visualSearch || null,
+    discoverNews: /** @type {{ discoverNews?: unknown }} */ (searchData).discoverNews || null,
+    visualSearch: /** @type {{ visualSearch?: unknown }} */ (searchData).visualSearch || null,
     previousVerticalPages: inputs.previousVerticalPages || [],
     previousCacheStates: inputs.previousCacheStates || [],
     siteProfile: inputs.siteProfile || null,

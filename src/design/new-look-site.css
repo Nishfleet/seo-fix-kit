@@ -783,6 +783,10 @@
 }
 
 /* Case study: each score carries what changed to get there. */
+:root[data-look="new"] body[data-site-header] main .score-steps .score-count {
+  display: block;
+}
+
 :root[data-look="new"] body[data-site-header] main .score-steps .panel {
   align-content: start;
 }
@@ -1530,6 +1534,14 @@
 
   :root[data-look="new"] body[data-site-header] main :is(.check-example-scroll, .stack-table) th[scope="row"] {
     font-weight: var(--weight-semibold);
+  }
+
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    :is(.check-example-scroll, .stack-table)
+    td[data-head]:nth-child(2):nth-last-child(2) {
+    grid-column: 1 / -1;
   }
 
   :root[data-look="new"] body[data-site-header] main :is(.check-example-scroll, .stack-table) td[data-head]::before {
@@ -5442,6 +5454,13 @@
   }
 }
 
+/* A button whose label wraps keeps air above and below it. */
+@media (max-width: 400px) {
+  :root[data-look="new"] body[data-site-header] .btn {
+    padding-block: 8px;
+  }
+}
+
 /* Inputs: a resting border that stands out from white and the well at 3:1, and the same 2px focus ring as buttons. */
 :root[data-look="new"]
   body[data-site-header]
@@ -5890,10 +5909,6 @@
   font-weight: var(--weight-semibold);
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table-cue {
-  display: none;
-}
-
 :root[data-look="new"] body[data-site-header] main .tool-pick {
   scroll-margin-top: 72px;
 }
@@ -6055,47 +6070,6 @@
 }
 
 @media (max-width: 759px) {
-  :root[data-look="new"] body[data-site-header] main .tool-table-scroll {
-    background:
-      linear-gradient(to left, var(--surface-card) 30%, rgba(255, 255, 255, 0)) right / 40px 100% no-repeat local,
-      linear-gradient(to left, rgba(26, 43, 66, 0.14), rgba(26, 43, 66, 0)) right / 14px 100% no-repeat scroll;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-  }
-
-  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table {
-    width: max-content;
-  }
-
-  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table :is(th, td) {
-    padding: 10px 24px 10px 0;
-    white-space: nowrap;
-  }
-
-  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody :is(th, td) {
-    padding-block: 0;
-    vertical-align: middle;
-  }
-
-  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody tr {
-    height: 44px;
-  }
-
-  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tr > :first-child {
-    background: var(--surface-card);
-    left: 0;
-    position: sticky;
-    z-index: 1;
-  }
-
-  :root[data-look="new"] body[data-site-header] main .tool-table-cue {
-    color: var(--ink-3);
-    display: flex;
-    font-size: 14px;
-    gap: 6px;
-    margin: -4px 0 8px;
-  }
-
   :root[data-look="new"] body[data-site-header] main .tool-index ol {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -6396,6 +6370,11 @@
   :is(p, li, span, small, b, em, strong, td, th, figcaption) {
   font-size: 13px;
   line-height: 1.45;
+  max-width: none;
+}
+
+/* The art card's text runs to the card's edge: the reading measure for page prose does not apply inside a picture. */
+:root[data-look="new"] body[data-site-header] main .hero-art .art-card :is(p, li) {
   max-width: none;
 }
 
@@ -7156,6 +7135,17 @@
 @media (min-width: 900px) {
   :root[data-look="new"] body[data-site-header] main .nl-end .site-cta-actions {
     margin-top: 0;
+  }
+}
+
+/* A narrow desktop or tablet leaves the headline no room beside two buttons, so the navy band stacks. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  :root[data-look="new"] body[data-site-header] main .nl-end.nl-end-navy {
+    display: block;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .nl-end.nl-end-navy .site-cta-actions {
+    margin-top: 24px;
   }
 }
 
@@ -8062,5 +8052,38 @@
 
   :root[data-look="new"] body[data-site-header] main .growth-section.split-head[data-band] > .check-list {
     width: auto;
+  }
+}
+
+/* Agency tools "At a glance" on phones: each tool is one block (name, who it suits, starting price), so no price sits
+   off screen. */
+@media (max-width: 759px) {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table :is(tbody, tr, th, td),
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table {
+    display: block;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table thead {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody tr {
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody :is(th, td) {
+    border: 0;
+    padding: 0;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table td::before {
+    color: var(--ink-3);
+    content: attr(data-label) ": ";
   }
 }

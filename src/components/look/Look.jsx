@@ -25,7 +25,7 @@ export function Card({ title, action, className = "", children, fill = false }) 
     <div className={`nl-card${fill ? " nl-card-fill" : ""} ${className}`.trim()}>
       {(title || action) && (
         <div className="nl-card-head">
-          {title && <h3 className="nl-card-title">{title}</h3>}
+          {title && <h2 className="nl-card-title">{title}</h2>}
           {action && <div className="nl-card-action">{action}</div>}
         </div>
       )}

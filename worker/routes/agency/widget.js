@@ -7,6 +7,8 @@ import { agencyAccess } from "./common.js";
 
 const WidgetSettingsBody = body({ areas: z.array(z.string().max(40)).max(20).nullish() });
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function saveWidgetSettings(request, env) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -19,6 +21,8 @@ export async function saveWidgetSettings(request, env) {
   return jsonNoStore({ ok: true, areas });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getWidgetSettings(request, env) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;

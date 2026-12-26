@@ -118,7 +118,9 @@ export async function apiCreateAudit(request, env, ctx) {
     renderedCrawlTarget,
     maxPages,
     extractionRules,
-    crawlSettings
+    /** @type {Parameters<typeof activeAuditJobForTarget>[10]} jobs.js infers only null from the default */ (
+      /** @type {unknown} */ (crawlSettings)
+    )
   );
   if (existingJob) {
     return jsonNoStore(
@@ -244,7 +246,9 @@ export async function apiGetAuditIssues(request, env) {
     reportId: resolved.report.id,
     auditedAt: resolved.report.createdAt || "",
     framework: context.framework?.name || "",
-    issues: shown.map((finding) => apiIssueResponse(finding, queue.byIssue.get(finding.id), context)),
+    issues: shown.map((/** @type {(typeof shown)[number]} */ finding) =>
+      apiIssueResponse(finding, queue.byIssue.get(finding.id), context)
+    ),
     total: findings.length,
     offset: filter.offset,
     next_offset: next < findings.length ? next : null
