@@ -772,6 +772,11 @@ test("a Shopify-billed store pays for a Repair Sprint on its Shopify bill", asyn
     events.map((row) => `${row.event}:${row.actor_type}`),
     ["partial_refund_succeeded:shopify", "refund_succeeded:shopify"]
   );
+
+  db.sqlite.exec("UPDATE fix_requests SET payment_amount = 0, refund_amount = 0, refunded_at = NULL, status = 'paid'");
+  assert.equal((await adminSend(env, "/admin/shopify-refunds", { chargeId })).status, 200);
+  const twice = await adminSend(env, "/admin/shopify-refunds", { chargeId });
+  assert.equal(twice.status, 409, "a free order is recorded as refunded once");
 });
 
 test("an approved nonprofit discount lands on the Shopify Pro charge", async (t) => {

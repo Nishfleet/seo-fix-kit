@@ -24,9 +24,12 @@ const view = (row) => ({
 });
 
 async function inChunks(env, statements) {
+  let changes = 0;
   for (let index = 0; index < statements.length; index += CHUNK) {
-    await env.WAITLIST_DB.batch(statements.slice(index, index + CHUNK));
+    for (const result of await env.WAITLIST_DB.batch(statements.slice(index, index + CHUNK)))
+      changes += Number(result?.meta?.changes || 0);
   }
+  return changes;
 }
 
 export async function listDoNotContact(env, ownerEmail) {
@@ -73,19 +76,21 @@ export async function addDoNotContact(
     .first();
   const room = Math.max(0, DO_NOT_CONTACT_LIMIT - Number(count?.n || 0));
   const entries = parsed.entries.slice(0, room);
-  if (!entries.length) {
-    return { ok: false, status: 409, error: `Your do-not-contact list holds up to ${DO_NOT_CONTACT_LIMIT} entries.` };
-  }
+  const full = {
+    ok: false,
+    status: 409,
+    error: `Your do-not-contact list holds up to ${DO_NOT_CONTACT_LIMIT} entries.`
+  };
+  if (!entries.length) return full;
   const source = registrableDomain(site) || "";
   const text = cleanText(note || "", 200);
   const inserts = entries.map((entry) =>
     env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO outreach_do_not_contact (owner_email, entry, kind, reason, source_site, note, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).bind(ownerEmail, entry.entry, entry.kind, kept, source, text, now)
+        SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM outreach_do_not_contact WHERE owner_email = ?) < ?`
+    ).bind(ownerEmail, entry.entry, entry.kind, kept, source, text, now, ownerEmail, DO_NOT_CONTACT_LIMIT)
   );
-  const before = Number(count?.n || 0);
-  await inChunks(env, inserts);
+  const added = await inChunks(env, inserts);
   await inChunks(
     env,
     entries.map((entry) => stopFollowUps(env, ownerEmail, entry))
@@ -93,10 +98,11 @@ export async function addDoNotContact(
   const after = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS n FROM outreach_do_not_contact WHERE owner_email = ?`)
     .bind(ownerEmail)
     .first();
+  if (!added && Number(after?.n || 0) >= DO_NOT_CONTACT_LIMIT) return full;
   return {
     ok: true,
-    added: Number(after?.n || 0) - before,
-    alreadyListed: entries.length - (Number(after?.n || 0) - before),
+    added,
+    alreadyListed: entries.length - added,
     skipped: parsed.skipped + (parsed.entries.length - entries.length)
   };
 }
