@@ -1,10 +1,19 @@
 import { lastPathSegment, nullable } from "./head-html.js";
 import { languageName, localeCandidate, matchLocale, siteLocales, translatedRefusal } from "./locale.js";
 
+/** @typedef {import("./types").FixRequest} FixRequest */
+/** @typedef {import("./types").PageFetcher} PageFetcher */
+/** @typedef {import("./types").StatusError} StatusError */
+/** @typedef {import("./types").FixConnection<{ projectId: string, dataset: string, locale?: string }, { token: string }>} SanityConnection */
+/** @typedef {import("./types").FixTarget & { id: string, paths: Record<string, string> }} SanityTarget */
+/** @typedef {{ result?: unknown, message?: unknown, error?: { description?: unknown } }} SanityResponse */
+/** @typedef {{ _id?: string, _type?: string, title?: unknown, name?: unknown }} SanityDoc */
+
 export const SANITY_API_VERSION = "v2025-02-19";
 export const SANITY_PROJECT = /^[a-z0-9]{6,16}$/;
 export const SANITY_DATASET = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
+/** @type {Record<string, string[]>} */
 const PATHS = {
   title: ["seo.metaTitle", "seo.title", "seoTitle", "metaTitle", "meta.title"],
   description: ["seo.metaDescription", "seo.description", "seoDescription", "metaDescription", "meta.description"],
@@ -14,20 +23,39 @@ const PATHS = {
   jsonLd: ["seo.jsonLd", "jsonLd", "structuredData"]
 };
 
-const at = (doc, path) => path.split(".").reduce((value, part) => (value == null ? undefined : value[part]), doc);
+/** @param {unknown} doc
+ * @param {string} path
+ * @returns {unknown} */
+const at = (doc, path) =>
+  path
+    .split(".")
+    .reduce(
+      (value, part) => (value == null ? undefined : /** @type {Record<string, unknown>} */ (value)[part]),
+      /** @type {unknown} */ (doc)
+    );
 
+/** @param {unknown} [doc]
+ * @returns {Record<string, string>} */
 export function sanityFieldPaths(doc = {}) {
+  /** @type {Record<string, string>} */
   const map = {};
   for (const [key, paths] of Object.entries(PATHS)) {
     const found = paths.find((path) => typeof at(doc, path) === "string");
     const parent = paths.find(
       (path) => path.includes(".") && at(doc, path.split(".")[0]) && typeof at(doc, path.split(".")[0]) === "object"
     );
-    if (found || parent) map[key] = found || parent;
+    const path = found || parent;
+    if (path) map[key] = path;
   }
   return map;
 }
 
+/** @param {FixRequest} request
+ * @param {Pick<SanityConnection, "meta" | "credentials">} connection
+ * @param {string} method
+ * @param {string} path
+ * @param {unknown} [body]
+ * @returns {Promise<SanityResponse | null>} */
 export async function sanityJson(request, connection, method, path, body = undefined) {
   const response = await request(
     `https://${connection.meta.projectId}.api.sanity.io/${SANITY_API_VERSION}/data/${path}`,
@@ -41,10 +69,14 @@ export async function sanityJson(request, connection, method, path, body = undef
       body: body === undefined ? undefined : JSON.stringify(body)
     }
   );
-  const data = await response.json().catch(() => null);
+  const data = /** @type {SanityResponse | null} @description Sanity answers JSON objects */ (
+    await response.json().catch(() => null)
+  );
   if (!response.ok) {
-    const error = new Error(
-      `Sanity: ${String(data?.message || data?.error?.description || `HTTP ${response.status}`).slice(0, 300)}`
+    const error = /** @type {StatusError} */ (
+      new Error(
+        `Sanity: ${String(data?.message || data?.error?.description || `HTTP ${response.status}`).slice(0, 300)}`
+      )
     );
     error.status = response.status;
     throw error;
@@ -52,13 +84,20 @@ export async function sanityJson(request, connection, method, path, body = undef
   return data;
 }
 
+/** @param {SanityConnection} connection
+ * @param {string} groq
+ * @param {Record<string, unknown>} [params] */
 const query = (connection, groq, params = {}) => {
   const search = new URLSearchParams({ query: groq });
   for (const [key, value] of Object.entries(params)) search.set(`$${key}`, JSON.stringify(value));
   return `query/${encodeURIComponent(connection.meta.dataset)}?${search}`;
 };
 
+/** @param {{ request: FixRequest, fetchPage?: PageFetcher }} deps
+ * @returns {import("./types").FixAdapter<SanityConnection, SanityTarget>} */
 export function createSanityAdapter({ request, fetchPage }) {
+  /** @param {SanityConnection} connection
+   * @param {string} id */
   const load = async (connection, id) =>
     (await sanityJson(request, connection, "GET", query(connection, "*[_id == $id][0]", { id })))?.result || null;
   return {
@@ -72,7 +111,13 @@ export function createSanityAdapter({ request, fetchPage }) {
         async () => {
           const groq = 'array::unique(*[defined(language) && !(_id in path("drafts.**"))].language)';
           const found = (await sanityJson(request, connection, "GET", query(connection, groq)))?.result;
-          return { locales: (Array.isArray(found) ? found : []).filter((code) => typeof code === "string") };
+          return {
+            locales: (Array.isArray(found) ? found : []).filter(
+              /** @param {unknown} code
+               * @returns {code is string} */
+              (code) => typeof code === "string"
+            )
+          };
         },
         fetchPage
       );
@@ -82,6 +127,7 @@ export function createSanityAdapter({ request, fetchPage }) {
         ? 'slug.current == $slug && !(_id in path("drafts.**"))'
         : '_type in ["home", "homePage", "homepage", "frontpage"] && !(_id in path("drafts.**"))';
       let groq = `*[${base}][0...2]`;
+      /** @type {Record<string, string>} */
       const params = slug ? { slug } : {};
       let language = "";
       if (languages.length) {
@@ -101,7 +147,10 @@ export function createSanityAdapter({ request, fetchPage }) {
         const translated = translatedRefusal(pageUrl, "Sanity", "that language's document in Sanity Studio", info);
         if (translated) return translated;
       }
-      const found = (await sanityJson(request, connection, "GET", query(connection, groq, params)))?.result?.[0];
+      const docs = /** @type {SanityDoc[] | null | undefined} @description a GROQ [0...2] slice answers an array */ (
+        (await sanityJson(request, connection, "GET", query(connection, groq, params)))?.result
+      );
+      const found = docs?.[0];
       if (!found?._id) {
         const where = language ? ` in ${languageName(language)}` : "";
         return {
@@ -136,7 +185,9 @@ export function createSanityAdapter({ request, fetchPage }) {
       );
     },
     async write(connection, target, values) {
+      /** @type {Record<string, string>} */
       const set = {};
+      /** @type {string[]} */
       const unset = [];
       for (const [key, value] of Object.entries(values)) {
         const path = target.paths[key];

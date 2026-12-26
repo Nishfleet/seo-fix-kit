@@ -1,8 +1,14 @@
 import { cleanActionMode, cleanActionType, cleanApprovalState, cleanExecutionState } from "./repair-queue.js";
 import { slug } from "./text.js";
 
+/** @typedef {import("./repair-types").StoredReport} StoredReport */
+/** @typedef {import("./repair-types").RepairActionInput} RepairActionInput */
+/** @typedef {import("./repair-types").RepairItemInput} RepairItemInput */
+/** @typedef {import("./repair-types").RepairDocumentError} RepairDocumentError */
+
 const IMPLEMENTATION_PACK_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
+/** @param {{ report?: StoredReport, item?: RepairItemInput, action?: RepairActionInput }} [input] */
 function buildRepairImplementationPack({ report = {}, item = {}, action = {} } = {}) {
   const actionId = text(action.id || action.actionId, 160);
   const reportId = text(action.report_id || action.reportId || report.id || item.reportId || item.report_id, 160);
@@ -125,12 +131,14 @@ function buildRepairImplementationPack({ report = {}, item = {}, action = {} } =
   };
 }
 
+/** @param {string} [reportId] @param {string} [actionId] */
 function implementationPackFilename(reportId = "", actionId = "") {
   const report = slug(reportId, "report", 70);
   const action = slug(actionId, "repair-action", 70);
   return `${report}-${action}-implementation-pack.md`.slice(0, 180);
 }
 
+/** @template {{ id?: string, issueId?: string, issue_id?: string | null }} T @param {T[]} [items] @param {RepairActionInput} [action] */
 function repairImplementationItemForAction(items = [], action = {}) {
   const queueItemId = action.queue_item_id || action.queueItemId || "";
   if (queueItemId) return items.find((candidate) => candidate.id === queueItemId);
@@ -138,7 +146,9 @@ function repairImplementationItemForAction(items = [], action = {}) {
   return items.find((candidate) => candidate.issueId === issueId || candidate.issue_id === issueId);
 }
 
+/** @param {string} [mode] */
 function modeSteps(mode = "self_serve") {
+  /** @type {Record<string, string[]>} */
   const steps = {
     self_serve: [
       "1. Open the target page in your site editor, CMS, or codebase.",
@@ -179,7 +189,9 @@ function modeSteps(mode = "self_serve") {
   return steps[mode] || steps.self_serve;
 }
 
+/** @param {string} [mode] */
 function rollbackNote(mode = "self_serve") {
+  /** @type {Record<string, string>} */
   const notes = {
     self_serve:
       "Keep a copy of the old text, meta tags or snippet so you can put it back if the change is wrong or the rerun gets worse.",
@@ -194,8 +206,9 @@ function rollbackNote(mode = "self_serve") {
   return notes[mode] || notes.self_serve;
 }
 
+/** @param {string} [mode] */
 const actionModeLabel = (mode = "") =>
-  ({
+  /** @type {Record<string, string>} */ ({
     self_serve: "Self-serve implementation",
     teammate: "Teammate handoff",
     fix_pack: "Fix Pack fulfillment",
@@ -203,8 +216,9 @@ const actionModeLabel = (mode = "") =>
     github_pr: "GitHub PR draft"
   })[mode] || "Self-serve implementation";
 
+/** @param {string} [type] */
 const actionTypeLabel = (type = "") =>
-  ({
+  /** @type {Record<string, string>} */ ({
     draft_fix: "Draft fix",
     metadata_copy: "Metadata copy",
     schema_snippet: "Schema snippet",
@@ -213,14 +227,19 @@ const actionTypeLabel = (type = "") =>
     github_pr_draft: "GitHub PR draft"
   })[type] || "Draft fix";
 
+/** @param {string} error @param {number} [status] @returns {RepairDocumentError} */
 const packError = (error, status = 400) => ({ ok: false, status, error });
 
+/** @param {string} label @param {unknown} value */
 const bullet = (label, value) => `- ${label}: ${text(value, 1000) || "n/a"}`;
 
+/** @param {unknown} [value] @param {number} [max] */
 const block = (value = "", max = 4000) => sanitizeMarkdown(value, max, { multiline: true });
 
+/** @param {unknown} [value] @param {number} [max] */
 const text = (value = "", max = 500) => sanitizeMarkdown(value, max, { multiline: false });
 
+/** @param {unknown} [value] @param {number} [max] */
 function fencedBlock(value = "", max = 4000) {
   const content = block(value, max);
   const longestFence = Math.max(2, ...Array.from(content.matchAll(/`+/g), (match) => match[0].length));
@@ -228,6 +247,7 @@ function fencedBlock(value = "", max = 4000) {
   return `${fence}\n${content}\n${fence}`;
 }
 
+/** @param {unknown} [value] @param {number} [max] @param {{ multiline?: boolean }} [options] */
 function sanitizeMarkdown(value = "", max = 500, options = {}) {
   const source = String(value || "")
     .replace(/\r\n?/g, "\n")
@@ -244,6 +264,7 @@ function sanitizeMarkdown(value = "", max = 500, options = {}) {
   return cleaned.slice(0, max);
 }
 
+/** @param {unknown} [value] */
 const rawUnsupported = (value = "") =>
   String(value || "")
     .trim()

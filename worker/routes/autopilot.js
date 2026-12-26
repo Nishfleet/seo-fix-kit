@@ -244,6 +244,7 @@ export async function approveAutopilotRun(request, env, params) {
     )
       .bind(now, paused, paused, now, ownerEmail, context.siteHost)
       .run();
+  /** @type {{ status: string, changedSince?: unknown, error?: string }} */
   let outcome;
   try {
     outcome = await applyPicks(env, settings, {
@@ -493,6 +494,7 @@ async function applyPicks(env, settings, { context, connection, adapter, picks, 
   const changes = result.changes || [];
   const verify = await verifyLive(fetchLiveHtml, changes, { redirectTarget: siteRedirectTarget });
   const { kept, failed } = splitVerified(changes, verify);
+  /** @type {typeof failed} */
   let undone = [];
   /** @type {typeof failed} */
   let stillLive = [];

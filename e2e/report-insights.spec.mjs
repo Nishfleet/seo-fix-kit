@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.mjs";
-import { signIn, seed, reportMenu } from "./support/report-session.mjs";
+import { signIn, seed, reportMenu, openInsight } from "./support/report-session.mjs";
 
 /**
  * @param {import("@playwright/test").Locator[]} locators
@@ -33,6 +33,8 @@ test("the score note reads the same on every screen and Insights lays each tool 
   if (isMobile) expect(Math.abs(keyLeft - titleLeft)).toBeLessThan(2);
   await reportMenu(page, "Insights");
   const panel = page.locator("#report-panel-insights");
+  await openInsight(page, "Content rules");
+  await openInsight(page, "Post stack");
   const heading = panel.getByRole("heading", { name: "Your own content rules" });
   await expect(heading).toBeVisible();
   const rules = panel.getByRole("textbox", { name: "Rules", exact: true });
@@ -146,6 +148,7 @@ test("Insights: a muted rules placeholder, Search Console links, Goals without a
   const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
   await page.goto(`/beta/reports/${id}?look=new`);
   await reportMenu(page, "Insights");
+  await openInsight(page, "Content rules");
   const rules = page.locator(".content-policy-panel textarea");
   await expect(rules).toBeVisible();
   await expect(rules).toHaveValue("");

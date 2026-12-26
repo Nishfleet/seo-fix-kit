@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.mjs";
-import { signIn, seed, reportMenu } from "./support/report-session.mjs";
+import { signIn, seed, reportMenu, openInsight } from "./support/report-session.mjs";
 
 test("the migration picker shows the app's short date", async ({ page, request }, testInfo) => {
   const email = await signIn(page, request, testInfo, "r3-insights");
@@ -7,6 +7,7 @@ test("the migration picker shows the app's short date", async ({ page, request }
   const id = await seed(request, { ownerEmail: email, reportUrl: "https://orbitbikes.example/" });
   await page.goto(`/beta/reports/${id}?look=new`);
   await reportMenu(page, "Insights");
+  await openInsight(page, "Site migration");
   const picker = page.getByLabel("New or staging site");
   await expect(picker).toBeVisible();
   const option = await picker.locator('option:not([value=""])').first().innerText();
@@ -22,6 +23,7 @@ test("Site migration only offers reports of the same site and never preselects a
   const id = await seed(request, { ownerEmail: email, daysAgo: 1, reportUrl: "https://orbitbikes.example/" });
   await page.goto(`/beta/reports/${id}?look=new`);
   await reportMenu(page, "Insights");
+  await openInsight(page, "Site migration");
   const picker = page.getByLabel("New or staging site");
   await expect(picker).toBeVisible();
   await expect(picker.locator("option", { hasText: "lumenclinic" })).toHaveCount(0);

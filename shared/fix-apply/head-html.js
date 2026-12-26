@@ -12,6 +12,8 @@ export function jsonLdFromHead(html = "") {
   return body.trim() ? canonicalJsonLd(body) || null : null;
 }
 
+/** @param {string} [html]
+ * @param {unknown} [jsonLd] */
 export function headWithJsonLd(html = "", jsonLd = null) {
   const rest = String(html || "").replace(BLOCK, "");
   if (jsonLd === null || jsonLd === "") return rest;
@@ -28,4 +30,6 @@ export function lastPathSegment(pageUrl = "") {
   }
 }
 
+/** @param {unknown} value
+ * @returns {string | null} */
 export const nullable = (value) => (value === undefined || value === null || value === "" ? null : String(value));

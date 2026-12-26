@@ -13,16 +13,31 @@ import {
   stripTags
 } from "./ops.js";
 
+/** @typedef {import("./types").FixRequest} FixRequest */
+/** @typedef {import("./types").FieldValues} FieldValues */
+/** @typedef {import("./types").StatusError & { code?: unknown }} WordPressError */
+/** @typedef {{ userLogin: string, appPassword: string, uuid?: string, revokeUuid?: string }} WordPressCredentials */
+/** @typedef {import("./types").FixConnection<{ restRoot: string }, WordPressCredentials>} WordPressConnection */
+/** @typedef {Pick<WordPressConnection, "meta" | "credentials">} WordPressAuth */
+/** @typedef {import("./types").FixTarget & { id: string, kind: string, pageUrl: string, seoPlugin?: string, connectorVersion?: string, outdatedConnector?: boolean }} WordPressTarget */
+/** @typedef {{ [field: string]: unknown, message?: unknown, code?: unknown, rest_base?: unknown, rest_namespace?: unknown, content?: { raw?: unknown }, id?: string | number, version?: unknown, seoPlugin?: unknown, type?: unknown, title?: unknown, editLink?: unknown, fields?: Record<string, unknown>, alts?: unknown, uuid?: unknown, password?: unknown, items?: unknown, redirects?: unknown, jsonLd?: unknown }} WordPressData @description what the WordPress REST API and the connector plugin answer */
+/** @typedef {{ from: string, to: string }} WordPressRedirect */
+/** @typedef {{ robotsTxt?: string, indexNowKey?: string, contentSignal?: string, crawlCleanup?: string[], physicalRobots?: boolean, autoRedirects?: boolean, dashboard?: boolean, ga4Id?: string, ga4Elsewhere?: boolean }} WordPressSiteSettings */
+
 export const WORDPRESS_APP_ID = "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42";
 export const WORDPRESS_PLUGIN_NAMESPACE = "seofixkit/v1";
 
+/** @param {Partial<WordPressCredentials>} [credentials] */
 const authHeader = (credentials = {}) => `Basic ${btoa(`${credentials.userLogin}:${credentials.appPassword}`)}`;
 
+/** @param {string} restRoot
+ * @param {string} route
+ * @param {Record<string, unknown>} [query] */
 function endpoint(restRoot, route, query = {}) {
   const root = String(restRoot || "");
   const params = new URLSearchParams(
     Object.entries(query).flatMap(([key, value]) =>
-      Array.isArray(value) ? value.map((item) => [`${key}[]`, item]) : [[key, value]]
+      Array.isArray(value) ? value.map((item) => [`${key}[]`, String(item)]) : [[key, String(value)]]
     )
   );
   if (root.includes("?rest_route=")) {
@@ -36,6 +51,13 @@ function endpoint(restRoot, route, query = {}) {
   return url.href;
 }
 
+/** @param {FixRequest} request
+ * @param {WordPressAuth} connection
+ * @param {string} method
+ * @param {string} route
+ * @param {Record<string, unknown>} [query]
+ * @param {unknown} [body]
+ * @returns {Promise<WordPressData | null>} */
 async function wpJson(request, connection, method, route, query = {}, body = undefined) {
   const response = await request(endpoint(connection.meta.restRoot, route, query), {
     method,
@@ -47,6 +69,7 @@ async function wpJson(request, connection, method, route, query = {}, body = und
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   const text = await response.text();
+  /** @type {WordPressData | null} */
   let data;
   try {
     data = text ? JSON.parse(text) : null;
@@ -55,7 +78,7 @@ async function wpJson(request, connection, method, route, query = {}, body = und
   }
   if (!response.ok) {
     const message = data?.message || `HTTP ${response.status}`;
-    const error = new Error(stripTags(message).slice(0, 300));
+    const error = /** @type {WordPressError} */ (new Error(stripTags(message).slice(0, 300)));
     error.status = response.status;
     error.code = data?.code || "";
     throw error;
@@ -64,7 +87,9 @@ async function wpJson(request, connection, method, route, query = {}, body = und
 }
 
 const SITE_KIND = "site";
+/** @type {Record<string, string>} */
 const HAND_EDIT_SEO_PLUGINS = { slimseo: "Slim SEO", squirrly: "Squirrly SEO", smartcrawl: "SmartCrawl" };
+/** @type {Record<string, string>} */
 const SEO_PLUGINS_SINCE_1_12 = { tsf: "The SEO Framework", ...HAND_EDIT_SEO_PLUGINS };
 const OLD_CONNECTOR_KEYS = ["description", "canonical", "og:title", "og:description", "og:image", "robots"];
 export const CONNECTOR_SEO_PLUGIN_VERSION = "1.12.0";
@@ -82,6 +107,8 @@ export function connectorOlderThan(version = "", wanted = CONNECTOR_SEO_PLUGIN_V
   return false;
 }
 
+/** @param {FixRequest} request
+ * @param {string} pageUrl */
 async function headSeoPlugin(request, pageUrl) {
   try {
     const response = await request(pageUrl, { headers: { accept: "text/html" } });
@@ -99,6 +126,8 @@ function redirectPath(pageUrl = "") {
   return url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
 }
 
+/** @param {string} pageUrl
+ * @returns {WordPressTarget} */
 const siteTarget = (pageUrl) => ({
   id: "site",
   kind: SITE_KIND,
@@ -107,7 +136,14 @@ const siteTarget = (pageUrl) => ({
   pageUrl
 });
 
+/** @param {unknown} error */
+const wpError = (error) => /** @type {WordPressError} @description wpJson throws WordPressError */ (error);
+
+/** @param {{ request: FixRequest }} deps
+ * @returns {import("./types").FixAdapter<WordPressConnection, WordPressTarget>} */
 export function createWordPressAdapter({ request }) {
+  /** @param {WordPressConnection} connection
+   * @param {WordPressTarget} target */
   async function contentRoute(connection, target) {
     const type = await wpJson(request, connection, "GET", `wp/v2/types/${encodeURIComponent(target.kind)}`, {
       context: "edit"
@@ -116,6 +152,8 @@ export function createWordPressAdapter({ request }) {
     if (!/^[\w-]+$/.test(base)) throw new Error("WordPress does not expose this kind of page to its REST API.");
     return `${String(type?.rest_namespace || "wp/v2").replace(/[^\w/-]/g, "")}/${base}/${encodeURIComponent(target.id)}`;
   }
+  /** @param {WordPressConnection} connection
+   * @param {WordPressTarget} target */
   async function rawContent(connection, target) {
     const route = await contentRoute(connection, target);
     const post = await wpJson(request, connection, "GET", route, { context: "edit", _fields: "content" });
@@ -131,7 +169,7 @@ export function createWordPressAdapter({ request }) {
         ? redirectPath(target.pageUrl) === "/robots.txt"
           ? SITE_KEYS
           : ["redirect"]
-        : HAND_EDIT_SEO_PLUGINS[target?.seoPlugin]
+        : HAND_EDIT_SEO_PLUGINS[target?.seoPlugin || ""]
           ? ["jsonLd", ALT_KEYS, LINK_KEYS]
           : [
               ...FIELD_KEYS.filter(
@@ -143,13 +181,13 @@ export function createWordPressAdapter({ request }) {
     handEdit: (op, target) =>
       target?.outdatedConnector && OLD_CONNECTOR_KEYS.includes(op.key)
         ? {
-            reason: `Update the SEO Fix Kit Connector to ${CONNECTOR_SEO_PLUGIN_VERSION} or later first. The version on this site (${target.connectorVersion || "an older one"}) would print a second ${fieldLabel(op.key)} next to ${SEO_PLUGINS_SINCE_1_12[target.seoPlugin]}'s. Until then, change it in ${SEO_PLUGINS_SINCE_1_12[target.seoPlugin]}'s settings for this page.`,
+            reason: `Update the SEO Fix Kit Connector to ${CONNECTOR_SEO_PLUGIN_VERSION} or later first. The version on this site (${target.connectorVersion || "an older one"}) would print a second ${fieldLabel(op.key)} next to ${SEO_PLUGINS_SINCE_1_12[target.seoPlugin || ""]}'s. Until then, change it in ${SEO_PLUGINS_SINCE_1_12[target.seoPlugin || ""]}'s settings for this page.`,
             ...(typeof op.value === "string" ? { copyText: op.value } : {}),
             editUrl: target.adminUrl
           }
-        : HAND_EDIT_SEO_PLUGINS[target?.seoPlugin]
+        : HAND_EDIT_SEO_PLUGINS[target?.seoPlugin || ""]
           ? {
-              reason: `${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]} prints this page's ${fieldLabel(op.key)}. Change it in ${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]}'s settings for this page, so the page doesn't end up with two.`,
+              reason: `${HAND_EDIT_SEO_PLUGINS[target.seoPlugin || ""]} prints this page's ${fieldLabel(op.key)}. Change it in ${HAND_EDIT_SEO_PLUGINS[target.seoPlugin || ""]}'s settings for this page, so the page doesn't end up with two.`,
               ...(typeof op.value === "string" ? { copyText: op.value } : {}),
               editUrl: target.adminUrl
             }
@@ -178,8 +216,9 @@ export function createWordPressAdapter({ request }) {
             pageUrl
           }
         };
-      } catch (error) {
-        if (error.status === 404 && /rest_no_route/.test(error.code)) {
+      } catch (caught) {
+        const error = wpError(caught);
+        if (error.status === 404 && /rest_no_route/.test(String(error.code))) {
           return {
             ok: false,
             reason: "Install and activate the SEO Fix Kit Connector plugin on this WordPress site, then try again."
@@ -205,12 +244,13 @@ export function createWordPressAdapter({ request }) {
                 ? emptyToNull(settings.indexNowKey)
                 : key === "contentSignal"
                   ? emptyToNull(settings.contentSignal)
-                  : (settings.crawlCleanup || []).length
+                  : settings.crawlCleanup?.length
                     ? settings.crawlCleanup.join(", ")
                     : null
           ])
         );
       }
+      /** @type {FieldValues} */
       const redirect = {};
       if (keys.includes("redirect")) {
         const path = redirectPath(target.pageUrl);
@@ -220,6 +260,7 @@ export function createWordPressAdapter({ request }) {
         if (!keys.length) return redirect;
       }
       const linkKeys = keys.filter(isLinkKey);
+      /** @type {FieldValues} */
       const links = {};
       if (linkKeys.length) {
         const { raw } = await rawContent(connection, target);
@@ -233,7 +274,10 @@ export function createWordPressAdapter({ request }) {
         ...(altKeys.length ? { alts: altKeys.map(altSource) } : {})
       });
       const fields = data?.fields || {};
-      const alts = Array.isArray(data?.alts) ? data.alts : [];
+      const alts =
+        /** @type {({ found?: boolean, alt?: unknown } | null)[]} @description the connector answers one { found, alt } per asked image */ (
+          Array.isArray(data?.alts) ? data.alts : []
+        );
       if (altKeys.length && alts.length !== altKeys.length) {
         throw new Error("Update the SEO Fix Kit Connector plugin to its latest version to set image alt text.");
       }
@@ -250,6 +294,7 @@ export function createWordPressAdapter({ request }) {
     },
     async write(connection, target, values) {
       if (target.kind === SITE_KIND && SITE_KEYS.some((key) => key in values)) {
+        /** @type {Record<string, string | string[]>} */
         const body = {};
         if ("robotsTxt" in values) body.robotsTxt = values.robotsTxt ?? "";
         if ("indexNowKey" in values) body.indexNowKey = values.indexNowKey ?? "";
@@ -290,12 +335,19 @@ export function createWordPressAdapter({ request }) {
   };
 }
 
+/** @param {unknown} value
+ * @returns {string | null} */
 const emptyToNull = (value) => (value === undefined || value === null || value === "" ? null : String(value));
 
+/** @param {FixRequest} request
+ * @param {string} restRoot */
 export async function wordpressSiteInfo(request, restRoot) {
   const response = await request(restRoot, { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error(`The WordPress REST API answered HTTP ${response.status}.`);
-  const index = await response.json();
+  const index =
+    /** @type {{ name?: unknown, home?: unknown, url?: unknown, namespaces?: unknown, authentication?: { "application-passwords"?: { endpoints?: { authorization?: unknown } } } } | null} @description the REST API index is a JSON object */ (
+      await response.json()
+    );
   const authorize = index?.authentication?.["application-passwords"]?.endpoints?.authorization || "";
   return {
     name: String(index?.name || "").slice(0, 200),
@@ -311,27 +363,30 @@ export function restRootFromLinkHeader(linkHeader = "", siteUrl = "") {
   return new URL("/wp-json/", siteUrl).href;
 }
 
+/** @param {FixRequest} request
+ * @param {WordPressAuth} connection
+ * @returns {Promise<{ capabilities?: Record<string, boolean>, [field: string]: unknown } | null>} */
 export async function wordpressCurrentUser(request, connection) {
   return wpJson(request, connection, "GET", "wp/v2/users/me", { context: "edit" });
 }
 
-/** @param {(url: string, init?: RequestInit) => Promise<Response>} request @param {{ meta: { restRoot: string }, credentials: { userLogin: string, appPassword: string } }} connection @returns {Promise<string>} */
+/** @param {FixRequest} request @param {WordPressAuth} connection @returns {Promise<string>} */
 export async function wordpressPasswordInUse(request, connection) {
   const item = await wpJson(request, connection, "GET", "wp/v2/users/me/application-passwords/introspect");
   if (!item?.uuid) throw new Error("WordPress did not say which application password is in use.");
   return String(item.uuid);
 }
 
-/** @param {(url: string, init?: RequestInit) => Promise<Response>} request @param {{ meta: { restRoot: string }, credentials: { userLogin: string, appPassword: string } }} connection @param {string} uuid */
+/** @param {FixRequest} request @param {WordPressAuth} connection @param {string} uuid */
 export async function deleteWordPressAppPassword(request, connection, uuid) {
   try {
     await wpJson(request, connection, "DELETE", `wp/v2/users/me/application-passwords/${encodeURIComponent(uuid)}`);
   } catch (error) {
-    if (error?.status !== 404) throw error;
+    if (wpError(error)?.status !== 404) throw error;
   }
 }
 
-/** @param {(url: string, init?: RequestInit) => Promise<Response>} request @param {{ meta: { restRoot: string }, credentials: { userLogin: string, appPassword: string } }} connection @param {Date} [now] */
+/** @param {FixRequest} request @param {WordPressAuth} connection @param {Date} [now] */
 export async function replaceWordPressAppPassword(request, connection, now = new Date()) {
   const previousUuid = await wordpressPasswordInUse(request, connection);
   const created = await wpJson(
@@ -358,10 +413,15 @@ export async function replaceWordPressAppPassword(request, connection, now = new
   return { credentials, previousUuid };
 }
 
+/** @param {FixRequest} request
+ * @param {WordPressAuth} connection */
 export async function revokeWordPressAppPassword(request, connection) {
   const passwords = await wpJson(request, connection, "GET", "wp/v2/users/me/application-passwords");
   const own = connection.credentials?.uuid || (await wordpressPasswordInUse(request, connection).catch(() => ""));
-  const ours = (Array.isArray(passwords) ? passwords : [])
+  const list = /** @type {{ uuid?: string, app_id?: string }[]} @description the application-passwords list */ (
+    Array.isArray(passwords) ? passwords : []
+  );
+  const ours = list
     .filter((item) => item.app_id === WORDPRESS_APP_ID)
     .sort((a, b) => Number(a.uuid === own) - Number(b.uuid === own));
   for (const item of ours) {
@@ -370,11 +430,18 @@ export async function revokeWordPressAppPassword(request, connection) {
   return ours.length;
 }
 
+/** @param {FixRequest} request
+ * @param {WordPressAuth} connection
+ * @returns {Promise<{ path: string, [field: string]: unknown }[]>} */
 export async function wordpressNotFound(request, connection) {
   const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/404s`);
   return Array.isArray(data?.items) ? data.items : [];
 }
 
+/** @param {FixRequest} request
+ * @param {WordPressAuth} connection
+ * @param {WordPressRedirect[]} [redirects] the full list to save; leave out to read
+ * @returns {Promise<WordPressRedirect[]>} */
 export async function wordpressRedirects(request, connection, redirects = undefined) {
   const data =
     redirects === undefined
@@ -383,6 +450,9 @@ export async function wordpressRedirects(request, connection, redirects = undefi
   return Array.isArray(data?.redirects) ? data.redirects : [];
 }
 
+/** @param {FixRequest} request
+ * @param {WordPressAuth} connection
+ * @param {string} [jsonLd] */
 export async function wordpressSiteSchema(request, connection, jsonLd = undefined) {
   const data =
     jsonLd === undefined
@@ -391,17 +461,24 @@ export async function wordpressSiteSchema(request, connection, jsonLd = undefine
   return String(data?.jsonLd || "");
 }
 
+/** @param {FixRequest} request
+ * @param {WordPressAuth} connection
+ * @param {Record<string, unknown>} [body] settings to change; leave out to read
+ * @returns {Promise<WordPressSiteSettings>} */
 export async function wordpressSiteSettings(request, connection, body = undefined) {
   try {
-    return body === undefined
-      ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`)
-      : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`, {}, body);
-  } catch (error) {
-    if (error.status === 404 && /rest_no_route/.test(error.code))
+    return /** @type {WordPressSiteSettings} @description the connector answers site-settings with a JSON object */ (
+      body === undefined
+        ? await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`)
+        : await wpJson(request, connection, "POST", `${WORDPRESS_PLUGIN_NAMESPACE}/site-settings`, {}, body)
+    );
+  } catch (caught) {
+    const error = wpError(caught);
+    if (error.status === 404 && /rest_no_route/.test(String(error.code)))
       throw new Error(
         "Update the SEO Fix Kit Connector plugin to its latest version to change robots.txt or crawl cleanup.",
-        { cause: error }
+        { cause: caught }
       );
-    throw error;
+    throw caught;
   }
 }

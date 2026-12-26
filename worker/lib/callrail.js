@@ -1,10 +1,19 @@
 import { stoppedHosts } from "./site-lifecycle.js";
-import { aggregateCalls, callRailError, callsRequest, dayString, siteHost, syncWindow } from "../../shared/callrail.js";
+import {
+  CALLRAIL_PER_PAGE,
+  aggregateCalls,
+  callRailError,
+  callsRequest,
+  dayString,
+  siteHost,
+  syncWindow
+} from "../../shared/callrail.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
 export const CALLRAIL_MAX_PAGES_PER_SYNC = 12;
+export const CALLRAIL_MAX_PAGES_PER_DAY = 40;
 export const CALLRAIL_SYNC_EVERY_MS = 20 * 60 * 60 * 1000;
 export const CALLRAIL_SYNCS_PER_TICK = 3;
 
@@ -90,10 +99,13 @@ export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now =
   }
   const hosts = await monitoredHosts(env, ownerEmail);
   const { startDate, endDate } = syncWindow(connection.synced_through, now);
+  /** @type {{ start_time?: string, landing_page_url?: string, source?: string, medium?: string, first_call?: boolean, lead_status?: string }[]} */
   const calls = [];
+  const lastCallDay = () => String(calls.at(-1)?.start_time || "").slice(0, 10);
+  const pageLimit = () => (lastCallDay() === startDate ? CALLRAIL_MAX_PAGES_PER_DAY : CALLRAIL_MAX_PAGES_PER_SYNC);
   let page = 1;
   let totalPages = 1;
-  while (page <= totalPages && page <= CALLRAIL_MAX_PAGES_PER_SYNC) {
+  while (page <= totalPages && page <= pageLimit()) {
     const result = await callRailGet(fetcher, callsRequest(config, { startDate, endDate, page }));
     if (result.error) {
       await recordSync(env, ownerEmail, { at, error: result.error });
@@ -114,12 +126,20 @@ export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now =
     page += 1;
   }
   const complete = page > totalPages;
-  const lastDay = String(calls.at(-1)?.start_time || "").slice(0, 10);
+  const lastDay = /^\d{4}-\d{2}-\d{2}$/.test(lastCallDay()) ? lastCallDay() : endDate;
   const nextDay = (day) => dayString(Date.parse(`${day}T00:00:00Z`) + 86_400_000);
-  let throughDay = complete || !/^\d{4}-\d{2}-\d{2}$/.test(lastDay) ? endDate : lastDay;
-  if (!complete && throughDay <= nextDay(startDate)) throughDay = nextDay(throughDay);
-  const writeUntil = complete ? endDate : throughDay;
-  const rows = aggregateCalls(calls, hosts).filter((row) => (complete ? true : row.day < throughDay));
+  const startDayUnfinished = !complete && lastCallDay() === startDate;
+  const wholeBefore = complete ? endDate : lastDay;
+  const clearBefore = startDayUnfinished ? nextDay(startDate) : wholeBefore;
+  const minCursor = nextDay(nextDay(startDate));
+  const throughDay = complete ? endDate : wholeBefore < minCursor ? minCursor : wholeBefore;
+  const dayLimit = (CALLRAIL_MAX_PAGES_PER_DAY * CALLRAIL_PER_PAGE).toLocaleString("en-US");
+  const error = !startDayUnfinished
+    ? ""
+    : page > CALLRAIL_MAX_PAGES_PER_DAY
+      ? `CallRail has more than ${dayLimit} calls on ${startDate}, so that day was skipped.`
+      : `CallRail stopped sending calls partway through ${startDate}, so that day was skipped.`;
+  const rows = aggregateCalls(calls, hosts).filter((row) => complete || row.day < wholeBefore);
   const db = env.WAITLIST_DB;
   const statements = [
     db
@@ -128,7 +148,7 @@ export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now =
           ? `DELETE FROM callrail_daily_calls WHERE owner_email = ? AND day >= ? AND day <= ?`
           : `DELETE FROM callrail_daily_calls WHERE owner_email = ? AND day >= ? AND day < ?`
       )
-      .bind(ownerEmail, startDate, writeUntil),
+      .bind(ownerEmail, startDate, clearBefore),
     ...rows.map((row) =>
       db
         .prepare(
@@ -139,7 +159,7 @@ export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now =
     )
   ];
   for (let index = 0; index < statements.length; index += 50) await db.batch(statements.slice(index, index + 50));
-  await recordSync(env, ownerEmail, { at, syncedThrough: throughDay, error: "" });
+  await recordSync(env, ownerEmail, { at, syncedThrough: throughDay, error });
   return { ok: true, imported: rows.reduce((total, row) => total + row.calls, 0), complete, syncedThrough: throughDay };
 }
 

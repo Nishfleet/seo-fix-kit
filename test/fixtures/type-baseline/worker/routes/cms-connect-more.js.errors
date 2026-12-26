@@ -20,7 +20,6 @@ TS2339: Property 'siteHost' does not exist on type '{ response?: Response | unde
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'siteHost' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS7006: Parameter 'data' implicitly has an 'any' type.
-TS7006: Parameter 'domain' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

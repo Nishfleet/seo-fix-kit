@@ -141,10 +141,9 @@ test("the first settings block is the primary one, in a tinted well", async ({ p
   await expect(cards.nth(1)).not.toHaveCSS("background-color", well);
 });
 
-test("Insights opens with one heading and puts the lead section in a tinted well", async ({
+test("Insights opens with one heading and puts the overview of its tools, not a form, in a tinted well", async ({
   page,
-  request,
-  isMobile
+  request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "insights-lead");
   await signIn(page, request, email, { look: "new" });
@@ -155,15 +154,11 @@ test("Insights opens with one heading and puts the lead section in a tinted well
   ).json();
   await page.goto(`/beta/reports/${id}?look=new#insights`);
   const panel = page.locator("#report-panel-insights");
-  await expect(panel.locator(".nl-insights-head").getByRole("heading", { name: "Insights" })).toBeVisible();
-  const sections = panel.locator("> section");
-  await expect(sections.first()).toBeVisible();
-  await expect(sections.first()).toHaveCSS("background-color", await tokenColour(panel, "--surface-well"));
-  if ((await sections.count()) > 1) {
-    await expect(sections.nth(1)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  }
-  if (!isMobile) {
-    const title = sections.first().locator("> .section-heading h2");
-    await expect(title).toHaveCSS("font-size", "20px");
-  }
+  const overview = panel.getByRole("navigation", { name: "Insights overview" });
+  await expect(overview).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Insights", exact: true })).toHaveCount(1);
+  await expect(overview).toHaveCSS("background-color", await tokenColour(panel, "--surface-well"));
+  await expect(overview.locator("input, textarea, select")).toHaveCount(0);
+  const firstTool = panel.locator(".nl-insight:visible").first();
+  await expect(firstTool).not.toHaveCSS("background-color", await tokenColour(panel, "--surface-well"));
 });
