@@ -104,7 +104,9 @@ Historical dumps remain in `r2://seofixkit-backups/d1/`.
 the newest `d1/*.sql` dump in `r2://seofixkit-backups`, imports it into a new
 database named `seofixkit-restore-drill-<run>` through D1's import API, and
 checks `PRAGMA quick_check`, that the restored schema is at most 5 migrations
-behind production and that it holds orders. It always deletes the drill
+behind production, that it holds orders and that every table holds as many rows
+as the dump inserts. The log names tables, never row counts, because the run is
+public. It always deletes the drill
 database. It reads production only to count `d1_migrations`.
 
 It fails when the newest dump is more than 36 hours old, which is what it
