@@ -697,9 +697,7 @@
 
 :root[data-look="new"] .aiv-nl-brand {
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 :root[data-look="new"] .aiv-nl-bar {
@@ -871,7 +869,56 @@
   > :is(.aiv-local, .aiv-depth-block, .aiv-recs, .aiv-depth, .aiv-daily, .aiv-verdicts, .aiv-detail) {
   display: grid;
   gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
+}
+
+@media (max-width: 520px) {
+  :root[data-look="new"] .aiv-drawer-body .aiv-sov li {
+    gap: 4px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A table of figures too wide for a phone stacks: each row names itself, then lists its figures under their
+     column names. The column heads stay for screen readers. */
+  :root[data-look="new"] .aiv-drawer-body .app-table.aiv-stack-table,
+  :root[data-look="new"] .aiv-drawer-body .app-table.aiv-stack-table :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  :root[data-look="new"] .aiv-drawer-body .app-table.aiv-stack-table thead {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  :root[data-look="new"] .aiv-drawer-body .app-table.aiv-stack-table tr {
+    border-bottom: 1px solid var(--line-2);
+    padding-block: 8px;
+  }
+
+  :root[data-look="new"] .aiv-drawer-body .app-table.aiv-stack-table :is(th, td) {
+    border: 0;
+    height: auto;
+    padding: 2px 0;
+    text-align: start;
+  }
+
+  :root[data-look="new"] .aiv-drawer-body .app-table.aiv-stack-table td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 4px;
+  }
+
+  :root[data-look="new"] .aiv-drawer-body .app-table.aiv-stack-table td::before {
+    color: var(--ink-3);
+    content: attr(data-label);
+    margin-inline-end: auto;
+    padding-inline-end: 8px;
+  }
 }
 
 :root[data-look="new"] .aiv-drawer-body > * + :is(.aiv-local, .aiv-depth-block, .aiv-depth, .aiv-daily, .aiv-verdicts),

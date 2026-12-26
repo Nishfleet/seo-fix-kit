@@ -33,7 +33,7 @@ import {
 /** @typedef {{ value: string, label: string }} ToolOption */
 /** @typedef {{ placeholder?: string, rows?: number, wide?: boolean, lines?: boolean, help?: string, showWhen?: { field: string, values: string[] } }} FieldExtra */
 /** @typedef {{ name: string, label: string, type: string, value: string, options?: ToolOption[] } & FieldExtra} ToolField */
-/** @typedef {{ slug: string, category: string, name: string, short: string, title: string, description: string, lead: string, generate?: ToolGenerate, live?: boolean, checklist?: typeof SEO_CHECKLIST, fields: ToolField[], howTo: string[], faq: { q: string, a: string }[], related: string[] }} FreeTool */
+/** @typedef {{ slug: string, category: string, name: string, short: string, title: string, description: string, lead: string, generate?: ToolGenerate, live?: boolean, checklist?: typeof SEO_CHECKLIST, fields: ToolField[], howTo: string[], faq: { q: string, a: string }[], related: string[], examples?: Record<string, Record<string, string>> }} FreeTool */
 
 export const TOOL_CATEGORIES = [
   {
@@ -379,6 +379,13 @@ export const FREE_TOOLS = [
       "Generate JSON-LD for organizations, local businesses, articles, products, FAQs, breadcrumbs, events and more, checked against Google’s required fields.",
     lead: "This schema markup generator writes JSON-LD structured data, which tells search engines and AI assistants what a page is about. Pick a type, fill in what’s true, and paste the block into the page.",
     generate: schemaMarkup,
+    examples: {
+      Article: { name: "How to choose a trail running shoe", author: "Sam Rivera", datePublished: "2026-09-14" },
+      Product: { name: "Ridgeline Trail Shoe", brand: "Ridgeline", price: "129.00" },
+      Event: { name: "Saturday group run", venue: "Ridgeline Running", startDate: "2027-05-08T09:00" },
+      Person: { name: "Sam Rivera", jobTitle: "Shoe fitter" },
+      SoftwareApplication: { name: "Ridgeline Pace Planner", description: "Plan your splits for a trail race." }
+    },
     fields: [
       select("schemaType", "Type", SCHEMA_TYPES, "LocalBusiness", { wide: true }),
       select(
@@ -932,6 +939,18 @@ export function toolBySlug(slug) {
 /** @param {FreeTool} tool */
 export function defaultValues(tool) {
   return Object.fromEntries(tool.fields.map((field) => [field.name, field.value ?? ""]));
+}
+
+/** @param {FreeTool} tool @param {ToolValues} current */
+export function exampleValues(tool, current) {
+  const chosen = tool.fields
+    .filter((field) => field.type === "select")
+    .map((field) => [field.name, current[field.name]]);
+  return {
+    ...defaultValues(tool),
+    ...Object.fromEntries(chosen),
+    ...tool.examples?.[String(current.schemaType)]
+  };
 }
 
 /** @param {ToolField} field @param {ToolValues} values */

@@ -88,7 +88,7 @@ for (const width of [390, 1440]) {
       ["/tools", "ul.row-list"],
       ["/integrations", "ul.row-list"],
       ["/changelog", "details.fold"],
-      ["/best-seo-tools-for-agencies", ".tool-table-scroll"],
+      ["/best-seo-tools-for-agencies", "section.tool-summary"],
       ["/templates/technical-seo-checklist", ".csv-table"]
     ]) {
       const { context, page } = await open(browser, baseURL, path, width);

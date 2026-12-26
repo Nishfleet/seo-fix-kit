@@ -1,4 +1,4 @@
-import { defaultValues, isFieldVisible, toolBySlug } from "./catalog.js";
+import { exampleValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
 import { deadline } from "../deadline.js";
@@ -264,7 +264,7 @@ function wireTool(root, tool) {
   });
   root.querySelector("[data-tool-example]")?.addEventListener("click", () => {
     if (busy) return;
-    const values = defaultValues(tool);
+    const values = exampleValues(tool, readValues(form, tool));
     for (const field of tool.fields) {
       const control = form.elements.namedItem(field.name);
       if (control) control.value = values[field.name];

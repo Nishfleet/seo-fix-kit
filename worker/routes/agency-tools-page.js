@@ -105,8 +105,6 @@ const ourEntry = (origin, prices) => {
 const summaryTable = (origin, entries, prices) => `
       <section class="tool-summary" id="at-a-glance" aria-labelledby="at-a-glance-title">
         <h2 id="at-a-glance-title">At a glance</h2>
-        <p class="tool-table-cue" aria-hidden="true">Swipe for each price <span>→</span></p>
-        <div class="tool-table-scroll" role="region" aria-label="At a glance table, scrolls sideways" tabindex="0">
         <table class="tool-table">
           <thead><tr><th scope="col">Tool</th><th scope="col">Best for</th><th scope="col">Starting price</th></tr></thead>
           <tbody>${entries
@@ -116,7 +114,6 @@ const summaryTable = (origin, entries, prices) => `
             )
             .join("")}</tbody>
         </table>
-        </div>
       </section>`;
 
 const JUMP_ROW_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){var nav=document.querySelector(".tool-index");if(!nav||!("IntersectionObserver" in window))return;var pairs=[].slice.call(nav.querySelectorAll("a[href^='#']")).map(function(link){return[link,document.getElementById(link.hash.slice(1))]}).filter(function(pair){return pair[1]});if(!pairs.length)return;var current=null;function mark(link){if(link===current)return;if(current)current.removeAttribute("aria-current");current=link;if(!link)return;link.setAttribute("aria-current","true");var row=link.closest("ol");if(row&&row.scrollWidth>row.clientWidth)row.scrollLeft=Math.max(0,link.offsetLeft-(row.clientWidth-link.offsetWidth)/2)}function update(){var line=innerHeight*0.35,pick=null;pairs.forEach(function(pair){var box=pair[1].getBoundingClientRect();if(box.top<=line&&box.bottom>line)pick=pair[0]});if(pick)return mark(pick);var first=pairs[0][1].getBoundingClientRect(),last=pairs[pairs.length-1][1].getBoundingClientRect();if(line<first.top||line>=last.bottom)mark(null)}var io=new IntersectionObserver(update,{rootMargin:"-35% 0px -64% 0px"});pairs.forEach(function(pair){io.observe(pair[1])});update()})()</script>`;
