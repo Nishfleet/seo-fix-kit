@@ -104,3 +104,14 @@ test("each integration leads with its partner's mark and shows its status as a t
   }
   await expect(rows.locator(".nl-status[data-tone]")).toHaveCount(count);
 });
+
+test("a Share tab with no client links draws the report a link would open", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "share-no-links");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(`/beta/reports/${id}#share`);
+  const empty = page.locator(".client-share-list .app-empty-state");
+  await expect(empty).toContainText("No client links yet. Create one above.");
+  await expect(art(page, "report"), "the report a client link opens").toBeVisible();
+});

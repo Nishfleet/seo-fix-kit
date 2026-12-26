@@ -5,7 +5,7 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { disconnectBingWebmaster, fetchBingWebmasterStatus, saveBingWebmasterKey } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
-import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 export function BingWebmasterCard() {
   const queryClient = useQueryClient();
@@ -20,6 +20,9 @@ export function BingWebmasterCard() {
       setApiKey("");
       setSavedSites(payload.sites || []);
       refresh();
+    },
+    onError: (error) => {
+      if (isFieldError(error)) checks.setError("bing-api-key", error.message);
     }
   });
   const disconnect = useMutation({ mutationFn: disconnectBingWebmaster, onSuccess: refresh });
@@ -101,7 +104,7 @@ export function BingWebmasterCard() {
             value={apiKey}
           />
           {checks.errorFor("bing-api-key")}
-          <StatusMessage tone="error">{save.error?.message}</StatusMessage>
+          <StatusMessage tone="error">{isFieldError(save.error) ? "" : save.error?.message}</StatusMessage>
           <div className="google-data-actions">
             <button className="app-button" disabled={save.isPending} type="submit">
               {save.isPending ? "Checking with Bing…" : "Save key"}

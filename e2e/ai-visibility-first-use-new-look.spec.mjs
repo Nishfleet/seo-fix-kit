@@ -1,0 +1,59 @@
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { trackedSite } from "./support/ai-visibility-site.mjs";
+
+/** @param {import("@playwright/test").Locator} locator */
+const top = async (locator) => (await locator.boundingBox()).y;
+
+test("the first-use page draws an AI answer and loads in that shape, not as a dashboard", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "aiv-first-use");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
+  let release = () => {};
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/ai-visibility", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/beta/ai-visibility");
+  const loading = page.getByRole("status", { name: "Loading AI visibility" });
+  await expect(loading).toBeVisible();
+  await expect(loading.locator(".aiv-nl-loading-card"), "no dashboard cards").toHaveCount(0);
+  const before = {
+    art: await top(loading.locator(".app-empty-art")),
+    title: await top(loading.locator(".aiv-nl-loading-first-title"))
+  };
+  release();
+  const empty = page.locator('.app-empty-state[data-size="page"]').filter({ hasText: "Track a site" });
+  await expect(empty.locator('.app-empty-art[data-kind="answers"]')).toBeVisible();
+  await expect(loading).toHaveCount(0);
+  const art = await top(empty.locator(".app-empty-art"));
+  const title = await top(empty.getByRole("heading", { level: 2 }));
+  expect(Math.abs(art - before.art), `drawing: loading at ${before.art}, drawn at ${art}`).toBeLessThanOrEqual(8);
+  expect(Math.abs(title - before.title), `title: loading at ${before.title}, drawn at ${title}`).toBeLessThanOrEqual(8);
+});
+
+test("switching the tracked site leaves focus on that site's button, not the page", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await trackedSite(page, request, testInfo, "aiv-switch-focus", { host: "first-focus.example" });
+  await page.goto("/beta/ai-visibility?look=new&view=add");
+  const add = page.getByRole("dialog", { name: "Track another site" });
+  await add.getByLabel("Your site").fill("second-focus.example");
+  await add.getByRole("button", { name: "Start tracking" }).click();
+  const sites = page.getByRole("navigation", { name: "Tracked sites" });
+  await expect(sites.getByRole("button", { name: "second-focus.example" })).toBeVisible();
+  for (let tick = 0; tick < 4; tick += 1)
+    await request.post("/__e2e/ai-visibility/tick", { data: { ownerEmail: email } });
+  await page.goto("/beta/ai-visibility?look=new");
+  await page.getByRole("tablist", { name: "Filter questions" }).getByRole("tab").nth(1).click();
+  for (const host of ["second-focus.example", "first-focus.example"]) {
+    const button = sites.getByRole("button", { name: host });
+    await button.press("Enter");
+    await expect(button).toHaveAttribute("aria-current", "page");
+    await expect(button).toBeFocused();
+  }
+});

@@ -386,7 +386,7 @@
   margin: 0;
 }
 
-.aiv-blank p {
+.aiv-blank p:not(.inline-field-error, .form-message) {
   color: var(--ink-muted);
   line-height: 1.55;
   margin: 0;
@@ -1323,7 +1323,7 @@
   gap: 6px;
 }
 
-:root[data-look="new"] .aiv-nl .aiv-blank p {
+:root[data-look="new"] .aiv-nl .aiv-blank p:not(.inline-field-error, .form-message) {
   color: var(--ink-2);
   font-size: 14px;
   line-height: 1.5;
@@ -1341,6 +1341,33 @@
 
 :root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub {
   margin: 12px 0 40px;
+}
+
+/* "Track a site" sits under the page-level drawing: its form reads left to right inside the centred composition, and
+   the loading shape keeps the same drawing, title and field spaces. */
+:root[data-look="new"] .aiv-nl .app-empty-action .aiv-form {
+  text-align: start;
+  width: min(100vw - 48px, 440px);
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-first-sub {
+  margin-bottom: 22px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-first {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  width: min(100%, 440px);
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-first-title {
+  height: 20px;
+  margin-block: 4px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-first-field {
+  height: 40px;
 }
 
 :root[data-look="new"] .aiv-nl-loading-card {

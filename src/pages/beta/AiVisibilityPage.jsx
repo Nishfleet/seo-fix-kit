@@ -40,7 +40,7 @@ import { Card, Columns, EmptyState, EmptyVisual, Panel, SectionHead } from "../.
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { InlineNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useNewLook } from "../../lib/new-look.js";
-import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { longDate, shortDate as lookDate } from "../../lib/look-date.js";
 import {
   silentEngines,
@@ -55,6 +55,9 @@ import Sentence from "../../components/Sentence.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
+import { useFocusRequest } from "../../lib/use-focus-result.js";
+import { BETA_EMAIL_KEY } from "../../lib/constants.js";
+import { storageGet, storageSet } from "../../storage.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -105,11 +108,37 @@ const VIEWS = {
 
 const SITE_PARAMS = ["view", "questions"];
 
+const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
+
+const bar = (width, className = "") => (
+  <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
+);
+
+/** @description The cold-load placeholder for the first-use page: the same drawing, title and form spaces. */
+function AiFirstLoading() {
+  return (
+    <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
+      <div aria-hidden="true">
+        {bar("min(560px, 90%)", "aiv-nl-loading-sub aiv-nl-loading-first-sub")}
+        <div className="app-empty-state" data-size="page">
+          <span className="app-empty-icon app-empty-visual">
+            <svg className="app-empty-art" viewBox="0 0 88 60" />
+          </span>
+          <div className="aiv-nl-loading-first">
+            {bar("140px", "aiv-nl-loading-first-title")}
+            {bar("80%")}
+            {bar("100%", "aiv-nl-loading-first-field")}
+            {bar("100%", "aiv-nl-loading-first-field")}
+            {bar("100%", "aiv-nl-loading-first-field")}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
-  const bar = (width, className = "") => (
-    <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
-  );
   return (
     <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
       <div aria-hidden="true">
@@ -151,12 +180,26 @@ export function AiVisibilityPage() {
   const hosts = data?.sites.map((row) => row.host) || [];
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
+  const [pressed, setPressed] = useState("");
+  const [tracking] = useState(() => storageGet(shapeKey(), "local") === "sites");
+  useEffect(() => {
+    if (data) storageSet(shapeKey(), data.plan.included && data.sites.length ? "sites" : "first", "local");
+  }, [data]);
   const engines = (data?.engines || []).filter((engine) => engine.on);
   if (!data)
     return (
       <div className="app-page nl-page aiv-page aiv-nl">
         <Head title="AI visibility" />
-        {query.isPending && (newLook ? <AiLoading /> : <SkeletonRows rows={3} label="Loading AI visibility" />)}
+        {query.isPending &&
+          (newLook ? (
+            tracking ? (
+              <AiLoading />
+            ) : (
+              <AiFirstLoading />
+            )
+          ) : (
+            <SkeletonRows rows={3} label="Loading AI visibility" />
+          ))}
         {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} what="AI visibility" />}
       </div>
     );
@@ -167,8 +210,13 @@ export function AiVisibilityPage() {
     <SiteView
       data={data}
       engines={engines}
+      focusSite={pressed === site.host}
       key={site.id}
-      onSite={setSite}
+      onSite={(host) => {
+        setPressed(host);
+        setSite(host);
+      }}
+      onSiteFocused={() => setPressed("")}
       onView={setView}
       site={site}
       sites={data.sites}
@@ -234,22 +282,36 @@ const engineNames = (engines) =>
   );
 
 function FirstSite({ engines, limit, ready }) {
+  const newLook = useNewLook();
+  const title = (
+    <>
+      Track a site <HelpLink article="ai-visibility" label="AI visibility" />
+    </>
+  );
+  const about = `We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`;
+  const waiting = "Checks are not switched on yet. The first one runs as soon as they are.";
   return (
     <div className="app-page nl-page aiv-page aiv-nl">
       <Head
         title="AI visibility"
         description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}
       />
-      <section className="aiv-blank aiv-start" aria-labelledby="aiv-add">
-        <h2 id="aiv-add">
-          Track a site <HelpLink article="ai-visibility" label="AI visibility" />
-        </h2>
-        <p>{`We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`}</p>
-        {!ready && (
-          <p className="app-card-subtle">Checks are not switched on yet. The first one runs as soon as they are.</p>
-        )}
-        <AddSiteForm />
-      </section>
+      {newLook ? (
+        <EmptyState
+          action={<AddSiteForm />}
+          art="answers"
+          size="page"
+          text={ready ? about : `${about} ${waiting}`}
+          title={title}
+        />
+      ) : (
+        <section className="aiv-blank aiv-start" aria-labelledby="aiv-add">
+          <h2 id="aiv-add">{title}</h2>
+          <p>{about}</p>
+          {!ready && <p className="app-card-subtle">{waiting}</p>}
+          <AddSiteForm />
+        </section>
+      )}
     </div>
   );
 }
@@ -267,6 +329,9 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
       setFocus("");
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
       onAdded();
+    },
+    onError: (error) => {
+      if (isFieldError(error)) checks.setError("aiv-url", error.message);
     }
   });
   const checks = useFieldErrors();
@@ -317,7 +382,7 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
       <button className="app-button" disabled={add.isPending || full} type="submit">
         {full ? "Site limit reached" : add.isPending ? "Adding…" : "Start tracking"}
       </button>
-      {add.error && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
+      {add.error && !isFieldError(add.error) && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
     </form>
   );
 }
@@ -340,7 +405,12 @@ function questionRows(summary) {
   });
 }
 
-function SiteView({ data, site, sites, engines, view, onSite, onView }) {
+function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteFocused, onView }) {
+  const currentSite = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  useFocusRequest(focusSite, () => {
+    currentSite.current?.focus();
+    onSiteFocused();
+  });
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -453,6 +523,7 @@ function SiteView({ data, site, sites, engines, view, onSite, onView }) {
                 aria-current={row.id === site.id ? "page" : undefined}
                 key={row.id}
                 onClick={() => onSite(row.host)}
+                ref={row.id === site.id ? currentSite : undefined}
                 type="button"
               >
                 {row.host}

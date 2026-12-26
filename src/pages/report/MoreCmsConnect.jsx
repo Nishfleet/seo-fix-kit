@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { connectCmsWithToken, startCmsConnection } from "../../lib/requests.js";
+import { useNewLook } from "../../lib/new-look.js";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 
 const TOKEN_FORMS = {
   ghost: {
@@ -17,7 +19,7 @@ const TOKEN_FORMS = {
     help: "Create a personal access token under Settings, CMA tokens. We find the slug and SEO fields on each entry, including a linked SEO entry.",
     fields: [
       { name: "spaceId", label: "Space ID", placeholder: "abc123xyz" },
-      { name: "environment", label: "Environment", placeholder: "master" },
+      { name: "environment", optional: true, label: "Environment", placeholder: "master" },
       { name: "token", label: "Personal access token", placeholder: "CFPAT-…", secret: true }
     ]
   },
@@ -26,7 +28,7 @@ const TOKEN_FORMS = {
     help: "Create an Editor token at sanity.io/manage, API, Tokens. We match documents by slug and write their SEO fields.",
     fields: [
       { name: "projectId", label: "Project ID", placeholder: "abc123de" },
-      { name: "dataset", label: "Dataset", placeholder: "production" },
+      { name: "dataset", optional: true, label: "Dataset", placeholder: "production" },
       { name: "token", label: "Editor token", placeholder: "sk…", secret: true }
     ]
   },
@@ -60,7 +62,7 @@ const TOKEN_FORMS = {
     help: "Create a personal access token under My account. Region is eu, us, ca or ap, as shown in your space settings.",
     fields: [
       { name: "spaceId", label: "Space ID", placeholder: "123456" },
-      { name: "region", label: "Region", placeholder: "eu" },
+      { name: "region", optional: true, label: "Region", placeholder: "eu" },
       { name: "token", label: "Personal access token", placeholder: "Token", secret: true }
     ]
   },
@@ -79,7 +81,7 @@ const TOKEN_FORMS = {
     fields: [
       { name: "baseUrl", label: "Payload address", placeholder: "https://cms.example.com" },
       { name: "collections", label: "Collections", placeholder: "pages, posts" },
-      { name: "authCollection", label: "Users collection", placeholder: "users" },
+      { name: "authCollection", optional: true, label: "Users collection", placeholder: "users" },
       { name: "token", label: "API key", placeholder: "API key", secret: true }
     ]
   },
@@ -94,42 +96,51 @@ function TokenForm({ provider, reportId }) {
   const queryClient = useQueryClient();
   const form = TOKEN_FORMS[provider];
   const [values, setValues] = useState({});
-  const [error, setError] = useState("");
+  const newLook = useNewLook();
+  const checks = useFieldErrors();
+  const fieldId = (name) => `cms-${provider}-${name}`;
   const connect = useMutation({
     mutationFn: () => connectCmsWithToken(provider, { reportId, ...values }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.cmsFixes(reportId) }),
-    onError: (caught) => setError(caught.message)
+    onError: (caught) => {
+      if (!isFieldError(caught)) return;
+      const field =
+        form.fields.find((item) => item.name === caught.payload?.field) || form.fields.find((item) => item.secret);
+      checks.setError(fieldId(field.name), caught.message);
+    }
   });
   return (
     <form
+      {...checks.formProps}
       className="cms-connect-option"
-      onSubmit={(event) => {
+      onSubmit={checks.guard((event) => {
         event.preventDefault();
-        setError("");
         connect.mutate();
-      }}
+      })}
     >
       <h3>{form.title}</h3>
       <p>{form.help}</p>
       {form.fields.map((field) => (
         <div key={field.name}>
-          <label htmlFor={`cms-${provider}-${field.name}`}>{field.label}</label>
+          <label htmlFor={fieldId(field.name)}>{field.label}</label>
           <input
             autoComplete="off"
-            id={`cms-${provider}-${field.name}`}
+            {...checks.fieldProps(fieldId(field.name), field.label)}
             onChange={(event) => setValues((old) => ({ ...old, [field.name]: event.target.value }))}
             placeholder={field.placeholder}
+            required={newLook && !field.optional}
             type={field.secret ? "password" : "text"}
             value={values[field.name] || ""}
           />
+          {checks.errorFor(fieldId(field.name))}
         </div>
       ))}
       <button className="app-button" disabled={connect.isPending} type="submit">
         {connect.isPending ? "Checking…" : <>Connect {form.title}</>}
       </button>
-      {error && (
+      {connect.error && !isFieldError(connect.error) && (
         <p className="cms-note cms-error" role="alert">
-          {error}
+          {connect.error.message}
         </p>
       )}
     </form>
@@ -137,11 +148,9 @@ function TokenForm({ provider, reportId }) {
 }
 
 function AppButton({ provider, label, help, reportId }) {
-  const [error, setError] = useState("");
   const start = useMutation({
     mutationFn: () => startCmsConnection(provider, { reportId }),
-    onSuccess: (data) => window.location.assign(data.authorizeUrl),
-    onError: (caught) => setError(caught.message)
+    onSuccess: (data) => window.location.assign(data.authorizeUrl)
   });
   return (
     <div className="cms-connect-option">
@@ -150,9 +159,9 @@ function AppButton({ provider, label, help, reportId }) {
       <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
         Connect {label}
       </button>
-      {error && (
+      {start.error && (
         <p className="cms-note cms-error" role="alert">
-          {error}
+          {start.error.message}
         </p>
       )}
     </div>
