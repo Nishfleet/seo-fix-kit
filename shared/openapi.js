@@ -82,7 +82,7 @@ const GBP_EDIT_BODY = {
 };
 
 const WEBHOOK_SIGNATURE_NOTE =
-  "Signed with x-seofixkit-signature: t=<unix time>,v1=<hex>, an HMAC-SHA256 of <t>.<raw body> keyed with the endpoint's whsec_ secret. Answer with any 2xx; other answers and timeouts are retried with back-off under the same delivery id.";
+  "Signed with x-seofixkit-signature: t=<unix time>,v1=<hex>, an HMAC-SHA256 of <t>.<raw body> keyed with the endpoint's whsec_ secret. Answer with any 2xx. A timeout, 408, 429 or 5xx is retried with back-off with the same event id in the body; any other answer, redirects included, is not retried.";
 
 function webhookDocs() {
   return Object.fromEntries(
@@ -118,7 +118,9 @@ function webhookDocs() {
                 }
               }
             },
-            responses: { "2XX": { description: "Received. Anything else is retried." } }
+            responses: {
+              "2XX": { description: "Received. 408, 429 and 5xx answers are retried; any other answer is not." }
+            }
           }
         }
       ];

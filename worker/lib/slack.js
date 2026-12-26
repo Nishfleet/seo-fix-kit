@@ -933,6 +933,14 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
           : largeCrawl(eventType, data, base);
 }
 
+const SLACK_SECTION_LIMIT = 3000;
+
+/** @param {string} body */
+const slackSection = (body) =>
+  body.length <= SLACK_SECTION_LIMIT
+    ? body
+    : `${body.slice(0, SLACK_SECTION_LIMIT - 1).replace(/(&[a-z]*|<[^>]*|[\ud800-\udbff])$/, "")}…`;
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -941,7 +949,7 @@ export function slackMessage(eventType, data = {}, origin = "https://seofixkit.c
   const message = alertParts(eventType, data, origin);
   /** @type {Array<{ type: string, text?: { type: string, text: string, emoji?: boolean }, elements?: { type: string, text: string }[] }>} */
   const blocks = [{ type: "header", text: { type: "plain_text", text: message.header.slice(0, 150), emoji: false } }];
-  if (message.body) blocks.push({ type: "section", text: { type: "mrkdwn", text: message.body } });
+  if (message.body) blocks.push({ type: "section", text: { type: "mrkdwn", text: slackSection(message.body) } });
   blocks.push({
     type: "context",
     elements: [{ type: "mrkdwn", text: `${link(message.action.url, message.action.label)} · SEO Fix Kit` }]
@@ -985,6 +993,7 @@ function fromMrkdwn(mrkdwn, doubleStars) {
  * @param {{ text: string, header: string, body: string, action: { url: string, label: string } }} message
  */
 function chatPayload(kind, message) {
+  const unlinked = (/** @type {string} */ text) => text.replace(/\]\(/g, "]\u200b(");
   if (kind === "discord") {
     return {
       content: message.text.slice(0, 1900),
@@ -993,15 +1002,16 @@ function chatPayload(kind, message) {
         {
           title: message.header.slice(0, 250),
           url: message.action.url,
-          description: fromMrkdwn(message.body, true).slice(0, 4000),
+          description: unlinked(fromMrkdwn(message.body, true)).slice(0, 4000),
           footer: { text: "SEO Fix Kit" }
         }
       ]
     };
   }
   if (kind === "googlechat") {
+    const plain = (/** @type {string} */ text) => text.replace(/<(?=[^\s=])/g, "‹");
     return {
-      text: `*${message.header}*${message.body ? `\n${fromMrkdwn(message.body, false)}` : ""}\n<${message.action.url}|${message.action.label.replace(/[|>]/g, "")}>`
+      text: `*${plain(message.header)}*${message.body ? `\n${plain(fromMrkdwn(message.body, false))}` : ""}\n<${message.action.url}|${message.action.label.replace(/[|>]/g, "")}>`
     };
   }
   return {
@@ -1015,7 +1025,7 @@ function chatPayload(kind, message) {
           version: "1.4",
           body: [
             { type: "TextBlock", text: message.header, weight: "Bolder", size: "Medium", wrap: true },
-            ...(message.body ? [{ type: "TextBlock", text: fromMrkdwn(message.body, true), wrap: true }] : [])
+            ...(message.body ? [{ type: "TextBlock", text: unlinked(fromMrkdwn(message.body, true)), wrap: true }] : [])
           ],
           actions: [{ type: "Action.OpenUrl", title: message.action.label, url: message.action.url }]
         }
@@ -1030,6 +1040,7 @@ function chatPayload(kind, message) {
  * @param {string} [origin]
  */
 export function chatMessage(kind, eventType, data = {}, origin = "https://seofixkit.com") {
+  if (eventType === "webhook.test") return chatConnectedMessage(kind, origin);
   if (kind === "slack") return slackMessage(eventType, data, origin);
   return chatPayload(kind, alertParts(eventType, data, origin));
 }
