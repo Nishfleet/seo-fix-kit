@@ -1792,6 +1792,14 @@ function ReportTabs({
 
   const arrival = view && !anchorView(fromHash) && shownView === active && location.type === "POP" ? location : null;
   useFocusRequest(arrival, () => focusInPlace(viewRef.current, { reveal: false }));
+  const headingAsked = useRef(Boolean(location.state?.focusHeading));
+  useEffect(() => {
+    if (!headingAsked.current || (isView(active) && !viewRef.current)) return;
+    headingAsked.current = false;
+    const focused = document.activeElement;
+    if (view && (!focused || focused === document.body || focused.id === "app-main"))
+      focusInPlace(viewRef.current, { reveal: false });
+  });
 
   function select(key, focus = false) {
     const hash = key === keys[0] ? "" : `#${key}`;
