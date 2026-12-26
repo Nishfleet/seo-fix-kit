@@ -1788,6 +1788,12 @@ function ReportTabs({
     if (placeOf(active) !== placeOf(shownView)) offsets.current[placeOf(shownView)] = window.scrollY;
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const heldAt = useRef(/** @type {number | null} */ (null));
+  useLayoutEffect(() => {
+    if (heldAt.current !== null) window.scrollTo(0, heldAt.current);
+    heldAt.current = null;
+  }, [shownView]);
+
   useLayoutEffect(() => {
     const left = lastShown.current;
     lastShown.current = shownView;
@@ -1829,6 +1835,7 @@ function ReportTabs({
   function select(key, focus = false) {
     const hash = key === keys[0] ? "" : `#${key}`;
     const opensView = isView(key) && !isView(active);
+    if (newLook && key !== active && !isView(key) && !isView(active)) heldAt.current = window.scrollY;
     navigate(`${location.pathname}${location.search}${hash}`, {
       replace: !opensView,
       state: opensView ? { ...location.state, reportView: true } : location.state
