@@ -60,6 +60,49 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
     .sort((a, b) => b.pages - a.pages || a.check.url.localeCompare(b.check.url));
 }
 
+const HELP_PATH =
+  /^\/(?:docs?|documentation|help|help-?cent(?:er|re)|support|kb|knowledge-?base|faqs?|guides?|manual)(?:\/|$)/i;
+const HELP_HOST = /^(?:docs|help|support|kb|learn)\./i;
+const SIGN_IN_SEGMENT = /\/(?:log-?in|sign-?in|signin|auth|sso|session|users\/sign_in|account\/login)(?:\/|$)/i;
+
+/** @param {string} value @returns {URL | null} */
+const parsedUrl = (value) => {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+};
+
+/** @description Help and docs addresses on the site that end on a sign-in page instead of the help itself, from the pages
+ * the crawl opened and the links it checked. AI answers lean on public help docs for "how does it work" and "is it worth
+ * it" questions, and crawlers never sign in.
+ * @param {import("../types").AuditPage[]} pages @param {string} startUrl
+ * @returns {Array<{ url: string, finalUrl: string }>} */
+export function helpDocsBehindSignIn(pages = [], startUrl = "") {
+  const siteHost = (parsedUrl(startUrl)?.hostname || "").replace(/^www\./, "");
+  /** @param {string} host */
+  const onSite = (host) => !siteHost || host === siteHost || host.endsWith(`.${siteHost}`);
+  /** @type {Map<string, string>} */
+  const found = new Map();
+  /** @param {string | undefined} from @param {string | undefined} to */
+  const consider = (from, to) => {
+    const start = parsedUrl(String(from || ""));
+    const end = parsedUrl(String(to || ""));
+    if (!start || !end || found.has(start.href)) return;
+    if (!onSite(start.hostname.replace(/^www\./, ""))) return;
+    if (!HELP_PATH.test(start.pathname) && !HELP_HOST.test(start.hostname)) return;
+    if (SIGN_IN_SEGMENT.test(start.pathname) || !SIGN_IN_SEGMENT.test(end.pathname)) return;
+    found.set(start.href, end.href);
+  };
+  for (const page of pages) {
+    consider(page.url, page.rendered?.finalUrl || page.finalUrl);
+    for (const check of page.linkChecks || [])
+      if (check.redirected || check.finalUrl) consider(check.url, check.finalUrl);
+  }
+  return [...found].map(([url, finalUrl]) => ({ url, finalUrl }));
+}
+
 /** @param {import("../types").ResourceCheck | null | undefined} check */
 export function isSlowResource(check) {
   return !check?.status && /timeout|timed out|aborted/i.test(String(check?.error || ""));
@@ -154,6 +197,24 @@ export function siteLinkFindings(
       workType: "technical"
     });
   }
+  const helpBehindSignIn = helpDocsBehindSignIn(pages, startUrl);
+  if (helpBehindSignIn.length && !plainRequestsBlocked)
+    add({
+      type: "issue",
+      severity: "warning",
+      title: "Help docs send visitors to a sign-in page",
+      why: "Buyers and AI answers lean on public help docs to learn how a product works and whether it's worth it. Search and AI crawlers never sign in, so docs behind a login can't be read, cited or found, and a buyer who isn't a customer yet hits a wall.",
+      evidence: helpBehindSignIn
+        .slice(0, 5)
+        .map(({ url, finalUrl }) => `${formatResourceUrl(url)} ends on ${formatResourceUrl(finalUrl)}`)
+        .join("; "),
+      fix: "Make the help articles that explain what the product does, how it works, setup and pricing public. Keep only account-specific pages behind the login, and link to the public docs from the sign-in page.",
+      acceptance: "Each listed address opens its help page without signing in.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/googlebot",
+      confidence: "needs-review",
+      effort: "1-3 h",
+      workType: "content"
+    });
   const sitewideBroken = sitewideBrokenLinks(
     pages.filter((page) => !isPrivateSignInPage(page)),
     isBrokenInternal
