@@ -24,9 +24,18 @@ const SSO_STATE_COOKIE = "sfk_sso_state";
 const SSO_STATE_TTL_SECONDS = 600;
 const SsoSettingsBody = body({ requireSso: z.boolean() });
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {{ domain: string, owner_email: string, require_sso: number }} SsoDomainRule A verified sso_domains row of an Agency workspace */
+/** @typedef {{ owner_email: string, require_sso: number, verify_token: string, verified_at: string | null }} SsoDomainRow */
+/** @typedef {{ state_hash: string, provider: string, verifier: string, nonce: string, return_to: string }} SsoStateRow */
+/** @typedef {{ provider?: string }} ProviderParams The route's path parameters */
+
+/** @param {string} providerId */
 const callbackPath = (providerId) => `/api/sso/${providerId}/callback`;
+/** @param {Request} request @param {string} providerId */
 const redirectUri = (request, providerId) => `${new URL(request.url).origin}${callbackPath(providerId)}`;
 
+/** @param {Request} request @param {string} value @param {number} maxAge */
 const stateCookie = (request, value, maxAge) =>
   stringifySetCookie({
     name: SSO_STATE_COOKIE,
@@ -38,6 +47,7 @@ const stateCookie = (request, value, maxAge) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request @param {string} location @param {string[]} [cookies] */
 function redirect(request, location, cookies = []) {
   const headers = secureHeaders({
     location: location.startsWith("http") ? location : `${new URL(request.url).origin}${location}`,
@@ -48,9 +58,11 @@ function redirect(request, location, cookies = []) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Request} request @param {string} outcome */
 const failed = (request, outcome) =>
   redirect(request, `/beta?sso=${encodeURIComponent(outcome)}`, [stateCookie(request, "", 0)]);
 
+/** @param {Env} env @param {string} domain @returns {Promise<SsoDomainRule | null>} */
 async function ssoDomainRow(env, domain) {
   if (!domain) return null;
   return env.WAITLIST_DB.prepare(
@@ -62,6 +74,7 @@ async function ssoDomainRow(env, domain) {
     .first();
 }
 
+/** @param {Env} env @param {string} email */
 async function agencySignInAllowed(env, email) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT 1 AS ok FROM (${AGENCY_WORKSPACE_OWNERS_SQL}) w WHERE w.owner_email = ?
@@ -76,6 +89,7 @@ async function agencySignInAllowed(env, email) {
   return Boolean(row);
 }
 
+/** @param {Request} request @param {Env} env */
 function getSsoProviders(request, env) {
   return jsonNoStore({
     ok: true,
@@ -83,6 +97,7 @@ function getSsoProviders(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function startQuota(request, env) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [
@@ -96,6 +111,7 @@ async function startQuota(request, env) {
   ]);
 }
 
+/** @param {Request} request @param {Env} env @param {ProviderParams} [params] */
 async function startSso(request, env, params) {
   const provider = ssoProvider(env, String(params?.provider || ""));
   if (!provider) return failed(request, "unavailable");
@@ -129,11 +145,13 @@ async function startSso(request, env, params) {
   return redirect(request, location, [stateCookie(request, state, SSO_STATE_TTL_SECONDS)]);
 }
 
+/** @param {Env} env @param {Request} request @param {string} providerId @param {string} state */
 async function consumeState(env, request, providerId, state) {
   const cookieState = cookieValue(request, SSO_STATE_COOKIE) || "";
   if (!state || !constantTimeEqual(state, cookieState)) return null;
   const stateHash = await sha256Hex(state);
   const now = new Date().toISOString();
+  /** @type {SsoStateRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT state_hash, provider, verifier, nonce, return_to FROM sso_states
      WHERE state_hash = ? AND provider = ? AND used_at IS NULL AND expires_at > ? LIMIT 1`
@@ -149,6 +167,7 @@ async function consumeState(env, request, providerId, state) {
   return Number(used.meta.changes) === 1 ? row : null;
 }
 
+/** @param {Request} request @param {Env} env @param {ProviderParams} [params] */
 async function finishSso(request, env, params) {
   const provider = ssoProvider(env, String(params?.provider || ""));
   if (!provider) return failed(request, "unavailable");
@@ -168,7 +187,10 @@ async function finishSso(request, env, params) {
     verified = await verifyIdToken(env, provider, idToken, { nonce: pending.nonce });
   } catch (error) {
     console.error("SSO sign-in failed", provider.id, error instanceof Error ? error.message : "unknown");
-    return failed(request, error?.name === "TimeoutError" ? `slow-${provider.id}` : "error");
+    return failed(
+      request,
+      /** @type {Error | undefined} */ (error)?.name === "TimeoutError" ? `slow-${provider.id}` : "error"
+    );
   }
   if (!verified.ok) {
     console.error("SSO token rejected", provider.id, verified.reason);
@@ -191,9 +213,12 @@ async function finishSso(request, env, params) {
   return redirect(request, pending.return_to, [session.cookie, stateCookie(request, "", 0)]);
 }
 
+/** @param {string} domain */
 const verificationName = (domain) => `_seofixkit-sso.${domain}`;
+/** @param {string} token */
 const verificationValue = (token) => `seofixkit-sso=${token}`;
 
+/** @param {Env} env @param {string} domain @returns {Promise<SsoDomainRow | null>} */
 async function domainRow(env, domain) {
   if (!domain) return null;
   return env.WAITLIST_DB.prepare(
@@ -203,11 +228,13 @@ async function domainRow(env, domain) {
     .first();
 }
 
+/** @param {Env} env @param {SignedInAccess} access */
 async function settingsFor(env, access) {
   const domain = emailDomain(access.ownerEmail);
   const unlocked = await hasAgencyWorkspace(env, access.ownerEmail, access);
   const row = await domainRow(env, domain);
   const mine = Boolean(row && row.owner_email === access.ownerEmail);
+  const own = /** @type {SsoDomainRow} read only when mine, which needs a row */ (row);
   return {
     ok: true,
     providers: ssoProviders(env),
@@ -215,20 +242,22 @@ async function settingsFor(env, access) {
     domain,
     eligible: Boolean(domain) && !isPublicEmailDomain(domain),
     claimedByOther: Boolean(row && !mine && row.verified_at),
-    requireSso: Boolean(mine && Number(row.require_sso) === 1),
-    verified: Boolean(mine && row.verified_at),
+    requireSso: Boolean(mine && Number(own.require_sso) === 1),
+    verified: Boolean(mine && own.verified_at),
     verification: mine
-      ? { type: "TXT", name: verificationName(domain), value: verificationValue(row.verify_token) }
+      ? { type: "TXT", name: verificationName(domain), value: verificationValue(own.verify_token) }
       : null
   };
 }
 
+/** @param {Request} request @param {Env} env */
 async function getSsoSettings(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return jsonNoStore(await settingsFor(env, access));
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveSsoSettings(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -273,6 +302,7 @@ async function saveSsoSettings(request, env) {
   return jsonNoStore(await settingsFor(env, access));
 }
 
+/** @param {Request} request @param {Env} env */
 async function verifySsoDomain(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -284,10 +314,15 @@ async function verifySsoDomain(request, env) {
     return json({ error: "Turn on single sign-on first to get your DNS record." }, 409);
   }
   if (current.verified) return jsonNoStore(current);
-  const check = await dnsRecordCheck(current.verification.name, "TXT", (data) =>
-    normalizeDnsTxt(data).includes(current.verification.value)
+  const verification = current.verification;
+  const check = await dnsRecordCheck(verification.name, "TXT", (/** @type {unknown} */ data) =>
+    normalizeDnsTxt(data).includes(verification.value)
   );
-  if (!check.ok) return json({ ...current, error: check.error }, 409);
+  if (!check.ok)
+    return json(
+      { ...current, error: /** @type {{ error?: string }} a failed check carries its error */ (check).error },
+      409
+    );
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
     `UPDATE sso_domains SET verified_at = ?, updated_at = ? WHERE domain = ? AND owner_email = ? AND verified_at IS NULL`

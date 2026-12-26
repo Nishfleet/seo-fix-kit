@@ -8,6 +8,7 @@ import { linkProfileTeaser } from "../../../shared/link-graph.js";
 import { backlinksFor, refPairs } from "../../lib/backlinks.js";
 import { teaserLock } from "./common.js";
 
+/** @param {Request} request @param {Env} env */
 export async function apiPageCheck(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -15,10 +16,11 @@ export async function apiPageCheck(request, env) {
   if (!fullAccess) return runPageCheck(request, env, { teaser: true });
   return runPageCheck(request, env, {
     teaser: false,
-    quotaChecks: (hostname) => paidApiCheckQuotaChecks(access.apiTokenId, hostname)
+    quotaChecks: (/** @type {string} */ hostname) => paidApiCheckQuotaChecks(access.apiTokenId, hostname)
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiLinkProfile(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

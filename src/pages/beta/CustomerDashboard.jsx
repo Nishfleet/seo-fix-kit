@@ -18,16 +18,18 @@ import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
-import { sentenceCase } from "../../lib/sentence-case.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
-import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
 
 const EmptyArt = lazy(() => import("../../components/look/EmptyArt.jsx"));
 const IntegrationsTab = lazy(() => import("./IntegrationsTab.jsx"));
+const WebhookEventsEditor = lazy(() => import("./WebhookEvents.jsx"));
+const WebhookEventName = lazy(() =>
+  import("./WebhookEvents.jsx").then((module) => ({ default: module.WebhookEventName }))
+);
 
 const MyFixes = lazy(() => import("./MyFixes.jsx"));
 
@@ -251,76 +253,15 @@ const SecretBox = ({ title, value, copyRef = undefined }) => (
 
 const API_KEY_LIMIT = 5;
 
-function webhookEventLabel(event, newLook) {
-  const label = WEBHOOK_EVENT_DETAILS[event]?.[0] || event;
-  return newLook ? sentenceCase(label) : label;
-}
-
-function webhookEventsSummary(webhook, newLook) {
+function webhookEventsSummary(webhook) {
   if (webhook.eventsMode === "default") return "Default chat alerts, new ones included";
   if (webhook.eventsMode === "all") return "Every event, new ones included";
   const events = webhook.events || [];
-  return events.length === 1 ? webhookEventLabel(events[0], newLook) : `${events.length} chosen events`;
-}
-
-function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
-  const newLook = useNewLook();
-  const chat = webhook.kind && webhook.kind !== "webhook";
-  const [mode, setMode] = useState(webhook.eventsMode || "chosen");
-  const [picked, setPicked] = useState(webhook.events || []);
-  const choices = [
-    ...(chat ? [["default", "Default chat alerts", "Alerts we add later reach this channel too."]] : []),
-    ["all", "Every event", "Includes every event we add later."],
-    ["chosen", "Only these events", "Pick from the list below."]
-  ];
+  if (events.length !== 1) return `${events.length} chosen events`;
   return (
-    <form
-      className="webhook-events-editor"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSave(mode === "chosen" ? picked : mode);
-      }}
-    >
-      <fieldset className="webhook-sites">
-        <legend>Which alerts go here</legend>
-        {choices.map(([value, label, hint]) => (
-          <label key={value} title={hint}>
-            <input
-              checked={mode === value}
-              name={`events-${webhook.id}`}
-              onChange={() => setMode(value)}
-              type="radio"
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
-      {mode === "chosen" && (
-        <fieldset className="webhook-sites">
-          <legend>Events</legend>
-          {WEBHOOK_EVENTS.map((event) => (
-            <label key={event} title={WEBHOOK_EVENT_DETAILS[event]?.[1] || event}>
-              <input
-                checked={picked.includes(event)}
-                onChange={(change) =>
-                  setPicked(change.target.checked ? [...picked, event] : picked.filter((item) => item !== event))
-                }
-                type="checkbox"
-              />
-              {webhookEventLabel(event, newLook)}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <div className="webhook-events-actions">
-        <button className="app-button" disabled={busy || (mode === "chosen" && !picked.length)} type="submit">
-          Save alerts
-        </button>
-        <button className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
-          Cancel
-        </button>
-      </div>
-    </form>
+    <Suspense fallback={events[0]}>
+      <WebhookEventName event={events[0]} />
+    </Suspense>
   );
 }
 
@@ -886,7 +827,7 @@ export function DeveloperApiPanel({
                       </span>
                     </span>
                     <span role="cell" className="app-table-muted">
-                      {webhookEventsSummary(webhook, newLook)}
+                      {webhookEventsSummary(webhook)}
                       {webhook.lastDeliveryStatus ? <>{` · last delivery: ${webhook.lastDeliveryStatus}`}</> : ""}
                     </span>
                     <span role="cell" className="app-table-action">
@@ -919,14 +860,16 @@ export function DeveloperApiPanel({
                       />
                     </span>
                     {editingHook === webhook.id && (
-                      <WebhookEventsEditor
-                        busy={busy}
-                        onCancel={() => setEditingHook("")}
-                        onSave={async (events) => {
-                          if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
-                        }}
-                        webhook={webhook}
-                      />
+                      <Suspense fallback={null}>
+                        <WebhookEventsEditor
+                          busy={busy}
+                          onCancel={() => setEditingHook("")}
+                          onSave={async (events) => {
+                            if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
+                          }}
+                          webhook={webhook}
+                        />
+                      </Suspense>
                     )}
                   </div>
                 ))}

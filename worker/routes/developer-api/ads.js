@@ -9,6 +9,8 @@ import { body, parseJsonBody, z } from "../../lib/validation.js";
 import { aiPausedResponse, isAiBudgetError } from "../../lib/ai-spend-guard.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./common.js";
 
+/** @typedef {import("../../lib/serializers.js").ReportFinding} ReportFinding */
+
 const ApiAdCopyBody = body({
   landing_url: z.string().max(2000).nullish(),
   keywords: z.array(z.string().max(80)).max(30).optional()
@@ -31,6 +33,7 @@ const ApiAdDraftBody = body({
   confirm: z.literal(true)
 });
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetPaidAds(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -58,8 +61,10 @@ export async function apiGetPaidAds(request, env) {
       paidAds: paidAdsTeaser(paidAds)
     });
   const issues = (resolved.report.findings || [])
-    .filter((finding) => PAID_ADS_TITLES.includes(finding.title))
-    .map((finding) => apiIssueResponse(finding));
+    .filter((/** @type {ReportFinding} */ finding) =>
+      PAID_ADS_TITLES.includes(/** @type {string} a finding with no title matches none */ (finding.title))
+    )
+    .map((/** @type {ReportFinding} */ finding) => apiIssueResponse(finding));
   const applied =
     paidAds.account || paidAds.microsoftAccount || paidAds.openaiAccount
       ? await listAppliedChanges(env, access.ownerEmail, resolved.report.id)
@@ -75,6 +80,7 @@ export async function apiGetPaidAds(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiWriteAdCopy(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -103,6 +109,7 @@ export async function apiWriteAdCopy(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiApplyAdsChanges(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -135,12 +142,15 @@ export async function apiApplyAdsChanges(request, env) {
   } catch (error) {
     if (error instanceof AdsChangeError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore(
-      { error: `Google Ads didn't take the changes: ${String(error?.message || "error").slice(0, 200)}` },
+      {
+        error: `Google Ads didn't take the changes: ${String(/** @type {Error | undefined} */ (error)?.message || "error").slice(0, 200)}`
+      },
       502
     );
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiPublishAdDraft(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -180,7 +190,9 @@ export async function apiPublishAdDraft(request, env) {
   } catch (error) {
     if (error instanceof AdsChangeError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore(
-      { error: `The ad account didn't take the ad: ${String(error?.message || "error").slice(0, 200)}` },
+      {
+        error: `The ad account didn't take the ad: ${String(/** @type {Error | undefined} */ (error)?.message || "error").slice(0, 200)}`
+      },
       502
     );
   }

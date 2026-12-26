@@ -332,7 +332,7 @@ export function multiKeywordGap(ownRows, rivals, { ownDomain = "", limit = RESEA
 }
 
 export const BACKLINK_LIST_ROWS = 100;
-export const BACKLINK_LIST_COST_USD = Number((0.02 + 0.00003 * BACKLINK_LIST_ROWS).toFixed(4));
+export const BACKLINK_LIST_COST_USD = Number((0.024 + 0.000036 * BACKLINK_LIST_ROWS).toFixed(4));
 export const BACKLINK_REPORTS = Object.freeze([
   "backlinks",
   "referring_domains",
@@ -344,7 +344,7 @@ export const BACKLINK_REPORTS = Object.freeze([
 ]);
 export const INTERSECT_MAX_RIVALS = 3;
 export const BULK_MAX_TARGETS = 200;
-export const BULK_LINKS_COST_USD = (count) => Number((0.02 + 0.00003 * count).toFixed(4));
+export const BULK_LINKS_COST_USD = (count) => Number((0.024 + 0.000036 * count).toFixed(4));
 export const BULK_TRAFFIC_COST_USD = (count) => Number((0.01 + 0.0001 * count).toFixed(4));
 export const bulkCostUsd = (count) =>
   Number((2 * BULK_LINKS_COST_USD(count) + BULK_TRAFFIC_COST_USD(count)).toFixed(4));

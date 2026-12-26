@@ -1,8 +1,0 @@
-TS2339: Property 'byFeature' does not exist on type '{ budgetUsd: number | null; creditsUsd: number; totalUsd: number | null; spentUsd: number; leftUsd: number 
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.

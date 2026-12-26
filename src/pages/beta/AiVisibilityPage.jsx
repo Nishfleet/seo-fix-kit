@@ -6,6 +6,8 @@ import { Icon } from "../../components/Icon.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
+import { useUrlState } from "../../lib/use-url-state.js";
 import {
   addAiVisibilitySite,
   fetchAiVisibility,
@@ -186,10 +188,13 @@ export function AiVisibilityPage() {
 }
 
 function Head({ title, description = null, actions = null, children = null }) {
+  const heading = useArrivalHeading();
   return (
     <header className="aiv-head">
       <div className="aiv-head-text">
-        <h1>{title}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
         {description && <p>{description}</p>}
         {children}
       </div>
@@ -615,7 +620,7 @@ function Questions({ summary, engines, onOpen }) {
     { key: "missing", label: "Not mentioned", rows: rows.filter((row) => !row.named) },
     { key: "lost", label: "Lost a citation", rows: rows.filter((row) => row.lost) }
   ].filter((tab) => tab.key !== "lost" || tab.rows.length);
-  const [tab, setTab] = useState("all");
+  const [tab, setTab] = useUrlState("questions", "all", { push: true });
   const [all, setAll] = useState(false);
   const current = tabs.find((entry) => entry.key === tab) || tabs[0];
   const shown = all ? current.rows : current.rows.slice(0, ROWS_SHOWN);
@@ -826,7 +831,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
     { key: "missed", label: "Not named in every answer", rows: rows.filter(rowMissed) },
     { key: "lost", label: "Lost a citation", rows: rows.filter((row) => row.lost) }
   ].filter((tab) => tab.key !== "lost" || tab.rows.length);
-  const [tab, setTab] = useState("all");
+  const [tab, setTab] = useUrlState("questions", "all", { push: true });
   const [all, setAll] = useState(false);
   const current = tabs.find((entry) => entry.key === tab) || tabs[0];
   const shown = all ? current.rows : current.rows.slice(0, ROWS_SHOWN);

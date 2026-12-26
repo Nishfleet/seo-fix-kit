@@ -6981,13 +6981,15 @@
 }
 
 /* Where the lead would still push that action below the first screen (pricing on phones, a live tool on a 320px
-   phone), the lead follows it too: the headline already names the offer or the tool. */
+   phone), the lead follows it too: the headline already names the offer or the tool. Pricing keeps its one-sentence
+   lead under the headline and moves only the rest. */
 @media (max-width: 760px) {
   :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-text {
     display: contents;
   }
 
-  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-text > .lead {
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-text > .lead-more {
+    margin-top: 24px;
     order: 2;
   }
 }
@@ -7640,6 +7642,248 @@
   color: var(--ink);
   font-size: 17px;
   line-height: 1.65;
+}
+
+/* Hubs whose search box is the main action (tools, integrations, checks, glossary) keep it in the hero, straight under
+   the lead: phones reach it before the picture, and from 1024px it sits under the lead instead of under the picture. */
+:root[data-look="new"] body[data-site-header] main > :is(.hero, .enter) :is(.list-filter, .list-tools) {
+  margin: 24px 0 0;
+}
+
+:root[data-look="new"] body[data-site-header] main > :is(.hero, .enter) .list-tools > :is(.list-filter, .group-chips) {
+  margin: 0;
+}
+
+/* In the hero's narrower column the chips wrap to two rows, so they take their wired layout from the start and the
+   hero keeps its height when the script wires them up. */
+@media (min-width: 601px) {
+  :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter) .list-tools > .group-chips {
+    display: block;
+    line-height: 0;
+    text-wrap: balance;
+  }
+}
+
+/* Tool panels on phones: Example and Clear are bordered buttons, so they line up with the panel heading by their
+   edge, and keep a full gap from it when they share its line. */
+@media (max-width: 640px) {
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions {
+    margin-inline-start: 0;
+  }
+}
+
+/* A live tool's finished check scrolls its whole result panel, heading included, clear of the sticky header. */
+:root[data-look="new"] body[data-site-header] main .tool-output-panel {
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+/* Without JavaScript a live tool has no Check button, so its result panel drops the "press Check" tip and the ready
+   status, and says where the result would appear. */
+:root[data-look="new"]:not(.js) body[data-site-header] main .tool-workspace.is-live [data-tool-output] {
+  display: none;
+}
+
+/* A hero with no picture can hold the page's own first block in a panel beside the text (the myths list, a template's
+   "Use it when"): moved there, not repeated, on a tinted well like the pictures. On phones it follows the text. */
+:root[data-look="new"] body[data-site-header] main > .hero-split > .hero-panel {
+  background: var(--surface-well);
+  border-radius: 12px;
+  margin: 24px 0 0;
+  padding: 12px;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-panel-card {
+  background: var(--surface-card);
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-panel-head {
+  border-bottom: 1px solid var(--line-2);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0;
+  line-height: 1.4;
+  margin: 0 0 4px;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-panel :is(.myth-index, .check-list) {
+  columns: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-panel :is(.myth-index, .check-list) > li {
+  border-top: 1px solid var(--line-2);
+  margin: 0;
+  max-width: none;
+  padding: 10px 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-panel :is(.myth-index, .check-list) > li:first-child {
+  border-top: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main > .hero-split .hero-copy > .growth-actions {
+  margin: 24px 0 0;
+}
+
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main > .hero-split > .hero-panel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .hero-split > .hero-panel-wide {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .hero-panel-wide .myth-index {
+    column-gap: 40px;
+    columns: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .hero-panel-wide .myth-index > li {
+    break-inside: avoid;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .hero-panel-wide .myth-index > li:nth-child(5) {
+    border-top: 0;
+  }
+}
+
+/* An issue with three checks or fewer lists every check, with its area and severity, instead of a near-empty strip
+   of squares; phones keep all of its rows. */
+@media (max-width: 760px) {
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .hero-art
+    .art-card
+    .art-rows.art-few
+    > li.art-row:nth-child(n + 3) {
+    display: grid;
+  }
+}
+
+/* An integration's picture shows its setup as one numbered square per step, and the plan it needs, at every width. */
+:root[data-look="new"] main .art-facts {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+:root[data-look="new"] main .art-facts li {
+  align-items: center;
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 3.5em auto minmax(0, 1fr);
+  padding: 10px 0 0;
+}
+
+:root[data-look="new"] main .art-facts li + li {
+  margin-top: 10px;
+}
+
+:root[data-look="new"] main .art-facts span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] main .art-facts em {
+  color: var(--ink);
+  font-style: normal;
+}
+
+:root[data-look="new"] main .art-facts li:last-child em {
+  grid-column: 2 / -1;
+}
+
+:root[data-look="new"] main .art-steps {
+  display: flex;
+  gap: 6px;
+}
+
+:root[data-look="new"] main .art-steps i {
+  background: var(--accent-soft);
+  border-radius: 4px;
+  color: var(--accent-hover);
+  display: grid;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: var(--weight-semibold);
+  height: 22px;
+  place-items: center;
+  width: 22px;
+}
+
+/* Pricing: one short lead under the headline; the rest of the lead reads straight after it from 761px, and on phones
+   follows the plans, so the plans stay in the first screen without parting the headline from its lead. */
+:root[data-look="new"] body[data-site-header] main .lead-more {
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1.55;
+  margin: 8px 0 0;
+  max-width: 680px;
+}
+
+/* On short phone screens (640px tall and the like) even the one-sentence lead would push the sign-up button out of
+   the first screen, so it follows the plans too. */
+@media (max-width: 760px) and (max-height: 700px) {
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-text > .lead {
+    order: 2;
+  }
+}
+
+/* On phones the Fix Pack picture names all six files, two to a row, instead of cutting the list to two. */
+@media (max-width: 760px) {
+  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-files .art-card .art-files {
+    display: grid;
+    gap: 0 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-files .art-card .art-files > li:nth-child(n) {
+    border-top: 1px solid var(--line-2);
+    display: block;
+    padding: 8px 0;
+  }
+
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .hero-art.art-is-files
+    .art-card
+    .art-files
+    > li:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-files .art-files span {
+    display: none;
+  }
+}
+
+:root[data-look="new"] main .art-pick-note {
+  border-top: 1px solid var(--line-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 0;
+  padding-top: 10px;
+}
+
+/* A tally's "+ N more weeks of changes" row names its rows and their unit, so its label takes the map column too. */
+:root[data-look="new"] main .art-tally .art-more > span:first-child {
+  grid-column: span 2;
+}
+
+:root[data-look="new"] main .art-tally .art-more > span:empty {
+  display: none;
 }
 
 /* Long reading pages (security, methodology): FAQ answers and panel prose read like the running text around them,
