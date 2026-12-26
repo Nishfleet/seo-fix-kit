@@ -4,6 +4,7 @@ import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { toast } from "../../lib/toast.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -224,6 +225,7 @@ function AddSite({ isFounder, onClose, fieldRef, onSiteClaim, onSiteHostChange, 
 function SitesList(props) {
   const { accountData, message, onRetry, onScheduleAll, scheduleMessage, scheduleStatus, siteStatus, status } = props;
   const location = useLocation();
+  const heading = useArrivalHeading();
   const loaded = Boolean(accountData);
   const sites = accountData?.sites || [];
   const schedules = accountData?.schedules || [];
@@ -309,6 +311,7 @@ function SitesList(props) {
         title="Sites"
         description="Each site you own, its score and its weekly check. Open one to see every page."
         actions={addButton}
+        headingRef={heading}
       />
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
       {addPanel}
@@ -743,8 +746,9 @@ function SiteSettings({ entry, accountData, ...props }) {
             disabled={siteStatus === "loading"}
             label="Remove"
             onConfirm={async () => {
-              await onSiteRemove(site.host);
-              navigate("/beta/sites");
+              const removed = await onSiteRemove(site.host);
+              navigate("/beta/sites", removed === false ? undefined : { state: { focusHeading: true } });
+              if (removed !== false) toast(`${site.host} removed.`);
             }}
           />
         </section>

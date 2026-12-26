@@ -36,6 +36,7 @@ import {
   trackersQuery
 } from "./report-view-queries.js";
 import { queryKeys } from "../../lib/queries.js";
+import { panelCode } from "./panel-code.js";
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient
  * @param {string} reportId
@@ -123,16 +124,61 @@ const insightsWarmed = new WeakMap();
 export function warmInsights(queryClient, report) {
   let warmed = insightsWarmed.get(report);
   if (!warmed) {
-    const settling = Promise.allSettled([
-      ...insightQueries(report).map((options) => queryClient.ensureQueryData(options)),
-      warmOutreach(queryClient, report),
-      import("./InsightsOverviewNew.jsx")
-    ]);
-    settling.then((value) => Object.assign(settling, { status: "fulfilled", value }));
-    warmed = settling;
+    warmed = markSettled(
+      Promise.allSettled([
+        ...insightQueries(report).map((options) => queryClient.ensureQueryData(options)),
+        warmOutreach(queryClient, report),
+        import("./InsightsOverviewNew.jsx")
+      ])
+    );
     insightsWarmed.set(report, warmed);
   }
   return warmed;
+}
+
+/** @param {Promise<unknown>} settling @returns {Promise<unknown> & { status?: string, value?: unknown }} the same
+ *   promise, marked fulfilled once it settles, so use() reads it at once from then on */
+function markSettled(settling) {
+  settling.then((value) => Object.assign(settling, { status: "fulfilled", value }));
+  return settling;
+}
+
+/** @typedef {Promise<unknown> & { status?: string, value?: unknown }} Marked */
+
+/** @type {WeakMap<object, Marked>} */
+const insightsCode = new WeakMap();
+
+/** @param {Record<string, any>} report @param {import("react").ReactNode} panels the Insights panels the view lists
+ * @returns {Marked} settles once the code of every lazy panel among them is in, all asked for at once. One promise per
+ *   report, marked fulfilled once it settles. */
+export function insightPanelCode(report, panels) {
+  let code = insightsCode.get(report);
+  if (!code) {
+    code = markSettled(panelCode(panels));
+    insightsCode.set(report, code);
+  }
+  return code;
+}
+
+/** @type {WeakMap<object, Marked>} */
+const insightsDrawable = new WeakMap();
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient
+ * @param {Record<string, any>} report
+ * @param {Marked} code the panels' code, from insightPanelCode
+ * @returns {Promise<unknown>} settles once every Insights panel can draw: its own data in the cache and its code in, asked for
+ *   side by side, so a cold Insights waits for the slowest request rather than for each panel's code in turn. When both
+ *   are already in (after the idle warm-up), it is fulfilled from the start, so the view draws without waiting. */
+export function insightsDrawn(queryClient, report, code) {
+  let drawn = insightsDrawable.get(report);
+  if (!drawn) {
+    const parts = /** @type {Marked[]} */ ([warmInsights(queryClient, report), code]);
+    drawn = parts.every((part) => part.status === "fulfilled")
+      ? Object.assign(Promise.resolve(), { status: "fulfilled", value: undefined })
+      : markSettled(Promise.all(parts));
+    insightsDrawable.set(report, drawn);
+  }
+  return drawn;
 }
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient

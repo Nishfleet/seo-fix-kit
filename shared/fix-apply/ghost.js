@@ -1,6 +1,15 @@
 import { headWithJsonLd, jsonLdFromHead, nullable } from "./head-html.js";
-import { ALT_KEYS, altSource, comparableHost, imageSrcKey, isAltKey } from "./ops.js";
+import { ALT_PREFIX, altSource, comparableHost, imageSrcKey, isAltKey } from "./ops.js";
 
+/** @typedef {import("./types").FixRequest} FixRequest */
+/** @typedef {import("./types").StatusError} StatusError */
+/** @typedef {import("./types").FixConnection<{ adminUrl: string }, { adminKey: string }>} GhostConnection */
+/** @typedef {import("./types").FixTarget & { id: string, kind: string, featureImage?: string | null }} GhostTarget */
+/** @typedef {{ id?: string | number, title?: unknown, name?: unknown, updated_at?: unknown, codeinjection_head?: string, feature_image?: string, feature_image_alt?: unknown, [field: string]: unknown }} GhostItem */
+/** @typedef {{ [field: string]: unknown, errors?: { message?: unknown }[], site?: { url?: string, title?: string } }} GhostResponse */
+/** @typedef {{ kind: "none", slug?: undefined } | { kind: "paged", page: number, slug?: undefined } | { kind: "tag" | "author" | "content", slug: string }} GhostRoute */
+
+/** @type {Record<string, string>} */
 const FIELDS = {
   title: "meta_title",
   description: "meta_description",
@@ -9,9 +18,10 @@ const FIELDS = {
   "og:description": "og_description",
   "og:image": "og_image"
 };
-const KEYS = [...Object.keys(FIELDS), "jsonLd", ALT_KEYS];
 const TAG_KEYS = [...Object.keys(FIELDS), "jsonLd"];
 
+/** @param {string} [pageUrl]
+ * @returns {GhostRoute} */
 export function ghostRoute(pageUrl = "") {
   let parts;
   try {
@@ -19,19 +29,26 @@ export function ghostRoute(pageUrl = "") {
   } catch {
     return { kind: "none" };
   }
-  const paged = parts.length >= 2 && parts.at(-2) === "page" && /^\d+$/.test(parts.at(-1));
+  const paged = parts.length >= 2 && parts.at(-2) === "page" && /^\d+$/.test(parts.at(-1) || "");
   if (paged) return { kind: "paged", page: Number(parts.at(-1)) };
   const at = parts.findIndex((part) => part === "tag" || part === "author");
-  if (at >= 0 && parts.length === at + 2) return { kind: parts[at], slug: parts[at + 1] };
+  if (at >= 0 && parts.length === at + 2)
+    return {
+      kind: /** @type {"tag" | "author"} @description findIndex matched one of these two words */ (parts[at]),
+      slug: parts[at + 1]
+    };
   return { kind: "content", slug: parts.at(-1) || "" };
 }
 
+/** @param {ArrayBuffer | Uint8Array} bytes */
 const base64Url = (bytes) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
+/** @param {string} text */
 const textBytes = (text) => new TextEncoder().encode(text);
+/** @param {string} hex */
 const hexBytes = (hex) => Uint8Array.from(hex.match(/../g) || [], (pair) => parseInt(pair, 16));
 
 export function parseGhostAdminKey(value = "") {
@@ -53,6 +70,8 @@ export function normalizeGhostUrl(value = "") {
   }
 }
 
+/** @param {string} adminKey
+ * @param {number} [now] */
 export async function ghostToken(adminKey, now = Date.now()) {
   const key = parseGhostAdminKey(adminKey);
   if (!key) throw new Error("That Ghost Admin API key is not in the id:secret form.");
@@ -70,6 +89,12 @@ export async function ghostToken(adminKey, now = Date.now()) {
   return `${header}.${payload}.${base64Url(signature)}`;
 }
 
+/** @param {FixRequest} request
+ * @param {Pick<GhostConnection, "meta" | "credentials">} connection
+ * @param {string} method
+ * @param {string} path
+ * @param {unknown} [body]
+ * @returns {Promise<GhostResponse | null>} */
 export async function ghostJson(request, connection, method, path, body = undefined) {
   const response = await request(`${connection.meta.adminUrl}/ghost/api/admin${path}`, {
     method,
@@ -81,28 +106,56 @@ export async function ghostJson(request, connection, method, path, body = undefi
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  const data = await response.json().catch(() => null);
+  const data = /** @type {GhostResponse | null} @description the Ghost Admin API answers JSON objects */ (
+    await response.json().catch(() => null)
+  );
   if (!response.ok) {
-    const error = new Error(`Ghost: ${String(data?.errors?.[0]?.message || `HTTP ${response.status}`).slice(0, 300)}`);
+    const error = /** @type {StatusError} */ (
+      new Error(`Ghost: ${String(data?.errors?.[0]?.message || `HTTP ${response.status}`).slice(0, 300)}`)
+    );
     error.status = response.status;
     throw error;
   }
   return data;
 }
 
+/** @param {{ url?: string } | null} [site] */
 export function ghostSiteHost(site = {}) {
   return comparableHost(site?.url || "");
 }
 
+/** @param {GhostResponse | null} data
+ * @param {string} plural posts, pages or tags
+ * @returns {GhostItem | undefined} */
+const firstItem = (data, plural) =>
+  /** @type {GhostItem[] | undefined} @description Ghost answers { posts | pages | tags: [item] } */ (
+    data?.[plural]
+  )?.[0];
+
+/** @param {unknown} error */
+const statusOf = (error) => /** @type {StatusError} @description ghostJson throws StatusError */ (error).status;
+
+/** @param {{ request: FixRequest }} deps
+ * @returns {import("./types").FixAdapter<GhostConnection, GhostTarget>} */
 export function createGhostAdapter({ request }) {
+  /** @param {GhostConnection} connection
+   * @param {GhostTarget} target */
   const readItem = async (connection, target) =>
-    (await ghostJson(request, connection, "GET", `/${target.kind}s/${encodeURIComponent(target.id)}/`))?.[
+    firstItem(
+      await ghostJson(request, connection, "GET", `/${target.kind}s/${encodeURIComponent(target.id)}/`),
       `${target.kind}s`
-    ]?.[0] || null;
+    ) || null;
   return {
     provider: "ghost",
     label: "Ghost",
-    supportedKeys: (connection, target) => (target?.kind === "tag" ? TAG_KEYS : KEYS),
+    supportedKeys: (connection, target) => {
+      if (target?.kind === "tag") return TAG_KEYS;
+      return target?.featureImage ? [...TAG_KEYS, `${ALT_PREFIX}${target.featureImage}`] : TAG_KEYS;
+    },
+    handEdit: (op) =>
+      isAltKey(op.key)
+        ? { reason: "Ghost can set alt text on the feature image only. Use the edge for others." }
+        : null,
     async resolve(connection, pageUrl) {
       const route = ghostRoute(pageUrl);
       if (route.kind === "paged")
@@ -118,7 +171,7 @@ export function createGhostAdapter({ request }) {
       if (route.kind === "tag") {
         try {
           const data = await ghostJson(request, connection, "GET", `/tags/slug/${encodeURIComponent(route.slug)}/`);
-          const tag = data?.tags?.[0];
+          const tag = firstItem(data, "tags");
           if (tag?.id)
             return {
               ok: true,
@@ -130,7 +183,7 @@ export function createGhostAdapter({ request }) {
               }
             };
         } catch (error) {
-          if (error.status !== 404) throw error;
+          if (statusOf(error) !== 404) throw error;
         }
         return { ok: false, reason: `Ghost has no tag with the slug "${route.slug}".` };
       }
@@ -140,19 +193,20 @@ export function createGhostAdapter({ request }) {
       for (const kind of ["post", "page"]) {
         try {
           const data = await ghostJson(request, connection, "GET", `/${kind}s/slug/${encodeURIComponent(slug)}/`);
-          const item = data?.[`${kind}s`]?.[0];
+          const item = firstItem(data, `${kind}s`);
           if (item?.id)
             return {
               ok: true,
               target: {
                 id: String(item.id),
                 kind,
+                featureImage: item.feature_image || null,
                 label: String(item.title || slug).slice(0, 200),
                 adminUrl: `${connection.meta.adminUrl}/ghost/#/editor/${kind}/${item.id}`
               }
             };
         } catch (error) {
-          if (error.status !== 404) throw error;
+          if (statusOf(error) !== 404) throw error;
         }
       }
       return { ok: false, reason: `Ghost has no post or page with the slug "${slug}".` };
@@ -175,6 +229,7 @@ export function createGhostAdapter({ request }) {
     async write(connection, target, values) {
       const item = await readItem(connection, target);
       if (!item) throw new Error("Ghost could not find that item any more.");
+      /** @type {Record<string, unknown>} */
       const update = target.kind === "tag" ? {} : { updated_at: item.updated_at };
       for (const [key, value] of Object.entries(values)) {
         if (key === "jsonLd") update.codeinjection_head = headWithJsonLd(item.codeinjection_head, value);

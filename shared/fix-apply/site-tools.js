@@ -1,11 +1,22 @@
 import { brandVoice } from "../ai-page-fixes.js";
 import { normalizeRobotsTxt, siteSettingsUrl } from "./ops.js";
 
+/** @typedef {{ externalLinks?: { href: string }[], appleTouchIcon?: string, openGraph?: { image?: string }, favicon?: string, generator?: string, scripts?: { src?: string }[], stylesheets?: { href?: string }[], images?: { src?: string }[] }} PageFacts */
+/** @typedef {{ url?: string, finalUrl?: string, ok?: boolean, status?: number, static?: PageFacts, rendered?: PageFacts, linkChecks?: ({ kind?: string, status?: unknown, url?: string } | null)[], indexability?: { indexable?: boolean } }} SitePage */
+/** @typedef {{ agent: string }} BlockedBot */
+/** @typedef {{ sitemaps?: string[], blockedSearch?: BlockedBot[], blockedAnswerBots?: BlockedBot[] }} CrawlerAccess */
+/** @typedef {{ url?: string, origin?: string, pages?: SitePage[], crawlerAccess?: CrawlerAccess | null, sitemapUrls?: string[], findings?: { title?: string }[], platformSeoAudit?: { checks?: { wordpressCrawlCleanup?: Record<string, unknown[] | undefined> | null } } | null }} SiteReport @description the parts of an audit report these helpers read */
+/** @typedef {{ pageUrl: string, key: string, value: string, issueIds: string[] }} SuggestedOp */
+/** @typedef {{ page: (path: string) => string[], title: (value: unknown) => string, description: (value: unknown) => string, jsonLd: () => string, alt: (value: unknown, src: string) => string, save: string }} StepRecipe */
+
 const SOCIAL =
   /^(?:www\.)?(facebook\.com|instagram\.com|linkedin\.com|x\.com|twitter\.com|youtube\.com|tiktok\.com|pinterest\.com|github\.com|threads\.net|bsky\.app|mastodon\.social|wikipedia\.org|wikidata\.org|crunchbase\.com|g2\.com|trustpilot\.com)$/i;
 
+/** @param {SitePage} [page]
+ * @returns {PageFacts} */
 const view = (page = {}) => ({ ...(page.static || {}), ...(page.rendered || {}) });
 
+/** @param {SiteReport} [report] */
 export function buildSiteSchema(report = {}) {
   const pages = report.pages || [];
   const voice = brandVoice(report);
@@ -17,7 +28,7 @@ export function buildSiteSchema(report = {}) {
   }
   const home = pages.find((page) => {
     try {
-      return new URL(page.finalUrl || page.url).pathname === "/";
+      return new URL(page.finalUrl || page.url || "").pathname === "/";
     } catch {
       return false;
     }
@@ -59,6 +70,7 @@ export function buildSiteSchema(report = {}) {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [organization, website] });
 }
 
+/** @param {unknown} [path] */
 const tokens = (path = "") =>
   decodeURIComponent(String(path))
     .toLowerCase()
@@ -66,6 +78,9 @@ const tokens = (path = "") =>
     .split(/[^a-z0-9]+/)
     .filter((token) => token.length > 1 && !/^\d+$/.test(token));
 
+/** @param {string} path
+ * @param {string[]} [urls]
+ * @returns {string} */
 export function suggestRedirect(path, urls = []) {
   const want = new Set(tokens(path));
   if (!want.size) return "";
@@ -120,6 +135,7 @@ const ASSETS = [
   ["datocms", /datocms-assets\.com/i]
 ];
 
+/** @param {SiteReport} [report] */
 export function detectSitePlatform(report = {}) {
   const facts = view((report.pages || [])[0]);
   const generator = String(facts.generator || "");
@@ -133,6 +149,7 @@ export function detectSitePlatform(report = {}) {
   return ASSETS.find(([, pattern]) => pattern.test(assets))?.[0] || "";
 }
 
+/** @type {Record<string, StepRecipe>} */
 const STEPS = {
   squarespace: {
     page: (path) => [
@@ -170,9 +187,14 @@ const STEPS = {
   }
 };
 
+/** @typedef {{ pageUrl: string, key: string, value?: unknown }} GuidedOp */
+
+/** @param {string} platform
+ * @param {GuidedOp[]} [ops] */
 export function guidedSteps(platform, ops = []) {
   const recipe = STEPS[platform];
   if (!recipe) return [];
+  /** @type {Map<string, GuidedOp[]>} */
   const byPage = new Map();
   for (const op of ops) {
     if (op.value === null) continue;
@@ -209,12 +231,19 @@ export const SUGGESTED_CLEANUP_ID = "suggest-crawl-cleanup";
 const THIN_ARCHIVE =
   /[?&](s|q|search|query|sort|orderby|order|filter|replytocom)=|\/search(\/|$)|\/(tag|author)\/[^/]+\/page\/\d+|\/page\/\d+\/?$/i;
 
+/** @param {SiteReport} [report]
+ * @returns {SuggestedOp[]} */
 export function suggestedSiteOps(report = {}) {
   const pages = report.pages || [];
   const live = pages
     .filter((page) => page?.ok !== false && (!page.status || page.status < 400))
     .map((page) => page.finalUrl || page.url)
-    .filter(Boolean);
+    .filter(
+      /** @param {string | undefined} url
+       * @returns {url is string} */
+      (url) => Boolean(url)
+    );
+  /** @type {SuggestedOp[]} */
   const ops = [];
   const seen = new Set();
   for (const page of pages) {
@@ -222,14 +251,15 @@ export function suggestedSiteOps(report = {}) {
       if (check?.kind !== "internal" || ![404, 410].includes(Number(check.status))) continue;
       let path;
       try {
-        path = new URL(check.url).pathname;
+        path = new URL(check.url || "").pathname;
       } catch {
         continue;
       }
       if (seen.has(path) || path === "/") continue;
       seen.add(path);
       const target = suggestRedirect(path, live);
-      if (target) ops.push({ pageUrl: check.url, key: "redirect", value: target, issueIds: [SUGGESTED_REDIRECT_ID] });
+      if (target && check.url)
+        ops.push({ pageUrl: check.url, key: "redirect", value: target, issueIds: [SUGGESTED_REDIRECT_ID] });
     }
   }
   for (const page of pages) {
@@ -250,6 +280,7 @@ export function suggestedSiteOps(report = {}) {
   return ops.slice(0, 200);
 }
 
+/** @param {SiteReport} [report] */
 function reportOrigin(report = {}) {
   try {
     return new URL(report.origin || report.url || report.pages?.[0]?.url || "").origin;
@@ -258,12 +289,16 @@ function reportOrigin(report = {}) {
   }
 }
 
+/** @param {SiteReport} [report] */
 export function robotsTxtNeedsReview(report = {}) {
   const access = report.crawlerAccess;
   if ((report.findings || []).some((finding) => /^Robots\.txt not found/i.test(finding.title || ""))) return true;
   return Boolean(access && ((access.blockedSearch || []).length || (access.blockedAnswerBots || []).length));
 }
 
+/** @param {SiteReport} [report]
+ * @param {{ status?: unknown, body?: unknown }} [live] the site's robots.txt answer now
+ * @returns {SuggestedOp | null} */
 export function suggestedRobotsTxt(report = {}, live = {}) {
   const origin = reportOrigin(report);
   if (!origin) return null;

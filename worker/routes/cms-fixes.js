@@ -990,7 +990,7 @@ export async function applyCmsFixes(request, env, params) {
         ...(result.publishHeld && { publishHeld: true }),
         conflicts: result.conflicts,
         unsupported: result.unsupported,
-        ...(result.unknownKeys && { unknownKeys: result.unknownKeys }),
+        ...(result.unknownKeys ? { unknownKeys: result.unknownKeys } : {}),
         rolledBack: result.rolledBack,
         ...(result.rateLimited && { rateLimited: true }),
         ...(result.restoreErrors?.length && { restoreErrors: result.restoreErrors }),
@@ -1058,7 +1058,11 @@ export async function recordedApply(
     return { result, applicationId };
   }
   if (result.noop) return { result, applicationId };
-  const pageUrls = result.changes.map((change) => change.pageUrl);
+  const applied =
+    /** @type {NonNullable<typeof result.changes>} @description an applied batch that changed something always lists its changes */ (
+      result.changes
+    );
+  const pageUrls = applied.map((change) => change.pageUrl);
   const indexNow = pageUrls.length
     ? await pingIndexNow(env, { origin: new URL(pageUrls[0]).origin, siteHost: connection.siteHost, urls: pageUrls })
     : null;
@@ -1070,7 +1074,7 @@ export async function recordedApply(
   await setQueueStatus(
     env,
     { access: { ownerEmail }, reportId },
-    result.changes.flatMap((change) => change.issueIds),
+    applied.flatMap((change) => change.issueIds),
     "applied"
   );
   return { result, applicationId };
@@ -1085,6 +1089,10 @@ function cmsSignInBroken(env, ownerEmail, connection, adapter) {
   });
 }
 
+/** @param {Env} env
+ * @param {string} id
+ * @param {string} status
+ * @param {{ error?: string, result?: object | null, appliedAt?: string | null, rolledBackAt?: string | null, changes?: object[] | null }} [options] */
 export async function finishApplication(
   env,
   id,

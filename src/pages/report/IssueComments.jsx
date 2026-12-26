@@ -4,6 +4,8 @@ import { commentParts, MAX_COMMENT_LENGTH } from "../../../shared/comments.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
+import { toast } from "../../lib/toast.js";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { addComment, deleteComment, loadComments } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 
@@ -36,6 +38,10 @@ export default function IssueComments({ reportId, issueId }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const field = useRef(null);
+  const commentRemoval = useRemovalFocus(
+    comments.map((comment) => comment.id),
+    field
+  );
   const listId = useId();
   const checks = useFieldErrors();
   const choices = mention
@@ -108,6 +114,7 @@ export default function IssueComments({ reportId, issueId }) {
         ...current,
         comments: payload.comments
       }));
+      toast("Comment deleted.");
     } catch (failure) {
       setError(failure.message || "The comment wasn’t deleted. Try again.");
     }
@@ -137,7 +144,11 @@ export default function IssueComments({ reportId, issueId }) {
                       confirmLabel="Delete comment"
                       disabled={false}
                       label="Delete"
-                      onConfirm={() => onDelete(comment.id)}
+                      onConfirm={() => {
+                        commentRemoval.removing(comment.id);
+                        onDelete(comment.id);
+                      }}
+                      ref={commentRemoval.actionRef(comment.id)}
                     />
                   </span>
                 )}

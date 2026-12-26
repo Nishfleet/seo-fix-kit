@@ -22,6 +22,8 @@
   --accent-soft: #e3f2eb;
   --row-open: #f2f8f5;
   --accent-line: #00915e;
+  --data-line: #4a5d8f;
+  --data-wash: color-mix(in srgb, var(--data-line) 9%, transparent);
   --bad: #c23a2f;
   --bad-soft: #fbeceb;
   --warn: #c27a12;
@@ -81,8 +83,9 @@
   grid-template-columns: var(--app-sidebar-w) minmax(0, 1fr);
 }
 
+/* --focus-ink is the ring colour; a dark surface such as a toast sets it to a colour that reads on navy. */
 :root[data-look="new"] .app-shell :where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
-  outline: 2px solid var(--accent) !important;
+  outline: 2px solid var(--focus-ink, var(--accent)) !important;
   outline-offset: 2px !important;
 }
 
@@ -1310,7 +1313,7 @@
 }
 
 :root[data-look="new"] .nl-chart-swatch {
-  border-top: 2px solid var(--accent-line);
+  border-top: 2px solid var(--data-line);
   display: inline-block;
   width: 14px;
 }
@@ -1361,7 +1364,7 @@
 }
 
 :root[data-look="new"] .nl-chart-line {
-  stroke: var(--accent-line);
+  stroke: var(--data-line);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
@@ -1407,7 +1410,7 @@
 
 :root[data-look="new"] .nl-chart-mark {
   background: var(--surface-card);
-  border: 2px solid var(--accent-line);
+  border: 2px solid var(--data-line);
   border-radius: 50%;
   height: 7px;
   pointer-events: none;
@@ -1417,10 +1420,10 @@
 }
 
 :root[data-look="new"] .nl-chart-dot {
-  background: var(--accent-line);
+  background: var(--data-line);
   border: 2px solid var(--surface-card);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--accent-line);
+  box-shadow: 0 0 0 1px var(--data-line);
   height: 10px;
   pointer-events: none;
   position: absolute;
@@ -2240,6 +2243,8 @@
   --accent-soft: rgba(79, 214, 156, 0.14);
   --row-open: #16302a;
   --accent-line: #4fd69c;
+  --data-line: #9fb2dc;
+  --data-wash: color-mix(in srgb, var(--data-line) 12%, transparent);
   --bad: #ff8a7a;
   --bad-soft: rgba(255, 138, 122, 0.14);
   --warn: #eaa847;
@@ -2428,6 +2433,104 @@
 
 :root[data-look="new"] .app-empty-action {
   align-self: center;
+}
+
+/* The product pictures: a small drawing of the surface the space fills with (a report card, a site row, a client card,
+   an API key), in the app's own card, rule, ring and dot shapes. Its highlight is the data ink, or the tone's ink when
+   the empty state carries one. */
+:root[data-look="new"] .app-empty-state .app-empty-visual:has(> .app-empty-art) {
+  background: none;
+  border-radius: 0;
+  height: 60px;
+  width: 88px;
+}
+
+:root[data-look="new"] .app-empty-state:is([data-tone="good"], [data-tone="warning"], [data-tone="bad"]) {
+  --empty-art-accent: var(--empty-ink);
+}
+
+:root[data-look="new"] .app-empty-art {
+  --art-accent: var(--empty-art-accent, var(--data-line));
+  --art-tint: color-mix(in srgb, var(--art-accent) 16%, transparent);
+  display: block;
+  height: 100%;
+  overflow: visible;
+  width: 100%;
+}
+
+:root[data-look="new"] .app-empty-art .ev-card {
+  fill: var(--surface-card);
+  stroke: var(--border-card);
+}
+
+:root[data-look="new"] .app-empty-art .ev-rule {
+  fill: none;
+  stroke: var(--line-2);
+}
+
+:root[data-look="new"] .app-empty-art .ev-ink {
+  fill: color-mix(in srgb, var(--ink-3) 60%, transparent);
+}
+
+:root[data-look="new"] .app-empty-art .ev-soft {
+  fill: var(--line-1);
+}
+
+:root[data-look="new"] .app-empty-art .ev-track {
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 3;
+}
+
+:root[data-look="new"] .app-empty-art .ev-ring {
+  fill: none;
+  stroke: var(--art-accent);
+  stroke-linecap: round;
+  stroke-width: 3;
+  transform: rotate(-90deg);
+  transform-origin: 16px 17px;
+}
+
+:root[data-look="new"] .app-empty-art .ev-line {
+  fill: none;
+  stroke: var(--data-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+:root[data-look="new"] .app-empty-art .ev-tint {
+  fill: var(--art-tint);
+}
+
+:root[data-look="new"] .app-empty-art .ev-key {
+  fill: none;
+  stroke: var(--art-accent);
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+:root[data-look="new"] .app-empty-art .ev-button {
+  fill: none;
+  stroke: var(--line-strong);
+}
+
+:root[data-look="new"] .app-empty-art .ev-off {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+:root[data-look="new"] .app-empty-art .ev-good {
+  fill: var(--accent-line);
+}
+
+:root[data-look="new"] .app-empty-art .ev-warn {
+  fill: var(--warn);
+}
+
+:root[data-look="new"] .app-empty-art .ev-bad {
+  fill: var(--bad);
 }
 
 /* The ghost picture: three soft bars in the tone's colour, drawn as rows, share bars, a rising score line or a pair
@@ -3622,8 +3725,9 @@
 }
 
 /* Settings: the first block on a settings tab (the plan on Billing, the profile on General) is the primary one, in a
-   tinted well with a larger title; the ruled blocks under it are secondary. */
-:root[data-look="new"] .settings-panel > .app-card:first-of-type {
+   tinted well with a larger title; the ruled blocks under it are secondary. A tab with one block (Notifications,
+   Privacy, Keys, Webhooks, Integrations) has nothing to rank, so its block stays plain. */
+:root[data-look="new"] .settings-panel:has(> .app-card ~ .app-card) > .app-card:first-of-type {
   background: var(--surface-well);
   border-bottom: 0;
   border-radius: var(--radius-lg);
@@ -3632,19 +3736,20 @@
 }
 
 @media (max-width: 720px) {
-  :root[data-look="new"] .settings-panel > .app-card:first-of-type {
+  :root[data-look="new"] .settings-panel:has(> .app-card ~ .app-card) > .app-card:first-of-type {
     padding-inline: 16px;
   }
 }
 
-:root[data-look="new"] .settings-panel > .app-card:first-of-type > .app-card-head h2 {
+:root[data-look="new"] .settings-panel:has(> .app-card ~ .app-card) > .app-card:first-of-type > .app-card-head h2 {
   font-size: 18px;
 }
 
-/* Score charts (Home and the report's History) draw the line in the accent with a soft accent wash under it, on the
-   plot's hairline baseline. */
+/* Score charts (Home and the report's History) draw the line in the data ink with a soft wash under it, on the
+   plot's hairline baseline. The data ink is not the "good" green, so a falling score never reads as good; only the
+   change figure beside it carries a tone. */
 :root[data-look="new"] .nl-chart-area {
-  fill: color-mix(in srgb, var(--accent-line) 10%, transparent);
+  fill: var(--data-wash);
   stroke: none;
 }
 

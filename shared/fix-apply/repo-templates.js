@@ -6,6 +6,7 @@ import {
   readHeadFields,
   sameFieldValue
 } from "./ops.js";
+/** @import { ArrayItem, CallObject, EditResult, HeadRange, NamedProp, ObjectItem, ObjectProp, OpenCall, PlainObjectItem, RepoInput, RouteContext, RouteTable, TagAttribute, TemplateChange, TemplateContext, TemplateDialect, TemplateFields, TemplateFound, TemplateMatch, TemplateOp, TemplateSkip } from "./platform-types.js" */
 
 export const MAX_TEMPLATE_FILES = 30;
 export const MAX_TEMPLATE_BYTES = 512 * 1024;
@@ -13,6 +14,25 @@ export const MAX_TEMPLATE_BYTES = 512 * 1024;
 const HTML_ROOTS = ["", "public/", "static/", "docs/", "site/"];
 const NEXT_APP_DIRS = ["app/", "src/app/"];
 const NEXT_PAGE = /^page\.(tsx|jsx|ts|js)$/;
+/** @description A pattern that can match the empty string, such as a run of optional whitespace, always matches.
+ * @param {RegExp} pattern
+ * @param {string} text */
+const matchedLead = (pattern, text) => /** @type {RegExpExecArray} */ (pattern.exec(text))[0];
+
+/** @param {string} name
+ * @returns {(prop: ObjectProp) => prop is NamedProp} */
+const propNamed =
+  (name) =>
+  /** @param {ObjectProp} prop
+   * @returns {prop is NamedProp} */
+  (prop) =>
+    !prop.spread && prop.name === name;
+
+/** @template {{ reason?: string }} T
+ * @param {T} result
+ * @returns {result is Extract<T, { reason: string }>} */
+const refused = (result) => Boolean(result.reason);
+
 const NOT_STATIC_HTML = [
   "next",
   "astro",
@@ -31,15 +51,19 @@ const TEMPLATE_SYNTAX = /\{\{|\{%|<%|<\?|\$\{|\{#/;
 const HTML_KEYS = new Set(["title", "description", "canonical", "og:title", "og:description", "og:image", "jsonLd"]);
 const NEXT_KEYS = new Set(["title", "description", "canonical", "og:title", "og:description", "jsonLd"]);
 
+/** @param {unknown} packageJson
+ * @returns {Set<string>} */
 function dependencies(packageJson) {
   if (!packageJson || typeof packageJson !== "object") return new Set();
+  const manifest = /** @type {Record<string, unknown>} */ (packageJson);
   return new Set(
     ["dependencies", "devDependencies"].flatMap((key) =>
-      packageJson[key] && typeof packageJson[key] === "object" ? Object.keys(packageJson[key]) : []
+      manifest[key] && typeof manifest[key] === "object" ? Object.keys(manifest[key]) : []
     )
   );
 }
 
+/** @param {string} pageUrl */
 function routeOf(pageUrl) {
   try {
     const url = new URL(pageUrl);
@@ -52,14 +76,18 @@ function routeOf(pageUrl) {
   }
 }
 
+/** @param {Iterable<string>} paths
+ * @returns {RouteTable} */
 function nextRoutes(paths) {
+  /** @type {RouteTable} */
   const routes = new Map();
   for (const path of paths) {
     if (/(^|\/)(node_modules|\.next|dist|build|out|_site|\.git)\//.test(path)) continue;
     const dir = NEXT_APP_DIRS.find((prefix) => path.startsWith(prefix));
     if (!dir) continue;
     const parts = path.slice(dir.length).split("/");
-    if (!NEXT_PAGE.test(parts.pop())) continue;
+    if (!NEXT_PAGE.test(/** @type {string} @description split always returns at least one part. */ (parts.pop())))
+      continue;
     if (parts.some((part) => /^[[@_]/.test(part) || part.startsWith("(."))) continue;
     const route = `/${parts.filter((part) => !/^\(.*\)$/.test(part)).join("/")}`;
     routes.set(route, [...(routes.get(route) || []), path]);
@@ -70,11 +98,18 @@ function nextRoutes(paths) {
 const SKIP_DIRS = /(^|\/)(node_modules|\.next|\.nuxt|\.output|\.svelte-kit|\.astro|dist|build|out|_site|\.git)\//;
 const DYNAMIC_SEGMENT = /[[$]/;
 
+/** @param {string[]} parts */
 function routeKey(parts) {
   return `/${parts.filter(Boolean).join("/")}`;
 }
 
+/** @param {Iterable<string>} paths
+ * @param {string[]} roots
+ * @param {RegExp} pattern
+ * @param {(match: RegExpExecArray) => string[] | null} segmentsOf
+ * @returns {RouteTable} */
 function routesFrom(paths, roots, pattern, segmentsOf) {
+  /** @type {RouteTable} */
   const routes = new Map();
   for (const path of paths) {
     if (SKIP_DIRS.test(path)) continue;
@@ -90,6 +125,7 @@ function routesFrom(paths, roots, pattern, segmentsOf) {
   return routes;
 }
 
+/** @param {Iterable<string>} paths */
 const pagesRouterRoutes = (paths) =>
   routesFrom(paths, ["pages/", "src/pages/"], /^(.*)\.(tsx|jsx|ts|js)$/, (match) => {
     const parts = match[1].split("/");
@@ -98,6 +134,7 @@ const pagesRouterRoutes = (paths) =>
     return parts;
   });
 
+/** @param {Iterable<string>} paths */
 const nuxtRoutes = (paths) =>
   routesFrom(paths, ["pages/", "app/pages/"], /^(.*)\.vue$/, (match) => {
     const parts = match[1].split("/");
@@ -105,11 +142,13 @@ const nuxtRoutes = (paths) =>
     return parts;
   });
 
+/** @param {Iterable<string>} paths */
 const svelteRoutes = (paths) =>
   routesFrom(paths, ["src/routes/"], /^(?:(.*)\/)?\+page\.svelte$/, (match) =>
     (match[1] || "").split("/").filter((part) => part && !/^\(.*\)$/.test(part))
   );
 
+/** @param {Iterable<string>} paths */
 const astroRoutes = (paths) =>
   routesFrom(paths, ["src/pages/"], /^(.*)\.astro$/, (match) => {
     const parts = match[1].split("/");
@@ -118,9 +157,15 @@ const astroRoutes = (paths) =>
     return parts;
   });
 
+/** @param {Set<string>} paths
+ * @param {unknown} routesConfig
+ * @returns {RouteTable} */
 function remixRoutes(paths, routesConfig) {
   if (typeof routesConfig === "string" && !/\bflatRoutes\s*\(/.test(routesConfig)) {
+    /** @type {RouteTable} */
     const routes = new Map();
+    /** @param {string} route
+     * @param {string} file */
     const add = (route, file) => {
       const path = `app/${file.replace(/^\.\//, "")}`;
       if (paths.has(path)) routes.set(route, [...(routes.get(route) || []), path]);
@@ -139,6 +184,8 @@ function remixRoutes(paths, routesConfig) {
   });
 }
 
+/** @param {Set<string>} deps
+ * @param {Set<string>} paths */
 function repoFramework(deps, paths) {
   if (deps.has("next")) return "next";
   if (deps.has("nuxt")) return "nuxt";
@@ -154,6 +201,8 @@ function repoFramework(deps, paths) {
   return "";
 }
 
+/** @param {RepoInput} repo
+ * @returns {RouteContext} */
 function routeContext(repo) {
   const paths = repo.paths instanceof Set ? repo.paths : new Set(repo.paths);
   const deps = dependencies(repo.packageJson);
@@ -171,6 +220,7 @@ function routeContext(repo) {
   };
 }
 
+/** @type {Record<string, ["nuxtRoutes" | "svelteRoutes" | "astroRoutes" | "remixRoutes", string]>} */
 const ROUTE_KINDS = {
   nuxt: ["nuxtRoutes", "nuxt"],
   sveltekit: ["svelteRoutes", "svelte"],
@@ -178,11 +228,15 @@ const ROUTE_KINDS = {
   remix: ["remixRoutes", "remix"]
 };
 
+/** @param {string} pageUrl
+ * @param {RepoInput | RouteContext} repo
+ * @returns {TemplateFound} */
 export function templateFor(pageUrl, repo) {
   const route = routeOf(pageUrl);
   if (route === null) return { reason: "Pages with a query string can't be matched to one template." };
   const context = repo.framework === undefined ? routeContext(repo) : repo;
   const trimmed = route.length > 1 ? route.replace(/\/+$/, "") : route;
+  /** @type {TemplateMatch[]} */
   const found = [];
   if (context.framework === "next") {
     for (const path of context.nextRoutes.get(trimmed) || []) found.push({ path, kind: "next" });
@@ -225,8 +279,14 @@ export function templateFor(pageUrl, repo) {
 
 const LAYOUT_DIR = /^src\/(layouts|components)\/[^/]+\.astro$/;
 
+/** @param {RouteContext} context
+ * @param {(path: string) => string | undefined} [read]
+ * @returns {{ path: string, kind: string } | null} */
 export function siteHeadPath(context, read = () => undefined) {
+  /** @param {string[]} candidates */
   const first = (candidates) => candidates.find((path) => context.paths.has(path)) || "";
+  /** @param {string[]} dirs
+   * @param {string[]} names */
   const inDirs = (dirs, names) => dirs.flatMap((dir) => names.map((name) => `${dir}${name}`));
   if (context.framework === "next") {
     const layout = first(inDirs(NEXT_APP_DIRS, ["layout.tsx", "layout.jsx", "layout.js"]));
@@ -256,9 +316,13 @@ export function siteHeadPath(context, read = () => undefined) {
   return { path: home.path, kind: home.kind === "html" ? "html-shell" : home.kind };
 }
 
+/** @param {TemplateOp[]} ops
+ * @param {RepoInput} repo
+ * @returns {string[]} */
 export function templatePathsToRead(ops, repo) {
   if (repo.truncated) return [];
   const context = routeContext(repo);
+  /** @type {Set<string>} */
   const wanted = new Set();
   for (const op of ops) {
     const found = templateFor(op.pageUrl, context);
@@ -279,12 +343,18 @@ export function templatePathsToRead(ops, repo) {
   return [...wanted].slice(0, MAX_TEMPLATE_FILES);
 }
 
+/** @param {unknown} value */
 const escapeText = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** @param {unknown} value */
 const escapeAttr = (value) => escapeText(value).replace(/"/g, "&quot;");
 
+/** @param {string} text */
 const maskComments = (text) => text.replace(/<!--[\s\S]*?(-->|$)/g, (match) => " ".repeat(match.length));
 
+/** @param {string} tag
+ * @returns {Record<string, TagAttribute>} */
 function tagAttributes(tag) {
+  /** @type {Record<string, TagAttribute>} */
   const attrs = {};
   const pattern =
     /([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)'|\{\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')\s*\}|([^\s"'>]+))/g;
@@ -300,11 +370,15 @@ function tagAttributes(tag) {
   return attrs;
 }
 
+/** @param {string} text
+ * @param {number} index */
 function lineIndent(text, index) {
   const lineStart = text.lastIndexOf("\n", index - 1) + 1;
-  return /^[ \t]*/.exec(text.slice(lineStart))[0];
+  return matchedLead(/^[ \t]*/, text.slice(lineStart));
 }
 
+/** @param {string} source
+ * @returns {HeadRange | null} */
 function htmlHead(source) {
   const masked = maskComments(source);
   const opens = [...masked.matchAll(/<head(\s[^>]*)?>/gi)];
@@ -316,6 +390,9 @@ function htmlHead(source) {
   return { start, end, masked };
 }
 
+/** @param {string} source
+ * @param {HeadRange} head
+ * @param {string} markup */
 function insertIntoHead(source, head, markup) {
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   const children = /<[a-zA-Z]/.exec(head.masked.slice(head.start, head.end));
@@ -327,7 +404,11 @@ function insertIntoHead(source, head, markup) {
   return `${trimmed}${lead}${indent}${markup}${newline}${closeIndent}${source.slice(head.end)}`;
 }
 
+/** @param {string} source
+ * @param {HeadRange} head
+ * @param {(element: string, attrs: Record<string, TagAttribute>) => boolean} match */
 function metaTags(source, head, match) {
+  /** @type {{ start: number, text: string, attrs: Record<string, TagAttribute> }[]} */
   const found = [];
   for (const tag of head.masked.slice(head.start, head.end).matchAll(/<(meta|link)\b[^>]*>/gi)) {
     const start = head.start + tag.index;
@@ -338,6 +419,7 @@ function metaTags(source, head, match) {
   return found;
 }
 
+/** @type {Record<string, { element: string, attr: string, name: string, valueAttr: string, extra?: string }>} */
 const HTML_TAGS = {
   description: { element: "meta", attr: "name", name: "description", valueAttr: "content" },
   "og:title": { element: "meta", attr: "property", name: "og:title", valueAttr: "content" },
@@ -347,13 +429,17 @@ const HTML_TAGS = {
   describedby: { element: "link", attr: "rel", name: "describedby", valueAttr: "href", extra: 'type="text/plain"' }
 };
 
+/** @param {unknown} value
+ * @returns {string} */
 function topLevelType(value) {
   if (!value || typeof value !== "object") return "";
   if (Array.isArray(value)) return value.map(topLevelType).filter(Boolean).sort().join(",");
-  if (Array.isArray(value["@graph"])) return value["@graph"].map(topLevelType).filter(Boolean).sort().join(",");
-  return Array.isArray(value["@type"]) ? value["@type"].join(",") : String(value["@type"] || "");
+  const node = /** @type {Record<string, unknown>} */ (value);
+  if (Array.isArray(node["@graph"])) return node["@graph"].map(topLevelType).filter(Boolean).sort().join(",");
+  return Array.isArray(node["@type"]) ? node["@type"].join(",") : String(node["@type"] || "");
 }
 
+/** @type {TemplateDialect} */
 const HTML_DIALECT = {
   text: escapeText,
   attrValue: (value) => `"${escapeAttr(value)}"`,
@@ -362,8 +448,11 @@ const HTML_DIALECT = {
   code: () => false
 };
 
+/** @param {(value: unknown) => string} escape
+ * @returns {(value: unknown) => string} */
 const braceSafe = (escape) => (value) => escape(value).replace(/\{/g, "&#123;").replace(/\}/g, "&#125;");
 
+/** @type {TemplateDialect} */
 const SVELTE_DIALECT = {
   text: braceSafe(escapeText),
   attrValue: (value) => `"${braceSafe(escapeAttr)(value)}"`,
@@ -373,6 +462,7 @@ const SVELTE_DIALECT = {
   code: (text) => text.includes("{")
 };
 
+/** @type {TemplateDialect} */
 const ASTRO_DIALECT = {
   text: braceSafe(escapeText),
   attrValue: (value) => `"${escapeAttr(value)}"`,
@@ -381,8 +471,10 @@ const ASTRO_DIALECT = {
   code: (text) => text.includes("{")
 };
 
+/** @param {string} value */
 const jsxAttrValue = (value) => (/["&{}<>\\\r\n]/.test(value) ? `{${jsString(value)}}` : `"${value}"`);
 
+/** @type {TemplateDialect} */
 const JSX_DIALECT = {
   text: (value) => (/[{}<>&]/.test(value) ? `{${jsString(value)}}` : value),
   attrValue: jsxAttrValue,
@@ -395,6 +487,7 @@ const JSX_DIALECT = {
 
 const STRING_LITERAL = String.raw`"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`;
 
+/** @param {string} source */
 function svelteLiterals(source) {
   return source.replace(new RegExp(String.raw`\{@html\s+(${STRING_LITERAL})\s*\}`, "g"), (match, literal) => {
     const value = parseStringLiteral(literal);
@@ -402,6 +495,7 @@ function svelteLiterals(source) {
   });
 }
 
+/** @param {string} source */
 function astroLiterals(source) {
   return source.replace(
     new RegExp(String.raw`<script\b([^>]*?)\sset:html=\{\s*(${STRING_LITERAL})\s*\}([^>]*?)\s*\/>`, "g"),
@@ -412,6 +506,10 @@ function astroLiterals(source) {
   );
 }
 
+/** @param {string} key
+ * @param {string} value
+ * @param {TemplateDialect} dialect
+ * @param {string} close */
 function tagMarkup(key, value, dialect, close) {
   if (key === "title") return `<title>${dialect.text(value)}</title>`;
   if (key === "jsonLd") return dialect.jsonLdMarkup(canonicalJsonLd(value).replace(/</g, "\\u003c"));
@@ -420,6 +518,12 @@ function tagMarkup(key, value, dialect, close) {
   return `<${spec.element} ${spec.attr}="${spec.name}" ${spec.valueAttr}=${dialect.attrValue(value)}${extra}${close}`;
 }
 
+/** @param {string} source
+ * @param {HeadRange} head
+ * @param {string} key
+ * @param {string} value
+ * @param {TemplateDialect} [dialect]
+ * @returns {EditResult} */
 function editHeadRange(source, head, key, value, dialect = HTML_DIALECT) {
   const close =
     dialect.close || (/<(meta|link)\b[^>]*\/>/i.test(head.masked.slice(head.start, head.end)) ? " />" : ">");
@@ -471,6 +575,11 @@ function editHeadRange(source, head, key, value, dialect = HTML_DIALECT) {
 const SHELL = /<div\b[^>]*\bid\s*=\s*["'](root|app|__next|svelte)["'][^>]*>\s*<\/div>/i;
 const SHELL_KEYS = new Set(["title", "description", "og:title", "og:description", "og:image", "jsonLd", "describedby"]);
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @param {{ shell?: boolean }} [options]
+ * @returns {EditResult} */
 export function editHtml(source, key, value, { shell = false } = {}) {
   if (!HTML_KEYS.has(key) && key !== "describedby")
     return { reason: `The ${fieldLabel(key)} can't be edited in a template.` };
@@ -491,9 +600,14 @@ export function editHtml(source, key, value, { shell = false } = {}) {
   return editHeadRange(source, head, key, value);
 }
 
+/** @param {string} source
+ * @param {number} [from]
+ * @param {number} [to] */
 export function maskJs(source, from = 0, to = source.length) {
   const out = source.slice(from, to).split("");
   let index = from;
+  /** @param {number} start
+   * @param {number} end */
   const blank = (start, end) => {
     for (let at = start; at < end && at < to; at += 1) if (out[at - from] !== "\n") out[at - from] = " ";
   };
@@ -526,10 +640,16 @@ export function maskJs(source, from = 0, to = source.length) {
   return out.join("");
 }
 
+/** @param {string} source
+ * @param {number} from */
 const maskFrom = (source, from) => " ".repeat(from) + maskJs(source, from);
 
+/** @param {string} masked
+ * @param {number} open */
 function matchClose(masked, open) {
+  /** @type {Record<string, string>} */
   const pairs = { "{": "}", "(": ")", "[": "]" };
+  /** @type {string[]} */
   const stack = [];
   for (let index = open; index < masked.length; index += 1) {
     const char = masked[index];
@@ -542,6 +662,8 @@ function matchClose(masked, open) {
   return -1;
 }
 
+/** @param {string} text
+ * @returns {string | null} */
 function parseStringLiteral(text) {
   const trimmed = text.trim();
   const quote = trimmed[0];
@@ -566,11 +688,17 @@ function parseStringLiteral(text) {
     } else if (next === "x") {
       value += String.fromCharCode(parseInt(body.slice(index + 1, index + 3), 16));
       index += 2;
-    } else value += { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" }[next] ?? next;
+    } else
+      value +=
+        /** @type {Record<string, string>} */ ({ n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" })[
+          next
+        ] ?? next;
   }
   return value;
 }
 
+/** @param {unknown} value
+ * @param {string} [quote] */
 function jsString(value, quote = '"') {
   const escaped = String(value)
     .replace(/\\/g, "\\\\")
@@ -578,10 +706,17 @@ function jsString(value, quote = '"') {
   return quote === "'" ? `'${escaped.replace(/'/g, "\\'")}'` : `"${escaped.replace(/"/g, '\\"')}"`;
 }
 
+/** @param {string} source
+ * @param {string} masked
+ * @param {number} open
+ * @param {number} close
+ * @returns {ObjectProp[]} */
 function objectProps(source, masked, open, close) {
+  /** @type {ObjectProp[]} */
   const props = [];
   let depth = 0;
   let start = open + 1;
+  /** @type {[number, number][]} */
   const entries = [];
   for (let index = open + 1; index <= close; index += 1) {
     const char = masked[index];
@@ -611,6 +746,9 @@ function objectProps(source, masked, open, close) {
   return props;
 }
 
+/** @param {string} source
+ * @param {string} masked
+ * @returns {{ open: number, close: number } | null | undefined} */
 function nextMetadataObject(source, masked) {
   const matches = [...masked.matchAll(/export\s+const\s+metadata\s*(?::\s*[\w.]+\s*)?=\s*\{/g)];
   if (matches.length !== 1) return matches.length ? null : undefined;
@@ -619,16 +757,20 @@ function nextMetadataObject(source, masked) {
   return close === -1 ? null : { open, close };
 }
 
+/** @param {string} source
+ * @param {number} open
+ * @param {ObjectProp[]} props */
 function propertyIndent(source, open, props) {
   const first = props.find((prop) => /\n/.test(source.slice(open, prop.from + 1)) || prop.from > open);
   if (first) {
     const text = source.slice(first.from, first.to);
-    const lead = /^\s*/.exec(text)[0];
+    const lead = matchedLead(/^\s*/, text);
     if (lead.includes("\n")) return lead.slice(lead.lastIndexOf("\n") + 1);
   }
   return `${lineIndent(source, open)}  `;
 }
 
+/** @type {Record<string, string[]>} */
 const NEXT_PATHS = {
   title: ["title"],
   description: ["description"],
@@ -637,11 +779,18 @@ const NEXT_PATHS = {
   "og:description": ["openGraph", "description"]
 };
 
+/** @param {string} source
+ * @param {number} open
+ * @param {number} close
+ * @param {string[]} path
+ * @param {string} value
+ * @param {string} newline
+ * @returns {EditResult} */
 function setPath(source, open, close, path, value, newline) {
   const masked = maskJs(source);
   const props = objectProps(source, masked, open, close);
   const [name, ...rest] = path;
-  const prop = props.find((entry) => !entry.spread && entry.name === name);
+  const prop = props.find(propNamed(name));
   if (!prop) {
     if (props.some((entry) => entry.spread))
       return { reason: "The metadata object spreads other values, so a new field might be overridden." };
@@ -660,35 +809,43 @@ function setPath(source, open, close, path, value, newline) {
   if (!rest.length) {
     const current = parseStringLiteral(prop.valueText);
     if (current === null) return { reason: `The ${name} is built in code (not a plain string), so it was left as is.` };
-    const lead = /^\s*/.exec(prop.valueText)[0];
-    const tail = /\s*$/.exec(prop.valueText)[0];
+    const lead = matchedLead(/^\s*/, prop.valueText);
+    const tail = matchedLead(/\s*$/, prop.valueText);
     const quote = prop.valueText.trim()[0];
     return {
       source: `${source.slice(0, prop.valueStart)}${lead}${jsString(value, quote)}${tail}${source.slice(prop.valueEnd)}`
     };
   }
-  const innerOpen = prop.valueStart + /^\s*/.exec(prop.valueText)[0].length;
+  const innerOpen = prop.valueStart + matchedLead(/^\s*/, prop.valueText).length;
   if (masked[innerOpen] !== "{") return { reason: `The ${name} setting is built in code, so it was left as is.` };
   const innerClose = matchClose(masked, innerOpen);
   if (innerClose === -1 || innerClose > prop.valueEnd) return { reason: "The metadata object couldn't be read." };
   return setPath(source, innerOpen, innerClose, rest, value, newline);
 }
 
+/** @param {string} source
+ * @param {number} open
+ * @param {number} close
+ * @param {string[]} path
+ * @returns {string | null | undefined} */
 function readPath(source, open, close, path) {
   const masked = maskJs(source);
-  const prop = objectProps(source, masked, open, close).find((entry) => !entry.spread && entry.name === path[0]);
+  const prop = objectProps(source, masked, open, close).find(propNamed(path[0]));
   if (!prop) return undefined;
   if (path.length === 1) return parseStringLiteral(prop.valueText);
-  const innerOpen = prop.valueStart + /^\s*/.exec(prop.valueText)[0].length;
+  const innerOpen = prop.valueStart + matchedLead(/^\s*/, prop.valueText).length;
   if (masked[innerOpen] !== "{") return null;
   const innerClose = matchClose(masked, innerOpen);
   return innerClose === -1 ? null : readPath(source, innerOpen, innerClose, path.slice(1));
 }
 
+/** @param {string} source
+ * @returns {Record<string, string>} */
 export function readNextMetadata(source) {
   const masked = maskJs(source);
   const object = nextMetadataObject(source, masked);
   if (!object) return {};
+  /** @type {Record<string, string>} */
   const fields = {};
   for (const [key, path] of Object.entries(NEXT_PATHS)) {
     const value = readPath(source, object.open, object.close, path);
@@ -697,6 +854,8 @@ export function readNextMetadata(source) {
   return fields;
 }
 
+/** @param {string} source
+ * @param {string} masked */
 function lastImportEnd(source, masked) {
   let end = 0;
   for (const match of masked.matchAll(/^import\b[^;]*?(?:from\s*["'][^\n]*?["']|["'][^\n]*?["'])[ \t]*;?/gm)) {
@@ -705,6 +864,7 @@ function lastImportEnd(source, masked) {
   return end;
 }
 
+/** @param {string} source */
 function isClientComponent(source) {
   let index = 0;
   while (index < source.length) {
@@ -720,6 +880,12 @@ function isClientComponent(source) {
   return /^["']use client["']/.test(source.slice(index));
 }
 
+/** @param {string} source
+ * @param {string} masked
+ * @param {string[]} path
+ * @param {string} value
+ * @param {string} newline
+ * @returns {EditResult} */
 function addMetadataExport(source, masked, path, value, newline) {
   const [name, ...rest] = path;
   if (name === "openGraph") {
@@ -732,13 +898,22 @@ function addMetadataExport(source, masked, path, value, newline) {
   return { source: `${source.slice(0, end)}${newline}${newline}${block.trimEnd()}${source.slice(end)}` };
 }
 
+/** @param {string} source
+ * @returns {unknown[]} */
 export function readNextJsonLd(source) {
+  /** @type {unknown[]} */
   const blocks = [];
   const pattern = /dangerouslySetInnerHTML=\{\{\s*__html:\s*("(?:[^"\\]|\\.)*")\s*\}\}/g;
   for (const match of source.matchAll(pattern)) {
     const text = parseStringLiteral(match[1]);
     try {
-      blocks.push(JSON.parse(text));
+      blocks.push(
+        JSON.parse(
+          /** @type {string} @description the pattern only captures a double-quoted literal, which always parses. */ (
+            text
+          )
+        )
+      );
     } catch {
       continue;
     }
@@ -746,6 +921,10 @@ export function readNextJsonLd(source) {
   return blocks;
 }
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @returns {EditResult} */
 export function editNextPage(source, key, value) {
   if (!NEXT_KEYS.has(key)) return { reason: `The ${fieldLabel(key)} can't be set from a Next.js page's metadata.` };
   if (isClientComponent(source))
@@ -764,6 +943,7 @@ export function editNextPage(source, key, value) {
   return setPath(source, object.open, object.close, NEXT_PATHS[key], value, newline);
 }
 
+/** @param {string} text */
 function jsxToHtml(text) {
   return text
     .replace(new RegExp(String.raw`([A-Za-z][\w:-]*)=\{\s*(${STRING_LITERAL})\s*\}`, "g"), (match, name, literal) => {
@@ -776,9 +956,14 @@ function jsxToHtml(text) {
     });
 }
 
+/** @param {string} text */
 const blankRange = (text) => text.replace(/[^\n]/g, " ");
+/** @param {string} text */
 const maskJsxComments = (text) => text.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, blankRange);
 
+/** @param {string} masked
+ * @param {string} name
+ * @returns {HeadRange | null} */
 function elementRange(masked, name) {
   const opens = [...masked.matchAll(new RegExp(String.raw`<${name}(\s[^>]*)?>`, "g"))].filter(
     (match) => !match[0].endsWith("/>")
@@ -790,6 +975,8 @@ function elementRange(masked, name) {
   return end < start ? null : { start, end, masked, openStart: opens[0].index };
 }
 
+/** @param {string} source
+ * @param {number} tagStart */
 function openTagEnd(source, tagStart) {
   let index = tagStart + 1;
   while (index < source.length) {
@@ -808,6 +995,8 @@ function openTagEnd(source, tagStart) {
   return -1;
 }
 
+/** @param {string} source
+ * @returns {{ tagStart: number, tagEnd: number, reason?: undefined } | { reason: string }} */
 function returnedRoot(source) {
   const exports = [...source.matchAll(/^export\s+default\s+(?:async\s+)?function\b[^(]*\(/gm)];
   if (exports.length !== 1) return { reason: "The page's component couldn't be found." };
@@ -823,7 +1012,7 @@ function returnedRoot(source) {
     return { reason: "The page's component is too complex to edit safely." };
   }
   const afterReturn = bodyStart + returnAt.index + "return".length;
-  const tagStart = afterReturn + /^\s*\(?\s*/.exec(source.slice(afterReturn))[0].length;
+  const tagStart = afterReturn + matchedLead(/^\s*\(?\s*/, source.slice(afterReturn)).length;
   if (source[tagStart] !== "<") return { reason: "The page's component doesn't return JSX directly." };
   const tagEnd = openTagEnd(source, tagStart);
   if (tagEnd === -1) return { reason: "The page's component couldn't be read." };
@@ -831,12 +1020,16 @@ function returnedRoot(source) {
   return { tagStart, tagEnd };
 }
 
+/** @param {string} source
+ * @param {string} value
+ * @param {string} newline
+ * @returns {EditResult} */
 function insertJsonLdJsx(source, value, newline) {
   if (/application\/ld\+json/.test(source)) {
     return { reason: "The page already renders structured data; merge the new block by hand." };
   }
   const root = returnedRoot(source);
-  if (root.reason) return root;
+  if (refused(root)) return root;
   const indent = `${lineIndent(source, root.tagStart)}  `;
   const script = tagMarkup("jsonLd", value, JSX_DIALECT, " />");
   return { source: `${source.slice(0, root.tagEnd + 1)}${newline}${indent}${script}${source.slice(root.tagEnd + 1)}` };
@@ -844,15 +1037,21 @@ function insertJsonLdJsx(source, value, newline) {
 
 const PAGES_KEYS = new Set([...HTML_KEYS, "describedby"]);
 
+/** @param {string} source */
 function nextHeadName(source) {
   return /^import\s+([A-Za-z_$][\w$]*)\s+from\s+["']next\/head["']/m.exec(source)?.[1] || "";
 }
 
+/** @param {string} source */
 function nextPagesHead(source) {
   const name = nextHeadName(source);
   return name ? elementRange(maskJsxComments(source), name) : null;
 }
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @returns {EditResult} */
 export function editNextPagesPage(source, key, value) {
   if (!PAGES_KEYS.has(key)) return { reason: `The ${fieldLabel(key)} can't be set from a Next.js page.` };
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
@@ -864,7 +1063,7 @@ export function editNextPagesPage(source, key, value) {
   }
   if (key === "jsonLd") return insertJsonLdJsx(source, value, newline);
   const root = returnedRoot(source);
-  if (root.reason) return root;
+  if (refused(root)) return root;
   const indent = `${lineIndent(source, root.tagStart)}  `;
   const tag = tagMarkup(key, value, JSX_DIALECT, " />");
   const block = `${newline}${indent}<Head>${newline}${indent}  ${tag}${newline}${indent}</Head>`;
@@ -877,6 +1076,11 @@ export function editNextPagesPage(source, key, value) {
   return { source: `${withHead.slice(0, end)}${newline}${statement}${withHead.slice(end)}` };
 }
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @param {string} [name]
+ * @returns {EditResult} */
 export function editJsxHead(source, key, value, name = "head") {
   if (key !== "describedby") return { reason: `The ${fieldLabel(key)} is set per page, not in the site layout.` };
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
@@ -901,7 +1105,12 @@ export function editJsxHead(source, key, value, name = "head") {
   return { source: `${source.slice(0, end + 1)}${block}${source.slice(end + 1)}` };
 }
 
+/** @param {string} masked
+ * @param {number} open
+ * @param {number} close
+ * @returns {ArrayItem[]} */
 function arrayItems(masked, open, close) {
+  /** @type {ArrayItem[]} */
   const items = [];
   let depth = 0;
   let start = open + 1;
@@ -912,7 +1121,7 @@ function arrayItems(masked, open, close) {
     if ((char === "," && depth === 0) || index === close) {
       const text = masked.slice(start, index);
       if (text.trim()) {
-        const lead = /^\s*/.exec(text)[0].length;
+        const lead = matchedLead(/^\s*/, text).length;
         items.push({ from: start + lead, to: start + text.trimEnd().length });
       }
       start = index + 1;
@@ -921,6 +1130,11 @@ function arrayItems(masked, open, close) {
   return items;
 }
 
+/** @param {string} source
+ * @param {number} open
+ * @param {number} close
+ * @param {string} text
+ * @param {string} newline */
 function insertArrayItem(source, open, close, text, newline) {
   const masked = maskJs(source);
   const items = arrayItems(masked, open, close);
@@ -930,7 +1144,7 @@ function insertArrayItem(source, open, close, text, newline) {
     const base = lineIndent(source, close);
     return `${source.slice(0, open + 1)}${newline}${base}  ${text}${newline}${base}${source.slice(close)}`;
   }
-  const last = items.at(-1);
+  const last = /** @type {ArrayItem} @description items is not empty here. */ (items.at(-1));
   if (!multiline) return `${source.slice(0, last.to)}, ${text}${source.slice(last.to)}`;
   const indent = lineIndent(source, last.from);
   const trailing = masked.slice(last.to, close).indexOf(",");
@@ -941,6 +1155,12 @@ function insertArrayItem(source, open, close, text, newline) {
   return `${source.slice(0, last.to)},${newline}${indent}${text}${source.slice(last.to)}`;
 }
 
+/** @param {string} source
+ * @param {number} open
+ * @param {number} close
+ * @param {string} name
+ * @param {string} literal
+ * @param {string} newline */
 function insertProp(source, open, close, name, literal, newline) {
   const masked = maskJs(source);
   const props = objectProps(source, masked, open, close);
@@ -953,12 +1173,17 @@ function insertProp(source, open, close, name, literal, newline) {
   return `${source.slice(0, open + 1)}${insert}${after}`;
 }
 
+/** @param {string} source
+ * @param {string} masked
+ * @param {string[]} names
+ * @returns {CallObject[]} */
 function callObjects(source, masked, names) {
+  /** @type {CallObject[]} */
   const found = [];
   for (const name of names) {
     for (const match of masked.matchAll(new RegExp(String.raw`\b${name}\s*\(`, "g"))) {
       const at = match.index + match[0].length;
-      const lead = /^\s*/.exec(masked.slice(at))[0].length;
+      const lead = matchedLead(/^\s*/, masked.slice(at)).length;
       if (masked[at + lead] !== "{") {
         found.push({ name, code: true });
         continue;
@@ -970,32 +1195,43 @@ function callObjects(source, masked, names) {
   return found;
 }
 
+/** @param {string} source
+ * @param {string} masked
+ * @param {number} open
+ * @param {number} close
+ * @returns {ObjectItem[]} */
 function objectItems(source, masked, open, close) {
   return arrayItems(masked, open, close).map((item) => {
     if (masked[item.from] !== "{") return { ...item, props: null };
     const end = matchClose(masked, item.from);
     if (end !== item.to - 1) return { ...item, props: null };
     const props = objectProps(source, masked, item.from, end);
+    /** @type {Record<string, string | null>} */
     const values = {};
     for (const prop of props) if (!prop.spread) values[prop.name] = parseStringLiteral(prop.valueText);
     return { ...item, open: item.from, close: end, props, values };
   });
 }
 
+/** @param {string} source
+ * @param {string} masked
+ * @param {{ open: number, close: number }} object
+ * @param {string} name
+ * @returns {{ open: number, close: number } | null | undefined} */
 function arrayProp(source, masked, object, name) {
-  const prop = objectProps(source, masked, object.open, object.close).find(
-    (entry) => !entry.spread && entry.name === name
-  );
+  const prop = objectProps(source, masked, object.open, object.close).find(propNamed(name));
   if (!prop) return undefined;
-  const open = prop.valueStart + /^\s*/.exec(prop.valueText)[0].length;
+  const open = prop.valueStart + matchedLead(/^\s*/, prop.valueText).length;
   if (masked[open] !== "[") return null;
   const close = matchClose(masked, open);
   return close === -1 ? null : { open, close };
 }
 
+/** @param {[string, string][]} entries */
 const literalObject = (entries) =>
   `{ ${entries.map(([name, value]) => `${/^[A-Za-z_$][\w$]*$/.test(name) ? name : jsString(name)}: ${value}`).join(", ")} }`;
 
+/** @type {Record<string, string>} */
 const NUXT_SEO = {
   title: "title",
   description: "description",
@@ -1003,8 +1239,11 @@ const NUXT_SEO = {
   "og:description": "ogDescription",
   "og:image": "ogImage"
 };
+/** @type {Record<string, string>} */
 const NUXT_LINKS = { canonical: "canonical", describedby: "describedby" };
 
+/** @param {string} source
+ * @returns {{ start: number, end: number, reason?: undefined } | { reason: string }} */
 function vueSetup(source) {
   const masked = maskComments(source);
   const scripts = [...masked.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)];
@@ -1020,9 +1259,13 @@ function vueSetup(source) {
   return { start: -1, end: -1 };
 }
 
+/** @param {string} code
+ * @returns {TemplateFields} */
 function readNuxtScript(code) {
   const masked = maskJs(code);
+  /** @type {Record<string, string>} */
   const fields = {};
+  /** @type {unknown[]} */
   const jsonLd = [];
   const calls = callObjects(code, masked, ["useSeoMeta", "useServerSeoMeta", "useHead", "useServerHead"]);
   for (const call of calls) {
@@ -1039,13 +1282,14 @@ function readNuxtScript(code) {
     const links = arrayProp(code, masked, call, "link");
     for (const item of links ? objectItems(code, masked, links.open, links.close) : []) {
       const rel = item.values?.rel;
-      if (rel && NUXT_LINKS[rel] && typeof item.values.href === "string") fields[rel] ??= item.values.href;
+      const href = item.values?.href;
+      if (rel && NUXT_LINKS[rel] && typeof href === "string") fields[rel] ??= href;
     }
     const scripts = arrayProp(code, masked, call, "script");
     for (const item of scripts ? objectItems(code, masked, scripts.open, scripts.close) : []) {
       if (item.values?.type !== "application/ld+json") continue;
       try {
-        jsonLd.push(JSON.parse(item.values.innerHTML ?? item.values.textContent ?? ""));
+        jsonLd.push(JSON.parse(item.values?.innerHTML ?? item.values?.textContent ?? ""));
       } catch {
         continue;
       }
@@ -1054,11 +1298,19 @@ function readNuxtScript(code) {
   return { fields, jsonLd };
 }
 
+/** @param {string} code
+ * @param {string} statement
+ * @param {string} newline */
 function appendStatement(code, statement, newline) {
   const body = code.replace(/\s*$/, "");
   return `${body}${body.trim() ? `${newline}${newline}` : newline}${statement}${newline}`;
 }
 
+/** @param {string} code
+ * @param {string} key
+ * @param {string} value
+ * @param {string} newline
+ * @returns {EditResult} */
 function editNuxtScript(code, key, value, newline) {
   const masked = maskJs(code);
   const calls = callObjects(code, masked, ["useSeoMeta", "useServerSeoMeta", "useHead", "useServerHead"]);
@@ -1066,8 +1318,8 @@ function editNuxtScript(code, key, value, newline) {
   const heads = calls.filter((call) => call.name.endsWith("Head"));
   if (seo.length > 1 || heads.length > 1) return { reason: "The page calls useSeoMeta or useHead more than once." };
   if ([...seo, ...heads].some((call) => call.code)) return { reason: "The page builds its head tags in code." };
-  const [meta] = seo;
-  const [head] = heads;
+  const [meta] = /** @type {OpenCall[]} @description none is built in code, checked just above. */ (seo);
+  const [head] = /** @type {OpenCall[]} @description none is built in code, checked just above. */ (heads);
   if (NUXT_SEO[key]) {
     if (key === "title" && head && readPath(code, head.open, head.close, ["title"]) !== undefined) {
       return setPath(code, head.open, head.close, ["title"], value, newline);
@@ -1087,7 +1339,7 @@ function editNuxtScript(code, key, value, newline) {
     ? literalObject([
         ["rel", jsString(key)],
         ["href", jsString(value)],
-        ...(key === "describedby" ? [["type", jsString("text/plain")]] : [])
+        .../** @type {[string, string][]} */ (key === "describedby" ? [["type", jsString("text/plain")]] : [])
       ])
     : literalObject([
         ["type", jsString("application/ld+json")],
@@ -1104,11 +1356,17 @@ function editNuxtScript(code, key, value, newline) {
   }
   const items = objectItems(code, masked, list.open, list.close);
   if (isLink) {
-    const matches = items.filter((item) => item.values?.rel === key);
+    const matches = items.filter(
+      /** @returns {item is PlainObjectItem} */
+      (item) => item.values?.rel === key
+    );
     if (matches.length > 1) return { reason: `The page sets more than one ${fieldLabel(key)} link.` };
     if (matches.length === 1) return setPath(code, matches[0].open, matches[0].close, ["href"], value, newline);
   } else {
-    const blocks = items.filter((item) => item.values?.type === "application/ld+json");
+    const blocks = items.filter(
+      /** @returns {item is PlainObjectItem} */
+      (item) => item.values?.type === "application/ld+json"
+    );
     const want = canonicalJsonLd(value);
     const parsed = blocks.map((item) => canonicalJsonLd(item.values.innerHTML ?? item.values.textContent ?? ""));
     if (parsed.includes(want)) return { source: code };
@@ -1123,13 +1381,17 @@ function editNuxtScript(code, key, value, newline) {
   return { source: insertArrayItem(code, list.open, list.close, entry, newline) };
 }
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @returns {EditResult} */
 export function editVueFile(source, key, value) {
   if (!NUXT_SEO[key] && !NUXT_LINKS[key] && key !== "jsonLd") {
     return { reason: `The ${fieldLabel(key)} can't be set from a Nuxt page.` };
   }
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   const setup = vueSetup(source);
-  if (setup.reason) return setup;
+  if (refused(setup)) return setup;
   if (setup.start === -1) {
     const result = editNuxtScript("", key, value, newline);
     if (!result.source) return result;
@@ -1141,16 +1403,24 @@ export function editVueFile(source, key, value) {
   return { source: `${source.slice(0, setup.start)}${result.source}${source.slice(setup.end)}` };
 }
 
+/** @param {string} source
+ * @returns {TemplateFields} */
 function readVueFile(source) {
   const setup = vueSetup(source);
-  if (setup.reason || setup.start === -1) return { fields: {}, jsonLd: [] };
+  if (refused(setup) || setup.start === -1) return { fields: {}, jsonLd: [] };
   return readNuxtScript(source.slice(setup.start, setup.end));
 }
 
+/** @param {string} source */
 function svelteHead(source) {
   return elementRange(maskComments(source), "svelte:head");
 }
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @param {TemplateContext} [ctx]
+ * @returns {EditResult} */
 export function editSveltePage(source, key, value, ctx = {}) {
   if (!PAGES_KEYS.has(key)) return { reason: `The ${fieldLabel(key)} can't be set from a Svelte page.` };
   const head = svelteHead(source);
@@ -1168,12 +1438,12 @@ export function editSveltePage(source, key, value, ctx = {}) {
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   const masked = maskComments(source);
   let at = 0;
-  let pos = /^\s*/.exec(masked)[0].length;
+  let pos = matchedLead(/^\s*/, masked).length;
   for (;;) {
     const script = /^<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/i.exec(masked.slice(pos));
     if (!script) break;
     at = pos + script[0].length;
-    pos = at + /^\s*/.exec(masked.slice(at))[0].length;
+    pos = at + matchedLead(/^\s*/, masked.slice(at)).length;
   }
   const tag = tagMarkup(key, value, SVELTE_DIALECT, " />");
   const block = `<svelte:head>${newline}  ${tag}${newline}</svelte:head>`;
@@ -1181,6 +1451,8 @@ export function editSveltePage(source, key, value, ctx = {}) {
   return { source: `${source.slice(0, at)}${newline}${newline}${block}${source.slice(at)}` };
 }
 
+/** @param {string} source
+ * @returns {TemplateFields} */
 function readSvelteFields(source) {
   const head = svelteHead(source);
   if (!head) return { fields: {}, jsonLd: [] };
@@ -1189,6 +1461,7 @@ function readSvelteFields(source) {
   return { fields, jsonLd: fields.jsonLdBlocks || [], text };
 }
 
+/** @param {string} source */
 function astroParts(source) {
   const fm = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---/.exec(source);
   const end = fm ? fm[0].length : 0;
@@ -1198,6 +1471,8 @@ function astroParts(source) {
   };
 }
 
+/** @param {string} source
+ * @returns {HeadRange | null | undefined} */
 function astroOwnHead(source) {
   const { masked } = astroParts(source);
   const opens = [...masked.matchAll(/<head(\s[^>]*)?>/gi)];
@@ -1206,6 +1481,8 @@ function astroOwnHead(source) {
   return { start: opens[0].index + opens[0][0].length, end: closes[0].index, masked };
 }
 
+/** @param {string} from
+ * @param {string} spec */
 function resolveImport(from, spec) {
   if (/^[@~]\//.test(spec)) return `src/${spec.slice(2)}`;
   if (spec.startsWith("src/")) return spec;
@@ -1218,8 +1495,12 @@ function resolveImport(from, spec) {
   return parts.join("/");
 }
 
+/** @param {string} source
+ * @param {string} path
+ * @returns {{ name: string, path: string, tagStart: number, tagEnd: number } | null} */
 function astroLayout(source, path) {
   const { frontmatter, masked } = astroParts(source);
+  /** @type {Map<string, string>} */
   const imports = new Map();
   for (const match of frontmatter.matchAll(/import\s+([A-Z][\w$]*)\s+from\s+["']([^"']+\.astro)["']/g)) {
     imports.set(match[1], resolveImport(path, match[2]));
@@ -1229,14 +1510,22 @@ function astroLayout(source, path) {
   const tagStart = frontmatter.length + first.index;
   const tagEnd = openTagEnd(source, tagStart);
   if (tagEnd === -1) return null;
-  return { name: first[1], path: imports.get(first[1]), tagStart, tagEnd };
+  return {
+    name: first[1],
+    path: /** @type {string} @description checked with has above. */ (imports.get(first[1])),
+    tagStart,
+    tagEnd
+  };
 }
 
 const IDENT = /^\{\s*([A-Za-z_$][\w$]*)\s*\}$/;
 
+/** @param {string} layout
+ * @returns {Record<string, string>} */
 function layoutProps(layout) {
   const head = astroOwnHead(layout);
   if (!head) return {};
+  /** @type {Record<string, string>} */
   const props = {};
   const title = /<title\b[^>]*>\s*\{\s*([A-Za-z_$][\w$]*)\s*\}\s*<\/title\s*>/.exec(
     head.masked.slice(head.start, head.end)
@@ -1265,8 +1554,12 @@ function layoutProps(layout) {
   return props;
 }
 
+/** @param {string} source
+ * @param {{ name: string, tagStart: number, tagEnd: number }} tag
+ * @returns {Record<string, { start: number, end: number, value: string | null }>} */
 function openTagAttrs(source, tag) {
   const text = source.slice(tag.tagStart, tag.tagEnd + 1);
+  /** @type {Record<string, { start: number, end: number, value: string | null }>} */
   const attrs = {};
   const pattern = /\s([A-Za-z_$][\w$:-]*)(?:\s*=\s*("[^"]*"|'[^']*'|\{))?/g;
   pattern.lastIndex = tag.name.length + 1;
@@ -1274,6 +1567,7 @@ function openTagAttrs(source, tag) {
   while ((match = pattern.exec(text))) {
     const start = match.index + 1;
     let end = match.index + match[0].length;
+    /** @type {string | null} */
     let value = match[2] ? decodeEntities(match[2].slice(1, -1)) : "";
     if (match[2] === "{") {
       const close = matchClose(maskFrom(text, end - 1), end - 1);
@@ -1287,6 +1581,11 @@ function openTagAttrs(source, tag) {
   return attrs;
 }
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @param {TemplateContext} [ctx]
+ * @returns {EditResult} */
 export function editAstroPage(source, key, value, ctx = {}) {
   if (!PAGES_KEYS.has(key)) return { reason: `The ${fieldLabel(key)} can't be set from an Astro page.` };
   const own = astroOwnHead(source);
@@ -1333,6 +1632,9 @@ export function editAstroPage(source, key, value, ctx = {}) {
   return { source: `${source.slice(0, insertAt)} ${prop}=${literal}${source.slice(insertAt)}` };
 }
 
+/** @param {string} source
+ * @param {TemplateContext} [ctx]
+ * @returns {TemplateFields} */
 function readAstroFields(source, ctx = {}) {
   const own = astroOwnHead(source);
   if (own) {
@@ -1343,14 +1645,22 @@ function readAstroFields(source, ctx = {}) {
   const tag = astroLayout(source, ctx.path || "src/pages/index.astro");
   const layout = tag ? ctx.read?.(tag.path) : null;
   if (typeof layout !== "string") return { fields: {}, jsonLd };
-  const attrs = openTagAttrs(source, tag);
+  const attrs = openTagAttrs(
+    source,
+    /** @type {NonNullable<typeof tag>} @description a layout was read, so tag is set. */ (tag)
+  );
+  /** @type {Record<string, string>} */
   const fields = {};
   for (const [key, prop] of Object.entries(layoutProps(layout))) {
-    if (typeof attrs[prop]?.value === "string") fields[key] = attrs[prop].value;
+    const given = attrs[prop]?.value;
+    if (typeof given === "string") fields[key] = given;
   }
   return { fields, jsonLd };
 }
 
+/** @param {string} source
+ * @param {string} masked
+ * @returns {{ open: number, close: number } | null | undefined} */
 function remixMetaArray(source, masked) {
   const exports = [
     ...masked.matchAll(/^export\s+(?:const|let)\s+meta\b[^=]*=\s*/gm),
@@ -1359,6 +1669,7 @@ function remixMetaArray(source, masked) {
   if (!exports.length) return undefined;
   if (exports.length > 1) return null;
   let at = exports[0].index + exports[0][0].length;
+  /** @type {number} */
   let body;
   if (/function/.test(exports[0][0])) {
     const paramsClose = matchClose(masked, at - 1);
@@ -1375,7 +1686,7 @@ function remixMetaArray(source, masked) {
       if (paramsClose === -1 || !rest) return null;
       at = paramsClose + 1 + rest[0].length;
     } else at += arrow[0].length;
-    const lead = /^\(?\s*/.exec(masked.slice(at))[0].length;
+    const lead = matchedLead(/^\(?\s*/, masked.slice(at)).length;
     if (masked[at + lead] === "[") {
       const close = matchClose(masked, at + lead);
       return close === -1 ? null : { open: at + lead, close };
@@ -1393,6 +1704,7 @@ function remixMetaArray(source, masked) {
   return close === -1 ? null : { open, close };
 }
 
+/** @type {Record<string, (values: Record<string, string | null>) => boolean>} */
 const REMIX_MATCH = {
   title: (values) => values.title !== undefined,
   description: (values) => values.name === "description",
@@ -1401,8 +1713,11 @@ const REMIX_MATCH = {
   "og:image": (values) => values.property === "og:image",
   canonical: (values) => values.tagName === "link" && values.rel === "canonical"
 };
+/** @type {Record<string, string>} */
 const REMIX_VALUE = { title: "title", canonical: "href" };
 
+/** @param {string} key
+ * @param {string} value */
 function remixEntry(key, value) {
   if (key === "title") return literalObject([["title", jsString(value)]]);
   if (key === "description")
@@ -1424,9 +1739,11 @@ function remixEntry(key, value) {
   ]);
 }
 
+/** @param {ObjectItem[]} items
+ * @returns {unknown[]} */
 function remixJsonLd(items) {
   return items.flatMap((item) => {
-    const prop = item.props?.find((entry) => !entry.spread && entry.name === "script:ld+json");
+    const prop = item.props?.find(propNamed("script:ld+json"));
     if (!prop) return [];
     try {
       return [JSON.parse(prop.valueText)];
@@ -1436,9 +1753,15 @@ function remixJsonLd(items) {
   });
 }
 
+/** @param {string | undefined} source */
 const exportsMeta = (source) =>
   /^export\s+(?:(?:const|let)\s+meta\b|(?:async\s+)?function\s+meta\s*\()/m.test(maskJs(source || ""));
 
+/** @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @param {TemplateContext} [ctx]
+ * @returns {EditResult} */
 export function editRemixRoute(source, key, value, ctx = {}) {
   if (!REMIX_MATCH[key] && key !== "jsonLd")
     return { reason: `The ${fieldLabel(key)} can't be set from a route's meta.` };
@@ -1471,7 +1794,10 @@ export function editRemixRoute(source, key, value, ctx = {}) {
       return { reason: `The route already has ${type || "this"} structured data; merge the new block by hand.` };
     }
   } else {
-    const matches = items.filter((item) => item.values && REMIX_MATCH[key](item.values));
+    const matches = items.filter(
+      /** @returns {item is PlainObjectItem} */
+      (item) => Boolean(item.values && REMIX_MATCH[key](item.values))
+    );
     if (matches.length > 1) return { reason: `The route sets more than one ${fieldLabel(key)}.` };
     if (matches.length === 1) {
       return setPath(source, matches[0].open, matches[0].close, [REMIX_VALUE[key] || "content"], value, newline);
@@ -1480,20 +1806,27 @@ export function editRemixRoute(source, key, value, ctx = {}) {
   return { source: insertArrayItem(source, array.open, array.close, remixEntry(key, value), newline) };
 }
 
+/** @param {string} source
+ * @returns {TemplateFields} */
 function readRemixFields(source) {
   const masked = maskJs(source);
   const array = remixMetaArray(source, masked);
   if (!array) return { fields: {}, jsonLd: [] };
   const items = objectItems(source, masked, array.open, array.close);
+  /** @type {Record<string, string>} */
   const fields = {};
   for (const [key, match] of Object.entries(REMIX_MATCH)) {
     const item = items.find((entry) => entry.values && match(entry.values));
-    const found = item?.values[REMIX_VALUE[key] || "content"];
+    const found = item?.values?.[REMIX_VALUE[key] || "content"];
     if (typeof found === "string") fields[key] = found;
   }
   return { fields, jsonLd: remixJsonLd(items).filter(Boolean) };
 }
 
+/** @param {TemplateMatch} found
+ * @param {string} source
+ * @param {TemplateContext} ctx
+ * @returns {TemplateFields} */
 function readTemplate(found, source, ctx) {
   if (found.kind === "html" || found.kind === "html-shell") {
     const fields = readHeadFields(source);
@@ -1512,6 +1845,9 @@ function readTemplate(found, source, ctx) {
   return { fields: {}, jsonLd: [] };
 }
 
+/** @param {TemplateMatch} found
+ * @param {string} source
+ * @param {string} value */
 function hasDescribedBy(found, source, value) {
   if (found.kind === "nuxt") return readVueFile(source).fields.describedby === value;
   return [...jsxToHtml(source).matchAll(/<link\b[^>]*>/gi)].some((match) => {
@@ -1520,6 +1856,11 @@ function hasDescribedBy(found, source, value) {
   });
 }
 
+/** @param {TemplateMatch} found
+ * @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @param {TemplateContext} ctx */
 function readBack(found, source, key, value, ctx) {
   if (key === "describedby") return hasDescribedBy(found, source, value);
   if (found.kind === "html") return liveFieldMatches(key, value, readHeadFields(source));
@@ -1528,11 +1869,21 @@ function readBack(found, source, key, value, ctx) {
   return sameFieldValue(key, fields[key] ?? null, value);
 }
 
+/** @param {TemplateMatch} found
+ * @param {string} source
+ * @param {string} key
+ * @param {TemplateContext} ctx */
 function currentValue(found, source, key, ctx) {
   if (key === "jsonLd" || key === "describedby") return null;
   return readTemplate(found, source, ctx).fields[key] ?? null;
 }
 
+/** @param {TemplateMatch} found
+ * @param {string} source
+ * @param {string} key
+ * @param {string} value
+ * @param {TemplateContext} ctx
+ * @returns {EditResult} */
 function editTemplate(found, source, key, value, ctx) {
   if (found.kind === "html") return editHtml(source, key, value, { shell: found.shell });
   if (found.kind === "html-shell") return editHtml(source, key, value, { shell: true });
@@ -1549,12 +1900,20 @@ function editTemplate(found, source, key, value, ctx) {
 
 const SITE_LINK_LABEL = "llms.txt link";
 
+/** @param {unknown} value */
 function siteLinkReason(value) {
   return `Add <link rel="describedby" href="${value}" type="text/plain"> to the <head> of your pages so agents can find the new llms.txt.`;
 }
 
+/** @param {TemplateOp[]} ops
+ * @param {RepoInput} repo
+ * @returns {{ edits: { path: string, content: string, changes: TemplateChange[] }[], skipped: TemplateSkip[] }} */
 export function planTemplateEdits(ops, repo) {
+  /** @type {TemplateSkip[]} */
   const skipped = [];
+  /** @param {TemplateOp} op
+   * @param {string} reason
+   * @param {string} [label] */
   const skip = (op, reason, label = fieldLabel(op.key)) =>
     skipped.push({ pageUrl: op.pageUrl, key: op.key, label, reason });
   const siteLinks = repo.siteLinks || [];
@@ -1568,8 +1927,14 @@ export function planTemplateEdits(ops, repo) {
     ...repo,
     routesConfig: templates.get("app/routes.ts") ?? templates.get("app/routes.js")
   });
+  /** @type {Map<string, { path: string, kind: string, original: string, content: string, changes: TemplateChange[] }>} */
   const files = new Map();
+  /** @param {string} path */
   const read = (path) => files.get(path)?.content ?? templates.get(path);
+  /** @param {TemplateOp} op
+   * @param {TemplateMatch} found
+   * @param {string} label
+   * @returns {string | undefined} */
   const apply = (op, found, label) => {
     const original = templates.get(found.path);
     if (typeof original !== "string") return "The template file couldn't be read.";
@@ -1583,12 +1948,16 @@ export function planTemplateEdits(ops, repo) {
     };
     if (file.changes.some((change) => change.key === op.key)) return `Another page also maps to ${found.path}.`;
     const ctx = { path: found.path, read };
+    const value =
+      /** @type {string} @description validateOp leaves every template key's value a string, and null or undefined values are skipped before apply. */ (
+        op.value
+      );
     const before = currentValue(found, file.content, op.key, ctx);
     if (op.key !== "jsonLd" && before !== null && sameFieldValue(op.key, before, op.value)) return "";
-    const result = editTemplate(found, file.content, op.key, op.value, ctx);
+    const result = editTemplate(found, file.content, op.key, value, ctx);
     if (!result.source) return result.reason;
     if (result.source === file.content) return "";
-    if (!readBack(found, result.source, op.key, op.value, ctx)) {
+    if (!readBack(found, result.source, op.key, value, ctx)) {
       return "The edit didn't read back as the new value, so it was left out.";
     }
     file.content = result.source;

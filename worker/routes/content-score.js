@@ -311,7 +311,10 @@ export async function createContentBrief(
     benchmark,
     rivals: rivals.filter((facts) => !facts.failed),
     questions,
-    metrics,
+    metrics:
+      /** @type {Parameters<typeof buildBriefPlan>[0]["metrics"]} shared/content-brief.js infers null from its default */ (
+        metrics
+      ),
     pages,
     exclude: input?.pageUrl || ""
   });

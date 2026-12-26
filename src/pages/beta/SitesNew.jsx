@@ -5,16 +5,8 @@ import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
-import {
-  Card,
-  Columns,
-  EmptyState,
-  EmptyVisual,
-  Figure,
-  LoadingState,
-  NoMatches,
-  Panel
-} from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -238,18 +230,16 @@ export function SitesListNew({
           </Panel>
         )
       ) : !entries.length ? (
-        addPanel ? null : (
-          <Panel>
-            <Card>
-              <EmptyState
-                minHeight={200}
-                text="Add your first site above. Its first check runs straight away."
-                title="No sites yet"
-                visual={<EmptyVisual kind="rows" />}
-              />
-            </Card>
-          </Panel>
-        )
+        <Panel>
+          <Card>
+            <EmptyState
+              minHeight={addPanel ? undefined : 200}
+              text="Add your first site above. Its first check runs straight away."
+              title="No sites yet"
+              visual={<EmptyArt kind="site" />}
+            />
+          </Card>
+        </Panel>
       ) : (
         <>
           {entries.length > PAGE_SIZE && (

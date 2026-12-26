@@ -53,18 +53,36 @@ import { workspaceSettingsFor } from "./workspace-settings.js";
 import { bulkEmailRoom } from "./email-guard.js";
 import { MONEY_KEPT_SQL } from "./paid-features.js";
 
+/** @typedef {((text: string) => string) & { locale?: string }} Translator The email's translator; it carries the recipient's locale */
+/** @typedef {{ subject: string, html: string, text: string, preheader?: string, tag?: string }} BuiltEmail */
+/** @typedef {(unsubscribeUrl: string, t: Translator) => BuiltEmail | Promise<BuiltEmail>} EmailBuild */
+/** @typedef {{ ownerEmail: string, kind: string, marketing?: boolean, teamDue?: boolean, build: EmailBuild }} DueEmail */
+/** @typedef {{ timeZone?: string, locale?: string, language?: string }} SendSettings The owner's workspace settings */
+/** @typedef {[string, string]} TitledLine A bullet's bold start and the rest, or a detail's label and value */
+/** @typedef {{ title: string, fix: string, scoreGain: number }} WeeklyTask */
+/** @typedef {{ fixed: number, since: string, scoreBefore: number, scoreNow: number }} WeeklyProgress */
+/** @typedef {{ contacted: number, replied: number, live: number, lost: number }} OutreachWeek */
+/** @typedef {{ percent: number, expiresAt: string }} WinBackOffer */
+/** @typedef {{ id: string, owner_email: string, offer_key: string, event: string, from_status: string, to_status: string, detail_json: string | null, created_at: string, amount_minor: number | null, currency: string | null }} EntitlementEventRow An offer_entitlement_events row with the charge read from its webhook */
+/** @typedef {{ title: string, host: string, dueOn: string, reportId: string }} TeamDueFix */
+/** @typedef {{ eyebrow: string, eyebrowTone?: "accent" | "bad", headline: string, paragraphs: string[], bullets?: TitledLine[], cta: { href: string, label: string }, why: string, unsubscribeUrl?: string, t?: Translator, translateBullets?: boolean, listMark?: string, numbered?: boolean, details?: TitledLine[], detailsFirst?: boolean, detailsNote?: string, stopLabel?: string }} RenderInput */
+
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
 const REMIND_WITHIN_HOURS = 48;
 const WELCOME_WITHIN_DAYS = 3;
 const LAUNCH_BATCH = 40;
+/** @param {string} field */
 const WEBHOOK_FIELD = (field) =>
   `(SELECT json_extract(w.payload_json, '$.data.${field}') FROM dodo_webhook_events w
      WHERE json_valid(w.payload_json) AND w.webhook_id = CASE WHEN json_valid(offer_entitlement_events.detail_json)
        THEN json_extract(offer_entitlement_events.detail_json, '$.webhookId') END)`;
 const CHARGE_COLUMNS = `${WEBHOOK_FIELD("recurring_pre_tax_amount")} AS amount_minor, ${WEBHOOK_FIELD("currency")} AS currency`;
+/** @type {Record<string, string>} */
 const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPACE]: "Agency Workspace" };
+const ENGLISH = /** @type {Translator} */ (same);
 
+/** @param {RenderInput} input */
 function render({
   eyebrow,
   eyebrowTone = "accent",
@@ -74,7 +92,7 @@ function render({
   cta,
   why,
   unsubscribeUrl = "",
-  t = same,
+  t = ENGLISH,
   translateBullets = true,
   listMark = "✓",
   numbered = false,
@@ -86,11 +104,13 @@ function render({
   const copy = {
     headline: t(headline),
     paragraphs: paragraphs.map((text) => t(text)),
-    bullets: translateBullets ? bullets.map(([title, detail]) => [t(title), t(detail)]) : bullets,
+    bullets: translateBullets
+      ? bullets.map(([title, detail]) => /** @type {TitledLine} */ ([t(title), t(detail)]))
+      : bullets,
     label: t(cta.label),
     why: t(why),
     stop: t(stopLabel),
-    details: details.map(([label, value]) => [t(label), value]),
+    details: details.map(([label, value]) => /** @type {TitledLine} */ ([t(label), value])),
     note: detailsNote ? t(detailsNote) : ""
   };
   const html = [
@@ -126,13 +146,14 @@ function render({
   return { html, text };
 }
 
+/** @param {{ appOrigin: string, host?: string, reportId?: string, offerKey?: string, unsubscribeUrl: string, t?: Translator }} options */
 function buildCheckoutReminder({
   appOrigin,
   host = "",
   reportId = "",
   offerKey = OFFER_KEYS.FIX_PACK,
   unsubscribeUrl,
-  t = same
+  t = ENGLISH
 }) {
   const fixPack = offerKey === OFFER_KEYS.FIX_PACK;
   const name = fixPack ? "Fix Pack" : PLAN_NAMES[offerKey] || "plan";
@@ -163,10 +184,12 @@ function buildCheckoutReminder({
   };
 }
 
-function buildWelcome({ appOrigin, offerKey, aiTracking = false, t = same }) {
+/** @param {{ appOrigin: string, offerKey: string, aiTracking?: boolean, t?: Translator }} options */
+function buildWelcome({ appOrigin, offerKey, aiTracking = false, t = ENGLISH }) {
   const name = PLAN_NAMES[offerKey] || "your plan";
   const agency = offerKey === OFFER_KEYS.AGENCY_WORKSPACE;
   const subject = `Welcome to ${name}: three things to set up first`;
+  /** @type {TitledLine[]} */
   const bullets = agency
     ? [
         ["Add your brand.", "Your logo and colours go on every report and PDF you send clients."],
@@ -194,7 +217,8 @@ function buildWelcome({ appOrigin, offerKey, aiTracking = false, t = same }) {
   return { subject: t(subject), ...body, preheader: t("Three things to set up first."), tag: "plan-welcome" };
 }
 
-function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsubscribeUrl, t = same }) {
+/** @param {{ appOrigin: string, launchDate: unknown, now?: Date, unsubscribeUrl: string, t?: Translator }} options */
+function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsubscribeUrl, t = ENGLISH }) {
   const offer = earlyBirdOffer(launchDate, now);
   const subject = "SEO Fix Kit is live";
   const body = render({
@@ -248,6 +272,7 @@ function priceLabel({ amount = "", amountMinor = 0, currency = "" }, t) {
   return amountMinor && currency ? formatMinorCurrency(amountMinor, currency, emailLocale(t)) : amount;
 }
 
+/** @param {{ appOrigin: string, offerKey: string, stillActive?: boolean, followUpDay?: number, shopify?: boolean, amountMinor?: number, currency?: string, failedAt?: string, t?: Translator }} options */
 function buildPaymentFailed({
   appOrigin,
   offerKey,
@@ -257,7 +282,7 @@ function buildPaymentFailed({
   amountMinor = 0,
   currency = "",
   failedAt = "",
-  t = same
+  t = ENGLISH
 }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = followUpDay
@@ -290,10 +315,10 @@ function buildPaymentFailed({
           ]
         : [])
     ],
-    details: [
+    details: /** @type {TitledLine[]} */ ([
       ["Amount", priceLabel({ amountMinor, currency }, t)],
       ["Failed on", dateLabel(failedAt, t)]
-    ].filter(([, value]) => value),
+    ]).filter(([, value]) => value),
     detailsFirst: true,
     cta: shopify
       ? { href: `${appOrigin}/beta/billing`, label: "Open billing" }
@@ -314,6 +339,7 @@ function buildPaymentFailed({
   };
 }
 
+/** @param {{ appOrigin: string, offerKey: string, resumed?: boolean, amountMinor?: number, currency?: string, paidAt?: string, t?: Translator }} options */
 function buildRecovered({
   appOrigin,
   offerKey,
@@ -321,7 +347,7 @@ function buildRecovered({
   amountMinor = 0,
   currency = "",
   paidAt = "",
-  t = same
+  t = ENGLISH
 }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = resumed ? `${name} is back on` : `Payment received: ${name} is back on`;
@@ -336,10 +362,10 @@ function buildRecovered({
     ],
     details: resumed
       ? []
-      : [
+      : /** @type {TitledLine[]} */ ([
           ["Amount", priceLabel({ amountMinor, currency }, t)],
           ["Paid on", dateLabel(paidAt, t)]
-        ].filter(([, value]) => value),
+        ]).filter(([, value]) => value),
     detailsFirst: true,
     cta: { href: `${appOrigin}/beta`, label: "Open my dashboard" },
     why: "You get this once, to confirm your plan is on again."
@@ -352,6 +378,7 @@ function buildRecovered({
   };
 }
 
+/** @param {{ resumed: boolean, amountMinor: number, currency: string, paidAt: string, t: Translator }} options */
 function recoveredPreheader({ resumed, amountMinor, currency, paidAt, t }) {
   const amount = resumed ? "" : priceLabel({ amountMinor, currency }, t);
   const on = resumed ? "" : dateLabel(paidAt, t);
@@ -361,7 +388,8 @@ function recoveredPreheader({ resumed, amountMinor, currency, paidAt, t }) {
   );
 }
 
-function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
+/** @param {{ appOrigin: string, offerKey: string, resumeAt?: string, t?: Translator }} options */
+function buildPaused({ appOrigin, offerKey, resumeAt = "", t = ENGLISH }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(resumeAt, t);
   const subject = until ? `${name} is paused until ${until}` : `${name} is paused`;
@@ -386,7 +414,8 @@ function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
   };
 }
 
-function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = same }) {
+/** @param {{ appOrigin: string, offerKey: string, resumeAt: string, t?: Translator }} options */
+function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = ENGLISH }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(resumeAt, t);
   const subject = `${name} resumes on ${until}`;
@@ -404,6 +433,7 @@ function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = same }) {
   return { subject: t(subject), ...body, preheader: t("Billing restarts when the pause ends."), tag: "pause-ending" };
 }
 
+/** @param {{ appOrigin: string, offerKey: string, interval?: string, renewsAt?: string, amount?: string, amountMinor?: number, currency?: string, t?: Translator }} options */
 function buildRenewalNotice({
   appOrigin,
   offerKey,
@@ -412,7 +442,7 @@ function buildRenewalNotice({
   amount = "",
   amountMinor = 0,
   currency = "",
-  t = same
+  t = ENGLISH
 }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const yearly = interval === "year";
@@ -433,10 +463,10 @@ function buildRenewalNotice({
           : `Your ${name} plan renews automatically every month, for the price shown under Billing.`,
       "To stop it renewing, open Billing and choose Cancel plan. It takes one step and you keep the plan until the end of the period you paid for."
     ],
-    details: [
+    details: /** @type {TitledLine[]} */ ([
       ["Amount", cost],
       ["Renews on", on]
-    ].filter(([, value]) => value),
+    ]).filter(([, value]) => value),
     detailsFirst: true,
     detailsNote: cost ? "Plus any tax that applies." : "",
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my plan" },
@@ -452,6 +482,7 @@ function buildRenewalNotice({
   };
 }
 
+/** @param {{ appOrigin: string, endsAt?: string, amount?: string, interval?: string, amountMinor?: number, currency?: string, plan?: string, shopify?: boolean, t?: Translator }} options */
 function buildTrialEnding({
   appOrigin,
   endsAt = "",
@@ -461,7 +492,7 @@ function buildTrialEnding({
   currency = "",
   plan = "Pro",
   shopify = false,
-  t = same
+  t = ENGLISH
 }) {
   const on = dateLabel(endsAt, t);
   const subject = `Your free ${plan} trial ends on ${on}`;
@@ -491,7 +522,8 @@ function buildTrialEnding({
   };
 }
 
-function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t = same }) {
+/** @param {{ appOrigin: string, label?: string, expiresAt?: string, t?: Translator }} options */
+function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t = ENGLISH }) {
   const on = dateLabel(expiresAt, t);
   const subject = `Your API key “${label}” expires on ${on}`;
   const body = render({
@@ -508,7 +540,8 @@ function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t =
   return { subject: t(subject), ...body, preheader: t("Swap in a new key before then."), tag: "api-key-expiring" };
 }
 
-function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = same }) {
+/** @param {{ appOrigin: string, offerKey: string, endsAt?: string, endedNow?: boolean, t?: Translator }} options */
+function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = ENGLISH }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(endsAt, t);
   const subject = endedNow ? `Your ${name} plan has ended` : `Your ${name} cancellation is confirmed`;
@@ -539,7 +572,8 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
   };
 }
 
-function buildDiscountDecision({ appOrigin, approved, organisation = "", t = same }) {
+/** @param {{ appOrigin: string, approved: boolean, organisation?: string, t?: Translator }} options */
+function buildDiscountDecision({ appOrigin, approved, organisation = "", t = ENGLISH }) {
   const subject = approved ? "Your nonprofit discount is approved" : "About your nonprofit discount request";
   const body = render({
     t,
@@ -571,7 +605,8 @@ function buildDiscountDecision({ appOrigin, approved, organisation = "", t = sam
   };
 }
 
-function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false, t = same }) {
+/** @param {{ appOrigin: string, offerKey: string, eventId?: string, reasonKnown?: boolean, t?: Translator }} options */
+function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false, t = ENGLISH }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = `Your ${name} plan is cancelled`;
   const body = render({
@@ -600,7 +635,8 @@ function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false
   };
 }
 
-function buildProUpsell({ appOrigin, host, unsubscribeUrl, aiTracking = false, t = same }) {
+/** @param {{ appOrigin: string, host?: string, unsubscribeUrl: string, aiTracking?: boolean, t?: Translator }} options */
+function buildProUpsell({ appOrigin, host, unsubscribeUrl, aiTracking = false, t = ENGLISH }) {
   const subject = host ? `Keep ${host} fixed` : "Keep your site fixed";
   const body = render({
     t,
@@ -613,7 +649,9 @@ function buildProUpsell({ appOrigin, host, unsubscribeUrl, aiTracking = false, t
     bullets: [
       ["Weekly checks", "on your verified sites, with the changes since last week."],
       ["Every report unlocked", "with the fix for each problem."],
-      ...(aiTracking ? [["AI answers tracked", "so you see which AI answer engines cite you."]] : [])
+      ...(aiTracking
+        ? [/** @type {TitledLine} */ (["AI answers tracked", "so you see which AI answer engines cite you."])]
+        : [])
     ],
     cta: { href: `${appOrigin}/pricing`, label: "See Pro" },
     why: "You get this once, after your first Fix Pack was delivered.",
@@ -622,7 +660,8 @@ function buildProUpsell({ appOrigin, host, unsubscribeUrl, aiTracking = false, t
   return { subject: t(subject), ...body, preheader: t("Weekly checks so fixes stay fixed."), tag: "pro-upsell" };
 }
 
-function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null, t = same }) {
+/** @param {{ appOrigin: string, unsubscribeUrl: string, reason?: string, discount?: WinBackOffer | null, t?: Translator }} options */
+function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null, t = ENGLISH }) {
   const subject = discount
     ? `${discount.percent}% off your first month back`
     : reason === "missing"
@@ -665,7 +704,8 @@ function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null,
   return { subject: t(subject), ...body, preheader: t("Your reports are still here."), tag: "win-back" };
 }
 
-function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl, t = same }) {
+/** @param {{ appOrigin: string, offerKey: string, unsubscribeUrl: string, t?: Translator }} options */
+function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl, t = ENGLISH }) {
   const name = PLAN_NAMES[offerKey] || "your plan";
   const subject = "Your site hasn't been checked in three weeks";
   const body = render({
@@ -683,7 +723,8 @@ function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl, t = same }) {
   return { subject: t(subject), ...body, preheader: t("One click turns on weekly checks."), tag: "inactive-nudge" };
 }
 
-function buildReferralReward({ appOrigin, t = same }) {
+/** @param {{ appOrigin: string, t?: Translator }} options */
+function buildReferralReward({ appOrigin, t = ENGLISH }) {
   const body = render({
     t,
     eyebrow: "Referral reward",
@@ -703,7 +744,9 @@ function buildReferralReward({ appOrigin, t = same }) {
   };
 }
 
-function buildSupportCsat({ appOrigin, token, t = same }) {
+/** @param {{ appOrigin: string, token: string, t?: Translator }} options */
+function buildSupportCsat({ appOrigin, token, t = ENGLISH }) {
+  /** @param {string} answer */
   const href = (answer) => `${appOrigin}/support/csat/${token}?answer=${answer}`;
   const subject = t("Did this solve it?");
   const intro = t("We marked your question as done. One tap tells us whether our reply actually solved it.");
@@ -727,7 +770,8 @@ function buildSupportCsat({ appOrigin, token, t = same }) {
   return { subject, html, text, preheader: t("One tap: yes or no."), tag: "support-csat" };
 }
 
-function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribeUrl, t = same }) {
+/** @param {{ appOrigin: string, title: string, changelogDate?: string | null, unsubscribeUrl: string, t?: Translator }} options */
+function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribeUrl, t = ENGLISH }) {
   const href = `${appOrigin}/changelog${changelogDate ? `#${changelogDate}` : ""}`;
   const subject = `Shipped: ${title}`;
   const body = render({
@@ -745,11 +789,17 @@ function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribe
   return { subject: t(subject), ...body, preheader: t("Something you voted for is live."), tag: "roadmap-shipped" };
 }
 
+/** @typedef {import("../../shared/audit/types").RepairPlanItem & { severity?: string }} ReportItem A repair plan step or finding, as saved in report_json */
+/** @type {Record<string, number>} */
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
-const severityOrder = (item) => SEVERITY_ORDER[item?.severity] ?? 3;
+/** @param {ReportItem} item */
+const severityOrder = (item) => SEVERITY_ORDER[/** @type {string} */ (item?.severity)] ?? 3;
+/** @param {ReportItem} item */
 const openItem = (item) => Boolean(item?.title) && item.severity !== "good" && ownerCanFix(item);
 
+/** @param {{ repairPlan?: unknown, findings?: unknown }} [report] the latest report @param {number} [limit] @returns {WeeklyTask[]} */
 function weeklyTasks(report = {}, limit = 3) {
+  /** @type {ReportItem[]} */
   const plan = (Array.isArray(report.repairPlan) ? report.repairPlan : []).filter(openItem);
   const source = plan.length
     ? [...plan].sort(
@@ -820,6 +870,7 @@ export async function outreachWeek(env, ownerEmail, host, now) {
  * @returns {string[]} the weekly email's outreach lines */
 function outreachLines(week) {
   if (!week) return [];
+  /** @param {number} n @param {string} one @param {string} many */
   const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
   const lines = [
     `Link outreach in the last 7 days: ${count(week.contacted, "site contacted", "sites contacted")}, ${count(week.replied, "reply", "replies")}, ${count(week.lost, "link lost", "links lost")}.`
@@ -829,6 +880,7 @@ function outreachLines(week) {
   return lines;
 }
 
+/** @param {Date} now */
 function isoWeekKey(now) {
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
@@ -837,6 +889,7 @@ function isoWeekKey(now) {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
+/** @param {{ appOrigin: string, host?: string, reportId?: string, tasks?: WeeklyTask[], progress?: WeeklyProgress | null, outreach?: OutreachWeek | null, unsubscribeUrl: string, t?: Translator }} options */
 function buildWeeklyTasks({
   appOrigin,
   host = "",
@@ -845,11 +898,12 @@ function buildWeeklyTasks({
   progress = null,
   outreach = null,
   unsubscribeUrl,
-  t = same
+  t = ENGLISH
 }) {
   const site = host || "your site";
   const count = tasks.length;
   const since = progress ? dateLabel(progress.since, t) : "";
+  /** @type {string[]} */
   const fixedLines = [];
   if (progress) {
     const n = progress.fixed;
@@ -886,15 +940,22 @@ function buildWeeklyTasks({
     ],
     translateBullets: false,
     numbered: true,
-    bullets: tasks.map((task) => [
-      `${task.title}.`,
-      [
-        task.fix,
-        task.scoreGain === 1 ? t("About +1 point.") : task.scoreGain > 0 ? t(`About +${task.scoreGain} points.`) : ""
-      ]
-        .filter(Boolean)
-        .join(" ")
-    ]),
+    bullets: tasks.map(
+      (task) =>
+        /** @type {TitledLine} */ ([
+          `${task.title}.`,
+          [
+            task.fix,
+            task.scoreGain === 1
+              ? t("About +1 point.")
+              : task.scoreGain > 0
+                ? t(`About +${task.scoreGain} points.`)
+                : ""
+          ]
+            .filter(Boolean)
+            .join(" ")
+        ])
+    ),
     cta: {
       href: reportId ? `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}` : `${appOrigin}/beta`,
       label: "Open my report"
@@ -917,13 +978,16 @@ function buildWeeklyTasks({
   };
 }
 
+/** @param {Date} now @param {string} timeZone */
 function localMonday(now, timeZone) {
   const day = new Date(`${zonedDay(now, timeZone || "UTC")}T00:00:00Z`);
   return day.getUTCDay() === 1 ? day : null;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueWeeklyTasks(env, now) {
   if (![0, 1, 2].includes(now.getUTCDay())) return [];
+  /** @type {D1Result<{ owner_email: string, report_id: string, target_host: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT o.owner_email, r.id AS report_id, r.target_host FROM (
        SELECT DISTINCT owner_email FROM offer_entitlements
@@ -949,6 +1013,7 @@ async function dueWeeklyTasks(env, now) {
     env,
     results.map((row) => row.owner_email)
   );
+  /** @type {{ owner_email: string, report_id: string, target_host: string, kind: string }[]} */
   const ready = [];
   for (const row of results) {
     const timeZone = settings.get(row.owner_email)?.timeZone || "";
@@ -959,6 +1024,7 @@ async function dueWeeklyTasks(env, now) {
   }
   const due = [];
   for (const row of ready) {
+    /** @type {{ id: string, report_json: string | null } | null} */
     const stored = await env.WAITLIST_DB.prepare("SELECT id, report_json FROM audit_reports WHERE id = ? LIMIT 1")
       .bind(row.report_id)
       .first();
@@ -986,12 +1052,13 @@ async function dueWeeklyTasks(env, now) {
   return due;
 }
 
-/** @param {number} value
+/** @param {number | null} value
  * @param {{ locale?: string }} [t]
  */
 const usd = (value, t) => formatMinorCurrency(Math.round(Number(value || 0) * 100), "USD", emailLocale(t));
 
-function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t = same }) {
+/** @param {{ appOrigin: string, threshold: number, spentUsd: number | null, totalUsd: number | null, t?: Translator }} options */
+function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t = ENGLISH }) {
   const full = threshold >= 100;
   const subject = full
     ? "You've used all of this month's paid data"
@@ -1017,8 +1084,10 @@ function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t =
   };
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueDataAllowanceAlerts(env, now) {
   const month = spendMonth(now.getTime());
+  /** @type {D1Result<{ owner_email: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT v.owner_email FROM vendor_spend v WHERE v.month = ? AND v.owner_email != '*'
       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = v.owner_email AND l.kind = ?)
@@ -1054,6 +1123,8 @@ function withManageLink(message, manageUrl, t) {
 /** @description Sends one lifecycle email at most once per owner and kind: claim, send, then confirm (see `deliverOnce`). Marketing emails wait for the owner's local send hour, follow the marketing switch and carry a one-click List-Unsubscribe that turns off marketing only. The daily due-fixes email follows its own switch. Everything else is transactional (billing notices, welcome, account and support emails): never unsubscribable, with a link to manage preferences instead.
  * @returns {Promise<{ status: import("./email-claims.js").DeliveryStatus | "waiting", error?: string }>}
  */
+/** @param {Env} env
+ * @param {{ ownerEmail: string, kind: string, now: Date, build: EmailBuild, appOrigin: string, marketing?: boolean, teamDue?: boolean, settings?: SendSettings, dictionaries?: Map<string, unknown> }} options */
 async function claimAndSend(
   env,
   {
@@ -1101,8 +1172,10 @@ async function claimAndSend(
   });
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueFixPackReminders(env, now) {
   const checked = reconciledUnpaidCondition("f", now.getTime());
+  /** @type {D1Result<{ owner_email: string, report_id: string, target_host: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, f.report_id, f.target_host FROM fix_requests f " +
       "WHERE f.is_test = 0 AND f.status = 'checkout_created' AND f.paid_at IS NULL " +
@@ -1122,11 +1195,13 @@ async function dueFixPackReminders(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function duePlanReminders(env, now) {
   const window = [
     new Date(now.getTime() - REMIND_AFTER_HOURS * HOUR).toISOString(),
     new Date(now.getTime() - REMIND_WITHIN_HOURS * HOUR).toISOString()
   ];
+  /** @type {D1Result<{ owner_email: string, offer_key: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, offer_key FROM (
        SELECT owner_email, offer_key, checkout_created_at FROM plan_checkout_sessions
@@ -1145,7 +1220,9 @@ async function duePlanReminders(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueWelcomes(env, now) {
+  /** @type {D1Result<{ owner_email: string, offer_key: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, offer_key FROM offer_entitlements
      WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
@@ -1163,7 +1240,9 @@ async function dueWelcomes(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueSubscriptionEndings(env, now) {
+  /** @type {D1Result<EntitlementEventRow>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, event, from_status, to_status, detail_json, created_at, ${CHARGE_COLUMNS}
        FROM offer_entitlement_events
@@ -1177,6 +1256,7 @@ async function dueSubscriptionEndings(env, now) {
   )
     .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
     .all();
+  /** @type {(EntitlementEventRow & { kind: string, stillActive?: boolean, provider?: string })[]} */
   const rows = [];
   for (const row of results) {
     const state = lifecycleEventKind(row);
@@ -1195,7 +1275,9 @@ async function dueSubscriptionEndings(env, now) {
   return rows;
 }
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<string>} */
 async function pauseResumeAt(env, ownerEmail) {
+  /** @type {{ resume_at: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT resume_at FROM retention_actions WHERE owner_email = ? AND offer = 'pause' AND outcome = 'saved'
       AND resolved_at IS NULL ORDER BY created_at DESC LIMIT 1`
@@ -1205,8 +1287,10 @@ async function pauseResumeAt(env, ownerEmail) {
   return row?.resume_at || "";
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueDunningFollowUps(env, now) {
   const since = new Date(now.getTime() - 12 * 24 * HOUR).toISOString();
+  /** @type {D1Result<EntitlementEventRow>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, event, from_status, to_status, detail_json, created_at, ${CHARGE_COLUMNS}
        FROM offer_entitlement_events
@@ -1218,15 +1302,17 @@ async function dueDunningFollowUps(env, now) {
   )
     .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, since, since)
     .all();
+  /** @type {Map<string, EntitlementEventRow[]>} */
   const byOwner = new Map();
   for (const row of results) byOwner.set(row.owner_email, [...(byOwner.get(row.owner_email) || []), row]);
   const due = [];
   for (const [ownerEmail, events] of byOwner) {
     const { issue } = lifecycleStateFromEvents(events);
     const day = issue ? dunningFollowUpDay(issue.since, now) : 0;
+    /** @type {Partial<EntitlementEventRow>} */
     const charge = [...events].reverse().find((row) => lifecycleEventKind(row)) || {};
     const priced = [...events].reverse().find((row) => lifecycleEventKind(row) && row.amount_minor) || charge;
-    if (day)
+    if (issue && day)
       due.push({
         amount_minor: priced.amount_minor,
         currency: priced.currency,
@@ -1242,7 +1328,9 @@ async function dueDunningFollowUps(env, now) {
   return due.slice(0, 25);
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueRecoveries(env, now) {
+  /** @type {D1Result<{ id: string, owner_email: string, offer_key: string, from_status: string, created_at: string, amount_minor: number | null, currency: string | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, from_status, created_at, ${CHARGE_COLUMNS} FROM offer_entitlement_events
       WHERE event = 'subscription_active' AND from_status IN ('on_hold', 'failed', 'paused')
@@ -1256,7 +1344,9 @@ async function dueRecoveries(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function duePauseEndings(env, now) {
+  /** @type {D1Result<{ id: string, owner_email: string, offer_key: string, resume_at: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, resume_at FROM retention_actions
       WHERE offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL AND resume_at > ? AND resume_at <= ?
@@ -1269,23 +1359,27 @@ async function duePauseEndings(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueTrialEndings(env, now) {
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, offer_key, product_id, subscription_id, trial_ends_at, provider FROM offer_entitlements
+  const { results = [] } =
+    /** @type {{ results?: { id: string, owner_email: string, offer_key: string, product_id: string, subscription_id: string | null, trial_ends_at: string, provider: string }[] }} */ (
+      await env.WAITLIST_DB.prepare(
+        `SELECT id, owner_email, offer_key, product_id, subscription_id, trial_ends_at, provider FROM offer_entitlements
       WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND trial_ends_at > ?
         AND trial_ends_at <= ? AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email =
           offer_entitlements.owner_email AND (l.kind = 'trial-ending:' || offer_entitlements.id OR l.kind IN (SELECT
           'trial-ending:' || o.id FROM offer_entitlements o WHERE o.subscription_id = offer_entitlements.subscription_id)))
       ORDER BY trial_ends_at LIMIT 25`
-  )
-    .bind(
-      OFFER_KEYS.MONITORING,
-      OFFER_KEYS.AGENCY_WORKSPACE,
-      now.toISOString(),
-      new Date(now.getTime() + TRIAL_REMINDER_DAYS_BEFORE * 24 * HOUR).toISOString()
-    )
-    .all()
-    .catch(() => ({ results: [] }));
+      )
+        .bind(
+          OFFER_KEYS.MONITORING,
+          OFFER_KEYS.AGENCY_WORKSPACE,
+          now.toISOString(),
+          new Date(now.getTime() + TRIAL_REMINDER_DAYS_BEFORE * 24 * HOUR).toISOString()
+        )
+        .all()
+        .catch(() => ({ results: [] }))
+    );
   const due = [];
   for (const row of results) {
     let live = null;
@@ -1293,7 +1387,10 @@ async function dueTrialEndings(env, now) {
       try {
         live = await fetchDodoSubscription(env, row.subscription_id);
       } catch (error) {
-        console.error("Trial notice skipped: Dodo subscription lookup failed", error?.message);
+        console.error(
+          "Trial notice skipped: Dodo subscription lookup failed",
+          /** @type {Error | undefined} */ (error)?.message
+        );
         continue;
       }
       if (live.cancelAtPeriodEnd || live.status !== "active") continue;
@@ -1308,22 +1405,28 @@ async function dueTrialEndings(env, now) {
   return due;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueApiKeyExpiries(env, now) {
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, label, expires_at FROM api_tokens
+  const { results = [] } =
+    /** @type {{ results?: { id: string, owner_email: string, label: string | null, expires_at: string }[] }} */ (
+      await env.WAITLIST_DB.prepare(
+        `SELECT id, owner_email, label, expires_at FROM api_tokens
       WHERE status = 'active' AND revoked_at IS NULL AND expires_at > ? AND expires_at <= ?
         AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = api_tokens.owner_email
           AND l.kind = 'api-key-expiring:' || api_tokens.id)
       ORDER BY expires_at LIMIT 50`
-  )
-    .bind(now.toISOString(), new Date(now.getTime() + 7 * 24 * HOUR).toISOString())
-    .all()
-    .catch(() => ({ results: [] }));
+      )
+        .bind(now.toISOString(), new Date(now.getTime() + 7 * 24 * HOUR).toISOString())
+        .all()
+        .catch(() => ({ results: [] }))
+    );
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueRenewalNotices(env, now) {
   if (!dodoRetentionReady(env)) return [];
+  /** @type {D1Result<{ id: string, owner_email: string, offer_key: string, product_id: string, subscription_id: string, current_period_end: string | null, created_at: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, product_id, subscription_id, current_period_end, created_at
        FROM offer_entitlements
@@ -1344,7 +1447,7 @@ async function dueRenewalNotices(env, now) {
   const due = [];
   for (const row of results) {
     const interval = intervalForProduct(env, row.offer_key, row.product_id);
-    const key = renewalNoticeKey({ interval, periodEnd: row.current_period_end, createdAt: row.created_at, now });
+    const key = renewalNoticeKey({ interval, periodEnd: row.current_period_end || "", createdAt: row.created_at, now });
     if (!key) continue;
     const kind = `renewal-notice:${row.id}:${key}`;
     const sent = await env.WAITLIST_DB.prepare(
@@ -1357,7 +1460,10 @@ async function dueRenewalNotices(env, now) {
     try {
       live = await fetchDodoSubscription(env, row.subscription_id);
     } catch (error) {
-      console.error("Renewal notice skipped: Dodo subscription lookup failed", error?.message);
+      console.error(
+        "Renewal notice skipped: Dodo subscription lookup failed",
+        /** @type {Error | undefined} */ (error)?.message
+      );
       continue;
     }
     if (live.cancelAtPeriodEnd || live.status !== "active") continue;
@@ -1374,12 +1480,15 @@ async function dueRenewalNotices(env, now) {
   return due;
 }
 
+/** @param {string} alias */
 const ACTIVE_PLAN_SQL = (alias) =>
   `EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = ${alias}.owner_email
      AND e.offer_key IN ('${OFFER_KEYS.MONITORING}', '${OFFER_KEYS.AGENCY_WORKSPACE}')
      AND e.status = 'active' AND e.revoked_at IS NULL)`;
 
+/** @param {Env} env @param {Date} now */
 async function dueProUpsells(env, now) {
+  /** @type {D1Result<{ owner_email: string, target_host: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, MAX(f.target_host) AS target_host FROM fix_requests f " +
       `WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND ${MONEY_KEPT_SQL} ` +
@@ -1392,7 +1501,9 @@ async function dueProUpsells(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueWinBacks(env, now) {
+  /** @type {D1Result<{ owner_email: string, event: string, to_status: string, detail_json: string | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT x.owner_email, x.event, x.to_status, x.detail_json FROM offer_entitlement_events x
      WHERE x.event = 'subscription_inactive' AND x.from_status = 'active'
@@ -1405,21 +1516,26 @@ async function dueWinBacks(env, now) {
       new Date(now.getTime() - 33 * 24 * HOUR).toISOString()
     )
     .all();
+  /** @type {Set<string>} */
   const owners = new Set();
   for (const row of results) {
     const state = lifecycleEventKind(row);
     if (state === "cancelled" || state === "expired") owners.add(row.owner_email);
   }
+  /** @type {{ owner_email: string, reason: string }[]} */
   const due = [];
   for (const ownerEmail of [...owners].slice(0, 25)) {
     due.push({
       owner_email: ownerEmail,
-      reason: await latestCancelReason(env, ownerEmail, new Date(now.getTime() - 120 * 24 * HOUR).toISOString())
+      reason: /** @type {string} retention_actions.reason and cancel_feedback.reason are TEXT */ (
+        await latestCancelReason(env, ownerEmail, new Date(now.getTime() - 120 * 24 * HOUR).toISOString())
+      )
     });
   }
   return due;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} reason @param {Date} now @returns {Promise<WinBackOffer | null>} */
 async function winBackDiscount(env, ownerEmail, reason, now) {
   const percent = winBackDiscountPercent(env);
   if (!percent || reason !== "price" || !dodoRetentionReady(env)) return null;
@@ -1444,13 +1560,15 @@ async function winBackDiscount(env, ownerEmail, reason, now) {
     });
     return { percent, expiresAt: new Date(now.getTime() + 60 * 24 * HOUR).toISOString() };
   } catch (error) {
-    console.error("Win-back discount skipped", error?.message);
+    console.error("Win-back discount skipped", /** @type {Error | undefined} */ (error)?.message);
     return null;
   }
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueInactiveNudges(env, now) {
   const quiet = new Date(now.getTime() - 21 * 24 * HOUR).toISOString();
+  /** @type {D1Result<{ owner_email: string, offer_key: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT e.owner_email, MIN(e.offer_key) AS offer_key FROM offer_entitlements e
      WHERE e.offer_key IN (?, ?) AND e.status = 'active' AND e.revoked_at IS NULL AND e.created_at <= ?
@@ -1471,12 +1589,14 @@ async function dueInactiveNudges(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now @returns {Promise<{ owner_email: string }[]>} */
 async function dueLaunchAnnouncements(env, now) {
   if (String(env.SEOFIXKIT_LAUNCH_EMAIL || "").toLowerCase() !== "true") return [];
   const launch = String(env.SEOFIXKIT_LAUNCH_DATE || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(launch) || now < new Date(`${launch}T14:00:00Z`)) return [];
   const room = Math.min(LAUNCH_BATCH, await bulkEmailRoom(env, now));
   if (room <= 0) return [];
+  /** @type {D1Result<{ owner_email: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT email AS owner_email FROM waitlist_leads w
      WHERE w.created_at < ?
@@ -1489,7 +1609,9 @@ async function dueLaunchAnnouncements(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueSupportCsats(env, now) {
+  /** @type {D1Result<{ id: string, email: string, csat_token: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, email, csat_token FROM support_messages
       WHERE status = 'closed' AND replied_at IS NOT NULL AND csat_token IS NOT NULL AND csat_answer IS NULL
@@ -1503,7 +1625,9 @@ async function dueSupportCsats(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueRoadmapShipped(env, now) {
+  /** @type {D1Result<{ owner_email: string, id: string, title: string, changelog_date: string | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT v.owner_email, i.id, i.title, i.changelog_date FROM roadmap_votes v
       JOIN roadmap_items i ON i.id = v.item_id
@@ -1517,7 +1641,9 @@ async function dueRoadmapShipped(env, now) {
   return results;
 }
 
+/** @param {Env} env @param {Date} now */
 async function dueTeamFixes(env, now) {
+  /** @type {D1Result<{ owner_email: string, assignee_email: string, report_id: string, issue_title: string | null, due_on: string, target_host: string | null, url: string | null, allowed_hosts: string | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT c.owner_email, c.assignee_email, c.report_id, c.issue_title, c.due_on, r.target_host, r.url,
       (SELECT group_concat(h.host, ' ') FROM team_member_hosts h WHERE h.owner_email = c.owner_email AND h.member_email
@@ -1534,6 +1660,7 @@ async function dueTeamFixes(env, now) {
     env,
     results.map((row) => row.owner_email)
   );
+  /** @type {Map<string, { overdue: TeamDueFix[], today: TeamDueFix[], tomorrow: TeamDueFix[] }>} */
   const byMember = new Map();
   for (const row of results) {
     const allowed = String(row.allowed_hosts || "")
@@ -1554,13 +1681,15 @@ async function dueTeamFixes(env, now) {
 /** @description Runs every lifecycle email selector and sends what is due. Every selector and email is tried; if any
  * selector threw or any email failed or was put back for retry, it then throws so the scheduler's heartbeat records the
  * failure. `processed` counts the selectors run.
- * @param {Record<string, any>} env
+ * @param {Env} env
  * @param {{ now?: Date, appOrigin?: string }} [options]
  * @returns {Promise<{ sent: string[], processed: number, failed: number }>}
  */
 async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
+  /** @type {string[]} */
   const sent = [];
   if (!env.EMAIL || !emailSender(env)) return { sent, processed: 0, failed: 0 };
+  /** @type {(() => Promise<DueEmail[]>)[]} */
   const jobs = [
     async () =>
       (await dueFixPackReminders(env, now)).map((row) => ({
@@ -1794,7 +1923,15 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         kind: `team-due:${utcDay(now)}`,
         marketing: false,
         teamDue: true,
-        build: (unsubscribeUrl, t) => teamDueMessage({ ...row, appOrigin, unsubscribeUrl, t })
+        build: (unsubscribeUrl, t) =>
+          teamDueMessage(
+            /** @type {Parameters<typeof teamDueMessage>[0]} team-emails.js infers never[] from its [] defaults */ ({
+              ...row,
+              appOrigin,
+              unsubscribeUrl,
+              t
+            })
+          )
       })),
     async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
@@ -1822,7 +1959,12 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
     for (const email of emails) {
       const options = { ...email, now, appOrigin, settings: settings.get(email.ownerEmail), dictionaries };
       try {
-        report.record(`${email.kind} ${email.ownerEmail}`, await claimAndSend(env, options));
+        report.record(
+          `${email.kind} ${email.ownerEmail}`,
+          /** @type {{ status: import("./email-claims.js").DeliveryStatus, error?: string }} record ignores "waiting", as it ignores every status but sent, retry and failed */ (
+            await claimAndSend(env, options)
+          )
+        );
       } catch (error) {
         report.jobFailed(email.kind, error);
       }

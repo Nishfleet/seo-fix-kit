@@ -118,10 +118,14 @@ export async function siteRedirectTarget(url) {
   return redirectChain[0]?.to || "";
 }
 
+/** @returns {import("../../shared/fix-apply/types").FixAdapter | null} */
 export function adapterFor(provider, env = {}) {
   const limits = {};
   const paced = (request) => rateLimitedRequest(request, { limits });
-  const adapter = buildAdapter(provider, env, paced);
+  const adapter =
+    /** @type {import("../../shared/fix-apply/types").FixAdapter | null} @description every provider's adapter keeps the engine's adapter contract; callers only use that contract */ (
+      buildAdapter(provider, env, paced)
+    );
   if (adapter) adapter.rateLimitWaitMs = () => limits.waitMs || 0;
   return adapter;
 }

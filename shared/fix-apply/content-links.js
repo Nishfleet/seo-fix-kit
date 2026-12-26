@@ -26,6 +26,7 @@ const escapeHtml = (value = "") =>
   String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escapeRegex = (value = "") => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** @param {string} anchor */
 function mentionPattern(anchor) {
   const words = String(anchor).trim().split(/\s+/).map(escapeRegex).join("\\s+");
   return new RegExp(`(^|[^\\p{L}\\p{N}])(${words})(?![\\p{L}\\p{N}])`, "iu");
@@ -38,6 +39,7 @@ export function linkTextTo(html = "", href = "", base = "") {
 export function linkMention(html = "", anchor = "", href = "") {
   const source = String(html || "");
   const patterns = [...new Set([anchor, escapeHtml(anchor)])].filter(Boolean).map(mentionPattern);
+  /** @type {string[]} */
   const open = [];
   for (const match of source.matchAll(TOKENS)) {
     const token = match[0];
@@ -58,7 +60,7 @@ export function linkMention(html = "", anchor = "", href = "") {
     for (const pattern of patterns) {
       const found = token.match(pattern);
       if (!found) continue;
-      const start = offset + found.index + found[1].length;
+      const start = offset + (found.index ?? 0) + found[1].length;
       const end = start + found[2].length;
       return {
         linked: true,
@@ -101,6 +103,9 @@ export function sentenceSpot(html = "", anchor = "") {
   return best.at;
 }
 
+/** @param {string} [html]
+ * @param {{ before?: string, anchor?: string, after?: string }} [sentence]
+ * @param {string} [href] */
 export function addLinkSentence(html = "", sentence = {}, href = "") {
   const source = String(html || "");
   const paragraph = `<p>${escapeHtml(sentence.before || "")}<a href="${escapeHtml(href)}" ${ADDED_LINK_ATTRIBUTE}="added">${escapeHtml(sentence.anchor || "")}</a>${escapeHtml(sentence.after || "")}</p>`;
@@ -120,6 +125,9 @@ export function unlinkTarget(html = "", href = "", base = "") {
     );
 }
 
+/** @param {string} [html]
+ * @param {string} [pageUrl]
+ * @param {Record<string, unknown>} [values] link target to anchor text, or null to unlink */
 export function setContentLinks(html = "", pageUrl = "", values = {}) {
   let next = String(html || "");
   for (const [target, anchor] of Object.entries(values)) {
@@ -140,10 +148,17 @@ export function setContentLinks(html = "", pageUrl = "", values = {}) {
 
 export const LINK_ISSUE_ID = "link-internal";
 
+/** @typedef {{ source?: string, target?: string, anchor?: string }} LinkSuggestion */
+
+/** @param {{ findings?: { linkSuggestions?: (LinkSuggestion | null)[] }[] }} [report] */
 export function opsFromLinkSuggestions(report = {}) {
   return (report.findings || [])
     .flatMap((finding) => finding.linkSuggestions || [])
-    .filter((item) => item?.source && item?.target && item?.anchor)
+    .filter(
+      /** @param {LinkSuggestion | null} item
+       * @returns {item is { source: string, target: string, anchor: string }} */
+      (item) => Boolean(item?.source && item?.target && item?.anchor)
+    )
     .map((item) => ({
       pageUrl: item.source,
       key: `link:${item.target}`,

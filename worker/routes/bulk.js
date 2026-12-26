@@ -82,6 +82,7 @@ async function setQueueStatus(env, access, reportId, report, issueIds, status) {
  *   repair queue rows to move, and the status to give them
  * @returns {Promise<{ ok: true, changed: number, notified: string[] } | { ok: false, error: string }>} */
 async function setBoardStatus(env, access, reportId, report, { findingIds, queueIds, status }) {
+  /** @type {string[]} */
   let notified = [];
   if (findingIds.length) {
     const saved = await savedCollaboration(env, access.ownerEmail, reportId);
@@ -119,6 +120,7 @@ export async function bulkUpdate(request, env, ctx = null) {
   const findingIds = wanted.filter((id) => findings.has(id));
   let changed = 0;
   let skipped = 0;
+  /** @type {string[]} */
   let notified = [];
   const ignored = [];
 
