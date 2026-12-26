@@ -47,8 +47,8 @@ test.describe("report", () => {
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(24);
     const first = rows.first();
     const visible = (await first.locator(".rnl-band-name").innerText()).trim();
-    expect(await first.getAttribute("aria-label")).toMatch(
-      new RegExp(`^${visible.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")} `)
+    await expect(first).toHaveAccessibleName(
+      new RegExp(`^${visible.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")} [\\d,]+ pages? ?, [\\d,]+ losing points?$`)
     );
 
     await page.locator(".finding-row-button").first().click();
