@@ -46,18 +46,28 @@ import {
   upsertBriefEntry
 } from "../lib/content-briefs.js";
 
+/** @typedef {{ keyword?: unknown, competitorUrls?: unknown, country?: unknown, market?: unknown, refresh?: unknown, plannedId?: unknown, replaces?: unknown, pageUrl?: string }} BriefInput What a brief is asked for with */
+
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {import("../lib/content-briefs.js").BriefDraft} BriefDraft */
+/** @typedef {Awaited<ReturnType<typeof pageFacts>> & { failed?: string }} PageResult A fetched page, or the address that could not be read and why */
+/** @typedef {{ now?: number, fetcher?: Parameters<typeof fetchPublicUrl>[0], vendorFetcher?: typeof fetch, privateAddressResolver?: typeof resolvesToPrivateAddress }} ScoreOptions */
+/** @typedef {NonNullable<ReturnType<typeof buildContentBenchmark>>} Benchmark */
+/** @typedef {{ id: string, keyword: string, market: string, site: string | null, source?: string, checkedAt: string, cached?: boolean, benchmark: Benchmark, plan?: unknown, unreadable?: unknown[], overrides?: Record<string, unknown> }} Brief A brief as saved in R2 */
+/** @typedef {{ title?: unknown, html?: unknown, text?: unknown, body?: unknown, url?: unknown, client?: string }} DraftInput */
+
 const PAGE_BYTES = 1_000_000;
 const FETCH_TIMEOUT_MS = 12_000;
 const KEEP = 20;
 
-export const contentScoresKey = (reportId) => `content-scores/${reportId}.json`;
+export const contentScoresKey = (/** @type {string} */ reportId) => `content-scores/${reportId}.json`;
 
-const reportIdFrom = (request) => {
+const reportIdFrom = (/** @type {Request} */ request) => {
   const match = new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\/content-score$/);
   return match ? decodeURIComponent(match[1]) : "";
 };
 
-async function load(request, env) {
+async function load(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const reportId = reportIdFrom(request);
@@ -66,13 +76,13 @@ async function load(request, env) {
   return { access, row, reportId, host: row.target_host.toLowerCase() };
 }
 
-async function stored(env, reportId) {
+async function stored(/** @type {Env} */ env, /** @type {string} */ reportId) {
   const object = await env.REPORTS?.get(contentScoresKey(reportId));
   const body = object ? await object.json().catch(() => null) : null;
   return Array.isArray(body?.scores) ? body.scores : [];
 }
 
-export async function getContentScores(request, env) {
+export async function getContentScores(/** @type {Request} */ request, /** @type {Env} */ env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
   return jsonNoStore({
@@ -82,6 +92,8 @@ export async function getContentScores(request, env) {
   });
 }
 
+/** @param {string} url
+ * @param {Parameters<typeof fetchPublicUrl>[0]} fetcher */
 export async function pageFacts(url, fetcher, privateAddressResolver = resolvesToPrivateAddress) {
   const { response, finalUrl } = await fetchPublicUrl(
     fetcher,
@@ -99,7 +111,7 @@ export async function pageFacts(url, fetcher, privateAddressResolver = resolvesT
   );
 }
 
-function cleanUrls(values, pageUrl) {
+function cleanUrls(/** @type {unknown} */ values, /** @type {string} */ pageUrl) {
   const seen = new Set([pageUrl]);
   const urls = [];
   for (const value of Array.isArray(values) ? values : String(values || "").split(/\s+/)) {
@@ -111,6 +123,9 @@ function cleanUrls(values, pageUrl) {
   return urls.slice(0, CONTENT_SCORE_MAX_COMPETITORS);
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, accessMode: string, keyword: string, market: string, ownDomain?: string, scope?: Parameters<typeof paidPlanKey>[3] }} search
+ * @param {{ now?: number, vendorFetcher?: typeof fetch }} options */
 export async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, market, ownDomain, scope }, options) {
   const plan = await paidPlanKey(env, ownerEmail, accessMode, scope);
   if (!plan || !serpProvider(env)) return { urls: [], note: "no-serp" };
@@ -134,12 +149,16 @@ export async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword
   }
 }
 
-const competitorError = (note) =>
+const competitorError = (/** @type {string} */ note) =>
   note === "budget"
     ? "This month's search data allowance is used up. Paste the URLs of the pages that outrank you instead."
     : "Paste the URLs of up to 5 pages that outrank you for this search.";
 
-export async function scoreContent(request, env, options = {}) {
+export async function scoreContent(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {ScoreOptions} */ options = {}
+) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
   const body = await request.json().catch(() => ({}));
@@ -152,6 +171,7 @@ export async function scoreContent(request, env, options = {}) {
   if (!page.ok || registrableDomain(page.url) !== registrableDomain(`https://${loaded.host}/`))
     return jsonNoStore({ error: `Enter a page on ${loaded.host}.` }, 400);
   let urls = cleanUrls(body?.competitorUrls, page.url);
+  /** @type {string} */
   let source = "pasted";
   const market = await siteMarket(env, loaded.row.owner_email || loaded.access.ownerEmail, loaded.host);
   let overview = "";
@@ -170,7 +190,7 @@ export async function scoreContent(request, env, options = {}) {
     );
     if (!found.urls.length) return jsonNoStore({ error: competitorError(found.note) }, 422);
     urls = cleanUrls(found.urls, page.url);
-    overview = found.overview;
+    overview = /** @type {string} */ (found.overview);
     source = "google-top-results";
   }
   if (!overview) overview = await storedOverviewText(env, keyword, market).catch(() => "");
@@ -201,7 +221,10 @@ export async function scoreContent(request, env, options = {}) {
   const previous = await stored(env, loaded.reportId);
   const scores = [
     score,
-    ...previous.filter((item) => !(item.keyword === keyword && item.page?.url === score.page.url))
+    ...previous.filter(
+      (/** @type {{ keyword?: string, page?: { url?: string } }} */ item) =>
+        !(item.keyword === keyword && item.page?.url === /** @type {{ url: string }} */ (score.page).url)
+    )
   ].slice(0, KEEP);
   await env.REPORTS?.put(contentScoresKey(loaded.reportId), JSON.stringify({ scores }), {
     httpMetadata: { contentType: "application/json" }
@@ -210,22 +233,32 @@ export async function scoreContent(request, env, options = {}) {
 }
 
 const BRIEF_CACHE_MS = 7 * 86_400_000;
-export async function briefMarket(env, ownerEmail, input, host) {
+export async function briefMarket(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {BriefInput | undefined} */ input,
+  /** @type {string} */ host
+) {
   const asked = String(input?.country || input?.market || "")
     .trim()
     .toUpperCase();
-  if (KEYWORD_MARKETS[asked]) return asked;
+  if (KEYWORD_MARKETS[/** @type {keyof typeof KEYWORD_MARKETS} */ (asked)]) return asked;
   return siteMarket(env, ownerEmail, host);
 }
 
-function siteHost(value) {
+function siteHost(/** @type {unknown} */ value) {
   const text = String(value || "").trim();
   if (!text) return "";
   const status = publicUrlStatus(/^https?:\/\//i.test(text) ? text : `https://${text}/`);
   return status.ok ? new URL(status.url).hostname.toLowerCase() : "";
 }
 
-async function sitePages(env, ownerEmail, host, reportId) {
+async function sitePages(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ host,
+  /** @type {string} */ reportId
+) {
   const row = await env.WAITLIST_DB?.prepare(
     reportId
       ? `SELECT report_json FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
@@ -239,14 +272,20 @@ async function sitePages(env, ownerEmail, host, reportId) {
 }
 
 /** @typedef {{ id: string, keyword: string, market: string, site: string | null, source: string, checkedAt: string,
- *   cached: boolean, plan?: unknown, benchmark: unknown, unreadable?: unknown, overrides?: unknown }} BriefReply */
+ *   cached: boolean, plan?: unknown, benchmark: Benchmark, unreadable?: unknown[], overrides?: Record<string, unknown> }} BriefReply */
 
 /** @returns {Promise<{ brief: BriefReply, status?: undefined, error?: undefined }
  *   | { brief?: undefined, status: number, error: string }>} */
 export async function createContentBrief(
-  env,
-  { ownerEmail, accessMode, input, host = "", reportId = "" },
-  options = {}
+  /** @type {Env} */ env,
+  /** @type {{ ownerEmail: string, accessMode?: string, input?: BriefInput, host?: string, reportId?: string }} */ {
+    ownerEmail,
+    accessMode,
+    input,
+    host = "",
+    reportId = ""
+  },
+  /** @type {ScoreOptions} */ options = {}
 ) {
   const keyword = cleanKeyword(input?.keyword);
   if (!keyword) return { status: 400, error: "Enter the search term the page should rank for." };
@@ -281,12 +320,12 @@ export async function createContentBrief(
   if (!pasted) {
     const found = await competitorsFromSerp(
       env,
-      { ownerEmail, accessMode, keyword, market, ownDomain, scope },
+      { ownerEmail, accessMode: /** @type {string} */ (accessMode), keyword, market, ownDomain, scope },
       { now, ...options }
     );
     if (!found.urls.length) return { status: 422, error: competitorError(found.note) };
     urls = cleanUrls(found.urls, "");
-    overview = found.overview;
+    overview = /** @type {string} */ (found.overview);
     questions = found.questions || [];
     source = "google-top-results";
   }
@@ -349,20 +388,36 @@ export async function createContentBrief(
   return { brief: { ...customiseBrief(brief), cached: false } };
 }
 
-async function replacedBrief(env, ownerEmail, replaces, id) {
+async function replacedBrief(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {unknown} */ replaces,
+  /** @type {string} */ id
+) {
   const old = cleanBriefId(replaces);
   if (!old || old === id) return null;
   return readJson(env, await contentBriefKey(ownerEmail, old));
 }
 
-async function dropPlannedStandIn(env, ownerEmail, plannedId, id) {
+async function dropPlannedStandIn(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {unknown} */ plannedId,
+  /** @type {string} */ id
+) {
   const stale = cleanBriefId(plannedId);
   if (!stale || stale === id) return;
   const entry = await findBriefEntry(env, ownerEmail, stale);
   if (entry && !entry.checkedAt) await removeBrief(env, ownerEmail, stale);
 }
 
-export async function indexBrief(env, ownerEmail, brief, reportId = "", now = Date.now()) {
+export async function indexBrief(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {Parameters<typeof upsertBriefEntry>[2] & { cached?: boolean }} */ brief,
+  reportId = "",
+  now = Date.now()
+) {
   const before = await findBriefEntry(env, ownerEmail, brief.id);
   await upsertBriefEntry(
     env,
@@ -380,7 +435,11 @@ export async function indexBrief(env, ownerEmail, brief, reportId = "", now = Da
   );
 }
 
-export async function readContentBrief(env, ownerEmail, id) {
+export async function readContentBrief(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ id
+) {
   const clean = cleanBriefId(id);
   if (!clean || !ownerEmail) return null;
   const brief = await readJson(env, await contentBriefKey(ownerEmail, clean));
@@ -389,7 +448,10 @@ export async function readContentBrief(env, ownerEmail, id) {
 
 const DRAFT_HTML_MAX = 400_000;
 
-export function scoreBriefDraft(brief, input) {
+export function scoreBriefDraft(
+  /** @type {{ keyword?: string, benchmark: Benchmark }} */ brief,
+  /** @type {DraftInput | undefined} */ input
+) {
   const draft = {
     title: String(input?.title || "").slice(0, 300),
     body: String(input?.html ?? input?.text ?? input?.body ?? "").slice(0, DRAFT_HTML_MAX),
@@ -401,7 +463,11 @@ export function scoreBriefDraft(brief, input) {
     : score;
 }
 
-export async function postReportContentBrief(request, env, options = {}) {
+export async function postReportContentBrief(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {ScoreOptions} */ options = {}
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const reportId = decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
@@ -428,7 +494,7 @@ export async function postReportContentBrief(request, env, options = {}) {
   return jsonNoStore({ ok: true, brief: made.brief, draft });
 }
 
-const briefSummary = (brief) => ({
+const briefSummary = (/** @type {Brief} */ brief) => ({
   id: brief.id,
   keyword: brief.keyword,
   market: brief.market,
@@ -447,7 +513,11 @@ const briefSummary = (brief) => ({
   customised: brief.overrides || null
 });
 
-export async function apiCreateContentBrief(request, env, options = {}) {
+export async function apiCreateContentBrief(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {ScoreOptions} */ options = {}
+) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const input = await request.json().catch(() => ({}));
@@ -487,7 +557,7 @@ export async function apiCreateContentBrief(request, env, options = {}) {
   });
 }
 
-const bareHost = (value) =>
+const bareHost = (/** @type {string | null | string | null | undefined} */ value) =>
   String(value || "")
     .trim()
     .toLowerCase()
@@ -495,7 +565,7 @@ const bareHost = (value) =>
     .replace(/[/:].*$/, "")
     .replace(/^www\./, "");
 
-export async function apiListContentBriefs(request, env) {
+export async function apiListContentBriefs(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const index = await readBriefIndex(env, access.ownerEmail);
@@ -504,9 +574,10 @@ export async function apiListContentBriefs(request, env) {
   return jsonNoStore({ ok: true, briefs: listed.map(apiBriefEntry) });
 }
 
-const briefIdFrom = (request) => new URL(request.url).pathname.match(/^\/v1\/content-briefs\/([^/]+)/)?.[1] || "";
+const briefIdFrom = (/** @type {Request} */ request) =>
+  new URL(request.url).pathname.match(/^\/v1\/content-briefs\/([^/]+)/)?.[1] || "";
 
-export async function apiGetContentBrief(request, env) {
+export async function apiGetContentBrief(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = briefIdFrom(request);
@@ -528,7 +599,7 @@ export async function apiGetContentBrief(request, env) {
   });
 }
 
-const apiClient = (request, input) =>
+const apiClient = (/** @type {Request} */ request, /** @type {DraftInput} */ input) =>
   request.headers.get(MCP_TOOL_HEADER)
     ? "mcp"
     : cleanDraftClient(
@@ -537,7 +608,7 @@ const apiClient = (request, input) =>
           String(request.headers.get("user-agent") || "").split(/[\s/]/)[0]
       ) || "api";
 
-const apiDraft = (draft) => ({
+const apiDraft = (/** @type {BriefDraft} */ draft) => ({
   title: draft.title,
   body: draft.body,
   updatedAt: draft.updatedAt,
@@ -545,7 +616,7 @@ const apiDraft = (draft) => ({
   ...(draft.client ? { client: draft.client } : {})
 });
 
-export async function apiContentDraftHistory(request, env) {
+export async function apiContentDraftHistory(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = briefIdFrom(request);
@@ -575,7 +646,7 @@ export async function apiContentDraftHistory(request, env) {
   });
 }
 
-export async function apiSaveContentDraft(request, env) {
+export async function apiSaveContentDraft(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = briefIdFrom(request);
@@ -631,7 +702,7 @@ export async function apiSaveContentDraft(request, env) {
   });
 }
 
-export async function apiCustomiseContentBrief(request, env) {
+export async function apiCustomiseContentBrief(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = briefIdFrom(request);
@@ -646,7 +717,7 @@ export async function apiCustomiseContentBrief(request, env) {
   return jsonNoStore({ ok: true, brief: { ...briefSummary(saved), plan: saved.plan || null } });
 }
 
-export async function apiScoreContentDraft(request, env) {
+export async function apiScoreContentDraft(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const brief = await readContentBrief(env, access.ownerEmail, briefIdFrom(request));
@@ -655,7 +726,11 @@ export async function apiScoreContentDraft(request, env) {
   return jsonNoStore({ ok: true, score: scoreBriefDraft(brief, input) });
 }
 
-export async function apiDraftCheck(request, env, options = {}) {
+export async function apiDraftCheck(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {ScoreOptions} */ options = {}
+) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   if (!(await hasFullReportAccess(env, access)))

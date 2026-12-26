@@ -1,6 +1,0 @@
-TS2339: Property 'caches' does not exist on type 'typeof globalThis'.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'limit' implicitly has an 'any' type.
-TS7006: Parameter 'limit' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.

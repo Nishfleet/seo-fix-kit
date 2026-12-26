@@ -53,6 +53,7 @@ const TokenBody = body({
   authCollection: text(60)
 });
 
+/** @type {string[]} */
 const TOKEN_PROVIDERS = [
   "ghost",
   "contentful",
@@ -66,6 +67,15 @@ const TOKEN_PROVIDERS = [
   "datocms"
 ];
 
+/** @typedef {keyof typeof PROVIDER_LABELS} ProviderId */
+/** @typedef {{ adminUrl: string, adminKey: string, spaceId: string, environment: string, token: string, projectId: string,
+ *   dataset: string, storeHash: string, baseUrl: string, collections: string, region: string, siteName: string,
+ *   user: string, password: string, authCollection: string }} TokenDetails What the connect form sends */
+/** @typedef {{ error: string, field?: string, meta?: undefined, credentials?: undefined, accountLabel?: undefined } |
+ *   { error?: undefined, field?: undefined, id?: string, meta: Record<string, unknown>, credentials: Record<string, unknown>,
+ *     accountLabel: string }} CheckedConnection */
+
+/** @param {unknown} value */
 const collectionList = (value) =>
   String(value || "")
     .split(",")
@@ -73,6 +83,7 @@ const collectionList = (value) =>
     .filter((item) => /^[a-z][a-z0-9-]{0,60}$/.test(item))
     .slice(0, 10);
 
+/** @param {unknown} value */
 function httpsBase(value) {
   try {
     const url = new URL(String(value || "").trim());
@@ -84,6 +95,12 @@ function httpsBase(value) {
 }
 const StartBody = body({ reportId: text(120) });
 
+/** @template {{ reportId: string }} T
+ * @param {Request} request
+ * @param {Env} env
+ * @param {ProviderId} provider
+ * @param {import("zod").ZodType<T>} schema
+ * @returns {Promise<import("./cms-fixes/common.js").FixRefusal | (import("./cms-fixes/common.js").FixContext & { body: T })>} */
 async function connectContext(request, env, provider, schema) {
   if (!providerAvailability(env)[provider])
     return {
@@ -99,6 +116,10 @@ async function connectContext(request, env, provider, schema) {
 /** @param {string} message @param {string} [field] the form field the refusal is about */
 const refused = (message, field) => jsonNoStore({ error: message, ...(field ? { field } : {}) }, 400);
 
+/** @param {string} provider
+ * @param {TokenDetails} data
+ * @param {string} siteHost
+ * @returns {Promise<CheckedConnection>} */
 async function tokenConnection(provider, data, siteHost) {
   if (provider === "ghost") {
     const adminUrl = normalizeGhostUrl(data.adminUrl);
@@ -176,7 +197,7 @@ async function tokenConnection(provider, data, siteHost) {
       };
     const connection = { meta: { baseUrl }, credentials: { token: data.token.trim() } };
     const configs = await magentoJson(customerSiteRequest, connection, "GET", "/store/storeConfigs");
-    const hosts = (configs || [])
+    const hosts = /** @type {Array<{ secure_base_url?: string, base_url?: string }>} */ (configs || [])
       .flatMap((item) => [item.secure_base_url, item.base_url])
       .map((url) => comparableHost(url || ""));
     if (!hosts.includes(siteHost)) return { field: "baseUrl", error: `That Magento store does not serve ${siteHost}.` };
@@ -254,17 +275,23 @@ async function tokenConnection(provider, data, siteHost) {
   return { error: "Unknown CMS." };
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function connectWithToken(request, env, params) {
   const provider = String(params.provider || "");
   if (!TOKEN_PROVIDERS.includes(provider)) return refused("Unknown CMS.");
-  const context = await connectContext(request, env, provider, TokenBody);
+  const context = await connectContext(
+    request,
+    env,
+    /** @type {ProviderId} one of TOKEN_PROVIDERS */ (provider),
+    TokenBody
+  );
   if (context.response) return context.response;
   let checked;
   try {
     checked = await tokenConnection(provider, context.body, context.siteHost);
   } catch (error) {
     return refused(
-      `${PROVIDER_LABELS[provider]} refused those details: ${String(error?.message || error).slice(0, 200)}`
+      `${PROVIDER_LABELS[/** @type {ProviderId} */ (provider)]} refused those details: ${String(/** @type {Error | undefined} */ (error)?.message || error).slice(0, 200)}`
     );
   }
   if (checked.error) return refused(checked.error, checked.field);
@@ -279,8 +306,10 @@ export async function connectWithToken(request, env, params) {
   return jsonNoStore({ ok: true, connectionId: id });
 }
 
+/** @param {Request} request @param {string} provider */
 const callbackUrl = (request, provider) => `${appOrigin(request)}/api/fix-connections/${provider}/callback`;
 
+/** @param {Request} request @param {Env} env */
 export async function startHubSpotConnection(request, env) {
   const context = await connectContext(request, env, "hubspot", StartBody);
   if (context.response) return context.response;
@@ -289,7 +318,10 @@ export async function startHubSpotConnection(request, env) {
     { o: context.access.ownerEmail, p: "hubspot", r: context.reportId, h: context.siteHost },
     (state) => {
       const authorize = new URL("https://app.hubspot.com/oauth/authorize");
-      authorize.searchParams.set("client_id", env.HUBSPOT_CLIENT_ID);
+      authorize.searchParams.set(
+        "client_id",
+        /** @type {string} HubSpot is only offered when the id is set */ (env.HUBSPOT_CLIENT_ID)
+      );
       authorize.searchParams.set("scope", HUBSPOT_SCOPES.join(" "));
       authorize.searchParams.set("redirect_uri", callbackUrl(request, "hubspot"));
       authorize.searchParams.set("state", state);
@@ -298,11 +330,12 @@ export async function startHubSpotConnection(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishHubSpotConnection(request, env) {
   const context = await callbackState(request, env, "hubspot");
   if (context.response) return context.response;
   const { url, state } = context;
-  const fail = (message) => redirectTo(reportPath(state.r, { cms_error: message }));
+  const fail = (/** @type {string} */ message) => redirectTo(reportPath(state.r, { cms_error: message }));
   if (url.searchParams.get("error") || !url.searchParams.get("code")) return fail("HubSpot access was not approved.");
   let token;
   let info;
@@ -337,6 +370,7 @@ export async function finishHubSpotConnection(request, env) {
   return redirectTo(reportPath(state.r, { cms: "hubspot" }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startWixConnection(request, env) {
   const context = await connectContext(request, env, "wix", StartBody);
   if (context.response) return context.response;
@@ -345,7 +379,7 @@ export async function startWixConnection(request, env) {
     { o: context.access.ownerEmail, p: "wix", r: context.reportId, h: context.siteHost },
     (state) => {
       const install = new URL("https://www.wix.com/installer/install");
-      install.searchParams.set("appId", env.WIX_APP_ID);
+      install.searchParams.set("appId", /** @type {string} Wix is only offered when the id is set */ (env.WIX_APP_ID));
       install.searchParams.set("redirectUrl", callbackUrl(request, "wix"));
       install.searchParams.set("state", state);
       return install.href;
@@ -353,11 +387,12 @@ export async function startWixConnection(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishWixConnection(request, env) {
   const context = await callbackState(request, env, "wix");
   if (context.response) return context.response;
   const { url, state } = context;
-  const fail = (message) => redirectTo(reportPath(state.r, { cms_error: message }));
+  const fail = (/** @type {string} */ message) => redirectTo(reportPath(state.r, { cms_error: message }));
   if (!url.searchParams.get("code")) return fail("Wix access was not approved.");
   let token;
   let instance;

@@ -12,7 +12,7 @@ import { same } from "./email-language.js";
 
 /** @typedef {import("./email-language.js").Translator} Translator */
 /** @typedef {{ key?: unknown, pageUrl: string }} ChangedField A field Autopilot changed on a page */
-/** @typedef {{ kept?: ChangedField[], rolledBack?: ChangedField[], publishHeld?: boolean, error?: unknown }} AutopilotDetail */
+/** @typedef {{ kept?: ChangedField[], rolledBack?: ChangedField[], publishHeld?: boolean | string, error?: unknown }} AutopilotDetail */
 /** @typedef {{ site: string, applied?: number, kept?: number, rolledBack?: number, leftChanged?: number, unfinished?: boolean, staged?: number, detail: AutopilotDetail, paused?: string, reportUrl: string }} AutopilotRun */
 /** @typedef {{ unsubscribeUrl: string, t: Translator }} EmailLinks */
 

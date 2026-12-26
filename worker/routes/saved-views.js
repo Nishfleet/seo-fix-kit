@@ -10,6 +10,8 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { parseJson } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }> & { memberEmail?: string, userEmail?: string, teamRole?: string }} ViewAccess */
+
 const ViewBody = body({
   scope: z.string().max(20),
   name: z.string().max(200),
@@ -17,10 +19,11 @@ const ViewBody = body({
   shared: z.boolean().optional()
 });
 
-const actorOf = (access) => String(access.memberEmail || access.userEmail || access.ownerEmail).toLowerCase();
-const canManageShared = (access) => !access.teamRole || access.teamRole === "admin";
+const actorOf = (/** @type {ViewAccess} */ access) =>
+  String(access.memberEmail || access.userEmail || access.ownerEmail).toLowerCase();
+const canManageShared = (/** @type {ViewAccess} */ access) => !access.teamRole || access.teamRole === "admin";
 
-function viewResponse(row, actor) {
+function viewResponse(/** @type {Record<string, unknown>} */ row, /** @type {string} */ actor) {
   return {
     id: row.id,
     scope: row.scope,
@@ -33,7 +36,7 @@ function viewResponse(row, actor) {
   };
 }
 
-async function visibleViews(env, access) {
+async function visibleViews(/** @type {Env} */ env, /** @type {ViewAccess} */ access) {
   const actor = actorOf(access);
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM saved_views WHERE owner_email = ? AND (shared = 1 OR created_by = ?) ORDER BY name COLLATE NOCASE
@@ -44,13 +47,13 @@ async function visibleViews(env, access) {
   return (rows.results || []).map((row) => viewResponse(row, actor));
 }
 
-export async function listSavedViews(request, env) {
+export async function listSavedViews(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return jsonNoStore({ ok: true, views: await visibleViews(env, access) });
 }
 
-export async function createSavedView(request, env) {
+export async function createSavedView(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, ViewBody);
@@ -79,7 +82,7 @@ export async function createSavedView(request, env) {
   return jsonNoStore({ ok: true, views: await visibleViews(env, access), id });
 }
 
-export async function deleteSavedView(request, env) {
+export async function deleteSavedView(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");

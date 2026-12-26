@@ -1,7 +1,7 @@
 import { providerAvailability } from "../lib/fix-connections.js";
 import { publicProductPageHtml } from "./pages.js";
 
-const wordpressFaq = (live) => [
+const wordpressFaq = (/** @type {unknown} */ live) => [
   {
     q: "Does SEO Fix Kit log in to my WordPress admin?",
     a: live
@@ -18,6 +18,7 @@ const wordpressFaq = (live) => [
   }
 ];
 
+/** @param {string} origin */
 function wordpressSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
   const live = providerAvailability(env).wordpress;
   return publicProductPageHtml({
@@ -73,6 +74,7 @@ function wordpressSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
   });
 }
 
+/** @param {string} origin */
 function webflowSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
   const live = providerAvailability(env).webflow;
   return publicProductPageHtml({

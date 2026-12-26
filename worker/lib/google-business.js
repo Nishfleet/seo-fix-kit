@@ -76,9 +76,18 @@ export async function businessProfileStatuses(env, ownerEmail, host) {
   const found = await businessSiteListings(env, ownerEmail, host).catch(() => ({ error: "unreadable" }));
   if (found.error) return { connected: false, statuses: [] };
   const statuses = await Promise.all(
-    found.listings.slice(0, MAX_LOCATION_REVIEWS).map((listing) => locationStatus(found.accessToken, listing))
+    /** @type {{ listings: GbpLocation[] }} */ (found).listings
+      .slice(0, MAX_LOCATION_REVIEWS)
+      .map((/** @type {GbpLocation} */ listing) =>
+        locationStatus(/** @type {{ accessToken: string }} */ (found).accessToken, listing)
+      )
   );
-  return { connected: true, statuses: statuses.filter(Boolean) };
+  return {
+    connected: true,
+    statuses: /** @type {import("../../shared/gbp-status.js").ListingStatusRow[]} empty ones filtered out */ (
+      statuses.filter(Boolean)
+    )
+  };
 }
 
 /** @param {string | undefined} accessToken @param {GbpLocation} listing @param {number} [now] */
@@ -200,7 +209,7 @@ async function businessListingFor(env, ownerEmail, host) {
 export async function businessProfileAddress(env, ownerEmail, host) {
   const found = await businessListingFor(env, ownerEmail, host).catch(() => ({ error: "unreadable" }));
   if (found.error) return null;
-  const address = found.listing.storefrontAddress || {};
+  const address = /** @type {{ listing: GbpLocation }} */ (found).listing.storefrontAddress || {};
   const locality = String(address.locality || "").trim();
   const postalCode = String(address.postalCode || "").trim();
   return locality || postalCode
@@ -237,14 +246,18 @@ export async function googleUpdatedBusinessLocation(accessToken, name, readMask)
   );
 }
 
-/** @param {string | undefined} accessToken @param {string} name @param {unknown} body */
+/** @param {string | undefined} accessToken @param {string | undefined} name @param {unknown} body
+ * @param {string | undefined} updateMask */
 export async function patchBusinessLocation(accessToken, name, body, updateMask) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
-  const response = await googleFetch(`${BUSINESS_INFO_API}/${name}?updateMask=${encodeURIComponent(updateMask)}`, {
-    method: "PATCH",
-    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
-    body: JSON.stringify(body)
-  });
+  const response = await googleFetch(
+    `${BUSINESS_INFO_API}/${name}?updateMask=${encodeURIComponent(/** @type {string} set for every edit that patches */ (updateMask))}`,
+    {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify(body)
+    }
+  );
   if (!response.ok) throw await googleError(response);
   return response.json();
 }
@@ -256,11 +269,12 @@ export async function readBusinessAttributes(accessToken, name) {
   return Array.isArray(payload?.attributes) ? payload.attributes : [];
 }
 
-/** @param {string | undefined} accessToken @param {string} name @param {unknown} attributes */
+/** @param {string | undefined} accessToken @param {string | undefined} name @param {unknown} attributes
+ * @param {string | undefined} attributeMask */
 export async function updateBusinessAttributes(accessToken, name, attributes, attributeMask) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const response = await googleFetch(
-    `${BUSINESS_INFO_API}/${name}/attributes?attributeMask=${encodeURIComponent(attributeMask)}`,
+    `${BUSINESS_INFO_API}/${name}/attributes?attributeMask=${encodeURIComponent(/** @type {string} set for every attribute edit */ (attributeMask))}`,
     {
       method: "PATCH",
       headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },

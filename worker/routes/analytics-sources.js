@@ -23,6 +23,8 @@ const PROVIDERS = Object.fromEntries(
   ])
 );
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function listSources(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -39,6 +41,8 @@ export async function listSources(request, env) {
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function saveSource(request, env, options = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -50,7 +54,10 @@ export async function saveSource(request, env, options = {}) {
   if (!DOMAIN_PATTERN.test(host))
     return jsonNoStore({ error: "Enter the site's domain, like example.com.", field: "host" }, 400);
   const provider = String(body?.provider || "");
-  const cleaned = cleanSourceConfig(provider, body?.config);
+  const cleaned =
+    /** @type {{ error?: unknown, config: Record<string, string> }} config is set when there is no error */ (
+      cleanSourceConfig(provider, body?.config)
+    );
   if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
   let traffic;
   try {
@@ -63,12 +70,20 @@ export async function saveSource(request, env, options = {}) {
   } catch (error) {
     const message =
       error instanceof AnalyticsSourceError ? error.message : `${ANALYTICS_SOURCES[provider].label} did not answer.`;
-    return jsonNoStore({ error: message }, error?.status >= 400 && error.status < 500 ? 400 : 502);
+    return jsonNoStore(
+      { error: message },
+      /** @type {{ status: number }} */ (error)?.status >= 400 && /** @type {{ status: number }} */ (error).status < 500
+        ? 400
+        : 502
+    );
   }
   const source = await saveAnalyticsSource(env, access.ownerEmail, host, provider, cleaned.config);
   return jsonNoStore({ ok: true, source, lastWeek: traffic.totals });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function deleteSource(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

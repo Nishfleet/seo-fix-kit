@@ -32,6 +32,13 @@ const SettingsBody = body({
     .optional()
 });
 
+/** @typedef {import("./cms-fixes/common.js").FixContext & { connection: import("./cms-fixes/common.js").LoadedConnection }} WordPressContext */
+
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @param {string} connectionId
+ * @returns {Promise<import("./cms-fixes/common.js").FixRefusal | WordPressContext>} */
 async function wordpressContext(request, env, params, connectionId) {
   const context = await unlockedReportContext(request, env, params.id);
   if (context.response) return context;
@@ -42,23 +49,31 @@ async function wordpressContext(request, env, params, connectionId) {
   return { ...context, connection: resolved.connection };
 }
 
+/** @param {unknown} error */
 const pluginError = (error) =>
   jsonNoStore(
     {
-      error: /rest_no_route|404/.test(String(error?.code || error?.status || ""))
+      error: /rest_no_route|404/.test(
+        String(
+          /** @type {{ code?: unknown } | undefined} */ (error)?.code ||
+            /** @type {{ status?: unknown } | undefined} */ (error)?.status ||
+            ""
+        )
+      )
         ? "Update the SEO Fix Kit Connector plugin to its latest version for redirects and site schema."
-        : `WordPress did not answer: ${String(error?.message || error).slice(0, 200)}`
+        : `WordPress did not answer: ${String(/** @type {Error | undefined} */ (error)?.message || error).slice(0, 200)}`
     },
     502
   );
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function getWordPressSite(request, env, params) {
   const connectionId = new URL(request.url).searchParams.get("connectionId") || "";
   const context = await wordpressContext(request, env, params, connectionId);
   if (context.response) return context.response;
   const urls = (context.report.pages || [])
     .filter((page) => page.ok !== false)
-    .map((page) => page.finalUrl || page.url);
+    .map((page) => /** @type {string} suggestRedirect skips what is not a URL */ (page.finalUrl || page.url));
   try {
     const [notFound, redirects, siteSchema, settings] = await Promise.all([
       wordpressNotFound(customerSiteRequest, context.connection),
@@ -82,6 +97,7 @@ export async function getWordPressSite(request, env, params) {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function saveWordPressRedirects(request, env, params) {
   const parsed = await parseJsonBody(request, RedirectBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -93,11 +109,13 @@ export async function saveWordPressRedirects(request, env, params) {
       redirects: await wordpressRedirects(customerSiteRequest, context.connection, parsed.data.redirects)
     });
   } catch (error) {
-    if (error?.status === 400) return jsonNoStore({ error: error.message }, 400);
+    const failure = /** @type {import("../../shared/fix-apply/types").StatusError | undefined} */ (error);
+    if (failure?.status === 400) return jsonNoStore({ error: failure.message }, 400);
     return pluginError(error);
   }
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function saveWordPressSiteSchema(request, env, params) {
   const parsed = await parseJsonBody(request, SchemaBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -109,16 +127,19 @@ export async function saveWordPressSiteSchema(request, env, params) {
       siteSchema: await wordpressSiteSchema(customerSiteRequest, context.connection, parsed.data.jsonLd)
     });
   } catch (error) {
-    if (error?.status === 400) return jsonNoStore({ error: error.message }, 400);
+    const failure = /** @type {import("../../shared/fix-apply/types").StatusError | undefined} */ (error);
+    if (failure?.status === 400) return jsonNoStore({ error: failure.message }, 400);
     return pluginError(error);
   }
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function saveWordPressSettings(request, env, params) {
   const parsed = await parseJsonBody(request, SettingsBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const context = await wordpressContext(request, env, params, parsed.data.connectionId);
   if (context.response) return context.response;
+  /** @type {Record<string, unknown>} */
   const update = {};
   if (parsed.data.autoRedirects !== undefined) update.autoRedirects = parsed.data.autoRedirects;
   if (parsed.data.ga4Id !== undefined) update.ga4Id = parsed.data.ga4Id.toUpperCase();
@@ -142,6 +163,7 @@ export async function saveWordPressSettings(request, env, params) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getWordPressDashboard(request, env) {
   const url = new URL(request.url);
   const auth = request.headers.get("authorization") || "";

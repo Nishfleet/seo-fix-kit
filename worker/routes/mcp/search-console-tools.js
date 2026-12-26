@@ -24,6 +24,7 @@ import { apiRemoveSite, apiVerifySite } from "../access.js";
 import { sitemapScopeReady } from "../../lib/google.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {import("./tool-kit.js").ToolCall} call @param {Partial<Env>} [env] */
 export function registerSearchConsoleTools(server, call, env = {}) {
   server.registerTool(
     "gsc_list_properties",
@@ -201,9 +202,9 @@ export function registerSearchConsoleTools(server, call, env = {}) {
   );
 
   const noteSite = z.string().describe("The site's domain, like example.com");
-  const notesPath = (site) => `/v1/sites/${encodeURIComponent(site)}/notes`;
+  const notesPath = (/** @type {string} */ site) => `/v1/sites/${encodeURIComponent(site)}/notes`;
 
-  const settingsPath = (site) => `/v1/sites/${encodeURIComponent(site)}/settings`;
+  const settingsPath = (/** @type {string} */ site) => `/v1/sites/${encodeURIComponent(site)}/settings`;
 
   server.registerTool(
     "list_sites",

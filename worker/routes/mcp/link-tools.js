@@ -11,6 +11,7 @@ import { apiGetLinkOpportunities, apiSaveOutreach } from "../link-opportunities.
 import { apiLinkProfile } from "../developer-api.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerLinkTools(server, { call }) {
   server.registerTool(
     "domain_links",
@@ -119,7 +120,9 @@ export function registerLinkTools(server, { call }) {
     ({ action, to, domain, site, entries, reason }) => {
       const base = "/v1/outreach/do-not-contact";
       if (action === "check") {
-        const query = new URLSearchParams(Object.entries({ to, domain, site }).filter(([, value]) => value)).toString();
+        const query = new URLSearchParams(
+          /** @type {[string, string][]} */ (Object.entries({ to, domain, site }).filter(([, value]) => value))
+        ).toString();
         return call(`${base}/check?${query}`, apiCheckDoNotContact);
       }
       if (action === "add") {

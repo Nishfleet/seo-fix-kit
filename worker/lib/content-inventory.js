@@ -22,6 +22,12 @@ import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics }
 import { paidPlanKey } from "./spend-budget.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
+/** @typedef {{ url: string, query: string, previousScore: number, score: number }} GradeDrop */
+/** @typedef {typeof import("../../shared/url-safety.js").resolvesToPrivateAddress} resolvesToPrivateAddress */
+/** @typedef {{ owner_email: string, target_host: string, gsc_site_url: string }} LinkedSiteRow */
+/** @typedef {{ owner_email: string, site_host: string, month: string, url: string, query: string }} PendingPageRow */
+/** @typedef {{ now?: number, query?: typeof querySearchAnalytics, vendorFetcher?: typeof fetch, fetcher?: typeof fetch, privateAddressResolver?: resolvesToPrivateAddress }} GradeOptions */
+
 const SITES_PER_TICK = 3;
 const GRADES_PER_TICK = 6;
 const FINISH_PER_TICK = 10;
@@ -31,12 +37,12 @@ const INK = "#0b0f0d";
 const MUTED = "#6b6f6c";
 const BAD = "#b42318";
 
-const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+const isoDay = (/** @type {number} */ ms) => new Date(ms).toISOString().slice(0, 10);
 
-export const contentInventoryOn = (env) =>
+export const contentInventoryOn = (/** @type {Env} */ env) =>
   googleConfigured(env) && String(env?.CONTENT_INVENTORY ?? "").trim() !== "false";
 
-async function dueSites(env, month) {
+async function dueSites(/** @type {Env} */ env, /** @type {string} */ month) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT l.owner_email, l.target_host, l.gsc_site_url FROM google_site_links l
       JOIN google_connections c ON c.owner_email = l.owner_email AND c.status = 'active'
@@ -45,10 +51,15 @@ async function dueSites(env, month) {
   )
     .bind(month, SITES_PER_TICK)
     .all();
-  return rows.results || [];
+  return /** @type {LinkedSiteRow[]} */ (rows.results || []);
 }
 
-async function markSeeded(env, site, month, now) {
+async function markSeeded(
+  /** @type {Env} */ env,
+  /** @type {LinkedSiteRow} */ site,
+  /** @type {string} */ month,
+  /** @type {number} */ now
+) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO content_inventory_sites (owner_email, site_host, gsc_site_url, month, seeded_at, alerted_at)
       VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT (owner_email, site_host) DO UPDATE SET gsc_site_url = excluded.gsc_site_url,
@@ -58,7 +69,7 @@ async function markSeeded(env, site, month, now) {
     .run();
 }
 
-async function tokenFor(env, ownerEmail) {
+async function tokenFor(/** @type {Env} */ env, /** @type {string} */ ownerEmail) {
   const connection = await env.WAITLIST_DB.prepare(
     `SELECT * FROM google_connections WHERE owner_email = ? AND status = 'active' LIMIT 1`
   )
@@ -68,9 +79,14 @@ async function tokenFor(env, ownerEmail) {
   return accessTokenFor(env, connection).catch(() => null);
 }
 
-export async function seedSite(env, site, { now = Date.now(), query = querySearchAnalytics } = {}) {
+export async function seedSite(
+  /** @type {Env} */ env,
+  /** @type {LinkedSiteRow} */ site,
+  { now = Date.now(), query = querySearchAnalytics } = {}
+) {
   const month = inventoryMonth(now);
-  const limit = INVENTORY_PAGES[await paidPlanKey(env, site.owner_email, "")] || 0;
+  const limit =
+    INVENTORY_PAGES[/** @type {keyof typeof INVENTORY_PAGES} */ (await paidPlanKey(env, site.owner_email, ""))] || 0;
   const accessToken = limit ? await tokenFor(env, site.owner_email) : null;
   if (!accessToken) {
     await markSeeded(env, site, month, now);
@@ -104,7 +120,11 @@ export async function seedSite(env, site, { now = Date.now(), query = querySearc
   return pages.length;
 }
 
-export async function gradePage(env, row, options = {}) {
+export async function gradePage(
+  /** @type {Env} */ env,
+  /** @type {PendingPageRow} */ row,
+  /** @type {GradeOptions} */ options = {}
+) {
   const market = await siteMarket(env, row.owner_email, row.site_host);
   const found = await competitorsFromSerp(
     env,
@@ -134,7 +154,7 @@ export async function gradePage(env, row, options = {}) {
   return { status: "done", score: result.score, note: "" };
 }
 
-async function gradePending(env, options) {
+async function gradePending(/** @type {Env} */ env, /** @type {GradeOptions} */ options) {
   const rows =
     (
       await env.WAITLIST_DB.prepare(
@@ -144,7 +164,8 @@ async function gradePending(env, options) {
         .bind(GRADES_PER_TICK)
         .all()
     ).results || [];
-  for (const row of rows) {
+  for (const row of /** @type {PendingPageRow[]} */ (rows)) {
+    /** @type {{ status: string, score?: number, note: string }} */
     const graded = await gradePage(env, row, options).catch((error) => ({
       status: "failed",
       note: String(error?.message || "error").slice(0, 80)
@@ -168,16 +189,23 @@ async function gradePending(env, options) {
   return rows.length;
 }
 
-export async function inventoryRows(env, ownerEmail, host, month) {
+export async function inventoryRows(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ host,
+  /** @type {string} */ month
+) {
   const rows =
     (
-      await env.WAITLIST_DB.prepare(
-        `SELECT url, query, clicks, impressions, position, score, status, note, checked_at FROM content_inventory_pages
+      await /** @type {Promise<{ results?: Array<{ url: string, query: string, clicks: number, impressions: number, position: number | null, score: number | null, status: string, note: string | null, checked_at: string | null }> }>} */ (
+        env.WAITLIST_DB.prepare(
+          `SELECT url, query, clicks, impressions, position, score, status, note, checked_at FROM content_inventory_pages
           WHERE owner_email = ? AND site_host = ? AND month = ? ORDER BY clicks DESC LIMIT 500`
+        )
+          .bind(ownerEmail, hostKey(host), month)
+          .all()
+          .catch(() => ({ results: [] }))
       )
-        .bind(ownerEmail, hostKey(host), month)
-        .all()
-        .catch(() => ({ results: [] }))
     ).results || [];
   return rows.map((row) => ({
     url: row.url,
@@ -193,7 +221,10 @@ export async function inventoryRows(env, ownerEmail, host, month) {
   }));
 }
 
-export function buildGradeDropEmail({ site, drops, reportUrl }, { unsubscribeUrl }) {
+export function buildGradeDropEmail(
+  /** @type {{ site: string, drops: GradeDrop[], reportUrl: string }} */ { site, drops, reportUrl },
+  /** @type {{ unsubscribeUrl: string }} */ { unsubscribeUrl }
+) {
   const subject =
     drops.length === 1
       ? `A page on ${site} fell behind its top results`
@@ -228,7 +259,11 @@ export function buildGradeDropEmail({ site, drops, reportUrl }, { unsubscribeUrl
   return { subject, html, text, preheader: summary, tag: "content-grade-drop" };
 }
 
-async function sendGradeDropEmail(env, ownerEmail, alert) {
+async function sendGradeDropEmail(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {Parameters<typeof buildGradeDropEmail>[0]} */ alert
+) {
   if (!env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, ownerEmail);
   if (!preferences?.auditEmails) return;
@@ -241,7 +276,7 @@ async function sendGradeDropEmail(env, ownerEmail, alert) {
   });
 }
 
-async function finishSites(env, month, now) {
+async function finishSites(/** @type {Env} */ env, /** @type {string} */ month, /** @type {number} */ now) {
   const sites =
     (
       await env.WAITLIST_DB.prepare(
@@ -252,7 +287,7 @@ async function finishSites(env, month, now) {
         .bind(month, FINISH_PER_TICK)
         .all()
     ).results || [];
-  for (const site of sites) {
+  for (const site of /** @type {{ owner_email: string, site_host: string }[]} */ (sites)) {
     await env.WAITLIST_DB.prepare(
       `UPDATE content_inventory_sites SET alerted_at = ? WHERE owner_email = ? AND site_host = ? AND month = ?`
     )
@@ -287,7 +322,7 @@ async function finishSites(env, month, now) {
   return sites.length;
 }
 
-export async function runContentInventory(env, options = {}) {
+export async function runContentInventory(/** @type {Env} */ env, /** @type {GradeOptions} */ options = {}) {
   if (!contentInventoryOn(env) || !env.WAITLIST_DB) return { seeded: 0, graded: 0, finished: 0 };
   const now = options.now ?? Date.now();
   const month = inventoryMonth(now);

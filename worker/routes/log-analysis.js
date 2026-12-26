@@ -36,11 +36,14 @@ async function loadCrawlerRanges() {
   return Object.fromEntries(entries);
 }
 
+/** @param {string} rawUrl */
 function reportIdFromPath(rawUrl) {
   const match = new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\/log-analysis$/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function analyzeReportLogs(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

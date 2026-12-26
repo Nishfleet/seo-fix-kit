@@ -7,6 +7,7 @@ import {
 } from "../content-score.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerContentTools(server, { call }) {
   server.registerTool(
     "content_brief",

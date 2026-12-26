@@ -44,6 +44,7 @@ const CLIENT_DARK_CSS = `
     ${D} .cl-move i, ${D} .cl-spark { color: var(--accent-ink); }
     ${D} :is(input, textarea, button, a, summary):focus-visible { outline-color: var(--brand-ink); }
     ${D} .cta, ${D} .brand-logo, ${D} .cl-head-actions :is(a, button) { box-shadow: 0 0 0 1px rgb(255 255 255 / 20%); color: #fff; }
+    ${D} .cl-head-actions :is(a, button) + button { box-shadow: none; color: var(--ink); }
     ${D} .brand-logo:has(img) { box-shadow: none; }
     ${D} .notice { background: var(--soft); }
   }`;
@@ -227,8 +228,9 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .cover h1[data-domain] { font-size: clamp(18px, calc((100vw - 40px) / (var(--cl-len) * 0.58)), 26px); white-space: nowrap; }
   }
   ${N} .cl-pdf-moved { display: none; }
-  ${N} .cl-head-actions { margin: 16px 0 0; }
+  ${N} .cl-head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
   ${N} .cl-head-actions :is(a, button) { align-items: center; background: var(--brand); border: 0; border-radius: 6px; cursor: pointer; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
+  ${N} .cl-head-actions :is(a, button) + button { background: transparent; border: 1px solid var(--line); color: var(--ink); }
   ${N} .actions:has(.cl-book-by) { column-gap: 12px; }
   ${N} .cl-book-by { color: var(--muted); font-size: 14px; }
 ${CLIENT_DARK_CSS}

@@ -29,12 +29,20 @@ const CORS = {
   "access-control-allow-headers": "content-type, accept, authorization, mcp-protocol-version, mcp-session-id"
 };
 
+/** @typedef {{ host: string, path: string, index: ReturnType<typeof deskIndex>, base: string }} LiveDesk A desk ready to answer; index is its stored JSON */
+
+/** @param {string} origin
+ * @param {string} host */
 const deskBase = (origin, host) => `${origin}/agent-desk/${encodeURIComponent(host)}`;
+/** @param {Response} response */
 const withCors = (response) => {
   for (const [key, value] of Object.entries(CORS)) response.headers.set(key, value);
   return response;
 };
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host */
 async function verifiedHost(env, ownerEmail, host) {
   const bare = host.replace(/^www\./, "");
   const row = await env.WAITLIST_DB.prepare(
@@ -46,16 +54,23 @@ async function verifiedHost(env, ownerEmail, host) {
   return Boolean(row);
 }
 
+/** @param {Env} env
+ * @param {string} host */
 async function deskRow(env, host) {
-  return env.WAITLIST_DB.prepare(
-    `SELECT target_host, owner_email, enabled, index_json, indexed_at FROM agent_desks WHERE target_host = ? LIMIT 1`
-  )
-    .bind(host)
-    .first();
+  return /** @type {Promise<{ target_host: string, owner_email: string, enabled: number, index_json: string, indexed_at: string | null } | null>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT target_host, owner_email, enabled, index_json, indexed_at FROM agent_desks WHERE target_host = ? LIMIT 1`
+    )
+      .bind(host)
+      .first()
+  );
 }
 
+/** @param {Env} env
+ * @param {string} host */
 async function deskQuestions(env, host, days = SUMMARY_DAYS) {
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  /** @type {D1Result<{ channel: string, agent: string, question: string, answered: number, top_url: string | null, created_at: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT channel, agent, question, answered, top_url, created_at FROM agent_desk_questions WHERE target_host = ? AND
       created_at >= ? ORDER BY created_at DESC LIMIT 2000`
@@ -65,9 +80,14 @@ async function deskQuestions(env, host, days = SUMMARY_DAYS) {
   return rows.results || [];
 }
 
+/** @param {Request} request */
 const reportIdFrom = (request) =>
   decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\/agent-desk$/)?.[1] || "");
 
+/** @param {Env} env
+ * @param {string} origin
+ * @param {string} host
+ * @param {Awaited<ReturnType<typeof deskRow>>} desk */
 async function ownerView(env, origin, host, desk) {
   const index = parseJson(desk?.index_json, {});
   const base = deskBase(origin, host);
@@ -83,6 +103,8 @@ async function ownerView(env, origin, host, desk) {
   };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function agentDeskOwner(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -131,6 +153,8 @@ export async function agentDeskOwner(request, env) {
   return jsonNoStore(await ownerView(env, origin, host, await deskRow(env, host)));
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function apiGetAgentDesk(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -171,6 +195,7 @@ const markdownText = (markdown = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** @param {string} origin */
 export function ownDeskIndex(origin) {
   if (ownIndexes.has(origin)) return ownIndexes.get(origin);
   const organization = {
@@ -208,9 +233,12 @@ export function ownDeskIndex(origin) {
   return index;
 }
 
+/** @param {{ endsLabel?: string, regularPrice?: string, savePercent?: number } | null | undefined} offer */
 const earlyBirdLine = (offer) =>
   offer ? `early-bird price until ${offer.endsLabel}, then ${offer.regularPrice} (save ${offer.savePercent}%)` : "";
 
+/** @param {Env} env
+ * @param {string} origin */
 export async function pricingRow(env, origin, options = {}) {
   const { plans } = await loadPublicPlans(env, options);
   const lines = plans.map((plan) =>
@@ -227,19 +255,24 @@ export async function pricingRow(env, origin, options = {}) {
   };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function ownAgentDesk(request, env) {
   const url = new URL(request.url);
   const index = ownDeskIndex(url.origin);
   return deskResponse(request, env, {
     host: OWN_DESK_HOST,
-    path: OWN_DESK_PATHS[url.pathname] || url.pathname,
+    path: OWN_DESK_PATHS[/** @type {keyof typeof OWN_DESK_PATHS} */ (url.pathname)] || url.pathname,
     index: { ...index, pages: [await pricingRow(env, url.origin), ...index.pages] },
     base: url.origin
   });
 }
 
+/** @param {Env} env
+ * @param {string} host */
 async function busy(env, host) {
   const since = new Date(Date.now() - 3_600_000).toISOString();
+  /** @type {{ total: number } | null} */
   const recent = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS total FROM agent_desk_questions WHERE target_host = ? AND created_at >= ?`
   )
@@ -248,6 +281,8 @@ async function busy(env, host) {
   return (recent?.total || 0) >= DESK_QUESTIONS_PER_HOUR;
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function liveDesk(request, env) {
   const match = new URL(request.url).pathname.match(/^\/agent-desk\/([^/]+)(\/.*)?$/);
   const host = decodeURIComponent(match?.[1] || "").toLowerCase();
@@ -264,6 +299,12 @@ async function liveDesk(request, env) {
   };
 }
 
+/** @param {Env} env
+ * @param {string} host
+ * @param {Request} request
+ * @param {string} channel
+ * @param {unknown} question
+ * @param {{ answered?: unknown, results: Array<{ url?: string }> }} answer */
 async function logQuestion(env, host, channel, request, question, answer) {
   const text = String(question || "")
     .replace(/\s+/g, " ")
@@ -286,6 +327,9 @@ async function logQuestion(env, host, channel, request, question, answer) {
     .run();
 }
 
+/** @param {Env} env
+ * @param {Request} request
+ * @param {LiveDesk} desk */
 function deskMcpServer(env, desk, request) {
   const name = desk.index.site?.name || desk.host;
   const server = new McpServer({ name: `${desk.host}-agent-desk`, title: `${name} agent desk`, version: "1.0.0" });
@@ -336,6 +380,8 @@ function deskMcpServer(env, desk, request) {
   return server;
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function agentDeskPublic(request, env) {
   if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }));
   const desk = await liveDesk(request, env);
@@ -343,6 +389,9 @@ export async function agentDeskPublic(request, env) {
   return deskResponse(request, env, desk);
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {LiveDesk} desk */
 async function deskResponse(request, env, desk) {
   if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }));
   const asking = desk.path === "/ask" || desk.path === "/a2a" || desk.path === "/mcp";
@@ -373,7 +422,9 @@ async function deskResponse(request, env, desk) {
     const rpc = await request.json().catch(() => null);
     const parts = rpc?.params?.message?.parts || [];
     const question = parts
-      .map((part) => (part?.kind === "text" || part?.type === "text" ? part.text : ""))
+      .map((/** @type {{ kind?: string, type?: string, text?: string } | null | undefined} */ part) =>
+        part?.kind === "text" || part?.type === "text" ? part.text : ""
+      )
       .join(" ")
       .trim();
     if (!rpc || rpc.method !== "message/send" || !question)
@@ -404,6 +455,9 @@ async function deskResponse(request, env, desk) {
   return withCors(json({ error: "Not found." }, 404));
 }
 
+/** @param {Env} env
+ * @param {Request} request
+ * @param {LiveDesk} desk */
 async function deskMcpTools(env, desk, request) {
   const response = await createMcpHandler(() => deskMcpServer(env, desk, request)).fetch(
     new Request(request.url.replace(/\/mcp\/server-card\.json$/, "/mcp"), {

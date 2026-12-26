@@ -15,6 +15,20 @@ function returnFocus(cameFrom) {
   if (target?.isConnected && target !== document.body) target.focus({ preventScroll: true });
 }
 
+/** @param {HTMLElement} region moves the toasts to the top of the screen while, at the foot, they would cover the
+ * control that holds focus */
+function keepClearOfFocus(region) {
+  const focused = document.activeElement;
+  if (!focused || focused === document.body || region.contains(focused)) return;
+  const control = focused.getBoundingClientRect();
+  const covers = () => {
+    const box = region.getBoundingClientRect();
+    return control.top < box.bottom && control.bottom > box.top && control.left < box.right && control.right > box.left;
+  };
+  delete region.dataset.at;
+  if (covers()) region.dataset.at = "top";
+}
+
 /** @param {{ item: { id: number, message: string, undo: (() => void) | null, tone: string, origin?: HTMLElement | null }, first?: import("react").RefObject<HTMLButtonElement | null>, onEnter: (item: { origin?: HTMLElement | null }, event: import("react").FocusEvent) => void, onLeave: () => void }} props */
 function ToastItem({ item, first, onEnter, onLeave }) {
   const [hovered, setHovered] = useState(false);
@@ -95,6 +109,28 @@ export function Toaster({ path = "" }) {
   useEffect(() => {
     if (path) clearToastsAway(path);
   }, [path]);
+
+  useEffect(() => {
+    const element = region.current;
+    if (!element) return undefined;
+    if (!items.length) {
+      delete element.dataset.at;
+      return undefined;
+    }
+    let frame = 0;
+    const look = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => keepClearOfFocus(element));
+    };
+    look();
+    document.addEventListener("focusin", look);
+    window.addEventListener("scroll", look, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("focusin", look);
+      window.removeEventListener("scroll", look);
+    };
+  }, [items]);
 
   useEffect(() => {
     if (!hasToasts) return undefined;

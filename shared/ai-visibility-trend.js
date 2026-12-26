@@ -62,7 +62,7 @@ export function trendSeries(trend, metric, { brand = "You", competitors = [] } =
  *   sentiment?: { positiveRate?: number | null } | null,
  *   segments?: { cells?: Record<string, SegmentCell | undefined> | null } | null, models?: Record<string, string[]>, byProvider?: Record<string, EngineRates> }} RunSummary */
 
-/** @param {{ finishedAt?: string, startedAt?: string, summary?: RunSummary | null }} run */
+/** @param {{ finishedAt?: string | null, startedAt?: string, summary?: RunSummary | null }} run */
 export function trendPoint(run) {
   const brand = run.summary?.shareOfVoice?.find((row) => row.isBrand);
   return {

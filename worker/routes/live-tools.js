@@ -26,8 +26,13 @@ export const LIVE_TOOL_LIMITS = { ipHour: 40, ipDay: 150, targetHour: 20, target
 
 export { readPage };
 
+/** @typedef {{ agent: string, status: number, blocked: boolean, vendor?: string, away?: boolean, landedOk?: boolean, fingerprint?: string }} Probe One crawler's answer */
+
 const Body = z.object({ url: z.string().max(2048), tool: z.enum(LIVE_TOOL_SLUGS) });
 
+/** @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher
+ * @param {string} url
+ * @param {string} userAgent */
 export function fetchAs(
   fetcher,
   url,
@@ -45,6 +50,7 @@ export function fetchAs(
   );
 }
 
+/** @param {Response} response */
 async function readBody(response, limit = PAGE_BODY_MAX_BYTES) {
   const reader = response.body?.getReader();
   if (!reader) return "";
@@ -68,6 +74,10 @@ async function readBody(response, limit = PAGE_BODY_MAX_BYTES) {
   return new TextDecoder().decode(all);
 }
 
+/** @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher
+ * @param {string} url
+ * @param {{ agent: string, userAgent: string }} input2
+ * @param {Parameters<typeof wallFingerprint>[0] & { url?: string }} baseline */
 async function aiProbe(fetcher, url, { agent, userAgent }, baseline) {
   try {
     const { response, finalUrl } = await fetchAs(fetcher, url, userAgent);
@@ -86,14 +96,16 @@ async function aiProbe(fetcher, url, { agent, userAgent }, baseline) {
       ...(blocked ? { vendor: away ? `sent to ${new URL(finalUrl).hostname}` : wallVendor(probe) } : {})
     };
   } catch (error) {
-    const dropped = probeDropped(error?.message);
+    const dropped = probeDropped(/** @type {Error} */ (error)?.message);
     return { agent, status: 0, blocked: dropped, ...(dropped ? { vendor: "connection dropped" } : {}) };
   }
 }
 
+/** @param {Probe[]} probes */
 export function aiFirewall(probes) {
-  const answered = probes.filter((probe) => probe.status || probe.blocked);
-  const walled = answered.filter((probe) => probe.blocked);
+  const answered = probes.filter((/** @type {Probe} */ probe) => probe.status || probe.blocked);
+  const walled = answered.filter((/** @type {Probe} */ probe) => probe.blocked);
+  /** @param {Probe} probe */
   const why = (probe) => probe.vendor || (probe.status === 402 ? "HTTP 402, pay per crawl" : `HTTP ${probe.status}`);
   const aiNotes = [];
   if (walled.length)
@@ -109,7 +121,10 @@ export function aiFirewall(probes) {
   });
   return {
     aiFirewall: Object.fromEntries(
-      answered.map((probe) => [probe.agent, `. Firewall: ${probe.blocked ? `blocked (${why(probe)})` : "let in"}`])
+      answered.map((/** @type {Probe} */ probe) => [
+        probe.agent,
+        `. Firewall: ${probe.blocked ? `blocked (${why(probe)})` : "let in"}`
+      ])
     ),
     aiNotes,
     ...(walled.length
@@ -118,6 +133,8 @@ export function aiFirewall(probes) {
   };
 }
 
+/** @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher
+ * @param {string} url */
 async function browserWall(fetcher, url) {
   try {
     const { response, finalUrl } = await fetchAs(fetcher, url, LIVE_FETCH_UA);
@@ -131,8 +148,12 @@ async function browserWall(fetcher, url) {
   }
 }
 
+/** @param {Probe[]} probes
+ * @param {Set<unknown>} plain
+ * @param {Probe[]} stricter */
 export function wallFirewall(probes, plain, stricter) {
-  const answered = probes.filter((probe) => probe.status || probe.blocked);
+  const answered = probes.filter((/** @type {Probe} */ probe) => probe.status || probe.blocked);
+  /** @param {Probe} probe */
   const verdict = (probe) =>
     stricter.includes(probe)
       ? `blocked (${probe.vendor || `HTTP ${probe.status}`})`
@@ -140,7 +161,9 @@ export function wallFirewall(probes, plain, stricter) {
         ? "the same bot check as browsers"
         : "let in";
   return {
-    aiFirewall: Object.fromEntries(answered.map((probe) => [probe.agent, `. Firewall: ${verdict(probe)}`])),
+    aiFirewall: Object.fromEntries(
+      answered.map((/** @type {Probe} */ probe) => [probe.agent, `. Firewall: ${verdict(probe)}`])
+    ),
     aiNotes: [
       {
         level: "info",
@@ -153,6 +176,8 @@ export function wallFirewall(probes, plain, stricter) {
   };
 }
 
+/** @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher
+ * @param {string} url */
 async function robotsTxtFor(fetcher, url) {
   try {
     const { response } = await fetchAs(fetcher, new URL("/robots.txt", url).href, LIVE_FETCH_UA, { accept: "" });
@@ -163,11 +188,15 @@ async function robotsTxtFor(fetcher, url) {
   }
 }
 
+/** @param {{ percentiles?: { p75?: unknown } } | undefined} metric */
 const P75 = (metric) => {
   const value = metric?.percentiles?.p75;
   return value === undefined ? undefined : Number(value);
 };
 
+/** @param {Env} env
+ * @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher
+ * @param {string} url */
 async function cruxFor(env, fetcher, url) {
   const key = cruxKey(env);
   if (!key) return { off: true, reason: "Real-user data lookups are switched off right now. Try again later." };
@@ -192,6 +221,9 @@ async function cruxFor(env, fetcher, url) {
   return { reason: "Chrome has no real-user data for this page or its site yet. Pages need enough Chrome visitors." };
 }
 
+/** @param {Env} env
+ * @param {string} url
+ * @param {string} tool */
 export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
   const { response, finalUrl, redirectChain } = await fetchAs(fetcher, url, LIVE_FETCH_UA, {
     maxRedirects: SHOWN_CHAIN_MAX_REDIRECTS
@@ -199,7 +231,14 @@ export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
   const headers = Object.fromEntries(
     LIVE_HEADERS.map((name) => [name, response.headers.get(name)]).filter(([, value]) => value)
   );
-  const data = { url, finalUrl, status: response.status, chain: redirectChain, headers };
+  const data =
+    /** @type {{ url: string, finalUrl: string, status: number, chain: typeof redirectChain, headers: typeof headers, botWall?: boolean, wallText?: string, wallHref?: string, page?: ReturnType<typeof readPage>, robotsTxt?: string, crux?: Awaited<ReturnType<typeof cruxFor>> }} */ ({
+      url,
+      finalUrl,
+      status: response.status,
+      chain: redirectChain,
+      headers
+    });
   const needsHtml = ["indexability-checker", "ai-crawler-checker", "structured-data-validator"].includes(tool);
   const isHtml = /html/i.test(headers["content-type"] || "");
   const body =
@@ -216,7 +255,9 @@ export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
       const probes = await Promise.all(
         AI_PROBE_AGENTS.map((agent) => aiProbe(fetcher, finalUrl, agent, { ...baseline, status: 200, url: finalUrl }))
       );
-      const differs = (probe) => probe.blocked && !(probe.away && probe.landedOk) && !plain.has(probe.fingerprint);
+      /** @param {Probe} probe */
+      const differs = (probe) =>
+        probe.blocked && !(probe.away && probe.landedOk) && !plain.has(/** @type {string} */ (probe.fingerprint));
       if (probes.some(differs)) {
         const again = await browserWall(fetcher, finalUrl);
         if (again) plain.add(again);
@@ -241,6 +282,8 @@ export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
   return data;
 }
 
+/** @param {string} tool
+ * @param {string} url */
 export function isToolExample(tool, url) {
   const example = toolBySlug(tool);
   if (!example?.live) return false;
@@ -248,6 +291,8 @@ export function isToolExample(tool, url) {
   return checked.ok && checked.url === url;
 }
 
+/** @param {string} targetHost
+ * @param {string} ipHash */
 export async function liveToolQuotaChecks(ipHash, targetHost, now = new Date(), { example = false } = {}) {
   const targetKey = await quotaTargetKey(targetHost);
   const rules = [
@@ -256,14 +301,14 @@ export async function liveToolQuotaChecks(ipHash, targetHost, now = new Date(), 
       per: "hour",
       key: ipHash,
       limit: LIVE_TOOL_LIMITS.ipHour,
-      error: (when) => `You’ve used this hour’s free live checks. Try again ${when}.`
+      error: (/** @type {string} */ when) => `You’ve used this hour’s free live checks. Try again ${when}.`
     },
     {
       name: "ip-day",
       per: "day",
       key: ipHash,
       limit: LIVE_TOOL_LIMITS.ipDay,
-      error: (when) => `You’ve used today’s free live checks. Try again ${when}.`
+      error: (/** @type {string} */ when) => `You’ve used today’s free live checks. Try again ${when}.`
     },
     ...(example
       ? []
@@ -273,24 +318,28 @@ export async function liveToolQuotaChecks(ipHash, targetHost, now = new Date(), 
             per: "hour",
             key: targetKey,
             limit: LIVE_TOOL_LIMITS.targetHour,
-            error: (when) => `That site has had its live checks for this hour. Try again ${when}.`
+            error: (/** @type {string} */ when) => `That site has had its live checks for this hour. Try again ${when}.`
           },
           {
             name: "target-day",
             per: "day",
             key: targetKey,
             limit: LIVE_TOOL_LIMITS.targetDay,
-            error: (when) => `That site has had its live checks for today. Try again ${when}.`
+            error: (/** @type {string} */ when) => `That site has had its live checks for today. Try again ${when}.`
           }
         ])
   ];
   return quotaRules("tools", rules, now);
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function runLiveTool(request, env) {
   const started = Date.now();
   const parsed = await parseJsonBody(request, Body);
   const tool = parsed.error ? "" : parsed.data.tool;
+  /** @param {Response} response
+   * @param {string} outcome */
   const done = async (response, outcome, host = "", detail = "") => {
     if (tool) await recordToolOutcome(env, { tool, outcome, ms: Date.now() - started, host, detail });
     return response;
@@ -298,11 +347,11 @@ export async function runLiveTool(request, env) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const validated = validatePublicCheckUrl(parsed.data.url);
   if (!validated.ok) return done(jsonNoStore({ error: validated.error }, 400), "invalid");
-  const host = new URL(validated.url).hostname;
+  const host = new URL(/** @type {string} set when ok */ (validated.url)).hostname;
   const quota = await checkQuotaSet(
     env,
     await liveToolQuotaChecks(await requestNetworkHash(request, env), host, new Date(), {
-      example: isToolExample(tool, validated.url)
+      example: isToolExample(tool, /** @type {string} */ (validated.url))
     })
   );
   if (!quota.ok)
@@ -313,10 +362,10 @@ export async function runLiveTool(request, env) {
       String(quota.bucket).split(":").slice(0, 2).join(":")
     );
   try {
-    return done(jsonNoStore(await inspectUrl(env, validated.url, tool)), "ok", host);
+    return done(jsonNoStore(await inspectUrl(env, /** @type {string} */ (validated.url), tool)), "ok", host);
   } catch (error) {
-    const message = String(error?.message || "");
-    const timedOut = error?.name === "TimeoutError";
+    const message = String(/** @type {Error} */ (error)?.message || "");
+    const timedOut = /** @type {Error} */ (error)?.name === "TimeoutError";
     const refused = message.length < 200 && /redirect|private|public|loop/i.test(message);
     return done(
       jsonNoStore(

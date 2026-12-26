@@ -14,7 +14,7 @@ import { hasSubscriptionPlan } from "../lib/paid-features.js";
 const LOCKED = "The do-not-contact list comes with Pro and Agency Workspace, alongside sending outreach.";
 const ADD_REASONS = new Set(["refused", "manual", "imported", "opted_out"]);
 
-async function gate(request, env, api) {
+async function gate(/** @type {Request} */ request, /** @type {Env} */ env, /** @type {boolean} */ api) {
   const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
   if (!access.ok) return { response: api ? apiAccessResponse(access) : betaAccessResponse(access) };
   if (!(await hasSubscriptionPlan(env, access.ownerEmail || "", access))) {
@@ -23,17 +23,18 @@ async function gate(request, env, api) {
   return { ownerEmail: access.ownerEmail };
 }
 
-const entryFromPath = (request) => decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
+const entryFromPath = (/** @type {Request} */ request) =>
+  decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
 
-function handlers(api) {
+function handlers(/** @type {boolean} */ api) {
   return {
-    async list(request, env) {
+    async list(/** @type {Request} */ request, /** @type {Env} */ env) {
       const loaded = await gate(request, env, api);
       if (loaded.response) return loaded.response;
       const entries = await listDoNotContact(env, loaded.ownerEmail);
       return jsonNoStore({ ok: true, limit: DO_NOT_CONTACT_LIMIT, count: entries.length, entries });
     },
-    async add(request, env) {
+    async add(/** @type {Request} */ request, /** @type {Env} */ env) {
       const loaded = await gate(request, env, api);
       if (loaded.response) return loaded.response;
       const input = await request.json().catch(() => null);
@@ -57,14 +58,14 @@ function handlers(api) {
         count: (await listDoNotContact(env, loaded.ownerEmail)).length
       });
     },
-    async remove(request, env) {
+    async remove(/** @type {Request} */ request, /** @type {Env} */ env) {
       const loaded = await gate(request, env, api);
       if (loaded.response) return loaded.response;
       const result = await removeDoNotContact(env, loaded.ownerEmail, entryFromPath(request));
       if (!result.ok) return jsonNoStore({ error: result.error }, result.status);
       return jsonNoStore({ ok: true, removed: result.removed });
     },
-    async check(request, env) {
+    async check(/** @type {Request} */ request, /** @type {Env} */ env) {
       const loaded = await gate(request, env, api);
       if (loaded.response) return loaded.response;
       const params = new URL(request.url).searchParams;

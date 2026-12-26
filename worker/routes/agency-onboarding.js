@@ -29,6 +29,10 @@ import { clientLocaleFor } from "../lib/workspace-settings.js";
 import { clientText } from "../../shared/client-locale.js";
 import { clientReportHostAccess, reportBrandingForOwner } from "./shares.js";
 
+/** @typedef {{ id: string, owner_email: string, host: string | null, revoked_at: string | null }} IntakeLinkRow An agency_intake_links row */
+/** @typedef {{ owner_email: string, sender_address: string, verification_token: string, verified_at: string | null, last_error: string | null }} SenderCheckRow The agency_sender_settings columns the weekly check reads */
+/** @typedef {Awaited<ReturnType<typeof clientLocaleFor>>} ClientLocale */
+
 const INTAKE_ID = /^[a-f0-9]{24}$/;
 const INTAKE_PER_IP_HOUR = 5;
 const INTAKE_PER_LINK_DAY = 30;
@@ -38,7 +42,11 @@ const SenderBody = body({ senderName: text(80), replyTo: text(200), senderAddres
 
 const nowIso = () => new Date().toISOString();
 
-export async function setClientAccess(request, env, params) {
+export async function setClientAccess(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ host: string }} */ params
+) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   const host = hostParam(params.host);
@@ -59,12 +67,19 @@ export async function setClientAccess(request, env, params) {
     )
       .bind(gate.owner, host, item, status, nowIso())
       .run();
-    if (status === "granted") await logWork(env, gate.owner, host, "access", `${ACCESS_ITEMS[item]} access granted`);
+    if (status === "granted")
+      await logWork(
+        env,
+        gate.owner,
+        host,
+        "access",
+        `${ACCESS_ITEMS[/** @type {keyof typeof ACCESS_ITEMS} */ (item)]} access granted`
+      );
   }
   return jsonNoStore({ ok: true, item, status: status || "" });
 }
 
-export async function createIntakeLink(request, env) {
+export async function createIntakeLink(/** @type {Request} */ request, /** @type {Env} */ env) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   const parsed = await parseJsonBody(request, IntakeLinkBody);
@@ -91,11 +106,21 @@ export async function createIntakeLink(request, env) {
     .bind(gate.owner, host)
     .first();
   const origin = await proposalOrigin(env, gate.owner, new URL(request.url).origin);
-  return jsonNoStore({ ok: true, id: row.id, host, url: `${origin}/intake/${row.id}`, rotated: parsed.data.rotate });
+  return jsonNoStore({
+    ok: true,
+    id: /** @type {{ id: string }} */ (row).id,
+    host,
+    url: `${origin}/intake/${/** @type {{ id: string }} */ (row).id}`,
+    rotated: parsed.data.rotate
+  });
 }
 
 /** @description Turn an intake link off for good. The form then says the link is gone, and no answers come in. */
-export async function revokeIntakeLink(request, env, params) {
+export async function revokeIntakeLink(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id: string; }} */ params
+) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   const id = String(params.id || "");
@@ -109,7 +134,11 @@ export async function revokeIntakeLink(request, env, params) {
   return jsonNoStore({ ok: true, id, revoked: true });
 }
 
-export async function dismissIntake(request, env, params) {
+export async function dismissIntake(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params
+) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   await env.WAITLIST_DB.prepare(
@@ -120,7 +149,7 @@ export async function dismissIntake(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
-async function intakeQuota(request, env, linkId) {
+async function intakeQuota(/** @type {Request} */ request, /** @type {Env} */ env, /** @type {string} */ linkId) {
   const hour = hourWindow(new Date());
   const day = dayWindow(new Date());
   return checkQuotaSet(env, [
@@ -143,6 +172,7 @@ async function intakeQuota(request, env, linkId) {
 
 const INTAKE_TOO_MANY = "Too many answers sent from here. Try again in an hour.";
 const INTAKE_BUSY_TODAY = "This form has had a lot of answers today. Try again tomorrow.";
+/** @type {Record<string, string>} */
 const QUOTA_KEYS = { [INTAKE_TOO_MANY]: "intakeTooMany", [INTAKE_BUSY_TODAY]: "intakeBusyToday" };
 
 const FORM_FIELDS = [
@@ -157,9 +187,15 @@ const FORM_FIELDS = [
   "contactEmail"
 ];
 
-export async function intakePage(request, env, params, origin, ctx) {
+export async function intakePage(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params,
+  /** @type {string} */ origin,
+  /** @type {ExecutionContext} */ ctx
+) {
   const id = String(params.id || "");
-  const gone = (locale = null) =>
+  const gone = (/** @type {ClientLocale | null} */ locale = null) =>
     htmlResponse(
       portalMessageHtml({
         origin,
@@ -171,14 +207,27 @@ export async function intakePage(request, env, params, origin, ctx) {
     );
   if (!INTAKE_ID.test(id)) return gone();
   const found = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_intake_links WHERE id = ?`).bind(id).first();
-  const link = found && !found.revoked_at ? found : null;
-  const hostCheck = await clientReportHostAccess(env, request, found ? { owner_email: found.owner_email } : null);
+  const link = /** @type {IntakeLinkRow | null} */ (found && !found.revoked_at ? found : null);
+  const hostCheck = await clientReportHostAccess(
+    env,
+    request,
+    found ? { owner_email: /** @type {string} */ (found.owner_email) } : null
+  );
   if (!link || !hostCheck.ok || !(await hasAgencyWorkspace(env, link.owner_email)))
-    return gone(found && hostCheck.ok ? await clientLocaleFor(env, found.owner_email, found.host || "") : null);
+    return gone(
+      found && hostCheck.ok
+        ? await clientLocaleFor(
+            env,
+            /** @type {string} */ (found.owner_email),
+            /** @type {string} */ (found.host || "")
+          )
+        : null
+    );
   const [branding, locale] = await Promise.all([
     reportBrandingForOwner(env, link.owner_email),
     clientLocaleFor(env, link.owner_email, link.host || "")
   ]);
+  /** @param {Partial<Parameters<typeof intakeHtml>[0]>} options @param {number} [status] */
   const render = (options, status) =>
     htmlResponse(intakeHtml({ branding, origin, action, locale, ...options }), status);
   const client = link.host
@@ -186,7 +235,7 @@ export async function intakePage(request, env, params, origin, ctx) {
         .bind(link.owner_email, link.host)
         .first()
     : null;
-  const clientName = client?.name || link.host || "";
+  const clientName = /** @type {string} */ (client?.name || link.host || "");
   const action = `/intake/${id}`;
   if (request.method !== "POST") {
     return render({ clientName, values: link.host ? { site: link.host } : {} });
@@ -194,13 +243,19 @@ export async function intakePage(request, env, params, origin, ctx) {
   const form = await request.formData().catch(() => null);
   const values = Object.fromEntries(FORM_FIELDS.map((name) => [name, String(form?.get(name) || "").slice(0, 4000)]));
   if (String(form?.get("website2") || "")) return render({ sent: true });
-  const cleaned = cleanIntakeAnswers(values);
+  const cleaned =
+    /** @type {{ ok: boolean, error?: string, errorKey?: string, host: string, answers: NonNullable<ReturnType<typeof cleanIntakeAnswers>["answers"]> }} */ (
+      cleanIntakeAnswers(values)
+    );
   if (!cleaned.ok) {
     return render({ clientName, values, error: cleaned.error, errorKey: cleaned.errorKey }, 400);
   }
   const quota = await intakeQuota(request, env, id);
   if (!quota.ok) {
-    return render({ clientName, values, error: quota.error, errorKey: QUOTA_KEYS[quota.error] || "" }, 429);
+    return render(
+      { clientName, values, error: quota.error, errorKey: QUOTA_KEYS[/** @type {string} */ (quota.error)] || "" },
+      429
+    );
   }
   const host = link.host || cleaned.host;
   await env.WAITLIST_DB.prepare(
@@ -226,7 +281,11 @@ export async function intakePage(request, env, params, origin, ctx) {
   return render({ sent: true });
 }
 
-export async function getPeerBenchmark(request, env, params) {
+export async function getPeerBenchmark(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const row = await ownerReportRow(env, String(params.id || ""), access);
@@ -242,12 +301,12 @@ export async function getPeerBenchmark(request, env, params) {
   return jsonNoStore({ ok: true, unlocked: true, score: Number(report.score) || 0, benchmark, implementation });
 }
 
-const senderDnsName = (address) => {
+const senderDnsName = (/** @type {string} */ address) => {
   const domain = senderDomain(address);
   return domain ? `_seofixkit-sender.${domain}` : "";
 };
 
-async function senderView(env, owner) {
+async function senderView(/** @type {Env} */ env, /** @type {string} */ owner) {
   const settings = senderSettingsFromRow(await senderSettingsRow(env, owner));
   const branding = await reportBrandingForOwner(env, owner);
   const allowed = allowedSenderDomains(env.SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS);
@@ -263,7 +322,7 @@ async function senderView(env, owner) {
     agencyName: branding.agencyName,
     replyTo: settings.replyTo,
     senderAddress: settings.senderAddress,
-    dnsName: senderDnsName(settings.senderAddress),
+    dnsName: senderDnsName(/** @type {string} */ (settings.senderAddress)),
     dnsValue: settings.verificationToken,
     verified: Boolean(settings.verifiedAt),
     verifiedAt: settings.verifiedAt,
@@ -275,13 +334,13 @@ async function senderView(env, owner) {
   };
 }
 
-export async function getSenderSettings(request, env) {
+export async function getSenderSettings(/** @type {Request} */ request, /** @type {Env} */ env) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   return jsonNoStore({ ok: true, sender: await senderView(env, gate.owner) });
 }
 
-export async function saveSenderSettings(request, env) {
+export async function saveSenderSettings(/** @type {Request} */ request, /** @type {Env} */ env) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   const parsed = await parseJsonBody(request, SenderBody);
@@ -322,15 +381,15 @@ export async function saveSenderSettings(request, env) {
 }
 
 export function verifySenderHandler({ check = dnsRecordCheck } = {}) {
-  return async (request, env) => {
+  return async (/** @type {Request} */ request, /** @type {Env} */ env) => {
     const gate = await agencyAccess(request, env);
     if (gate.response) return gate.response;
     const settings = senderSettingsFromRow(await senderSettingsRow(env, gate.owner));
     if (!settings.senderAddress || !settings.verificationToken) {
       return json({ error: "Save a sender address on your domain first." }, 400);
     }
-    const result = await check(senderDnsName(settings.senderAddress), "TXT", (data) =>
-      normalizeDnsTxt(data).includes(settings.verificationToken)
+    const result = await check(senderDnsName(/** @type {string} */ (settings.senderAddress)), "TXT", (data) =>
+      normalizeDnsTxt(data).includes(/** @type {string} */ (settings.verificationToken))
     );
     const now = nowIso();
     await env.WAITLIST_DB.prepare(
@@ -360,7 +419,10 @@ const RECHECK_EVERY_MS = 7 * 86_400_000;
 const RECHECK_FAILED_AFTER_MS = 86_400_000;
 
 /** @description Weekly re-check of sending domains that can actually send (verified and on the owner allow-list). A domain that changes hands keeps the old TXT record only by luck, so when the record is missing on two checks in a row, verified_at is cleared and mail falls back to our address with the agency's name. A failed DNS lookup is not counted against the domain. */
-export async function recheckSenderDomains(env, { now = new Date(), limit = 20, check = dnsRecordCheck } = {}) {
+export async function recheckSenderDomains(
+  /** @type {Env} */ env,
+  { now = new Date(), limit = 20, check = dnsRecordCheck } = {}
+) {
   const allowed = allowedSenderDomains(env.SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS);
   if (!allowed.length) return { checked: 0, cleared: 0 };
   const iso = now.toISOString();
@@ -377,7 +439,7 @@ export async function recheckSenderDomains(env, { now = new Date(), limit = 20, 
     .all();
   let checked = 0;
   let cleared = 0;
-  for (const row of results) {
+  for (const row of /** @type {SenderCheckRow[]} */ (results)) {
     if (!allowed.includes(senderDomain(row.sender_address))) continue;
     checked += 1;
     const result = await check(senderDnsName(row.sender_address), "TXT", (data) =>

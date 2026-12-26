@@ -2,14 +2,20 @@ import { GbpPostError, cancelGbpPost, createGbpPost, listGbpPosts } from "../lib
 import { jsonNoStore } from "../lib/http.js";
 import { pathPart, paidLocalSite } from "./local-report.js";
 
+/** @param {Request} request
+ * @param {Env} env */
 const loadSite = (request, env) => paidLocalSite(request, env, "Google posts come with a paid plan.");
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getReportGbpPosts(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
   return jsonNoStore({ ok: true, posts: await listGbpPosts(env, loaded.ownerEmail, loaded.site) });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function createReportGbpPost(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -25,6 +31,8 @@ export async function createReportGbpPost(request, env) {
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function cancelReportGbpPost(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;

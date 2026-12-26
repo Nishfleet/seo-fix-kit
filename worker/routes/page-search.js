@@ -25,7 +25,7 @@ function latestPerSite(rows, words) {
   return [...named, ...sites.filter((site) => !named.includes(site))].slice(0, PAGE_SEARCH_SITES);
 }
 
-export async function searchPages(request, env) {
+export async function searchPages(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const params = new URL(request.url).searchParams;
@@ -41,7 +41,7 @@ export async function searchPages(request, env) {
   )
     .bind(access.ownerEmail, new Date().toISOString(), ...scope.binds, RECENT_ROWS)
     .all();
-  const sites = latestPerSite(rows.results || [], words);
+  const sites = latestPerSite(/** @type {{ id: string, target_host: string }[]} */ (rows.results || []), words);
   if (!sites.length) return jsonNoStore({ ok: true, pages: [] });
   const full = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (SELECT value FROM json_each(?))`

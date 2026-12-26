@@ -5,6 +5,7 @@ import { apiRankImport } from "../rank-import.js";
 import { apiRankKeywords } from "../rank-keywords.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerRankSettingsTools(server, { call }) {
   server.registerTool(
     "import_rank_history",

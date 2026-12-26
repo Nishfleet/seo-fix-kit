@@ -15,10 +15,14 @@ import { reportJsonForRow } from "./report-data.js";
 import { hasAgencyWorkspace } from "./paid-features.js";
 import { parseJson } from "./text.js";
 
+/** @typedef {{ report_id: string, target_host: string, created_at: string, issue_keys_json: string | null }} ScoreHistoryRow */
+/** @typedef {{ group_key: string, day: string, sites: number, scores_json: string, issues_json: string }} PeerRow A peer_benchmarks row */
+/** @typedef {NonNullable<Parameters<typeof reportPeerSite>[0]>} PeerReport */
+
 const HISTORY_PER_HOST = 12;
 const BACKFILL_PER_CALL = 10;
 
-async function backfillIssueKeys(env, rows) {
+async function backfillIssueKeys(/** @type {Env} */ env, /** @type {Record<string, unknown>[]} */ rows) {
   const missing = rows
     .filter(
       (row) =>
@@ -42,13 +46,17 @@ async function backfillIssueKeys(env, rows) {
   }
 }
 
-function historyOf(rows) {
+function historyOf(/** @type {ScoreHistoryRow[]} */ rows) {
   return rows
     .map((row) => ({ at: row.created_at, keys: currentFingerprints(parseJson(row.issue_keys_json, null)) }))
     .filter((row) => Array.isArray(row.keys));
 }
 
-export async function implementationByHost(env, owner, hosts = null) {
+export async function implementationByHost(
+  /** @type {Env} */ env,
+  /** @type {string} */ owner,
+  /** @type {string[] | null} */ hosts = null
+) {
   const result = await env.WAITLIST_DB.prepare(
     `SELECT report_id, target_host, created_at, issue_keys_json FROM (SELECT report_id, target_host, created_at,
       issue_keys_json, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS rn FROM score_history
@@ -56,32 +64,39 @@ export async function implementationByHost(env, owner, hosts = null) {
   )
     .bind(owner, HISTORY_PER_HOST)
     .all()
-    .catch(() => ({ results: [] }));
+    .catch(() => ({ results: /** @type {ScoreHistoryRow[]} */ ([]) }));
   const wanted = hosts ? new Set(hosts) : null;
-  const rows = result.results.filter((row) => !wanted || wanted.has(row.target_host));
+  const rows = /** @type {ScoreHistoryRow[]} */ (result.results).filter(
+    (row) => !wanted || wanted.has(row.target_host)
+  );
   await backfillIssueKeys(env, rows);
+  /** @type {Map<string, ScoreHistoryRow[]>} */
   const byHost = new Map();
   for (const row of rows) {
     if (!byHost.has(row.target_host)) byHost.set(row.target_host, []);
-    byHost.get(row.target_host).push(row);
+    /** @type {ScoreHistoryRow[]} */ (byHost.get(row.target_host)).push(row);
   }
   const out = new Map();
   for (const [host, list] of byHost) out.set(host, implementationRate(historyOf(list)));
   return out;
 }
 
-export async function hostImplementation(env, owner, host) {
+export async function hostImplementation(
+  /** @type {Env} */ env,
+  /** @type {string} */ owner,
+  /** @type {string} */ host
+) {
   return (await implementationByHost(env, owner, [host])).get(host) || null;
 }
 
-export async function peerGroups(env, now = new Date()) {
+export async function peerGroups(/** @type {Env} */ env, now = new Date()) {
   const day = now.toISOString().slice(0, 10);
   const cached = await env.WAITLIST_DB.prepare(
     `SELECT group_key, day, sites, scores_json, issues_json FROM peer_benchmarks`
   )
     .all()
     .catch(() => ({ results: [] }));
-  const toMap = (rows) =>
+  const toMap = (/** @type {PeerRow[]} */ rows) =>
     new Map(
       rows.map((row) => [
         row.group_key,
@@ -93,7 +108,8 @@ export async function peerGroups(env, now = new Date()) {
         }
       ])
     );
-  if (cached.results.length && cached.results.every((row) => row.day === day)) return toMap(cached.results);
+  if (cached.results.length && cached.results.every((row) => row.day === day))
+    return toMap(/** @type {PeerRow[]} */ (cached.results));
   const since = new Date(now.getTime() - PEER_WINDOW_DAYS * 86_400_000).toISOString();
   const latest = `SELECT MAX(id) AS id FROM score_history WHERE created_at > ? AND target_host <> '' AND served_error IS
     NULL GROUP BY target_host`;
@@ -127,13 +143,14 @@ export async function peerGroups(env, now = new Date()) {
       ).bind(key, day, entry.sites, JSON.stringify(entry.scores), JSON.stringify(entry.issues), stamp)
     )
   ]);
-  for (const entry of groups.values()) entry.day = day;
+  for (const entry of groups.values()) /** @type {{ day?: string }} */ (entry).day = day;
   return groups;
 }
 
+/** @param {{ findings?: { severity?: string }[], score?: number, summary?: { totalFindings?: number } } & Parameters<typeof peerFields>[0]} [report] */
 export function reportPeerSite(report = {}) {
   const findings = (Array.isArray(report.findings) ? report.findings : []).filter(
-    (finding) => finding?.severity && finding.severity !== "good"
+    (/** @type {{ severity?: string }} */ finding) => finding?.severity && finding.severity !== "good"
   );
   return {
     ...peerFields(report),
@@ -142,7 +159,7 @@ export function reportPeerSite(report = {}) {
   };
 }
 
-export async function reportPeerBenchmark(env, report, now = new Date()) {
+export async function reportPeerBenchmark(/** @type {Env} */ env, /** @type {PeerReport} */ report, now = new Date()) {
   if (isServedErrorReport(report)) return null;
   try {
     return peerBenchmark(reportPeerSite(report), await peerGroups(env, now));
@@ -152,8 +169,14 @@ export async function reportPeerBenchmark(env, report, now = new Date()) {
   }
 }
 
-export async function reportInsights(env, owner, report) {
-  const host = URL.canParse(report?.url || "") ? new URL(report.url).hostname.toLowerCase() : "";
+export async function reportInsights(
+  /** @type {Env} */ env,
+  /** @type {string} */ owner,
+  /** @type {PeerReport & { url?: string }} */ report
+) {
+  const host = URL.canParse(report?.url || "")
+    ? new URL(/** @type {string} */ (report.url)).hostname.toLowerCase()
+    : "";
   const [aiVisibility, reviewThemes, aiTraffic] = await Promise.all([
     aiVisibilityForReport(env, owner, host),
     owner && host ? latestReviewThemes(env, owner, host) : null,

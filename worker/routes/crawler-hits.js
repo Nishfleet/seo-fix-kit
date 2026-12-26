@@ -16,11 +16,16 @@ export const CRAWLER_PATHS_PER_SITE_DAY = 2_000;
 export const OTHER_PATH = "(other)";
 const TOKEN_PREFIX = "sfk_beacon_";
 
+/** @param {Request} request
+ * @param {string} suffix */
 const reportIdFrom = (request, suffix) => {
   const match = new URL(request.url).pathname.match(new RegExp(`^/api/reports/([^/]+)/${suffix}$`));
   return match ? decodeURIComponent(match[1]) : "";
 };
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {string} suffix */
 async function ownedReport(request, env, suffix) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { error: betaAccessResponse(access) };
@@ -29,6 +34,8 @@ async function ownedReport(request, env, suffix) {
   return { access, row, ownerEmail: row.owner_email || access.ownerEmail, host: row.target_host.toLowerCase() };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function createCrawlerBeacon(request, env) {
   const owned = await ownedReport(request, env, "crawler-beacon");
   if (owned.error) return owned.error;
@@ -44,12 +51,18 @@ async function createCrawlerBeacon(request, env) {
   return jsonNoStore({ ok: true, token, ingestUrl, snippets: beaconSnippets({ ingestUrl, token }) });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function getCrawlerHits(request, env) {
   const owned = await ownedReport(request, env, "crawler-hits");
   if (owned.error) return owned.error;
   return jsonNoStore(await crawlerHitsView(env, owned.ownerEmail, owned.host, parseJson(owned.row.report_json, {})));
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host
+ * @param {{ pages?: { headers?: Record<string, unknown>, static?: { headers?: Record<string, unknown> } }[], crawlerAccess?: unknown }} [report] */
 export async function crawlerHitsView(env, ownerEmail, host, report = {}) {
   const beacon = await env.WAITLIST_DB.prepare(
     `SELECT created_at, last_seen_at FROM crawler_beacons WHERE owner_email = ? AND target_host = ? LIMIT 1`
@@ -59,16 +72,21 @@ export async function crawlerHitsView(env, ownerEmail, host, report = {}) {
   if (!beacon) return { ok: true, connected: false };
   const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
   const [rows, value, citedUrls] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
+    /** @type {Promise<D1Result<import("../../shared/crawler-beacon.js").CrawlerHitRow>>} */ (
+      env.WAITLIST_DB.prepare(
+        `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
         ORDER BY hits DESC LIMIT 5000`
-    )
-      .bind(ownerEmail, host, since)
-      .all(),
+      )
+        .bind(ownerEmail, host, since)
+        .all()
+    ),
     crawlToVisitFor(env, ownerEmail, [host], since),
     citedSiteUrls(env, ownerEmail, host)
   ]);
-  const summary = summarizeCrawlerHits(rows.results || [], { pages: report.pages || [], citedUrls });
+  const summary = summarizeCrawlerHits(
+    rows.results || [],
+    /** @type {Parameters<typeof summarizeCrawlerHits>[1]} */ ({ pages: report.pages || [], citedUrls })
+  );
   return {
     ok: true,
     connected: true,
@@ -80,19 +98,23 @@ export async function crawlerHitsView(env, ownerEmail, host, report = {}) {
       policy: aiAccessPolicy({
         crawlers: summary.crawlers,
         crawlToVisit: value,
-        access: report.crawlerAccess,
+        access: /** @type {NonNullable<Parameters<typeof aiAccessPolicy>[0]>["access"]} */ (report.crawlerAccess),
         onCloudflare: onCloudflare(report)
       })
     }
   };
 }
 
-const onCloudflare = (report = {}) =>
+const onCloudflare = (
+  report = /** @type {{ pages?: { headers?: Record<string, unknown>, static?: { headers?: Record<string, unknown> } }[] }} */ ({})
+) =>
   (report.pages || []).slice(0, 3).some((page) => {
     const headers = page.headers || page.static?.headers || {};
     return /cloudflare/i.test(String(headers.server || "")) || Boolean(headers["cf-ray"]);
   });
 
+/** @param {Request} request
+ * @param {Env} env */
 async function ingestCrawlerHits(request, env) {
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -119,6 +141,8 @@ async function ingestCrawlerHits(request, env) {
     const full = Number(used?.count || 0) >= CRAWLER_PATHS_PER_SITE_DAY;
     const owner = beacon.owner_email;
     const host = beacon.target_host;
+    /** @param {{ day: string, crawler: string, path: string, status: number }} row
+     * @param {string} path */
     const upsert = (row, path) =>
       env.WAITLIST_DB.prepare(
         `INSERT INTO crawler_hits (owner_email, target_host, day, crawler, path, status, hits) VALUES (?, ?, ?, ?, ?,
@@ -144,6 +168,8 @@ async function ingestCrawlerHits(request, env) {
   return json({ ok: true, accepted: rows.length });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function analyzeBingAiExport(request, env) {
   const owned = await ownedReport(request, env, "bing-ai-performance");
   if (owned.error) return owned.error;

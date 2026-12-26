@@ -111,20 +111,28 @@ export async function fillWorkspaceLanguage(env, ownerEmail, language, { replace
   return (await workspaceSettings(env, ownerEmail)).language;
 }
 
+/** @param {Env} env
+ * @param {string | null | undefined} ownerEmail
+ * @param {unknown} host
+ * @returns {Promise<{ language: string | null, time_zone: string | null } | null>} */
 async function agencyClientRow(env, ownerEmail, host) {
   if (!ownerEmail || !host) return null;
   const [first, second] = hostVariants(host);
-  return env.WAITLIST_DB.prepare(
-    `SELECT language, time_zone FROM agency_clients WHERE owner_email = ? AND host IN (?, ?)
+  return /** @type {Promise<{ language: string | null, time_zone: string | null } | null>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT language, time_zone FROM agency_clients WHERE owner_email = ? AND host IN (?, ?)
       ORDER BY host = ? DESC LIMIT 1`
-  )
-    .bind(ownerEmail, first, second, first)
-    .first()
-    .catch(() => null);
+    )
+      .bind(ownerEmail, first, second, first)
+      .first()
+      .catch(() => null)
+  );
 }
 
+/** @param {{ language?: string, clientLanguage?: string, locale?: string, timeZone?: string }} [workspace]
+ * @param {{ language?: unknown, time_zone?: unknown } | null} [client] */
 export function resolveClientLocale(workspace = {}, client = null) {
-  const clientLang = isUiLanguage(client?.language) ? client.language : "";
+  const clientLang = isUiLanguage(client?.language) ? /** @type {string} */ (client?.language) : "";
   const workspaceLanguage = "clientLanguage" in workspace ? workspace.clientLanguage : workspace.language;
   const language = clientLanguage(clientLang, workspaceLanguage);
   const locale = clientLang || (workspaceLanguage === language && workspace.locale) || language;

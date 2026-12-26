@@ -23,7 +23,9 @@ const ANSWER_EXPORT_HEAD = [
   "Answer excerpt"
 ];
 
-/** @param {any} row */
+/** @typedef {{ created_at?: string, provider: string, model?: string | null, prompt?: string | null, repeat_index?: number | null, persona?: string | null, place?: string | null, error?: string | null, mentioned?: number | boolean | null, cited?: number | boolean | null, position?: number | null, competitors_json?: string | null, citations_json?: string | null, answer_excerpt?: string | null }} AnswerRow An ai_visibility_samples row, as the export reads it */
+
+/** @param {AnswerRow} row */
 function answerResult(row) {
   if (row.error) return "Not checked";
   if (row.mentioned && row.cited) return "Named and linked";
@@ -32,17 +34,19 @@ function answerResult(row) {
 }
 
 /** @description One dated row per AI answer, so a client can check every claim in a report against the answer behind it.
- * @param {any} row */
+ * @param {AnswerRow} row */
 export function answerExportRow(row) {
   const rivals = parseJson(row.competitors_json, [])
-    .filter((rival) => rival?.mentioned)
-    .map((rival) => rival.name);
+    .filter((/** @type {{ name?: string, mentioned?: boolean } | null} */ rival) => rival?.mentioned)
+    .map((/** @type {{ name?: string }} */ rival) => rival.name);
   const links = parseJson(row.citations_json, [])
-    .map((citation) => (typeof citation === "string" ? citation : citation?.url))
+    .map((/** @type {string | { url?: string } | null} */ citation) =>
+      typeof citation === "string" ? citation : citation?.url
+    )
     .filter(Boolean);
   return [
     String(row.created_at || "").slice(0, 10),
-    PROVIDER_LABELS[row.provider] || row.provider,
+    PROVIDER_LABELS[/** @type {keyof typeof PROVIDER_LABELS} */ (row.provider)] || row.provider,
     row.model || "",
     row.prompt || "",
     Number(row.repeat_index || 0) + 1,
@@ -56,10 +60,12 @@ export function answerExportRow(row) {
   ];
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getAiVisibilityAnswersCsv(request, env) {
   const { row, response } = await siteAccess(request, env);
   if (response) return response;
   const since = new Date(Date.now() - ANSWER_EXPORT_DAYS * 86_400_000).toISOString();
+  /** @type {D1Result<AnswerRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT provider, model, prompt, answer_excerpt, citations_json, mentioned, cited, position, competitors_json, error,
       created_at, repeat_index, persona, place FROM ai_visibility_samples WHERE site_id = ? AND created_at >= ?

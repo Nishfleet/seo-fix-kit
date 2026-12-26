@@ -9,13 +9,16 @@ import {
   saveGistToken
 } from "../lib/post-publish.js";
 
-const failure = (error) =>
+const failure = (/** @type {unknown} */ error) =>
   error instanceof PublishError
     ? jsonNoStore({ error: error.message, code: error.code, ...error.extra }, error.status)
     : jsonNoStore({ error: "That didn't work. Try again." }, 502);
 
-const safeReturn = (value) => (/^\/beta\/[A-Za-z0-9/_-]*$/.test(String(value || "")) ? String(value) : "/beta/reports");
+const safeReturn = (/** @type {unknown} */ value) =>
+  /^\/beta\/[A-Za-z0-9/_-]*$/.test(String(value || "")) ? String(value) : "/beta/reports";
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function postPublishAccounts(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -45,9 +48,11 @@ export async function postPublishAccounts(request, env) {
   return jsonNoStore({ error: "Not found." }, 404);
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function finishLinkedinPublishConnect(request, env) {
   const url = new URL(request.url);
-  const back = (returnTo, outcome) =>
+  const back = (/** @type {string} */ returnTo, /** @type {string} */ outcome) =>
     new Response(null, {
       status: 303,
       headers: secureHeaders({

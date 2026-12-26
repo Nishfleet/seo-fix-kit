@@ -5,6 +5,7 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { formatDate } from "../../lib/format.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { LoadError } from "../../components/AppStates.jsx";
 
 const TEAM_SIGN_IN_KEY = ["team-sign-in"];
 const loadTeamSignIn = () =>
@@ -35,7 +36,17 @@ export default function TeamSignInPanel() {
     onSuccess: (data) => queryClient.setQueryData(TEAM_SIGN_IN_KEY, data)
   });
   const data = settings.data;
-  if (!data) return null;
+  if (!data) {
+    if (!settings.errorUpdatedAt) return null;
+    return (
+      <>
+        <div className="app-card-head">
+          <h2 id="team-sign-in-heading">Teammate sign-in</h2>
+        </div>
+        <LoadError error={settings.error} what="teammate sign-in settings" onRetry={() => settings.refetch()} />
+      </>
+    );
+  }
   const held = data.heldPasskeys || [];
   const on = save.isPending ? save.variables : Boolean(data.requirePasskey);
   const missing = data.withoutPasskey || [];

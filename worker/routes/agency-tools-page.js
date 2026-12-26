@@ -9,6 +9,10 @@ import {
 } from "../../shared/agency-tools.js";
 import { publicProductPageHtml } from "./pages.js";
 
+/** @typedef {ReturnType<typeof listed>[number]} ListedTool */
+/** @typedef {(typeof AGENCY_TOOLS)[number]} AgencyTool */
+/** @typedef {Record<string, string | undefined>} Prices Plan prices by offer key */
+
 const STYLE = `
       .list-disclosure { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 24px; padding: 12px 16px; }
       .tool-facts { display: grid; gap: 12px 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 16px 0; }
@@ -16,9 +20,9 @@ const STYLE = `
       .tool-facts dd { margin: 0; }
       @media (max-width: 760px) { .tool-facts { grid-template-columns: minmax(0, 1fr); } }`;
 
-const toolId = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const toolId = (/** @type {string} */ name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-const longDate = (date) =>
+const longDate = (/** @type {string} */ date) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -26,11 +30,14 @@ const longDate = (date) =>
     timeZone: "UTC"
   });
 
-const checkedOn = (date) => `<time datetime="${date}">${longDate(date)}</time>`;
+const checkedOn = (/** @type {string} */ date) => `<time datetime="${date}">${longDate(date)}</time>`;
 
-const items = (list) => list.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+const items = (/** @type {string[]} */ list) => list.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
 
-const strengths = ([first, second], newLook) =>
+const strengths = (
+  /** @type {{ title: string, list: string[], ours?: boolean }[]} */ [first, second],
+  /** @type {boolean} */ newLook
+) =>
   newLook
     ? `<div class="vs-strengths">${[first, second]
         .map(
@@ -42,13 +49,13 @@ const strengths = ([first, second], newLook) =>
         .map((box) => `<h3>${escapeHtml(box.title)}</h3><ul class="check-list">${items(box.list)}</ul>`)
         .join("\n        ");
 
-const facts = (suits, price) =>
+const facts = (/** @type {string} */ suits, /** @type {string} */ price) =>
   `<dl class="tool-facts"><div><dt>Who it suits</dt><dd>${suits}</dd></div><div><dt>Starting price</dt><dd>${price}</dd></div></dl>`;
 
-const folded = (summary, html, newLook) =>
+const folded = (/** @type {string} */ summary, /** @type {string} */ html, /** @type {boolean} */ newLook) =>
   newLook ? `<details class="tool-more"><summary>${escapeHtml(summary)}</summary>${html}</details>` : html;
 
-const rivalSection = (origin, tool, newLook) => {
+const rivalSection = (/** @type {string} */ origin, /** @type {AgencyTool} */ tool, /** @type {boolean} */ newLook) => {
   const id = toolId(tool.name);
   return `
       <section class="band tool-pick" id="${id}" aria-labelledby="${id}-title">
@@ -69,7 +76,7 @@ const rivalSection = (origin, tool, newLook) => {
       </section>`;
 };
 
-const ourPrice = (origin, prices) => {
+const ourPrice = (/** @type {string} */ origin, /** @type {Prices} */ prices) => {
   const pro = prices[OFFER_KEYS.MONITORING];
   const agency = prices[OFFER_KEYS.AGENCY_WORKSPACE];
   const page = `<a href="${origin}/pricing#plans">pricing page</a>`;
@@ -78,7 +85,7 @@ const ourPrice = (origin, prices) => {
     : `Pro and Agency Workspace prices are on our ${page} and at checkout. A one-time Fix Pack unlocks a single report.`;
 };
 
-const ourSection = (origin, prices, newLook) => `
+const ourSection = (/** @type {string} */ origin, /** @type {Prices} */ prices, /** @type {boolean} */ newLook) => `
       <section class="band tool-pick" id="seo-fix-kit" aria-labelledby="seo-fix-kit-title">
         <h2 id="seo-fix-kit-title">SEO Fix Kit (ours)</h2>
         ${facts(escapeHtml(SEO_FIX_KIT_ENTRY.suits), ourPrice(origin, prices))}
@@ -96,13 +103,17 @@ const ourSection = (origin, prices, newLook) => `
         <p><a href="${origin}/agencies">SEO Fix Kit for agencies</a></p>
       </section>`;
 
-const ourEntry = (origin, prices) => {
+const ourEntry = (/** @type {string} */ origin, /** @type {Prices} */ prices) => {
   const pro = prices[OFFER_KEYS.MONITORING];
   const page = `<a href="${origin}/pricing#plans">pricing page</a>`;
   return pro ? `Pro at ${pro}, per our ${page}.` : `On our ${page}.`;
 };
 
-const summaryTable = (origin, entries, prices) => `
+const summaryTable = (
+  /** @type {string} */ origin,
+  /** @type {ListedTool[]} */ entries,
+  /** @type {Prices} */ prices
+) => `
       <section class="tool-summary" id="at-a-glance" aria-labelledby="at-a-glance-title">
         <h2 id="at-a-glance-title">At a glance</h2>
         <table class="tool-table">
@@ -110,7 +121,7 @@ const summaryTable = (origin, entries, prices) => `
           <tbody>${entries
             .map(
               (tool) =>
-                `<tr><th scope="row"><a href="#${toolId(tool.name)}">${escapeHtml(tool.name)}${tool.ours ? " (ours)" : ""}</a></th><td data-label="Best for">${escapeHtml(tool.bestFor)}</td><td data-label="Starting price">${tool.ours ? ourEntry(origin, prices) : escapeHtml(tool.entry)}</td></tr>`
+                `<tr><th scope="row"><a href="#${toolId(tool.name)}">${escapeHtml(tool.name)}${tool.ours ? " (ours)" : ""}</a></th><td data-label="Best for">${escapeHtml(tool.bestFor)}</td><td data-label="Starting price">${tool.ours ? ourEntry(origin, prices) : escapeHtml(/** @type {AgencyTool} */ (tool).entry)}</td></tr>`
             )
             .join("")}</tbody>
         </table>
@@ -118,6 +129,7 @@ const summaryTable = (origin, entries, prices) => `
 
 const JUMP_ROW_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){var nav=document.querySelector(".tool-index");if(!nav||!("IntersectionObserver" in window))return;var pairs=[].slice.call(nav.querySelectorAll("a[href^='#']")).map(function(link){return[link,document.getElementById(link.hash.slice(1))]}).filter(function(pair){return pair[1]});if(!pairs.length)return;var current=null;function mark(link){if(link===current)return;if(current)current.removeAttribute("aria-current");current=link;if(!link)return;link.setAttribute("aria-current","true");var row=link.closest("ol");if(row&&row.scrollWidth>row.clientWidth)row.scrollLeft=Math.max(0,link.offsetLeft-(row.clientWidth-link.offsetWidth)/2)}function update(){var line=innerHeight*0.35,pick=null;pairs.forEach(function(pair){var box=pair[1].getBoundingClientRect();if(box.top<=line&&box.bottom>line)pick=pair[0]});if(pick)return mark(pick);var first=pairs[0][1].getBoundingClientRect(),last=pairs[pairs.length-1][1].getBoundingClientRect();if(line<first.top||line>=last.bottom)mark(null)}var io=new IntersectionObserver(update,{rootMargin:"-35% 0px -64% 0px"});pairs.forEach(function(pair){io.observe(pair[1])});update()})()</script>`;
 
+/** @type {[string, string[], string][]} */
 const PICKS = [
   [
     "If research data is the job",
@@ -130,9 +142,9 @@ const PICKS = [
   ["If you want each fix proven by a rerun and shown in a report under your brand", ["SEO Fix Kit"], "."]
 ];
 
-const pickLink = (name) => `<a href="#${toolId(name)}">${escapeHtml(name)}</a>`;
+const pickLink = (/** @type {string} */ name) => `<a href="#${toolId(name)}">${escapeHtml(name)}</a>`;
 
-const whichToPick = (origin, newLook) => {
+const whichToPick = (/** @type {string} */ origin, /** @type {boolean} */ newLook) => {
   const more = `See <a href="${origin}/agencies">SEO Fix Kit for agencies</a> or <a href="${origin}/vs">every comparison</a>.`;
   if (!newLook)
     return `<p>Pick Ahrefs or Semrush if research data is the job, or SE Ranking for the same kind of work at a lower entry price. Pick AgencyAnalytics if cross-channel client reporting is the job. Pick Search Atlas if you want one suite for content, links, ads and automated on-page changes. Pick Alli AI if you want one install that applies rules across many client sites on any platform. Pick SEO Fix Kit if you want each fix proven by a rerun and shown in a report under your brand. ${more}</p>`;
@@ -148,7 +160,7 @@ const listed = () =>
     a.name.localeCompare(b.name, "en")
   );
 
-const sourceLine = (tool) => {
+const sourceLine = (/** @type {AgencyTool} */ tool) => {
   const links = tool.sources.map(
     (source) =>
       `<a href="${escapeHtml(source.url)}" rel="nofollow noopener" target="_blank">${escapeHtml(source.label)}</a>`
@@ -158,7 +170,7 @@ const sourceLine = (tool) => {
   return `<li><strong>${escapeHtml(tool.name)}:</strong> its own ${named}, checked on ${dates}.</li>`;
 };
 
-const leftOut = (origin) => {
+const leftOut = (/** @type {string} */ origin) => {
   const names = AGENCY_TOOLS_LEFT_OUT;
   if (!names.length) return "";
   const many = names.length > 1;
@@ -166,7 +178,7 @@ const leftOut = (origin) => {
   return `<p>${named} ${many ? "are" : "is"} popular with agencies too. We couldn't check ${many ? "their own pricing pages" : "its own pricing page"} on ${longDate(AGENCY_TOOLS_CHECKED)}, so ${many ? "they stay" : "it stays"} off this list until we can; our <a href="${origin}/vs">tool-by-tool comparisons</a> cover ${many ? "them" : "it"}.</p>`;
 };
 
-export function agencyToolsHtml(origin, { newLook = false } = {}, prices = {}) {
+export function agencyToolsHtml(/** @type {string} */ origin, { newLook = false } = {}, prices = {}) {
   const entries = listed();
   const count = AGENCY_TOOLS.length;
   return publicProductPageHtml({
@@ -190,7 +202,11 @@ export function agencyToolsHtml(origin, { newLook = false } = {}, prices = {}) {
       }${entries
         .map((tool) => `<li><a href="#${toolId(tool.name)}">${escapeHtml(tool.name)}</a></li>`)
         .join("")}</ol></nav>${entries
-        .map((tool) => (tool.ours ? ourSection(origin, prices, newLook) : rivalSection(origin, tool, newLook)))
+        .map((tool) =>
+          tool.ours
+            ? ourSection(origin, prices, newLook)
+            : rivalSection(origin, /** @type {AgencyTool} */ (tool), newLook)
+        )
         .join("")}${newLook ? `\n      </div>${JUMP_ROW_SCRIPT}` : ""}
       <section class="band" id="how-we-chose">
         <h2>How we chose</h2>

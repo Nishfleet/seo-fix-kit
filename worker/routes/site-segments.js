@@ -5,7 +5,7 @@ import { jsonNoStore } from "../lib/http.js";
 
 const PATH = /^\/(api|v1)\/sites\/([^/]+)\/segments$/;
 
-async function access(request, env, api) {
+async function access(/** @type {Request} */ request, /** @type {Env} */ env, /** @type {boolean} */ api) {
   const status = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
   if (!status.ok) return { error: api ? apiAccessResponse(status) : betaAccessResponse(status) };
   const match = new URL(request.url).pathname.match(PATH);
@@ -14,7 +14,11 @@ async function access(request, env, api) {
   return { ownerEmail: status.ownerEmail, host };
 }
 
-export async function savedSegments(env, ownerEmail, host) {
+export async function savedSegments(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ host
+) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT segments_json FROM site_segments WHERE owner_email = ? AND site_host = ?`
   )
@@ -23,23 +27,28 @@ export async function savedSegments(env, ownerEmail, host) {
     .catch(() => null);
   if (!row) return null;
   try {
-    return cleanSegments(JSON.parse(row.segments_json)).segments || null;
+    return cleanSegments(JSON.parse(/** @type {string} */ (row.segments_json))).segments || null;
   } catch {
     return null;
   }
 }
 
-const read = (api) => async (request, env) => {
+const read = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const owned = await access(request, env, api);
   if (owned.error) return owned.error;
   const segments = await savedSegments(env, owned.ownerEmail, owned.host);
   return jsonNoStore({ ok: true, site: owned.host, custom: Boolean(segments), segments: segments || [] });
 };
 
-export async function saveSegments(env, ownerEmail, host, input) {
+export async function saveSegments(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ host,
+  /** @type {unknown} */ input
+) {
   const cleaned = cleanSegments(input);
   if (cleaned.error) return { error: cleaned.error };
-  if (!cleaned.segments.length) {
+  if (!(/** @type {{ name: string, pattern: string }[]} */ (cleaned.segments).length)) {
     await env.WAITLIST_DB.prepare(`DELETE FROM site_segments WHERE owner_email = ? AND site_host = ?`)
       .bind(ownerEmail, host)
       .run();
@@ -54,7 +63,7 @@ export async function saveSegments(env, ownerEmail, host, input) {
   return { custom: true, segments: cleaned.segments };
 }
 
-const write = (api) => async (request, env) => {
+const write = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const owned = await access(request, env, api);
   if (owned.error) return owned.error;
   const saved = await saveSegments(env, owned.ownerEmail, owned.host, await request.json().catch(() => null));

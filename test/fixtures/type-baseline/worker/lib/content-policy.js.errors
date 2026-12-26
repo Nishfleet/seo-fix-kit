@@ -1,8 +1,0 @@
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
-TS7006: Parameter 'targetHost' implicitly has an 'any' type.
-TS7031: Binding element 'byEmail' implicitly has an 'any' type.
-TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
-TS7031: Binding element 'rulesText' implicitly has an 'any' type.
-TS7031: Binding element 'targetHost' implicitly has an 'any' type.

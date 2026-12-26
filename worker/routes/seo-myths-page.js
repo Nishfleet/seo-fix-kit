@@ -14,6 +14,8 @@ const STYLE = `
       .check-sev { border: 1px solid var(--line); border-radius: 999px; flex: none; font-size: 12px; padding: 1px 8px; text-transform: capitalize; }
       @media (max-width: 760px) { .myth-index { columns: 1; } }`;
 
+/** @param {string} title
+ * @param {string} origin */
 const checkItem = (title, origin) => {
   const check = CHECK_CATALOGUE.find((item) => item.title === title);
   if (!check) throw new Error(`SEO myths page names an unknown check: ${title}`);
@@ -21,6 +23,8 @@ const checkItem = (title, origin) => {
   return `<li><span class="check-sev">${check.severity}</span><a href="${href}">${escapeHtml(title)}</a></li>`;
 };
 
+/** @param {{ id: string, myth: string, why: string[], sources: { href: string, label: string }[], instead: string, checks: string[] }} myth
+ * @param {string} origin */
 const mythSection = (myth, origin) => `
       <section class="band myth" id="${myth.id}">
         <p class="myth-label">Myth</p>
@@ -36,6 +40,7 @@ const mythSection = (myth, origin) => `
         <ul class="myth-checks">${myth.checks.map((title) => checkItem(title, origin)).join("")}</ul>
       </section>`;
 
+/** @param {string} origin */
 export function seoMythsHtml(origin, { newLook = false } = {}) {
   const url = `${origin}${SEO_MYTHS_PATH}`;
   const index = `<ul class="myth-index">${SEO_MYTHS.map(

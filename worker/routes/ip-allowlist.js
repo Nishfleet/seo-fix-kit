@@ -9,19 +9,24 @@ const AllowlistBody = body({
   confirmLockout: flag()
 });
 
-async function allowlistResponse(request, env, ownerEmail, extra = {}) {
+async function allowlistResponse(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  extra = {}
+) {
   const cidrs = await loadAllowlist(env, ownerEmail);
   const ip = clientIp(request);
   return jsonNoStore({ ok: true, cidrs, currentIp: ip, currentAllowed: ipAllowed(ip, cidrs), ...extra });
 }
 
-async function getIpAllowlist(request, env) {
+async function getIpAllowlist(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return allowlistResponse(request, env, access.ownerEmail);
 }
 
-async function saveIpAllowlist(request, env) {
+async function saveIpAllowlist(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, AllowlistBody);

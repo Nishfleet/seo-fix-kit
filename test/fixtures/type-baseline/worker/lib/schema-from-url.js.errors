@@ -1,7 +1,0 @@
-TS2339: Property 'message' does not exist on type '{}'.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7031: Binding element 'accessMode' implicitly has an 'any' type.
-TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
-TS7031: Binding element 'pageUrl' implicitly has an 'any' type.
-TS7031: Binding element 'report' implicitly has an 'any' type.
-TS7031: Binding element 'sourceUrl' implicitly has an 'any' type.
