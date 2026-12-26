@@ -58,6 +58,16 @@ export const SITE_NAV = [
         href: "/shopify-seo-audit",
         label: "Shopify stores",
         text: `Problem counts from a real ${SHOPIFY_AUDIT_SAMPLE.completed}-store Shopify audit sample.`
+      },
+      {
+        href: "/wordpress-seo-audit",
+        label: "WordPress sites",
+        text: "Check what themes and plugins output."
+      },
+      {
+        href: "/webflow-seo-audit",
+        label: "Webflow sites",
+        text: "Check the published pages, CMS items included."
       }
     ]
   },
