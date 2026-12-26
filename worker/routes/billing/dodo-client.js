@@ -2,6 +2,9 @@ import { cleanReportDomain } from "../../lib/text.js";
 import { formatMinorCurrency } from "../../lib/plan-pricing.js";
 import { safeFetch } from "../../../shared/url-safety.js";
 
+/** @typedef {any} DodoPayload A Dodo Payments API answer (vendor JSON) */
+
+/** @param {string} url @param {RequestInit} [options] @returns {Promise<{ response: Response, payload: DodoPayload }>} */
 export async function fetchDodoJson(url, options) {
   if (!url) {
     throw Object.assign(new Error("Dodo environment is not configured."), { code: "DODO_ENVIRONMENT_MISSING" });
@@ -14,11 +17,13 @@ export async function fetchDodoJson(url, options) {
   return { response, payload };
 }
 
+/** @param {Response} response @param {DodoPayload} payload @param {string} customerMessage @param {string} [fallbackCode] */
 export function dodoProviderError(response, payload, customerMessage, fallbackCode = "") {
   console.error("Dodo request failed", response.status, payload?.code || fallbackCode, payload?.message || "");
   return Object.assign(new Error(customerMessage), { status: response.status, code: payload?.code || fallbackCode });
 }
 
+/** @param {unknown} [value] @param {{ DODO_SEOFIXKIT_CHECKOUT_HOST_ALLOWLIST?: string }} [env] */
 export function safeDodoCheckoutUrl(value = "", env = {}) {
   const text = String(value || "").trim();
   if (!text) return "";
@@ -39,6 +44,7 @@ export function safeDodoCheckoutUrl(value = "", env = {}) {
   }
 }
 
+/** @param {DodoPayload} [payload] */
 export function parseDodoPricingPreview(payload = {}) {
   const breakup = objectValue(payload.current_breakup) || objectValue(payload.breakup) || {};
   const currency = normalizeCurrencyCode(payload.currency || payload.payment_currency || payload.checkout_currency);
@@ -67,7 +73,9 @@ export function parseDodoPricingPreview(payload = {}) {
   };
 }
 
+/** @param {{ apiKey?: unknown, productId?: unknown, brandId?: unknown, environment?: unknown, webhookSecret?: unknown }} [config] */
 export function dodoConfigMissing(config = {}) {
+  /** @type {string[]} */
   const missing = [];
   if (!config.apiKey) missing.push("apiKey");
   if (!config.productId) missing.push("productId");
@@ -77,20 +85,26 @@ export function dodoConfigMissing(config = {}) {
   return missing;
 }
 
+/** @param {unknown} value @returns {Record<string, DodoPayload> | null} */
 export function objectValue(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? /** @type {Record<string, DodoPayload>} */ (value)
+    : null;
 }
 
+/** @param {unknown} value */
 export function textValue(value) {
   const text = String(value || "").trim();
   return text || "";
 }
 
+/** @param {unknown} value */
 export function numberOrNull(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
 
+/** @param {unknown} value */
 export function normalizeCurrencyCode(value) {
   const currency = String(value || "")
     .trim()

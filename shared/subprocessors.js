@@ -58,7 +58,7 @@ export const AI_GOOGLE_DATA_SENTENCE = `To write things you turn on or ask for, 
 
 export const AI_VISIBILITY_GOOGLE_DATA = {
   data: "Search Console queries you add as AI visibility questions",
-  modules: ["worker/routes/ai-visibility.js"]
+  modules: ["worker/routes/ai-visibility/insights.js"]
 };
 
 export const AI_FAN_OUT_GOOGLE_DATA = {

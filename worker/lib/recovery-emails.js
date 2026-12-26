@@ -152,6 +152,7 @@ export function recoveryCancelledMessage({ t = same } = {}) {
   });
 }
 
+/** @param {string} key */
 const planName = (key) => OFFER_CATALOG.find((offer) => offer.key === key)?.name || key;
 
 /** @param {Array<{ offerKey: string, endsAt: string }>} plans

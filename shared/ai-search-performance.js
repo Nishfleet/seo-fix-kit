@@ -175,6 +175,7 @@ function runRange(run, order, today) {
   const sides = run.parts.map(partFields);
   if (sides.some((side) => side.bad)) return null;
   const [left, right = { ...left }] = sides;
+  const leftHadYear = left.year !== undefined;
   if (sides.length === 2) {
     if (!left.date && !right.date) {
       left.month ??= right.month;
@@ -196,7 +197,7 @@ function runRange(run, order, today) {
   let start = bound(left, false);
   let end = bound(right, true);
   if (!start || !end) return null;
-  if (start > end && sides.length === 2 && !left.date && sides[0].year === undefined)
+  if (start > end && sides.length === 2 && !left.date && !leftHadYear)
     start = `${+start.slice(0, 4) - 1}${start.slice(4)}`;
   if (guessYear && start > today) {
     start = `${+start.slice(0, 4) - 1}${start.slice(4)}`;

@@ -399,7 +399,7 @@ for (const answer of [
   { status: 200, json: { url: "https://shop.example/", finalUrl: "https://shop.example/", status: 200, headers: {} } },
   { status: 429, json: { error: "That site has had its live checks for this hour. Try again later." } }
 ]) {
-  test(`on a phone a live tool brings its result into view and announces it, with focus left on Check (answer ${answer.status})`, async ({
+  test(`on a phone a live tool brings its result panel, heading first, into view and announces its outcome, with focus left on Check (answer ${answer.status})`, async ({
     browser,
     baseURL
   }) => {
@@ -411,13 +411,14 @@ for (const answer of [
       await page.getByRole("button", { name: "Check", exact: true }).click();
       const status = page.locator("[data-tool-output] .tool-status");
       await expect(status).not.toHaveText(/Checking|Ready/);
-      await expect(page.locator("[data-tool-live]")).toHaveText(/^(Updated|The check didn’t run)/);
+      const said = (await status.textContent()).trim();
+      await expect(page.locator("[data-tool-live]")).toHaveText(new RegExp(`^${said}\\.`));
       await expect(page.getByRole("button", { name: "Check", exact: true })).toBeFocused();
       await expect(status).toBeInViewport();
-      const { y: top } = await status.boundingBox();
+      const { y: top } = await page.locator("#tool-output-title").boundingBox();
       const header = await page.locator(".site-header").boundingBox();
       expect(top).toBeGreaterThanOrEqual(header.y + header.height - 1);
-      expect(top).toBeLessThanOrEqual(header.y + header.height + 40);
+      expect(top).toBeLessThanOrEqual(header.y + header.height + 72);
     }
     await context.close();
   });

@@ -129,6 +129,7 @@ export async function queueRankChecks(
           device: google && !near && device === "mobile" ? "mobile" : "desktop",
           ...(google && !near && device === "mobile" ? { os: "android" } : {}),
           depth,
+          ...(google ? { resolve_poisoned_results: false } : {}),
           tag: kind
         }))
       ),

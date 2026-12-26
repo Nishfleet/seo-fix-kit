@@ -6,7 +6,7 @@ import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
 import { TEMPLATES } from "../../shared/templates.js";
 import { FREE_TOOLS, defaultValues } from "../../shared/free-tools/catalog.js";
 import { renderOutput } from "../../shared/free-tools/render.js";
-import { CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
+import { CHECK_AREAS, CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
 import { issueSlugFor } from "../../shared/issue-match.js";
 import { AGENT_SKILL_GROUPS, AGENT_SKILLS } from "../../shared/agent-skills.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
@@ -43,10 +43,10 @@ const tallyRow = (label, count, latest = false) =>
 
 const PHONE_TALLY_ROWS = 3;
 
-const tallyList = (rows) => {
+const tallyList = (rows, [row, items]) => {
   const rest = rows.slice(PHONE_TALLY_ROWS);
   const more = rest.length
-    ? `<li class="art-more"><span>${esc(`+ ${rest.length} more`)}</span><span></span><b>${rest.reduce((sum, row) => sum + row.count, 0)}</b></li>`
+    ? `<li class="art-more"><span>${esc(`+ ${rest.length} more ${rest.length === 1 ? row : `${row}s`} of ${items}`)}</span><span></span><b>${rest.reduce((sum, one) => sum + one.count, 0)}</b></li>`
     : "";
   return `<ul class="art-tally">${rows.map((row, index) => tallyRow(row.label, row.count, row.latest && !index)).join("")}${more}</ul>`;
 };
@@ -84,9 +84,42 @@ export const issueChecks = (entry) => {
 
 const SHOWN_CHECKS = 2;
 
+const CHECK_GROUP_PREFIX = /^(?:AI Answer Readiness|Accessibility|Lighthouse Agentic Browsing): /;
+
+export const checkLabel = (title) => {
+  const text = String(title);
+  if (!CHECK_GROUP_PREFIX.test(text)) return text;
+  const plain = text.replace(CHECK_GROUP_PREFIX, "");
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+};
+
+export const FEW_CHECKS = 3;
+
+const SEVERITY_WORD = { critical: "Critical", warning: "Warning", notice: "Notice" };
+
+const fewChecksArt = (entry, checks) =>
+  figure({
+    kind: "checks",
+    label: `The ${plural(checks.length, "audit check")} that report ${entry.name.toLowerCase()}: ${checks.map((check) => `${checkLabel(check.title)}, ${check.severity}`).join("; ")}. ${checks.length} of the audit's ${CHECK_CATALOGUE.length} checks`,
+    head: `<span>${plural(checks.length, "check")} in the audit</span><span>By severity</span>`,
+    body: `<ul class="art-rows art-few">${checks
+      .map((check) =>
+        problemRow({
+          tone: SEVERITY_TONE[check.severity],
+          name: checkLabel(check.title),
+          meta: CHECK_AREAS.find((area) => area.id === check.area)?.title || "",
+          end: SEVERITY_WORD[check.severity]
+        })
+      )
+      .join(
+        ""
+      )}</ul><p class="art-foot"><span>Share of the audit</span><strong>${checks.length} of ${CHECK_CATALOGUE.length} checks</strong></p>`
+  });
+
 const issueArt = (entry) => {
   const checks = issueChecks(entry);
   if (!checks.length) return "";
+  if (checks.length <= FEW_CHECKS) return fewChecksArt(entry, checks);
   const counts = SEVERITIES.map(([severity, tone, word]) => ({
     tone,
     word,
@@ -99,7 +132,7 @@ const issueArt = (entry) => {
     label: `The ${plural(checks.length, "audit check")} that report ${entry.name.toLowerCase()}: ${counts.map((item) => counted(item.count, item.word)).join(", ")}`,
     head: `<span>${plural(checks.length, "check")} in the audit</span><span>One square per check</span>`,
     body: `<span class="art-map art-checks-map">${checks.map((check) => `<i class="sq-${SEVERITY_TONE[check.severity]}"></i>`).join("")}</span><p class="art-legend">${counts.map((item) => `<span><i class="sq-${item.tone}"></i>${counted(item.count, item.word)}</span>`).join("")}</p><ul class="art-rows">${shown
-      .map((check) => problemRow({ tone: SEVERITY_TONE[check.severity], name: check.title }))
+      .map((check) => problemRow({ tone: SEVERITY_TONE[check.severity], name: checkLabel(check.title) }))
       .join(
         ""
       )}</ul>${rest ? `<p class="art-foot"><span>More checks for this issue</span><strong>+${rest}</strong></p>` : ""}`
@@ -117,7 +150,7 @@ const issuesIndexArt = () => {
     kind: "tally",
     label: `${plural(ISSUE_LIBRARY.length, "issue guide")} in ${rows.length} areas, one square per guide: ${rows.map((row) => `${row.label} ${row.count}`).join(", ")}`,
     head: `<span>${plural(ISSUE_LIBRARY.length, "issue guide")}</span><span>One square per guide</span>`,
-    body: tallyList(rows)
+    body: tallyList(rows, ["area", "guides"])
   });
 };
 
@@ -147,7 +180,7 @@ const glossaryIndexArt = () => {
     kind: "tally",
     label: `${GLOSSARY.length} glossary terms in ${rows.length} groups, one square per term`,
     head: `<span>${GLOSSARY.length} terms</span><span>One square per term</span>`,
-    body: tallyList(rows)
+    body: tallyList(rows, ["group", "terms"])
   });
 };
 
@@ -157,15 +190,15 @@ const sentences = (text) =>
     ?.map((part) => part.trim()) || [String(text)];
 
 const pickArt = (comparison) => {
-  const [theirs, ours] = sentences(comparison.bestFor);
+  const [theirs, ours, ...rest] = sentences(comparison.bestFor);
   if (!theirs || !ours) return "";
   const row = (name, text, brand) =>
     `<li class="art-pick${brand ? " is-ours" : ""}"><span class="art-tile${brand ? " art-tile-brand" : ""}">${brand ? "<i></i>" : `<b>${esc(name.charAt(0))}</b>`}${esc(name)}</span><p>${esc(text)}</p></li>`;
   return figure({
     kind: "pick",
-    label: `Which to pick: ${theirs} ${ours}`,
+    label: `Which to pick: ${[theirs, ours, ...rest].join(" ")}`,
     head: `<span>Which to pick</span><span>${esc(comparison.rival)} or SEO Fix Kit</span>`,
-    body: `<ul class="art-picks">${row(comparison.rival, theirs, false)}${row("SEO Fix Kit", ours, true)}</ul>`
+    body: `<ul class="art-picks">${row(comparison.rival, theirs, false)}${row("SEO Fix Kit", ours, true)}</ul>${rest.length ? `<p class="art-pick-note">${esc(rest.join(" "))}</p>` : ""}`
   });
 };
 
@@ -240,6 +273,8 @@ const AUDIENCE_MAPS = {
 };
 
 const LEGEND = { bad: "losing points", warn: "warnings", fixed: "fixed", fine: "fine" };
+
+const singular = (words) => words.replace(/\bwarnings\b/, "warning");
 const LEGEND_TONE = { bad: "sq-bad", warn: "sq-warn", fixed: "sq-fixed", fine: "" };
 
 export const audienceMap = (path) => AUDIENCE_MAPS[path] || null;
@@ -252,7 +287,7 @@ const audienceMapArt = (path) => {
   const words = { ...LEGEND, ...map.legend };
   const legend = Object.keys(LEGEND)
     .filter((key) => counts[key])
-    .map((key) => ({ key, text: `${counts[key]} ${words[key]}` }));
+    .map((key) => ({ key, text: `${counts[key]} ${counts[key] === 1 ? singular(words[key]) : words[key]}` }));
   const toFixHere = counts.bad + counts.warn;
   return figure({
     kind: "groups",
@@ -378,9 +413,9 @@ const integrationArt = (item, others = []) =>
   figure({
     kind: "connect",
     label: item
-      ? `${item.name} connected to SEO Fix Kit. Setup: ${setupLine(item)}`
+      ? `${item.name} ${item.status === "soon" ? "coming soon" : "connected"} to SEO Fix Kit. Setup: ${setupLine(item)}`
       : `Data sources connected to SEO Fix Kit: ${others.map((other) => other.name).join(", ")}`,
-    head: `<span>${site.host}</span><span>Connected</span>`,
+    head: `<span>${site.host}</span><span>${item?.status === "soon" ? "Coming soon" : "Connected"}</span>`,
     body: `<div class="art-connect"><span class="art-tile art-tile-brand"><i></i>SEO Fix Kit</span><span class="art-wire"></span><span class="art-tiles">${(item
       ? [item]
       : others
@@ -388,7 +423,12 @@ const integrationArt = (item, others = []) =>
       .map((one) => `<span class="art-tile"><b>${esc(one.name.charAt(0))}</b>${esc(one.name)}</span>`)
       .join("")}</span></div>${
       item
-        ? `<p class="art-evidence"><span>Setup</span>${esc(setupLine(item))}</p>`
+        ? `<ul class="art-facts"><li><span>Setup</span><b class="art-steps">${Array.from(
+            { length: item.steps?.length || 1 },
+            (_, index) => `<i>${index + 1}</i>`
+          ).join(
+            ""
+          )}</b><em>${plural(item.steps?.length || 1, "step")}</em></li><li><span>Plan</span><em>${esc(firstSentence(item.plan || "Free with any account."))}</em></li></ul>`
         : `<p class="art-evidence"><span>In the report</span>Clicks, visits and edits sit beside the fix they belong to.</p>`
     }`,
     note: item ? "" : "Three of the integrations"
@@ -450,7 +490,10 @@ const changelogArt = () => {
     kind: "tally",
     label: `${total} changes shipped in the last ${plural(weeks.length, "week")}, one square per change`,
     head: `<span>${total} changes in ${plural(weeks.length, "week")}</span><span>One square per change</span>`,
-    body: tallyList(weeks.map((week) => ({ label: shortDay(week.start), count: week.count, latest: true })))
+    body: tallyList(
+      weeks.map((week) => ({ label: shortDay(week.start), count: week.count, latest: true })),
+      ["week", "changes"]
+    )
   });
 };
 

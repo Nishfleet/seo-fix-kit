@@ -72,6 +72,13 @@ import { seedRepairProposalsForPaidFixRequest } from "./fix-requests.js";
 import { sha256Hex } from "../../lib/security.js";
 import { sqlList } from "../../../shared/billing-states.js";
 
+/** @typedef {import("./catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {ReturnType<typeof extractDodoPayment>} DodoPayment */
+/** @typedef {ReturnType<typeof extractDodoSubscription>} DodoSubscription */
+/** @typedef {{ reason: string, fixRequest?: import("./fix-request-notifications.js").AlertFixRequest | null, ownerEmail?: string, detail?: Record<string, unknown> | null, advice?: string }} AdminAlertInput A billing alert, before the event type and webhook id are added */
+/** @typedef {{ ok: boolean, status: string, ignored?: boolean, reason?: string, errorText?: string, alertReason?: string, fixRequestId?: string, offerKey?: string, adminAlert?: AdminAlertInput | null, paymentNotification?: { fixRequest: FixRequestRecord, offerKey?: string } | null, [detail: string]: unknown }} WebhookOutcome What processing one Dodo event did; the details are echoed in the webhook answer */
+
+/** @param {Request} request @param {Env} env @param {ExecutionContext} ctx */
 export async function handleDodoWebhook(request, env, ctx) {
   if (!dodoWebhookSecret(env)) {
     await recordRejectedDodoWebhook(env, { reason: "secret_missing" });
@@ -176,7 +183,7 @@ export async function applyDodoEvent(
       env,
       webhookId,
       "error",
-      error?.message || "Webhook processing failed.",
+      /** @type {Error | undefined} */ (error)?.message || "Webhook processing failed.",
       payment.metadataFixRequestId || ""
     );
     return { reserved, failed: true };
@@ -209,6 +216,9 @@ async function followEmailMoves(env, record) {
 
 const WEBHOOK_LEASE_SECONDS = 300;
 
+/** @param {Env} env
+ * @param {{ webhookId: string, eventType: string, payment: { paymentId?: string, metadataFixRequestId?: string } | null, payloadHash: string, payloadText: string }} event
+ * @returns {Promise<{ duplicate: boolean, conflict?: boolean, inFlight?: boolean }>} */
 export async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, payloadHash, payloadText }) {
   if (!webhookId) throw new Error("Missing Dodo webhook id.");
   const now = new Date().toISOString();
@@ -236,6 +246,7 @@ export async function reserveDodoWebhookEvent(env, { webhookId, eventType, payme
 
   if (inserted?.meta?.changes === 1) return { duplicate: false };
 
+  /** @type {{ status: string, payload_hash: string | null, last_received_at: string } | null} */
   const existing = await env.WAITLIST_DB.prepare(
     "SELECT status, payload_hash, last_received_at FROM dodo_webhook_events WHERE webhook_id = ?"
   )
@@ -259,6 +270,7 @@ export async function reserveDodoWebhookEvent(env, { webhookId, eventType, payme
   throw new Error("Webhook receipt could not be reserved.");
 }
 
+/** @param {Env} env @param {string} eventType @param {DodoPayment} payment @param {string} [webhookId] @returns {Promise<WebhookOutcome>} */
 export async function processDodoPaymentWebhook(env, eventType, payment, webhookId = "") {
   const moneyBackEvent = isRefundOrDisputeEvent(eventType);
   if (!payment.paymentId && !payment.checkoutSessionId && !payment.metadataFixRequestId) {
@@ -682,6 +694,7 @@ export async function processDodoPaymentWebhook(env, eventType, payment, webhook
   return { ok: true, ignored: true, status: "ignored", reason: "unsupported_event", fixRequestId: fixRequest.id };
 }
 
+/** @param {Env} env @param {string} eventType @param {DodoPayment} payment @param {FixRequestRecord} fixRequest @param {string} webhookId @param {string} now @returns {Promise<WebhookOutcome>} */
 async function recordDuplicatePayment(env, eventType, payment, fixRequest, webhookId, now) {
   await recordFixRequestPayment(env, { fixRequestId: fixRequest.id, payment, role: "duplicate", webhookId, now });
   await logFixRequestEvent(env, {
@@ -727,8 +740,10 @@ async function recordDuplicatePayment(env, eventType, payment, fixRequest, webho
   };
 }
 
+/** @param {Env} env @param {string} paymentId @param {string} [currentWebhookId] */
 async function replayPendingMoneyEvents(env, paymentId, currentWebhookId = "") {
   if (!paymentId) return;
+  /** @type {D1Result<{ webhook_id: string, event_type: string, payload_json: string | null }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT webhook_id, event_type, payload_json
      FROM dodo_webhook_events
@@ -751,6 +766,7 @@ async function replayPendingMoneyEvents(env, paymentId, currentWebhookId = "") {
   }
 }
 
+/** @param {Env} env @param {string} eventType @param {DodoSubscription} subscription @param {string} [webhookId] @returns {Promise<WebhookOutcome>} */
 export async function processDodoSubscriptionWebhook(env, eventType, subscription, webhookId = "") {
   if (!subscription?.subscriptionId) {
     return { ok: false, ignored: true, status: "ignored", reason: "missing_subscription_id" };
@@ -941,9 +957,11 @@ export async function processDodoSubscriptionWebhook(env, eventType, subscriptio
   };
 }
 
+/** @param {Env} env @param {string} subscriptionId */
 async function replayPendingPlanReversals(env, subscriptionId) {
   if (!subscriptionId) return;
-  const { results = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {D1Result<{ webhook_id: string, event_type: string, payload_json: string | null }>} */
+  const held = await env.WAITLIST_DB.prepare(
     `SELECT webhook_id, event_type, payload_json
      FROM dodo_webhook_events
      WHERE status = 'error'
@@ -953,6 +971,7 @@ async function replayPendingPlanReversals(env, subscriptionId) {
   )
     .bind(heldPlanReversalError(subscriptionId), subscriptionId)
     .all();
+  const { results = [] } = held;
   for (const row of results) {
     const event = parseJson(row.payload_json, null);
     if (!event?.data) continue;

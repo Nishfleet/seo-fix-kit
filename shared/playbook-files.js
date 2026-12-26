@@ -3,6 +3,19 @@ import { issuePatternKey } from "./fix-patterns.js";
 import { pageVideoSources } from "./video-sources.js";
 import { preambleOpener, staleTitleYear, vagueHeadings } from "./page-content-rules.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
+/** @typedef {{ query?: unknown, pageUrl?: string, clicks?: unknown, impressions?: unknown, position?: unknown }} PlaybookKeywordInput */
+/** @typedef {{ title?: string, pageUrl?: string | null, severity?: string }} PlaybookRepairItem */
+/** @typedef {{ title?: string, pageUrl?: string | null, affectedPages?: ({ url?: string, lastDate?: string } | null)[] }} PlaybookFinding */
+/** @typedef {{ sourceUrl?: string, targetUrl?: string }} PlaybookBacklink */
+/** @typedef {{ url?: string, origin?: string, scannedAt?: string, pages?: AuditPage[], keywordRankAudit?: { rows?: (PlaybookKeywordInput | null)[] } | null, repairPlan?: PlaybookRepairItem[], findings?: PlaybookFinding[], competitorBenchmark?: { competitors?: { host?: string, url?: string }[] } | null, crawlIntelligence?: { checks?: { lowInboundPages?: { url?: string }[] } } | null, backlinkAudit?: { rows?: PlaybookBacklink[] } | null }} PlaybookReport */
+/** @typedef {ReturnType<typeof playbookPages>[number]} PlaybookPage */
+/** @typedef {ReturnType<typeof keywordRows>[number]} PlaybookKeyword */
+/** @typedef {{ id: string, title: string, skills: string[] }} PlaybookSpec */
+/** @typedef {(report: PlaybookReport, pages: PlaybookPage[], spec: PlaybookSpec) => string | null} PlaybookGenerator */
+
+/** @type {[string, string, string[]][]} */
 const STAGES = [
   ["Unaware", "They feel the pain but don't search for a fix yet.", ["blog", "guide", "learn", "resources", "news"]],
   ["Problem aware", "They search how to fix or why something happens.", ["how", "why", "what", "fix", "guide", "help"]],
@@ -28,6 +41,7 @@ const COMMERCIAL_QUERY =
 const PRICE = /(?:[$€£¥₹]\s?\d[\d,.]*(?:\s?\/\s?(?:mo|month|yr|year|user|seat))?|\b\d[\d,.]*\s?(?:usd|eur|gbp)\b)/gi;
 const SEPARATOR = /\s+[|\-–—·:•»]\s+|\s*[|·•»]\s*/;
 
+/** @type {readonly PlaybookSpec[]} */
 export const PLAYBOOKS = Object.freeze([
   { id: "intro-rewrites", title: "Opening paragraph rewrites", skills: ["intro"] },
   { id: "homepage-copy", title: "Homepage hero copy brief", skills: ["blitz-copy"] },
@@ -53,8 +67,10 @@ export const PLAYBOOKS = Object.freeze([
   { id: "scraper-protection", title: "Scraper protection that keeps search traffic", skills: ["block-ai-scrapers"] }
 ]);
 
+/** @param {string} what */
 const NEEDS = (what) => `[NEEDS FACT: ${what}]`;
 
+/** @param {unknown} value @param {number} [max] */
 function clean(value, max = 300) {
   const text = String(value ?? "")
     .replace(/\s+/g, " ")
@@ -62,6 +78,7 @@ function clean(value, max = 300) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+/** @param {unknown} url */
 function pathOf(url) {
   try {
     return new URL(String(url)).pathname || "/";
@@ -70,6 +87,7 @@ function pathOf(url) {
   }
 }
 
+/** @param {unknown} url */
 function hostOf(url) {
   try {
     return new URL(String(url)).hostname.replace(/^www\./, "");
@@ -78,6 +96,7 @@ function hostOf(url) {
   }
 }
 
+/** @param {unknown} [host] */
 export function competitorLabel(host = "") {
   const parts = String(host)
     .toLowerCase()
@@ -85,12 +104,15 @@ export function competitorLabel(host = "") {
     .split(".")
     .filter(Boolean);
   if (parts.length < 2) return parts[0] || "";
-  const stem = parts.length > 2 && parts.at(-2).length <= 3 ? parts.at(-3) : parts.at(-2);
+  const stem =
+    parts.length > 2 && parts[parts.length - 2].length <= 3 ? parts[parts.length - 3] : parts[parts.length - 2];
   return stem.replace(/[^a-z0-9-]/g, "");
 }
 
+/** @param {unknown[][]} rows */
 function table(rows) {
   const [head, ...body] = rows;
+  /** @param {unknown} value */
   const cell = (value) =>
     String(value ?? "")
       .replace(/\\/g, "\\\\")
@@ -102,10 +124,12 @@ function table(rows) {
   ].join("\n");
 }
 
+/** @param {PlaybookReport} [report] */
 export function playbookPages(report = {}) {
   const seen = new Set();
   return (report.pages || [])
     .map((page) => {
+      /** @type {Partial<RenderedPageFacts>} */
       const rendered = page.rendered || {};
       const url = rendered.finalUrl || page.finalUrl || page.url || "";
       return {
@@ -127,6 +151,7 @@ export function playbookPages(report = {}) {
     .filter((page) => page.url && !seen.has(page.url) && seen.add(page.url));
 }
 
+/** @param {{ path: string, title: string, h1: string }} page */
 export function pageStage(page) {
   const text = `${page.path.replace(/[-_/]+/g, " ")} ${page.title} ${page.h1}`.toLowerCase();
   for (let index = STAGES.length - 1; index >= 0; index -= 1) {
@@ -135,13 +160,16 @@ export function pageStage(page) {
   return -1;
 }
 
+/** @param {PlaybookReport} [report] */
 export function siteName(report = {}) {
   const home = playbookPages(report)[0];
   const first = clean((home?.title || "").split(SEPARATOR)[0], 60);
   return first || hostOf(report.url || report.origin) || "your site";
 }
 
+/** @param {unknown} [text] */
 export function priceMentions(text = "") {
+  /** @type {string[]} */
   const found = [];
   const tokens = new Set();
   for (const match of String(text).matchAll(PRICE)) {
@@ -154,9 +182,13 @@ export function priceMentions(text = "") {
   return found;
 }
 
+/** @param {PlaybookReport} [report] */
 const keywordRows = (report = {}) =>
   (report.keywordRankAudit?.rows || [])
-    .filter((row) => row && row.query)
+    .filter(
+      /** @returns {row is PlaybookKeywordInput} */
+      (row) => Boolean(row && row.query)
+    )
     .map((row) => ({
       query: clean(row.query, 120),
       pageUrl: row.pageUrl || "",
@@ -165,6 +197,7 @@ const keywordRows = (report = {}) =>
       position: Number(row.position || 0)
     }));
 
+/** @param {PlaybookReport} [report] */
 export function moneyPage(report = {}) {
   const striking = keywordRows(report)
     .filter((row) => row.pageUrl && row.position >= 8 && row.position <= 20)
@@ -188,6 +221,7 @@ export function moneyPage(report = {}) {
   };
 }
 
+/** @param {PlaybookReport} report @param {string} url */
 function openProblemsFor(report, url) {
   const seen = new Set();
   return (report.repairPlan || [])
@@ -197,6 +231,7 @@ function openProblemsFor(report, url) {
     .slice(0, 8);
 }
 
+/** @param {PlaybookReport} report */
 function topicQueries(report) {
   const rows = keywordRows(report).sort((a, b) => b.impressions - a.impressions);
   const commercial = rows.filter((row) => COMMERCIAL_QUERY.test(row.query)).map((row) => row.query);
@@ -211,6 +246,7 @@ function topicQueries(report) {
   };
 }
 
+/** @param {PlaybookReport} report @param {string} title @param {string[]} skills @param {string} intro */
 const header = (report, title, skills, intro) => [
   `# ${title}`,
   "",
@@ -220,6 +256,7 @@ const header = (report, title, skills, intro) => [
   ""
 ];
 
+/** @type {PlaybookGenerator} */
 function introRewrites(report, pages, spec) {
   const flagged = new Set(
     (report.findings || [])
@@ -257,6 +294,7 @@ function introRewrites(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function homepageCopy(report, pages, spec) {
   const home = pages[0];
   if (!home) return null;
@@ -300,6 +338,7 @@ function homepageCopy(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function customerResearch(report, pages, spec) {
   const { queries, fromSearchConsole } = topicQueries(report);
   const lines = header(
@@ -345,7 +384,9 @@ function customerResearch(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function customerJourney(report, pages, spec) {
+  /** @type {string[][]} */
   const byStage = STAGES.map(() => []);
   for (const page of pages) {
     const stage = pageStage(page);
@@ -380,6 +421,7 @@ function customerJourney(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function comparisonPages(report, pages, spec) {
   const competitors = (report.competitorBenchmark?.competitors || [])
     .map((site) => competitorLabel(site.host || hostOf(site.url)))
@@ -425,8 +467,10 @@ function comparisonPages(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function proofKb(report, pages, spec) {
   const name = siteName(report);
+  /** @type {Partial<PlaybookPage>} */
   const home = pages[0] || {};
   const prices = pages.filter((page) => pageStage(page) === 4).flatMap((page) => priceMentions(page.bodyText));
   const lines = header(
@@ -487,6 +531,7 @@ const TOPIC_STOP = new Set(
 const QUESTION_START = /^(how|what|why|which|who|when|where|is|are|can|does|do|should)\b/i;
 const STAGE_NAMES = ["Unaware", "Problem aware", "Solution aware", "Product aware", "Most aware"];
 
+/** @param {unknown} query */
 const topicWords = (query) =>
   String(query)
     .toLowerCase()
@@ -496,9 +541,10 @@ const topicWords = (query) =>
 /** @description Groups imported Search Console queries by the page that ranks for them, so each page is one topic,
  * and scores each on the playbook's four questions: do people look for it (impressions), is it close to a sale (the
  * page's buying stage), can you win it (queries at positions 8 to 30) and do you know more (left for the owner).
- * @param {any} report @param {any[]} pages */
+ * @param {PlaybookReport} [report] @param {PlaybookPage[]} [pages] */
 export function topicCandidates(report = {}, pages = playbookPages(report)) {
   const byUrl = new Map(pages.map((page) => [page.url.replace(/\/+$/, ""), page]));
+  /** @type {Map<string, { url: string, impressions: number, clicks: number, queries: PlaybookKeyword[] }>} */
   const topics = new Map();
   for (const row of keywordRows(report)) {
     const key = row.pageUrl.replace(/\/+$/, "");
@@ -513,15 +559,18 @@ export function topicCandidates(report = {}, pages = playbookPages(report)) {
       const page = byUrl.get(key);
       const stage = page ? pageStage(page) : -1;
       const winnable = topic.queries.filter((row) => row.position >= 8 && row.position <= 30);
+      /** @type {Map<string, number>} */
       const counts = new Map();
       for (const row of topic.queries)
         for (const word of new Set(topicWords(row.query))) counts.set(word, (counts.get(word) || 0) + row.impressions);
+      /** @type {Map<string, number>} */
       const pairs = new Map();
       for (const row of topic.queries) {
         const words = topicWords(row.query);
         for (const pair of new Set(words.slice(1).map((word, index) => `${words[index]} ${word}`)))
           pairs.set(pair, (pairs.get(pair) || 0) + row.impressions);
       }
+      /** @param {Map<string, number>} map */
       const top = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
       const [word = "", wordWeight = 0] = top(counts) || [];
       const [pair = "", pairWeight = 0] = top(pairs) || [];
@@ -540,6 +589,7 @@ export function topicCandidates(report = {}, pages = playbookPages(report)) {
     .sort((a, b) => b.score - a.score || b.impressions - a.impressions || a.url.localeCompare(b.url));
 }
 
+/** @type {PlaybookGenerator} */
 function oneTopicPlan(report, pages, spec) {
   const topics = topicCandidates(report, pages);
   if (!topics.length) return null;
@@ -637,6 +687,7 @@ function oneTopicPlan(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function sprint(report, pages, spec) {
   const target = moneyPage(report);
   if (!target.url) return null;
@@ -678,6 +729,7 @@ function sprint(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function localNinetyDays(report, pages, spec) {
   if (!hasLocalData(report)) return null;
   const lines = header(
@@ -690,6 +742,7 @@ function localNinetyDays(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function linkOutreach(report, pages, spec) {
   const target = moneyPage(report);
   const lowInbound = (report.crawlIntelligence?.checks?.lowInboundPages || []).map((page) => page.url).slice(0, 5);
@@ -744,6 +797,7 @@ function linkOutreach(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function redditThreads(report, pages, spec) {
   const { queries, fromSearchConsole } = topicQueries(report);
   if (!queries.length) return null;
@@ -783,7 +837,9 @@ function redditThreads(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function directorySubmissions(report, pages, spec) {
+  /** @type {Partial<PlaybookPage>} */
   const home = pages[0] || {};
   const name = siteName(report);
   const prices = pages
@@ -833,6 +889,7 @@ function directorySubmissions(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function syndication(report, pages, spec) {
   const pick = pages.filter((page) => page.wordCount >= 600).sort((a, b) => b.wordCount - a.wordCount)[0] || pages[0];
   if (!pick) return null;
@@ -878,7 +935,9 @@ function syndication(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function launchPost(report, pages, spec) {
+  /** @type {string[]} */
   const fixes = [];
   const seen = new Set();
   for (const item of report.repairPlan || []) {
@@ -918,6 +977,7 @@ function launchPost(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {PlaybookGenerator} */
 function videoRepurposing(report, pages, spec) {
   const withVideo = pages.filter((page) => page.videos.length);
   if (!withVideo.length) return null;
@@ -946,12 +1006,15 @@ function videoRepurposing(report, pages, spec) {
 const ARTICLE_PATH = /\/(blog|posts?|articles?|guides?|learn|resources|news|insights|academy|library)\//i;
 const QUESTION_HEADING = /\?$|^(how|what|why|when|which|who|where|can|does|do|is|are|should)\b/i;
 
+/** @param {PlaybookReport} report */
 function auditYear(report) {
   const year = Number(String(report.scannedAt || "").slice(0, 4));
   return Number.isInteger(year) && year > 2000 ? year : new Date().getUTCFullYear();
 }
 
+/** @param {PlaybookReport} report */
 function staleArticles(report) {
+  /** @type {Map<string, string>} */
   const stale = new Map();
   for (const finding of report.findings || []) {
     if (!/not updated in over two years/.test(finding.title || "")) continue;
@@ -960,7 +1023,9 @@ function staleArticles(report) {
   return stale;
 }
 
+/** @param {PlaybookPage} page @param {number} year */
 export function refreshGaps(page, year) {
+  /** @type {string[]} */
   const gaps = [];
   const staleYear = staleTitleYear(page.title, year);
   if (staleYear) gaps.push(`Title still says ${staleYear}`);
@@ -974,10 +1039,12 @@ export function refreshGaps(page, year) {
   return gaps;
 }
 
+/** @type {PlaybookGenerator} */
 function postRefresh(report, pages, spec) {
   const year = auditYear(report);
   const stale = staleArticles(report);
   const queries = keywordRows(report);
+  /** @param {string} url */
   const queriesFor = (url) =>
     queries
       .filter((row) => row.pageUrl === url)
@@ -1068,6 +1135,7 @@ done < <(tail -n +2 "\${1:?pass the redirect-map.csv path}")
 exit $fail
 `;
 
+/** @type {PlaybookGenerator} */
 function siteMove(report, pages, spec) {
   const backlinks = (report.backlinkAudit?.rows || []).filter((row) => row?.sourceUrl).slice(0, 10);
   const lines = header(
@@ -1179,7 +1247,9 @@ const TRAINING_BOTS = [
 const DATA_SECTION =
   /^\/(directory|directories|data|datasets?|database|listings?|companies|profiles|people|jobs|api|search|explore|browse|templates|tools|prices|stats|reviews)\b/i;
 
+/** @param {{ path: string }[]} pages */
 export function dataSections(pages) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const page of pages) {
     const prefix = page.path.match(/^\/[^/]+/)?.[0] || "";
@@ -1188,6 +1258,7 @@ export function dataSections(pages) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([prefix]) => prefix);
 }
 
+/** @type {PlaybookGenerator} */
 function scraperProtection(report, pages, spec) {
   const sections = dataSections(pages);
   if (!sections.length) return null;
@@ -1261,6 +1332,7 @@ function scraperProtection(report, pages, spec) {
   return lines.join("\n");
 }
 
+/** @type {Record<string, PlaybookGenerator>} */
 const GENERATORS = {
   "intro-rewrites": introRewrites,
   "homepage-copy": homepageCopy,
@@ -1282,6 +1354,7 @@ const GENERATORS = {
   "scraper-protection": scraperProtection
 };
 
+/** @param {string} markdown */
 function demoteHeadings(markdown) {
   let fenced = false;
   return markdown
@@ -1295,9 +1368,11 @@ function demoteHeadings(markdown) {
 
 export const GROWTH_PLAYBOOK_PATH = "GROWTH-PLAYBOOK.md";
 
+/** @param {PlaybookReport} [report] */
 export function buildGrowthPlaybook(report = {}) {
   const pages = playbookPages(report);
   if (!pages.length) return null;
+  /** @type {{ title: string, content: string }[]} */
   const sections = [];
   for (const spec of PLAYBOOKS) {
     const content = GENERATORS[spec.id](report, pages, spec);

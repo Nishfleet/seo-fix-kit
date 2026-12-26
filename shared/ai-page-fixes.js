@@ -1,5 +1,20 @@
 import { goldenQueryHints } from "./golden-pages.js";
 import { pageKey } from "./search-data.js";
+
+/** @typedef {{ level?: string, text?: string }} PageHeadingInput */
+/** @typedef {{ src?: string, hasAlt?: boolean, ariaHidden?: boolean, role?: string, decorative?: boolean }} PageImageInput */
+/** @typedef {{ finalUrl?: string, status?: number, title?: unknown, description?: unknown, h1s?: unknown[], headings?: PageHeadingInput[], leadText?: unknown, bodyText?: unknown, bodySample?: unknown, lang?: unknown, schemaTypes?: unknown[], images?: (PageImageInput | null)[] }} PageFactsInput */
+/** @typedef {{ url?: string, finalUrl?: string, ok?: boolean, status?: number, rendered?: PageFactsInput | null, static?: PageFactsInput | null, indexability?: { reasons?: { code?: string }[] } | null }} ReportPageInput */
+/** @typedef {{ url?: string, pages?: ReportPageInput[] | null, searchOpportunities?: Parameters<typeof goldenQueryHints>[0] extends infer R ? R extends { searchOpportunities?: infer S } ? S : never : never }} AiFixReport */
+/** @typedef {ReturnType<typeof pageView>} AiPageView */
+/** @typedef {{ brand: string, separator: string, host: string, sample: string, lang: string }} BrandVoice */
+/** @typedef {{ pageUrl: string, src: string, pageTitle: string }} AltImage */
+/** @typedef {ReturnType<typeof metaFacts>[number]} MetaFact */
+/** @typedef {{ name?: unknown, type?: unknown }} EntityInput */
+/** @typedef {{ "@type": string, name: string }} SchemaEntity */
+/** @typedef {{ pageUrl: string, kind: string, target: string, before: string | null, value: string }} AiFixDraft */
+/** @typedef {{ pageUrl: string, kind: string, target?: string, value?: unknown, status?: string }} StoredAiFixDraft */
+/** @typedef {{ pageUrl: string, key: string, value?: unknown, issueIds?: string[] }} AiFixOp */
 export const AI_FIX_KINDS = Object.freeze(["title", "description", "alt", "schema", "opening"]);
 export const AI_FIX_APPLY_KINDS = Object.freeze(["title", "description", "alt", "schema"]);
 
@@ -20,6 +35,7 @@ export const AI_FIX_LIMITS = Object.freeze({
 const WIDE = "MWmw@%";
 const NARROW = "iljIft.,:;|!'\"()[]{} /\\-";
 const CAPS = "ABCDEFGHJKLNOPQRSTUVXYZ";
+/** @param {string} character */
 const widthOf = (character) => {
   if (character === " ") return 278;
   if ("ilj|!'.,:;".includes(character)) return 222;
@@ -32,15 +48,19 @@ const widthOf = (character) => {
   return 584;
 };
 
+/** @param {unknown} [text] @param {number} [fontPx] */
 export function textPixelWidth(text = "", fontPx = 20) {
   let units = 0;
   for (const character of String(text)) units += widthOf(character);
   return Math.round((units * fontPx) / 1000);
 }
 
+/** @param {unknown} text */
 export const titlePixels = (text) => textPixelWidth(text, 20);
+/** @param {unknown} text */
 export const descriptionPixels = (text) => textPixelWidth(text, 14);
 
+/** @param {unknown} value @param {number} [max] */
 export const clean = (value, max = 4000) =>
   String(value ?? "")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
@@ -49,9 +69,13 @@ export const clean = (value, max = 4000) =>
     .trim()
     .slice(0, max);
 
+/** @param {ReportPageInput} [page] */
 export const pageView = (page = {}) => {
+  /** @type {PageFactsInput} */
   const rendered = page.rendered || {};
+  /** @type {PageFactsInput} */
   const facts = page.static || {};
+  /** @template {keyof PageFactsInput} K @param {K} key @returns {PageFactsInput[K]} */
   const pick = (key) => rendered[key] ?? facts[key];
   return {
     url: page.finalUrl || page.url || rendered.finalUrl || facts.finalUrl || "",
@@ -69,17 +93,22 @@ export const pageView = (page = {}) => {
     lang: clean(pick("lang"), 20),
     schemaTypes: (pick("schemaTypes") || []).map(String),
     noindex: Boolean(page.indexability?.reasons?.some((reason) => reason.code === "noindex")),
-    images: (pick("images") || []).filter((image) => image?.src && /^https?:/i.test(image.src))
+    images: /** @type {(PageImageInput & { src: string })[]} */ (
+      (pick("images") || []).filter((image) => image?.src && /^https?:/i.test(image.src))
+    )
   };
 };
 
+/** @param {AiFixReport} [report] @returns {BrandVoice} */
 export function brandVoice(report = {}) {
   const views = (report.pages || []).map(pageView).filter((view) => view.ok);
+  /** @type {Map<string, number>} */
   const suffixes = new Map();
   for (const view of views) {
     const match = view.title.match(/\s[|–—·•-]\s([^|–—·•]{2,40})$/);
     if (match) suffixes.set(match[1].trim(), (suffixes.get(match[1].trim()) || 0) + 1);
   }
+  /** @type {[string, number]} */
   const [suffix, count] = [...suffixes.entries()].sort((a, b) => b[1] - a[1])[0] || ["", 0];
   let host;
   try {
@@ -105,9 +134,12 @@ export function brandVoice(report = {}) {
   };
 }
 
+/** @param {AiFixReport} [report] */
 export function pagesNeedingMeta(report = {}) {
   const views = (report.pages || []).map(pageView).filter((view) => view.ok && view.url && !view.noindex);
+  /** @type {Map<string, number>} */
   const titleCount = new Map();
+  /** @type {Map<string, number>} */
   const descriptionCount = new Map();
   for (const view of views) {
     if (view.title) titleCount.set(view.title.toLowerCase(), (titleCount.get(view.title.toLowerCase()) || 0) + 1);
@@ -119,23 +151,26 @@ export function pagesNeedingMeta(report = {}) {
   }
   return views
     .map((view) => {
+      /** @type {string[]} */
       const reasons = [];
       if (!view.title) reasons.push("no title");
       else if (titlePixels(view.title) > AI_FIX_LIMITS.titlePx) reasons.push("title cut off in results");
       else if (view.title.length < AI_FIX_LIMITS.titleMinChars) reasons.push("title too short");
-      if (view.title && titleCount.get(view.title.toLowerCase()) > 1) reasons.push("duplicate title");
+      if (view.title && (titleCount.get(view.title.toLowerCase()) || 0) > 1) reasons.push("duplicate title");
       if (!view.description) reasons.push("no meta description");
       else if (descriptionPixels(view.description) > AI_FIX_LIMITS.descriptionPx) reasons.push("description cut off");
       else if (view.description.length < AI_FIX_LIMITS.descriptionMinChars) reasons.push("description too short");
-      if (view.description && descriptionCount.get(view.description.toLowerCase()) > 1)
+      if (view.description && (descriptionCount.get(view.description.toLowerCase()) || 0) > 1)
         reasons.push("duplicate description");
       return { url: view.url, reasons };
     })
     .filter((row) => row.reasons.length);
 }
 
+/** @param {AiFixReport} [report] */
 export function imagesNeedingAlt(report = {}) {
   const seen = new Set();
+  /** @type {AltImage[]} */
   const rows = [];
   for (const view of (report.pages || []).map(pageView)) {
     if (!view.ok || !view.url) continue;
@@ -151,6 +186,7 @@ export function imagesNeedingAlt(report = {}) {
   return rows;
 }
 
+/** @param {AiFixReport} [report] @param {string[]} [pageUrls] */
 export function metaFacts(report = {}, pageUrls = []) {
   const wanted = new Set(pageUrls);
   const hints = goldenQueryHints(report);
@@ -217,6 +253,7 @@ export const META_SCHEMA = Object.freeze({
   additionalProperties: false
 });
 
+/** @param {BrandVoice} voice @param {MetaFact[]} facts */
 export function metaPrompt(voice, facts) {
   return [
     `You write search snippets for ${voice.brand || voice.host}. Match the brand's voice from this sample: ${JSON.stringify(voice.sample)}.`,
@@ -251,6 +288,7 @@ export const ALT_SCHEMA = Object.freeze({
   additionalProperties: false
 });
 
+/** @param {BrandVoice} voice @param {AltImage[]} [images] */
 export function altPrompt(voice, images = []) {
   return [
     `Write alt text for the ${images.length} images attached, in order. They appear on ${voice.brand || voice.host}.`,
@@ -262,10 +300,12 @@ export function altPrompt(voice, images = []) {
   ].join("\n");
 }
 
+/** @param {unknown} a @param {unknown} b */
 const sameText = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
 const SHOUTY = /\b[A-Z]{5,}\b/;
 const EMOJI = /\p{Extended_Pictographic}/u;
 
+/** @param {unknown} value @param {unknown} [current] */
 export function validTitle(value, current = "") {
   const text = clean(value, 200).replace(/[!]+/g, "");
   if (text.length < AI_FIX_LIMITS.titleMinChars) return "";
@@ -273,6 +313,7 @@ export function validTitle(value, current = "") {
   return sameText(text, current) ? "" : text;
 }
 
+/** @param {unknown} value @param {unknown} [current] */
 export function validDescription(value, current = "") {
   const text = clean(value, 400);
   if (text.length < AI_FIX_LIMITS.descriptionMinChars || text.length > AI_FIX_LIMITS.descriptionMaxChars) return "";
@@ -280,6 +321,7 @@ export function validDescription(value, current = "") {
   return sameText(text, current) ? "" : text;
 }
 
+/** @param {unknown} value */
 export function validAlt(value) {
   const text = clean(value, 300)
     .replace(/^(an? )?(image|picture|photo|graphic) (of|showing)\s+/i, "")
@@ -289,6 +331,7 @@ export function validAlt(value) {
   return text;
 }
 
+/** @param {unknown} value */
 export function validOpening(value) {
   const text = clean(value, 1200);
   const words = text.split(/\s+/).filter(Boolean).length;
@@ -305,12 +348,15 @@ const ENTITY_TYPES = new Set([
   "CreativeWork",
   "Event"
 ]);
+/** @param {EntityInput | null | undefined} value @returns {SchemaEntity | null} */
 const entity = (value) => {
   const name = clean(value?.name, 120);
   if (!name) return null;
-  return { "@type": ENTITY_TYPES.has(value?.type) ? value.type : "Thing", name };
+  const type = value?.type;
+  return { "@type": typeof type === "string" && ENTITY_TYPES.has(type) ? type : "Thing", name };
 };
 
+/** @param {{ url: string, title?: unknown, about?: EntityInput | null, mentions?: (EntityInput | null)[], authorName?: unknown, authorRole?: unknown, brand?: string, host?: string }} input */
 export function pageSchema({
   url,
   title,
@@ -324,11 +370,12 @@ export function pageSchema({
   const main = entity(about);
   const others = mentions
     .map(entity)
-    .filter(Boolean)
+    .filter((item) => item !== null)
     .filter((item, index, list) => list.findIndex((other) => other.name === item.name) === index)
     .filter((item) => !main || item.name !== main.name)
     .slice(0, 5);
   if (!main && !others.length && !clean(authorName)) return "";
+  /** @type {{ "@context": string, "@type": string, "@id": string, url: string, name: string, about?: SchemaEntity, mentions?: SchemaEntity[], author?: { "@type": string, name: string, jobTitle?: string, worksFor?: { "@type": string, name: string, url?: string } } }} */
   const node = {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -353,13 +400,17 @@ export function pageSchema({
   return JSON.stringify(node);
 }
 
+/** @typedef {{ url?: unknown, title?: unknown, description?: unknown, opening?: unknown, about?: EntityInput | null, mentions?: (EntityInput | null)[] | null, author_name?: unknown, author_role?: unknown }} MetaPayloadPage */
+/** @param {{ pages?: unknown } | null | undefined} payload @param {MetaFact[]} [facts] @param {Partial<BrandVoice>} [voice] */
 export function metaDrafts(payload, facts = [], voice = {}) {
   const byUrl = new Map(facts.map((fact) => [fact.url, fact]));
+  /** @type {AiFixDraft[]} */
   const drafts = [];
-  for (const page of Array.isArray(payload?.pages) ? payload.pages : []) {
+  for (const page of /** @type {(MetaPayloadPage | null)[]} */ (Array.isArray(payload?.pages) ? payload.pages : [])) {
     const fact = byUrl.get(String(page?.url || ""));
     if (!fact) continue;
     byUrl.delete(fact.url);
+    if (!page) continue;
     const title = validTitle(page.title, fact.current_title);
     if (title)
       drafts.push({ pageUrl: fact.url, kind: "title", target: "", before: fact.current_title || null, value: title });
@@ -392,13 +443,17 @@ export function metaDrafts(payload, facts = [], voice = {}) {
   return drafts;
 }
 
+/** @typedef {{ src?: unknown, alt?: unknown, decorative?: unknown }} AltPayloadImage */
+/** @param {{ images?: unknown } | null | undefined} payload @param {AltImage[]} [images] */
 export function altDrafts(payload, images = []) {
   const bySrc = new Map(images.map((image) => [image.src, image]));
+  /** @type {AiFixDraft[]} */
   const drafts = [];
-  for (const item of Array.isArray(payload?.images) ? payload.images : []) {
+  for (const item of /** @type {(AltPayloadImage | null)[]} */ (Array.isArray(payload?.images) ? payload.images : [])) {
     const image = bySrc.get(String(item?.src || ""));
     if (!image) continue;
     bySrc.delete(image.src);
+    if (!item) continue;
     const value = item.decorative ? "" : validAlt(item.alt);
     if (!item.decorative && !value) continue;
     drafts.push({ pageUrl: image.pageUrl, kind: "alt", target: image.src, before: null, value });
@@ -406,10 +461,13 @@ export function altDrafts(payload, images = []) {
   return drafts;
 }
 
+/** @param {unknown} src */
 export const altKey = (src) => `alt:${src}`;
 
+/** @param {StoredAiFixDraft[]} [drafts] @param {AiFixOp[]} [baseOps] @returns {AiFixOp[]} */
 export function opsFromDrafts(drafts = [], baseOps = []) {
   const ops = baseOps.map((op) => ({ ...op }));
+  /** @param {unknown} pageUrl @param {string} key */
   const find = (pageUrl, key) => ops.find((op) => op.pageUrl === pageUrl && op.key === key);
   for (const draft of drafts) {
     if (draft.status !== "approved" || !AI_FIX_APPLY_KINDS.includes(draft.kind)) continue;
@@ -427,7 +485,9 @@ export function opsFromDrafts(drafts = [], baseOps = []) {
   return ops;
 }
 
+/** @param {unknown} a @param {unknown} b */
 export function mergeJsonLd(a, b) {
+  /** @param {unknown} value @returns {unknown} */
   const parse = (value) => {
     try {
       return typeof value === "string" ? JSON.parse(value) : value;
@@ -435,10 +495,14 @@ export function mergeJsonLd(a, b) {
       return null;
     }
   };
+  /** @description Values left after filter(Boolean) are never null or undefined, so reading "@graph" off one is safe even when it is a number or string; each node is then treated as an object because both sides are JSON-LD this app wrote (a repair op's canonical JSON-LD and a pageSchema draft), which hold objects only. @param {unknown} value @returns {unknown} */
+  const graphOf = (value) => /** @type {{ "@graph"?: unknown }} */ (value)["@graph"];
   const nodes = [parse(a), parse(b)]
     .filter(Boolean)
-    .flatMap((value) => (Array.isArray(value) ? value : value["@graph"] ? value["@graph"] : [value]))
-    .map((node) => Object.fromEntries(Object.entries(node).filter(([key]) => key !== "@context")));
+    .flatMap((value) => (Array.isArray(value) ? value : graphOf(value) ? graphOf(value) : [value]))
+    .map((node) =>
+      Object.fromEntries(Object.entries(/** @type {object} */ (node)).filter(([key]) => key !== "@context"))
+    );
   return JSON.stringify({ "@context": "https://schema.org", "@graph": nodes });
 }
 
