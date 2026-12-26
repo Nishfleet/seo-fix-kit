@@ -1,5 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
-import { busyReport } from "./support/report-session.mjs";
+import { busyReport, reportMenu } from "./support/report-session.mjs";
 
 /** @param {import("@playwright/test").Locator} control @returns {Promise<boolean>} whether a press 19px above, below,
  * left and right of its middle still reaches it */
@@ -60,4 +60,47 @@ test("inline actions in a sentence or a fold keep a 24px target on a desktop", a
   const options = page.locator(".share-nl-options > summary");
   await expect(options).toBeVisible();
   expect((await options.boundingBox()).height).toBeGreaterThanOrEqual(24);
+});
+
+/** @param {import("@playwright/test").Locator} control @returns {Promise<number>} the smaller side of the control */
+const smallerSide = async (control) => {
+  const { width, height } = await control.boundingBox();
+  return Math.min(width, height);
+};
+
+test("Repair board tick boxes take a press across 24px on a desktop and 40px on a phone", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await busyReport(page, request, testInfo, "tick-targets");
+  await reportMenu(page, "Repair board");
+  const size = isMobile ? 40 : 24;
+  const board = page.locator(".team-repair-panel");
+  const tick = board.locator(".issue-board-tick").first();
+  await expect(tick).toBeVisible();
+  expect(await smallerSide(tick), "row tick box").toBeGreaterThanOrEqual(size);
+  expect(await smallerSide(board.locator(".issue-board-select-all label")), "Select all").toBeGreaterThanOrEqual(size);
+  if (isMobile) expect(await takes40px(tick), "row tick box").toBe(true);
+  const box = await tick.boundingBox();
+  await page.mouse.click(box.x + 3, box.y + 3);
+  await expect(tick.getByRole("checkbox")).toBeChecked();
+});
+
+test("the lead widget's area tick boxes take a press across 24px on a desktop and 40px on a phone", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "widget-ticks");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 70, reportUrl: "https://client.example/" }
+  });
+  await page.goto("/beta/agency?look=new&tab=widget");
+  const option = page.locator(".agency-nl-areas label").first();
+  await expect(option).toBeVisible();
+  expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(isMobile ? 40 : 24);
+  expect(await smallerSide(option.getByRole("checkbox")), "drawn box").toBeGreaterThanOrEqual(16);
 });
