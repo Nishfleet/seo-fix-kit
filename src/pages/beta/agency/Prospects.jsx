@@ -6,8 +6,9 @@ import { SidePanel } from "../../../components/SidePanel.jsx";
 import { TableExport } from "../../../components/TableExport.jsx";
 import { prospectRows } from "../../../../shared/agency-prospects.js";
 import { LEAD_CATEGORIES, leadRows } from "../../../../shared/agency-leads.js";
-import { LoadingState, NoMatches } from "../../../components/look/Look.jsx";
+import { NoMatches } from "../../../components/look/Look.jsx";
 import { enc, get, send, KEYS, PAGE_SIZE, plural, firstOnPage } from "./helpers.js";
+import { GhostView } from "../../../components/GhostView.jsx";
 import { ListSearch, ListPager } from "./ListControls.jsx";
 import { useUrlState } from "../../../lib/use-url-state.js";
 import { useUrlPage } from "../../../lib/use-url-list.js";
@@ -257,11 +258,13 @@ export function ProspectsTab() {
 
 const NEED_LABEL = (need) => (need >= 60 ? "High" : need >= 30 ? "Medium" : "Low");
 
-export function ProspectsNew() {
+/** @param {{ ghost?: boolean }} props ghost draws the loading shape without asking for the prospects */
+export function ProspectsNew({ ghost = false }) {
   const queryClient = useQueryClient();
   const prospects = useQuery({
     queryKey: KEYS.prospects,
     queryFn: () => get("/api/agency/prospects"),
+    enabled: !ghost,
     refetchInterval: (query) =>
       (query.state.data?.prospects || []).some((row) => row.status === "queued" || row.status === "running")
         ? 5000
@@ -280,7 +283,8 @@ export function ProspectsNew() {
       queryClient.setQueryData(KEYS.prospects, data);
     }
   });
-  const rows = prospects.data?.prospects || [];
+  const pending = ghost || prospects.isPending;
+  const rows = pending ? GHOST_PROSPECTS : prospects.data?.prospects || [];
   const done = rows.filter((row) => row.status === "done").length;
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
@@ -304,14 +308,12 @@ export function ProspectsNew() {
       Check a list
     </button>
   );
-  return (
+  const view = (
     <>
       {prospects.isError && (
         <LoadError error={prospects.error} onRetry={() => prospects.refetch()} what="your prospects" />
       )}
-      {prospects.isPending ? (
-        <LoadingState label="Loading prospects" rows={4} />
-      ) : rows.length ? (
+      {rows.length ? (
         <>
           <div className="agency-nl-toolbar">
             <span className="agency-nl-muted">
@@ -510,4 +512,15 @@ export function ProspectsNew() {
       )}
     </>
   );
+  return pending && !prospects.isError ? <GhostView label="Loading prospects">{view}</GhostView> : view;
 }
+
+const GHOST_PROSPECTS = [1, 2, 3, 4].map((id) => ({
+  id: `ghost-${id}`,
+  host: "prospect.example",
+  status: "done",
+  need: 40,
+  score: 70,
+  critical: 1,
+  top: [{ title: "Biggest problem" }]
+}));

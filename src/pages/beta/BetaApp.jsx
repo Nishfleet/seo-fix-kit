@@ -950,10 +950,10 @@ export function BetaApp() {
       <LoadingAuditState
         page
         message={`Loading ${viewTitle}…`}
-        shape={{ shape: "view", title: viewTitle, view: reportViewOf(location.hash) }}
+        shape={{ shape: "view", title: viewTitle, view: reportViewOf(location.hash), id: reportId }}
       />
     ) : (
-      <LoadingAuditState page message="Loading report…" shape={{ shape: "report" }} />
+      <LoadingAuditState page message="Loading report…" shape={{ shape: "report", id: reportId }} />
     );
     return shell(
       <div className={newLookOn() ? "app-page nl-page" : "app-page"}>
@@ -1006,7 +1006,11 @@ export function BetaApp() {
               </ErrorAuditState>
             )}
             {report?.teaser && (
-              <Suspense fallback={<LoadingAuditState page message="Loading report…" shape={{ shape: "report" }} />}>
+              <Suspense
+                fallback={
+                  <LoadingAuditState page message="Loading report…" shape={{ shape: "report", id: reportId }} />
+                }
+              >
                 <TeaserReport report={report} />
               </Suspense>
             )}
@@ -1110,7 +1114,7 @@ export function BetaApp() {
           <LoadingAuditState
             page
             message="Loading clients…"
-            shape={{ shape: "table", title: "Clients", described: true, tabs: CLIENT_TABS }}
+            shape={{ shape: "table", title: "Clients", described: true, tabs: CLIENT_TABS, tools: true }}
           />
         }
       >

@@ -39,6 +39,8 @@
 }
 
 :root[data-look="new"] .rl-count {
+  display: inline-block;
+  min-width: 2ch;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
