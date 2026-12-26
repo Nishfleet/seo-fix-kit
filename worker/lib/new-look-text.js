@@ -51,7 +51,7 @@ const LONG_HEADING = 58;
 /** @param {string} html */
 const markLongHeading = (html) =>
   html.replace(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/, (whole, attrs, inner) =>
-    decode(inner.replace(/<[^>]*>/g, "")).trim().length < LONG_HEADING
+    decode(inner.split(/<[^>]*>/).join("")).trim().length < LONG_HEADING
       ? whole
       : `<h1${withClass(attrs, "long-heading")}>${inner}</h1>`
   );
