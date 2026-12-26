@@ -64,7 +64,8 @@ export const isLinkCell = (value) => typeof value === "string" && value.length <
 
 /** @param {unknown} value @param {string} ref @param {number} [styleId] */
 function cellXml(value, ref, styleId = 0) {
-  if (value === null || value === undefined || value === "") return "";
+  if (value === null || value === undefined || value === "" || (typeof value === "number" && !Number.isFinite(value)))
+    return "";
   const style = styleId ? ` s="${styleId}"` : "";
   if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"${style}><v>${value}</v></c>`;
   if (typeof value === "boolean") return `<c r="${ref}" t="b"${style}><v>${value ? 1 : 0}</v></c>`;
