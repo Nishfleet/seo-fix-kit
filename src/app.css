@@ -6048,6 +6048,12 @@
   margin-top: 8px;
 }
 
+.aiv-form-hint {
+  color: var(--ink-muted);
+  font-size: 13px;
+  margin: -4px 0 0;
+}
+
 .aiv-engine-pick {
   border: 0;
   display: flex;
@@ -7929,6 +7935,32 @@
 
 .repair-filters .repair-filter {
   min-width: 150px;
+}
+
+.repair-filter-actions {
+  display: contents;
+}
+
+/* On a phone the board's actions (Save view, Export) keep a row of their own under the two filters, so "Save view"
+   appearing after a filter change doesn't wrap the row and push the board down. */
+@media (max-width: 560px) {
+  :root[data-look="new"] .repair-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-look="new"] .repair-filters .repair-filter {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] .repair-filter-actions {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    min-height: 40px;
+  }
 }
 
 .saved-views-form {

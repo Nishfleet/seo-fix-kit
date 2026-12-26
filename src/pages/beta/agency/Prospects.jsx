@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../../StatusMessage.jsx";
-import { Badge, LoadError } from "../../../components/AppStates.jsx";
+import { Badge, EmptyState, LoadError } from "../../../components/AppStates.jsx";
 import { SidePanel } from "../../../components/SidePanel.jsx";
 import { TableExport } from "../../../components/TableExport.jsx";
 import { prospectRows } from "../../../../shared/agency-prospects.js";
@@ -400,12 +400,16 @@ export function ProspectsNew() {
           />
         </>
       ) : (
-        <p className="agency-nl-empty">
-          No prospects yet. Paste their sites and each homepage gets a quick check, ranked by need.{" "}
-          <button className="agency-nl-text-link" onClick={() => setChecking(true)} type="button">
-            Check a list
-          </button>
-        </p>
+        <EmptyState
+          action={
+            <button className="agency-nl-text-link" onClick={() => setChecking(true)} type="button">
+              Check a list
+            </button>
+          }
+          art="client"
+          text="Paste their sites and each homepage gets a quick check, ranked by need."
+          title="No prospects yet"
+        />
       )}
       {checking && (
         <SidePanel

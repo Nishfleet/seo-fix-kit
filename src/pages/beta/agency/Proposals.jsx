@@ -8,8 +8,8 @@ import { shortDate } from "../../../lib/look-date.js";
 import { LoadingState } from "../../../components/look/Look.jsx";
 import { shownNextStepOn } from "../../../../shared/proposal-shown-day.js";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
-import { enc, get, send, KEYS, plural } from "./helpers.js";
 import { Link } from "../../../lib/router.jsx";
+import { enc, get, send, KEYS, plural } from "./helpers.js";
 
 function nextStepLine(row) {
   if (row.answer === "yes") return "Client said yes";
@@ -126,7 +126,7 @@ export function ProposalsTab() {
   if (proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     return (
-      <EmptyState icon="file">
+      <EmptyState art="proposal" icon="file">
         No proposals yet. Open a report and use “Make a proposal” to turn its fixes into a priced plan with a booking
         link.
       </EmptyState>
@@ -185,12 +185,16 @@ export function ProposalsNew() {
   if (proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     return (
-      <p className="agency-nl-empty">
-        No proposals yet. Use Make a proposal on a report to price its fixes.{" "}
-        <Link className="agency-nl-text-link" to="/beta/reports">
-          Open a report
-        </Link>
-      </p>
+      <EmptyState
+        action={
+          <Link className="agency-nl-text-link" to="/beta/reports">
+            Open a report
+          </Link>
+        }
+        art="proposal"
+        text="Use Make a proposal on a report to price its fixes."
+        title="No proposals yet"
+      />
     );
   }
   return (

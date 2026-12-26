@@ -78,7 +78,8 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     domainField
   );
   const [createdShareId, setCreatedShareId] = useState("");
-  const newShareCopy = useFocusResult(createdShareId, createLinkRef);
+  const createdListed = shares.some((share) => share.id === createdShareId);
+  const newShareCopy = useFocusResult(createdListed ? createdShareId : "", createLinkRef);
   const shareRemoval = useRemovalFocus(
     shares.map((share) => share.id),
     createLinkRef

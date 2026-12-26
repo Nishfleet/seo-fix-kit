@@ -446,17 +446,21 @@ export function metaDrafts(payload, facts = [], voice = {}) {
 /** @typedef {{ src?: unknown, alt?: unknown, decorative?: unknown }} AltPayloadImage */
 /** @param {{ images?: unknown } | null | undefined} payload @param {AltImage[]} [images] */
 export function altDrafts(payload, images = []) {
-  const bySrc = new Map(images.map((image) => [image.src, image]));
+  /** @type {Map<string, AltImage[]>} */
+  const bySrc = new Map();
+  for (const image of images) bySrc.set(image.src, [...(bySrc.get(image.src) || []), image]);
   /** @type {AiFixDraft[]} */
   const drafts = [];
   for (const item of /** @type {(AltPayloadImage | null)[]} */ (Array.isArray(payload?.images) ? payload.images : [])) {
-    const image = bySrc.get(String(item?.src || ""));
-    if (!image) continue;
-    bySrc.delete(image.src);
+    const src = String(item?.src || "");
+    const pages = bySrc.get(src);
+    if (!pages) continue;
+    bySrc.delete(src);
     if (!item) continue;
     const value = item.decorative ? "" : validAlt(item.alt);
     if (!item.decorative && !value) continue;
-    drafts.push({ pageUrl: image.pageUrl, kind: "alt", target: image.src, before: null, value });
+    for (const image of pages)
+      drafts.push({ pageUrl: image.pageUrl, kind: "alt", target: image.src, before: null, value });
   }
   return drafts;
 }

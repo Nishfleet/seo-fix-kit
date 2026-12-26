@@ -14,6 +14,7 @@ import { storageSet } from "./storage.js";
 import { SLOW_START_MS } from "./components/StartupGuard.jsx";
 import { markSlowStart } from "./lib/slow-start.js";
 import { isWorkspacePath, keepAccountSummary, warmAccountSummary } from "./lib/account-warmup.js";
+import { listenForClientErrors, rootErrorOptions } from "./lib/error-reports.js";
 import "./styles.css";
 
 const app = (
@@ -26,6 +27,7 @@ const app = (
   </React.StrictMode>
 );
 
+listenForClientErrors();
 keepAccountSummary();
 warmAccountSummary();
 captureFirstTouch();
@@ -42,7 +44,7 @@ function replacePrerendered(root) {
   const heldClick = window.__sfkHeldClick || "";
   delete window.__sfkHeldSubmit;
   delete window.__sfkHeldClick;
-  flushSync(() => createRoot(root).render(app));
+  flushSync(() => createRoot(root, rootErrorOptions).render(app));
   if (focused) document.getElementById(focused)?.focus();
   const form = document.getElementById("beta-email")?.closest("form");
   if (held && typed && form) form.requestSubmit();
@@ -60,11 +62,11 @@ function start() {
     document.addEventListener("DOMContentLoaded", start, { once: true });
     return;
   }
-  if (pathUiLanguage()) startUiTranslation().then(() => createRoot(root).render(app));
+  if (pathUiLanguage()) startUiTranslation().then(() => createRoot(root, rootErrorOptions).render(app));
   else {
     if (root.querySelector("[data-prerendered]")) replacePrerendered(root);
-    else if (root.hasChildNodes()) hydrateRoot(root, app);
-    else createRoot(root).render(app);
+    else if (root.hasChildNodes()) hydrateRoot(root, app, rootErrorOptions);
+    else createRoot(root, rootErrorOptions).render(app);
     startUiTranslation();
   }
 }

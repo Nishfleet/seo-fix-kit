@@ -1876,10 +1876,10 @@ function pageH1Text(page = {}) {
   return Array.isArray(value) ? value.join(", ") : String(value || "");
 }
 
-/** @param {{ displayValue?: string, category?: string, value?: unknown } | null | undefined} metric */
+/** @param {LabMetric | null | undefined} metric */
 function metricValue(metric) {
   if (!metric) return "n/a";
-  return metric.displayValue || metric.category || String(metric.value ?? "n/a");
+  return metric.display || metric.displayValue || metric.category || "n/a";
 }
 
 /** @param {unknown} name */
@@ -2055,7 +2055,7 @@ function searchPerformanceSection(search) {
       <div class="meta-grid">
         ${metric("Clicks", Number(totals.clicks || 0).toLocaleString("en"))}
         ${metric("Impressions", Number(totals.impressions || 0).toLocaleString("en"))}
-        ${metric("Clicks before", Number(totals.previousClicks || 0).toLocaleString("en"))}
+        ${metric("Clicks before", totals.previousClicks === null || totals.previousClicks === undefined ? "n/a" : Number(totals.previousClicks).toLocaleString("en"))}
         ${analytics ? metric("Sessions", Number(totals.sessions || 0).toLocaleString("en")) : ""}
         ${analytics ? metric("Key events", Number(totals.keyEvents || 0).toLocaleString("en")) : ""}
       </div>

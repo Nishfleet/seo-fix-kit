@@ -5,6 +5,7 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
+import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
@@ -54,7 +55,6 @@ import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
-import { Link } from "../../lib/router.jsx";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
@@ -173,7 +173,7 @@ export function AiVisibilityPage() {
         {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} what="AI visibility" />}
       </div>
     );
-  if (!data.plan.included) return <Locked />;
+  if (!data.plan.included) return <Locked newLook={newLook} />;
   if (!data.sites.length) return <FirstSite engines={engines} limit={data.plan.siteLimit} ready={data.ready} />;
   const site = data.sites.find((row) => row.host === params.site) || data.sites[0];
   return (
@@ -205,19 +205,35 @@ function Head({ title, description = null, actions = null, children = null }) {
   );
 }
 
-const Locked = () => (
+/** @param {{ newLook: boolean }} props */
+const Locked = ({ newLook }) => (
   <div className="app-page nl-page aiv-page aiv-nl">
     <Head title="AI visibility" />
-    <section className="aiv-blank aiv-locked" aria-labelledby="aiv-locked">
-      <h2 id="aiv-locked">See what AI answers say about you</h2>
-      <p>
-        Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how often
-        a competitor is named instead, and which sites they quote. Included with the Pro and Agency Workspace plans.
-      </p>
-      <Link className="app-button" to="/beta/billing">
-        See plans
-      </Link>
-    </section>
+    {newLook ? (
+      <EmptyState
+        action={
+          <Link className="app-button" to="/beta/billing">
+            See plans
+          </Link>
+        }
+        art="answers"
+        size="page"
+        text="Every week we ask the answer engines your buyers’ questions and show how often you, or a competitor instead, are named, on the Pro and Agency Workspace plans."
+        title="See what AI answers say about you"
+      />
+    ) : (
+      <section className="aiv-blank aiv-locked" aria-labelledby="aiv-locked">
+        <h2 id="aiv-locked">See what AI answers say about you</h2>
+        <p>
+          Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how
+          often a competitor is named instead, and which sites they quote. Included with the Pro and Agency Workspace
+          plans.
+        </p>
+        <Link className="app-button" to="/beta/billing">
+          See plans
+        </Link>
+      </section>
+    )}
   </div>
 );
 
@@ -254,11 +270,13 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
   const [competitors, setCompetitors] = useState("");
+  const [focus, setFocus] = useState("");
   const add = useMutation({
     mutationFn: addAiVisibilitySite,
     onSuccess: () => {
       setUrl("");
       setCompetitors("");
+      setFocus("");
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
       onAdded();
     }
@@ -266,7 +284,11 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const checks = useFieldErrors();
   const submit = (event) => {
     event.preventDefault();
-    add.mutate({ url, ...(competitors.trim() ? { competitors: competitorsFromText(competitors) } : {}) });
+    add.mutate({
+      url,
+      ...(competitors.trim() ? { competitors: competitorsFromText(competitors) } : {}),
+      ...(focus.trim() ? { focus: focus.trim() } : {})
+    });
   };
   return (
     <form {...checks.formProps} className="aiv-form" onSubmit={checks.guard(submit)}>
@@ -291,6 +313,19 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
         spellCheck={false}
         value={competitors}
       />
+      <label htmlFor="aiv-focus">Focus topic (optional)</label>
+      <input
+        aria-describedby="aiv-focus-hint"
+        id="aiv-focus"
+        maxLength={60}
+        onChange={(event) => setFocus(event.target.value)}
+        placeholder="standing desks"
+        value={focus}
+      />
+      <p className="aiv-form-hint" id="aiv-focus-hint">
+        Questions about one product or service tell you more than questions about everything. Leave empty to cover the
+        whole site.
+      </p>
       <button className="app-button" disabled={add.isPending || full} type="submit">
         {full ? "Site limit reached" : add.isPending ? "Adding…" : "Start tracking"}
       </button>
@@ -904,7 +939,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
           </tbody>
         </table>
       ) : (
-        <EmptyState minHeight={120} title="Every engine named you in every answer to these questions." />
+        <EmptyState minHeight={120} tone="good" title="Every engine named you in every answer to these questions." />
       )}
       {current.rows.length > ROWS_SHOWN && (
         <p className="aiv-more-rows">

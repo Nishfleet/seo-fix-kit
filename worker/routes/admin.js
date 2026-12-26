@@ -59,6 +59,8 @@ import { FIX_PACK_OFFER } from "./billing/catalog.js";
 import { dodoConfigMissing } from "./billing/dodo-client.js";
 import { logFixRequestEvent, notifyFixRequestStatus } from "./billing/fix-request-notifications.js";
 import { isAllowedAdminStatusTransition, validateFinalReportForFixRequest } from "./billing/fix-requests.js";
+import { CLIENT_ERROR_METHOD } from "./client-errors.js";
+import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 
 /** @typedef {import("./billing/catalog.js").FixRequestRecord} FixRequestRecord */
 /** @typedef {Awaited<ReturnType<typeof repairProposalSummaryForFixRequest>>} RepairProposalSummary */
@@ -879,6 +881,7 @@ async function buildOpsSnapshot(env, options = {}) {
 }
 
 const SERVER_ERROR_ALERT_PER_HOUR = 5;
+const BROWSER_ERROR_ALERT_PER_HOUR = 10;
 
 /** @description Sends one ops alert line the one way every alert goes: push (ntfy, Slack) and an email to the admin address. Ops email always goes out when email is set up, our own inboxes included, because an alert nobody receives is worse than a duplicate. A failed email send is reported, not thrown, so the caller can record it. @returns {Promise<{ pushed: number, pushTargets: string[], emailed: boolean, emailSkipped: string, emailError: string, delivered: boolean }>} */
 /** @param {Env} env @param {string} line */
@@ -1022,6 +1025,7 @@ async function sendUrgentOpsAlerts(env) {
     overduePaid,
     stuckQueued,
     serverErrorsHour,
+    browserErrorsHour,
     lifecycleEmailsFailed
   ] = await Promise.all([
     countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
@@ -1036,7 +1040,14 @@ async function sendUrgentOpsAlerts(env) {
       [now]
     ),
     countRows(env, "audit_jobs", "status = 'queued' AND created_at < ?", [isoSecondsFromNow(-30 * 60)]),
-    countRows(env, "server_errors", "created_at >= ?", [isoSecondsFromNow(-60 * 60)]),
+    countRows(env, "server_errors", "created_at >= ? AND method != ?", [
+      isoSecondsFromNow(-60 * 60),
+      CLIENT_ERROR_METHOD
+    ]),
+    countRows(env, "server_errors", "created_at >= ? AND method = ?", [
+      isoSecondsFromNow(-60 * 60),
+      CLIENT_ERROR_METHOD
+    ]),
     countRows(
       env,
       "lifecycle_emails",
@@ -1075,8 +1086,10 @@ async function sendUrgentOpsAlerts(env) {
   }
   if (serverErrorsHour >= SERVER_ERROR_ALERT_PER_HOUR) {
     const latest = await env.WAITLIST_DB.prepare(
-      `SELECT method, path, message FROM server_errors ORDER BY created_at DESC LIMIT 1`
-    ).first();
+      `SELECT method, path, message FROM server_errors WHERE method != ? ORDER BY created_at DESC LIMIT 1`
+    )
+      .bind(CLIENT_ERROR_METHOD)
+      .first();
     conditions.push({
       key: "server-errors",
       line: `${serverErrorsHour} server errors in the last hour. Latest: ${latest?.method || ""} ${latest?.path || ""}: ${latest?.message || ""}`.slice(
@@ -1085,10 +1098,31 @@ async function sendUrgentOpsAlerts(env) {
       )
     });
   }
+  if (browserErrorsHour >= BROWSER_ERROR_ALERT_PER_HOUR) {
+    const latest = await env.WAITLIST_DB.prepare(
+      `SELECT path, message FROM server_errors WHERE method = ? ORDER BY created_at DESC LIMIT 1`
+    )
+      .bind(CLIENT_ERROR_METHOD)
+      .first();
+    conditions.push({
+      key: "browser-errors",
+      line: `${browserErrorsHour} errors in visitors' browsers in the last hour. Latest: ${latest?.path || ""}: ${latest?.message || ""}`.slice(
+        0,
+        300
+      )
+    });
+  }
   if (overduePaid > 0) {
     conditions.push({ key: "overdue-paid", line: `${overduePaid} paid Fix Pack request(s) are past their due date.` });
   }
-  const supportWaiting = (await supportStats(env)).waitingOverDay;
+  const support = await supportStats(env);
+  if (support.paidWaiting > 0) {
+    conditions.push({
+      key: "support-paid-waiting",
+      line: `${support.paidWaiting} message(s) from paying customers have waited more than ${SUPPORT_REPLY_PROMISE.paidFirstReplyHours} hours for a first reply. Paid plans are promised a reply the same business day. Reply, then mark it replied in the admin support inbox.`
+    });
+  }
+  const supportWaiting = support.waitingOverDay;
   if (supportWaiting > 0) {
     conditions.push({
       key: "support-waiting",

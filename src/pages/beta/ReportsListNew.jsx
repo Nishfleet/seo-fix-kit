@@ -7,7 +7,6 @@ import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
-import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useRefreshing } from "../../lib/use-refreshing.js";
@@ -266,6 +265,7 @@ function FixPackTable({ requests }) {
             How fix packs work
           </a>
         }
+        art="files"
         minHeight={200}
         text="Buy one from the To fix tab of any report. We fix the problems and send the files back."
         title="No fix packs yet"
@@ -405,10 +405,10 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
       {empty ? (
         <EmptyState
           action={runButton}
-          minHeight={320}
+          art="report"
+          size="page"
           text="Paste any URL. You get a score, every problem ranked by how much it costs you, and the fix for each."
           title="Run your first audit"
-          visual={<EmptyArt kind="report" />}
         />
       ) : (
         <>

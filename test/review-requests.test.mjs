@@ -322,3 +322,21 @@ test("review requests go to the location trailing the fastest local rival most, 
   assert.equal(noRival.benchmarkFrom, "locations");
   assert.equal(noRival.name, "Uptown");
 });
+
+test("a text message that only uses the word stop in passing still says how to opt out", () => {
+  const text = reviewSms({
+    sms: `Thanks for stopping by! Stop in again soon and tell us how we did: ${LINK}`,
+    name: "",
+    reviewLink: LINK,
+    tracked: "T"
+  });
+  assert.match(text, /Reply STOP to opt out\.$/);
+  assert.equal(
+    reviewSms({ sms: `Review us: ${LINK} Reply STOP to unsubscribe.`, name: "", reviewLink: LINK, tracked: "T" }),
+    "Review us: T Reply STOP to unsubscribe."
+  );
+  assert.equal(
+    reviewSms({ sms: `Review us: ${LINK}. Text stop to end.`, name: "", reviewLink: LINK, tracked: "T" }),
+    "Review us: T. Text stop to end."
+  );
+});

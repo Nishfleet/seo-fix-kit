@@ -1703,9 +1703,22 @@
 :root[data-look="new"] .agency-page :is(.agency-locked-visual, .agency-empty-visual) {
   --empty-art-accent: var(--accent);
   display: block;
-  height: 60px;
+  height: 120px;
   margin-bottom: 8px;
-  width: 88px;
+  width: 176px;
+}
+
+/* The empty client list is the whole page, so its drawing is the same size as a page-level empty state's. */
+:root[data-look="new"] .agency-page .agency-empty-visual {
+  height: 150px;
+  width: 220px;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] .agency-page :is(.agency-locked-visual, .agency-empty-visual) {
+    height: 120px;
+    width: 176px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1723,11 +1736,6 @@
   min-height: 28px;
 }
 
-:root[data-look="new"] .agency-nl-empty {
-  color: var(--ink-2);
-  font-size: 14px;
-  margin: 24px 0;
-}
 :root[data-look="new"] .agency-nl-loading-tabs {
   border-bottom: 1px solid var(--line-1);
   color: var(--ink-3);

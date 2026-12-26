@@ -66,7 +66,9 @@ export default function ActivityCard() {
           )}
         </>
       ) : (
-        <EmptyState icon="receipt">Nothing yet. Changes you make to this workspace show up here.</EmptyState>
+        <EmptyState art="activity" icon="receipt">
+          Nothing yet. Changes you make to this workspace show up here.
+        </EmptyState>
       )}
     </section>
   );

@@ -68,7 +68,12 @@ export default function IssueComments({ reportId, issueId }) {
   }
 
   function onKeyDown(event) {
-    if (!choices.length) return;
+    if (!choices.length) {
+      if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;

@@ -68,3 +68,16 @@ test("the list pitch jobs carry the hint", async () => {
   const gap = items.find((item) => item.kind === "list_gap");
   assert.match(gap.detail, /Jane Doe writes it, and it earns from affiliate links/);
 });
+
+test("a writer's name is decoded once, and only Amazon's own hosts count as Amazon affiliate links", () => {
+  const url = "https://reviews.example/best-tools";
+  assert.equal(
+    listPageOwner(`<meta name="author" content="R&amp;D &amp;lt;Team&amp;gt;">`, url).writer,
+    "R&D &lt;Team&gt;"
+  );
+  const links = (host) =>
+    `<a href="https://${host}/dp/B01?tag=reviews-20">one</a><a href="https://${host}/dp/B02?tag=reviews-20">two</a>`;
+  assert.deepEqual(listPageOwner(links("www.amazon.com"), url).earns, ["affiliate"]);
+  assert.deepEqual(listPageOwner(links("smile.amazon.com"), url).earns, ["affiliate"]);
+  assert.deepEqual(listPageOwner(links("notamazon.com"), url).earns, []);
+});

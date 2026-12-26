@@ -193,6 +193,7 @@ export default function LookGallery() {
                 Add a site
               </button>
             }
+            art="site"
             text="Add a site and its first check runs straight away."
             title="No sites yet"
           />

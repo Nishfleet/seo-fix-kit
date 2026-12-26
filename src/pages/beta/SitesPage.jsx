@@ -368,7 +368,9 @@ function SitesList(props) {
             })}
           </ul>
         ) : (
-          <EmptyState icon="browser">No sites yet. Add your first one above.</EmptyState>
+          <EmptyState art="site" icon="browser">
+            No sites yet. Add your first one above.
+          </EmptyState>
         )}
         {monitoring.status !== "active" && (
           <p className="app-footnote">
@@ -502,7 +504,9 @@ function SiteOverview({ entry, onRunAudit }) {
   }
   if (!progress) {
     return (
-      <EmptyState icon="file">No audit of this site yet. Run one to see its score and every page here.</EmptyState>
+      <EmptyState art="first-check" icon="file">
+        No audit of this site yet. Run one to see its score and every page here.
+      </EmptyState>
     );
   }
   const problems = Number(progress.issuesNow) || 0;
@@ -559,7 +563,12 @@ function SiteReports({ entry }) {
   const newLook = useNewLook();
   const day = newLook ? shortDate : formatDate;
   const points = [...(entry.progress?.points || [])].reverse();
-  if (!points.length) return <EmptyState icon="file">No reports for this site yet.</EmptyState>;
+  if (!points.length)
+    return (
+      <EmptyState art="report" icon="file">
+        No reports for this site yet.
+      </EmptyState>
+    );
   return (
     <>
       <div className="app-table" role="table" aria-label="Reports for this site">
@@ -599,14 +608,19 @@ function SitePages({ entry }) {
   const latestPath = entry.progress?.reportPath || "";
   const latest = useReport(latestPath);
   const newLook = useNewLook();
-  if (!latestPath) return <EmptyState icon="file">Run an audit to list this site’s pages.</EmptyState>;
+  if (!latestPath)
+    return (
+      <EmptyState art="first-check" icon="file">
+        Run an audit to list this site’s pages.
+      </EmptyState>
+    );
   if (latest.isLoading) return <SkeletonRows rows={4} label="Loading pages" />;
   const pages = pagesOf(latest.data)
     .map((page) => ({ ...page, problems: (page.critical || 0) + (page.warnings || 0) + (page.notices || 0) }))
     .sort((a, b) => b.critical - a.critical || b.problems - a.problems || String(a.url).localeCompare(b.url));
   if (!pages.length) {
     return (
-      <EmptyState icon="file">
+      <EmptyState art="report" icon="file">
         The page list is in <Link to={`${latestPath}#pages`}>the latest report</Link>.
       </EmptyState>
     );
@@ -865,11 +879,12 @@ function SitePage({ host, ...props }) {
               See your sites
             </Link>
           }
+          art="site"
           text={`Add ${host} on the Sites page to see its score and pages here.`}
           title="Not one of your sites"
         />
       ) : !entry ? (
-        <EmptyState icon="browser">
+        <EmptyState art="site" icon="browser">
           <Sentence
             text="{0} isn’t one of your sites. {1} or add it there."
             values={[

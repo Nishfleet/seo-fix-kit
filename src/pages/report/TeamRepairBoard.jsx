@@ -764,8 +764,10 @@ export function TeamRepairBoard({ report }) {
               <option value="regressed">Regressed</option>
             </select>
           </label>
-          <SavedViews filters={boardFilters} onApply={setBoardFilters} scope="repair" />
-          {newLook && (board.isPending ? <ExportLoading /> : exportControl)}
+          <div className="repair-filter-actions">
+            <SavedViews filters={boardFilters} onApply={setBoardFilters} scope="repair" />
+            {newLook && (board.isPending ? <ExportLoading /> : exportControl)}
+          </div>
         </div>
       </div>
 

@@ -72,12 +72,15 @@ test("the armed Remove on a teammate stays short and names the teammate in its d
   expect(box.height, "it stays on one line").toBeLessThan(48);
 });
 
-test("an empty team list shows a people icon", async ({ page, request }, testInfo) => {
+test("an empty team list draws a teammate row", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "team-empty");
   await signIn(page, request, email, { look: "new" });
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace", subscription: true } });
   await page.goto("/beta/settings/team?look=new");
   const empty = page.locator(".app-empty-state").filter({ hasText: "No teammates yet." });
   await expect(empty).toBeVisible();
-  await expect(empty.locator("svg.icon path"), "two heads, not a chat bubble").toHaveAttribute("d", /^M9 11a3\.5/);
+  await expect(empty.locator(".app-empty-art"), "a teammate row with its role, not an icon").toHaveAttribute(
+    "data-kind",
+    "team"
+  );
 });

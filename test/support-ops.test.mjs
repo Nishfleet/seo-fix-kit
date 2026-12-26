@@ -296,3 +296,39 @@ test("opening a CSAT link from the email preselects the answer and records nothi
   assert.match(await (await call(`/support/csat/${token}`, { method: "POST", form })).text(), /Glad that/);
   assert.equal(db.rows("SELECT csat_answer FROM support_messages WHERE id = 't2'")[0].csat_answer, "yes");
 });
+
+test("a paying customer's message alerts after a few hours, because paid plans are promised a same-day reply", async () => {
+  const { db, env, sent } = world();
+  const message = (id, owner, hours) =>
+    db.insert("support_messages", {
+      id,
+      email: owner,
+      message: "Checkout question",
+      page_path: "/beta/billing",
+      owner_email: owner,
+      created_at: hoursAgo(hours)
+    });
+  db.insert("offer_entitlements", {
+    id: "ent-pro",
+    owner_email: "payer@acme.dev",
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    provider: "dodo",
+    created_at: hoursAgo(100),
+    updated_at: hoursAgo(100)
+  });
+  message("paid-fresh", "payer@acme.dev", 1);
+  message("free-late", "free@acme.dev", SUPPORT_REPLY_PROMISE.paidFirstReplyHours + 1);
+  assert.equal((await supportStats(env)).paidWaiting, 0, "a free account's message waits for the 24-hour line");
+
+  message("paid-late", "payer@acme.dev", SUPPORT_REPLY_PROMISE.paidFirstReplyHours + 1);
+  assert.equal((await supportStats(env)).paidWaiting, 1);
+  await sendUrgentOpsAlerts(env);
+  assert.ok(
+    sent.some((mail) => /paying customers have waited more than 4 hours/.test(mail.text || mail.subject || ""))
+  );
+
+  db.prepare("UPDATE support_messages SET replied_at = ? WHERE id = 'paid-late'").bind(hoursAgo(0)).run();
+  assert.equal((await supportStats(env)).paidWaiting, 0);
+});
