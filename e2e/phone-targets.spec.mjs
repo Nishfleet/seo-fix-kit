@@ -99,7 +99,7 @@ test("the lead widget's area tick boxes take a press across 24px on a desktop an
     data: { ownerEmail: email, score: 70, reportUrl: "https://client.example/" }
   });
   await page.goto("/beta/agency?look=new&tab=widget");
-  const option = page.locator(".agency-nl-areas label").first();
+  const option = page.getByRole("group", { name: "Getting found" }).locator("label").first();
   await expect(option).toBeVisible();
   expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(isMobile ? 40 : 24);
   expect(await smallerSide(option.getByRole("checkbox")), "drawn box").toBeGreaterThanOrEqual(16);

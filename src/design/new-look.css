@@ -3706,6 +3706,13 @@
   width: 90px;
 }
 
+/* Select all takes a 40px press on phones and touch screens. */
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"] .nl-skel-board-all {
+    margin-block: 16px 12px;
+  }
+}
+
 :root[data-look="new"] .nl-skel-board-row {
   background: none;
   border-bottom: 1px solid var(--line-2);
