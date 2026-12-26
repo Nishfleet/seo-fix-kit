@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deliverFixPacksForReport } from "../worker/lib/fix-pack-delivery.js";
+import { sendAuditCompletedEmail } from "../worker/lib/audit-emails.js";
+import { deliverFixPacksForReport, rerunPaidFixPacks } from "../worker/lib/fix-pack-delivery.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const OWNER = "owner@example.com";
@@ -85,4 +86,75 @@ test("unpaid, refunded and disputed Fix Packs are never delivered", async () => 
     );
     assert.equal(db.rows("SELECT status FROM fix_requests")[0].status, status);
   }
+});
+
+async function rerunsOn(env, now) {
+  const started = await rerunPaidFixPacks(env, { now, startAudit: async () => ({ id: "job" }) });
+  return started.map((run) => run.fixRequestId);
+}
+
+test("a delivered Fix Pack keeps being re-audited until 30 days after payment", async () => {
+  const { db, env } = world();
+  seedFixPack(db, { status: "delivered" });
+
+  assert.deepEqual(await rerunsOn(env, "2026-11-22T10:00:00.000Z"), []);
+  assert.deepEqual(await rerunsOn(env, "2026-12-10T10:00:00.000Z"), ["fix-1"]);
+  assert.deepEqual(await rerunsOn(env, "2026-12-21T10:00:00.000Z"), []);
+});
+
+test("a delivered Fix Pack whose money went back is not re-audited", async () => {
+  for (const lost of [
+    { refunded_at: "2026-11-25T10:00:00.000Z" },
+    { dispute_event: "dispute.lost" },
+    { dispute_event: "dispute.opened" }
+  ]) {
+    const { db, env } = world();
+    seedFixPack(db, { status: "delivered" });
+    const [column, value] = Object.entries(lost)[0];
+    db.prepare(`UPDATE fix_requests SET ${column} = ?`).bind(value).run();
+    assert.deepEqual(await rerunsOn(env, "2026-12-10T10:00:00.000Z"), [], column);
+  }
+});
+
+test("a later re-audit emails only when the report changed", async () => {
+  const { db } = world();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  seedReport(db, "first-rerun", { score: 70, findings: 9, createdAt: "2026-11-23T10:00:00.000Z" });
+  db.insert("audit_jobs", {
+    id: "job-first-rerun",
+    owner_email: OWNER,
+    target_url: `https://${HOST}/`,
+    target_host: HOST,
+    report_id: "first-rerun",
+    access_mode: "schedule",
+    status: "completed",
+    created_at: "2026-11-23T10:00:00.000Z",
+    updated_at: "2026-11-23T10:00:00.000Z"
+  });
+  const job = { owner_email: OWNER, access_mode: "schedule", target_url: `https://${HOST}/`, max_pages: 10 };
+  const report = (previousId, change) => ({
+    id: "next-rerun",
+    url: `https://${HOST}/`,
+    score: 70 + change,
+    findings: [],
+    reportDelta: {
+      status: "ready",
+      previous: { id: previousId, score: 70 },
+      summary: { scoreBefore: 70, scoreNow: 70 + change, scoreDelta: change },
+      fixedIssues: [],
+      newIssues: [],
+      persistentIssues: []
+    }
+  });
+  const send = (value) => sendAuditCompletedEmail(env, { job, report: value, appOrigin: ORIGIN });
+
+  assert.equal((await send(report("shop-example-before", 0))).sent, true);
+  assert.equal((await send(report("first-rerun", 0))).sent, false);
+  assert.equal((await send(report("first-rerun", 5))).sent, true);
+  assert.equal(sent.length, 2);
 });

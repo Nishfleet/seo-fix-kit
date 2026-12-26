@@ -182,7 +182,7 @@ test("every limit the help center quotes matches the code that enforces it", asy
     ["webhooks", `limited to ${WEBHOOK_MANUAL_SENDS_PER_HOUR} an hour for each endpoint`],
     [
       "repair-queue",
-      `${await number("worker/lib/fix-pack-delivery.js", "RERUN_AFTER_DAYS")} or more days after payment (within ${await number("worker/lib/fix-pack-delivery.js", "RERUN_FOR_DAYS")} days)`
+      `every few days for up to ${await number("worker/lib/fix-pack-delivery.js", "RERUN_FOR_DAYS")} days after payment`
     ],
     [
       "plans",

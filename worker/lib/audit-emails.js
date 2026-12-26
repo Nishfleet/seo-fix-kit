@@ -36,7 +36,7 @@ import { siteNotes } from "./site-notes.js";
 /** @typedef {{ owner_email?: string | null, access_mode?: string | null, schedule_id?: string | null, max_pages?: unknown, target_url?: string | null, target_host?: string | null }} AuditEmailJob The audit_jobs columns the audit email reads */
 /** @typedef {{ severity?: string, title?: string, fix?: string, pageUrl?: string, platformLimit?: unknown, id?: string }} EmailFinding */
 /** @typedef {{ title?: string, after?: string }} CriticalChange */
-/** @typedef {{ status?: string, summary?: { scoreDelta?: unknown, fixedIssuesCount?: unknown, newIssuesCount?: unknown, persistentIssuesCount?: unknown }, fixedIssues?: { title?: unknown }[], newIssues?: { title?: unknown }[], pageChanges?: { critical?: CriticalChange[], criticalCount?: unknown } }} EmailReportDelta */
+/** @typedef {{ status?: string, previous?: { id?: string } | null, summary?: { scoreDelta?: unknown, fixedIssuesCount?: unknown, newIssuesCount?: unknown, persistentIssuesCount?: unknown }, fixedIssues?: { title?: unknown }[], newIssues?: { title?: unknown }[], pageChanges?: { critical?: CriticalChange[], criticalCount?: unknown } }} EmailReportDelta */
 /** @typedef {Omit<TeaserReport, "findings"> & { findings?: EmailFinding[], reportPath?: string, reportDelta?: EmailReportDelta | null }} AuditEmailReport The saved report fields the audit email reads */
 /** @typedef {{ next_run_at?: string | null }} AutoSchedule The weekly check this audit just switched on */
 /** @typedef {{ title: string, pageCount: number, fix: string }} FixLine */
@@ -737,11 +737,34 @@ async function weeklyMoved(env, ownerEmail, host) {
   }
 }
 
+/** @param {EmailReportDelta | null | undefined} delta */
+function reportUnchanged(delta) {
+  return (
+    delta?.status === "ready" && !delta.summary?.scoreDelta && !delta.fixedIssues?.length && !delta.newIssues?.length
+  );
+}
+
+/** @param {Env} env
+ * @param {AuditEmailJob} job
+ * @param {AuditEmailReport} report
+ */
+async function repeatsEarlierRerun(env, job, report) {
+  if (job.access_mode !== "schedule" || job.schedule_id || !reportUnchanged(report.reportDelta)) return false;
+  const earlier = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS found FROM audit_jobs WHERE report_id = ? AND access_mode = 'schedule' AND schedule_id IS NULL LIMIT 1`
+  )
+    .bind(report.reportDelta?.previous?.id || "")
+    .first();
+  return Boolean(earlier);
+}
+
 /** @param {Env} env @param {{ job: AuditEmailJob, report: AuditEmailReport, autoSchedule?: AutoSchedule | null, appOrigin: string }} input */
 async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrigin }) {
   try {
     if (!env.EMAIL || !emailSender(env)) return { sent: false, reason: "email-not-configured" };
-    if (!shouldEmailAudit(job, report)) return { sent: false, reason: "not-needed" };
+    if (!shouldEmailAudit(job, report) || (await repeatsEarlierRerun(env, job, report))) {
+      return { sent: false, reason: "not-needed" };
+    }
     const preferences = await emailPreferencesFor(env, job.owner_email);
     if (!preferences) return { sent: false, reason: "no-preferences" };
     if (!preferences.auditEmails) return { sent: false, reason: "unsubscribed" };

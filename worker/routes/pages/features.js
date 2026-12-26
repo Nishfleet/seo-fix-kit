@@ -1,5 +1,5 @@
 import { escapeHtml } from "../../../shared/html.js";
-import { PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../../shared/offers.js";
+import { FIX_PACK_RERUN_SENTENCE, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../../shared/offers.js";
 import { AI_VISIBILITY_CADENCE_DAYS, AI_VISIBILITY_LIMITS } from "../../../shared/ai-visibility.js";
 import { DAILY_TOP_LIMIT, RUN_ANSWER_CAP } from "../../../shared/ai-visibility-depth.js";
 import {
@@ -16,7 +16,7 @@ import { publicProductPageHtml } from "./layout.js";
 
 /** @typedef {{ fixPack?: string, earlyBird?: { price: string, regularPrice: string, endsLabel: string } | null, pro?: string, agency?: string }} FeaturePrices */
 /** @typedef {{ engines: string, mailbox: boolean, linkGraph: boolean }} FeatureSwitches */
-/** @typedef {{ src: string, width: number, height: number, alt: string, caption: string }} FeatureShot */
+/** @typedef {{ src: string, width: number, height: number, phone: { width: number, height: number }, alt: string, caption: string }} FeatureShot */
 /** @typedef {{ slug: string, name: string, title: string, description: string, heading: string, lead: (on: FeatureSwitches) => string, summary: string, shot: FeatureShot, does: (on: FeatureSwitches) => string[], limits: (on: FeatureSwitches) => string[], forWho: string, plans: string, cost: (prices: FeaturePrices) => string }} FeaturePage */
 
 const EXAMPLE = "A screen from the app, with example data for fernwaysupply.example, a made-up outdoor shop.";
@@ -61,8 +61,9 @@ export const FEATURE_PAGES = [
     summary: "Weekly checks of whether AI answers name and cite you, and who they name instead.",
     shot: {
       src: "/features/ai-answer-tracking.webp",
-      width: 1180,
-      height: 824,
+      width: 1168,
+      height: 741,
+      phone: { width: 780, height: 1463 },
       alt: "AI visibility in SEO Fix Kit for fernwaysupply.example: named in 13 of 32 answers, the share of mentions for each brand, and each question per engine",
       caption: EXAMPLE
     },
@@ -103,16 +104,18 @@ export const FEATURE_PAGES = [
     summary: "One report unlocked for good, with fix files and a rerun that confirms them.",
     shot: {
       src: "/features/fix-pack.webp",
-      width: 1180,
-      height: 740,
-      alt: "An unlocked SEO Fix Kit report for fernwaysupply.example: problems in fix-first order with the pages and the fix for each",
+      width: 1168,
+      height: 835,
+      phone: { width: 780, height: 1711 },
+      alt: "A paid SEO Fix Kit report for fernwaysupply.example: 36 pages checked, the score now and after the first three fixes, and the payment confirmed",
       caption: EXAMPLE
     },
     does: () => [
       "Shows every problem the audit proved, the pages it is on and what the browser saw.",
       "Gives you the fixes as a download: FIXES.md in fix-first order, fixes.csv for a tracker, AI-PROMPT.txt for an AI coding assistant, ready code and a sitemap.",
       "Includes one guided repair pass: we go through the fixes with you.",
-      "Reruns the report every few days for 30 days, and marks each problem fixed or still open."
+      FIX_PACK_RERUN_SENTENCE,
+      "Each rerun marks every problem fixed or still open."
     ],
     limits: () => [
       "One report of one site. Another report, or another site, needs another Fix Pack or a plan.",
@@ -137,8 +140,9 @@ export const FEATURE_PAGES = [
     summary: "Safe CMS fixes after each audit, checked on the live page and undone if they don't show.",
     shot: {
       src: "/features/autopilot.webp",
-      width: 1180,
-      height: 640,
+      width: 1120,
+      height: 678,
+      phone: { width: 644, height: 1566 },
       alt: "Autopilot in SEO Fix Kit for fernwaysupply.example: fixes waiting for approval, each with its before and after",
       caption: EXAMPLE
     },
@@ -172,9 +176,10 @@ export const FEATURE_PAGES = [
     summary: "A ranked list of sites to ask for a link, with contacts, drafts and live-link checks.",
     shot: {
       src: "/features/link-outreach.webp",
-      width: 1180,
-      height: 724,
-      alt: "Who to ask for a link next, in SEO Fix Kit for fernwaysupply.example: sites ranked by score with why each is on the list, and one already contacted",
+      width: 1143,
+      height: 846,
+      phone: { width: 780, height: 1444 },
+      alt: "Who to ask for a link next, in SEO Fix Kit for fernwaysupply.example: sites to ask, with each score and why it is on the list",
       caption: EXAMPLE
     },
     does: ({ mailbox, linkGraph }) => [
@@ -208,6 +213,7 @@ const SHOT_STYLE = `
       .feature-shot { margin: 0 0 48px; }
       .feature-shot-frame { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
       .feature-shot img { display: block; height: auto; max-width: 100%; width: 100%; }
+      @media (max-width: 900px) { .feature-shot { margin-inline: auto; max-width: 440px; } }
       .feature-shot figcaption { color: var(--ink-muted); font-size: 14px; margin-top: 12px; }
       .feature-limits li { background: none; border: 0; border-left: 3px solid var(--line); border-radius: 0; padding: 4px 0 4px 14px; }
       .feature-list { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0 0 40px; padding: 0; }
@@ -216,15 +222,21 @@ const SHOT_STYLE = `
       .feature-list h2 a, .feature-see a { display: inline-block; padding: 12px 0; }
       .feature-list p { margin: 0; }
       .feature-list .feature-plan { color: var(--ink-muted); font-size: 14px; }
-      .feature-list img { aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: 8px; display: block; height: auto; margin-bottom: 8px; max-width: 100%; object-fit: cover; object-position: top left; width: 100%; }
+      .feature-list img { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; display: block; height: auto; margin-bottom: 8px; max-width: 100%; padding: 8px; width: 100%; }
       :root[data-look="new"] .feature-list li { align-content: start; background: #fff; border-color: #dbe2eb; }
       :root[data-look="new"] .feature-shot-frame { background: #fff; border-color: #dbe2eb; }
       @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }`;
 
+const PHONE_SHOT = "(max-width: 900px)";
+const CARD_SHOT = { width: 716, height: 537 };
+
+/** @param {FeatureShot} shot @param {"phone" | "card"} kind */
+const variant = (shot, kind) => shot.src.replace(/\.webp$/, `-${kind}.webp`);
+
 /** @param {FeatureShot} shot @param {boolean} eager */
 const shotHtml = (shot, eager) => `
       <figure class="feature-shot">
-        <div class="feature-shot-frame"><img src="${shot.src}" width="${shot.width}" height="${shot.height}" alt="${escapeHtml(shot.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></div>
+        <div class="feature-shot-frame"><picture><source media="${PHONE_SHOT}" srcset="${variant(shot, "phone")}" width="${shot.phone.width}" height="${shot.phone.height}" /><img src="${shot.src}" width="${shot.width}" height="${shot.height}" alt="${escapeHtml(shot.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></picture></div>
         <figcaption>${escapeHtml(shot.caption)}</figcaption>
       </figure>`;
 
@@ -296,7 +308,7 @@ export const featuresIndexHtml = (origin) =>
     body: `
       <ul class="feature-list" aria-label="Features">${FEATURE_PAGES.map(
         (page) => `
-        <li><img src="${page.shot.src}" width="${page.shot.width}" height="${page.shot.height}" alt="" loading="lazy" decoding="async" /><h2><a href="${origin}/features/${page.slug}">${escapeHtml(page.name)}</a></h2><p>${escapeHtml(page.summary)}</p><p class="feature-plan">Comes with ${escapeHtml(page.plans)}.</p></li>`
+        <li><img src="${variant(page.shot, "card")}" width="${CARD_SHOT.width}" height="${CARD_SHOT.height}" alt="" loading="lazy" decoding="async" /><h2><a href="${origin}/features/${page.slug}">${escapeHtml(page.name)}</a></h2><p>${escapeHtml(page.summary)}</p><p class="feature-plan">Comes with ${escapeHtml(page.plans)}.</p></li>`
       ).join("")}
       </ul>
       <p class="feature-see">See <a href="${origin}/pricing#plans">plans and prices</a> or <a href="${origin}/demo">a sample report</a>.</p>`

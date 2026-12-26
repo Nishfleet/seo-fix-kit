@@ -11,7 +11,7 @@ import {
   dodoProductMatchesAny
 } from "../../../shared/dodo.js";
 import { FIX_REQUEST_MONEY_RETURNED, FIX_REQUEST_PAID_LIKE, sqlList } from "../../../shared/billing-states.js";
-import { OFFER_KEYS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../../shared/offers.js";
+import { FIX_PACK_RERUN_SENTENCE, OFFER_KEYS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../../shared/offers.js";
 import { jsonNoStore } from "../../lib/http.js";
 import { planProductIds, regionalProduct } from "../../../shared/regional-pricing.js";
 
@@ -22,7 +22,7 @@ import { planProductIds, regionalProduct } from "../../../shared/regional-pricin
 export const FIX_PACK_OFFER = {
   name: "SEO Fix Pack",
   productKey: "seofixkit_fix_pack",
-  description: "One proof-backed repair pass for this report plus one rerun after fixes."
+  description: `One proof-backed repair pass for this report. ${FIX_PACK_RERUN_SENTENCE}`
 };
 
 export const MONITORING_OFFER = {

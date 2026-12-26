@@ -156,6 +156,7 @@ const dropLastSegment = (text) => {
 /** @param {unknown} template @param {string} field @param {Partial<TemplatePageFacts>} facts @param {{ n?: number | string }} [extra] @returns {string} */
 export function renderTemplate(template, field, facts, extra = {}) {
   const values = { ...facts, ...extra };
+  if (/\{(product|name|title)\}/i.test(String(template)) && !clean(values.name, 400)) return "";
   if (field === "description") {
     const shell = fill(template, { ...values, excerpt: "" }).length;
     let excerpt = fitExcerpt(values.excerpt || "", AI_FIX_LIMITS.descriptionMaxChars - shell - 1);
@@ -189,7 +190,7 @@ export function normalizeTemplates(list = []) {
     const pageType = String(item?.pageType || "");
     const field = String(item?.field || "");
     const template = clean(item?.template, TEMPLATE_LIMITS.chars);
-    if (!PAGE_TYPE_LABELS[pageType] || !TEMPLATE_FIELDS.includes(field) || !template) continue;
+    if (!Object.hasOwn(PAGE_TYPE_LABELS, pageType) || !TEMPLATE_FIELDS.includes(field) || !template) continue;
     if (!/\{[a-z]+\}/i.test(template)) continue;
     out.set(`${pageType}:${field}`, { pageType, field, template, replaceExisting: Boolean(item?.replaceExisting) });
   }

@@ -84,6 +84,13 @@ test("Autopilot shows staged fixes with before and after, and applies them only 
     await expect(staged.getByText("Hand-finished widgets, made in small batches.")).toBeVisible();
     await expect(staged.getByText("About Acme | Hand-finished widgets")).toBeVisible();
     await expect(panel.getByRole("checkbox", { name: "Ask me before changing the site" })).toBeChecked();
+    const kinds = panel.getByRole("group", { name: "What Autopilot may change" });
+    await expect(kinds, `${look} look`).toHaveCSS("border-top-width", "0px");
+    const toggle = panel.getByRole("button", { name: "Turn Autopilot off" });
+    const ask = panel.getByText("Ask me before changing the site");
+    const gap = (await toggle.boundingBox()).y - ((await ask.boundingBox()).y + (await ask.boundingBox()).height);
+    expect(gap, `${look} look keeps the off button clear of the choices`).toBeGreaterThanOrEqual(8);
+    await expect(panel.locator(".cms-applications strong").first()).toHaveText(/^\d{1,2} [A-Z][a-z]{2,} \d{4}$/);
     await staged.screenshot({ path: testInfo.outputPath(`autopilot-staged-${look}.png`) });
     await staged.getByRole("button", { name: "Approve 2 fixes" }).click();
     await expect(panel.getByText("Every change checked live")).toBeVisible();

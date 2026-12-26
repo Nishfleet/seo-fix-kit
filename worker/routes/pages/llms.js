@@ -9,6 +9,7 @@ import { BLOG_POSTS } from "../../../shared/blog-posts.js";
 import { HELP_ARTICLES } from "../../../shared/help-articles.js";
 import { dataForSeoOn, rankTrackingOn } from "../../lib/rank-tracking.js";
 import { yearlyBillingOn } from "./layout.js";
+import { FIX_PACK_RERUN_SENTENCE } from "../../../shared/offers.js";
 
 /** @param {string} origin */
 export const llmsText = (origin, env = {}) => `# SEO Fix Kit
@@ -93,7 +94,7 @@ Live product claims:
 - Developer API issue/report responses include safe repair_queue status. Approved-action implementation packs are fetched from /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md; fixed-action proof receipts are fetched from /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md; repair-action lifecycle webhooks are supported.
 - Reports include SEO/GEO readiness checks for crawlable answer content, entity clarity, useful schema, internal context, and optional llms.txt boundaries.
 - Dodo is the source of truth for visible Fix Pack pricing and checkout.
-- Paid Fix Pack fulfillment includes a downloadable fix-files bundle (fix checklist, tracker CSV, per-page code, sitemap.xml, robots.txt changes, llms.txt, broken-link list, AI prompt), owner-approved repair proposals, status, delivery notes, and one rerun after fixes.
+- Paid Fix Pack fulfillment includes a downloadable fix-files bundle (fix checklist, tracker CSV, per-page code, sitemap.xml, robots.txt changes, llms.txt, broken-link list, AI prompt), owner-approved repair proposals, status and delivery notes. ${FIX_PACK_RERUN_SENTENCE}
 - Plan access activates from Dodo (or Shopify Billing) webhooks, not redirects.
 
 Hosted-only differentiators vs free installable SEO agent skills:
@@ -101,7 +102,7 @@ Hosted-only differentiators vs free installable SEO agent skills:
 - Hosted rendered crawl scope: self-serve audits up to 1,000 pages per queued audit, robots.txt and sitemap crawl inventory up to 50,000 discovered URLs, and staged large rendered crawl jobs for 50,000-page targets (early access; batches render gradually, never sold as completed 50K rendered validation).
 - Persistent repair queue: proven issues stay tracked across saved reports with approval state, acceptance checks, status, and fixed-rerun proof receipts.
 - Owner-approved implementation packs: private handoff documents with source proof and approval state for approved repair actions.
-- Paid Fix Pack fulfillment: one proof-backed repair pass per report plus one rerun after fixes, with Dodo as the checkout and visible-price source of truth.
+- Paid Fix Pack fulfillment: one proof-backed repair pass per report, with Dodo as the checkout and visible-price source of truth. ${FIX_PACK_RERUN_SENTENCE}
 - Why not just use a free AI SEO agent skill? The plain answer is on ${origin}/methodology; the same boundaries apply to both, including no ranking or citation guarantees.
 
 Agent-readable acquisition and action surfaces:
@@ -159,7 +160,7 @@ export const homeMarkdown = (origin) => `# SEO Fix Kit
 
 Proof-backed SEO audits, self-serve repair queue, private implementation packs, and approval-safe repair-agent workflow.
 
-Request a secure email access link to run a rate-limited private audit. The paid Fix Pack is one proof-backed repair pass for one report plus one rerun after fixes. No ranking promise is made.
+Request a secure email access link to run a rate-limited private audit. The paid Fix Pack is one proof-backed repair pass for one report. ${FIX_PACK_RERUN_SENTENCE} No ranking promise is made.
 
 Public proof before payment:
 - Anonymous one-page check: ${origin}/check
