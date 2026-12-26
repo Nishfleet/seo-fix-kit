@@ -122,6 +122,20 @@ Adapter: `seofixkit/get-seo-fields`, `seofixkit/set-seo-fields`, `seofixkit/list
 They run with the signed-in user's own capabilities (`edit_post` for SEO fields, `manage_options` for 404s and
 redirects).
 
+## Undo on Webflow, Wix and HubSpot
+
+Undo never publishes a customer's own unpublished work. Where that leaves our value on the live page, the undo result
+says so and gives the steps to finish.
+
+| Platform | What undo does | When it only warns | Version check on writes |
+| --- | --- | --- | --- |
+| Webflow CMS items | restores the item and publishes it as the apply did | the item or the site has other unpublished changes, or the customer published a fix we left unpublished. Checked against the item's `/live` copy | none |
+| Webflow static pages | restores the settings and publishes the site as the apply did | the same cases. The API has no published copy of page settings, so this goes by the site's `lastUpdated` and `lastPublished` | none |
+| Wix blog posts | restores the draft and publishes it | the draft has unpublished edits: only the draft is restored. A post since unpublished is not republished | none |
+| Wix store products | restores the product (no drafts) | never | Catalog V3 `revision`; none on V1 |
+| HubSpot pages and posts | PATCHes the page, which updates the live copy and the draft | the draft holds an unpublished value for the same setting (the fix is refused then too) | none |
+| HubSpot redirects | restores the redirect (no drafts) | never | none |
+
 ## Redirects, noindex and Webflow structured data
 
 - `redirect` (value: a page on the same site) sends the page's path to another page with a 301. WordPress stores it in
