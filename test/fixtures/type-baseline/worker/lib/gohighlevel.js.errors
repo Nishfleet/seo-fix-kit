@@ -10,8 +10,6 @@ TS2353: Object literal may only specify known properties, and 'body' does not ex
 TS2353: Object literal may only specify known properties, and 'form' does not exist in type '{ fetcher?: ((input: string | Request<any, CfProperties<any>> | URL
 TS2353: Object literal may only specify known properties, and 'form' does not exist in type '{ fetcher?: ((input: string | Request<any, CfProperties<any>> | URL
 TS2353: Object literal may only specify known properties, and 'form' does not exist in type '{ fetcher?: ((input: string | Request<any, CfProperties<any>> | URL
-TS2739: Type '{ clientId: any; clientSecret: any; code: any; redirectUri: any; }' is missing the following properties from type '{ clientId: any; clientSecret: 
-TS2739: Type '{ clientId: any; clientSecret: any; refreshToken: any; userType: string; }' is missing the following properties from type '{ clientId: any; client
 TS7006: Parameter 'context' implicitly has an 'any' type.
 TS7006: Parameter 'context' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

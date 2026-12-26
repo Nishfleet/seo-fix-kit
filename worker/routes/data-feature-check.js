@@ -22,7 +22,7 @@ export const DATAFORSEO_CHECKS = Object.freeze([
     key: "serp",
     label: "Rank tracking: Google results",
     path: "/serp/google/organic/live/advanced",
-    task: { keyword: KEYWORD, ...US, depth: 10 }
+    task: { keyword: KEYWORD, ...US, depth: 10, resolve_poisoned_results: false }
   },
   {
     key: "volumes",

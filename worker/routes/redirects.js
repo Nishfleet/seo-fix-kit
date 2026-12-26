@@ -100,7 +100,7 @@ function delegated(request, payload) {
 }
 
 /** @param {Request} request POST /v1/audits/:id/redirects/preview with connectionId, from and to
- * @param {object} env worker env
+ * @param {Env} env worker env
  * @param {{ id: string }} params the audit or report id
  * @returns {Promise<Response>} what the connected CMS holds for that address now (its current redirect, as before)
  *   and whether it can store the new one; writes nothing
@@ -119,7 +119,7 @@ export async function apiPreviewRedirect(request, env, params) {
 }
 
 /** @param {Request} request POST /v1/audits/:id/redirects with connectionId, from, to and expectedBefore
- * @param {object} env worker env
+ * @param {Env} env worker env
  * @param {{ id: string }} params the audit or report id
  * @returns {Promise<Response>} the CMS fix application: creates or changes one redirect after
  *   the owner approved it. expectedBefore is the preview's before value, so a redirect changed since is not

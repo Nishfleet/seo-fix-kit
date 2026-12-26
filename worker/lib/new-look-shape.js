@@ -36,7 +36,7 @@ const NAVY = "navy";
 const WELL = "well";
 
 const BANDS = [
-  [/^\/tools\/[\w-]+$/, [/<div class="(tool-workspace|checklist)"/, WELL]],
+  [/^\/tools\/[\w-]+$/, [/<div class="(tool-workspace|checklist)[" ]/, WELL]],
   [/^\/tools$/, [/<section class="(tools-category)"/, WELL]],
   [/^\/issues$/, [/<section class="(band)" id="content"/, WELL]],
   [/^\/glossary$/, [/<section class="(growth-section)" aria-labelledby="g-crawl"/, WELL]],

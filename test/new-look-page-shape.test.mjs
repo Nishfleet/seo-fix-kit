@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   BRAND_COLOURS,
   EXAMPLE_SITE,
+  FEW_CHECKS,
   SITE_COLOURS,
   audienceMap,
   changelogWeeks,
@@ -138,6 +139,7 @@ test("an issue picture counts the real audit checks behind that issue, by severi
       continue;
     }
     pictures.add(art);
+    if (checks.length <= FEW_CHECKS) continue;
     const squares = art.slice(art.indexOf("art-checks-map"), art.indexOf("art-legend"));
     assert.equal((squares.match(/<i\b/g) || []).length, checks.length, entry.slug);
     const legend = [...art.matchAll(/<\/i>(\d+) (critical|warnings?|notices?)</g)];
@@ -175,12 +177,42 @@ test("the accessibility picture measures contrast on the site's own colour token
   assert.match(heroArtFor("/accessibility"), new RegExp(`${contrastRatio("#1a2b42", "#ffffff")}:1`));
 });
 
-test("an integration picture names its setup, not the first thing it does, which the page lists right below", () => {
+test("an integration picture draws one numbered square per setup step and names the plan, not the first thing it does", () => {
   for (const item of INTEGRATIONS) {
     const art = heroArtFor(`/integrations/${item.slug}`);
-    assert.match(art, /<p class="art-evidence"><span>Setup<\/span>\d+ steps?\. /, item.slug);
+    const steps = item.steps?.length || 1;
+    const squares = /<b class="art-steps">((?:<i>\d+<\/i>)+)<\/b><em>(\d+) steps?<\/em>/.exec(art);
+    assert.ok(squares, item.slug);
+    assert.equal((squares[1].match(/<i>/g) || []).length, steps, item.slug);
+    assert.equal(Number(squares[2]), steps, item.slug);
+    assert.match(art, /<li><span>Plan<\/span><em>[^<]+<\/em><\/li>/, item.slug);
+    assert.match(art, new RegExp(`<span>${item.status === "soon" ? "Coming soon" : "Connected"}</span>`), item.slug);
     if (item.does?.[0]) assert.ok(!art.includes(item.does[0].replace(/'/g, "&#39;").slice(0, 40)), item.slug);
   }
+});
+
+test("an issue with three checks or fewer lists every check with its area and severity instead of a strip of squares", () => {
+  let few = 0;
+  for (const entry of ISSUE_LIBRARY) {
+    const checks = issueChecks(entry);
+    if (!checks.length || checks.length > FEW_CHECKS) continue;
+    few += 1;
+    const art = heroArtFor(`/issues/${entry.slug}`);
+    assert.doesNotMatch(art, /art-checks-map|art-legend/, entry.slug);
+    const rows = [
+      ...art.matchAll(
+        /<li class="art-row">[^]*?<strong>([^<]+)<\/strong><small>([^<]+)<\/small><\/span><em>(\w+)<\/em><\/li>/g
+      )
+    ];
+    assert.equal(rows.length, checks.length, entry.slug);
+    assert.deepEqual(
+      rows.map((row) => row[3].toLowerCase()),
+      checks.map((check) => check.severity),
+      entry.slug
+    );
+    assert.match(art, new RegExp(`<strong>${checks.length} of ${CHECK_CATALOGUE.length} checks</strong>`), entry.slug);
+  }
+  assert.ok(few >= 10, "most single-topic issues have one to three checks");
 });
 
 test("the changelog picture counts every listed change, one square per change", () => {
@@ -240,7 +272,9 @@ test("a tally picture's rows after the third add up in one more row, so a phone 
       total,
       path
     );
-    const more = /<li class="art-more"><span>\+ (\d+) more<\/span><span><\/span><b>(\d+)<\/b><\/li>/.exec(art);
+    const more = /<li class="art-more"><span>\+ (\d+) more \w+ of \w+<\/span><span><\/span><b>(\d+)<\/b><\/li>/.exec(
+      art
+    );
     if (counts.length > 3) {
       assert.ok(more, path);
       assert.equal(Number(more[1]), counts.length - 3, path);
@@ -413,4 +447,37 @@ test("use-case heroes take the colour field and the wide picture, reference hero
   for (const path of ["/vs/screaming-frog", "/pricing", "/issues"]) assert.equal(withHeroScale(html, path), html, path);
   const bare = '<main id="main"><section class="hero enter"><h1>T</h1></section></main>';
   assert.equal(withHeroScale(bare, "/shopify-seo-audit"), bare);
+});
+
+test("a tally's extra row names the rows it folds and what they count, so it never reads as one item", () => {
+  for (const [path, words] of [
+    ["/glossary", /\+ \d+ more groups? of terms/],
+    ["/changelog", /\+ \d+ more weeks? of changes/],
+    ["/issues", /\+ \d+ more areas? of guides/]
+  ]) {
+    const more = /<li class="art-more"><span>([^<]+)<\/span>/.exec(heroArtFor(path));
+    assert.ok(more, path);
+    assert.match(more[1], words, path);
+  }
+});
+
+test("a crawl map legend counts one warning in the singular", () => {
+  const legend = /<p class="art-legend">([^]*?)<\/p>/.exec(heroArtFor("/rendered-vs-static-seo-audit"))[1];
+  assert.match(legend, /<\/i>1 warning</);
+  assert.doesNotMatch(heroArtFor("/rendered-vs-static-seo-audit"), /\b1 warnings\b/);
+  for (const path of [
+    "/shopify-seo-audit",
+    "/wordpress-seo-audit",
+    "/ai-answer-readiness",
+    "/best-seo-tools-for-agencies"
+  ])
+    assert.doesNotMatch(heroArtFor(path), /\b1 warnings\b/, path);
+});
+
+test("an issue picture names each check in plain words, without the audit group's prefix", () => {
+  for (const entry of ISSUE_LIBRARY) {
+    const art = heroArtFor(`/issues/${entry.slug}`);
+    assert.doesNotMatch(art, /<strong>(AI Answer Readiness|Accessibility|Lighthouse Agentic Browsing): /, entry.slug);
+  }
+  assert.match(heroArtFor("/issues/llms-txt"), /<strong>Optional llms\.txt is not reachable<\/strong>/);
 });

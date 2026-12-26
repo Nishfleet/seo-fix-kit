@@ -18,6 +18,17 @@ import { normalizeCurrencyCode, numberOrNull } from "./dodo-client.js";
 import { reportJsonForRow } from "../../lib/report-data.js";
 import { selectFixPackRepair } from "../../../shared/fix-pack-repair-selection.js";
 
+/** @typedef {import("./catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {Pick<FixRequestRecord, "id" | "report_id" | "owner_email" | "target_url" | "target_host" | "score" | "issue_count" | "status" | "note" | "is_test" | "created_at" | "updated_at"> & Partial<FixRequestRecord>} NewFixRequest A fix request just inserted: it has only the columns it starts with */
+/** @typedef {{ id: string, url: string, target_host?: string | null, score?: number | null }} FixReportRow The audit_reports columns a fix request copies */
+/** @typedef {{ queueItemId?: unknown, queue_item_id?: unknown, issueId?: unknown, issue_id?: unknown, status?: unknown }} RepairSelection A Repair queue item, as the checkout body or a stored target names it */
+/** @typedef {{ id?: string, issue_id?: string | null, approval_status?: string | null, execution_mode?: string | null, delivery_status?: string | null }} ProposalLike A repair_proposals row, or the columns of one a check reads */
+/** @typedef {{ approved?: number, executable?: number, proposalIds?: string[], issueIds?: string[] }} SprintTargetLike */
+/** @typedef {{ status: string, total: number, created: number, executable: number, adopted?: number }} ProposalSeed */
+
+/** @param {Env} env @param {FixReportRow & { score: number | null }} reportRow @param {{ ownerEmail: string }} access @param {{ totalFindings?: unknown }} summary @param {string} note @param {string} now
+ * @param {{ isTest?: boolean, selectedRepair?: unknown }} [options]
+ * @returns {Promise<FixRequestRecord | NewFixRequest>} */
 export async function getOrCreateFixRequest(env, reportRow, access, summary, note, now, options = {}) {
   const existing = await latestFixRequestForReport(env, reportRow.id, access.ownerEmail);
   if (existing?.id) return existing;
@@ -45,6 +56,7 @@ export async function getOrCreateFixRequest(env, reportRow, access, summary, not
     )
     .run();
   if (insert?.meta?.changes === 0) {
+    /** @type {FixRequestRecord | null} */
     const raced = await env.WAITLIST_DB.prepare(
       `SELECT *
        FROM fix_requests
@@ -87,6 +99,7 @@ export async function getOrCreateFixRequest(env, reportRow, access, summary, not
   };
 }
 
+/** @param {Env} env @param {string} reportId @param {string} ownerEmail @returns {Promise<FixRequestRecord | null>} */
 export async function latestFixRequestForReport(env, reportId, ownerEmail) {
   return env.WAITLIST_DB.prepare(
     `SELECT *
@@ -99,6 +112,7 @@ export async function latestFixRequestForReport(env, reportId, ownerEmail) {
     .first();
 }
 
+/** @param {Env} env @param {Parameters<typeof ensureRepairQueueRows>[1]} access @param {string} reportId @param {Parameters<typeof ensureRepairQueueRows>[3]} [report] @param {unknown} [body] */
 export async function fixPackRepairContext(env, access, reportId, report = {}, body = {}) {
   const items = await ensureRepairQueueRows(env, access, reportId, report);
   const selection = selectFixPackRepair(items, body);
@@ -109,6 +123,7 @@ export async function fixPackRepairContext(env, access, reportId, report = {}, b
   };
 }
 
+/** @param {Env} env */
 export async function fixPackCheckoutSchemaStatus(env) {
   try {
     await env.WAITLIST_DB.prepare(
@@ -118,11 +133,12 @@ export async function fixPackCheckoutSchemaStatus(env) {
   } catch (error) {
     return {
       ok: false,
-      error: error?.message || "Fix Pack checkout metadata column is missing."
+      error: /** @type {Error | undefined} */ (error)?.message || "Fix Pack checkout metadata column is missing."
     };
   }
 }
 
+/** @param {RepairSelection | null} [selectedRepair] */
 export function checkoutRepairTarget(selectedRepair = null) {
   if (!selectedRepair) return { queueItemId: "", issueId: "", status: "" };
   return {
@@ -132,6 +148,7 @@ export function checkoutRepairTarget(selectedRepair = null) {
   };
 }
 
+/** @param {string} [value] */
 export function checkoutRepairTargetFromJson(value = "") {
   if (!value) return null;
   const parsed = parseJson(value, null);
@@ -140,6 +157,7 @@ export function checkoutRepairTargetFromJson(value = "") {
   return checkoutRepairTarget(parsed);
 }
 
+/** @param {{ checkout_repair_json?: string | null }} [fixRequest] @param {RepairSelection | null} [selectedRepair] */
 export function checkoutRepairTargetMatches(fixRequest = {}, selectedRepair = null) {
   const stored = checkoutRepairTargetFromJson(fixRequest.checkout_repair_json || "");
   if (!stored) return false;
@@ -149,6 +167,7 @@ export function checkoutRepairTargetMatches(fixRequest = {}, selectedRepair = nu
   );
 }
 
+/** @param {ProposalLike[]} [proposals] */
 export function checkoutRepairSprintTarget(proposals = []) {
   const approved = (proposals || [])
     .filter((proposal) => proposal.approval_status === "approved" && proposal.execution_mode !== "unsupported")
@@ -168,6 +187,7 @@ export function checkoutRepairSprintTarget(proposals = []) {
   };
 }
 
+/** @param {string} [value] */
 export function checkoutRepairSprintTargetFromJson(value = "") {
   if (!value) return null;
   const parsed = parseJson(value, null);
@@ -176,13 +196,13 @@ export function checkoutRepairSprintTargetFromJson(value = "") {
     offerKey: OFFER_KEYS.REPAIR_SPRINT,
     proposalIds: Array.isArray(parsed.proposalIds)
       ? parsed.proposalIds
-          .map((id) => cleanText(id, 160))
+          .map((/** @type {unknown} */ id) => cleanText(id, 160))
           .filter(Boolean)
           .sort()
       : [],
     issueIds: Array.isArray(parsed.issueIds)
       ? parsed.issueIds
-          .map((id) => cleanText(id, 160))
+          .map((/** @type {unknown} */ id) => cleanText(id, 160))
           .filter(Boolean)
           .sort()
       : [],
@@ -191,6 +211,7 @@ export function checkoutRepairSprintTargetFromJson(value = "") {
   };
 }
 
+/** @param {{ checkout_repair_json?: string | null }} [fixRequest] @param {SprintTargetLike} [current] */
 export function checkoutRepairSprintTargetMatches(fixRequest = {}, current = {}) {
   const stored = checkoutRepairSprintTargetFromJson(fixRequest.checkout_repair_json || "");
   if (!stored) return false;
@@ -202,7 +223,9 @@ export function checkoutRepairSprintTargetMatches(fixRequest = {}, current = {})
   );
 }
 
+/** @param {Env} env @param {string} reportId @param {string} ownerEmail */
 export async function repairSprintProposalsForCheckout(env, reportId, ownerEmail) {
+  /** @type {D1Result<{ id: string, issue_id: string, approval_status: string, execution_mode: string, delivery_status: string | null, report_id: string, owner_email: string, fix_request_id: string | null }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, issue_id, approval_status, execution_mode, delivery_status, report_id, owner_email, fix_request_id
      FROM repair_proposals
@@ -216,6 +239,7 @@ export async function repairSprintProposalsForCheckout(env, reportId, ownerEmail
   return rows.results;
 }
 
+/** @param {ProposalLike[]} [proposals] */
 export function repairSprintProposalSummary(proposals = []) {
   const executable = (proposals || []).filter((proposal) => proposal.execution_mode !== "unsupported");
   const approved = executable.filter((proposal) => proposal.approval_status === "approved");
@@ -230,6 +254,7 @@ export function repairSprintProposalSummary(proposals = []) {
   };
 }
 
+/** @param {Env} env @param {{ id?: string, report_id?: string, owner_email?: string }} [fixRequest] @param {ProposalLike[]} [proposals] @param {string} [now] */
 export async function attachRepairSprintProposalsToFixRequest(
   env,
   fixRequest = {},
@@ -256,6 +281,7 @@ export async function attachRepairSprintProposalsToFixRequest(
   }
 }
 
+/** @param {{ status?: number, code?: string, error?: string, message?: string, repairSprint?: unknown, proposalSummary?: unknown, request?: unknown, missing?: unknown }} [input] */
 export function repairSprintCheckoutErrorResponse({
   status = 400,
   code,
@@ -283,6 +309,8 @@ export function repairSprintCheckoutErrorResponse({
   );
 }
 
+/** @param {Env} env @param {any} report the saved report JSON (loose: buildRepairProposalsFromReport reads its own parts) @param {{ id?: string } | null} fixRequest @param {FixReportRow} reportRow @param {{ ownerEmail: string }} access @param {string} now
+ * @returns {Promise<ProposalSeed>} */
 export async function seedRepairProposalsForFixRequest(env, report, fixRequest, reportRow, access, now) {
   if (!fixRequest?.id || !report?.url) {
     return { status: "skipped", total: 0, created: 0, executable: 0 };
@@ -298,6 +326,7 @@ export async function seedRepairProposalsForFixRequest(env, report, fixRequest, 
   if (!proposals.length) return { status: "ready", total: 0, created: 0, executable: 0 };
 
   try {
+    /** @type {D1Result<{ id: string, issue_id: string | null, fix_request_id: string | null }>} */
     const existing = await env.WAITLIST_DB.prepare(
       `SELECT id, issue_id, fix_request_id
        FROM repair_proposals
@@ -306,7 +335,9 @@ export async function seedRepairProposalsForFixRequest(env, report, fixRequest, 
     )
       .bind(reportRow.id, access.ownerEmail)
       .all();
+    /** @type {Set<string>} */
     const existingIssueIds = new Set();
+    /** @type {Map<string, string>} */
     const adoptableProposalIds = new Map();
     for (const row of existing.results) {
       if (!row.issue_id) continue;
@@ -380,6 +411,7 @@ export async function seedRepairProposalsForFixRequest(env, report, fixRequest, 
   }
 }
 
+/** @param {Env} env @param {Partial<FixRequestRecord> | null} fixRequest @param {string} now @returns {Promise<ProposalSeed>} */
 export async function seedRepairProposalsForPaidFixRequest(env, fixRequest, now) {
   if (!fixRequest?.id || !fixRequest?.report_id || !fixRequest?.owner_email) {
     return { status: "skipped", total: 0, created: 0, executable: 0 };
@@ -388,6 +420,7 @@ export async function seedRepairProposalsForPaidFixRequest(env, fixRequest, now)
     return { status: "skipped", total: 0, created: 0, executable: 0 };
   }
   try {
+    /** @type {(FixReportRow & { report_json: string | null }) | null} */
     const reportRow = await env.WAITLIST_DB.prepare(
       `SELECT id, url, target_host, report_json
        FROM audit_reports
@@ -414,6 +447,7 @@ export async function seedRepairProposalsForPaidFixRequest(env, fixRequest, now)
   }
 }
 
+/** @param {Parameters<typeof fixRequestResponse>[0]} fixRequest @param {unknown} proposalSeed @param {string} [now] */
 export function fixRequestWithProposalSummary(fixRequest, proposalSeed, now) {
   return {
     ...fixRequestResponse(fixRequest, now),
@@ -421,6 +455,7 @@ export function fixRequestWithProposalSummary(fixRequest, proposalSeed, now) {
   };
 }
 
+/** @param {unknown} value @param {number} maxLength @param {unknown} fallback @returns {string} */
 export function jsonForStorage(value, maxLength, fallback) {
   const initial = JSON.stringify(value ?? fallback);
   if (initial.length <= maxLength) return initial;
@@ -431,6 +466,7 @@ export function jsonForStorage(value, maxLength, fallback) {
   return JSON.stringify(fallback);
 }
 
+/** @param {unknown} value @param {number} maxStringLength @returns {unknown} */
 function compactJsonStrings(value, maxStringLength) {
   if (typeof value === "string") return value.slice(0, maxStringLength);
   if (Array.isArray(value)) return value.map((item) => compactJsonStrings(item, maxStringLength));
@@ -440,6 +476,7 @@ function compactJsonStrings(value, maxStringLength) {
   );
 }
 
+/** @param {FixRequestRecord} row */
 export function billingPaymentResponse(row) {
   const currency = normalizeCurrencyCode(row.payment_currency || row.refund_currency || "");
   const amountMinor = numberOrNull(row.payment_amount);
@@ -476,6 +513,7 @@ export function billingPaymentResponse(row) {
   };
 }
 
+/** @param {string} [type] */
 function billingPaymentDisplayReference(type = "payment") {
   if (type === "refund") return "Dodo refund record";
   if (type === "dispute") return "Dodo dispute record";
@@ -483,6 +521,7 @@ function billingPaymentDisplayReference(type = "payment") {
   return "Dodo payment record";
 }
 
+/** @param {unknown} currentStatus @param {unknown} requestedStatus */
 export function isAllowedAdminStatusTransition(currentStatus, requestedStatus) {
   const current = normalizeFixRequestStatus(currentStatus, "new");
   const requested = normalizeFixRequestStatus(requestedStatus, current);
@@ -490,8 +529,10 @@ export function isAllowedAdminStatusTransition(currentStatus, requestedStatus) {
   return Boolean(ADMIN_FIX_REQUEST_MOVES.get(current)?.has(requested));
 }
 
+/** @param {Env} env @param {FixRequestRecord} fixRequest @param {string} finalReportId */
 export async function validateFinalReportForFixRequest(env, fixRequest, finalReportId) {
   if (!isSafeReportId(finalReportId)) return { ok: false, error: "Final rerun report was not found." };
+  /** @type {{ id: string, url: string, target_host: string | null, owner_email: string, score: number | null, summary_json: string | null, created_at: string, expires_at: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, owner_email, score, summary_json, created_at, expires_at
      FROM audit_reports

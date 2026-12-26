@@ -5,7 +5,6 @@ TS18048: 'cleaned.answers' is possibly 'undefined'.
 TS18048: 'cleaned.answers' is possibly 'undefined'.
 TS18048: 'cleaned.answers' is possibly 'undefined'.
 TS18048: 'cleaned.answers' is possibly 'undefined'.
-TS2322: Type 'string[]' is not assignable to type 'never[]'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; } | { ok: boolean; }'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; } | { ok: boolean; }'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; } | { ok: boolean; }'.

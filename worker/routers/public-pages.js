@@ -107,7 +107,7 @@ export function register(app) {
   previewFinalRoute("/changelog", (c, look) => pages.changelogHtml(originOf(c), look));
   previewFinalRoute("/issues", (c) => issuesIndexHtml(originOf(c)));
   previewFinalRoute("/checks", (c, look) => checksIndexHtml(originOf(c), look));
-  previewFinalRoute("/seo-myths", (c) => seoMythsHtml(originOf(c)));
+  previewFinalRoute("/seo-myths", (c, look) => seoMythsHtml(originOf(c), look));
   app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
   app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
   app.get("/issues/:slug", (c) => {

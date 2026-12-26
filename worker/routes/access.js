@@ -48,9 +48,19 @@ import { filterVisible } from "../lib/team-sites.js";
 import { stopHostWork } from "../lib/site-lifecycle.js";
 import { fillWorkspaceLanguage } from "../lib/workspace-settings.js";
 
+/** @typedef {import("../lib/serializers.js").SiteClaimRow & { id: string, host: string, verification_token: string }} ClaimRow A site_claims row; id, host and verification_token are NOT NULL */
+/** @typedef {{ token_hash: string, owner_email: string, expires_at: string, used_at?: string | null, code_hash?: string | null, code_attempts?: number | null }} AccessTokenRow An access_tokens row */
+/** @typedef {{ id: string, owner_email: string, status: string, max_uses: number | null, used_count: number | null, expires_at: string | null }} BetaInviteRow A beta_invites row */
+/** @typedef {{ funnelKey?: string, landingPath?: string, uiLanguage?: string }} TrackingInput The tracking fields every sign-in body carries */
+/** @typedef {{ utm?: Partial<Record<string, string>> | null, ref?: string, source?: string, landingPath?: string, timeToSubmitMs?: number, firstReferrer?: string, [field: string]: unknown }} LeadInput The waitlist and access-link body fields a lead row keeps */
+/** @typedef {{ ok: false, status: number, error: string }} InviteRefused */
+/** @typedef {{ ok: true, inviteId: string | null, accessMode: string }} InviteAccepted */
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} Fetcher */
+/** @typedef {{ fetcher?: Fetcher, privateAddressResolver?: (hostname: string) => boolean | Promise<boolean> }} VerifyOptions */
+
 const trackingFields = { funnelKey: text(64), landingPath: text(500), source: text(80), uiLanguage: text(8) };
 const firstTouchFields = { ref: text(120), firstReferrer: text(500) };
-const trackingAliases = { funnel_key: "funnelKey", landing_path: "landingPath" };
+const trackingAliases = /** @type {const} */ ({ funnel_key: "funnelKey", landing_path: "landingPath" });
 
 const botTrapFields = {
   company: z.unknown().optional().transform(Boolean),
@@ -63,6 +73,7 @@ const utmFields = {
   ...Object.fromEntries(Object.entries(utmTag).map(([key, schema]) => [`utm_${key}`, schema]))
 };
 
+/** @param {LeadInput} body */
 const utmTags = (body) => {
   const tags = Object.fromEntries(Object.keys(utmTag).map((key) => [key, body.utm?.[key] || body[`utm_${key}`] || ""]));
   if (!tags.source && body.ref) tags.source = body.ref;
@@ -85,13 +96,13 @@ const AccessLinkRequestBody = body(
     email: emailText,
     returnTo: text(2400)
   },
-  { ...trackingAliases, ownerEmail: "email", return_to: "returnTo" }
+  /** @type {const} */ ({ ...trackingAliases, ownerEmail: "email", return_to: "returnTo" })
 );
 
 const AccessLinkVerifyBody = body({ ...trackingFields, token: text(200) }, trackingAliases);
 const AccessCodeVerifyBody = body(
   { ...trackingFields, email: emailText, code: text(20) },
-  { ...trackingAliases, ownerEmail: "email" }
+  /** @type {const} */ ({ ...trackingAliases, ownerEmail: "email" })
 );
 
 const AccessBeaconBody = body(
@@ -101,7 +112,7 @@ const AccessBeaconBody = body(
 
 const BetaLoginBody = body(
   { ...trackingFields, email: email("Enter your beta email address."), inviteCode: text(200) },
-  { ...trackingAliases, password: "inviteCode" }
+  /** @type {const} */ ({ ...trackingAliases, password: "inviteCode" })
 );
 
 const SiteClaimBody = body({ host: text(500), id: text(80) }, { url: "host", claimId: "id" });
@@ -110,9 +121,11 @@ const SiteClaimBulkBody = body({
   hosts: z.array(z.unknown()).max(500).optional()
 });
 
+/** @param {Request} request @param {TrackingInput} [body] */
 const funnelKeyFromRequest = (request, body) =>
   cleanText(body?.funnelKey || request?.headers?.get?.("x-seofixkit-funnel-key") || "", 64);
 
+/** @param {TrackingInput} body @param {string} [fallback] */
 const landingPathFromRequest = (body, fallback = "/") => cleanText(body?.landingPath || fallback, 500) || fallback;
 
 const ACCESS_LINK_TTL_SECONDS = 60 * 15;
@@ -128,11 +141,14 @@ function randomAccessCode() {
   return String(values[0] % 1_000_000).padStart(6, "0");
 }
 
+/** @param {string} tokenHash @param {string} code */
 const accessCodeHash = (tokenHash, code) => sha256Hex(`access-code:${tokenHash}:${code}`);
+/** @param {unknown} value */
 const cleanAccessCode = (value) => String(value || "").replace(/[\s-]/g, "");
 
 const DEFAULT_INVITE_TTL_DAYS = 14;
 
+/** @param {Request} request @param {Env} env */
 async function joinWaitlist(request, env) {
   const parsed = await parseJsonBody(request, WaitlistBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -164,6 +180,7 @@ async function joinWaitlist(request, env) {
 
 const ACCESS_EMAIL_FAILED = "We couldn't send the email. Try again in a minute, or sign in with Google.";
 
+/** @param {Request} request @param {Env} env */
 async function requestAccessLink(request, env) {
   const parsed = await parseJsonBody(request, AccessLinkRequestBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -258,6 +275,7 @@ async function requestAccessLink(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function verifyAccessLink(request, env) {
   const parsed = await parseJsonBody(request, AccessLinkVerifyBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -268,6 +286,7 @@ async function verifyAccessLink(request, env) {
 
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
+  /** @type {AccessTokenRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT token_hash, owner_email, expires_at, used_at FROM access_tokens WHERE token_hash = ? LIMIT 1`
   )
@@ -297,6 +316,7 @@ async function verifyAccessLink(request, env) {
   return signInWithToken(request, env, body, row);
 }
 
+/** @param {Request} request @param {Env} env @param {TrackingInput} body @param {AccessTokenRow} row */
 async function signInWithToken(request, env, body, row) {
   await recordAccessEvent(env, {
     step: "access_link_verified",
@@ -329,6 +349,7 @@ async function signInWithToken(request, env, body, row) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function verifyAccessCode(request, env) {
   const parsed = await parseJsonBody(request, AccessCodeVerifyBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -342,7 +363,8 @@ async function verifyAccessCode(request, env) {
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   const now = new Date().toISOString();
-  const { results: live = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {D1Result<AccessTokenRow & { code_hash: string }>} */
+  const liveRows = await env.WAITLIST_DB.prepare(
     `SELECT token_hash, owner_email, expires_at, code_hash, code_attempts FROM access_tokens
       WHERE owner_email = ? AND purpose = 'self_serve_access' AND used_at IS NULL AND expires_at > ?
         AND code_hash IS NOT NULL
@@ -350,9 +372,11 @@ async function verifyAccessCode(request, env) {
   )
     .bind(ownerEmail, now, LIVE_ACCESS_CODES)
     .all();
+  const { results: live = [] } = liveRows;
   const expired = "This code expired or was already used. Send yourself a new one.";
   if (!live.length) return jsonNoStore({ error: expired }, 401);
 
+  /** @type {(AccessTokenRow & { code_hash: string }) | null} */
   let row = null;
   for (const candidate of live) {
     if (constantTimeEqual(await accessCodeHash(candidate.token_hash, code), candidate.code_hash)) row = candidate;
@@ -393,6 +417,7 @@ async function verifyAccessCode(request, env) {
   return signInWithToken(request, env, body, row);
 }
 
+/** @param {Request} request @param {Env} env @param {string} ownerEmail */
 async function accessCodeQuotaStatus(request, env, ownerEmail) {
   const hour = hourWindow(new Date());
   const day = dayWindow(new Date());
@@ -414,12 +439,14 @@ async function accessCodeQuotaStatus(request, env, ownerEmail) {
   ]);
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, accessUrl: string, code: string, uiLanguage?: string }} message */
 async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage = "" }) {
   const expiresMinutes = Math.max(1, Math.round(ACCESS_LINK_TTL_SECONDS / 60));
   const message = await localizedAccessLinkMessage(env, { ownerEmail, accessUrl, code, expiresMinutes, uiLanguage });
   return sendWorkerEmailWithRetry(env, { to: ownerEmail, ...message });
 }
 
+/** @param {Request} request @param {Env} env @param {string} email @param {LeadInput} [body] @param {string} [sourceFallback] @param {string} [now] */
 async function recordWaitlistLead(
   request,
   env,
@@ -429,6 +456,7 @@ async function recordWaitlistLead(
   now = new Date().toISOString()
 ) {
   const utm = utmTags(body);
+  /** @param {string} column */
   const keep = (column) =>
     `CASE WHEN COALESCE(waitlist_leads.${column}, '') <> '' THEN waitlist_leads.${column} ELSE excluded.${column} END`;
   await env.WAITLIST_DB.prepare(
@@ -459,6 +487,7 @@ async function recordWaitlistLead(
     .run();
 }
 
+/** @param {string | undefined} firstReferrer @param {Request} request */
 function externalReferrer(firstReferrer, request) {
   const own = new URL(request.url).hostname.replace(/^www\./, "");
   for (const candidate of [firstReferrer, request.headers.get("referer")]) {
@@ -474,12 +503,14 @@ function externalReferrer(firstReferrer, request) {
   return "";
 }
 
+/** @param {Request} request @param {Env} env */
 function signInOrigin(request, env) {
   const url = new URL(request.url);
   if (workerAppHost(url.host, env) || ["localhost", "127.0.0.1"].includes(url.hostname)) return url.origin;
   return String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 }
 
+/** @param {Request} request @param {Env} env */
 async function betaLogin(request, env) {
   const parsed = await parseJsonBody(request, BetaLoginBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -524,6 +555,7 @@ async function betaLogin(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function betaSession(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -539,6 +571,7 @@ async function betaSession(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function betaLogout(request, env) {
   const token = betaSessionTokenFromRequest(request);
   if (token && env.WAITLIST_DB) {
@@ -553,10 +586,12 @@ async function betaLogout(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function listSiteClaims(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
+  /** @type {D1Result<ClaimRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 50`
   )
@@ -569,6 +604,7 @@ async function listSiteClaims(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function createSiteClaim(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -583,6 +619,7 @@ async function createSiteClaim(request, env) {
   return jsonNoStore({ ok: true, site: siteClaimResponse(claim.row) });
 }
 
+/** @param {Request} request @param {Env} env */
 async function createSiteClaimsBulk(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -604,6 +641,7 @@ async function createSiteClaimsBulk(request, env) {
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} rawHost */
 async function removeOwnerSite(env, ownerEmail, rawHost) {
   const host = String(rawHost || "")
     .trim()
@@ -625,6 +663,7 @@ async function removeOwnerSite(env, ownerEmail, rawHost) {
   };
 }
 
+/** @param {Request} request @param {Env} env */
 async function removeSite(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -634,10 +673,12 @@ async function removeSite(request, env) {
   return jsonNoStore(removed);
 }
 
+/** @param {Request} request @param {Env} env */
 async function apiRemoveSite(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = decodeURIComponent(new URL(request.url).pathname.match(/^\/v1\/projects\/([^/]+)$/)?.[1] || "");
+  /** @type {{ host: string } | null} */
   const row = isSafeUuid(id)
     ? await env.WAITLIST_DB.prepare(
         `SELECT host FROM site_claims WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
@@ -646,6 +687,7 @@ async function apiRemoveSite(request, env) {
         .first()
     : null;
   if (!row?.host) return jsonNoStore({ error: "Site not found." }, 404);
+  /** @param {unknown} value */
   const bare = (value) =>
     String(value || "")
       .trim()
@@ -667,6 +709,7 @@ async function apiRemoveSite(request, env) {
   return jsonNoStore(removed);
 }
 
+/** @param {Request} request @param {Env} env */
 async function verifySiteClaim(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -675,6 +718,7 @@ async function verifySiteClaim(request, env) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const claimId = parsed.data.id;
   const host = claimHostFromInput(parsed.data.host);
+  /** @type {ClaimRow | null} */
   const row = claimId
     ? await env.WAITLIST_DB.prepare(
         `SELECT * FROM site_claims WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
@@ -698,6 +742,7 @@ async function verifySiteClaim(request, env) {
 
   const now = new Date().toISOString();
   if (await checkSiteClaim(env, row, now)) {
+    /** @type {ClaimRow | null} */
     const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`)
       .bind(row.id)
       .first();
@@ -712,6 +757,7 @@ async function verifySiteClaim(request, env) {
   await env.WAITLIST_DB.prepare(`UPDATE site_claims SET last_checked_at = ?, updated_at = ? WHERE id = ?`)
     .bind(now, now, row.id)
     .run();
+  /** @type {ClaimRow | null} */
   const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(row.id).first();
   if (!updated)
     return jsonNoStore(
@@ -721,16 +767,18 @@ async function verifySiteClaim(request, env) {
   return jsonNoStore({
     ok: true,
     verified: false,
-    site: siteClaimResponse(updated),
+    site: siteClaimResponse(/** @type {ClaimRow} selected by the id just read */ (updated)),
     message:
       "We couldn’t find the tag, DNS record or file yet. Leave it in place: we keep checking every 15 minutes for a week and verify the site as soon as it shows up."
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function apiVerifySite(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = decodeURIComponent(new URL(request.url).pathname.match(/^\/v1\/projects\/([^/]+)\/verify$/)?.[1] || "");
+  /** @type {ClaimRow | null} */
   const row = isSafeUuid(id)
     ? await env.WAITLIST_DB.prepare(
         `SELECT * FROM site_claims WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
@@ -745,12 +793,13 @@ async function apiVerifySite(request, env) {
     await env.WAITLIST_DB.prepare(`UPDATE site_claims SET last_checked_at = ?, updated_at = ? WHERE id = ?`)
       .bind(now, now, row.id)
       .run();
+  /** @type {ClaimRow | null} */
   const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(row.id).first();
   if (!updated) return jsonNoStore({ error: "Site not found." }, 404);
   return jsonNoStore({
     ok: true,
     verified,
-    project: apiProjectResponse(updated),
+    project: apiProjectResponse(/** @type {ClaimRow} selected by the id just read */ (updated)),
     ...(verified
       ? {}
       : {
@@ -759,6 +808,7 @@ async function apiVerifySite(request, env) {
   });
 }
 
+/** @param {Env} env @param {ClaimRow} row @param {string} now */
 async function checkSiteClaim(env, row, now) {
   const [metaVerified, dnsVerified, fileVerified] = await Promise.all([
     verifySiteClaimMetaTag(row.host, row.verification_token),
@@ -776,16 +826,19 @@ async function checkSiteClaim(env, row, now) {
   return true;
 }
 
+/** @param {Env} env @param {{ now?: Date, limit?: number }} [options] */
 async function recheckPendingSiteClaims(env, { now = new Date(), limit = 20 } = {}) {
   const iso = now.toISOString();
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   const quiet = new Date(now.getTime() - 10 * 60_000).toISOString();
-  const { results = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {D1Result<ClaimRow>} */
+  const pending = await env.WAITLIST_DB.prepare(
     `SELECT * FROM site_claims WHERE status = 'pending' AND revoked_at IS NULL AND created_at >= ? AND (last_checked_at
       IS NULL OR last_checked_at <= ?) ORDER BY COALESCE(last_checked_at, created_at) LIMIT ?`
   )
     .bind(since, quiet, limit)
     .all();
+  const { results = [] } = pending;
   let verified = 0;
   for (const row of results) {
     if (await checkSiteClaim(env, row, iso)) verified += 1;
@@ -796,6 +849,7 @@ async function recheckPendingSiteClaims(env, { now = new Date(), limit = 20 } = 
   return { checked: results.length, verified };
 }
 
+/** @param {string} host @param {string} token @param {VerifyOptions} [options] */
 async function verifySiteClaimMetaTag(
   host,
   token,
@@ -825,9 +879,13 @@ async function verifySiteClaimMetaTag(
   }
 }
 
+/** @param {string} host @param {string} token */
 const verifySiteClaimDns = (host, token) =>
-  dnsRecordCheck(`_seofixkit.${host}`, "TXT", (data) => normalizeDnsTxt(data).includes(siteVerificationText(token)));
+  dnsRecordCheck(`_seofixkit.${host}`, "TXT", (/** @type {any} DNS-over-HTTPS answer (vendor JSON) */ data) =>
+    normalizeDnsTxt(data).includes(siteVerificationText(token))
+  );
 
+/** @param {string} host @param {string} token @param {VerifyOptions} [options] */
 async function verifySiteClaimHttpsFile(
   host,
   token,
@@ -863,9 +921,11 @@ async function verifySiteClaimHttpsFile(
   }
 }
 
+/** @param {Response} response @param {number} maxBytes */
 async function readSmallText(response, maxBytes) {
   const reader = response.body?.getReader?.();
   if (!reader) return "";
+  /** @type {Uint8Array[]} */
   const chunks = [];
   let total = 0;
   while (total < maxBytes) {
@@ -892,6 +952,7 @@ function randomInviteCode() {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** @param {Request} request @param {Env} env */
 async function waitlistQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
   const ipHash = await requestNetworkHash(request, env);
@@ -906,6 +967,7 @@ async function waitlistQuotaStatus(request, env) {
   ]);
 }
 
+/** @param {Request} request @param {Env} env @param {string} [ownerEmail] @param {string} [inviteCodeHash] */
 async function loginQuotaStatus(request, env, ownerEmail = "", inviteCodeHash = "") {
   const hour = hourWindow(new Date());
   const ipHash = await requestNetworkHash(request, env);
@@ -939,12 +1001,14 @@ async function loginQuotaStatus(request, env, ownerEmail = "", inviteCodeHash = 
   return checkQuotaSet(env, checks);
 }
 
+/** @param {Request} request @param {Env} env @param {string} [ownerEmail] */
 async function accessLinkQuotaStatus(request, env, ownerEmail = "") {
   const checks = await accessLinkQuotaChecks(request, env, ownerEmail);
   const result = await checkQuotaSet(env, checks);
   return result.ok ? { ...result, checks } : result;
 }
 
+/** @param {Request} request @param {Env} env @param {string} [ownerEmail] */
 async function accessLinkQuotaChecks(request, env, ownerEmail = "") {
   const hour = hourWindow(new Date());
   const ipHash = await requestNetworkHash(request, env);
@@ -972,12 +1036,15 @@ async function accessLinkQuotaChecks(request, env, ownerEmail = "") {
 /** @type {string} admin_audit_log action for every sign-in with BETA_ACCESS_PASSWORD; success = 1 for a founder account, 0 when refused */
 export const ACCESS_PASSWORD_ACTION = "access-password-sign-in";
 
+/** @type {Readonly<InviteRefused>} */
 const INVITE_NOT_FOUND = Object.freeze({
   ok: false,
   status: 401,
   error: "That invite code was not found. Check it for typos, or sign in with an email link."
 });
 
+/** @param {Request} request @param {Env} env @param {string} ownerEmail @param {string} inviteCode @param {string} inviteCodeHash
+ * @returns {Promise<InviteAccepted | Readonly<InviteRefused>>} */
 async function inviteAccessStatus(request, env, ownerEmail, inviteCode, inviteCodeHash) {
   if (!inviteCode) {
     return { ok: false, status: 401, error: "Enter your invite code, or sign in with an email link instead." };
@@ -992,6 +1059,7 @@ async function inviteAccessStatus(request, env, ownerEmail, inviteCode, inviteCo
   }
 
   const now = new Date().toISOString();
+  /** @type {BetaInviteRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, status, max_uses, used_count, expires_at FROM beta_invites WHERE code_hash = ? LIMIT 1`
   )
@@ -1029,6 +1097,7 @@ async function inviteAccessStatus(request, env, ownerEmail, inviteCode, inviteCo
   return { ok: true, inviteId: row.id, accessMode: "invite" };
 }
 
+/** @param {Request} request @param {Env} env */
 async function recordAccessBeacon(request, env) {
   const parsed = await parseJsonBody(request, AccessBeaconBody);
   if (parsed.error) return new Response(null, { status: 204 });
@@ -1050,6 +1119,7 @@ async function recordAccessBeacon(request, env) {
   return new Response(null, { status: 204 });
 }
 
+/** @param {Request} request @param {Env} env */
 async function accessBeaconQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
   const ipHash = await requestNetworkHash(request, env);
