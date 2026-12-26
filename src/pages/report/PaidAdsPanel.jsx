@@ -8,6 +8,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { Link } from "../../lib/router.jsx";
 
 const CompetitorAdsPanel = lazy(() => import("./CompetitorAdsPanel.jsx"));
 
@@ -31,7 +32,7 @@ function OpenaiAccountSection({ account, reportId }) {
         Last {account.days} days: {money(totals.spend)} spent, {formatCount(totals.impressions)} impressions,{" "}
         {formatCount(totals.clicks)} clicks ({totals.ctr}% CTR)
         {totals.clicks ? <>, {money(totals.cpc)} a click</> : ""}. Compare it with how often ChatGPT names you for free
-        on <a href="/beta/ai-visibility">AI visibility</a>.
+        on <Link to="/beta/ai-visibility">AI visibility</Link>.
       </p>
       <TableExport
         filename="chatgpt-ads-campaigns"

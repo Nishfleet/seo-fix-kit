@@ -5,6 +5,7 @@ import { CopyButton } from "../../../components/CopyButton.jsx";
 import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { enc, failedEmailKinds, plural } from "./helpers.js";
 import { IntakeLink } from "./Intake.jsx";
+import { Link } from "../../../lib/router.jsx";
 
 export const LockedCard = () => (
   <section className="app-card agency-locked" aria-labelledby="agency-locked">
@@ -19,9 +20,9 @@ export const LockedCard = () => (
       booking link, give clients their own portal on your domain, and keep a dated log of every fix. Included with
       Agency Workspace.
     </p>
-    <a className="app-button" href="/beta/billing">
+    <Link className="app-button" to="/beta/billing">
       See Agency Workspace
-    </a>
+    </Link>
   </section>
 );
 
@@ -90,7 +91,7 @@ export function Attention({ awaiting, newIntake, emailFailures = null, onOpen, o
             your approval before {awaiting.length === 1 ? "it emails" : "they email"} out.
           </span>
           {awaiting.length === 1 ? (
-            <a href={`/beta/reports/${enc(awaiting[0].awaitingApproval.reportId)}#client-summary`}>Review</a>
+            <Link to={`/beta/reports/${enc(awaiting[0].awaitingApproval.reportId)}#client-summary`}>Review</Link>
           ) : (
             <button className="text-button" onClick={() => onOpen(awaiting[0].host)} type="button">
               Review

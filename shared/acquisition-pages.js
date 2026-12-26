@@ -352,6 +352,81 @@ export const COMPARISONS = [
       "You want the evidence for each problem from a rendered page, and a rerun that proves each fix.",
       "Some clients want a one-off fix for one report rather than another monthly subscription."
     ]
+  },
+  {
+    slug: "peec-ai",
+    rival: "Peec AI",
+    rivalUrl: "https://peec.ai/",
+    summary:
+      "Peec AI is an AI search analytics platform for marketing teams and agencies. Its product pages say it tracks how often AI answers mention a brand, where it is placed, the tone and its share of voice against competitors. SEO Fix Kit tracks AI answers too, and puts them next to an audit of your own pages that finds why they are not cited and ships the fixes.",
+    theyWin: [
+      "AI search is the whole product: its visibility page reports visibility, position, sentiment and share of voice for each tracked prompt, against the competitors you pick.",
+      "Mentions and citations kept apart: its Perplexity tracker page separates a brand named in the answer from a source link, and lists the pages each prompt cites.",
+      "Its product pages cover ChatGPT, Perplexity, Gemini, Google AI Overviews and Google AI Mode, with more models on larger plans.",
+      "A shopping module for how products show up in ChatGPT Shopping and Perplexity, and a list of recommended actions.",
+      "An MCP connection, so its visibility data can be asked about from inside ChatGPT."
+    ],
+    weWin: [
+      "The tracking sits next to a site audit: every audited page is loaded in Chromium, and AI answer readiness problems come with a fix you can ship and a rerun that proves it.",
+      "Each answer that names you is read for its tone, the objections it raises and any claim that contradicts the facts on your own site.",
+      "A lost citation sends one alert per check, by email, webhook or chat, and the top three losses each get a drafted answer and FAQ markup to win them back.",
+      "Sites that AI answers cite, but that never mention you, join one ranked list of sites to ask for a link, with contact pages and a drafted email for each.",
+      "A one-time Fix Pack unlocks one report with no subscription; AI answer tracking comes with Pro and Agency Workspace."
+    ],
+    costs:
+      "Peec AI's pricing page sells monthly plans sized by how many prompts are tracked, with Enterprise on request. See its pricing page for current prices.",
+    sources: [
+      { label: "AI visibility page", url: "https://peec.ai/product/ai-visibility", checked: "2026-12-26" },
+      { label: "Perplexity tracker page", url: "https://peec.ai/perplexity-visibility-tracker", checked: "2026-12-26" },
+      { label: "pricing page", url: "https://peec.ai/pricing", checked: "2026-12-26" }
+    ],
+    bestFor:
+      "Choose Peec AI if AI search visibility is the whole job and you want sentiment and share of voice across many engines in one dashboard. Choose SEO Fix Kit if you want that tracking beside an audit that finds why your pages are not cited and ships the fixes.",
+    whySwitch: [
+      "You can see that AI answers skip you, but not which problems on your own pages to fix first.",
+      "You want an alert when a citation is lost, with a drafted answer to win it back.",
+      "You would rather pay for the site audit, its fixes and AI answer tracking in one plan than run two tools."
+    ]
+  },
+  {
+    slug: "otterly-ai",
+    rival: "Otterly.AI",
+    rivalUrl: "https://otterly.ai/",
+    summary:
+      "Otterly.AI is an AI search monitoring tool. Its site says it runs your own prompts across AI engines and records mentions, citations, sentiment and share of voice, with a GEO audit of your pages alongside. SEO Fix Kit tracks AI answers as part of a full site audit that renders every page, fixes what it finds and proves each fix with a rerun.",
+    theyWin: [
+      "Many engines: its help centre lists Google AI Overviews, ChatGPT, Perplexity, Google AI Mode, Gemini, Bing AI Mode, Claude, Grok, DeepSeek, Meta AI and Naver among the engines it supports.",
+      "Its prompt tracker keeps each full answer, and lets you pick a daily or weekly check for each prompt.",
+      "A GEO audit with a crawlability checker for AI bots and a content checker, each with a downloadable report.",
+      "Reports as PDF and CSV, plus API and MCP access, according to its page for SEO teams.",
+      "It also runs as an app inside Semrush, according to its Semrush app page."
+    ],
+    weWin: [
+      "A full SEO audit in the same account: every audited page is rendered in Chromium, compared with its raw HTML, and each problem shows its evidence.",
+      "Fixes are shipped, not just listed: code to paste, a GitHub pull request or a previewed CMS change you can undo, then a rerun marks each one fixed or still open.",
+      "Each answer that names you is read for tone, objections and claims that contradict your own site's facts, and lost citations come with drafted answers to win them back.",
+      "Pages that AI answers cite join one ranked list of sites to ask for a link, with contact pages found and a drafted email.",
+      "A one-time Fix Pack unlocks a single report with no subscription; AI answer tracking comes with Pro and Agency Workspace."
+    ],
+    costs:
+      "Otterly.AI's pricing page sells monthly self-serve plans sized by how many prompts it checks, with custom Enterprise plans. See its pricing page for current prices.",
+    sources: [
+      { label: "home page", url: "https://otterly.ai/", checked: "2026-12-26" },
+      {
+        label: "list of supported engines",
+        url: "https://help.otterly.ai/which-ai-searches-does-otterlyai-support",
+        checked: "2026-12-26"
+      },
+      { label: "prompt tracker page", url: "https://otterly.ai/features/ai-prompt-tracker", checked: "2026-12-26" },
+      { label: "pricing page", url: "https://otterly.ai/pricing", checked: "2026-12-26" }
+    ],
+    bestFor:
+      "Choose Otterly.AI if you want the widest list of AI engines checked daily or weekly at a self-serve price. Choose SEO Fix Kit if you want AI answer tracking inside a site audit that ships the fixes and proves them with a rerun.",
+    whySwitch: [
+      "Your AI search report shows where you are missing, but fixing the pages behind it is a separate job in another tool.",
+      "You want problems on your own pages ranked by the traffic behind them and fixed in your CMS or a pull request.",
+      "You want one subscription for the audit, the fixes and the AI answer tracking."
+    ]
   }
 ];
 

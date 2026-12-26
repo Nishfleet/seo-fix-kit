@@ -34,6 +34,7 @@ import {
 } from "../../lib/home-summary.js";
 import { issuePatternKey } from "../../../shared/fix-patterns.js";
 import "./home-new.css";
+import { Link } from "../../lib/router.jsx";
 
 const RANGES = [
   { value: "4", label: "4 weeks" },
@@ -119,7 +120,7 @@ function SinceLastCheck({ progress, lastCheck }) {
           <ul className="nl-home-changes">
             {shown.map((item, index) => (
               <li key={`${item.kind}-${item.title}-${index}`}>
-                <a href={item.sites.length > 1 ? "/beta/reports" : changeHref(item.sites[0])}>
+                <Link to={item.sites.length > 1 ? "/beta/reports" : changeHref(item.sites[0])}>
                   <span className={`nl-home-tag${item.kind === "new" ? " nl-bad" : ""}`}>
                     {item.kind === "new" ? "New" : "Fixed"}
                   </span>
@@ -132,14 +133,14 @@ function SinceLastCheck({ progress, lastCheck }) {
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
-                </a>
+                </Link>
               </li>
             ))}
             {more > 0 && (
               <li>
-                <a className="nl-home-more" href="/beta/reports">
+                <Link className="nl-home-more" to="/beta/reports">
                   {`${more.toLocaleString("en-GB")} more`}
-                </a>
+                </Link>
               </li>
             )}
           </ul>
@@ -166,21 +167,21 @@ function SinceLastCheck({ progress, lastCheck }) {
             const site = progress.find((entry) => entry.host === change.host);
             return (
               <li key={change.host}>
-                <a href={site?.reportPath || `/beta/sites/${encodeURIComponent(change.host)}`}>
+                <Link to={site?.reportPath || `/beta/sites/${encodeURIComponent(change.host)}`}>
                   <span className={`nl-home-tag${change.score < 0 ? " nl-bad" : ""}`}>{signed(change.score)}</span>
                   <span className="nl-home-change-title nl-host-cell" title={change.host}>
                     {change.host}
                   </span>
                   <span className="nl-caption">{problemShift(kinds.get(change.host))}</span>
-                </a>
+                </Link>
               </li>
             );
           })}
           {changes.length > shown.length && (
             <li>
-              <a className="nl-home-more" href="/beta/sites">
+              <Link className="nl-home-more" to="/beta/sites">
                 {`${(changes.length - shown.length).toLocaleString("en-GB")} more`}
-              </a>
+              </Link>
             </li>
           )}
         </ul>
@@ -240,7 +241,7 @@ function Glance({ glance }) {
     <Panel className="nl-home-panel">
       <Card className="nl-home-glance">
         {ai && (
-          <a className="nl-home-glance-item" href="/beta/ai-visibility">
+          <Link className="nl-home-glance-item" to="/beta/ai-visibility">
             <Figure
               label="AI visibility"
               note={
@@ -250,12 +251,12 @@ function Glance({ glance }) {
               }
               value={`${ai.named} of ${ai.answers}`}
             />
-          </a>
+          </Link>
         )}
         {clicks && (
-          <a
+          <Link
             className="nl-home-glance-item"
-            href={clicks.host ? `/beta/sites/${encodeURIComponent(clicks.host)}#connections` : "/beta/sites"}
+            to={clicks.host ? `/beta/sites/${encodeURIComponent(clicks.host)}#connections` : "/beta/sites"}
           >
             <Figure
               bad={clickChange != null && clickChange < 0}
@@ -264,7 +265,7 @@ function Glance({ glance }) {
               note={`last ${clicks.days} days, to ${shortDate(clicks.through)}`}
               value={clicks.clicks.toLocaleString("en-GB")}
             />
-          </a>
+          </Link>
         )}
       </Card>
     </Panel>
@@ -549,14 +550,14 @@ export function HomeNew({
                     <SinceLastCheck lastCheck={lastCheck} progress={progress} />
                   </Card>
                 )}
-                <Card action={fixesHref ? <a href={fixesHref}>All fixes</a> : null} fill title="Fix next">
+                <Card action={fixesHref ? <Link to={fixesHref}>All fixes</Link> : null} fill title="Fix next">
                   {fixList.length ? (
                     <ol className="nl-home-fixes">
                       {rankFixes(fixList, issuePatternKey)
                         .slice(0, FIX_NEXT_ROWS)
                         .map(({ item, hosts, low, high }) => (
                           <li key={item.id}>
-                            <a className="nl-home-fix" href={fixHref(item, hosts, fixesHref)}>
+                            <Link className="nl-home-fix" to={fixHref(item, hosts, fixesHref)}>
                               <span
                                 className={`nl-home-sev nl-home-sev-${item.severity || "notice"}`}
                                 aria-hidden="true"
@@ -586,7 +587,7 @@ export function HomeNew({
                                   –<span className="nl-visually-hidden"> points not known yet</span>
                                 </span>
                               )}
-                            </a>
+                            </Link>
                           </li>
                         ))}
                     </ol>

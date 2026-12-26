@@ -142,6 +142,7 @@ function monitorRegressionItem(report, response, monitoredReportIds) {
   const issue = (delta.newIssues || [])[0] || (delta.persistentIssues || [])[0] || {};
   const severity = issue.severity || (criticalDelta > 0 ? "critical" : "warning");
   const targetHost = response.targetHost || hostname(response.url);
+  const worse = [newIssues, criticalDelta, warningDelta].find((count) => count > 0) || 0;
   return {
     id: `monitor-regression:${reportId}`,
     kind: "monitor_regression",
@@ -149,9 +150,7 @@ function monitorRegressionItem(report, response, monitoredReportIds) {
     reportPath: response.reportPath,
     targetHost,
     issueId: "",
-    title:
-      issue.title ||
-      `${newIssues || criticalDelta || warningDelta} problem${newIssues === 1 ? "" : "s"} new or worse since the last run`,
+    title: issue.title || `${worse} problem${worse === 1 ? "" : "s"} new or worse since the last run`,
     severity,
     status: "regressed",
     actionMode: "self_serve",

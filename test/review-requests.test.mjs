@@ -360,3 +360,17 @@ test("the review link placeholder is filled whatever its case, and never left in
   const sms = reviewSms({ sms: "Review us: {Review Link}", name: "", reviewLink: LINK, tracked: "T" });
   assert.equal(sms, "Review us: T Reply STOP to opt out.");
 });
+
+test("a customer name with dollar signs is written as typed", () => {
+  const email = reviewEmail({
+    subject: "S",
+    body: "Hi {first name}, thanks!",
+    name: "Ca$$h Lee",
+    reviewLink: LINK,
+    tracked: "T",
+    unsubscribe: "U"
+  });
+  assert.match(email.body, /^Hi Ca\$\$h, thanks!/);
+  const odd = reviewSms({ sms: "Hi {first name}: {review link}", name: "$'x", reviewLink: LINK, tracked: "T" });
+  assert.equal(odd, "Hi $'x: T Reply STOP to opt out.");
+});

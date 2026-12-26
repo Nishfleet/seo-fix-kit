@@ -7,6 +7,8 @@ const PAGES = [
   { path: "/vs/screaming-frog", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
   { path: "/vs/search-atlas-otto", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
   { path: "/vs/alli-ai", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
+  { path: "/vs/peec-ai", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
+  { path: "/vs/otterly-ai", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
   { path: "/privacy", shows: ".legal-body > .legal-subhead", count: [".legal-toc a", 8] },
   { path: "/terms", shows: ".legal-body > .byline" },
   { path: "/dpa", shows: ".legal-body > .eyebrow" },

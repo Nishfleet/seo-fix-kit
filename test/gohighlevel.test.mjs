@@ -415,3 +415,25 @@ test("two refreshes at once spend the refresh token once, and a lost race keeps 
     "a real expiry is queued for a connection.broken alert"
   );
 });
+
+test("saving a sub-account that is disconnected at the same moment asks to connect it again", async (t) => {
+  const { call, db, env } = world(t);
+  await call("/api/gohighlevel/callback?code=loc-code");
+  let saved = false;
+  env.WAITLIST_DB = new Proxy(db, {
+    get(target, key) {
+      if (key === "prepare")
+        return (sql) => {
+          if (sql.includes("UPDATE ghl_connections SET target_host")) saved = true;
+          if (saved && sql.startsWith("SELECT * FROM ghl_connections"))
+            return { bind: () => ({ first: async () => null }) };
+          return target.prepare(sql);
+        };
+      const value = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  const response = await call("/api/gohighlevel/locations/loc_1", { method: "PUT", body: { host: "shop.example" } });
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).error, "Connect that HighLevel sub-account first.");
+});

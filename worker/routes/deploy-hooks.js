@@ -13,7 +13,7 @@ import { ownerReportRow } from "../lib/report-data.js";
 import { openJson, sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { randomToken, sha256Hex } from "../lib/security.js";
 import { parseJson } from "../lib/text.js";
-import { runAuditSchedule } from "./audits.js";
+import { runAuditSchedule, SCHEDULE_PLAN_PAUSED } from "./audits.js";
 import { hasFounderAccess } from "../lib/founder-access.js";
 
 const TOKEN_PREFIX = "sfk_deploy_";
@@ -200,7 +200,8 @@ export async function receiveDeployHook(request, env, params, options = {}) {
   if (!claimed.meta?.changes) return skip(debounceMessage);
   const startAudit = options.startAudit || runAuditSchedule;
   const jobId = await startAudit(env, schedule);
-  if (!jobId) return skip("An audit is already running for this site.");
+  if (jobId?.skipped === "plan") return skip(SCHEDULE_PLAN_PAUSED);
+  if (typeof jobId !== "string" || !jobId) return skip("An audit is already running for this site.");
   await recordDeploy(env, hook, {
     provider,
     url,

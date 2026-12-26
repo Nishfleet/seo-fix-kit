@@ -980,7 +980,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled),
+  :root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled, [aria-disabled="true"]),
   :root[data-look="new"] .app-shell .action-link:not(.paid-action):hover:not(:disabled) {
     background: var(--surface-well);
   }
@@ -3599,24 +3599,67 @@
   }
 }
 
-/* The Insights view loads as stacked panels, each an eyebrow, heading, paragraph and content block like the panels
-   it stands in for, so the view's first panels land where the skeleton drew them. */
+/* The Insights view loads in the shape that replaces it: the overview well of tool tiles (the same padding, tile
+   height and gaps as .nl-insights-overview), an open card for a tool that read this audit, then the folded rows of the
+   tools to set up. */
 :root[data-look="new"] .nl-skel-insights {
   display: grid;
-  gap: 48px;
+  gap: 40px;
   min-width: 0;
 }
 
-:root[data-look="new"] .nl-skel-insight {
+:root[data-look="new"] .nl-skel-insights-overview {
+  background: var(--surface-well);
+  border-radius: var(--radius-lg);
+  display: grid;
+  gap: 20px;
+  padding: 20px;
+}
+
+:root[data-look="new"] .nl-skel-insights-name {
+  height: 12px;
+  margin-block: 1.5px 9.5px;
+  width: 112px;
+}
+
+:root[data-look="new"] .nl-skel-insights-tiles > div {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+:root[data-look="new"] .nl-skel-insights-tile {
+  background: var(--surface-card);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  box-sizing: border-box;
+  height: 61px;
+}
+
+:root[data-look="new"] .nl-skel-insights-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-skel-insights-card {
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  padding: 4px 24px;
+}
+
+:root[data-look="new"] .nl-skel-insights-summary {
+  height: 14px;
+  margin-block: 15px;
+  width: 180px;
+}
+
+:root[data-look="new"] .nl-skel-insights-body {
+  border-block-start: 1px solid var(--line-2);
   display: grid;
   gap: 10px;
   justify-items: start;
-  min-width: 0;
-}
-
-:root[data-look="new"] .nl-skel-insight-eyebrow {
-  height: 12px;
-  width: 120px;
+  padding-block: 20px;
 }
 
 :root[data-look="new"] .nl-skel-insight-title {
@@ -3633,6 +3676,40 @@
   height: 160px;
   margin-top: 8px;
   width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-insights-row {
+  background: none;
+  border-block-start: 1px solid var(--line-2);
+  border-radius: 0;
+  height: 45px;
+  position: relative;
+}
+
+:root[data-look="new"] .nl-skel-insights-row::before {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  content: "";
+  height: 12px;
+  inset: 16px auto auto 16px;
+  position: absolute;
+  width: 140px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-insights-overview {
+    padding: 16px;
+  }
+
+  :root[data-look="new"] .nl-skel-insights-tiles > div {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  :root[data-look="new"] .nl-skel-insights-card {
+    border-radius: 0;
+    border-width: 1px 0 0;
+    padding: 0;
+  }
 }
 
 /* Pages that load their code on first visit (Settings, AI visibility, Clients) load inside the same page frame as
