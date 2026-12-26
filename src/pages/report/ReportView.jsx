@@ -65,6 +65,7 @@ import {
 } from "./ImportedDataPanels.jsx";
 import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.jsx";
 import { FixKitCodeHosts, FixKitDownload } from "./FixKitPanel.jsx";
+import { LoadError } from "../../components/AppStates.jsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { awaitingFirstAnswer } from "../../lib/queries.js";
 import { clientToolsQuery, fixKitQuery } from "./report-view-queries.js";
@@ -657,12 +658,14 @@ function ReportPage({
   }, [queryClient, original, unlockUnknown]);
   const fixesUnlocked = Boolean(fixKit?.unlocked);
   const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
+  const filesFailed = fixKitEnabled && !fixKit && fixKitLoad.errorUpdatedAt > 0;
+  const fixesLocked = !fixesUnlocked && !filesFailed;
   useEffect(() => {
     if (!newLook || !fixesUnlocked) return;
     loadCmsFixPanel().catch(() => {});
     loadReportAssistant().catch(() => {});
   }, [newLook, fixesUnlocked]);
-  const filesNeedFixPack = !fixesUnlocked && !fixPackBought && !report.teaser && topFixes.length > 0;
+  const filesNeedFixPack = fixesLocked && !fixPackBought && !report.teaser && topFixes.length > 0;
   const proposals = report.repairProposals?.length > 0 &&
     (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
       <RepairProposalPanel
@@ -1092,7 +1095,7 @@ function ReportPage({
               }}
               offer={
                 !fixPackBought &&
-                !fixesUnlocked &&
+                fixesLocked &&
                 topFixes.length > 0 && (
                   <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
                     <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
@@ -1184,6 +1187,9 @@ function ReportPage({
           </section>
         )}
         <ServedErrorNotice report={report} />
+        {filesFailed && (
+          <LoadError error={fixKitLoad.error} what="the fix files" onRetry={() => fixKitLoad.refetch()} />
+        )}
         {report.id && (
           <Suspense fallback={null}>
             <FirstReportTour heading={headingRef} />
@@ -1397,7 +1403,7 @@ function ReportPage({
                 )}
               </section>
 
-              {!fixPackBought && !fixesUnlocked && !newLook && (
+              {!fixPackBought && fixesLocked && !newLook && (
                 <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
                   <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
                 </section>
