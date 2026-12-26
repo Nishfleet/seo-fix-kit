@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Icon } from "../../components/Icon.jsx";
 import { StatusLabel } from "../../components/look/Look.jsx";
 import { Link } from "../../lib/router.jsx";
 import {
@@ -11,6 +10,38 @@ import {
 } from "../../lib/integration-status-queries.js";
 
 const TONES = /** @type {const} */ ({ good: "good", warn: "warning", muted: "neutral" });
+
+const MARKS = /** @type {const} */ ({
+  google: { letters: "G", color: "#4285f4" },
+  bing: { letters: "b", color: "#00809d" },
+  microsoft: { letters: "M", color: "#0067b8" },
+  openai: { letters: "C", color: "#0d8a6a" },
+  highlevel: { letters: "HL", color: "#1b6fd8" },
+  cms: { letters: "W", color: "#21759b" },
+  github: { letters: "GH", color: "#24292f" }
+});
+
+/** @param {{ kind: keyof typeof MARKS }} props
+ * The partner's mark: its initials on a tile in its brand colour, drawn here rather than copied from a logo file. */
+function PartnerMark({ kind }) {
+  const { letters, color } = MARKS[kind];
+  return (
+    <svg data-mark={kind} focusable="false" viewBox="0 0 32 32">
+      <rect fill={color} height="32" rx="8" width="32" />
+      <text
+        dominantBaseline="central"
+        fill="#fff"
+        fontSize={letters.length > 1 ? 12 : 16}
+        fontWeight="700"
+        textAnchor="middle"
+        x="16"
+        y="16.5"
+      >
+        {letters}
+      </text>
+    </svg>
+  );
+}
 
 /** @param {{ isError?: boolean, data?: any }} query */
 function stateOf(query) {
@@ -34,49 +65,49 @@ export function IntegrationsList() {
   const rows = [
     {
       name: "Google Search Console and Analytics",
-      icon: "search",
+      mark: "google",
       text: "Real queries, clicks and conversions in every audit.",
       state: stateOf(google),
       to: "/beta/sites?google=open"
     },
     {
       name: "Bing Webmaster Tools",
-      icon: "browser",
+      mark: "bing",
       text: "Links pointing at your pages, checked every audit.",
       state: stateOf(bing),
       to: "/beta/sites?bing=open"
     },
     {
       name: "Microsoft Advertising",
-      icon: "receipt",
+      mark: "microsoft",
       text: "Wasted spend and negative keywords.",
       state: stateOf(microsoft),
       to: "/beta/sites?microsoft=open"
     },
     {
       name: "ChatGPT ads",
-      icon: "sparkle",
+      mark: "openai",
       text: "ChatGPT ad spend next to how often ChatGPT names you.",
       state: stateOf(openai),
       to: "/beta/sites?openai=open"
     },
     {
       name: "HighLevel",
-      icon: "people",
+      mark: "highlevel",
       text: "Widget leads become contacts and opportunities.",
       state: stateOf(highlevel),
       href: "#highlevel-title"
     },
     {
       name: "Your CMS",
-      icon: "file",
+      mark: "cms",
       text: "Publish fixes to WordPress, Ghost, Contentful and more.",
       state: { label: "Per site", tone: "muted" },
       to: "/beta/sites"
     },
     {
       name: "GitHub",
-      icon: "code",
+      mark: "github",
       text: "Open a pull request from a report’s fixes.",
       state: { label: "From a report", tone: "muted" },
       to: "/beta/reports"
@@ -98,12 +129,8 @@ export function IntegrationsList() {
       <ul className="settings-list integrations-list">
         {rows.map((row) => (
           <li key={row.name}>
-            <span
-              aria-hidden="true"
-              className="integrations-mark"
-              data-tone={row.state.tone === "good" ? "good" : "neutral"}
-            >
-              <Icon name={row.icon} size={16} />
+            <span aria-hidden="true" className="integrations-mark" data-tone={TONES[row.state.tone]}>
+              <PartnerMark kind={/** @type {keyof typeof MARKS} */ (row.mark)} />
             </span>
             <span className="integrations-text">
               <strong>{row.name}</strong>

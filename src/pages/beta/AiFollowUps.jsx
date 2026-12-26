@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
-import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAiFollowUps, trackAiFollowUp, updateAiVisibilitySite } from "../../lib/requests.js";
@@ -34,7 +34,9 @@ export function AiFollowUps({ id }) {
         Track the ones your buyers would ask.
       </p>
       {!data.questions.length ? (
-        <p className="app-card-subtle">No suggested questions yet. They appear after the next check.</p>
+        <EmptyState art="answers" icon="sparkle">
+          No suggested questions yet. They appear after the next check.
+        </EmptyState>
       ) : (
         <ul className="aiv-ideas" aria-label="Suggested follow-up questions">
           {data.questions.map((row) => (

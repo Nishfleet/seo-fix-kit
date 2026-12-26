@@ -2533,6 +2533,102 @@
   fill: var(--bad);
 }
 
+:root[data-look="new"] .app-empty-art .ev-paid {
+  fill: color-mix(in srgb, var(--accent-line) 22%, transparent);
+}
+
+:root[data-look="new"] .app-empty-art .ev-mark {
+  fill: var(--art-accent);
+}
+
+:root[data-look="new"] .app-empty-art .ev-dash {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 3;
+}
+
+:root[data-look="new"] .app-empty-art .ev-check {
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+/* A page-level empty state (size "page": the whole page is the empty list, such as Reports, a site with no audit or
+   AI visibility before the plan) is one centred composition at Stripe's scale: a larger drawing, a heading, one
+   sentence and the action under it. Hairlines keep their weight as the drawing grows. Empty states inside a card stay
+   the compact row above. */
+:root[data-look="new"] .app-empty-state[data-size="page"] {
+  align-items: center;
+  flex-direction: column;
+  gap: 24px;
+  justify-content: center;
+  margin-inline: auto;
+  max-width: 520px;
+  padding: 64px 16px 72px;
+  text-align: center;
+}
+
+:root[data-look="new"] .app-empty-state[data-size="page"] .app-empty-visual:has(> .app-empty-art) {
+  height: 150px;
+  width: 220px;
+}
+
+:root[data-look="new"]
+  .app-empty-state[data-size="page"]
+  .app-empty-art
+  :is(.ev-card, .ev-rule, .ev-off, .ev-button, .ev-dash) {
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+
+:root[data-look="new"] .app-empty-state[data-size="page"] .app-empty-body {
+  align-items: center;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 0;
+}
+
+:root[data-look="new"] .app-empty-state[data-size="page"] .app-empty-title {
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  line-height: 28px;
+}
+
+:root[data-look="new"] .app-empty-state[data-size="page"] .app-empty {
+  line-height: 1.5;
+  max-width: 46ch;
+}
+
+:root[data-look="new"] .app-empty-state[data-size="page"] .app-empty-action {
+  align-items: center;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] .app-empty-state[data-size="page"] {
+    gap: 20px;
+    padding: 40px 8px 48px;
+  }
+
+  :root[data-look="new"] .app-empty-state[data-size="page"] .app-empty-visual:has(> .app-empty-art) {
+    height: 120px;
+    width: 176px;
+  }
+
+  :root[data-look="new"] .app-empty-state[data-size="page"] .app-empty-title {
+    font-size: 18px;
+    line-height: 26px;
+  }
+}
+
 /* The ghost picture: three soft bars in the tone's colour, drawn as rows, share bars, a rising score line or a pair
    of teammates. */
 :root[data-look="new"] .app-empty-ghost {
@@ -3698,7 +3794,8 @@
   width: 36px;
 }
 
-/* Integrations: each row leads with a small mark (a plain icon in a tile, green once connected). */
+/* Integrations: each row leads with the partner's mark (its initials on a tile in its brand colour, ringed so a dark
+   tile still reads on a dark page). Once connected, a green dot sits on the mark's corner (amber when it needs attention), matching the status. */
 :root[data-look="new"] .integrations-list li {
   justify-content: flex-start;
 }
@@ -3708,20 +3805,35 @@
 }
 
 :root[data-look="new"] .integrations-mark {
-  align-items: center;
-  background: var(--surface-well);
   border-radius: 8px;
-  color: var(--ink-2);
+  box-shadow: 0 0 0 1px var(--line-1);
   display: inline-flex;
   flex: none;
   height: 32px;
-  justify-content: center;
+  position: relative;
   width: 32px;
 }
 
-:root[data-look="new"] .integrations-mark[data-tone="good"] {
-  background: var(--accent-soft);
-  color: var(--accent);
+:root[data-look="new"] .integrations-mark > svg {
+  display: block;
+  font-family: inherit;
+  height: 100%;
+  width: 100%;
+}
+
+:root[data-look="new"] .integrations-mark:is([data-tone="good"], [data-tone="warning"])::after {
+  background: var(--tone-good);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface-card);
+  content: "";
+  height: 8px;
+  inset: -2px -2px auto auto;
+  position: absolute;
+  width: 8px;
+}
+
+:root[data-look="new"] .integrations-mark[data-tone="warning"]::after {
+  background: var(--warn);
 }
 
 /* Settings: the first block on a settings tab (the plan on Billing, the profile on General) is the primary one, in a
