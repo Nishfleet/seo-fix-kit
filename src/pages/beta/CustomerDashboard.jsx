@@ -79,7 +79,7 @@ function ReportRows({ reports, detailed = false }) {
           )}
           {detailed && (
             <span role="cell" className="app-table-num">
-              {Number(item.toFix ?? item.totalFindings ?? 0).toLocaleString("en-US")}
+              {item.toFixPending ? "–" : Number(item.toFix ?? item.totalFindings ?? 0).toLocaleString("en-US")}
             </span>
           )}
           <span role="cell" className="app-table-muted">

@@ -191,7 +191,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                   </Link>
                   <span className="rl-sub">
                     <span className={change < 0 ? "nl-bad" : undefined}>{changeText(item.scoreChange)}</span>
-                    {` · ${item.notScored ? "–" : count(item.toFix ?? item.totalFindings)} to fix`}
+                    {` · ${item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)} to fix`}
                   </span>
                 </td>
                 <td className="nl-num rl-score">
@@ -199,7 +199,9 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 </td>
                 <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
                 <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
-                <td className="nl-num rl-wide">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
+                <td className="nl-num rl-wide">
+                  {item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)}
+                </td>
                 <td className="rl-date">
                   <ReportDate value={item.createdAt || item.savedAt || item.generatedAt} />
                 </td>

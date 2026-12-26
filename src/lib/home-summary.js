@@ -29,6 +29,16 @@ export function trendWait(checks) {
 /** @param {{ toFix?: number | null, issuesNow?: number | null } | null | undefined} site */
 export const toFixOf = (site) => Number(site?.toFix ?? site?.issuesNow) || 0;
 
+/** @param {Array<{ toFix?: number | null, issuesNow?: number | null, toFixPending?: boolean }>} sites
+ * @returns {number | null} problems to fix across the sites, or null while any site's report is still waiting to be
+ * counted, so a total is never shown and then changed.
+ */
+export const toFixTotal = (sites) =>
+  sites.some((site) => site.toFixPending) ? null : sites.reduce((sum, site) => sum + toFixOf(site), 0);
+
+/** @param {{ toFix?: number | null, issuesNow?: number | null, toFixPending?: boolean } | null | undefined} site */
+export const toFixText = (site) => (site?.toFixPending ? "–" : toFixOf(site).toLocaleString("en-GB"));
+
 /** @param {unknown} value */
 function time(value) {
   const at = new Date(/** @type {string} */ (value)).getTime();
@@ -216,9 +226,11 @@ export function fallingSites(sites) {
 export function homeTitle({ now, before, checks, sites, period, problems, falling, reasonFor = () => "" }) {
   if (now == null) return { lead: "Home", rest: "" };
   const value = Math.round(now);
-  const counts = `${sites > 1 ? `${many(sites, "site")}, ` : ""}${problems.toLocaleString("en-GB")} to fix.`;
+  const toFix = problems == null ? "" : `${problems.toLocaleString("en-GB")} to fix`;
+  const counts =
+    [sites > 1 ? many(sites, "site") : "", toFix].filter(Boolean).join(", ") + (sites > 1 || toFix ? "." : "");
   if (checks <= 1)
-    return { lead: "Your first check is done.", rest: `Score ${value}, ${problems.toLocaleString("en-GB")} to fix.` };
+    return { lead: "Your first check is done.", rest: `${[`Score ${value}`, toFix].filter(Boolean).join(", ")}.` };
   const change = before == null ? null : Math.round(now - before);
   const subject = sites > 1 ? "Average" : "Score";
   const trend =

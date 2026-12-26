@@ -22,6 +22,8 @@ import {
   lastCheckChange,
   lastCheckFigure,
   toFixOf,
+  toFixText,
+  toFixTotal,
   TREND_CHECKS,
   trendWait
 } from "../../lib/home-summary.js";
@@ -165,7 +167,7 @@ export function SitesListNew({
   const found = siteOrder(entries, sort).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
   const first = firstOnPage(page, found.length);
   const scored = entries.filter((entry) => entry.progress);
-  const problems = scored.reduce((sum, entry) => sum + toFixOf(entry.progress), 0);
+  const problems = toFixTotal(scored.map((entry) => entry.progress));
   const checked = entries.filter((entry) => !entry.schedule || !weeklyOver.includes(entry.schedule.targetHost));
   const weekly = checked.filter((entry) => entry.schedule).length;
   const nextDays = [
@@ -188,7 +190,7 @@ export function SitesListNew({
             {loaded && entries.length
               ? [
                   plural(entries.length, "site"),
-                  `${count(problems)} to fix`,
+                  problems == null ? "counting older reports" : `${count(problems)} to fix`,
                   sharedNext ? `next check ${sharedNext}` : weekly ? `${weekly} checked weekly` : "",
                   refreshing ? "updating…" : ""
                 ]
@@ -307,7 +309,7 @@ export function SitesListNew({
                             <span className="nl-zero">–</span>
                           )}
                         </td>
-                        <td className="nl-num">{progress ? toFixOf(progress).toLocaleString("en-GB") : "–"}</td>
+                        <td className="nl-num">{progress ? toFixText(progress) : "–"}</td>
                         <td
                           className={`nl-wide-only nl-caption${weeklyOver.includes(entry.schedule?.targetHost) ? " nl-sites-paused" : ""}`}
                         >
@@ -458,7 +460,10 @@ export function SiteOverviewNew({
             value={progress.scoreNow}
             {...lastCheckFigure(change, { first: "first check" })}
           />
-          <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
+          <Figure
+            label="To fix"
+            value={<span data-testid="site-to-fix">{!report && progress.toFixPending ? "–" : count(toFix)}</span>}
+          />
           {pages > 0 && <Figure label="Pages" value={count(pages)} />}
         </div>
         {trend ? (
@@ -537,7 +542,7 @@ const REPORT_SORTS = {
   date: (item) => Date.parse(item.createdAt) || 0,
   score: (item) => (item.notScored || item.score == null ? null : Number(item.score)),
   change: (item) => (item.notScored || !Number.isFinite(Number(item.scoreChange)) ? null : Number(item.scoreChange)),
-  toFix: (item) => (item.notScored ? null : Number(item.toFix ?? item.totalFindings) || 0),
+  toFix: (item) => (item.notScored || item.toFixPending ? null : Number(item.toFix ?? item.totalFindings) || 0),
   pages: (item) => (item.pagesScanned ? Number(item.pagesScanned) : null)
 };
 const REPORT_SORT_KEYS = /** @type {(keyof typeof REPORT_SORTS)[]} */ (Object.keys(REPORT_SORTS));
@@ -633,7 +638,9 @@ export function SiteReportsNew({ reports }) {
                   </td>
                   <td className="nl-num">{item.notScored || item.score == null ? "–" : item.score}</td>
                   <td className={change.className}>{change.text}</td>
-                  <td className="nl-num">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
+                  <td className="nl-num">
+                    {item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)}
+                  </td>
                   <td className="nl-num nl-wide-only">{item.pagesScanned ? count(item.pagesScanned) : "–"}</td>
                 </tr>
               );
