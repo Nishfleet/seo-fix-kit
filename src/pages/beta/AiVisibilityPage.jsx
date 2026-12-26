@@ -5,7 +5,6 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
-import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import {
@@ -102,21 +101,7 @@ const VIEWS = {
   add: "Track another site"
 };
 
-function usePageParams() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const params = new URLSearchParams(location.search);
-  const set = (patch) => {
-    const next = new URLSearchParams(window.location.search);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    const search = next.toString();
-    navigate(`${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`, { replace: true });
-  };
-  return { params: { site: params.get("site") || "", view: params.get("view") || "" }, setParams: set };
-}
+const SITE_PARAMS = ["view", "questions"];
 
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
@@ -160,8 +145,10 @@ function AiLoading() {
 export function AiVisibilityPage() {
   const query = useQuery({ queryKey: queryKeys.aiVisibility, queryFn: fetchAiVisibility });
   const newLook = useNewLook();
-  const { params, setParams } = usePageParams();
   const data = query.data;
+  const hosts = data?.sites.map((row) => row.host) || [];
+  const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
+  const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
   const engines = (data?.engines || []).filter((engine) => engine.on);
   if (!data)
     return (
@@ -173,16 +160,17 @@ export function AiVisibilityPage() {
     );
   if (!data.plan.included) return <Locked />;
   if (!data.sites.length) return <FirstSite engines={engines} limit={data.plan.siteLimit} ready={data.ready} />;
-  const site = data.sites.find((row) => row.host === params.site) || data.sites[0];
+  const site = data.sites.find((row) => row.host === siteHost) || data.sites[0];
   return (
     <SiteView
       data={data}
       engines={engines}
       key={site.id}
-      onParams={setParams}
+      onSite={setSite}
+      onView={setView}
       site={site}
       sites={data.sites}
-      view={VIEWS[params.view] ? params.view : ""}
+      view={view}
     />
   );
 }
@@ -315,7 +303,7 @@ function questionRows(summary) {
   });
 }
 
-function SiteView({ data, site, sites, engines, view, onParams }) {
+function SiteView({ data, site, sites, engines, view, onSite, onView }) {
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -352,11 +340,9 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
   const [focusField, setFocusField] = useState("");
   const open = (key, field = "") => {
     setFocusField(field);
-    onParams({ site: sites.length > 1 ? site.host : "", view: key });
+    onView(key);
   };
-  const close = () => {
-    if (new URLSearchParams(window.location.search).get("view") === view) onParams({ view: "" });
-  };
+  const close = () => onView((current) => (current === view ? "" : current));
   const canRun = data.ready && site.canRunNow && !run.isPending;
   const runHint = !data.ready
     ? "Checks are not switched on yet"
@@ -429,7 +415,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
               <button
                 aria-current={row.id === site.id ? "page" : undefined}
                 key={row.id}
-                onClick={() => onParams({ site: row.host, view: "" })}
+                onClick={() => onSite(row.host)}
                 type="button"
               >
                 {row.host}

@@ -55,6 +55,7 @@
   gap: 8px;
   height: var(--control-h);
   margin-bottom: 8px;
+  max-width: var(--list-search-w);
   padding: 0 12px;
   transition: border-color 150ms ease;
 }
@@ -130,7 +131,8 @@
 /* When the list itself is narrower than 840px (about a 1160px window with the sidebar), the full-width figure and date
    columns would leave the site name under about 290px: at a 1000px window it was cut to 9 characters. So the figure
    and date columns narrow, by the list's own width rather than the window's, and the whole table fits its column with
-   no sideways scroll box that hides Date with no cue, while the site keeps its room. */
+   no sideways scroll box that hides Date with no cue, while the site keeps its room, also beside the scrollbar's lane
+   the app keeps (new-look.css). */
 @container reports-list (max-width: 839px) {
   :root[data-look="new"] .rl-table {
     min-width: 0;
@@ -146,7 +148,18 @@
 
   :root[data-look="new"] .rl-table .rl-date {
     padding-inline-start: 16px;
-    width: 124px;
+    width: 100px;
+  }
+
+  /* The time goes under the day, as on phones, so the date column gives the site its room. */
+  :root[data-look="new"] .rl-table .rl-time {
+    display: block;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  :root[data-look="new"] .rl-table .rl-sep {
+    display: none;
   }
 }
 

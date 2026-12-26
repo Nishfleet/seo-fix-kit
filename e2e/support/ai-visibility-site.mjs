@@ -7,6 +7,7 @@ import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "../fi
  * @param {import("@playwright/test").TestInfo} testInfo
  * @param {string} tag
  * @param {{ host?: string, competitors?: string }} [site]
+ * @returns {Promise<string>} the account's email
  */
 export async function trackedSite(
   page,
@@ -34,6 +35,7 @@ export async function trackedSite(
     await request.post("/__e2e/ai-visibility/tick", { data: { ownerEmail: email } });
   await page.goto("/beta/ai-visibility?look=new");
   await expect(page.getByRole("table", { name: "Each question, per engine" })).toBeVisible();
+  return email;
 }
 
 /**

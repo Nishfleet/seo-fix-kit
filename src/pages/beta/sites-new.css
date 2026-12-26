@@ -462,7 +462,6 @@
 
 :root[data-look="new"] .nl-list-search {
   margin-bottom: 12px;
-  max-width: 320px;
 }
 
 :root[data-look="new"] .nl-list-pager {
@@ -567,10 +566,6 @@
 
   :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports, .nl-site-pages) :is(th, td).nl-num {
     padding-inline: 4px 12px;
-  }
-
-  :root[data-look="new"] .nl-list-search {
-    max-width: none;
   }
 }
 
