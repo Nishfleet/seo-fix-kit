@@ -3,6 +3,17 @@ import { cleanSubreddit, disclosureWarning } from "./post-stack.js";
 import { cleanText } from "./text.js";
 
 /** @typedef {{ severity?: string, title: string, fix: string }} LeadFinding */
+/** @typedef {{ metaRobots?: string, title?: unknown, rawWords?: unknown, jsonLd?: unknown[] | null, jsonLdProblems?: unknown[] | null, canonical?: unknown }} CheckedPage */
+/** @typedef {{ status?: unknown, page?: CheckedPage | null, botWall?: unknown, aiWalled?: unknown }} ToolCheck */
+/** @typedef {{ blockedAnswerBots?: { agent?: unknown }[] | null }} RobotsCheck */
+/** @description A social_leads row as D1 returns it.
+ * @typedef {{
+ *   id?: unknown, mode?: unknown, source?: unknown, url?: unknown, title?: unknown, body?: unknown, author?: unknown,
+ *   community?: unknown, posted_at?: unknown, keyword?: unknown, intent?: unknown, intent_reasons_json?: unknown,
+ *   site_url?: unknown, audit_status?: unknown, findings_json?: unknown, draft_status?: unknown, draft?: unknown,
+ *   checks_json?: unknown, warnings_json?: unknown, status?: unknown, found_at?: unknown, updated_at?: unknown
+ * }} LeadRow
+ */
 /** @typedef {{ source?: string, community?: string, title?: string, body?: string, siteUrl?: string }} LeadPost */
 /** @typedef {{ name?: string, host?: string, tools?: string, link?: string }} ReplyBrand */
 
@@ -58,9 +69,11 @@ const LEGACY_DEFAULT_KEYWORDS = {
   ]
 };
 
+/** @param {string} mode @param {string[]} [keywords] */
 export function currentKeywords(mode, keywords = []) {
-  const legacy = LEGACY_DEFAULT_KEYWORDS[mode];
-  return legacy && JSON.stringify(keywords) === JSON.stringify(legacy) ? [...DEFAULT_KEYWORDS[mode]] : keywords;
+  const key = /** @type {"agency" | "dogfood"} @description an unknown mode finds no legacy list */ (mode);
+  const legacy = LEGACY_DEFAULT_KEYWORDS[key];
+  return legacy && JSON.stringify(keywords) === JSON.stringify(legacy) ? [...DEFAULT_KEYWORDS[key]] : keywords;
 }
 
 export const DEFAULT_SUBREDDITS = Object.freeze({
@@ -68,12 +81,15 @@ export const DEFAULT_SUBREDDITS = Object.freeze({
   dogfood: ["SEO", "bigseo", "TechSEO", "juststart", "SaaS"]
 });
 
+/** @param {unknown} value */
 export function cleanMode(value) {
   const mode = String(value || "agency").toLowerCase();
   return LEAD_MODES.includes(mode) ? mode : "";
 }
 
+/** @param {unknown} list */
 export function cleanKeywords(list) {
+  /** @type {string[]} */
   const out = [];
   for (const item of Array.isArray(list) ? list : []) {
     const keyword = cleanText(item, 80).replace(/["]/g, "");
@@ -82,7 +98,9 @@ export function cleanKeywords(list) {
   return out.slice(0, MAX_KEYWORDS);
 }
 
+/** @param {unknown} list */
 export function cleanSubreddits(list) {
+  /** @type {string[]} */
   const out = [];
   for (const item of Array.isArray(list) ? list : []) {
     const name = cleanSubreddit(item);
@@ -91,6 +109,7 @@ export function cleanSubreddits(list) {
   return out.slice(0, MAX_SUBREDDITS);
 }
 
+/** @param {unknown} list */
 export function cleanSources(list) {
   const wanted = Array.isArray(list) ? list.map(String) : SEARCH_SOURCES;
   return SEARCH_SOURCES.filter((source) => wanted.includes(source));
@@ -100,6 +119,7 @@ const ASKING =
   /\b(how (do|can|should|would) (i|we|you)|any ?(one|body) (know|recommend|help|tried)|need (some )?help|help me|(any|need|want|looking for|some) (advice|tips|recommendations?)|advice\?|tips\?|what am i doing wrong|why (isn'?t|is not|doesn'?t|does not|won'?t|can'?t)|struggling|can'?t (get|seem)|is it worth|where do i start)\b/i;
 const HEADLINE_QUESTION = /^[^?.!\n]{8,140}\?/;
 const FIRST_PERSON = /\b(i|i'm|i've|im|my|me)\b/i;
+/** @param {string} text */
 const afterQuestion = (text) => text.slice(text.indexOf("?") + 1);
 const OWN_QUESTION = /\b(i|i'm|i've|im|my|we|we're|our)\b[^.!?\n]{0,160}\?/i;
 const PROMO =
@@ -111,6 +131,7 @@ const AI_TOPIC =
 const OFFERING =
   /(\[for hire\]|\bfor hire\b|\bi (offer|provide|will do)\b|\bmy agency\b|\bdm me\b|\bwe (offer|provide)\b|\bhiring\b|\bgiveaway\b|\bpromo code\b|\bcheck out my\b|\blaunched\b)/i;
 
+/** @param {{ title?: string, body?: string, site?: string }} [post] */
 export function intentScore({ title = "", body = "", site = "" } = {}) {
   const text = `${title}\n${body}`;
   const reasons = [];
@@ -162,6 +183,7 @@ export function intentScore({ title = "", body = "", site = "" } = {}) {
   return { score: Math.max(0, Math.min(100, score)), reasons };
 }
 
+/** @param {number} score */
 export function intentLabel(score) {
   return score >= 70 ? "high" : score >= MIN_INTENT ? "medium" : "low";
 }
@@ -224,6 +246,7 @@ const NOT_THEIR_SITE = [
 const BARE_DOMAIN =
   /(?<![@\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|co|ai|app|dev|shop|store|site|online|xyz|me|biz|info|us|uk|ca|au|de|fr|es|nl|in|tech|agency|studio|design|blog))(\/[^\s)\]>"']*)?(?![\w-])/gi;
 
+/** @param {string} href */
 function theirSite(href) {
   let url;
   try {
@@ -240,6 +263,7 @@ function theirSite(href) {
   return url.href.replace(/[.,;:!?]+$/, "");
 }
 
+/** @param {unknown} [text] @param {unknown[]} [links] */
 export function siteFromText(text = "", links = []) {
   for (const link of links) {
     const site = theirSite(String(link || ""));
@@ -285,11 +309,21 @@ export function threadFromUrl(value = "") {
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 
-const bySeverity = (a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3);
+/** @param {unknown} severity */
+const severityOrder = (severity) =>
+  /** @type {Record<string, number>} @description unlisted severities sort last */ (SEVERITY_ORDER)[String(severity)] ??
+  3;
 
+/** @param {{ severity?: unknown }} a @param {{ severity?: unknown }} b */
+const bySeverity = (a, b) => severityOrder(a.severity) - severityOrder(b.severity);
+
+/** @param {{ findings?: unknown } | null | undefined} check */
 export function leadFindings(check) {
-  return (Array.isArray(check?.findings) ? check.findings : [])
-    .filter((finding) => finding && !finding.locked && finding.title)
+  return /** @type {({ severity?: unknown, title?: unknown, fix?: unknown, why?: unknown, locked?: unknown } | null)[]} @description report findings */ (
+    Array.isArray(check?.findings) ? check.findings : []
+  )
+    .filter((finding) => finding !== null && finding !== undefined)
+    .filter((finding) => !finding.locked && finding.title)
     .slice(0, 3)
     .map((finding) => ({
       severity: String(finding.severity || "notice"),
@@ -298,14 +332,15 @@ export function leadFindings(check) {
     }));
 }
 
-/** @param {any} data free-tool check payload @param {any} [robots] robots.txt check payload */
+/** @param {ToolCheck | null | undefined} data free-tool check payload @param {RobotsCheck | null} [robots] robots.txt check payload */
 export function toolFindings(data, robots = null) {
+  /** @type {{ severity: string, title: string, fix: string }[]} */
   const out = [];
   const page = data?.page || {};
   if (Number(data?.status) >= 400)
     out.push({
       severity: "critical",
-      title: `The page answers HTTP ${data.status}`,
+      title: `The page answers HTTP ${data?.status}`,
       fix: "Make the page load for visitors and crawlers."
     });
   if (data?.botWall)
@@ -352,7 +387,7 @@ export function toolFindings(data, robots = null) {
       fix: "Add Organization and WebSite JSON-LD so engines know who is behind the site."
     });
   if ((page.jsonLdProblems || []).length)
-    out.push({ severity: "warning", title: cleanText(page.jsonLdProblems[0], 160), fix: "Fix the structured data." });
+    out.push({ severity: "warning", title: cleanText(page.jsonLdProblems?.[0], 160), fix: "Fix the structured data." });
   if (data?.page && !page.canonical)
     out.push({
       severity: "notice",
@@ -362,6 +397,7 @@ export function toolFindings(data, robots = null) {
   return out.sort(bySeverity).slice(0, 3);
 }
 
+/** @param {string} mode @param {{ siteUrl?: string, brand?: string }} [settings] */
 export function leadBrand(mode, settings = {}) {
   if (mode === "dogfood") return { ...DOGFOOD_BRAND };
   const site = cleanText(settings.siteUrl || "", 300);
@@ -369,13 +405,17 @@ export function leadBrand(mode, settings = {}) {
   return { name: cleanText(settings.brand || host || "", 80), host, link: site, tools: "" };
 }
 
+/** @param {string | undefined} mode @param {ReplyBrand | null | undefined} brand */
 export function disclosureLine(mode, brand) {
   if (mode === "dogfood") return `Disclosure: I work on ${DOGFOOD_BRAND.name}.`;
   return brand?.name ? `Disclosure: I run ${brand.name}.` : "Disclosure: I do SEO work for clients.";
 }
 
+/** @param {unknown} [rules] */
 export function selfPromoBanned(rules = []) {
-  return (Array.isArray(rules) ? rules : []).some((rule) =>
+  return /** @type {({ short_name?: unknown, title?: unknown, description?: unknown } | null)[]} @description community rules as Reddit sends them */ (
+    Array.isArray(rules) ? rules : []
+  ).some((rule) =>
     /self[- ]?promo|no (links|promotion|advertis|spam|plugs?)|advertis|no soliciting/i.test(
       `${rule?.short_name || rule?.title || ""} ${rule?.description || ""}`
     )
@@ -418,12 +458,14 @@ export function leadReplyPrompt({ mode, brand, lead, findings = [], rules = [], 
   return { system, user: lines.join("\n\n") };
 }
 
+/** @param {unknown} reply @param {string} line */
 export function withDisclosure(reply, line) {
   const text = String(reply || "").trim();
   if (!line || text.toLowerCase().includes(line.toLowerCase())) return text;
   return `${text}\n\n${line}`;
 }
 
+/** @param {unknown} reply @param {{ mode?: string, brand: ReplyBrand, noLinks?: boolean }} options */
 export function finishReply(reply, { mode, brand, noLinks = false }) {
   let text = String(reply || "").trim();
   if (mode === "dogfood" && !noLinks && !new RegExp(DOGFOOD_BRAND.host.replace(".", "\\."), "i").test(text))
@@ -470,14 +512,16 @@ export function replyWarnings(reply, { source, brand, noLinks = false } = {}) {
   return warnings;
 }
 
+/** @param {unknown} value @param {unknown} fallback */
 const parse = (value, fallback) => {
   try {
-    return JSON.parse(value);
+    return JSON.parse(/** @type {string} @description JSON.parse stringifies its input */ (value));
   } catch {
     return fallback;
   }
 };
 
+/** @param {LeadRow} row */
 export function leadView(row) {
   const intent = Number(row.intent) || 0;
   return {
@@ -512,8 +556,11 @@ const X_TOPIC =
 const X_TAIL =
   " -is:retweet -is:reply -is:quote -is:nullcast lang:en -giveaway -hiring -dm -audit -webinar -#seo -#digitalmarketing";
 
+/** @param {string[]} [keywords] */
 export function xSearchQuery(keywords = []) {
+  /** @type {string[]} */
   const picked = [];
+  /** @param {string[]} list */
   const build = (list) => `(${list.join(" OR ")}) ${X_TOPIC}${X_TAIL}`;
   for (const keyword of keywords) {
     const next = [...picked, `"${keyword}"`];

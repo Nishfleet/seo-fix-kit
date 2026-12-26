@@ -161,8 +161,12 @@ async function runKeywords(env, who, report, input, options) {
     const withGap = {
       ...research,
       gap: keywordGap(
-        "keywords" in mine ? mine.keywords : undefined,
-        "keywords" in research ? research.keywords : undefined
+        /** @type {Parameters<typeof keywordGap>[0]} @description ranked lookups always carry keywords */ (
+          "keywords" in mine ? mine.keywords : undefined
+        ),
+        /** @type {Parameters<typeof keywordGap>[0]} @description ranked lookups always carry keywords */ (
+          "keywords" in research ? research.keywords : undefined
+        )
       )
     };
     return jsonNoStore({ ok: true, research: await withTracked(env, who, own, withGap) });

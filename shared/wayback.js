@@ -1,5 +1,6 @@
 export const WAYBACK_CDX = "https://web.archive.org/cdx/search/cdx";
 
+/** @param {string} url */
 export const lastGoodCaptureUrl = (url) =>
   `${WAYBACK_CDX}?${new URLSearchParams({
     url,
@@ -10,6 +11,7 @@ export const lastGoodCaptureUrl = (url) =>
     fastLatest: "true"
   })}`;
 
+/** @param {unknown} payload */
 export function parseLastCapture(payload) {
   if (!Array.isArray(payload) || payload.length < 2) return null;
   const header = payload[0];
@@ -25,8 +27,10 @@ export function parseLastCapture(payload) {
   };
 }
 
+/** @type {Record<string, string>} */
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
 
+/** @param {unknown} html */
 export function htmlTitle(html) {
   const match = /<title\b[^>]*>([\s\S]{0,600}?)<\/title>/i.exec(String(html || ""));
   if (!match) return "";
@@ -37,6 +41,7 @@ export function htmlTitle(html) {
     .slice(0, 200);
 }
 
+/** @param {unknown} value */
 function hostOf(value) {
   try {
     return new URL(String(value)).hostname.replace(/^www\./, "");
@@ -45,14 +50,16 @@ function hostOf(value) {
   }
 }
 
+/** @param {({ target?: unknown, source?: unknown } | null)[] | null | undefined} links @param {number} [limit] */
 export function linkTargets(links, limit) {
+  /** @type {Map<string, { url: string, links: number, sources: Set<string> }>} */
   const byTarget = new Map();
   for (const link of Array.isArray(links) ? links : []) {
     const target = String(link?.target || "");
     if (!/^https?:\/\//i.test(target)) continue;
     const entry = byTarget.get(target) || { url: target, links: 0, sources: new Set() };
     entry.links += 1;
-    const source = hostOf(link.source);
+    const source = hostOf(link?.source);
     if (source) entry.sources.add(source);
     byTarget.set(target, entry);
   }

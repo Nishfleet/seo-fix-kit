@@ -152,7 +152,10 @@ export async function askLitescrape(env, keyword, gl, hl, fetcher, device = "des
   const overview = overviewDeferred(payload)
     ? (await litescrapeGet(env, "ai-overview", { q: keyword, gl, hl }, fetcher).catch(() => null))?.ai_overview || null
     : payload.ai_overview;
-  const serper = litescrapeAsSerper(payload, overview);
+  const serper =
+    /** @type {import("../../shared/serp-features.js").SerperPayload} @description the same shape, with fields the parsers check */ (
+      litescrapeAsSerper(payload, overview)
+    );
   return {
     organic: parseOrganic(serper),
     aiOverview: parseSerperOverview(serper),
