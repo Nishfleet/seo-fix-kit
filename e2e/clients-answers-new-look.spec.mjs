@@ -116,3 +116,15 @@ test("on a phone the Clients menus, dialog close and proposal page take a 40px p
   const { height } = await page.getByRole("link", { name: "Book a call" }).boundingBox();
   expect(height, "Book a call").toBeGreaterThanOrEqual(40);
 });
+
+test("turning the lead widget on leaves its switch where it was", async ({ page, request, isMobile }, testInfo) => {
+  test.skip(isMobile, "the switch sits beside its description on a desktop only");
+  await workspace(page, request, testInfo, "widget-switch-still");
+  await page.goto("/beta/agency?look=new&tab=widget");
+  const power = page.getByRole("switch", { name: "Widget" });
+  const before = await power.boundingBox();
+  await power.click();
+  await expect(power).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("link", { name: "Embed code and style" })).toBeVisible();
+  expect((await power.boundingBox()).y).toBe(before.y);
+});
