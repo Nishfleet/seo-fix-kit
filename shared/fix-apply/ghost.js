@@ -1,10 +1,10 @@
 import { headWithJsonLd, jsonLdFromHead, nullable } from "./head-html.js";
-import { ALT_PREFIX, altSource, comparableHost, imageSrcKey, isAltKey } from "./ops.js";
+import { ALT_PREFIX, altSource, comparableHost, imageSrcKey, isAltKey, versionConflict } from "./ops.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
 /** @typedef {import("./types").StatusError} StatusError */
 /** @typedef {import("./types").FixConnection<{ adminUrl: string }, { adminKey: string }>} GhostConnection */
-/** @typedef {import("./types").FixTarget & { id: string, kind: string, featureImage?: string | null }} GhostTarget */
+/** @typedef {import("./types").FixTarget & { id: string, kind: string, featureImage?: string | null, updatedAt?: string }} GhostTarget @description updatedAt: "kind:id@updated_at" as last read */
 /** @typedef {{ id?: string | number, title?: unknown, name?: unknown, updated_at?: unknown, codeinjection_head?: string, feature_image?: string, feature_image_alt?: unknown, [field: string]: unknown }} GhostItem */
 /** @typedef {{ [field: string]: unknown, errors?: { message?: unknown }[], site?: { url?: string, title?: string } }} GhostResponse */
 /** @typedef {{ kind: "none", slug?: undefined } | { kind: "paged", page: number, slug?: undefined } | { kind: "tag" | "author" | "content", slug: string }} GhostRoute */
@@ -145,6 +145,12 @@ export function createGhostAdapter({ request }) {
       await ghostJson(request, connection, "GET", `/${target.kind}s/${encodeURIComponent(target.id)}/`),
       `${target.kind}s`
     ) || null;
+  /** @description Versions our own writes replaced, so two addresses of one item don't refuse each other.
+   * @type {Map<string, string>} */
+  const ours = new Map();
+  /** @param {GhostTarget} target
+   * @param {GhostItem | null | undefined} item */
+  const versionOf = (target, item) => `${target.kind}:${target.id}@${String(item?.updated_at)}`;
   return {
     provider: "ghost",
     label: "Ghost",
@@ -213,6 +219,7 @@ export function createGhostAdapter({ request }) {
     },
     async read(connection, target, keys) {
       const item = await readItem(connection, target);
+      target.updatedAt = versionOf(target, item);
       return Object.fromEntries(
         keys.map((key) => {
           if (key === "jsonLd") return [key, jsonLdFromHead(item?.codeinjection_head)];
@@ -228,6 +235,11 @@ export function createGhostAdapter({ request }) {
     async write(connection, target, values) {
       const item = await readItem(connection, target);
       if (!item) throw new Error("Ghost could not find that item any more.");
+      const current = versionOf(target, item);
+      let seen = target.updatedAt;
+      while (seen && ours.has(seen)) seen = ours.get(seen);
+      const moved = `This Ghost ${target.kind} changed since we read it.`;
+      if (seen && seen !== current) throw versionConflict(moved);
       /** @type {Record<string, unknown>} */
       const update = target.kind === "tag" ? {} : { updated_at: item.updated_at };
       for (const [key, value] of Object.entries(values)) {
@@ -239,9 +251,22 @@ export function createGhostAdapter({ request }) {
           update.feature_image_alt = value ?? null;
         } else update[FIELDS[key]] = value ?? null;
       }
-      await ghostJson(request, connection, "PUT", `/${target.kind}s/${encodeURIComponent(target.id)}/`, {
-        [`${target.kind}s`]: [update]
-      });
+      try {
+        const saved = await ghostJson(
+          request,
+          connection,
+          "PUT",
+          `/${target.kind}s/${encodeURIComponent(target.id)}/`,
+          {
+            [`${target.kind}s`]: [update]
+          }
+        );
+        const next = versionOf(target, firstItem(saved, `${target.kind}s`));
+        if (next !== current) ours.set(current, next);
+      } catch (error) {
+        if (statusOf(error) === 409) throw versionConflict(moved);
+        throw error;
+      }
     }
   };
 }

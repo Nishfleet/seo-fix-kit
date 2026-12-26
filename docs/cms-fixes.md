@@ -4,6 +4,26 @@ Paid reports can push fixes straight into WordPress, Shopify and Webflow (`share
 edge (Cloudflare Worker or a script tag) when there is no CMS access. Every apply previews first, keeps a snapshot,
 checks the live page afterwards, re-audits, and can be undone.
 
+## Edits made while we write
+
+Where the platform can refuse a stale write, the adapter uses that, so an edit made between our read and our write is
+kept. These have the check:
+
+- Shopify SEO title, meta description, JSON-LD and noindex: `metafieldsSet` with `compareDigest`.
+- Shopify redirects on a path that had none: `urlRedirectCreate` refuses a path that has one by then.
+- GitHub and GitLab fix requests: a new branch from the commit that was read. The default branch is never written, and
+  the platform's merge shows any later change.
+
+These have no version check, so an edit made in the moment between our read and our write is overwritten:
+
+- Shopify: removing a metafield (undo of a field that was empty before, or lifting noindex), product image alt text,
+  translations (`translationsRegister` checks only the main-language source, `translationsRemove` nothing), changing or
+  removing an existing redirect, the IndexNow key redirect, and `robots.txt.liquid`.
+- WordPress (core REST API and our plugin): SEO fields, image alt text, redirects, site settings, and internal links,
+  which save the whole post body.
+- BigCommerce: product, category and web page title and description.
+- Magento: product, category and CMS page meta title and description.
+
 ## AI-written fixes
 
 `shared/ai-page-fixes.js` (prompts, limits, validation) and `worker/lib/ai-page-fixes.js` (model calls) write:
@@ -58,6 +78,19 @@ checks the live page afterwards, re-audits, and can be undone.
 
 The site's platform is detected from the generator tag and asset hosts, and the report shows guided steps for
 Squarespace and Wix.
+
+### Undo and drafts (Contentful, Sanity, Ghost, Strapi, Payload, Storyblok, DatoCMS)
+
+Undo never publishes an owner's draft. On Contentful, Strapi, Payload, Storyblok and DatoCMS no API call restores the
+published copy while keeping a newer draft, so undo changes the draft only and `undoLimit` says our change is still
+live, with the publish step to finish it, until the published copy no longer shows our value. Sanity patches the
+published document and, in the same transaction, any open draft whose field still matches it, so publishing that draft
+keeps the fix; a field the owner edited in the draft is left alone. Ghost has no separate draft of a published post.
+
+Writes are refused if the page changed since it was read, using Contentful's `X-Contentful-Version`, Sanity's
+`ifRevisionID`, Ghost's `updated_at` and DatoCMS's `meta.current_version`. Strapi, Payload, Storyblok, Duda and Ghost
+tags have no version check in their API (Ghost tags compare `updated_at` just before writing). Duda also has no way to
+read its published copy, so it has no `undoLimit`.
 
 Owner steps: register a HubSpot public app (redirect `https://seofixkit.com/api/fix-connections/hubspot/callback`) and a
 Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), then set the four secrets above. The Wix app needs the v1 product permissions and, for Catalog V3 stores, "Read v3 catalog" and "Manage v3 catalog" (Stores) in its permissions page; without them V3 stores refuse product changes.
@@ -121,6 +154,20 @@ On WordPress 6.9+, the plugin registers four abilities in the `seofixkit` catego
 Adapter: `seofixkit/get-seo-fields`, `seofixkit/set-seo-fields`, `seofixkit/list-404s` and `seofixkit/add-redirect`.
 They run with the signed-in user's own capabilities (`edit_post` for SEO fields, `manage_options` for 404s and
 redirects).
+
+## Undo on Webflow, Wix and HubSpot
+
+Undo never publishes a customer's own unpublished work. Where that leaves our value on the live page, the undo result
+says so and gives the steps to finish.
+
+| Platform | What undo does | When it only warns | Version check on writes |
+| --- | --- | --- | --- |
+| Webflow CMS items | restores the item and publishes it as the apply did | the item or the site has other unpublished changes, or the customer published a fix we left unpublished. Checked against the item's `/live` copy | none |
+| Webflow static pages | restores the settings and publishes the site as the apply did | the same cases. The API has no published copy of page settings, so this goes by the site's `lastUpdated` and `lastPublished` | none |
+| Wix blog posts | restores the draft and publishes it | the draft has unpublished edits: only the draft is restored. A post since unpublished is not republished | none |
+| Wix store products | restores the product (no drafts) | never | Catalog V3 `revision`; none on V1 |
+| HubSpot pages and posts | PATCHes the page, which updates the live copy and the draft | the draft holds an unpublished value for the same setting (the fix is refused then too) | none |
+| HubSpot redirects | restores the redirect (no drafts) | never | none |
 
 ## Redirects, noindex and Webflow structured data
 

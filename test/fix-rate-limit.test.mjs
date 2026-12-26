@@ -75,6 +75,7 @@ function webflowAt60PerMinute(time, pageCount) {
     const { pathname } = new URL(url);
     if (pathname.endsWith("/sites/site1/pages"))
       return Response.json({ pages, pagination: { total: pages.length } }, { headers });
+    if (pathname.endsWith("/sites/site1")) return Response.json({ lastPublished: null }, { headers });
     if (pathname.endsWith("/sites/site1/collections")) return Response.json({ collections: [] }, { headers });
     const id = pathname.match(/\/pages\/(p\d+)$/)?.[1];
     if (id) {
