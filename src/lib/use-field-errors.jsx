@@ -1,28 +1,8 @@
 import { useRef, useState } from "react";
+import { fieldErrorMessage } from "./field-error-message.js";
 import { newLookOn, useNewLook } from "./new-look.js";
 
-/** @typedef {HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement} Field */
-
-/** @param {Field} field @param {string} [name] @returns {string} what is wrong with the field, in the app's words */
-export function fieldErrorMessage(field, name) {
-  const label = (name || field.labels?.[0]?.textContent || field.getAttribute("aria-label") || "This field")
-    .replace(/\s*\(.*\)\s*$/, "")
-    .trim();
-  const { validity } = field;
-  if (validity.valueMissing) return field.dataset?.errorMissing || `${label} is required.`;
-  if (validity.typeMismatch && field.type === "email") return "Enter a full email address, like name@example.com.";
-  if (validity.typeMismatch && field.type === "url") return "Enter a full web address, like https://example.com.";
-  if (validity.patternMismatch && field.title) return field.title;
-  if (validity.rangeUnderflow)
-    return field.type === "date"
-      ? `${label} can’t be before ${field.getAttribute("min")}.`
-      : `${label} must be at least ${field.getAttribute("min")}.`;
-  if (validity.rangeOverflow)
-    return field.type === "date"
-      ? `${label} can’t be after ${field.getAttribute("max")}.`
-      : `${label} must be at most ${field.getAttribute("max")}.`;
-  return field.validationMessage;
-}
+/** @typedef {import("./field-error-message.js").Field} Field */
 
 /** @param {any} error @returns {boolean} whether, in the new look, the server refused a request for what was typed (a
  *   400), so its message belongs under the field rather than in a page message */
@@ -38,7 +18,7 @@ const isCheckedField = (element) =>
 
 /** @returns {{
  *   formProps: { noValidate?: boolean, onInput?: (event: import("react").FormEvent<HTMLFormElement>) => void },
- *   guard: (handler: (event: any) => any) => (event: any) => any,
+ *   guard: (handler: (event: any) => any, onRefused?: () => void) => (event: any) => any,
  *   fieldProps: (id: string, name?: string, describedBy?: string) => { id: string, "data-error-name"?: string, "aria-invalid"?: boolean, "aria-describedby"?: string },
  *   errorFor: (id: string) => import("react").ReactNode,
  *   setError: (id: string, message: string) => void,
@@ -47,7 +27,8 @@ const isCheckedField = (element) =>
  *   in the new look a form takes formProps (noValidate, so the browser's own bubble never shows), wraps its submit
  *   handler in guard, spreads fieldProps(id, name) on each field and renders errorFor(id) under it. An empty or
  *   malformed field then stops the submit, gets a message under it that it reads as its description and the error
- *   ring, and takes focus; typing a value that will do clears it, and clear drops every message when the form closes.
+ *   ring, and takes focus, and guard's onRefused runs so the last answer's success line can go; typing a value that will
+ *   do clears it, and clear drops every message when the form closes.
  *   setError(id, message) does the same for an answer from the server (see isFieldError), on the field of the form
  *   last submitted through guard. The old look keeps the browser's own checks and its page messages. */
 export function useFieldErrors() {
@@ -76,7 +57,7 @@ export function useFieldErrors() {
         });
       }
     },
-    guard: (handler) => (event) => {
+    guard: (handler, onRefused) => (event) => {
       const form = /** @type {HTMLFormElement} */ (event.currentTarget);
       submitted.current = form;
       const invalid = [...form.elements].filter(isCheckedField).filter((field) => !field.validity.valid);
@@ -85,6 +66,7 @@ export function useFieldErrors() {
         return handler(event);
       }
       event.preventDefault();
+      onRefused?.();
       setErrors(
         Object.fromEntries(invalid.map((field) => [field.id, fieldErrorMessage(field, field.dataset.errorName)]))
       );

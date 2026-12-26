@@ -13,6 +13,14 @@ test("in the new look a signed-out report link asks to sign in to open that repo
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to open this report" })).toBeVisible();
 });
 
+for (const look of ["new", "old"]) {
+  test(`sign-in in the ${look} look leads with the same green product tile as the app`, async ({ page }) => {
+    await page.goto(`/beta?look=${look}`);
+    await expect(page.locator(".signin-brand img")).toHaveAttribute("src", "/brand/app-icon.svg");
+    await expect(page.locator(".signin-brand i")).toHaveCount(0);
+  });
+}
+
 async function startConnect(page, request, name, scope = "") {
   const redirect = scope
     ? "https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/connected"
@@ -44,9 +52,8 @@ test("signing in partway through connecting an app names the registered app, nev
   await expect(page.getByText("Then you choose whether to allow the connection.")).toBeVisible();
   await expect(page.locator(".signin-brand img"), "the same green tile as the consent page").toHaveAttribute(
     "src",
-    "/favicon.svg"
+    "/brand/app-icon.svg"
   );
-  await expect(page.locator(".signin-brand .signin-mark")).toHaveCount(0);
   await startConnect(page, request, "SEO Fix Kit for Chrome", "extension");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to connect the Chrome extension" })).toBeVisible();
   await startConnect(page, request, `Acme Research Assistant for ${"very ".repeat(10)}large teams`);

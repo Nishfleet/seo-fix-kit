@@ -96,7 +96,11 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
         Nobody here is emailed again, from any of your sites or clients. Replies that ask to be removed are added on
         their own. A domain blocks every address at it.
       </p>
-      <form {...checks.formProps} className="dnc-add" onSubmit={checks.guard(add)}>
+      <form
+        {...checks.formProps}
+        className="dnc-add"
+        onSubmit={checks.guard(add, () => setState({ busy: false, message: "", tone: "" }))}
+      >
         <label htmlFor="dnc-entries">Add emails or domains</label>
         <textarea
           {...checks.fieldProps("dnc-entries", "Emails or domains")}

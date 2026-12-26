@@ -990,18 +990,17 @@ test("the browser tab icon is the pixel-fitted mark: plain pages link the SVG wi
   }
 });
 
-test("the connect flow keeps one mark: the plain pages draw the favicon's green tile, and connect sign-in shows it", () => {
+test("the connect flow keeps one mark: the plain pages draw the favicon's green tile, and sign-in shows it", () => {
   const cells = (svg) => [...svg.matchAll(/<rect[^>]*>/g)].map(([tag]) => tag.replace(/\s*(class|fill)="[^"]*"/g, ""));
   const favicon = readFileSync(new URL("../public/favicon.svg", import.meta.url), "utf8");
   const plain = plainPageHtml({ title: "Signing in", body: "<h1>Opening SEO Fix Kit…</h1>" });
   assert.match(favicon, /fill="#0f7a56"/);
   assert.match(plain, /<svg class="mark"[^>]*><rect width="64" height="64" rx="14" fill="#0f7a56"\/>/);
   assert.deepEqual(cells(plain.match(/<svg class="mark".*?<\/svg>/s)[0]), cells(favicon));
-  const signIn = readFileSync(new URL("../src/pages/beta/SignIn.jsx", import.meta.url), "utf8");
-  assert.match(
-    signIn,
-    /connectingApp !== null \? \(\s*<img alt="" className="signin-tile" height="24" src="\/favicon\.svg"/
-  );
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  assert.equal(read("public/brand/app-icon.svg"), favicon);
+  assert.match(read("src/components/BrandTile.jsx"), /src="\/brand\/app-icon\.svg"/);
+  assert.match(read("src/pages/beta/SignIn.jsx"), /<a className="app-brand" href="\/">\s*<BrandTile size=\{24\} \/>/);
 });
 
 test("the widget checks the website first, marks the field that is wrong and moves focus to it", async () => {

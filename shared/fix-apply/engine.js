@@ -351,7 +351,8 @@ async function applyBatch(adapter, connection, ops, options) {
       }
       const limited = isRateLimited(error);
       if (limited) await (options.sleep || sleepFor)(restoreWait(adapter));
-      const restore = await restorePages(adapter, connection, written, page);
+      const refusedForEdit = Boolean(/** @type {{ customerEdit?: boolean }} */ (error).customerEdit);
+      const restore = await restorePages(adapter, connection, written, page, refusedForEdit);
       const left = restore.errors.length;
       const leftNote = restore.ok
         ? ""
@@ -397,8 +398,10 @@ const valuesOf = (changes, side) => Object.fromEntries(changes.map((change) => [
 /** @param {FixAdapter} adapter
  * @param {FixConnection} connection
  * @param {PageChanges[]} pages
- * @param {PageChanges | null} [unfinished] */
-async function restorePages(adapter, connection, pages, unfinished = null) {
+ * @param {PageChanges | null} [unfinished]
+ * @param {boolean} [refusedForEdit] the write was refused because the customer changed something, so a value
+ *   that is not ours is theirs */
+async function restorePages(adapter, connection, pages, unfinished = null, refusedForEdit = false) {
   /** @type {{ pageUrl: string, error: string }[]} */
   const errors = [];
   for (const page of [...pages].reverse()) {
@@ -411,7 +414,7 @@ async function restorePages(adapter, connection, pages, unfinished = null) {
           (change) => !sameFieldValue(change.key, current[change.key] ?? null, change.before)
         );
         changes = moved.filter((change) => sameFieldValue(change.key, current[change.key] ?? null, change.after));
-        if (changes.length < moved.length)
+        if (changes.length < moved.length && !refusedForEdit)
           errors.push({
             pageUrl: page.changes[0].pageUrl,
             error: "This page holds a value that is neither yours from before nor ours, so it was left as it is."

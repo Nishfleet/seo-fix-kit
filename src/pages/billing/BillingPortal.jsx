@@ -121,7 +121,13 @@ function SignInEmailCard({ email }) {
             </SettingsHint>
           </div>
           <p className="app-card-subtle">
-            You sign in as <strong>{email}</strong>.
+            You sign in as{" "}
+            {email ? (
+              <strong>{email}</strong>
+            ) : (
+              <span aria-label="Loading your email" className="nl-loading-bar settings-email-pending" role="status" />
+            )}
+            {email ? "." : null}
           </p>
         </div>
       </div>

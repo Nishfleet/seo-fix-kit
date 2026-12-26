@@ -30,6 +30,7 @@ import { EmptyState as LookEmptyState } from "../../components/look/Look.jsx";
 import "./sites.css";
 import "./sites-new.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { ClientRecipientsLine } from "./ClientRecipientsLine.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const EmptyArt = lazy(() => import("../../components/look/EmptyArt.jsx"));
@@ -122,26 +123,13 @@ function auditedOnly(accountData, host) {
   return progress ? { host: progress.host, progress } : undefined;
 }
 
-/** @param {any} accountData
- * @returns {{ paused: any[] }} the weekly checks past the plan's limit. The worker runs
- * the oldest schedules up to the limit and skips the rest (scheduleWithinPlan), so the newest ones are the paused ones.
- */
-function weeklyLimit(accountData) {
-  const schedules = accountData?.schedules || [];
-  const limit = Number(accountData?.monitoring?.limit ?? 5);
-  const key = (schedule) => `${schedule.createdAt || ""} ${schedule.id}`;
-  const ordered = [...schedules].sort((a, b) => (key(a) < key(b) ? -1 : 1));
-  const exempt = accountData?.owner?.accessMode === "founder-override";
-  return { paused: exempt || !limit ? [] : ordered.slice(limit) };
-}
-
-function statusLine(entry, monitoringLocked, formatDay = formatShortDate, paused = null) {
+function statusLine(entry, monitoringLocked, formatDay = formatShortDate, newLook = false) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
   if (!entry.site && !entry.schedule) return "Audited, not verified yet";
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
-    if (paused?.has(entry.schedule)) return "Weekly check paused: over your plan’s limit";
-    if (paused && !entry.progress && !entry.schedule.lastRunAt)
+    if (entry.schedule.overLimit) return "Weekly check paused: over your plan’s limit";
+    if (newLook && !entry.progress && !entry.schedule.lastRunAt)
       return next ? `No audit yet · first weekly check on ${formatDay(next)}` : "No audit yet";
     return next ? `Checked weekly · next on ${formatDay(next)}` : "Checked weekly";
   }
@@ -258,7 +246,8 @@ function SitesList(props) {
   const unmonitored = sites.filter((site) => site.status === "verified" && !scheduleFor(schedules, site.host));
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
   const newLook = useNewLook();
-  const weekly = weeklyLimit(accountData);
+  const overLimit = schedules.filter((schedule) => schedule.overLimit);
+  const weeklyUsed = `${schedules.length - overLimit.length} of ${monitoring.limit ?? 5} weekly checks used`;
   if (newLook) {
     return (
       <Suspense fallback={null}>
@@ -300,10 +289,8 @@ function SitesList(props) {
           }
           status={status}
           monitoringLocked={monitoringLocked}
-          weeklyUsed={
-            loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
-          }
-          weeklyOver={loaded && !monitoringLocked ? weekly.paused.map((schedule) => schedule.targetHost) : []}
+          weeklyUsed={loaded && !monitoringLocked ? weeklyUsed : ""}
+          weeklyOver={loaded && !monitoringLocked ? overLimit.map((schedule) => schedule.targetHost) : []}
         />
       </Suspense>
     );
@@ -322,11 +309,7 @@ function SitesList(props) {
       <section className="sites-list-section" aria-labelledby="your-sites-title">
         <div className="sites-section-head">
           <h2 id="your-sites-title">Your sites</h2>
-          {loaded && !monitoringLocked && (
-            <span className="app-progress-label">
-              {schedules.length} of {monitoring.limit ?? 5} weekly checks used
-            </span>
-          )}
+          {loaded && !monitoringLocked && <span className="app-progress-label">{weeklyUsed}</span>}
         </div>
         {unmonitored.length > 1 && !monitoringLocked && (
           <BusyButton
@@ -688,16 +671,28 @@ function SiteSettings({ entry, accountData, ...props }) {
         {verified && monitor ? (
           <>
             <p>
-              {`Checked ${monitor.cadenceLabel?.toLowerCase() || "weekly"}.`}{" "}
-              {monitor.maxPages > 1 || site
-                ? scheduleLine(monitor, newLook ? shortDate : formatDate)
-                : `Checks ${monitor.targetUrl} every week.`}
+              {monitor.overLimit ? (
+                "Weekly check paused: over your plan’s limit. Upgrade your plan or pause weekly checks on another site."
+              ) : (
+                <>
+                  {`Checked ${monitor.cadenceLabel?.toLowerCase() || "weekly"}.`}{" "}
+                  {monitor.maxPages > 1 || site
+                    ? scheduleLine(monitor, newLook ? shortDate : formatDate)
+                    : `Checks ${monitor.targetUrl} every week.`}
+                </>
+              )}
             </p>
             <p className="site-setting-note">{uptimeDetail(monitor, uptimeIncluded)}</p>
             <p className="site-setting-note">{keyPageDetail(monitor, accountData?.keyPageWatch)}</p>
             {expiryDetail(monitor) && <p className="site-setting-note">{expiryDetail(monitor)}</p>}
             {agencyExtras && (
-              <Suspense fallback={null}>
+              <Suspense
+                fallback={
+                  <div className="client-recipients">
+                    <ClientRecipientsLine schedule={monitor} />
+                  </div>
+                }
+              >
                 <ClientReportRecipients schedule={monitor} />
               </Suspense>
             )}
@@ -834,16 +829,7 @@ function SitePage({ host, ...props }) {
             entry?.host || host
           )
         }
-        description={
-          entry
-            ? statusLine(
-                entry,
-                monitoringLocked,
-                newLook ? shortDate : formatShortDate,
-                newLook ? new Set(weeklyLimit(accountData).paused) : null
-              )
-            : ""
-        }
+        description={entry ? statusLine(entry, monitoringLocked, newLook ? shortDate : formatShortDate, newLook) : ""}
         actions={
           entry ? (
             unverified ? (

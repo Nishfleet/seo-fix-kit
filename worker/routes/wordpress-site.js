@@ -14,11 +14,22 @@ import { connectionForReport, unlockedReportContext } from "./cms-fixes.js";
 const RedirectBody = body({
   connectionId: text(64),
   redirects: z
-    .array(z.object({ from: z.string().max(300), to: z.string().max(2048), code: z.number().int().optional() }))
+    .array(
+      z.object({
+        from: z.string().max(300),
+        to: z.string().max(2048),
+        code: z.number().int().optional(),
+        expect: z.string().max(2048).nullable().optional()
+      })
+    )
     .min(1)
     .max(200)
 });
-const SchemaBody = body({ connectionId: text(64), jsonLd: z.string().max(20000) });
+const SchemaBody = body({
+  connectionId: text(64),
+  jsonLd: z.string().max(20000),
+  expected: z.string().max(100000).optional()
+});
 const DASHBOARD_ORIGIN = "https://seofixkit.com";
 
 const SettingsBody = body({
@@ -110,7 +121,8 @@ export async function saveWordPressRedirects(request, env, params) {
     });
   } catch (error) {
     const failure = /** @type {import("../../shared/fix-apply/types").StatusError | undefined} */ (error);
-    if (failure?.status === 400) return jsonNoStore({ error: failure.message }, 400);
+    if (failure?.status === 400 || failure?.status === 409)
+      return jsonNoStore({ error: failure.message }, failure.status);
     return pluginError(error);
   }
 }
@@ -124,11 +136,17 @@ export async function saveWordPressSiteSchema(request, env, params) {
   try {
     return jsonNoStore({
       ok: true,
-      siteSchema: await wordpressSiteSchema(customerSiteRequest, context.connection, parsed.data.jsonLd)
+      siteSchema: await wordpressSiteSchema(
+        customerSiteRequest,
+        context.connection,
+        parsed.data.jsonLd,
+        parsed.data.expected
+      )
     });
   } catch (error) {
     const failure = /** @type {import("../../shared/fix-apply/types").StatusError | undefined} */ (error);
-    if (failure?.status === 400) return jsonNoStore({ error: failure.message }, 400);
+    if (failure?.status === 400 || failure?.status === 409)
+      return jsonNoStore({ error: failure.message }, failure.status);
     return pluginError(error);
   }
 }

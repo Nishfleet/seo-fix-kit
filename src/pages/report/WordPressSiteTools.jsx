@@ -114,20 +114,33 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
   const redirects = useMutation({
     mutationFn: (/** @type {Array<{ from: string, to: string, code?: number }>} */ list) =>
-      wordpressSiteAction(reportId, "redirects", { connectionId, redirects: list }),
+      wordpressSiteAction(reportId, "redirects", {
+        connectionId,
+        redirects: list.map((item) => ({
+          ...item,
+          expect: data?.redirects.find((rule) => rule.from === item.from)?.to ?? null
+        }))
+      }),
     onSuccess: () => {
       setMessage({ tone: "good", text: "Redirect saved. It works straight away." });
       refresh();
     },
-    onError: (caught) => setMessage({ tone: "error", text: caught.message })
+    onError: (caught) => {
+      setMessage({ tone: "error", text: caught.message });
+      refresh();
+    }
   });
   const schema = useMutation({
-    mutationFn: (/** @type {string} */ jsonLd) => wordpressSiteAction(reportId, "schema", { connectionId, jsonLd }),
+    mutationFn: (/** @type {string} */ jsonLd) =>
+      wordpressSiteAction(reportId, "schema", { connectionId, jsonLd, expected: data?.siteSchema }),
     onSuccess: () => {
       setMessage({ tone: "good", text: "Site schema saved. Every page now carries it." });
       refresh();
     },
-    onError: (caught) => setMessage({ tone: "error", text: caught.message })
+    onError: (caught) => {
+      setMessage({ tone: "error", text: caught.message });
+      refresh();
+    }
   });
   const settings = useMutation({
     mutationFn: (/** @type {{ autoRedirects?: boolean, dashboard?: boolean, ga4Id?: string }} */ change) =>
