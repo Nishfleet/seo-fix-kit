@@ -104,6 +104,53 @@ export function buildSiteProgress(reports = [], schedules = []) {
     .sort((a, b) => String(b.latestAt).localeCompare(String(a.latestAt)));
 }
 
+/** @param {{ host: string, latestAt: string }[]} progress
+ * @param {{ host: string, revoked_at?: string | null }[]} claims every claim the account has had
+ * @returns {Set<string>} the bare hosts the owner removed: no live claim, and not audited since the removal. Their
+ * reports are kept, but they are no longer one of the account's sites. */
+export function removedHosts(progress, claims) {
+  /** @type {Map<string, string>} */
+  const removedAt = new Map();
+  const live = new Set();
+  for (const claim of claims) {
+    const host = bareHost(`https://${claim.host}`);
+    if (!claim.revoked_at) live.add(host);
+    else if (claim.revoked_at > (removedAt.get(host) || "")) removedAt.set(host, claim.revoked_at);
+  }
+  for (const host of live) removedAt.delete(host);
+  for (const site of progress) if (site.latestAt > (removedAt.get(site.host) || "~")) removedAt.delete(site.host);
+  return new Set(removedAt.keys());
+}
+
+/** @template {{ id: string, createdAt?: string | null }} S
+ * @param {S[]} schedules the account's active weekly checks
+ * @param {number} limit
+ * @returns {(S & { overLimit?: true })[]} the same checks, with those past the plan's limit marked. The worker runs
+ * the oldest schedules up to the limit and skips the rest (scheduleWithinPlan), so the newest ones are the marked ones.
+ */
+export function markOverLimit(schedules, limit) {
+  /** @param {S} schedule */
+  const key = (schedule) => `${schedule.createdAt || ""} ${schedule.id}`;
+  const over = new Set([...schedules].sort((a, b) => (key(a) < key(b) ? -1 : 1)).slice(limit));
+  return schedules.map((schedule) => (over.has(schedule) ? { ...schedule, overLimit: true } : schedule));
+}
+
+/** @template {{ host: string, nextCheckAt: string }} P
+ * @param {P[]} progress
+ * @param {{ overLimit?: boolean, targetUrl?: string | null }[]} schedules as markOverLimit returns them
+ * @returns {(P & { paused?: true })[]} the sites, with those whose every weekly check is over the limit marked paused
+ * and given no next check date */
+export function withoutPausedDates(progress, schedules) {
+  /** @param {boolean} over */
+  const hosts = (over) =>
+    new Set(schedules.filter((s) => Boolean(s.overLimit) === over).map((s) => bareHost(s.targetUrl || "")));
+  const running = hosts(false);
+  const paused = hosts(true);
+  return progress.map((site) =>
+    paused.has(site.host) && !running.has(site.host) ? { ...site, nextCheckAt: "", paused: true } : site
+  );
+}
+
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const WEEKS = 52;

@@ -363,7 +363,8 @@ export function HomeNew({
   const several = progress.length > 1;
   const points = series.map((point) => ({ label: shortDate(point.at), value: point.value }));
   const compare = before.map((point) => ({ label: shortDate(point.at), value: point.value }));
-  const nextCheck = nextCheckLine(progress, shortDate);
+  const paused = (accountData?.schedules || []).filter((schedule) => schedule.overLimit).length;
+  const nextCheck = nextCheckLine(progress, shortDate, paused);
   const losers = progress
     .flatMap((site) => site.topLosers || [])
     .filter((page, index, all) => all.findIndex((other) => other.url === page.url) === index)
@@ -537,9 +538,9 @@ export function HomeNew({
                         points={points}
                         seriesLabel={several ? "Average score" : "Score"}
                       />
-                    ) : (
+                    ) : checks > 0 ? (
                       <p className="nl-caption nl-home-onecheck">{trendWait(checks)}</p>
-                    )}
+                    ) : null}
                     <SiteRows sites={progress.slice(0, HOME_SITE_ROWS)} />
                     {progress.length > HOME_SITE_ROWS && (
                       <Link className="nl-home-more" to="/beta/sites">{`See all ${progress.length} sites`}</Link>
