@@ -25,3 +25,21 @@ test("opening a report from the Reports list puts focus on its heading, and Back
   await page.goBack();
   await expect(listHeading).toBeFocused();
 });
+
+test("Back after moving between pages from the sidebar puts focus on the page's heading, not the old nav link", async ({
+  page,
+  request
+}, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "the sidebar is the phone tab bar and More sheet there");
+  await signIn(page, request, testInfo, "sidebar-back-focus");
+  await page.goto("/beta/reports?look=new");
+  const reportsHeading = page.getByRole("heading", { level: 1, name: "Reports" });
+  await expect(reportsHeading).toBeVisible();
+
+  await page.locator(".app-sidebar").getByRole("link", { name: "Sites" }).click();
+  const sitesHeading = page.getByRole("heading", { level: 1, name: "Sites" });
+  await expect(sitesHeading, "a nav click lands on the new page's heading").toBeFocused();
+
+  await page.goBack();
+  await expect(reportsHeading).toBeFocused();
+});
