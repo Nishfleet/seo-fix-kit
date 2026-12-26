@@ -149,8 +149,10 @@ export async function updateAgencyOutreach(request, env, params) {
   )
     .bind(outcome, reason, usesInstead, outcome ? now : null, id)
     .run();
-  if (Number(updated?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "No logged message with that ID." }, 404);
+  const notFound = () => jsonNoStore({ error: "No logged message with that ID." }, 404);
+  if (Number(updated?.meta?.changes || 0) !== 1) return notFound();
   await logAdminAction(request, env, "update-agency-outreach", true, admin.actorEmail, `${id} ${outcome || "none"}`);
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_outreach WHERE id = ?`).bind(id).first();
+  if (!row) return notFound();
   return jsonNoStore({ ok: true, outreach: outreachView(row) });
 }

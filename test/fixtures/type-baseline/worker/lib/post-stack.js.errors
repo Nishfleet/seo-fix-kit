@@ -5,7 +5,6 @@ TS2339: Property 'privateAddressResolver' does not exist on type '{ now?: number
 TS2339: Property 'privateAddressResolver' does not exist on type '{ now?: number | undefined; }'.
 TS2353: Object literal may only specify known properties, and 'fetcher' does not exist in type '{ now?: number | undefined; }'.
 TS2531: Object is possibly 'null'.
-TS2531: Object is possibly 'null'.
 TS7006: Parameter 'accessMode' implicitly has an 'any' type.
 TS7006: Parameter 'accessMode' implicitly has an 'any' type.
 TS7006: Parameter 'block' implicitly has an 'any' type.
