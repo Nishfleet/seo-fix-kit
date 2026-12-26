@@ -103,13 +103,21 @@ export async function getUninstallCheck(request, env, params) {
     )
   );
   const adapter = adapterFor(owned.connection.provider, env);
-  const applied = rows.flatMap(
-    (row) => /** @type {import("../../../shared/fix-apply/types").FixChange[]} */ (parseJson(row.changes_json, []))
-  );
-  const limits = adapter ? (await checkUndo(adapter, owned.connection, applied).catch(() => null))?.limits : null;
+  const limits = [];
+  for (const published of adapter ? [true, false] : []) {
+    const applied = rows
+      .filter((row) => Boolean(row.published) === published)
+      .flatMap(
+        (row) => /** @type {import("../../../shared/fix-apply/types").FixChange[]} */ (parseJson(row.changes_json, []))
+      );
+    const checked = await checkUndo(/** @type {NonNullable<typeof adapter>} */ (adapter), owned.connection, applied, {
+      publish: published
+    }).catch(() => null);
+    limits.push(...(checked?.limits || []));
+  }
   return jsonNoStore({
     ok: true,
-    ...(limits?.length && { limits }),
+    ...(limits.length && { limits }),
     provider: owned.connection.provider,
     siteHost: owned.connection.siteHost,
     applications: rows.length,

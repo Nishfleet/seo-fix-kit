@@ -22,7 +22,9 @@ export async function rollbackCmsFix(request, env, params) {
     try {
       return jsonNoStore({
         ok: true,
-        ...(await checkUndo(resolved.adapter, resolved.connection, parseJson(row.changes_json, [])))
+        ...(await checkUndo(resolved.adapter, resolved.connection, parseJson(row.changes_json, []), {
+          publish: Boolean(row.published)
+        }))
       });
     } catch (error) {
       return cmsError(error);
@@ -40,7 +42,7 @@ export async function rollbackCmsFix(request, env, params) {
   await finishApplication(env, row.id, status, {
     error: result.rateLimited
       ? result.error
-      : result.stillLive?.length
+      : result.stillLive?.length && result.stillLive[0].reason !== result.publishHeld
         ? result.stillLive[0].reason
         : result.changedSince.length
           ? `${result.changedSince.length} field(s) were edited in your CMS after we applied them, so we left those as they are.`

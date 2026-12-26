@@ -93,7 +93,12 @@ export interface FixAdapter<Connection = FixConnection, Target = FixTarget> {
   /** Where the platform has a version check, read keeps the version on the target and write sends it, throwing versionConflict before writing anything if the page moved on. */
   write(connection: Connection, target: Target, values: FieldValues): Promise<unknown>;
   /** Plain words, with the steps to finish, when undo can't put the live page back; null when it can. Checks the published page. */
-  undoLimit?(connection: Connection, target: Target, changes: FixChange<Target>[]): Promise<string | null>;
+  undoLimit?(
+    connection: Connection,
+    target: Target,
+    changes: FixChange<Target>[],
+    options?: { publish: boolean }
+  ): Promise<string | null>;
   handEdit?(op: ValidOp, target: Target): Record<string, unknown> | null | undefined;
   precheck?(connection: Connection, options: PublishOptions, targets: Target[]): Promise<PrecheckResult>;
   afterApply?(connection: Connection, targets: Target[], options: PublishOptions): Promise<unknown>;
