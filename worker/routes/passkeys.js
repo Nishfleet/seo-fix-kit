@@ -31,6 +31,13 @@ import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-la
 import { sendWorkerEmail } from "../lib/email.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {{ credential_id: string, name: string | null, created_at: string, last_used_at: string | null, held_until?: string | null }} PasskeyRow A passkeys row as Settings lists it */
+/** @typedef {{ token_hash: string, created_at: string, last_seen_at: string | null, user_agent: string | null, country: string | null, sign_in_method: string | null }} SessionRow A live beta_sessions row */
+/** @typedef {{ credential_id: string, owner_email: string, public_key: string, algorithm: number, sign_count: number | null }} CredentialRow */
+/** @typedef {string | { owner: string, waitsUntil?: string | null }} PasskeyOwner A workspace owner to tell, and when its hold on a new passkey ends */
+/** @typedef {import("../lib/team-emails.js").Translate} Translate */
+
 const CHALLENGE_TTL_SECONDS = 5 * 60;
 const MAX_PASSKEYS = 10;
 const SESSION_ID_LENGTH = 16;
@@ -58,16 +65,19 @@ const RevokeAllBody = body({ includeThisDevice: z.boolean().optional(), keepApiK
 
 const CONNECTED_APP_SQL = `(scopes_json LIKE '%"mcp:oauth"%' OR scopes_json = '["extension"]')`;
 
+/** @param {Request} request */
 const rpOf = (request) => {
   const url = new URL(request.url);
   return { id: url.hostname, origin: url.origin };
 };
 
+/** @param {Request} request @param {string} prefix */
 const pathId = (request, prefix) => {
   const id = decodeURIComponent(new URL(request.url).pathname.slice(prefix.length).split("/")[0] || "");
   return /^[A-Za-z0-9_-]{16,1400}$/.test(id) ? id : "";
 };
 
+/** @param {Env} env @param {"register" | "login"} purpose @param {string} [ownerEmail] */
 async function issueChallenge(env, purpose, ownerEmail = "") {
   const challenge = newChallenge();
   await env.WAITLIST_DB.prepare(
@@ -78,6 +88,7 @@ async function issueChallenge(env, purpose, ownerEmail = "") {
   return challenge;
 }
 
+/** @param {Env} env @param {string} challenge @param {"register" | "login"} purpose @param {string} [ownerEmail] */
 async function consumeChallenge(env, challenge, purpose, ownerEmail = "") {
   if (!challenge) return false;
   const now = new Date().toISOString();
@@ -90,11 +101,13 @@ async function consumeChallenge(env, challenge, purpose, ownerEmail = "") {
   return Number(update?.meta?.changes || 0) === 1;
 }
 
+/** @param {unknown} error */
 const passkeyError = (error) => {
   if (error instanceof PasskeyError) return jsonNoStore({ error: error.message }, 400);
   throw error;
 };
 
+/** @param {string | null} [userAgent] */
 function deviceLabel(userAgent = "") {
   const ua = String(userAgent);
   const browser = /Edg\//.test(ua)
@@ -125,6 +138,7 @@ function deviceLabel(userAgent = "") {
   return browser || os || "Unknown device";
 }
 
+/** @param {PasskeyRow} row */
 const passkeyResponse = (row) => ({
   id: row.credential_id,
   name: row.name || "Passkey",
@@ -133,31 +147,40 @@ const passkeyResponse = (row) => ({
   ...(row.held_until && row.held_until > new Date().toISOString() ? { heldUntil: row.held_until } : {})
 });
 
+/** @param {Request} request @param {Env} env */
 async function getAccountSecurity(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const now = new Date().toISOString();
+  /** @type {Promise<D1Result<PasskeyRow>>} */
+  const passkeyRows = env.WAITLIST_DB.prepare(
+    `SELECT credential_id, name, created_at, last_used_at, held_until FROM passkeys WHERE owner_email = ?
+      ORDER BY created_at`
+  )
+    .bind(access.ownerEmail)
+    .all();
+  /** @type {Promise<D1Result<SessionRow>>} */
+  const sessionRows = env.WAITLIST_DB.prepare(
+    `SELECT token_hash, created_at, last_seen_at, user_agent, country, sign_in_method FROM beta_sessions WHERE
+      owner_email = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC LIMIT 50`
+  )
+    .bind(access.ownerEmail, now)
+    .all();
+  const allowlistRows = loadAllowlist(env, access.ownerEmail);
+  /** @type {Promise<Map<string, string>>} */
+  const holdRows = passkeyHoldsFor(env, access.ownerEmail).catch(() => new Map());
+  const tokenCounts = env.WAITLIST_DB.prepare(
+    `SELECT SUM(CASE WHEN ${CONNECTED_APP_SQL} THEN 1 ELSE 0 END) AS apps, SUM(CASE WHEN ${CONNECTED_APP_SQL} THEN 0
+      ELSE 1 END) AS keys FROM api_tokens WHERE owner_email = ? AND status = 'active'`
+  )
+    .bind(access.ownerEmail)
+    .first();
   const [passkeys, sessions, allowlist, holds, tokens] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT credential_id, name, created_at, last_used_at, held_until FROM passkeys WHERE owner_email = ?
-        ORDER BY created_at`
-    )
-      .bind(access.ownerEmail)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT token_hash, created_at, last_seen_at, user_agent, country, sign_in_method FROM beta_sessions WHERE
-        owner_email = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC LIMIT 50`
-    )
-      .bind(access.ownerEmail, now)
-      .all(),
-    loadAllowlist(env, access.ownerEmail),
-    passkeyHoldsFor(env, access.ownerEmail).catch(() => new Map()),
-    env.WAITLIST_DB.prepare(
-      `SELECT SUM(CASE WHEN ${CONNECTED_APP_SQL} THEN 1 ELSE 0 END) AS apps, SUM(CASE WHEN ${CONNECTED_APP_SQL} THEN 0
-        ELSE 1 END) AS keys FROM api_tokens WHERE owner_email = ? AND status = 'active'`
-    )
-      .bind(access.ownerEmail)
-      .first()
+    passkeyRows,
+    sessionRows,
+    allowlistRows,
+    holdRows,
+    tokenCounts
   ]);
   return jsonNoStore({
     ok: true,
@@ -185,8 +208,10 @@ const STEP_UP = {
   code: "PASSKEY_STEP_UP"
 };
 
+/** @param {SignedInAccess} access @param {number} count */
 const needsStepUp = (access, count) => count > 0 && !strongSignIn(access.signInMethod);
 
+/** @param {Env} env @param {string} ownerEmail */
 async function passkeyCount(env, ownerEmail) {
   const row = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS n FROM passkeys WHERE owner_email = ?`)
     .bind(ownerEmail)
@@ -194,19 +219,22 @@ async function passkeyCount(env, ownerEmail) {
   return Number(row?.n || 0);
 }
 
+/** @param {Env} env @param {string} to @param {(t: Translate) => object} build @param {string} tag */
 async function sendLocalized(env, to, build, tag) {
   try {
     const language = await recipientLanguage(env, to).catch(() => "en");
     const message = await localizeEmail(build, await dictionaryFor(env, language), language);
     await sendWorkerEmail(env, { to, ...message, tag });
   } catch (error) {
-    console.error("Passkey change email failed", error?.message || "");
+    console.error("Passkey change email failed", /** @type {Error | undefined} */ (error)?.message || "");
   }
 }
 
+/** @param {string | null | undefined} until */
 const hoursUntil = (until) =>
   until ? Math.max(1, Math.ceil((Date.parse(until) - Date.now()) / 3_600_000) || PASSKEY_HOLD_HOURS) : 0;
 
+/** @param {Env} env @param {Request} request @param {{ email: string, name: string, added: boolean, owners: PasskeyOwner[] }} change */
 async function announcePasskeyChange(env, request, { email, name, added, owners }) {
   const notices = owners.map((item) =>
     typeof item === "string"
@@ -237,6 +265,7 @@ async function announcePasskeyChange(env, request, { email, name, added, owners 
   ]);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} teammate @param {number} held */
 export async function notifyTeammateJoined(env, ownerEmail, teammate, held) {
   if (isEmailConfigured(env))
     await sendLocalized(
@@ -247,11 +276,13 @@ export async function notifyTeammateJoined(env, ownerEmail, teammate, held) {
     );
 }
 
+/** @param {Env} env @param {string} email @param {string} name @param {string} ownerEmail */
 export async function notifyPasskeyBlocked(env, email, name, ownerEmail) {
   if (isEmailConfigured(env))
     await sendLocalized(env, email, (t) => passkeyBlockedMessage({ name, ownerEmail, t }), "passkey-change");
 }
 
+/** @param {Env} env @param {string} credentialId @param {string} ownerEmail */
 export async function endPasskeySessions(env, credentialId, ownerEmail) {
   await env.WAITLIST_DB.prepare(
     `UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL AND (passkey_id = ? OR
@@ -261,9 +292,11 @@ export async function endPasskeySessions(env, credentialId, ownerEmail) {
     .run();
 }
 
+/** @param {Request} request @param {Env} env */
 async function passkeyRegisterOptions(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
+  /** @type {D1Result<{ credential_id: string }>} */
   const existing = await env.WAITLIST_DB.prepare(`SELECT credential_id FROM passkeys WHERE owner_email = ?`)
     .bind(access.ownerEmail)
     .all();
@@ -292,6 +325,7 @@ async function passkeyRegisterOptions(request, env) {
   });
 }
 
+/** @param {Env} env @param {SignedInAccess} access */
 async function weakOrigin(env, access) {
   if (access.signInMethod === "sso") return false;
   if (access.signInMethod !== "passkey" || !access.passkeyId) return true;
@@ -301,6 +335,7 @@ async function weakOrigin(env, access) {
   return !parent || Number(parent.weak_origin) !== 0;
 }
 
+/** @param {Request} request @param {Env} env */
 async function registerPasskey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -366,6 +401,7 @@ async function registerPasskey(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function renamePasskey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -382,10 +418,12 @@ async function renamePasskey(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env */
 async function deletePasskey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const id = pathId(request, "/api/passkeys/");
+  /** @type {{ name: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT name FROM passkeys WHERE credential_id = ? AND owner_email = ?`)
     .bind(id, access.ownerEmail)
     .first();
@@ -404,6 +442,7 @@ async function deletePasskey(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env */
 async function passkeyLoginQuota(request, env) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [
@@ -417,6 +456,7 @@ async function passkeyLoginQuota(request, env) {
   ]);
 }
 
+/** @param {Request} request @param {Env} env */
 async function passkeyLoginOptions(request, env) {
   const quota = await passkeyLoginQuota(request, env);
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
@@ -433,6 +473,7 @@ async function passkeyLoginOptions(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function passkeyLogin(request, env) {
   const parsed = await parseJsonBody(request, AssertionBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -440,6 +481,7 @@ async function passkeyLogin(request, env) {
   if (!(await consumeChallenge(env, challenge, "login"))) {
     return jsonNoStore({ error: "This passkey request expired. Try again." }, 400);
   }
+  /** @type {CredentialRow | null} */
   const credential = await env.WAITLIST_DB.prepare(
     `SELECT credential_id, owner_email, public_key, algorithm, sign_count FROM passkeys WHERE credential_id = ? LIMIT 1`
   )
@@ -487,6 +529,7 @@ async function passkeyLogin(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function revokeSession(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -508,6 +551,7 @@ async function revokeSession(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function revokeAllSessions(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -540,6 +584,7 @@ async function revokeAllSessions(request, env) {
  * @param {boolean} apiKeysToo also revoke API keys made by hand
  * @returns {Promise<{ appsDisconnected: number, apiKeysRevoked: number, emailChangeCancelled: boolean }>} what ended */
 async function endEveryOtherWayIn(env, email, now, apiKeysToo) {
+  /** @param {string} where */
   const revokeTokens = (where) =>
     env.WAITLIST_DB.prepare(
       `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ?, refresh_hash = NULL WHERE

@@ -4,8 +4,16 @@ import { loadConnection, vendorRequest } from "./fix-connections.js";
 
 export const SHOPIFY_BILLING_PROVIDER = "shopify";
 
+/** @typedef {NonNullable<Awaited<ReturnType<typeof loadConnection>>>} ShopifyConnection A loaded Shopify fix connection */
+/** @typedef {{ amountMinor: number, currency: string }} ShopifyPrice */
+/** @typedef {{ percentage?: number, intervals?: number }} ShopifyDiscount */
+/** @typedef {{ name: string, price: ShopifyPrice, returnUrl: string }} ShopifyChargeInput */
+/** @typedef {any} ShopifyGraphqlPayload A Shopify Admin GraphQL answer (vendor JSON) */
+
+/** @param {Env} env @param {string} ownerEmail */
 export async function shopifyBilledConnection(env, ownerEmail) {
   if (!ownerEmail || !env.SHOPIFY_API_KEY || !env.SHOPIFY_API_SECRET) return null;
+  /** @type {D1Result<{ id: string, meta_json: string | null }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, meta_json FROM fix_connections WHERE owner_email = ? AND provider = 'shopify' ORDER BY updated_at DESC`
   )
@@ -15,13 +23,16 @@ export async function shopifyBilledConnection(env, ownerEmail) {
   return row ? loadConnection(env, ownerEmail, row.id) : null;
 }
 
+/** @param {ShopifyConnection} connection */
 async function isTestShop(connection) {
   const data = await shopifyGraphql(vendorRequest, connection, `query { shop { plan { partnerDevelopment } } }`);
   return Boolean(data?.shop?.plan?.partnerDevelopment);
 }
 
+/** @param {ShopifyPrice} price */
 const money = (price) => ({ amount: (price.amountMinor / 100).toFixed(2), currencyCode: price.currency });
 
+/** @param {ShopifyGraphqlPayload} payload @param {string} key */
 function chargeResult(payload, key) {
   const result = payload?.[key];
   const problem = result?.userErrors?.[0]?.message;
@@ -34,6 +45,7 @@ function chargeResult(payload, key) {
   return { checkoutSessionId: id, checkoutUrl: result.confirmationUrl };
 }
 
+/** @param {ShopifyConnection} connection @param {ShopifyChargeInput} input */
 export async function createShopifyOneTimeCharge(connection, { name, price, returnUrl }) {
   const data = await shopifyGraphql(
     vendorRequest,
@@ -48,6 +60,8 @@ export async function createShopifyOneTimeCharge(connection, { name, price, retu
   return chargeResult(data, "appPurchaseOneTimeCreate");
 }
 
+/** @param {ShopifyConnection} connection
+ * @param {ShopifyChargeInput & { trialDays?: number, discount?: ShopifyDiscount | null }} input */
 export async function createShopifySubscription(
   connection,
   { name, price, returnUrl, trialDays = 0, discount = null }
@@ -90,6 +104,7 @@ export async function createShopifySubscription(
   return chargeResult(data, "appSubscriptionCreate");
 }
 
+/** @param {ShopifyConnection} connection @param {string} id */
 export async function shopifyCharge(connection, id) {
   const data = await shopifyGraphql(
     vendorRequest,
@@ -119,6 +134,7 @@ export async function shopifyCharge(connection, id) {
   };
 }
 
+/** @param {ShopifyConnection} connection @param {string} id @param {{ prorate?: boolean }} [options] */
 export async function cancelShopifySubscription(connection, id, { prorate = false } = {}) {
   const data = await shopifyGraphql(
     vendorRequest,
@@ -132,6 +148,7 @@ export async function cancelShopifySubscription(connection, id, { prorate = fals
   return String(data?.appSubscriptionCancel?.appSubscription?.status || "").toUpperCase();
 }
 
+/** @param {string} shop */
 export function shopifyBillingAdminUrl(shop) {
   return `https://admin.shopify.com/store/${encodeURIComponent(String(shop).replace(/\.myshopify\.com$/, ""))}/settings/billing/subscriptions`;
 }

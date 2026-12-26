@@ -12,6 +12,14 @@ import { dictionaryFor, localizeEmail, same } from "../../lib/email-language.js"
 import { reportJsonForRow } from "../../lib/report-data.js";
 import { workspaceSettings } from "../../lib/workspace-settings.js";
 
+/** @typedef {import("./catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {{ recipientType: string, status: string, error?: string, reason?: string, providerMessageId?: string }} SendOutcome */
+/** @typedef {{ type: string, email: string }} Recipient */
+/** @typedef {(t: (text: string) => string) => any} EmailBuilder Builds one email in the recipient's language; the shared builders return loose email objects */
+/** @typedef {{ id: string, owner_email: string, target_host?: string | null }} AlertFixRequest The fix request parts a billing alert names */
+
+/** @param {Env} env
+ * @param {{ reason: string, fixRequest?: AlertFixRequest | null, ownerEmail?: string, detail?: Record<string, unknown> | null, eventType: string, webhookId: string, advice?: string }} alert */
 export async function notifyAdminBillingAlert(
   env,
   {
@@ -27,6 +35,7 @@ export async function notifyAdminBillingAlert(
   const recipientEmail = adminNotificationEmail(env);
   const fixRequestId = fixRequest?.id || "";
   const event = `billing_alert_${cleanText(reason, 60)}`;
+  /** @param {string} status @param {string} [error] @param {string} [providerMessageId] */
   const log = async (status, error = "", providerMessageId = "") => {
     if (!fixRequestId) return;
     await logFixRequestNotification(env, {
@@ -65,15 +74,21 @@ export async function notifyAdminBillingAlert(
     });
     await log("sent", "", payload.messageId);
   } catch (error) {
-    await log("error", String(error?.message || "Email send failed.").slice(0, 1000));
+    await log(
+      "error",
+      String(/** @type {Error | undefined} */ (error)?.message || "Email send failed.").slice(0, 1000)
+    );
   }
 }
 
+/** @param {Env} env @param {FixRequestRecord} fixRequest @param {Record<string, unknown>} payment the normalized payment the email shows
+ * @param {{ offerKey?: string }} [options] */
 export async function notifyPaymentSucceeded(env, fixRequest, payment, options = {}) {
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
   const report = await reportForNotification(env, fixRequest.report_id);
   const offerKey = options.offerKey || OFFER_KEYS.FIX_PACK;
   const recipients = fixRequestNotificationRecipients(env, fixRequest);
+  /** @type {SendOutcome[]} */
   const results = [];
 
   for (const recipient of recipients) {
@@ -85,7 +100,7 @@ export async function notifyPaymentSucceeded(env, fixRequest, payment, options =
         tag: offerKey === OFFER_KEYS.REPAIR_SPRINT ? "repair-sprint-payment" : "fix-pack-payment",
         recipientType: recipient.type,
         recipientEmail: recipient.email,
-        buildEmail: (t) =>
+        buildEmail: (/** @type {(text: string) => string} */ t) =>
           buildPaymentNotificationEmail({
             appOrigin,
             fixRequest,
@@ -128,6 +143,8 @@ async function fixRequestEmailFor(env, recipientType, recipientEmail, build) {
   return localizeEmail(build, await dictionaryFor(env, language).catch(() => null), language, settings?.locale || "");
 }
 
+/** @param {{ env: Env, fixRequest: FixRequestRecord, event: string, tag: string, recipientType: string, recipientEmail: string, buildEmail: EmailBuilder }} input
+ * @returns {Promise<SendOutcome>} */
 async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType, recipientEmail, buildEmail }) {
   if (await hasSentFixRequestNotification(env, fixRequest.id, event, recipientType)) {
     return { recipientType, status: "duplicate" };
@@ -171,14 +188,16 @@ async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType,
     await log("sent", { providerMessageId });
     return { recipientType, status: "sent", providerMessageId };
   } catch (error) {
-    const message = String(error?.message || "Email send failed.").slice(0, 1000);
+    const message = String(/** @type {Error | undefined} */ (error)?.message || "Email send failed.").slice(0, 1000);
     await log("error", { error: message });
     return { recipientType, status: "error", error: message };
   }
 }
 
+/** @param {Env} env @param {{ owner_email: string, is_test?: number | boolean | null }} fixRequest @returns {Recipient[]} */
 export function fixRequestNotificationRecipients(env, fixRequest) {
   const ownerEmail = normalizeEmail(fixRequest.owner_email);
+  /** @type {Recipient[]} */
   const recipients = [];
   if (ownerEmail && !isDeletedAccountEmail(ownerEmail)) recipients.push({ type: "owner", email: ownerEmail });
   if (Number(fixRequest.is_test || 0) === 1) return recipients;
@@ -186,12 +205,14 @@ export function fixRequestNotificationRecipients(env, fixRequest) {
   return recipients;
 }
 
+/** @param {Env} env @param {FixRequestRecord} fixRequest @param {string} status */
 export async function notifyFixRequestStatus(env, fixRequest, status) {
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
   const report = await reportForNotification(env, fixRequest.report_id);
   const event = status === "delivered" ? "delivery_ready" : "repair_started";
   const beforeAfter = parseJson(fixRequest.before_after_summary_json, null);
   const recipients = fixRequestNotificationRecipients(env, fixRequest);
+  /** @type {SendOutcome[]} */
   const results = [];
 
   for (const recipient of recipients) {
@@ -203,7 +224,7 @@ export async function notifyFixRequestStatus(env, fixRequest, status) {
         tag: event === "delivery_ready" ? "fix-pack-delivery" : "fix-pack-status",
         recipientType: recipient.type,
         recipientEmail: recipient.email,
-        buildEmail: (t) =>
+        buildEmail: (/** @type {(text: string) => string} */ t) =>
           buildStatusNotificationEmail({
             appOrigin,
             fixRequest,
@@ -248,7 +269,9 @@ export async function notifyFixRequestStatus(env, fixRequest, status) {
   }
 }
 
+/** @param {Env} env @param {string} fixRequestId @param {string} event @param {string} recipientType */
 export async function hasSentFixRequestNotification(env, fixRequestId, event, recipientType) {
+  /** @type {{ id: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id
      FROM fix_request_notifications
@@ -261,6 +284,8 @@ export async function hasSentFixRequestNotification(env, fixRequestId, event, re
   return Boolean(row?.id);
 }
 
+/** @param {Env} env
+ * @param {{ fixRequestId: string, event: string, recipientType: string, recipientEmail: string, status: string, provider: string, providerMessageId?: string, error?: string }} entry */
 export async function logFixRequestNotification(
   env,
   { fixRequestId, event, recipientType, recipientEmail, status, provider, providerMessageId = "", error = "" }
@@ -285,6 +310,8 @@ export async function logFixRequestNotification(
     .run();
 }
 
+/** @param {Env} env
+ * @param {{ fixRequestId: string, event: string, actorType: string, actorEmail?: string, fromStatus?: string, toStatus?: string, reason?: string, detail?: unknown }} entry */
 export async function logFixRequestEvent(
   env,
   { fixRequestId, event, actorType, actorEmail = "", fromStatus = "", toStatus = "", reason = "", detail = {} }
@@ -310,8 +337,10 @@ export async function logFixRequestEvent(
     .run();
 }
 
+/** @param {Env} env @param {string | null | undefined} reportId @returns {Promise<any>} the saved report JSON, parsed (loose: every email builder reads its own parts) */
 export async function reportForNotification(env, reportId) {
   if (!reportId) return {};
+  /** @type {{ report_json: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare("SELECT report_json FROM audit_reports WHERE id = ? LIMIT 1")
     .bind(reportId)
     .first();

@@ -10,12 +10,16 @@ import {
 import { dictionaryFor, emailDateLocale, localizeEmail, recipientLanguage, same } from "./email-language.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 
+/** @typedef {((text: string) => string) & { locale?: string }} Translate */
+/** @typedef {{ title: string, host?: string, dueOn?: string }} DueFix */
+
 const ROLE_LEADS = {
   admin: "You can now manage teammates, connections and every report in this workspace.",
   editor: "You can now run audits, assign problems and mark fixes in this workspace.",
   viewer: "You can now read every report and its proof in this workspace."
 };
 
+/** @param {unknown} dueOn @param {Translate} [t] */
 export function dueLabel(dueOn, t = same) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dueOn || ""))) return "";
   const locale = emailDateLocale(t);
@@ -27,11 +31,15 @@ export function dueLabel(dueOn, t = same) {
   });
 }
 
+/** @param {Translate} t @param {string} label @param {string} value */
 const labelled = (t, label, value) => `${t(label)}: ${value}`;
 
+/** @param {{ ownerEmail: string, role?: string, appOrigin: string, hosts?: string[], t?: Translate }} invite */
 export function teamInviteMessage({ ownerEmail, role = "editor", appOrigin, hosts = [], t = same }) {
   const subject = t("You're invited to an SEO Fix Kit workspace");
-  const lead = t(ROLE_LEADS[role] || ROLE_LEADS.editor);
+  const lead = t(
+    ROLE_LEADS[/** @type {keyof typeof ROLE_LEADS} another role falls back below */ (role)] || ROLE_LEADS.editor
+  );
   const details = [
     labelled(t, "Workspace owner", ownerEmail),
     labelled(t, "Sites", hosts.length ? hosts.join(", ") : t("All sites"))
@@ -57,6 +65,7 @@ export function teamInviteMessage({ ownerEmail, role = "editor", appOrigin, host
   return { subject, html, text, preheader: lead, tag: "team-invite" };
 }
 
+/** @param {{ assignerEmail: string, items?: { title: string, pageLabel?: string, dueOn?: string }[], reportId: string, appOrigin: string, t?: Translate }} assignment */
 export function teamAssignedMessage({ assignerEmail, items = [], reportId, appOrigin, t = same }) {
   const count = items.length;
   const subject =
@@ -81,8 +90,10 @@ export function teamAssignedMessage({ assignerEmail, items = [], reportId, appOr
   return { subject, html, text, preheader: lead, tag: "team-assigned" };
 }
 
+/** @param {DueFix} item */
 const fixLine = (item) => `${item.title}${item.host ? ` · ${item.host}` : ""}`;
 
+/** @param {{ overdue?: DueFix[], today?: DueFix[], tomorrow?: DueFix[], appOrigin: string, unsubscribeUrl?: string, t?: Translate }} due */
 export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOrigin, unsubscribeUrl = "", t = same }) {
   const late = overdue.length;
   const subject = late
@@ -93,7 +104,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
   const lead = late
     ? t("These fixes assigned to you are past their due date. Ship them or agree a new date with your team.")
     : t("A heads-up on the fixes assigned to you that are coming due.");
-  const groups = [
+  const groups = /** @type {[string, string[], string, string][]} title, lines, tone and mark of each group */ ([
     [
       `${t("Overdue")} (${late})`,
       overdue.map((item) => `${fixLine(item)} · ${t(`due ${dueLabel(item.dueOn, t)}`)}`),
@@ -102,7 +113,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
     ],
     [`${t("Due today")} (${today.length})`, today.map(fixLine), "accent", "&bull;"],
     [`${t("Due tomorrow")} (${tomorrow.length})`, tomorrow.map(fixLine), "accent", "&bull;"]
-  ].filter(([, lines]) => lines.length);
+  ]).filter(([, lines]) => lines.length);
   const href = `${appOrigin}/beta/reports`;
   const label = t("Open my fixes");
   const why = t("You get this once a day when a fix assigned to you is overdue or due soon.");
@@ -132,6 +143,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
   return { subject, html, text, preheader: lead, tag: "team-due" };
 }
 
+/** @param {Env} env @param {string} to @param {Parameters<typeof localizeEmail>[0]} build @param {string} [ownerEmail] */
 export async function sendTeamEmail(env, to, build, ownerEmail = "") {
   if (!env.EMAIL || !emailSender(env) || !to) return false;
   try {
@@ -144,6 +156,7 @@ export async function sendTeamEmail(env, to, build, ownerEmail = "") {
   }
 }
 
+/** @param {{ eyebrow: string, subject: string, from: string, body: unknown, link: string, why: string, tag: string, t: Translate }} parts */
 function commentMessage({ eyebrow, subject, from, body, link, why, tag, t }) {
   const quote = String(body || "").slice(0, 600);
   const sender = labelled(t, "From", from);
@@ -160,6 +173,7 @@ function commentMessage({ eyebrow, subject, from, body, link, why, tag, t }) {
   return { subject, html, text, preheader: quote.slice(0, 120), tag };
 }
 
+/** @param {{ authorEmail: string, issueTitle: string, body: unknown, link: string, t?: Translate }} mention */
 export function teamMentionMessage({ authorEmail, issueTitle, body, link, t = same }) {
   return commentMessage({
     eyebrow: t("Mentioned"),
@@ -173,6 +187,7 @@ export function teamMentionMessage({ authorEmail, issueTitle, body, link, t = sa
   });
 }
 
+/** @param {{ clientEmail: string, issueTitle: string, body: unknown, link: string, t?: Translate }} comment */
 export function clientCommentMessage({ clientEmail, issueTitle, body, link, t = same }) {
   return commentMessage({
     eyebrow: t("Client comment"),

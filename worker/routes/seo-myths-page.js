@@ -36,8 +36,11 @@ const mythSection = (myth, origin) => `
         <ul class="myth-checks">${myth.checks.map((title) => checkItem(title, origin)).join("")}</ul>
       </section>`;
 
-export function seoMythsHtml(origin) {
+export function seoMythsHtml(origin, { newLook = false } = {}) {
   const url = `${origin}${SEO_MYTHS_PATH}`;
+  const index = `<ul class="myth-index">${SEO_MYTHS.map(
+    (myth) => `<li><a href="#${myth.id}">${escapeHtml(myth.myth)}</a></li>`
+  ).join("")}</ul>`;
   return publicProductPageHtml({
     origin,
     path: SEO_MYTHS_PATH,
@@ -48,14 +51,15 @@ export function seoMythsHtml(origin) {
     heading: "SEO myths we don't flag",
     lead: "Plenty of SEO tools still warn about things Google has said don't matter. Each one costs you time and buries the problems that do. Here is what our audit leaves out on purpose, why, and what it checks instead.",
     extraStyle: STYLE,
+    heroAside: newLook
+      ? `<nav class="hero-panel hero-panel-wide" aria-labelledby="myth-index-title"><div class="hero-panel-card"><p class="hero-panel-head" id="myth-index-title">The ${SEO_MYTHS.length} myths on this page</p>${index}</div></nav>`
+      : "",
     body: `
       <section class="band" id="how-we-decide">
         <h2>How we decide what to flag</h2>
         <p>A check earns its place in the audit when three things are true. Google or another engine documents it, or it breaks something a visitor or crawler can see. We can prove it on your rendered page, with the evidence in the report. And there is a concrete fix that a rerun can confirm.</p>
         <p>Anything that fails those tests stays out, however often other tools report it. A short report you can trust beats a long one you have to second-guess. The full list of what we do check is in the <a href="${origin}/checks">check catalogue</a>.</p>
-        <ul class="myth-index">${SEO_MYTHS.map(
-          (myth) => `<li><a href="#${myth.id}">${escapeHtml(myth.myth)}</a></li>`
-        ).join("")}</ul>
+        ${newLook ? "" : index}
       </section>
       ${SEO_MYTHS.map((myth) => mythSection(myth, origin)).join("")}
       <section class="band" id="close-calls">

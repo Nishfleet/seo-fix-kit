@@ -1625,3 +1625,15 @@
     padding-bottom: clamp(16px, 2.4vw, 24px);
   }
 }
+
+/* On the narrowest phones the card and the code box give the fix code their side padding, so each added line wraps to
+   two lines at most instead of four. */
+@media (max-width: 360px) {
+  .nh .crawl-demo-card {
+    padding-inline: 10px;
+  }
+
+  .nh .crawl-demo-fix pre {
+    padding-inline: 8px;
+  }
+}

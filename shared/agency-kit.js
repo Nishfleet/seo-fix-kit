@@ -22,40 +22,83 @@ import { onSite } from "./url.js";
 
 export { prospectRows, rankProspects } from "./agency-prospects.js";
 
+/** @typedef {ReturnType<typeof clientTranslator>} Translator */
+/** @typedef {Parameters<Translator>[1]} TranslatorVars */
+/** @typedef {{ language?: string, locale?: string, timeZone?: string } | null} ClientLocale */
+/** @typedef {NonNullable<Parameters<typeof normalizeBrandingInput>[0]>} BrandingInput */
+/** @typedef {ReturnType<typeof normalizeBrandingInput>} Branding */
+/** @typedef {keyof typeof AUDIT_TEMPLATES} AuditTemplateKey */
+/** @typedef {{ title: string, description: string }} SocialCard */
+/** @typedef {{ title?: string, severity?: string, area?: string, scoreGain?: unknown, fix?: string }} ProposalItem */
+/** @typedef {{ items?: unknown, clientName?: string, host?: string, bookingUrl?: string, billing?: string, title?: string, note?: string, nextStep?: string, nextStepOn?: string | null, answer?: string | null, score?: number | null, projectedScore?: number | null, priceCents?: unknown, currency?: string }} Proposal */
+/** @typedef {{ title?: string, pageUrl?: string, scoreGain?: unknown, [field: string]: unknown }} ScopeItem */
+/** @typedef {{ id: string, createdAt?: string, date?: string, notScored?: boolean, score?: number | null }} PortalReport */
+/** @typedef {{ id: string, title?: string }} PortalProposal */
+/** @typedef {{ host: string, name?: string, implementation?: Parameters<typeof implementationLine>[0], aiTraffic?: Parameters<typeof aiTrafficBody>[0], reports: PortalReport[], proposals: PortalProposal[] }} PortalClient */
+/** @typedef {{ id: string | number, title?: string, severity?: string, page?: string, change?: string }} PortalFix */
+/** @typedef {{ title?: string, severity?: string, scoreGain?: unknown }} SummaryPlanItem */
+/** @typedef {{ repairPlan?: unknown, reportDelta?: { previous?: { score?: number | null } | null, fixedIssues?: unknown, newIssues?: unknown } | null, url?: string, score?: unknown, summary?: { critical?: unknown, warnings?: unknown, notices?: unknown, pagesScanned?: unknown } | null, auditTemplate?: { label?: string } | null }} SummaryReport */
+/** @typedef {{ keys: unknown[], at?: string }} AuditKeys */
+/** @typedef {{ item?: string, status?: string, updated_at?: string }} AccessRow */
+/** @typedef {{ site?: unknown, businessName?: unknown, contactEmail?: unknown, competitors?: unknown, keywords?: unknown, goals?: unknown, location?: unknown, cms?: unknown, contactName?: unknown }} IntakeInput */
+/** @typedef {{ site?: string, businessName?: string, competitors?: unknown, keywords?: unknown, location?: string }} IntakeAnswers */
+/** @typedef {{ senderAddress?: unknown, verifiedAt?: unknown, senderName?: unknown, replyTo?: unknown }} SenderSettings */
+
 export { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES };
 
 export const WIDGET_AREAS = TEASER_AREAS.filter((area) => area !== "Other");
 
+/** @param {string} key
+ * @returns {key is AuditTemplateKey} */
+const isTemplateKey = (key) => Object.hasOwn(AUDIT_TEMPLATES, key);
+
+/** @param {object} object @param {unknown} key */
+const hasKey = (object, key) =>
+  Object.hasOwn(
+    object,
+    /** @type {PropertyKey} @description Object.hasOwn turns any value, undefined included, into a property key */ (key)
+  );
+
+/** @param {unknown} value
+ * @returns {AuditTemplateKey | ""} */
 export function auditTemplateKey(value) {
   const key = String(value || "").toLowerCase();
-  return Object.hasOwn(AUDIT_TEMPLATES, key) ? key : "";
+  return isTemplateKey(key) ? key : "";
 }
 
+/** @param {unknown} key @param {{ findings?: unknown }} [report] */
 export function templateSummary(key, report = {}) {
-  const template = AUDIT_TEMPLATES[auditTemplateKey(key)];
+  const templateKey = auditTemplateKey(key);
+  const template = templateKey ? AUDIT_TEMPLATES[templateKey] : undefined;
   if (!template) return null;
+  /** @type {Set<unknown>} */
   const focus = new Set(template.focusAreas);
-  const findings = (Array.isArray(report.findings) ? report.findings : []).filter(
-    (finding) => finding?.severity && finding.severity !== "good"
-  );
+  /** @type {({ severity?: string, title?: string } | null)[]} */
+  const list = Array.isArray(report.findings) ? report.findings : [];
+  const findings = list.filter((finding) => finding?.severity && finding.severity !== "good");
   return {
     key: auditTemplateKey(key),
     label: template.label,
     focusAreas: template.focusAreas,
-    focusFindings: findings.filter((finding) => focus.has(teaserArea(finding.title))).length
+    focusFindings: findings.filter((finding) => focus.has(teaserArea(finding?.title))).length
   };
 }
 
+/** @param {unknown} value */
 export function cleanWidgetAreas(value) {
+  /** @type {unknown[]} */
   const list = Array.isArray(value) ? value : [];
   return WIDGET_AREAS.filter((area) => list.includes(area));
 }
 
+/** @param {unknown} [plan] @param {unknown} [areas] @param {number} [limit] */
 export function pickWidgetProblems(plan = [], areas = [], limit = 3) {
   const wanted = new Set(cleanWidgetAreas(areas));
   const seen = new Set();
   const picked = [];
-  for (const item of Array.isArray(plan) ? plan : []) {
+  /** @type {({ title?: string, severity?: string, scoreGain?: unknown } | null)[]} */
+  const items = Array.isArray(plan) ? plan : [];
+  for (const item of items) {
     if (!item?.title || seen.has(item.title)) continue;
     if (wanted.size && !wanted.has(teaserArea(item.title))) continue;
     seen.add(item.title);
@@ -70,6 +113,7 @@ export const MAX_PROSPECTS = 100;
 const HOST_LIKE =
   /^(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d{2,5})?(?:[/?#][^\s]*)?$/i;
 
+/** @param {unknown} [input] @param {number} [limit] */
 export function parseProspectList(input = "", limit = MAX_PROSPECTS) {
   const cells = String(input || "")
     .replace(/^\uFEFF/, "")
@@ -109,7 +153,9 @@ export function parseProspectList(input = "", limit = MAX_PROSPECTS) {
   return { urls, skipped, extra };
 }
 
+/** @param {{ score?: unknown, critical?: unknown, warnings?: unknown, notices?: unknown }} [counts] */
 export function prospectNeed({ score = 0, critical = 0, warnings = 0, notices = 0 } = {}) {
+  /** @param {unknown} value */
   const clamp = (value) => Math.max(0, Number(value) || 0);
   const gap = Math.min(100, clamp(100 - (Number(score) || 0)));
   const raw = gap * 0.6 + clamp(critical) * 8 + clamp(warnings) * 2 + clamp(notices) * 0.5;
@@ -118,8 +164,9 @@ export function prospectNeed({ score = 0, critical = 0, warnings = 0, notices = 
 
 export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };
 
+/** @param {Parameters<typeof proposalPlan>[0]} [report] @param {unknown} [titles] */
 export function proposalItems(report = {}, titles = []) {
-  const wanted = new Set((Array.isArray(titles) ? titles : []).map((title) => String(title)));
+  const wanted = new Set((Array.isArray(titles) ? titles : []).map((/** @type {unknown} */ title) => String(title)));
   return proposalPlan(report)
     .filter(
       (item) =>
@@ -136,14 +183,19 @@ export function proposalItems(report = {}, titles = []) {
     }));
 }
 
+/** @param {unknown} score @param {{ scoreGain?: unknown }[]} [items] */
 export function projectedScore(score, items = []) {
   const base = Math.max(0, Math.min(100, Number(score) || 0));
   return Math.min(100, Math.round(base + items.reduce((sum, item) => sum + (Number(item.scoreGain) || 0), 0)));
 }
 
+/** @param {unknown} [items] @param {unknown} [score] @param {number | null} [projected] @param {string} [host] */
 export function sentProposalScope(items = [], score = null, projected = null, host = "") {
+  /** @type {Map<string, ScopeItem & { key: string, pages: number, scoreGain: number }>} */
   const groups = new Map();
-  for (const item of Array.isArray(items) ? items : []) {
+  /** @type {(ScopeItem | null)[]} */
+  const list = Array.isArray(items) ? items : [];
+  for (const item of list) {
     if (!item?.title || (host && !onSite(item.pageUrl, `https://${host}/`))) continue;
     const key = issuePatternKey(item.title);
     const group = groups.get(key);
@@ -165,6 +217,7 @@ export function sentProposalScope(items = [], score = null, projected = null, ho
   };
 }
 
+/** @param {unknown} cents @param {string} [currency] @param {string} [locale] */
 export function formatMoney(cents, currency = "USD", locale = "en") {
   const amount = Math.max(0, Number(cents) || 0) / 100;
   try {
@@ -203,6 +256,10 @@ const PAGE_CSS = `<style>
   .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
+/** @type {readonly unknown[]} */
+const PROPOSAL_SEVERITIES = ["critical", "warning", "notice"];
+
+/** @param {{ title: string, branding: BrandingInput, origin: string, body: string, t?: Translator, label?: string, social?: SocialCard | null, scheme?: string }} options */
 function page({ title, branding, origin, body, t = clientTranslator("en"), label = "", social = null, scheme }) {
   const brand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   return fullHtml({
@@ -215,6 +272,7 @@ function page({ title, branding, origin, body, t = clientTranslator("en"), label
   });
 }
 
+/** @param {Proposal} proposal @param {string | undefined} booking @param {Translator} t @param {ClientLocale} locale @param {number} now */
 function nextStepHtml(proposal, booking, t, locale, now) {
   if (proposal.answer) return "";
   const step = String(proposal.nextStep || "").trim() || t(booking ? "nextStepBook" : "nextStepReply");
@@ -223,24 +281,30 @@ function nextStepHtml(proposal, booking, t, locale, now) {
   const tag = locale?.locale || t.language;
   const date = day ? formatClientDate(day, { locale: tag, timeZone: "UTC", time: false }) : "";
   const newDate = day ? shortClientDate(day, t.language, { year: true }) : "";
+  /** @param {string} value */
   const by = (value) => escapeHtml(t("nextStepBy", { date: value }));
   const dateLine =
     newDate === date ? by(date) : `<span class="cl-old">${by(date)}</span><span class="nl-only">${by(newDate)}</span>`;
+  /** @param {string} extra */
   const box = (extra) =>
     `<div class="notice next-step${extra}" role="note"><p class="eyebrow">${escapeHtml(t("nextStep"))}</p><p class="next-step-text"><strong>${escapeHtml(step)}</strong></p>${date ? `<p>${dateLine}</p>` : ""}</div>`;
   if (!booking || String(proposal.nextStep || "").trim()) return box("");
   return box(" cl-old");
 }
 
+/** @param {{ proposal: Proposal, branding?: BrandingInput, origin?: string, locale?: ClientLocale, now?: number }} options */
 export function proposalHtml({ proposal, branding = {}, origin = "", locale = null, now = Date.now() }) {
+  /** @type {ProposalItem[]} */
   const items = Array.isArray(proposal.items) ? proposal.items : [];
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
+  /** @param {string} key @param {TranslatorVars} [vars] */
   const e = (key, vars) => escapeHtml(t(key, vars));
   const client = proposal.clientName || proposal.host;
   const booking = /^https:\/\//i.test(proposal.bookingUrl || "") ? proposal.bookingUrl : "";
   const billing = proposal.billing === "month" ? "billing_month" : "billing_once";
-  const severity = (value) => (["critical", "warning", "notice"].includes(value) ? t(`sev_${value}`) : value);
+  /** @param {unknown} value */
+  const severity = (value) => (PROPOSAL_SEVERITIES.includes(value) ? t(`sev_${value}`) : value);
   const forLine = e("proposalFor", { client, agency: brand.agencyName });
   const namedInTitle =
     Boolean(client) &&
@@ -268,7 +332,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     label: t("proposalEyebrow"),
     scheme: "auto",
     social: {
-      title: client && !namedInTitle ? t("proposalTitle", { title: proposal.title, client }) : proposal.title,
+      title: client && !namedInTitle ? t("proposalTitle", { title: proposal.title, client }) : proposal.title || "",
       description: [ogScore, ogPrice].filter(Boolean).join(" · ") || t("proposalBy", { agency: brand.agencyName })
     },
     body: `
@@ -307,12 +371,14 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
   });
 }
 
+/** @param {unknown} area @param {Translator} t */
 function areaLabel(area, t) {
   const key = `area_${area}`;
   const label = t(key);
   return label === key ? String(area || "") : label;
 }
 
+/** @param {Branding} brand @param {Translator} t */
 function proposalFooterHtml(brand, t) {
   const named = escapeHtml(t("proposalFooter", { agency: brand.agencyName }));
   if (brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT)
@@ -320,6 +386,7 @@ function proposalFooterHtml(brand, t) {
   return `<footer><span class="cl-old">${escapeHtml(brand.footerText ? t("footerDefault") : named)}</span><span class="nl-only">${named}</span></footer>`;
 }
 
+/** @param {{ branding?: BrandingInput, origin?: string, action: string, sent?: boolean, error?: string, minutes?: number, locale?: ClientLocale, confirm?: string, email?: string, notice?: string }} options */
 export function portalLoginHtml({
   branding = {},
   origin = "",
@@ -363,10 +430,12 @@ export function portalLoginHtml({
   });
 }
 
+/** @param {{ branding?: BrandingInput, origin?: string, base: string, email: string, clients?: PortalClient[], locale?: ClientLocale }} options */
 export function portalHomeHtml({ branding = {}, origin = "", base, email, clients = [], locale = null }) {
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
   const dateOptions = { locale: locale?.locale || t.language, timeZone: locale?.timeZone || "UTC", time: false };
+  /** @param {PortalClient["aiTraffic"]} traffic */
   const aiTraffic = (traffic) => {
     const body = aiTrafficBody(traffic, t, { tables: false });
     return body ? `<h3>${escapeHtml(t("aiTrafficEyebrow"))}</h3>${body}` : "";
@@ -376,7 +445,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
       ${clientPortalSiteHtml({ client, base, locale: locale?.locale || t.language, t })}
-      ${implementationLine(client.implementation, t)}
+      ${implementationLine(client.implementation ?? null, t)}
       ${aiTraffic(client.aiTraffic)}
       ${
         client.reports.length
@@ -436,13 +505,16 @@ const FIXES_CSS = `<style>
 
 const DECISION_NOTICES = ["approved", "rejected", "stale", "invalid", "limit"];
 
+/** @param {{ fixes?: PortalFix[], action: string, csrf: string, notice?: string, t?: Translator }} options */
 export function portalFixesHtml({ fixes = [], action, csrf, notice = "", t = clientTranslator("en") }) {
   const message = DECISION_NOTICES.includes(notice) ? t(`fixNotice_${notice}`) : "";
+  /** @param {string | undefined} value */
   const severity = (value) => {
     const label = t(`sev_${value}`);
     return `<span class="badge badge-${escapeHtml(value)}">${escapeHtml(label === `sev_${value}` ? value : label)}</span>`;
   };
   if (!fixes.length && !message) return "";
+  /** @param {string | number} id */
   const hidden = (id) =>
     `<input type="hidden" name="csrf" value="${escapeHtml(csrf)}" /><input type="hidden" name="action_id" value="${escapeHtml(id)}" />`;
   const items = fixes
@@ -470,6 +542,7 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "", t = cli
     </section>`;
 }
 
+/** @param {{ branding?: BrandingInput, origin?: string, title: string, message: string, locale?: ClientLocale, label?: string, social?: SocialCard | null, action?: { href?: string, label?: string } | null }} options */
 export function portalMessageHtml({
   branding = {},
   origin = "",
@@ -518,11 +591,19 @@ export const SUMMARY_SCHEMA = {
   additionalProperties: false
 };
 
+/** @param {SummaryReport} [report] */
 export function summaryFacts(report = {}) {
+  /** @type {SummaryPlanItem[]} */
   const plan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
+  /** @type {NonNullable<SummaryReport["reportDelta"]>} */
   const delta = report.reportDelta || {};
+  /** @param {unknown} list */
   const titles = (list) =>
-    (Array.isArray(list) ? list : []).map((item) => String(item?.title || item || "")).filter(Boolean);
+    (Array.isArray(list) ? list : [])
+      .map((/** @type {unknown} */ item) =>
+        String((item && typeof item === "object" && "title" in item ? item.title : undefined) || item || "")
+      )
+      .filter(Boolean);
   return {
     site: report.url || "",
     score: Number(report.score) || 0,
@@ -544,6 +625,7 @@ export function summaryFacts(report = {}) {
   };
 }
 
+/** @param {string} languageName @param {unknown} facts */
 export function summaryPrompt(languageName, facts) {
   return [
     `Write a short SEO progress summary in ${languageName} for a business owner who is not technical. An agency sends it to its client.`,
@@ -556,26 +638,34 @@ export function summaryPrompt(languageName, facts) {
   ].join("\n");
 }
 
+/** @param {unknown} value @param {{ maxItems?: number }} [options] */
 export function cleanSummary(value, { maxItems = 3 } = {}) {
+  /** @param {unknown} item @param {number} [max] */
   const text = (item, max = 300) =>
     String(item || "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, max);
+  /** @param {unknown} items */
   const list = (items) =>
     Array.isArray(items)
       ? items
-          .map((item) => text(item))
+          .map((/** @type {unknown} */ item) => text(item))
           .filter(Boolean)
           .slice(0, maxItems)
       : [];
-  if (!value || typeof value !== "object" || !text(value.headline)) return null;
-  const labels = value.labels || {};
+  if (!value || typeof value !== "object") return null;
+  const summary =
+    /** @type {{ headline?: unknown, wins?: unknown, problems?: unknown, nextSteps?: unknown, labels?: { eyebrow?: unknown, wins?: unknown, problems?: unknown, nextSteps?: unknown } | null }} @description a model's JSON answer: an object whose fields are each cleaned below, whatever they hold */ (
+      value
+    );
+  if (!text(summary.headline)) return null;
+  const labels = summary.labels || {};
   return {
-    headline: text(value.headline),
-    wins: list(value.wins),
-    problems: list(value.problems),
-    nextSteps: list(value.nextSteps),
+    headline: text(summary.headline),
+    wins: list(summary.wins),
+    problems: list(summary.problems),
+    nextSteps: list(summary.nextSteps),
     labels: {
       eyebrow: text(labels.eyebrow, 40) || "Summary",
       wins: text(labels.wins, 40) || "Wins",
@@ -585,6 +675,8 @@ export function cleanSummary(value, { maxItems = 3 } = {}) {
   };
 }
 
+/** @template {{ at?: unknown }} T
+ * @param {T[]} [entries] @param {number} [limit] */
 export function mergeWorkLog(entries = [], limit = 200) {
   return [...entries]
     .filter((entry) => entry?.at)
@@ -592,11 +684,19 @@ export function mergeWorkLog(entries = [], limit = 200) {
     .slice(0, limit);
 }
 
+/** @param {unknown} [history] */
 export function implementationRate(history = []) {
-  const audits = (Array.isArray(history) ? history : [])
-    .filter((audit) => audit && Array.isArray(audit.keys))
+  /** @type {({ keys?: unknown, at?: string } | null)[]} */
+  const list = Array.isArray(history) ? history : [];
+  const audits = list
+    .filter(
+      /** @returns {audit is AuditKeys} */
+      (audit) => Boolean(audit && Array.isArray(audit.keys))
+    )
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  /** @type {Set<string>} */
   const recommended = new Set();
+  /** @type {{ at: string | undefined, shipped: number, recommended: number, rate: number | null }[]} */
   const trend = [];
   audits.forEach((audit, index) => {
     const current = new Set(audit.keys.map(String));
@@ -634,10 +734,16 @@ export const ACCESS_ITEMS = {
 
 export const ACCESS_STATUSES = { requested: "Requested", granted: "Granted", "not-needed": "Not needed" };
 
+/** @param {unknown} [rows] */
 export function accessChecklist(rows = []) {
+  /** @type {(AccessRow | null)[]} */
+  const list = Array.isArray(rows) ? rows : [];
   const saved = new Map(
-    (Array.isArray(rows) ? rows : [])
-      .filter((row) => Object.hasOwn(ACCESS_ITEMS, row?.item) && Object.hasOwn(ACCESS_STATUSES, row?.status))
+    list
+      .filter(
+        /** @returns {row is AccessRow} */
+        (row) => hasKey(ACCESS_ITEMS, row?.item) && hasKey(ACCESS_STATUSES, row?.status)
+      )
       .map((row) => [row.item, row])
   );
   return Object.entries(ACCESS_ITEMS).map(([item, label]) => ({
@@ -651,15 +757,20 @@ export function accessChecklist(rows = []) {
 export const INTAKE_LIMITS = { competitors: 5, keywords: 20 };
 
 const EMAIL_LIKE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+/** @param {unknown} value @param {number} max */
 const oneLine = (value, max) =>
   String(value ?? "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
+/** @param {unknown} value */
 const listOf = (value) =>
-  (Array.isArray(value) ? value : String(value ?? "").split(/[\r\n,;]+/)).map((item) => oneLine(item, 200));
+  (Array.isArray(value) ? value : String(value ?? "").split(/[\r\n,;]+/)).map((/** @type {unknown} */ item) =>
+    oneLine(item, 200)
+  );
 
+/** @param {IntakeInput} [input] */
 export function cleanIntakeAnswers(input = {}) {
   const site = parseProspectList(oneLine(input.site, 300), 1).urls[0];
   if (!site) return { ok: false, error: "Enter your website address.", errorKey: "intakeNeedSite" };
@@ -699,11 +810,15 @@ export function cleanIntakeAnswers(input = {}) {
   };
 }
 
+/** @param {IntakeAnswers} [answers] */
 export function intakeAuditBody(answers = {}) {
+  /** @type {string[]} */
   const keywords = Array.isArray(answers.keywords) ? answers.keywords : [];
+  /** @type {string[]} */
+  const competitorUrls = Array.isArray(answers.competitors) ? answers.competitors : [];
   return {
     url: answers.site,
-    competitorUrls: Array.isArray(answers.competitors) ? answers.competitors : [],
+    competitorUrls,
     keywordRows: keywords.map((query) => ({ query })),
     ...(answers.location
       ? {
@@ -717,6 +832,7 @@ export function intakeAuditBody(answers = {}) {
   };
 }
 
+/** @param {{ branding?: BrandingInput, origin?: string, action: string, clientName?: string, values?: Record<string, string | string[] | undefined>, sent?: boolean, error?: string, errorKey?: string, locale?: ClientLocale }} options */
 export function intakeHtml({
   branding = {},
   origin = "",
@@ -730,12 +846,20 @@ export function intakeHtml({
 }) {
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
+  /** @param {string} key @param {TranslatorVars} [vars] */
   const e = (key, vars) => escapeHtml(t(key, vars));
   const agency = brand.agencyName;
-  const value = (name) => escapeHtml(Array.isArray(values[name]) ? values[name].join("\n") : values[name] || "");
+  /** @param {string} name */
+  const value = (name) => {
+    const entry = values[name];
+    return escapeHtml(Array.isArray(entry) ? entry.join("\n") : entry || "");
+  };
+  /** @param {string} hint */
   const hintOf = (hint) => (hint ? ` <small>${e(hint)}</small>` : "");
+  /** @param {string} name @param {string} label @param {{ type?: string, required?: boolean, hint?: string, autocomplete?: string, dir?: string }} [options] */
   const field = (name, label, { type = "text", required = false, hint = "", autocomplete = "", dir = "" } = {}) =>
     `<label>${e(label)}${hintOf(hint)}<input name="${name}" type="${type}" value="${value(name)}"${required ? " required" : ""}${autocomplete ? ` autocomplete="${autocomplete}"` : ""}${dir ? ` dir="${dir}"` : ""} /></label>`;
+  /** @param {string} name @param {string} label @param {string} [hint] */
   const area = (name, label, hint = "") =>
     `<label>${e(label)}${hintOf(hint)}<textarea name="${name}">${value(name)}</textarea></label>`;
   const message = errorKey ? t(errorKey) : error;
@@ -767,6 +891,7 @@ export function intakeHtml({
   });
 }
 
+/** @param {unknown} [value] */
 export function parseSender(value = "") {
   const text = String(value || "").trim();
   const match = text.match(/^(.*?)<([^<>\s]+@[^<>\s]+)>$/);
@@ -774,12 +899,14 @@ export function parseSender(value = "") {
   return { name: "", email: EMAIL_LIKE.test(text) ? text.toLowerCase() : "" };
 }
 
+/** @param {unknown} [address] */
 export function senderDomain(address = "") {
   const text = String(address || "");
   const at = text.lastIndexOf("@");
   return at > 0 ? text.slice(at + 1).toLowerCase() : "";
 }
 
+/** @param {unknown} [value] */
 export function allowedSenderDomains(value = "") {
   return String(value || "")
     .split(",")
@@ -787,19 +914,23 @@ export function allowedSenderDomains(value = "") {
     .filter((item) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(item));
 }
 
+/** @param {unknown} [value] */
 export function cleanSenderName(value = "") {
   return oneLine(String(value || "").replace(/[<>"\\]+/g, " "), 80);
 }
 
+/** @param {unknown} [value] */
 export function validSenderEmail(value = "") {
   return EMAIL_LIKE.test(String(value || ""));
 }
 
+/** @param {SenderSettings} [settings] @param {string[]} [allowed] */
 export function senderAddressReady(settings = {}, allowed = []) {
   const address = String(settings.senderAddress || "").toLowerCase();
   return Boolean(EMAIL_LIKE.test(address) && settings.verifiedAt && allowed.includes(senderDomain(address)));
 }
 
+/** @param {{ fallback?: unknown, settings?: SenderSettings, agencyName?: string, allowed?: string[] }} [options] */
 export function resolveSender({ fallback = "", settings = {}, agencyName = "", allowed = [] } = {}) {
   const base = parseSender(fallback);
   const name = cleanSenderName(settings.senderName || agencyName) || base.name;

@@ -2,10 +2,12 @@ import { AGENCY_WORKSPACE_OWNERS_SQL } from "./paid-features.js";
 import { emailDomain, ssoProviders } from "./sso.js";
 
 const CACHE_MS = 60_000;
+/** @type {Map<string, { required: boolean, until: number, db: D1Database }>} */
 const cache = new Map();
 
 export const SSO_SESSION_METHODS = new Set(["sso", "founder"]);
 
+/** @param {Env} env @param {string} email */
 export async function ssoRequiredForEmail(env, email) {
   if (!ssoProviders(env).length) return false;
   const domain = emailDomain(email);
@@ -24,6 +26,7 @@ export async function ssoRequiredForEmail(env, email) {
   return required;
 }
 
+/** @param {string} domain */
 export function forgetSsoRequirement(domain) {
   cache.delete(String(domain || "").toLowerCase());
 }

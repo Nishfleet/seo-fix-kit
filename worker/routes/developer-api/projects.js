@@ -12,6 +12,7 @@ const ApiProjectsBulkBody = body({
   text: z.string().max(20_000).optional()
 });
 
+/** @param {Request} request @param {Env} env */
 export async function apiListProjects(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -23,6 +24,7 @@ export async function apiListProjects(request, env) {
   return jsonNoStore({ ok: true, projects: rows.results.map(apiProjectResponse) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiCreateProject(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -34,6 +36,7 @@ export async function apiCreateProject(request, env) {
   return jsonNoStore({ ok: true, project: apiProjectResponse(claim.row) }, claim.created ? 201 : 200);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiCreateProjectsBulk(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

@@ -1,75 +1,7 @@
-TS18047: 'payload' is possibly 'null'.
-TS18047: 'payload' is possibly 'null'.
 TS18048: 'check.listed' is possibly 'undefined'.
 TS18048: 'check.scheduled' is possibly 'undefined'.
-TS2339: Property 'blockers' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFilesDe
-TS2339: Property 'blockers' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFilesDe
 TS2339: Property 'cache' does not exist on type '{ now?: Date | undefined; }'.
-TS2339: Property 'deletionId' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFiles
-TS2339: Property 'deletionId' does not exist on type '{ ok: boolean; blockers: string[]; } | { blockers?: undefined; reports: any; rowsChanged: any; storedFiles
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; beforeAfterSummary?: undefined; } | { error?: undefined; ok: boolean; beforeAfter
 TS2339: Property 'fetchImpl' does not exist on type '{ now?: Date | undefined; }'.
-TS2339: Property 'includeTest' does not exist on type '{}'.
-TS2339: Property 'includeTest' does not exist on type '{}'.
-TS2339: Property 'message' does not exist on type '{}'.
-TS2339: Property 'message' does not exist on type '{}'.
-TS2339: Property 'message' does not exist on type '{}'.
-TS2345: Argument of type '{ status: string; total: number; approved: number; approvedExecutable: number; dismissed: number; executable: number; delivered: numbe
-TS2353: Object literal may only specify known properties, and 'fetchImpl' does not exist in type '{ cache?: any; now?: Date | undefined; }'.
-TS7006: Parameter 'actor' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'events' implicitly has an 'any[]' type.
-TS7006: Parameter 'invite' implicitly has an 'any' type.
-TS7006: Parameter 'line' implicitly has an 'any' type.
-TS7006: Parameter 'maxLength' implicitly has an 'any' type.
-TS7006: Parameter 'notifications' implicitly has an 'any[]' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'request' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'rows' implicitly has an 'any' type.
-TS7006: Parameter 'rows' implicitly has an 'any' type.
-TS7006: Parameter 'saved' implicitly has an 'any' type.
-TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7031: Binding element 'deliveryUrl' implicitly has an 'any' type.
-TS7031: Binding element 'emailError' implicitly has an 'any' type.
-TS7031: Binding element 'emailSkipped' implicitly has an 'any' type.
-TS7031: Binding element 'finalReportId' implicitly has an 'any' type.
-TS7031: Binding element 'fixRequestId' implicitly has an 'any' type.
-TS7031: Binding element 'now' implicitly has an 'any' type.
-TS7031: Binding element 'pushTargets' implicitly has an 'any' type.
-TS7031: Binding element 'status' implicitly has an 'any' type.
