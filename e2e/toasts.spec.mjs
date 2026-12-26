@@ -28,7 +28,9 @@ test("adding and removing a teammate each confirm with a short notice that goes 
   await expect(notices.getByText("Invite sent.")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await page.getByRole("button", { name: `Remove ${mate}`, exact: true }).click();
+  const confirm = page.getByRole("button", { name: "Confirm remove", exact: true });
+  await expect(confirm).toHaveAccessibleDescription(`Removes ${mate} from the workspace`);
+  await confirm.click();
   await expect(notices.getByText("Teammate removed")).toBeVisible();
 });
 

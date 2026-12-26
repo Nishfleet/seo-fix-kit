@@ -15,7 +15,6 @@ TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2345: Argument of type '{ status: string; total: number; approved: number; approvedExecutable: number; dismissed: number; executable: number; delivered: numbe
-TS2353: Object literal may only specify known properties, and 'fetchImpl' does not exist in type '{ cache?: any; now?: Date | undefined; }'.
 TS7006: Parameter 'actor' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.

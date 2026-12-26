@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
 import { SidePanel } from "../../../components/SidePanel.jsx";
@@ -11,6 +11,8 @@ import { shortDate } from "../../../lib/look-date.js";
 import { ScoreChart } from "../../../components/look/ScoreChart.jsx";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
+import { toast } from "../../../lib/toast.js";
+import { useRemovalFocus } from "../../../lib/use-removal-focus.js";
 import { TREND_CHECKS, enc, get, send, KEYS, plural, signed } from "./helpers.js";
 import { Dialog } from "./Dialog.jsx";
 import { AccessChecklist, IntakeLink, IntakeAnswers } from "./Intake.jsx";
@@ -40,8 +42,16 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
   });
   const removeUser = useMutation({
     mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/portal-users/${enc(id)}`),
-    onSuccess: refresh
+    onSuccess: () => {
+      toast("Portal login removed.");
+      refresh();
+    }
   });
+  const portalField = useRef(null);
+  const portalRemoval = useRemovalFocus(
+    client.portalUsers.map((user) => user.id),
+    portalField
+  );
   const error = update.error || addUser.error || removeUser.error;
   const implementation = client.implementation;
   const languageName = UI_LANGUAGES[regional.language] || `Default (${UI_LANGUAGES[workspace?.language] || "English"})`;
@@ -125,9 +135,14 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
                       {user.lastLoginAt ? <>{`Signed in ${formatShortDate(user.lastLoginAt)}`}</> : "Not signed in yet"}
                     </span>
                     <ConfirmButton
-                      confirmLabel={`Remove ${user.email}`}
+                      confirmDescription={`Removes the portal login for ${user.email}`}
+                      confirmLabel="Confirm remove"
                       label="Remove"
-                      onConfirm={() => removeUser.mutate(user.id)}
+                      onConfirm={() => {
+                        portalRemoval.removing(user.id);
+                        removeUser.mutate(user.id);
+                      }}
+                      ref={portalRemoval.actionRef(user.id)}
                     />
                   </li>
                 ))}
@@ -148,6 +163,7 @@ export function ClientPanel({ client, look, workspace, onClose, onNext = null, o
                   autoComplete="off"
                   onChange={(event) => setPortalEmail(event.target.value)}
                   placeholder="name@client.com"
+                  ref={portalField}
                   required
                   type="email"
                   value={portalEmail}

@@ -62,7 +62,7 @@ export const GOOGLE_UPDATES = [
   update("September 2026 spam update", "spam", "2026-09-24", "2026-10-08", `${INCIDENT}XhUDXP7A67iHCD2kmbVu`),
   update("November 2026 core update", "core", "2026-11-10", "2026-11-24", `${INCIDENT}WLxcJyC6jMWMfryxsKMc`),
   update("December 2026 core update", "core", "2026-12-02", "2026-12-18"),
-  update("December 2026 spam update", "spam", "2026-12-08", "", `${INCIDENT}heo3hA3QQ3rnMjqxFW5z`)
+  update("December 2026 spam update", "spam", "2026-12-08", "2026-12-09", `${INCIDENT}heo3hA3QQ3rnMjqxFW5z`)
 ];
 
 /** @param {string} name @param {string} kind @param {string} month @param {string} announced @param {string} focus @param {string} [url] */

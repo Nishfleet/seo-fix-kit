@@ -53,11 +53,27 @@ const REDIRECTS = "/cms/v3/url-redirects";
 const SITE_KIND = "site";
 const REDIRECT_PAGES = 20;
 
-/** @param {unknown} [value] */
-const routeOf = (value = "") => {
+/** @param {string} path */
+const cleanRoute = (path) => (path.split(/[?#]/)[0].replace(/\/+$/, "") || "/").toLowerCase();
+
+/** @param {unknown} [value]
+ * @returns {{ host: string, path: string }} */
+const redirectRoute = (value = "") => {
   const text = String(value || "").trim();
-  const path = text.startsWith("/") ? text : text.includes("/") ? text.slice(text.indexOf("/")) : `/${text}`;
-  return (path.split(/[?#]/)[0].replace(/\/+$/, "") || "/").toLowerCase();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      return { host: comparableHost(url.hostname), path: cleanRoute(url.pathname) };
+    } catch {
+      return { host: "", path: "" };
+    }
+  }
+  if (text.startsWith("/")) return { host: "", path: cleanRoute(text) };
+  const slash = text.indexOf("/");
+  const first = slash < 0 ? text : text.slice(0, slash);
+  if (first.includes("."))
+    return { host: comparableHost(first), path: cleanRoute(slash < 0 ? "/" : text.slice(slash)) };
+  return { host: "", path: cleanRoute(`/${text}`) };
 };
 
 /** @param {FixRequest} request
@@ -65,7 +81,14 @@ const routeOf = (value = "") => {
  * @param {string} pageUrl
  * @returns {Promise<HubSpotRecord | null>} */
 export async function hubspotRedirectFor(request, connection, pageUrl) {
-  const route = routeOf(new URL(pageUrl).pathname);
+  const page = new URL(pageUrl);
+  const route = cleanRoute(page.pathname);
+  const host = comparableHost(page.hostname);
+  /** @param {HubSpotRecord} item */
+  const samePage = (item) => {
+    const theirs = redirectRoute(item?.routePrefix);
+    return theirs.path === route && (!theirs.host || theirs.host === host);
+  };
   let after = "";
   for (let page = 0; page < REDIRECT_PAGES; page += 1) {
     const data = await hubspotJson(
@@ -74,7 +97,7 @@ export async function hubspotRedirectFor(request, connection, pageUrl) {
       "GET",
       `${REDIRECTS}?limit=100${after ? `&after=${encodeURIComponent(after)}` : ""}`
     );
-    const found = (data?.results || []).find((item) => routeOf(item?.routePrefix) === route);
+    const found = (data?.results || []).find(samePage);
     if (found) return found;
     after = String(data?.paging?.next?.after || "");
     if (!after) return null;

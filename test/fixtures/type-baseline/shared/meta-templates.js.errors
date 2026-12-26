@@ -8,15 +8,11 @@ TS7006: Parameter 'excerpt' implicitly has an 'any' type.
 TS7006: Parameter 'facts' implicitly has an 'any' type.
 TS7006: Parameter 'field' implicitly has an 'any' type.
 TS7006: Parameter 'field' implicitly has an 'any' type.
-TS7006: Parameter 'image' implicitly has an 'any' type.
-TS7006: Parameter 'image' implicitly has an 'any' type.
-TS7006: Parameter 'index' implicitly has an 'any' type.
 TS7006: Parameter 'list' implicitly has an 'any[]' type.
 TS7006: Parameter 'page' implicitly has an 'any' type.
 TS7006: Parameter 'pageType' implicitly has an 'any' type.
 TS7006: Parameter 'report' implicitly has an 'any' type.
 TS7006: Parameter 'room' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'template' implicitly has an 'any' type.
 TS7006: Parameter 'template' implicitly has an 'any' type.
 TS7006: Parameter 'templates' implicitly has an 'any[]' type.

@@ -14,7 +14,6 @@ TS7006: Parameter 'model' implicitly has an 'any' type.
 TS7006: Parameter 'ownerEmail' implicitly has an 'any' type.
 TS7006: Parameter 'reportId' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'schema' implicitly has an 'any' type.
 TS7006: Parameter 'size' implicitly has an 'any' type.
 TS7006: Parameter 'src' implicitly has an 'any' type.

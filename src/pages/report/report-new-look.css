@@ -2126,6 +2126,48 @@
   margin: 0;
 }
 
+/* A settled Fix Pack carries its tone: paid or delivered is the success moment, in the good wash with a check before
+   the heading; a failed payment, failed refund or dispute takes the bad wash and mark. */
+:root[data-look="new"] .report-layout .fix-status-panel:is(.paid, .delivered) {
+  --status-ink: var(--tone-good);
+  background: var(--accent-soft);
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel:is(.payment_failed, .refund_failed, .disputed) {
+  --status-ink: var(--tone-bad);
+  background: var(--bad-soft);
+}
+
+:root[data-look="new"]
+  .report-layout
+  .fix-status-panel:is(.paid, .delivered, .payment_failed, .refund_failed, .disputed)
+  h2 {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"]
+  .report-layout
+  .fix-status-panel:is(.paid, .delivered, .payment_failed, .refund_failed, .disputed)
+  h2::before {
+  align-items: center;
+  background: var(--status-ink);
+  border-radius: 50%;
+  color: var(--surface-card);
+  content: "\2713" / "";
+  display: inline-flex;
+  flex: none;
+  font-size: 12px;
+  height: 18px;
+  justify-content: center;
+  width: 18px;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel:is(.payment_failed, .refund_failed, .disputed) h2::before {
+  content: "!" / "";
+}
+
 :root[data-look="new"] .report-layout > .form-message {
   background: var(--surface-well);
   border: 0;

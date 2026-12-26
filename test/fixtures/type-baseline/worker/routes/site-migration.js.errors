@@ -1,6 +1,3 @@
-TS2322: Type 'string[] | never[]' is not assignable to type 'never[] | undefined'.
-TS2322: Type 'string[] | never[]' is not assignable to type 'never[] | undefined'.
-TS2322: Type 'string[]' is not assignable to type 'never[]'.
 TS2339: Property 'shopifyRequest' does not exist on type '{}'.
 TS2339: Property 'status' does not exist on type '{}'.
 TS7005: Variable 'failed' implicitly has an 'any[]' type.
@@ -9,7 +6,6 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'host' implicitly has an 'any' type.
-TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'options' implicitly has an 'any' type.
 TS7006: Parameter 'options' implicitly has an 'any' type.
 TS7006: Parameter 'rawUrl' implicitly has an 'any' type.

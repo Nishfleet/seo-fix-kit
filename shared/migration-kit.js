@@ -2,11 +2,27 @@ import { cosine, tfidfVectors } from "./crawl-intelligence.js";
 
 export { redirectExport } from "./redirect-export.js";
 
+/** @typedef {{ url?: string, finalUrl?: string, title?: string, h1?: string, description?: string, status?: number, indexable?: boolean, indexabilityReasons?: string[], images?: unknown[], wordCount?: number, internalLinks?: number, schemaTypes?: string[], score?: number | null }} MigrationPage */
+/** @typedef {{ url?: string, pageSummaries?: MigrationPage[] | null, searchPerformance?: { pages?: { url?: string, clicks?: number }[] | null } | null, backlinkAudit?: { rows?: { targetUrl?: string, target?: string }[] | null } | null, crawlInventory?: { sampleUrls?: (string | { url?: string } | null)[] | null } | null }} MigrationReport */
+/** @typedef {{ title?: string, h1?: string, description?: string, status?: unknown, clicks?: unknown, backlinks?: unknown }} SourceExtra */
+/** @typedef {{ url: string, path: string, file?: boolean, sources: string[], clicks: number, backlinks: number, title: string, h1: string, description: string, status?: unknown }} LegacyUrl */
+/** @typedef {MigrationPage & { url: string, path: string }} LiveTarget */
+/** @typedef {{ url: string, path: string }} FileTarget */
+/** @typedef {{ byPath: Map<string, FileTarget>, byName: Map<string, FileTarget[]> }} FileTargets */
+/** @typedef {"keep" | "high" | "medium" | "low" | "none"} RedirectConfidence */
+/** @typedef {{ from: string, fromUrl: string, clicks: number, backlinks: number, sources: string[], file?: boolean }} RedirectBase */
+/** @typedef {RedirectBase & { to: string, toUrl: string, confidence: RedirectConfidence, reason: string, similarity?: number }} RedirectRow */
+/** @typedef {"critical" | "warning" | "notice"} ChangeSeverity */
+/** @typedef {{ field: string, severity: ChangeSeverity, label: string, before: unknown, after: unknown }} PageChange */
+/** @typedef {{ from?: string, to?: string, confidence?: string }} RedirectRowInput */
+
+/** @param {unknown} payload @param {number} [limit] */
 export function parseWaybackUrls(payload, limit = MIGRATION_URL_LIMIT) {
   if (!Array.isArray(payload) || payload.length < 2) return [];
   const column = Array.isArray(payload[0]) ? payload[0].indexOf("original") : -1;
   if (column < 0) return [];
   const seen = new Set();
+  /** @type {string[]} */
   const urls = [];
   for (const row of payload.slice(1)) {
     const value = String(Array.isArray(row) ? row[column] || "" : "").replace(/:80(?=\/)/, "");
@@ -18,6 +34,7 @@ export function parseWaybackUrls(payload, limit = MIGRATION_URL_LIMIT) {
   return urls;
 }
 
+/** @param {string} host @param {number} [limit] */
 export const waybackListUrl = (host, limit = MIGRATION_URL_LIMIT) =>
   `https://web.archive.org/cdx/search/cdx?${new URLSearchParams({
     url: `${host}/*`,
@@ -37,6 +54,7 @@ const STOP_WORDS = new Set(
 );
 const ASSET = /\.(?:css|js|mjs|map|json|xml|txt|ico|woff2?|ttf|otf|eot|gz)$/i;
 const FILE = /\.(?:png|jpe?g|gif|webp|avif|svg|pdf|docx?|xlsx?|pptx?|csv|zip|mp4|webm|mov|mp3)$/i;
+/** @param {unknown} [path] */
 const fileName = (path = "") => {
   const name = String(path).split(/[?#]/)[0].split("/").pop() || "";
   try {
@@ -46,6 +64,7 @@ const fileName = (path = "") => {
   }
 };
 
+/** @param {unknown} value */
 function parse(value) {
   try {
     const url = new URL(String(value || "").trim());
@@ -55,17 +74,20 @@ function parse(value) {
   }
 }
 
+/** @param {unknown} [host] */
 const bareHost = (host = "") =>
   String(host)
     .toLowerCase()
     .replace(/^www\./, "");
 
+/** @param {unknown} value */
 export function addressOf(value) {
   const url = parse(value);
   if (!url) return "";
   return `${url.pathname || "/"}${url.search}`;
 }
 
+/** @param {unknown} [path] */
 export function loosePath(path = "") {
   let value = String(path).split(/[?#]/)[0].toLowerCase();
   try {
@@ -81,8 +103,10 @@ export function loosePath(path = "") {
   return value || "/";
 }
 
+/** @param {unknown} [path] */
 const slugOf = (path = "") => loosePath(path).split("/").filter(Boolean).at(-1) || "";
 
+/** @param {unknown} [text] */
 function words(text = "") {
   return String(text)
     .toLowerCase()
@@ -92,6 +116,7 @@ function words(text = "") {
     .filter((word) => word.length > 1 && !STOP_WORDS.has(word) && !/^\d+$/.test(word));
 }
 
+/** @param {{ title?: unknown, h1?: unknown, description?: unknown, path?: unknown }} page */
 const pageTokens = (page) => [
   ...words(page.title),
   ...words(page.title),
@@ -100,6 +125,7 @@ const pageTokens = (page) => [
   ...words(loosePath(page.path).replace(/[/_-]+/g, " "))
 ];
 
+/** @param {Map<string, LegacyUrl>} map @param {unknown} url @param {string} host @param {string} source @param {SourceExtra} [extra] */
 function addSource(map, url, host, source, extra = {}) {
   const parsed = parse(url);
   if (!parsed || bareHost(parsed.hostname) !== bareHost(host) || ASSET.test(parsed.pathname)) return;
@@ -124,12 +150,15 @@ function addSource(map, url, host, source, extra = {}) {
   if (!entry.sources.includes(source)) entry.sources.push(source);
   entry.clicks += Number(extra.clicks) || 0;
   entry.backlinks += Number(extra.backlinks) || 0;
-  for (const field of ["title", "h1", "description"]) if (!entry[field] && extra[field]) entry[field] = extra[field];
+  for (const field of /** @type {const} */ (["title", "h1", "description"]))
+    if (!entry[field] && extra[field]) entry[field] = extra[field];
   if (extra.status) entry.status = extra.status;
 }
 
+/** @param {MigrationReport} [report] @param {{ sitemapUrls?: unknown[], extraUrls?: unknown[], archiveUrls?: unknown[] }} [options] */
 export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], archiveUrls = [] } = {}) {
   const host = parse(report.url)?.hostname || "";
+  /** @type {Map<string, LegacyUrl>} */
   const map = new Map();
   for (const page of report.pageSummaries || []) {
     addSource(map, page.url, host, "crawl", {
@@ -143,6 +172,7 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], arch
     for (const image of page.images || []) addSource(map, image, host, "crawl");
   for (const page of report.searchPerformance?.pages || [])
     addSource(map, page.url, host, "search", { clicks: page.clicks });
+  /** @type {Map<string, number>} */
   const linked = new Map();
   for (const row of report.backlinkAudit?.rows || []) {
     const target = row.targetUrl || row.target;
@@ -150,7 +180,12 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], arch
   }
   for (const [url, count] of linked) addSource(map, url, host, "links", { backlinks: count });
   for (const item of [...(report.crawlInventory?.sampleUrls || []), ...sitemapUrls])
-    addSource(map, typeof item === "string" ? item : item?.url, host, "sitemap");
+    addSource(
+      map,
+      typeof item === "string" ? item : /** @type {{ url?: unknown } | null | undefined} */ (item)?.url,
+      host,
+      "sitemap"
+    );
   for (const url of archiveUrls) addSource(map, url, host, "archive");
   for (const raw of extraUrls) {
     const value = String(raw || "").trim();
@@ -160,18 +195,21 @@ export function legacyUrls(report = {}, { sitemapUrls = [], extraUrls = [], arch
   return [...map.values()].sort(byValue);
 }
 
+/** @param {LegacyUrl} a @param {LegacyUrl} b */
 const byValue = (a, b) => b.clicks - a.clicks || b.backlinks - a.backlinks || a.path.localeCompare(b.path);
 
+/** @param {MigrationReport} [report] @returns {LiveTarget[]} */
 function liveTargets(report = {}) {
   return (report.pageSummaries || [])
     .filter((page) => (!page.status || (page.status >= 200 && page.status < 300)) && page.indexable !== false)
     .map((page) => {
       const finalUrl = parse(page.finalUrl) ? page.finalUrl : page.url;
-      return { ...page, url: finalUrl, path: addressOf(finalUrl) };
+      return { ...page, url: String(finalUrl), path: addressOf(finalUrl) };
     })
     .filter((page) => page.path);
 }
 
+/** @param {string} path @param {Map<string, LiveTarget>} byLoose */
 function parentTarget(path, byLoose) {
   const parts = loosePath(path).split("/").filter(Boolean);
   for (let size = parts.length - 1; size >= 1; size -= 1) {
@@ -181,8 +219,11 @@ function parentTarget(path, byLoose) {
   return null;
 }
 
+/** @param {MigrationReport} [report] @returns {FileTargets} */
 function fileTargets(report = {}) {
+  /** @type {Map<string, FileTarget>} */
   const byPath = new Map();
+  /** @type {Map<string, FileTarget[]>} */
   const byName = new Map();
   for (const page of report.pageSummaries || [])
     for (const image of page.images || []) {
@@ -196,6 +237,7 @@ function fileTargets(report = {}) {
   return { byPath, byName };
 }
 
+/** @param {RedirectBase} base @param {LegacyUrl} page @param {FileTargets} files @param {{ sameSite: boolean, newOrigin: string }} options @returns {RedirectRow} */
 function fileRow(base, page, files, { sameSite, newOrigin }) {
   const exact = files.byPath.get(page.path);
   if (exact)
@@ -228,6 +270,7 @@ function fileRow(base, page, files, { sameSite, newOrigin }) {
   };
 }
 
+/** @param {LegacyUrl[]} [allOldPages] @param {MigrationReport} [newReport] @param {{ sameSite?: boolean }} [options] */
 export function buildRedirectMap(allOldPages = [], newReport = {}, { sameSite = false } = {}) {
   const targets = liveTargets(newReport);
   const files = fileTargets(newReport);
@@ -235,7 +278,9 @@ export function buildRedirectMap(allOldPages = [], newReport = {}, { sameSite = 
   const oldFiles = allOldPages.filter((page) => page.file);
   const newOrigin = parse(newReport.url)?.origin || "";
   const byExact = new Map(targets.map((page) => [page.path, page]));
+  /** @type {Map<string, LiveTarget>} */
   const byLoose = new Map();
+  /** @type {Map<string, LiveTarget[]>} */
   const bySlug = new Map();
   for (const page of targets) {
     if (!byLoose.has(loosePath(page.path))) byLoose.set(loosePath(page.path), page);
@@ -244,7 +289,9 @@ export function buildRedirectMap(allOldPages = [], newReport = {}, { sameSite = 
   }
   const vectors = tfidfVectors([...targets.map(pageTokens), ...oldPages.map(pageTokens)]);
   const targetVectors = vectors.slice(0, targets.length);
+  /** @type {RedirectRow[]} */
   const rows = oldPages.map((page, index) => {
+    /** @type {RedirectBase} */
     const base = {
       from: page.path,
       fromUrl: page.url,
@@ -279,6 +326,7 @@ export function buildRedirectMap(allOldPages = [], newReport = {}, { sameSite = 
       };
     }
     const vector = vectors[targets.length + index];
+    /** @type {LiveTarget | null} */
     let best = null;
     let bestScore = 0;
     const pool = slugHits.length > 1 ? slugHits.map((hit) => targets.indexOf(hit)) : targets.map((_, i) => i);
@@ -342,6 +390,7 @@ export function buildRedirectMap(allOldPages = [], newReport = {}, { sameSite = 
   rows.push(...fileRows);
   rows.sort((a, b) => (b.clicks || 0) - (a.clicks || 0) || (b.backlinks || 0) - (a.backlinks || 0));
   const redirects = rows.filter((row) => row.confidence !== "keep");
+  /** @type {Record<RedirectConfidence, number>} */
   const counts = { high: 0, medium: 0, low: 0, none: 0, keep: 0 };
   for (const row of rows) counts[row.confidence] += 1;
   return {
@@ -355,10 +404,13 @@ export function buildRedirectMap(allOldPages = [], newReport = {}, { sameSite = 
   };
 }
 
+/** @param {number} value */
 const round = (value) => Math.round(value * 100) / 100;
 
+/** @param {unknown} [before] @param {unknown} [after] */
 const changed = (before = "", after = "") => String(before).trim() !== String(after).trim();
 
+/** @param {MigrationReport} [liveReport] @param {MigrationReport} [stagingReport] @param {RedirectRowInput[]} [redirectRows] */
 export function stagingDiff(liveReport = {}, stagingReport = {}, redirectRows = []) {
   const live = (liveReport.pageSummaries || []).filter((page) => page.indexable !== false);
   const staging = stagingReport.pageSummaries || [];
@@ -371,7 +423,9 @@ export function stagingDiff(liveReport = {}, stagingReport = {}, redirectRows = 
       .map((row) => [loosePath(row.from), loosePath(row.to)])
   );
   const used = new Set();
+  /** @type {{ path: string, title: string }[]} */
   const missing = [];
+  /** @type {{ path: string, from?: string, changes: PageChange[] }[]} */
   const pages = [];
   let matched = 0;
   let moved = 0;
@@ -386,6 +440,7 @@ export function stagingDiff(liveReport = {}, stagingReport = {}, redirectRows = 
     matched += 1;
     if (key !== own) moved += 1;
     used.add(key);
+    /** @type {PageChange[]} */
     const changes = [];
     if (after.status && after.status >= 400)
       changes.push({
@@ -427,7 +482,7 @@ export function stagingDiff(liveReport = {}, stagingReport = {}, redirectRows = 
         before: before.h1,
         after: after.h1
       });
-    if (before.wordCount >= 150 && after.wordCount < before.wordCount * 0.7)
+    if (Number(before.wordCount) >= 150 && Number(after.wordCount) < Number(before.wordCount) * 0.7)
       changes.push({
         field: "wordCount",
         severity: "warning",
@@ -435,7 +490,7 @@ export function stagingDiff(liveReport = {}, stagingReport = {}, redirectRows = 
         before: before.wordCount,
         after: after.wordCount
       });
-    if (before.internalLinks >= 5 && after.internalLinks < before.internalLinks * 0.5)
+    if (Number(before.internalLinks) >= 5 && Number(after.internalLinks) < Number(before.internalLinks) * 0.5)
       changes.push({
         field: "internalLinks",
         severity: "warning",
@@ -463,7 +518,9 @@ export function stagingDiff(liveReport = {}, stagingReport = {}, redirectRows = 
     if (changes.length)
       pages.push({ path: addressOf(after.url), ...(key !== own ? { from: addressOf(before.url) } : {}), changes });
   }
+  /** @type {Record<ChangeSeverity, number>} */
   const rank = { critical: 0, warning: 1, notice: 2 };
+  /** @param {{ changes: PageChange[] }} page */
   const worst = (page) => Math.min(...page.changes.map((change) => rank[change.severity]));
   pages.sort((a, b) => worst(a) - worst(b) || b.changes.length - a.changes.length);
   const severities = pages.flatMap((page) => page.changes.map((change) => change.severity));

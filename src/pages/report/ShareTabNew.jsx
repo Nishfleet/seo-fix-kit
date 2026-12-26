@@ -100,6 +100,11 @@ function panelBody(key, report) {
 export default function ShareTabNew({ report, focusCreateLink = 0 }) {
   const askedForSummary = useLocationSelector((location) => location.hash === "#client-summary");
   const [open, setOpen] = useState(askedForSummary ? "summary" : "");
+  const [summaryAsked, setSummaryAsked] = useState(askedForSummary);
+  if (askedForSummary !== summaryAsked) {
+    setSummaryAsked(askedForSummary);
+    if (askedForSummary) setOpen("summary");
+  }
   const states = useRowStates(report);
   const row = ROWS.find((item) => item.key === open);
   if (states.loading) return <ShareViewShape label="Loading sharing options" />;

@@ -6,6 +6,8 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatCount, formatDay } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { toast } from "../../lib/toast.js";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefPlan, LiveScore } from "./BriefScore.jsx";
@@ -194,7 +196,11 @@ function BriefShare({ entry, onShare, onRevoke, busy }) {
   );
 }
 
-function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke, onRemove }) {
+function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke, onRemove, titleRef }) {
+  const removal = useRemovalFocus(
+    briefs.map((entry) => entry.id),
+    titleRef
+  );
   if (!briefs.length)
     return (
       <p className="field-note">
@@ -248,7 +254,11 @@ function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke,
                   confirmLabel="Remove brief"
                   disabled={busy}
                   label="Remove"
-                  onConfirm={() => onRemove(entry)}
+                  onConfirm={() => {
+                    removal.removing(entry.id);
+                    onRemove(entry);
+                  }}
+                  ref={removal.actionRef(entry.id)}
                 />
               </td>
             </tr>
@@ -440,15 +450,18 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     setState({ status: "idle", error: "" });
   }
 
+  const briefsTitle = useRef(null);
+
   async function change(path, init, fallback) {
     setListBusy(true);
     const { ok, payload } = await apiRequest(path, init);
     setListBusy(false);
     if (!ok || !payload.ok) {
       setState({ status: "error", error: apiErrorMessage(payload, fallback) });
-      return;
+      return false;
     }
     loadBriefs();
+    return true;
   }
 
   const onStatus = (entry, status) =>
@@ -458,7 +471,9 @@ export default function ContentEditor({ reportId, serpAvailable }) {
   const onRevoke = (entry) =>
     change(`${base}/${entry.id}/share`, { method: "DELETE" }, "The link is still on. Try again.");
   const onRemove = async (entry) => {
-    await change(`${base}/${entry.id}`, { method: "DELETE" }, "That brief is still here. Try again.");
+    const removed = await change(`${base}/${entry.id}`, { method: "DELETE" }, "That brief is still here. Try again.");
+    if (!removed) return;
+    toast("Brief removed.");
     if (brief?.id === entry.id) setBrief(null);
   };
 
@@ -480,7 +495,9 @@ export default function ContentEditor({ reportId, serpAvailable }) {
         term. Drafts save to your account, so they follow you to any device, and you can share a brief with a writer or
         client.
       </p>
-      <h4>Your briefs</h4>
+      <h4 ref={briefsTitle} tabIndex={-1}>
+        Your briefs
+      </h4>
       <YourBriefs
         briefs={briefs}
         busy={listBusy || state.status === "loading"}
@@ -490,6 +507,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
         onShare={onShare}
         onStatus={onStatus}
         openId={brief?.id || openPlanned}
+        titleRef={briefsTitle}
       />
       <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(start)(event)}>
         <label>

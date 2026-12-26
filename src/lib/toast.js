@@ -2,15 +2,30 @@ const listeners = new Set();
 let toasts = [];
 let nextId = 1;
 
+/** @returns {HTMLElement | null} the element that has focus, or null when focus is on nothing or the page itself */
+function focusedElement() {
+  if (typeof document === "undefined") return null;
+  const active = /** @type {HTMLElement | null} */ (document.activeElement);
+  return active && active !== document.body && active !== document.documentElement ? active : null;
+}
+
 function emit() {
   for (const listener of listeners) listener(toasts);
 }
 
+/** @description Shows a toast. One with the same message as a toast on screen replaces it, so repeating an action
+ * shows its confirmation once, newest last and with its time restarted. The toast remembers where focus was when it
+ * was raised, so leaving it (Undo, Dismiss, Esc) puts focus back on the control the action came from, however focus
+ * reached the toast.
+ * @param {unknown} message @param {{ undo?: (() => void) | null, tone?: string }} [options] @returns {number} */
 export function toast(message, { undo = null, tone = "info" } = {}) {
   const id = nextId;
   nextId += 1;
   const path = typeof window === "undefined" ? "" : window.location.pathname;
-  toasts = [...toasts.slice(-2), { id, message: String(message), undo, tone, path }];
+  const text = String(message);
+  const origin = focusedElement();
+  const others = toasts.filter((item) => item.message !== text);
+  toasts = [...others.slice(-2), { id, message: text, undo, tone, path, origin }];
   emit();
   return id;
 }
