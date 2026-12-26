@@ -156,7 +156,6 @@ const dropLastSegment = (text) => {
 /** @param {unknown} template @param {string} field @param {Partial<TemplatePageFacts>} facts @param {{ n?: number | string }} [extra] @returns {string} */
 export function renderTemplate(template, field, facts, extra = {}) {
   const values = { ...facts, ...extra };
-  // Without the page's own name, every such page would get the same text.
   if (/\{(product|name|title)\}/i.test(String(template)) && !clean(values.name, 400)) return "";
   if (field === "description") {
     const shell = fill(template, { ...values, excerpt: "" }).length;
