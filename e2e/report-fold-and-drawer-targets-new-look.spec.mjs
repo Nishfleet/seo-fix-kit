@@ -41,6 +41,9 @@ test("an open Repair board row has no misused role, and the posting accounts fol
   await expect(comment).toBeVisible();
   expect(await comment.getAttribute("role")).toBeNull();
   expect(await comment.getAttribute("aria-expanded")).toBeNull();
+  await page.locator(".issue-board-summary").nth(1).click();
+  await expect(page.getByRole("group", { name: "Comments" })).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Comments" })).toHaveCount(0);
   await page.goto(`/beta/reports/${id}?look=new#insight-post-stack`);
   const accounts = page.locator(".post-stack-accounts > summary");
   await expect(accounts).toBeVisible();
