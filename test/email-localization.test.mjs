@@ -45,6 +45,7 @@ import { AUTOPILOT_PAUSED, buildAutopilotEmail } from "../worker/lib/autopilot-e
 import { buildFeedbackAsk } from "../worker/lib/feedback-emails.js";
 import { buildDeletionEmail, deleteAccount } from "../worker/lib/account-deletion.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const ORIGIN = "https://seofixkit.com";
 const strings = JSON.parse(readFileSync(new URL("../shared/ui-strings.json", import.meta.url), "utf8"));
@@ -866,236 +867,254 @@ test("receipts, to-do lists and due dates read the way a person writes them", ()
   assert.match(due.text, / · due 1 Dec 2026/);
 });
 
-test("emails agree with themselves: counts, dates, plurals, labels and links @old-look", async () => {
-  const en = async (build) => localizeEmail(build, null, "en");
-  const twice = await en(audit({ reportDelta: delta({ critical: [CHANGE, CHANGE], criticalCount: 2 }) }));
-  assert.equal(twice.text.match(/now says noindex \(/g)?.length, 1, "identical change lines are listed once");
-  assert.match(twice.html, />Critical changes<\/div><div[^>]*>2</);
-  assert.doesNotMatch(twice.html, />Still open</);
-  const perfect = await en(audit({ score: 100, reportDelta: delta({ scoreDelta: 5, fixed: 2 }) }));
-  assert.doesNotMatch(perfect.text, /Every check passes/, "not while problems are still open");
-  const clean = await en(audit({ reportDelta: delta(), scheduled: false, findings: [] }));
-  assert.doesNotMatch(clean.text, /still clean/);
-  const noZone = await en(audit({ scheduled: false, autoSchedule: { next_run_at: WHEN } }));
-  assert.match(noZone.text, /again on Saturday 12 Dec, 10:00 UTC/);
-  assert.match(noZone.html, /12&nbsp;Dec,&nbsp;10:00&nbsp;UTC/);
-  const locked = await en(audit({ locked: true }));
-  assert.match(locked.text, /^1\. [A-Z][^:\n]+: \d+ problems?/m);
-  const parked = await en(servedErrorAudit({ scheduled: false, nextStep: "" }));
-  assert.equal(parked.subject, "That domain is parked, so acme.dev wasn’t scored");
-  assert.match(parked.text, /^Next step: /m);
+test(
+  "emails agree with themselves: counts, dates, plurals, labels and links @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    const en = async (build) => localizeEmail(build, null, "en");
+    const twice = await en(audit({ reportDelta: delta({ critical: [CHANGE, CHANGE], criticalCount: 2 }) }));
+    assert.equal(twice.text.match(/now says noindex \(/g)?.length, 1, "identical change lines are listed once");
+    assert.match(twice.html, />Critical changes<\/div><div[^>]*>2</);
+    assert.doesNotMatch(twice.html, />Still open</);
+    const perfect = await en(audit({ score: 100, reportDelta: delta({ scoreDelta: 5, fixed: 2 }) }));
+    assert.doesNotMatch(perfect.text, /Every check passes/, "not while problems are still open");
+    const clean = await en(audit({ reportDelta: delta(), scheduled: false, findings: [] }));
+    assert.doesNotMatch(clean.text, /still clean/);
+    const noZone = await en(audit({ scheduled: false, autoSchedule: { next_run_at: WHEN } }));
+    assert.match(noZone.text, /again on Saturday 12 Dec, 10:00 UTC/);
+    assert.match(noZone.html, /12&nbsp;Dec,&nbsp;10:00&nbsp;UTC/);
+    const locked = await en(audit({ locked: true }));
+    assert.match(locked.text, /^1\. [A-Z][^:\n]+: \d+ problems?/m);
+    const parked = await en(servedErrorAudit({ scheduled: false, nextStep: "" }));
+    assert.equal(parked.subject, "That domain is parked, so acme.dev wasn’t scored");
+    assert.match(parked.text, /^Next step: /m);
 
-  const weekly = await en(BUILDS.buildWeeklyTasks[1]);
-  assert.match(weekly.text, /This is the fix .* Do it first/);
-  assert.match(weekly.text, /About \+1 point\./);
-  assert.match(weekly.html, />1\.<\/td>/);
-  const renewal = await en(BUILDS.buildRenewalNotice[1]);
-  assert.equal(renewal.subject, "Your monthly Pro plan renews automatically");
-  const scheduled = await en(BUILDS.buildCancelScheduled[1]);
-  assert.match(
-    scheduled.text,
-    /until the end of the period you paid for\.\n\nAfter that/,
-    "plain-text paragraphs are separated by a blank line"
-  );
-  assert.match((await en(BUILDS.buildCancelScheduled[2])).text, /ended on 12 Dec 2026/);
-  const trial = await en(BUILDS.buildTrialEnding[0]);
-  assert.equal(trial.text.match(/trial ends on/g)?.length, 1);
-
-  const receipt = await en(ACCOUNT_BUILDS["Fix Pack payment"]);
-  assert.match(receipt.html, />Date<\/td><td[^>]*>5&nbsp;Dec&nbsp;2026</);
-  const started = await en(ACCOUNT_BUILDS["Fix Pack started"]);
-  assert.match(started.text, /Expected by: 12 Dec 2026/);
-  assert.doesNotMatch(started.text, /Next update by|\(UTC\)/);
-  const done = await en(ACCOUNT_BUILDS["Fix Pack delivered"]);
-  assert.doesNotMatch(done.html, /Expected by|Next update by|>Delivery</);
-  assert.equal(done.html.match(/Open delivery notes/g)?.length, 1);
-
-  const deleted = await en(OWNER_BUILDS.buildDeletionEmail[2]);
-  assert.match(deleted.text, /2 stored report files just/);
-  assert.match(deleted.html, /href="mailto:support@seofixkit\.com"/);
-  const confirm = await en(ACCOUNT_BUILDS.emailChangeConfirmMessage);
-  assert.doesNotMatch(confirm.html, /nothing changes\. https/);
-  assert.match((await en(ACCOUNT_BUILDS["emailChangeNoticeMessage done"])).text, /Changed: 12 Dec 2026, 10:00 UTC/);
-  for (const message of [confirm, await en(ACCOUNT_BUILDS.accessLinkMessage), deleted]) {
-    assert.match(message.html, /letter-spacing:0\.06em/, "account emails carry an eyebrow");
-  }
-  const csat = await en(BUILDS.buildSupportCsat[0]);
-  assert.equal(csat.html.match(/class="sfk-btn-a"/g)?.length, 1, "yes is the main button");
-  assert.equal(csat.html.match(/class="sfk-btn2-a"/g)?.length, 1, "no sits beside it as a secondary button");
-  assert.match(csat.html, /Or paste this link into your browser: <span[^>]*>Yes, it’s solved:<br \/><a[^>]*answer=yes/);
-  assert.match(csat.html, /<span[^>]*>No, not yet:<br \/><a[^>]*answer=no/, "each fallback link sits on its own line");
-  assert.match(csat.html, /letter-spacing:0\.06em[^>]*>Support</, "the eyebrow doesn't repeat the brand");
-  const autopilot = await en(OWNER_BUILDS.buildAutopilotEmail[2]);
-  assert.match(autopilot.html, /letter-spacing:0\.06em[^>]*>Autopilot</);
-  assert.match(autopilot.text, /Put back to the old value:\n- meta description on \/c/);
-  assert.match((await en(OWNER_BUILDS.buildFirstAuditNudge[1])).text, /when you want it\. Unlock/);
-  assert.match(
-    (await en(ACCOUNT_BUILDS["Fix Pack delivered"])).html,
-    />Your Fix Pack is done</,
-    "one-sentence headings have no full stop"
-  );
-
-  assert.match(
-    (await en(ACCOUNT_BUILDS["emailChangeNoticeMessage asked"])).text,
-    /sign out your other sessions in Billing → Sign-in and security\./
-  );
-  const served = await en(servedErrorAudit());
-  assert.match(
-    served.html,
-    />That domain is parked, so acme\.dev wasn’t scored</,
-    "heading says what the subject says"
-  );
-  assert.match(served.html, /font-size:16px;line-height:26px[^>]*>Nothing on the site was graded/);
-  assert.match(parked.text, /^Next step: Open the site/m);
-  const overdue = await en(audit({ reportDelta: delta({ critical: [CHANGE] }), overdueCount: 3 }));
-  assert.match(overdue.html, /background:#f5f4ef[^>]*>3 assigned fixes are overdue/, "overdue is not a success tint");
-  assert.equal(perfect.subject, "acme.dev scored 100");
-  assert.match(perfect.text, /^acme\.dev scored 100\. Here’s what’s still open\.$/m);
-  assert.doesNotMatch(perfect.text, /perfect/);
-  const allClear = await en(
-    audit({
-      score: 100,
-      findings: [],
-      reportDelta: {
-        ...delta({ scoreDelta: 5, fixed: 2 }),
-        summary: { scoreDelta: 5, fixedIssuesCount: 2, newIssuesCount: 0, persistentIssuesCount: 0 }
-      }
-    })
-  );
-  assert.equal(allClear.subject, "acme.dev scored a perfect 100");
-  assert.match(autopilot.html, /font-size:16px;line-height:26px;margin:0 0 14px">1 change didn/);
-  const weeklyThree = await en(BUILDS.buildWeeklyTasks[0]);
-  assert.equal(weeklyThree.subject, "This week's three fixes for acme.dev");
-  assert.equal(weekly.subject, "This week's fix for your site");
-  assert.doesNotMatch(weeklyThree.text, /counts as an audit email/);
-  assert.match(weeklyThree.text, /^Stop tips and offers like this: u$/m);
-  const team = await en(BUILDS.teamDueMessage[0]);
-  assert.match(team.text, /^- Fix it · due 1 Dec 2026$/m);
-  assert.doesNotMatch(team.html, /class="sfk-bad" style="color:#b42318;font-size:12px;font-weight:650;letter-spacing/);
-  const allowance = await en(BUILDS.buildDataAllowanceAlert[0]);
-  assert.ok(allowance.text.split("\n")[2].split(" ").length < 25, "the allowance line is short");
-  assert.match(receipt.html, /class="sfk-muted sfk-rule sfk-dl" width="140"/, "labels share one column width");
-  const sprint = await en(ACCOUNT_BUILDS["Repair Sprint payment"]);
-  assert.match(sprint.text, /^Amount: \$349\.00$/m);
-  const failed = await en(BUILDS.buildPaymentFailed[0]);
-  assert.match(failed.text, /^Amount: €29\.00\nFailed on: 5 Dec 2026$/m);
-  assert.match(failed.html, />Failed on<\/td>/);
-  assert.equal(renewal.text.match(/once a year/g)?.length, 1, "the once-a-year line is said once");
-  const agencyCheckout = await en(BUILDS.buildCheckoutReminder[3]);
-  assert.match(agencyCheckout.text, /You didn't finish your Agency Workspace checkout\./);
-  assert.doesNotMatch(agencyCheckout.text, /\ba Agency/);
-  assert.match(receipt.text, /^Next: we start your repair pass and email you when work begins/m);
-  const endedPaused = await en(BUILDS.buildCancelScheduled[2]);
-  assert.equal(endedPaused.subject, "Your Agency Workspace plan has ended");
-  assert.doesNotMatch(endedPaused.text, /cancellation is confirmed|to confirm you cancelled/);
-  assert.match(endedPaused.text, /confirm your paused plan ended/);
-  const cancelled = await en(BUILDS.buildCancelled[0]);
-  assert.doesNotMatch(cancelled.text, /Pick a reason below/);
-  assert.match(cancelled.text, /Tell us with the button below/);
-  assert.doesNotMatch((await en(BUILDS.buildTrialEnding[0])).text, /Keep going and nothing changes/);
-  const paused = await en(OWNER_BUILDS.buildAutopilotEmail[3]);
-  assert.equal(paused.subject, "Autopilot is paused on acme.dev");
-  assert.match(paused.html, />Autopilot is paused on acme\.dev<\/p><p[^>]*>More than half of last run/, "reason first");
-  assert.match(paused.html, /href="https:\/\/seofixkit\.com\/beta\/reports\/r1"[^>]*>Turn Autopilot back on</);
-  assert.match(paused.text, /^Autopilot is paused on acme\.dev\n\nMore than half/);
-  assert.doesNotMatch(paused.subject, /kept 1 of 4/);
-  assert.match((await en(BUILDS.buildRecovered[0])).text, /^Amount: €29\.00\nPaid on: 5 Dec 2026$/m);
-  assert.doesNotMatch((await en(BUILDS.buildRecovered[1])).text, /Paid on/);
-  assert.equal(
-    (await en(BUILDS.buildRecovered[0])).preheader,
-    "€29.00 paid on 5 Dec 2026. Everything is unlocked again.",
-    "the recovered preheader leads with the amount and date, like a receipt"
-  );
-  assert.equal((await en(BUILDS.buildRecovered[1])).preheader, "Everything is unlocked again.");
-  const lastReminder = await en(BUILDS.buildPaymentFailed[3]);
-  assert.match(lastReminder.subject, /^Last reminder/);
-  assert.match(
-    lastReminder.text,
-    /can also fix it\.\n\nUntil then the plan stays on hold, so features that need it stay locked\.\n\nUpdate payment details/,
-    "the last reminder says what happens next"
-  );
-  assert.doesNotMatch((await en(BUILDS.buildPaymentFailed[2])).text, /stays on hold/);
-  for (const reminder of [BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]])
-    assert.match((await en(reminder)).text, /^Amount: [$€][\d.,]+\nFailed on: 5 Dec 2026$/m);
-  assert.doesNotMatch(twice.html, />Fixed<\/div>|>New<\/div>/, "zero rows hide beside critical changes");
-  const moved = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2 }) }));
-  assert.match(moved.html, />82 <span[^>]*>out of 100 \(\+6\)<\/span>/);
-  assert.match(moved.html, />Fixed<\/div>/);
-  assert.doesNotMatch(moved.html, />New<\/div>/);
-  const movedNew = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2 }), look: "new" }));
-  assert.match(movedNew.html, />82 <span[^>]*>out of 100 \(\+6\)<\/span>/);
-  const flat = await en(audit({ reportDelta: delta() }));
-  assert.match(flat.html, />Fixed<\/div>/, "with no change at all the zero rows stay");
-  assert.match(
-    flat.html,
-    />82<\/div><div class="sfk-muted"[^>]*><span style="white-space:nowrap">out of 100<\/span><\/div>/
-  );
-  const four = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2, added: 1 }) }));
-  assert.match(
-    four.html,
-    />82<\/div><div class="sfk-muted"[^>]*><span style="white-space:nowrap">out of 100<\/span> <span style="white-space:nowrap">\(\+6\)<\/span><\/div>/,
-    "with four stats the score note sits on its own line and never breaks inside a phrase"
-  );
-  assert.doesNotMatch(four.html, /out of 100 \(\+6\)/);
-  assert.match(paused.text, /^You get this because Autopilot paused itself on acme\.dev\./m);
-  assert.doesNotMatch(paused.text, /Autopilot is on for/);
-  assert.match(autopilot.text, /You get this because Autopilot is on for acme\.dev\./);
-  for (const build of [BUILDS.buildPaymentFailed[0], BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]]) {
-    const { html } = await en(build);
+    const weekly = await en(BUILDS.buildWeeklyTasks[1]);
+    assert.match(weekly.text, /This is the fix .* Do it first/);
+    assert.match(weekly.text, /About \+1 point\./);
+    assert.match(weekly.html, />1\.<\/td>/);
+    const renewal = await en(BUILDS.buildRenewalNotice[1]);
+    assert.equal(renewal.subject, "Your monthly Pro plan renews automatically");
+    const scheduled = await en(BUILDS.buildCancelScheduled[1]);
     assert.match(
-      html,
-      /payment[^<]*<\/p><table[^>]*>.*?>Failed on<\/td>.*?<\/table><p class="sfk-ink"/,
-      "the amount and date sit right under the heading, as on receipts"
+      scheduled.text,
+      /until the end of the period you paid for\.\n\nAfter that/,
+      "plain-text paragraphs are separated by a blank line"
     );
-  }
-  for (const build of [BUILDS.buildPaymentFailed[0], BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]])
-    assert.match((await en(build)).html, /^<p class="sfk-bad"/, "a failed payment uses the red eyebrow");
-  assert.match(
-    (await en(BUILDS.buildRecovered[0])).html,
-    /back on<\/p><table[^>]*>.*?>Paid on<\/td>.*?<\/table><p class="sfk-ink"/,
-    "the recovered amount and date sit right under the heading"
-  );
-  const yearlyRenewal = await en(BUILDS.buildRenewalNotice[0]);
-  assert.match(
-    yearlyRenewal.text,
-    /^Your yearly Pro plan renews on 12 Dec 2026\n\nAmount: €290\.00\nRenews on: 12 Dec 2026\nPlus any tax that applies\.\n\nYour Pro plan renews automatically for another year\.\n\nTo stop/
-  );
-  assert.equal(
-    yearlyRenewal.text.match(/12 Dec 2026/g)?.length,
-    2,
-    "the date is in the subject line and the details only"
-  );
-  assert.match(
-    yearlyRenewal.html,
-    /12&nbsp;Dec&nbsp;2026<\/p><table[^>]*>.*?>Renews on<\/td>.*?<\/table><p class="sfk-muted"[^>]*>Plus any tax that applies\.<\/p><p class="sfk-ink"/
-  );
-  for (const [name, build] of [
-    ["welcome", BUILDS.buildWelcome[0]],
-    ["paused", BUILDS.buildPaused[0]],
-    ["sign-in", ACCOUNT_BUILDS.accessLinkMessage],
-    ["Fix Pack payment", ACCOUNT_BUILDS["Fix Pack payment"]],
-    ["Fix Pack delivered", ACCOUNT_BUILDS["Fix Pack delivered"]]
-  ]) {
-    const { text } = await en(build);
+    assert.match((await en(BUILDS.buildCancelScheduled[2])).text, /ended on 12 Dec 2026/);
+    const trial = await en(BUILDS.buildTrialEnding[0]);
+    assert.equal(trial.text.match(/trial ends on/g)?.length, 1);
+
+    const receipt = await en(ACCOUNT_BUILDS["Fix Pack payment"]);
+    assert.match(receipt.html, />Date<\/td><td[^>]*>5&nbsp;Dec&nbsp;2026</);
+    const started = await en(ACCOUNT_BUILDS["Fix Pack started"]);
+    assert.match(started.text, /Expected by: 12 Dec 2026/);
+    assert.doesNotMatch(started.text, /Next update by|\(UTC\)/);
+    const done = await en(ACCOUNT_BUILDS["Fix Pack delivered"]);
+    assert.doesNotMatch(done.html, /Expected by|Next update by|>Delivery</);
+    assert.equal(done.html.match(/Open delivery notes/g)?.length, 1);
+
+    const deleted = await en(OWNER_BUILDS.buildDeletionEmail[2]);
+    assert.match(deleted.text, /2 stored report files just/);
+    assert.match(deleted.html, /href="mailto:support@seofixkit\.com"/);
+    const confirm = await en(ACCOUNT_BUILDS.emailChangeConfirmMessage);
+    assert.doesNotMatch(confirm.html, /nothing changes\. https/);
+    assert.match((await en(ACCOUNT_BUILDS["emailChangeNoticeMessage done"])).text, /Changed: 12 Dec 2026, 10:00 UTC/);
+    for (const message of [confirm, await en(ACCOUNT_BUILDS.accessLinkMessage), deleted]) {
+      assert.match(message.html, /letter-spacing:0\.06em/, "account emails carry an eyebrow");
+    }
+    const csat = await en(BUILDS.buildSupportCsat[0]);
+    assert.equal(csat.html.match(/class="sfk-btn-a"/g)?.length, 1, "yes is the main button");
+    assert.equal(csat.html.match(/class="sfk-btn2-a"/g)?.length, 1, "no sits beside it as a secondary button");
+    assert.match(
+      csat.html,
+      /Or paste this link into your browser: <span[^>]*>Yes, it’s solved:<br \/><a[^>]*answer=yes/
+    );
+    assert.match(
+      csat.html,
+      /<span[^>]*>No, not yet:<br \/><a[^>]*answer=no/,
+      "each fallback link sits on its own line"
+    );
+    assert.match(csat.html, /letter-spacing:0\.06em[^>]*>Support</, "the eyebrow doesn't repeat the brand");
+    const autopilot = await en(OWNER_BUILDS.buildAutopilotEmail[2]);
+    assert.match(autopilot.html, /letter-spacing:0\.06em[^>]*>Autopilot</);
+    assert.match(autopilot.text, /Put back to the old value:\n- meta description on \/c/);
+    assert.match((await en(OWNER_BUILDS.buildFirstAuditNudge[1])).text, /when you want it\. Unlock/);
+    assert.match(
+      (await en(ACCOUNT_BUILDS["Fix Pack delivered"])).html,
+      />Your Fix Pack is done</,
+      "one-sentence headings have no full stop"
+    );
+
+    assert.match(
+      (await en(ACCOUNT_BUILDS["emailChangeNoticeMessage asked"])).text,
+      /sign out your other sessions in Billing → Sign-in and security\./
+    );
+    const served = await en(servedErrorAudit());
+    assert.match(
+      served.html,
+      />That domain is parked, so acme\.dev wasn’t scored</,
+      "heading says what the subject says"
+    );
+    assert.match(served.html, /font-size:16px;line-height:26px[^>]*>Nothing on the site was graded/);
+    assert.match(parked.text, /^Next step: Open the site/m);
+    const overdue = await en(audit({ reportDelta: delta({ critical: [CHANGE] }), overdueCount: 3 }));
+    assert.match(overdue.html, /background:#f5f4ef[^>]*>3 assigned fixes are overdue/, "overdue is not a success tint");
+    assert.equal(perfect.subject, "acme.dev scored 100");
+    assert.match(perfect.text, /^acme\.dev scored 100\. Here’s what’s still open\.$/m);
+    assert.doesNotMatch(perfect.text, /perfect/);
+    const allClear = await en(
+      audit({
+        score: 100,
+        findings: [],
+        reportDelta: {
+          ...delta({ scoreDelta: 5, fixed: 2 }),
+          summary: { scoreDelta: 5, fixedIssuesCount: 2, newIssuesCount: 0, persistentIssuesCount: 0 }
+        }
+      })
+    );
+    assert.equal(allClear.subject, "acme.dev scored a perfect 100");
+    assert.match(autopilot.html, /font-size:16px;line-height:26px;margin:0 0 14px">1 change didn/);
+    const weeklyThree = await en(BUILDS.buildWeeklyTasks[0]);
+    assert.equal(weeklyThree.subject, "This week's three fixes for acme.dev");
+    assert.equal(weekly.subject, "This week's fix for your site");
+    assert.doesNotMatch(weeklyThree.text, /counts as an audit email/);
+    assert.match(weeklyThree.text, /^Stop tips and offers like this: u$/m);
+    const team = await en(BUILDS.teamDueMessage[0]);
+    assert.match(team.text, /^- Fix it · due 1 Dec 2026$/m);
     assert.doesNotMatch(
-      text,
-      /[.:]\n(?![-\d]|\n|[A-Z][\w ]+: )[A-Z]/,
-      `${name} text keeps a blank line between paragraphs`
+      team.html,
+      /class="sfk-bad" style="color:#b42318;font-size:12px;font-weight:650;letter-spacing/
+    );
+    const allowance = await en(BUILDS.buildDataAllowanceAlert[0]);
+    assert.ok(allowance.text.split("\n")[2].split(" ").length < 25, "the allowance line is short");
+    assert.match(receipt.html, /class="sfk-muted sfk-rule sfk-dl" width="140"/, "labels share one column width");
+    const sprint = await en(ACCOUNT_BUILDS["Repair Sprint payment"]);
+    assert.match(sprint.text, /^Amount: \$349\.00$/m);
+    const failed = await en(BUILDS.buildPaymentFailed[0]);
+    assert.match(failed.text, /^Amount: €29\.00\nFailed on: 5 Dec 2026$/m);
+    assert.match(failed.html, />Failed on<\/td>/);
+    assert.equal(renewal.text.match(/once a year/g)?.length, 1, "the once-a-year line is said once");
+    const agencyCheckout = await en(BUILDS.buildCheckoutReminder[3]);
+    assert.match(agencyCheckout.text, /You didn't finish your Agency Workspace checkout\./);
+    assert.doesNotMatch(agencyCheckout.text, /\ba Agency/);
+    assert.match(receipt.text, /^Next: we start your repair pass and email you when work begins/m);
+    const endedPaused = await en(BUILDS.buildCancelScheduled[2]);
+    assert.equal(endedPaused.subject, "Your Agency Workspace plan has ended");
+    assert.doesNotMatch(endedPaused.text, /cancellation is confirmed|to confirm you cancelled/);
+    assert.match(endedPaused.text, /confirm your paused plan ended/);
+    const cancelled = await en(BUILDS.buildCancelled[0]);
+    assert.doesNotMatch(cancelled.text, /Pick a reason below/);
+    assert.match(cancelled.text, /Tell us with the button below/);
+    assert.doesNotMatch((await en(BUILDS.buildTrialEnding[0])).text, /Keep going and nothing changes/);
+    const paused = await en(OWNER_BUILDS.buildAutopilotEmail[3]);
+    assert.equal(paused.subject, "Autopilot is paused on acme.dev");
+    assert.match(
+      paused.html,
+      />Autopilot is paused on acme\.dev<\/p><p[^>]*>More than half of last run/,
+      "reason first"
+    );
+    assert.match(paused.html, /href="https:\/\/seofixkit\.com\/beta\/reports\/r1"[^>]*>Turn Autopilot back on</);
+    assert.match(paused.text, /^Autopilot is paused on acme\.dev\n\nMore than half/);
+    assert.doesNotMatch(paused.subject, /kept 1 of 4/);
+    assert.match((await en(BUILDS.buildRecovered[0])).text, /^Amount: €29\.00\nPaid on: 5 Dec 2026$/m);
+    assert.doesNotMatch((await en(BUILDS.buildRecovered[1])).text, /Paid on/);
+    assert.equal(
+      (await en(BUILDS.buildRecovered[0])).preheader,
+      "€29.00 paid on 5 Dec 2026. Everything is unlocked again.",
+      "the recovered preheader leads with the amount and date, like a receipt"
+    );
+    assert.equal((await en(BUILDS.buildRecovered[1])).preheader, "Everything is unlocked again.");
+    const lastReminder = await en(BUILDS.buildPaymentFailed[3]);
+    assert.match(lastReminder.subject, /^Last reminder/);
+    assert.match(
+      lastReminder.text,
+      /can also fix it\.\n\nUntil then the plan stays on hold, so features that need it stay locked\.\n\nUpdate payment details/,
+      "the last reminder says what happens next"
+    );
+    assert.doesNotMatch((await en(BUILDS.buildPaymentFailed[2])).text, /stays on hold/);
+    for (const reminder of [BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]])
+      assert.match((await en(reminder)).text, /^Amount: [$€][\d.,]+\nFailed on: 5 Dec 2026$/m);
+    assert.doesNotMatch(twice.html, />Fixed<\/div>|>New<\/div>/, "zero rows hide beside critical changes");
+    const moved = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2 }) }));
+    assert.match(moved.html, />82 <span[^>]*>out of 100 \(\+6\)<\/span>/);
+    assert.match(moved.html, />Fixed<\/div>/);
+    assert.doesNotMatch(moved.html, />New<\/div>/);
+    const movedNew = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2 }), look: "new" }));
+    assert.match(movedNew.html, />82 <span[^>]*>out of 100 \(\+6\)<\/span>/);
+    const flat = await en(audit({ reportDelta: delta() }));
+    assert.match(flat.html, />Fixed<\/div>/, "with no change at all the zero rows stay");
+    assert.match(
+      flat.html,
+      />82<\/div><div class="sfk-muted"[^>]*><span style="white-space:nowrap">out of 100<\/span><\/div>/
+    );
+    const four = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2, added: 1 }) }));
+    assert.match(
+      four.html,
+      />82<\/div><div class="sfk-muted"[^>]*><span style="white-space:nowrap">out of 100<\/span> <span style="white-space:nowrap">\(\+6\)<\/span><\/div>/,
+      "with four stats the score note sits on its own line and never breaks inside a phrase"
+    );
+    assert.doesNotMatch(four.html, /out of 100 \(\+6\)/);
+    assert.match(paused.text, /^You get this because Autopilot paused itself on acme\.dev\./m);
+    assert.doesNotMatch(paused.text, /Autopilot is on for/);
+    assert.match(autopilot.text, /You get this because Autopilot is on for acme\.dev\./);
+    for (const build of [BUILDS.buildPaymentFailed[0], BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]]) {
+      const { html } = await en(build);
+      assert.match(
+        html,
+        /payment[^<]*<\/p><table[^>]*>.*?>Failed on<\/td>.*?<\/table><p class="sfk-ink"/,
+        "the amount and date sit right under the heading, as on receipts"
+      );
+    }
+    for (const build of [BUILDS.buildPaymentFailed[0], BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]])
+      assert.match((await en(build)).html, /^<p class="sfk-bad"/, "a failed payment uses the red eyebrow");
+    assert.match(
+      (await en(BUILDS.buildRecovered[0])).html,
+      /back on<\/p><table[^>]*>.*?>Paid on<\/td>.*?<\/table><p class="sfk-ink"/,
+      "the recovered amount and date sit right under the heading"
+    );
+    const yearlyRenewal = await en(BUILDS.buildRenewalNotice[0]);
+    assert.match(
+      yearlyRenewal.text,
+      /^Your yearly Pro plan renews on 12 Dec 2026\n\nAmount: €290\.00\nRenews on: 12 Dec 2026\nPlus any tax that applies\.\n\nYour Pro plan renews automatically for another year\.\n\nTo stop/
+    );
+    assert.equal(
+      yearlyRenewal.text.match(/12 Dec 2026/g)?.length,
+      2,
+      "the date is in the subject line and the details only"
+    );
+    assert.match(
+      yearlyRenewal.html,
+      /12&nbsp;Dec&nbsp;2026<\/p><table[^>]*>.*?>Renews on<\/td>.*?<\/table><p class="sfk-muted"[^>]*>Plus any tax that applies\.<\/p><p class="sfk-ink"/
+    );
+    for (const [name, build] of [
+      ["welcome", BUILDS.buildWelcome[0]],
+      ["paused", BUILDS.buildPaused[0]],
+      ["sign-in", ACCOUNT_BUILDS.accessLinkMessage],
+      ["Fix Pack payment", ACCOUNT_BUILDS["Fix Pack payment"]],
+      ["Fix Pack delivered", ACCOUNT_BUILDS["Fix Pack delivered"]]
+    ]) {
+      const { text } = await en(build);
+      assert.doesNotMatch(
+        text,
+        /[.:]\n(?![-\d]|\n|[A-Z][\w ]+: )[A-Z]/,
+        `${name} text keeps a blank line between paragraphs`
+      );
+    }
+    assert.equal(endedPaused.preheader, "You won't be charged again.", "an ended plan doesn't say it stays on");
+    assert.equal(scheduled.preheader, "You won't be charged again.");
+    assert.equal((await en(BUILDS.buildCancelScheduled[0])).preheader, "Your plan stays on until 12 Dec 2026.");
+    assert.equal(receipt.preheader, "€49.00 paid on 5 Dec 2026 for acme.dev.");
+    assert.equal(sprint.preheader, "$349.00 paid on 5 Dec 2026 for acme.dev.");
+    assert.equal(twice.preheader, "Score 82.", "no zero counts beside critical changes");
+    assert.equal(moved.preheader, "Score 82 (+6 since last check). Fixed: 2");
+    assert.equal(four.preheader, "Score 82 (+6 since last check). Fixed: 2 · New: 1");
+    assert.equal(flat.preheader, "Score 82. Fixed: 0 · New: 0", "with no change at all the zero counts stay");
+    const oneRecord = await en(OWNER_BUILDS.buildDeletionEmail[1]);
+    assert.match(oneRecord.text, /We kept your payment record, which/);
+    assert.match(
+      deleted.html,
+      /<a class="sfk-muted" href="mailto:support@seofixkit\.com" style="color:#666b68;text-decoration:underline">/
     );
   }
-  assert.equal(endedPaused.preheader, "You won't be charged again.", "an ended plan doesn't say it stays on");
-  assert.equal(scheduled.preheader, "You won't be charged again.");
-  assert.equal((await en(BUILDS.buildCancelScheduled[0])).preheader, "Your plan stays on until 12 Dec 2026.");
-  assert.equal(receipt.preheader, "€49.00 paid on 5 Dec 2026 for acme.dev.");
-  assert.equal(sprint.preheader, "$349.00 paid on 5 Dec 2026 for acme.dev.");
-  assert.equal(twice.preheader, "Score 82.", "no zero counts beside critical changes");
-  assert.equal(moved.preheader, "Score 82 (+6 since last check). Fixed: 2");
-  assert.equal(four.preheader, "Score 82 (+6 since last check). Fixed: 2 · New: 1");
-  assert.equal(flat.preheader, "Score 82. Fixed: 0 · New: 0", "with no change at all the zero counts stay");
-  const oneRecord = await en(OWNER_BUILDS.buildDeletionEmail[1]);
-  assert.match(oneRecord.text, /We kept your payment record, which/);
-  assert.match(
-    deleted.html,
-    /<a class="sfk-muted" href="mailto:support@seofixkit\.com" style="color:#666b68;text-decoration:underline">/
-  );
-});
+);

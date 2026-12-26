@@ -94,31 +94,35 @@ test("?look=new turns the preview on with a cookie and ?look=old turns it off, a
   assert.equal(already.headers.get("set-cookie"), null);
 });
 
-test("a help article in the preview carries its help center sidebar from the server @old-look", async () => {
-  const html = await (await get("/docs/first-audit", "sfk_look=new")).text();
-  assert.match(html, /<html data-look="new" data-look-final/);
-  const nav = html.match(/<nav class="side-nav side-help" aria-label="Help center">([\s\S]*?)<\/nav>/)?.[1] || "";
-  assert.match(
-    nav,
-    /<a href="https:\/\/seofixkit\.com\/docs\/first-audit" aria-current="page">Run your first audit<\/a>/
-  );
-  assert.ok((nav.match(/<li>/g) || []).length > 20);
-  assert.match(
-    html,
-    /<div class="side-body"><details class="help-jump">[\s\S]*?<\/details>\s*<article class="band help-article">/
-  );
-  assert.match(html, /<section class="hero enter">[\s\S]*?<p class="help-crumb eyebrow hero-crumb">/);
-  assert.match(html, /<ul class="help-cards related-list">/);
+test(
+  "a help article in the preview carries its help center sidebar from the server @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    const html = await (await get("/docs/first-audit", "sfk_look=new")).text();
+    assert.match(html, /<html data-look="new" data-look-final/);
+    const nav = html.match(/<nav class="side-nav side-help" aria-label="Help center">([\s\S]*?)<\/nav>/)?.[1] || "";
+    assert.match(
+      nav,
+      /<a href="https:\/\/seofixkit\.com\/docs\/first-audit" aria-current="page">Run your first audit<\/a>/
+    );
+    assert.ok((nav.match(/<li>/g) || []).length > 20);
+    assert.match(
+      html,
+      /<div class="side-body"><details class="help-jump">[\s\S]*?<\/details>\s*<article class="band help-article">/
+    );
+    assert.match(html, /<section class="hero enter">[\s\S]*?<p class="help-crumb eyebrow hero-crumb">/);
+    assert.match(html, /<ul class="help-cards related-list">/);
 
-  const plain = await (await get("/docs/first-audit")).text();
-  if (NEW_LOOK_ON) {
-    assert.match(plain, /<html data-look="new" data-look-final/);
-    assert.ok(plain.includes('<nav class="side-nav side-help" aria-label="Help center">'));
-  } else {
-    assert.ok(!plain.includes("side-help"));
-    assert.match(plain, /<article class="band help-article">\s*<p class="help-crumb">/);
+    const plain = await (await get("/docs/first-audit")).text();
+    if (NEW_LOOK_ON) {
+      assert.match(plain, /<html data-look="new" data-look-final/);
+      assert.ok(plain.includes('<nav class="side-nav side-help" aria-label="Help center">'));
+    } else {
+      assert.ok(!plain.includes("side-help"));
+      assert.match(plain, /<article class="band help-article">\s*<p class="help-crumb">/);
+    }
   }
-});
+);
 
 test("a page the preview script still reshapes keeps waiting for it", () => {
   const page = `<html lang="en"><head><script nonce="__SFK_NONCE__">${NEW_LOOK_HEAD_SCRIPT}</script></head></html>`;

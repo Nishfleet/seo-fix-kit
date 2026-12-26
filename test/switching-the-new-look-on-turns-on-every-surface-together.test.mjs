@@ -43,7 +43,7 @@ test("once switched on, the pages drawn before the app loads are drawn in the ne
     newLook: true,
     homeStyles: ["/assets/NewHomePage-1.css"]
   });
-  assert.match(home, /<html lang="en" data-theme="light" data-home="new">/);
+  assert.match(home, /<html lang="en" data-theme="light" data-home="new" data-look="new">/);
   assert.ok(home.includes('<link rel="stylesheet" crossorigin href="/assets/NewHomePage-1.css"></head>'));
   assert.ok(home.includes('<div id="root"><main class="nh">New home</main></div>'));
 
@@ -93,10 +93,19 @@ test("the app, the Worker and the emails all read the one switch, and nothing el
   }
 });
 
-test("old-look tests run on every pull request and sit out only the switched-on rehearsal", () => {
+test("with the switch on, old-look tests sit out of every run except an old-look rehearsal", () => {
   const rehearsal = readFileSync(".github/workflows/new-look-rehearsal.yml", "utf8");
-  assert.match(rehearsal, /npx playwright test [^\n]*--grep-invert @old-look/);
-  assert.match(rehearsal, /node [^\n]*--test [^\n]*--test-skip-pattern=@old-look/);
+  if (/NEW_LOOK_ON = true;\$\/export const NEW_LOOK_ON = false;/.test(rehearsal))
+    assert.doesNotMatch(rehearsal, /--grep-invert|--test-skip-pattern/, "the old-look rehearsal runs every test");
+  const config = readFileSync("playwright.config.mjs", "utf8");
+  assert.match(config, /NEW_LOOK_ON \? \[\/@old-look\/\]/, "e2e leaves old-look tests out only while the switch is on");
+  const self = "switching-the-new-look-on-turns-on-every-surface-together.test.mjs";
+  for (const file of readdirSync("test").filter((name) => name.endsWith(".test.mjs") && name !== self)) {
+    const source = readFileSync(`test/${file}`, "utf8");
+    const tagged = source.match(/@old-look",/g)?.length || 0;
+    const skipped = source.match(/@old-look",\s*\{ skip: NEW_LOOK_ON \}/g)?.length || 0;
+    assert.equal(skipped, tagged, `${file}: every old-look unit test skips itself while the switch is on`);
+  }
   for (const file of readdirSync(".github/workflows").filter((name) => name !== "new-look-rehearsal.yml"))
     assert.doesNotMatch(readFileSync(`.github/workflows/${file}`, "utf8"), /@old-look/, file);
 });

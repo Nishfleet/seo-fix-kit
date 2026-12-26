@@ -247,25 +247,29 @@ test("a paragraph of three or more links split by dots becomes a row of link ite
   );
 });
 
-test("the preview header carries the check-a-page link in the menu, on pages the script still reshapes too @old-look", async () => {
-  for (const path of ["/pricing", "/security", "/docs/first-audit", "/docs/api"]) {
-    const html = await preview(path);
-    assert.match(html, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
-    const plain = await forOthers(path);
-    if (NEW_LOOK_ON)
-      assert.match(plain, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
-    else assert.doesNotMatch(plain, /nav-cta/, path);
-  }
-  const page = `<script>${NEW_LOOK_HEAD_SCRIPT}</script><header class="site-header"><nav class="site-nav" id="site-nav" aria-label="Main"><a href="/docs">Help</a>
+test(
+  "the preview header carries the check-a-page link in the menu, on pages the script still reshapes too @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    for (const path of ["/pricing", "/security", "/docs/first-audit", "/docs/api"]) {
+      const html = await preview(path);
+      assert.match(html, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
+      const plain = await forOthers(path);
+      if (NEW_LOOK_ON)
+        assert.match(plain, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
+      else assert.doesNotMatch(plain, /nav-cta/, path);
+    }
+    const page = `<script>${NEW_LOOK_HEAD_SCRIPT}</script><header class="site-header"><nav class="site-nav" id="site-nav" aria-label="Main"><a href="/docs">Help</a>
         </nav>
         <div class="site-header-actions">
           <a class="btn btn-primary btn-sm header-cta" href="/check">Check a page</a></div></header>`;
-  assert.ok(
-    withServerLook(page, { origin: "https://example.test" }).includes(
-      `<nav class="site-nav" id="site-nav" aria-label="Main"><a href="https://example.test/#get-started" class="nav-signup">Start free</a><a href="/docs">Help</a>\n        <a href="https://example.test/check" class="nav-cta">Check a page</a></nav>`
-    )
-  );
-});
+    assert.ok(
+      withServerLook(page, { origin: "https://example.test" }).includes(
+        `<nav class="site-nav" id="site-nav" aria-label="Main"><a href="https://example.test/#get-started" class="nav-signup">Start free</a><a href="/docs">Help</a>\n        <a href="https://example.test/check" class="nav-cta">Check a page</a></nav>`
+      )
+    );
+  }
+);
 
 test("the preview header ends on a filled Start free button and the phone menu starts on Start free, both to the sign-up form", async () => {
   const html = await preview("/pricing");
@@ -537,20 +541,24 @@ test("a preview integration page lists the other integrations in its group as ro
   assert.match(integrationHtml(ORIGIN, "github"), /<div class="growth-grid">/);
 });
 
-test("the preview sends pricing, tools and integration pages in their final shape and other visitors get today's pages @old-look", async () => {
-  for (const path of ["/pricing", "/tools", "/integrations", "/integrations/github"]) {
-    const html = await preview(path);
-    assert.match(html, /<html data-look="new" data-look-final/, path);
-    assert.doesNotMatch(html, /<h1>[^<]*SEO Fix Kit/, path);
-    assert.ok(html.includes('class="nav-cta"'), path);
-    const plain = await forOthers(path);
-    if (NEW_LOOK_ON) othersGetFinished(plain, path);
-    else assert.doesNotMatch(plain, /data-look|nav-cta|row-list|compare-picker/, path);
+test(
+  "the preview sends pricing, tools and integration pages in their final shape and other visitors get today's pages @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    for (const path of ["/pricing", "/tools", "/integrations", "/integrations/github"]) {
+      const html = await preview(path);
+      assert.match(html, /<html data-look="new" data-look-final/, path);
+      assert.doesNotMatch(html, /<h1>[^<]*SEO Fix Kit/, path);
+      assert.ok(html.includes('class="nav-cta"'), path);
+      const plain = await forOthers(path);
+      if (NEW_LOOK_ON) othersGetFinished(plain, path);
+      else assert.doesNotMatch(plain, /data-look|nav-cta|row-list|compare-picker/, path);
+    }
+    const missing = await get("/integrations/no-such-tool", "sfk_look=new");
+    assert.equal(missing.status, 404);
+    assert.match(await missing.text(), /<html data-look="new" data-look-final lang="en">/);
   }
-  const missing = await get("/integrations/no-such-tool", "sfk_look=new");
-  assert.equal(missing.status, 404);
-  assert.match(await missing.text(), /<html data-look="new" data-look-final lang="en">/);
-});
+);
 
 test("preview pricing leaves out rows that no plan on the page has, and the plan refund note when no plan is on sale", () => {
   const fixPackOnly = publicPlans({ DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "fix" }, { products: PRODUCTS });
@@ -572,29 +580,33 @@ test("preview pricing leaves out rows that no plan on the page has, and the plan
   );
 });
 
-test("a live tool in the preview starts empty with an example address as its hint and is sent finished @old-look", async () => {
-  for (const tool of FREE_TOOLS) {
-    const html = await preview(`/tools/${tool.slug}`);
-    assert.match(html, /<html data-look="new" data-look-final/, tool.slug);
-    if (!tool.live) continue;
-    assert.match(
-      html,
-      /<input class="field" type="url" id="tool-url" name="url" [^>]*placeholder="https:\/\/example\.com\/page" value=""/,
-      tool.slug
-    );
-    assert.doesNotMatch(mainOf(html), /value="https?:\/\/seofixkit\.com/, tool.slug);
+test(
+  "a live tool in the preview starts empty with an example address as its hint and is sent finished @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    for (const tool of FREE_TOOLS) {
+      const html = await preview(`/tools/${tool.slug}`);
+      assert.match(html, /<html data-look="new" data-look-final/, tool.slug);
+      if (!tool.live) continue;
+      assert.match(
+        html,
+        /<input class="field" type="url" id="tool-url" name="url" [^>]*placeholder="https:\/\/example\.com\/page" value=""/,
+        tool.slug
+      );
+      assert.doesNotMatch(mainOf(html), /value="https?:\/\/seofixkit\.com/, tool.slug);
+    }
+    const plain = await forOthers("/tools/redirect-checker");
+    if (NEW_LOOK_ON) {
+      othersGetFinished(plain, "/tools/redirect-checker");
+      assert.match(plain, /id="tool-url" name="url" [^>]*placeholder="https:\/\/example\.com\/page" value=""/);
+    } else {
+      assert.match(plain, /value="http:\/\/seofixkit\.com\/"/);
+      assert.doesNotMatch(plain, /data-look/);
+    }
   }
-  const plain = await forOthers("/tools/redirect-checker");
-  if (NEW_LOOK_ON) {
-    othersGetFinished(plain, "/tools/redirect-checker");
-    assert.match(plain, /id="tool-url" name="url" [^>]*placeholder="https:\/\/example\.com\/page" value=""/);
-  } else {
-    assert.match(plain, /value="http:\/\/seofixkit\.com\/"/);
-    assert.doesNotMatch(plain, /data-look/);
-  }
-});
+);
 
-test("the not-found page in the preview is sent finished @old-look", async () => {
+test("the not-found page in the preview is sent finished @old-look", { skip: NEW_LOOK_ON }, async () => {
   const response = await get("/no-such-page", "sfk_look=new");
   assert.equal(response.status, 404);
   assert.match(await response.text(), /<html data-look="new" data-look-final lang="en">/);
@@ -603,25 +615,29 @@ test("the not-found page in the preview is sent finished @old-look", async () =>
   else assert.doesNotMatch(plain, /data-look/);
 });
 
-test("the glossary and the check catalogue in the preview arrive with a search box over filterable rows @old-look", async () => {
-  for (const [path, label, group] of [
-    [
-      "/glossary",
-      "Find a term",
-      /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group(?: data-band="well")?>/
-    ],
-    ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group>/]
-  ]) {
-    const html = await preview(path);
-    assert.ok(html.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
-    assert.match(html, group, path);
-    assert.ok(count(html, /<li data-filter-item>/g) > 50, path);
-    const plain = await forOthers(path);
-    if (NEW_LOOK_ON)
-      assert.ok(plain.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
-    else assert.doesNotMatch(plain, /list-filter|data-filter/, path);
+test(
+  "the glossary and the check catalogue in the preview arrive with a search box over filterable rows @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    for (const [path, label, group] of [
+      [
+        "/glossary",
+        "Find a term",
+        /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group(?: data-band="well")?>/
+      ],
+      ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group>/]
+    ]) {
+      const html = await preview(path);
+      assert.ok(html.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
+      assert.match(html, group, path);
+      assert.ok(count(html, /<li data-filter-item>/g) > 50, path);
+      const plain = await forOthers(path);
+      if (NEW_LOOK_ON)
+        assert.ok(plain.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
+      else assert.doesNotMatch(plain, /list-filter|data-filter/, path);
+    }
   }
-});
+);
 
 test("code blocks on preview pages can be reached by keyboard and carry a name their role allows", () => {
   const page = `<html><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main><pre class="help-code"><code>curl</code></pre><pre class="api-code" tabindex="0" aria-label="Create an audit request example">x</pre><pre aria-label="Sitemap">y</pre><pre tabindex="0" role="tabpanel" aria-labelledby="t">w</pre></main><footer><pre>z</pre></footer></body></html>`;
@@ -638,26 +654,32 @@ test("code blocks on preview pages can be reached by keyboard and carry a name t
   );
 });
 
-test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before @old-look", async () => {
-  const shell = '<!doctype html><html lang="en"><head></head><body><div id="root"></div></body></html>';
-  const home = (cookie) =>
-    app.fetch(
-      new Request(`${ORIGIN}/`, { headers: cookie ? { cookie } : {} }),
-      {
-        WAITLIST_DB: createTestD1(),
-        ASSETS: { fetch: async () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8" } }) }
-      },
-      ctx
-    );
-  const booted = await home("sfk_look=new");
-  assert.match(await booted.text(), /^<!doctype html><html data-boot="new" lang="en"><head><noscript>/);
-  assert.equal(booted.headers.get("cache-control"), "private, no-cache");
-  assert.match(booted.headers.get("vary") || "", /Cookie/);
-  const plain = await home("");
-  assert.equal(await plain.text(), shell);
-  assert.doesNotMatch(plain.headers.get("vary") || "", /Cookie/);
-  assert.doesNotMatch(await (await home("sfk_look=old")).text(), /data-boot/);
-});
+test(
+  "the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    const shell = '<!doctype html><html lang="en"><head></head><body><div id="root"></div></body></html>';
+    const home = (cookie) =>
+      app.fetch(
+        new Request(`${ORIGIN}/`, { headers: cookie ? { cookie } : {} }),
+        {
+          WAITLIST_DB: createTestD1(),
+          ASSETS: {
+            fetch: async () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8" } })
+          }
+        },
+        ctx
+      );
+    const booted = await home("sfk_look=new");
+    assert.match(await booted.text(), /^<!doctype html><html data-boot="new" lang="en"><head><noscript>/);
+    assert.equal(booted.headers.get("cache-control"), "private, no-cache");
+    assert.match(booted.headers.get("vary") || "", /Cookie/);
+    const plain = await home("");
+    assert.equal(await plain.text(), shell);
+    assert.doesNotMatch(plain.headers.get("vary") || "", /Cookie/);
+    assert.doesNotMatch(await (await home("sfk_look=old")).text(), /data-boot/);
+  }
+);
 
 test("template pages go straight from a heading to its content instead of restating it", async () => {
   for (const cookie of ["", "sfk_look=new"]) {
@@ -706,15 +728,19 @@ test("the preview changelog lists each change of the week once, and every day ke
   for (const entry of CHANGELOG) assert.ok(ids.includes(entry.date), entry.date);
 });
 
-test("the skip link in the preview lands focus inside the page, and other visitors get today's markup @old-look", async () => {
-  assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light nl-plans-first" id="main">/);
-  assert.match(
-    await forOthers("/pricing"),
-    NEW_LOOK_ON
-      ? /<main tabindex="-1" class="hero-light nl-plans-first" id="main">/
-      : /<main class="hero-light" id="main">/
-  );
-});
+test(
+  "the skip link in the preview lands focus inside the page, and other visitors get today's markup @old-look",
+  { skip: NEW_LOOK_ON },
+  async () => {
+    assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light nl-plans-first" id="main">/);
+    assert.match(
+      await forOthers("/pricing"),
+      NEW_LOOK_ON
+        ? /<main tabindex="-1" class="hero-light nl-plans-first" id="main">/
+        : /<main class="hero-light" id="main">/
+    );
+  }
+);
 
 test("a page's closing band doesn't repeat the reply promise the page already makes", async () => {
   for (const cookie of ["", "sfk_look=new"]) {

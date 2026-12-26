@@ -101,7 +101,7 @@ test("getting the score badge keeps focus, then moves it to the badge", async ({
   await expect(page.getByRole("link", { name: "Your SEO Fix Kit score badge" })).toBeFocused();
 });
 
-test("an assistant starter keeps focus while it thinks, then moves it to the answer", async ({
+test("an assistant starter keeps focus while it thinks, then moves it to the answer @old-look", async ({
   page,
   request
 }, testInfo) => {

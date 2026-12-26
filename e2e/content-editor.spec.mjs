@@ -1,4 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { openTool } from "./insights-tools.mjs";
 
 test("an owner writes a draft and the content score rises as they type", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "editor");
@@ -9,6 +10,7 @@ test("an owner writes a draft and the content score rises as they type", async (
   await page.goto(`/beta/reports/${id}`);
   await page.locator(".report-header").getByLabel("More actions").click();
   await page.locator(".report-menu-panel").getByRole("button", { name: "Insights" }).click();
+  await openTool(page, "Content score");
   const editor = page.getByRole("heading", { name: "Write with a live score" }).locator("..");
   await expect(editor).toBeVisible();
   await editor.getByLabel("Search term").fill("kitchen widgets");

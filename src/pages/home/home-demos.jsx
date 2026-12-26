@@ -217,6 +217,7 @@ const SCORE_AFTER = 76;
 const LOOP = { ship: 1300, sweepStart: 1900, sweepEnd: 3700, rerun: 3900, rewind: 8600, end: 9400 };
 const PITCH = 7;
 const SQUARE = 6;
+const DESKTOP_COLUMNS = 57;
 
 function shuffled(items, seed) {
   let state = seed;
@@ -415,7 +416,7 @@ export function CrawlDemo() {
                 ref={(node) => {
                   canvases.current[index] = node;
                 }}
-                style={{ height: `${Math.ceil(section.pages / 64) * PITCH - 1}px` }}
+                style={{ height: `${Math.ceil(section.pages / DESKTOP_COLUMNS) * PITCH - 1}px` }}
               />
             </div>
           ))}

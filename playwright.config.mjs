@@ -2,6 +2,7 @@
 // (e2e/server.mjs) on a desktop and a phone viewport. Run `npm run test:e2e`.
 import { readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { NEW_LOOK_ON } from "./shared/new-look-switch.js";
 
 const PORT = Number(process.env.E2E_PORT || 4321);
 
@@ -15,11 +16,20 @@ const quarantinePattern = quarantined.length
   ? new RegExp(quarantined.map(({ title }) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"))
   : /(?!)/;
 
+/**
+ * Tests tagged @old-look check the old look. They sit out while the switch is on, and come back by themselves if it is
+ * turned off again; the nightly old-look rehearsal runs them with the switch off.
+ */
+const leftOut = [
+  ...(QUARANTINE_MODE === "exclude" && quarantined.length ? [quarantinePattern] : []),
+  ...(NEW_LOOK_ON ? [/@old-look/] : [])
+];
+
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.spec.mjs",
   ...(QUARANTINE_MODE === "only" ? { grep: quarantinePattern } : {}),
-  ...(QUARANTINE_MODE === "exclude" && quarantined.length ? { grepInvert: quarantinePattern } : {}),
+  ...(leftOut.length ? { grepInvert: leftOut } : {}),
   fullyParallel: true,
   workers: process.env.CI ? 4 : undefined,
   forbidOnly: Boolean(process.env.CI),

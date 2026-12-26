@@ -131,7 +131,7 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .pages-table .cl-problems { padding-inline-end: 16px; }
   ${N} .eyebrow { color: var(--muted) !important; font-weight: 600; }
   ${N} .cover:has(+ .cl-top) .score-card, ${N} .shell > .meta-grid:not(.proposal-meta), ${N} .shell > .meta-grid:not(.proposal-meta) + .source-note, ${N} .cl-old, ${N} .cl-old + .source-note { display: none; }
-  ${N} .cover:has(+ .cl-top) { grid-template-columns: 1fr; padding-bottom: 20px; }
+  ${N} .cover:has(+ .cl-top) { grid-template-columns: minmax(0, 1fr); padding-bottom: 20px; }
   ${N} .cl-top { border-top: 1px solid var(--line); display: grid; gap: 32px; grid-template-columns: 220px minmax(0, 1fr); padding: 24px 0 28px; }
   ${N} .cl-score, ${N} .cl-site-score > div { display: grid; align-content: start; gap: 4px; }
   ${N} .cl-label { color: var(--muted); font-size: 13px; font-weight: 500; }
@@ -218,7 +218,7 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .cl-signout { inset-inline-end: 16px; top: 16px; }
     ${N} .shell:has(.portal-form, .password-form, .cl-message) > section { border: 0; box-shadow: none; padding: 8px 0; }
     ${N} .shell { padding: 16px 16px 48px; }
-    ${N} .cover { grid-template-columns: 1fr; padding-top: 28px; }
+    ${N} .cover { grid-template-columns: minmax(0, 1fr); padding-top: 28px; }
     ${N} .cover h1 { font-size: 26px; }
     ${N} .score-card { align-items: flex-start; border-inline-start: 0; border-top: 1px solid var(--line); padding: 16px 0 0; text-align: start; }
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

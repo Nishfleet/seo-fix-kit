@@ -1,4 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const stagedRun = (site) => ({
   id: "run-staged",
@@ -70,14 +71,15 @@ test("Autopilot shows staged fixes with before and after, and applies them only 
     });
   });
 
-  for (const look of ["old", "new"]) {
+  for (const look of NEW_LOOK_ON ? ["new"] : ["old", "new"]) {
     await page.goto(`/beta/reports/${id}?look=${look}`);
     if (look === "new") {
       await page.locator(".report-header").getByLabel("More actions").click();
       await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board", exact: true }).click();
     }
     const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
-    if (look === "old") await panel.getByRole("button", { name: "Connect WordPress" }).click();
+    // The first look visited connects WordPress; with the switch on, only the new look runs.
+    if (look === "old" || NEW_LOOK_ON) await panel.getByRole("button", { name: "Connect WordPress" }).click();
     const staged = panel.getByRole("region", { name: "Fixes waiting for your approval" });
     await expect(staged.getByText("2 fixes are ready to approve."), `${look} look`).toBeVisible();
     await expect(staged.getByText("Nothing has changed on your site yet.")).toBeVisible();
@@ -96,5 +98,5 @@ test("Autopilot shows staged fixes with before and after, and applies them only 
     await expect(panel.getByText("Every change checked live")).toBeVisible();
     await expect(panel.getByRole("region", { name: "Fixes waiting for your approval" })).toHaveCount(0);
   }
-  expect(approvals).toBe(2);
+  expect(approvals).toBe(NEW_LOOK_ON ? 1 : 2);
 });

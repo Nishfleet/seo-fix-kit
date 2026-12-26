@@ -1,3 +1,4 @@
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { ROOT_PUBLIC_PATHS } from "../shared/audit-engine.js";
 import { expect, test } from "./fixtures.mjs";
 
@@ -495,12 +496,12 @@ test.describe("new public look", () => {
       ["/pricing", "Start free. Upgrade when it pays."],
       ["/agencies", "Get one client site fixed free."],
       ["/vs/screaming-frog", "Run both on your own site."],
-      ["/issues/internal-links", "Check your site for this problem."],
+      ["/issues/internal-links", NEW_LOOK_ON ? "Is this on your site?" : "Check your site for this problem."],
       ["/security", "Questions about this page?"],
-      ["/about", "See what’s wrong with your site."]
+      ["/about", NEW_LOOK_ON ? "See the proof behind it." : "See what’s wrong with your site."]
     ]) {
       await page.goto(path);
-      await expect(page.locator("#site-cta-title")).toHaveText(title);
+      await expect(page.locator("#site-cta-title, #site-end-title")).toHaveText(title);
     }
   });
 

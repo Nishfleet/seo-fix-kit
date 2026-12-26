@@ -77,6 +77,8 @@ export const ISSUE_LIBRARY = [
     slug: "multiple-h1",
     area: "content",
     name: "Multiple H1s and heading order",
+    summary:
+      "Why several H1s or skipped heading levels make a page's outline unclear, and how to put its headings back in order.",
     why: "Headings are the outline of a page. Google copes with several H1s, so they are not a ranking problem, but skipped levels, several H1s or the same H1 on many pages make that outline unclear to people using screen readers.",
     fix: [
       "Make the heading that names the page's topic the H1, then use H2 for sections and H3 inside them.",
@@ -89,6 +91,8 @@ export const ISSUE_LIBRARY = [
     slug: "thin-content",
     area: "content",
     name: "Thin content",
+    summary:
+      "Why pages with very little text often miss what searchers want, and what to add so search engines and AI answers have something to quote.",
     why: "Google has no minimum word count, but pages with very little text often miss what searchers want, and leave little for a search engine or an AI answer to understand or quote.",
     fix: [
       "Add the details a buyer needs: what it is, who it's for, price, how it works, answers to common questions.",
@@ -151,6 +155,7 @@ export const ISSUE_LIBRARY = [
     slug: "sitemap",
     area: "indexing",
     name: "Sitemap problems",
+    summary: "What an XML sitemap is for, what goes wrong when it is missing or out of date, and how to fix it.",
     why: "A sitemap tells search engines which URLs you want indexed. One that lists redirects, errors or noindex pages, or leaves pages out, wastes crawls and hides new pages.",
     fix: [
       "Serve sitemap.xml with only final, indexable, canonical URLs that return 200.",
@@ -368,6 +373,7 @@ export const ISSUE_LIBRARY = [
     slug: "accessibility",
     area: "content",
     name: "Accessibility barriers",
+    summary: "The accessibility problems that block people and search engines on a page, and how to fix each one.",
     why: "Missing alt text, unlabeled fields and poor contrast shut out people using screen readers or keyboards, and many of the same signals help search engines understand the page.",
     fix: [
       "Give every meaningful image short alt text.",
@@ -444,6 +450,7 @@ export const ISSUE_LIBRARY = [
     slug: "site-hygiene",
     area: "content",
     name: "Site hygiene",
+    summary: "Small site-wide faults that add up, how to spot them, and how to fix each one.",
     why: "Small slips like lorem ipsum, a missing favicon or a missing privacy link make a site look unfinished to visitors and reviewers, and some (a missing privacy link on forms) carry legal risk.",
     fix: [
       "Remove placeholder text and outdated meta keywords.",

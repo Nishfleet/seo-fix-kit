@@ -1,3 +1,4 @@
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { expect, test } from "./fixtures.mjs";
 import { settle, shiftSinceStart, watchLayoutShifts } from "./layout-shift.mjs";
 
@@ -20,6 +21,10 @@ test("the Chat button first appears in its corner, styled, even when its stylesh
     window.requestAnimationFrame(watch);
   });
   await page.goto("/");
+  if (NEW_LOOK_ON && (page.viewportSize()?.width ?? 0) < 1260) {
+    await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
+    return;
+  }
   const toggle = page.locator("#sfk-chat .sfk-chat-toggle");
   await expect(toggle).toBeVisible();
   await expect(page.locator("#sfk-chat")).toHaveCSS("position", "fixed");
