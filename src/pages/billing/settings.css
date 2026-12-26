@@ -503,3 +503,17 @@
     background: var(--surface-well);
   }
 }
+
+/* General, Sign-in email: a bar holds the address's place until the account answers. */
+.settings-email-pending {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  display: inline-block;
+  height: 12px;
+  vertical-align: middle;
+  width: 18ch;
+}
+
+:root[data-look="new"] .settings-email-pending {
+  display: inline-block;
+}

@@ -37,31 +37,6 @@
   content: none;
 }
 
-.signin-plain .signin-mark {
-  display: grid;
-  flex: none;
-  gap: 1.5px;
-  grid-template-columns: repeat(3, 5px);
-}
-
-.signin-plain .signin-tile {
-  display: block;
-  flex: none;
-  height: 24px;
-  width: 24px;
-}
-
-.signin-plain .signin-mark i {
-  background: var(--ink);
-  border-radius: 1px;
-  height: 5px;
-  width: 5px;
-}
-
-.signin-plain .signin-mark i:nth-child(5) {
-  background: #0e8a5f;
-}
-
 .signin-plain .signin-card {
   animation: none;
   backdrop-filter: none;
@@ -273,10 +248,6 @@
 
 :root[data-look="new"] .signin-plain .app-brand {
   color: var(--ink);
-}
-
-:root[data-look="new"] .signin-plain .signin-mark i:nth-child(5) {
-  background: var(--mark-accent);
 }
 
 :root[data-look="new"] .signin-plain .signin-card h1 {

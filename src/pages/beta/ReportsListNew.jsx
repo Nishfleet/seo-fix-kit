@@ -44,6 +44,14 @@ function changeText(value) {
   return change < 0 ? `−${Math.abs(change)}` : "0";
 }
 
+/** @param {unknown} value
+ * @returns {string} the change as the phone row says it, with its label, or "" when there is nothing to compare */
+function changeLine(value) {
+  const text = changeText(value);
+  if (text === "–") return "";
+  return text === "0" ? "No change" : `Change ${text}`;
+}
+
 function moveFocus(event, scope) {
   const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -190,8 +198,13 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                     {path && <span className="rl-path nl-host-meta">{path}</span>}
                   </Link>
                   <span className="rl-sub">
-                    <span className={change < 0 ? "nl-bad" : undefined}>{changeText(item.scoreChange)}</span>
-                    {` · ${item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)} to fix`}
+                    {changeLine(item.scoreChange) && (
+                      <>
+                        <span className={change < 0 ? "nl-bad" : undefined}>{changeLine(item.scoreChange)}</span>
+                        {" · "}
+                      </>
+                    )}
+                    {`${item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)} to fix`}
                   </span>
                 </td>
                 <td className="nl-num rl-score">
