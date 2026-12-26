@@ -120,10 +120,44 @@ const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
 );
 
+/** @typedef {{ count: number, asked: string, every: string, status: string, lastAsked: string, paused: boolean }} Lede */
+
+/** @param {{ line: Lede }} props */
+const SiteLede = ({ line }) => (
+  <>
+    {line.count === 1
+      ? `1 question asked to ${line.asked} ${line.every}`
+      : `${line.count} questions asked to ${line.asked} ${line.every}`}
+    {" · "}
+    {line.status}
+    {line.lastAsked && ` · The last check asked ${line.lastAsked}`}
+    {line.paused && " · Paused"}
+  </>
+);
+
+/** @type {Lede} */
+const UNSEEN_LEDE = {
+  count: 20,
+  asked: "ChatGPT and Perplexity",
+  every: "every week",
+  status: "Last checked 26 December 2026",
+  lastAsked: "",
+  paused: false
+};
+
+/** @returns {Lede} the header line as it was last drawn here, so its stand-in wraps onto the same number of lines */
+const rememberedLede = () => {
+  try {
+    return JSON.parse(storageGet(`${shapeKey()}:lede`, "local")) || UNSEEN_LEDE;
+  } catch {
+    return UNSEEN_LEDE;
+  }
+};
+
 const headLoading = (shape) =>
   shape === "sites" ? (
     <span aria-hidden="true" className="aiv-nl-loading-lede">
-      20 questions asked to ChatGPT and Perplexity every week · Last checked 26 December 2026
+      <SiteLede line={rememberedLede()} />
     </span>
   ) : (
     bar("90%")
@@ -482,6 +516,18 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
         : data.ready
           ? "First check starts within 15 minutes."
           : "Waiting for checks to be switched on.";
+  const lede = {
+    count,
+    asked: listText(asked),
+    every,
+    status,
+    lastAsked: lastDiffers ? listText(lastKeys.map(label)) : "",
+    paused: site.status === "paused"
+  };
+  const remembered = JSON.stringify(lede);
+  useEffect(() => {
+    storageSet(`${shapeKey()}:lede`, remembered, "local");
+  }, [remembered]);
   const [focusField, setFocusField] = useState("");
   const open = (key, field = "") => {
     setFocusField(field);
@@ -541,17 +587,7 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
             </button>
           </>
         }
-        description={
-          <>
-            {count === 1
-              ? `1 question asked to ${listText(asked)} ${every}`
-              : `${count} questions asked to ${listText(asked)} ${every}`}
-            {" · "}
-            {status}
-            {lastDiffers && ` · The last check asked ${listText(lastKeys.map(label))}`}
-            {site.status === "paused" && " · Paused"}
-          </>
-        }
+        description={<SiteLede line={lede} />}
         title="AI visibility"
       >
         {sites.length > 1 && (

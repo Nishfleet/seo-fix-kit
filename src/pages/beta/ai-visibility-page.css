@@ -1408,11 +1408,11 @@
   width: 122px;
 }
 
-@media (max-width: 860px) {
-  :root[data-look="new"] .aiv-head + .aiv-nl-loading:has(.nl-cols) {
-    margin-top: 24px;
-  }
+:root[data-look="new"] .aiv-head + .aiv-nl-loading:has(.nl-cols) {
+  margin-top: 24px;
+}
 
+@media (max-width: 860px) {
   :root[data-look="new"] .aiv-nl-loading-card:not(.aiv-nl-loading-side) {
     min-height: 318px;
   }

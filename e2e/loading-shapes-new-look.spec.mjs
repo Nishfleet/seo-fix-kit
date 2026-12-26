@@ -594,6 +594,7 @@ test("in the new look AI visibility loads with its header, note and first card w
     await expect(page.locator(".aiv-single-run")).toBeVisible({ timeout: 2000 });
   }).toPass();
   const drawn = {
+    lede: await box(page.locator(".aiv-head p")),
     actions: await box(page.locator(".aiv-head-actions")),
     note: await box(page.locator(".aiv-single-run")),
     cards: await box(page.locator(".aiv-body .nl-cols").first())
@@ -604,6 +605,7 @@ test("in the new look AI visibility loads with its header, note and first card w
   const loading = page.getByRole("status", { name: "Loading AI visibility" });
   await expect(loading).toBeVisible();
   await expect(loading.locator(".nl-cols")).toBeVisible();
+  await overlaps(page.locator(".aiv-head p"), drawn.lede, "header line");
   await overlaps(page.locator(".aiv-head-actions"), drawn.actions, "header actions");
   await overlaps(loading.locator(".nl-ghost-block"), drawn.note, "note");
   expect(Math.abs((await box(loading.locator(".nl-cols"))).top - drawn.cards.top), "cards").toBeLessThanOrEqual(8);
