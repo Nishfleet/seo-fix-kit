@@ -66,6 +66,7 @@ export { demoHtml, methodologyHtml } from "./pages/demo-methodology.js";
 export { homeMarkdown, llmsText } from "./pages/llms.js";
 export { maintenanceHtml, notFoundHtml, serverErrorHtml } from "./pages/system-pages.js";
 export { pricingHtml } from "./pages/pricing.js";
+export { featurePageHtml, featuresIndexHtml } from "./pages/features.js";
 export { dpaHtml, policyPageHtml, privacyHtml, securityTxt, supportHtml, termsHtml } from "./pages/policy.js";
 export {
   blogFeed,

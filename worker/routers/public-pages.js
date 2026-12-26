@@ -1,13 +1,15 @@
 import { COMPARISONS } from "../../shared/acquisition-pages.js";
 import { MOVED_PATHS } from "../../shared/growth-paths.js";
-import { dodoCountryFromRequest } from "../../shared/dodo.js";
+import { dodoCountryFromRequest, dodoFixPackProductId } from "../../shared/dodo.js";
 import { refreshEngineHealth } from "../lib/ai-answer-engines.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../../shared/localized-pages.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { secureHeaders } from "../lib/http.js";
 import { teaserReportsOn } from "../lib/plan-access.js";
-import { listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
+import { advertisedEarlyBird, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
+import { mailProvidersOn } from "../lib/outreach-mail.js";
+import { FEATURE_PAGES } from "../routes/pages/features.js";
 import { approvedQuotes } from "../lib/customer-quotes.js";
 import { ownSiteSpeed } from "../lib/performance.js";
 import { ownScoreHistory } from "../lib/own-score-history.js";
@@ -200,6 +202,34 @@ export function register(app) {
     );
   }
 
+  async function featurePrices(env) {
+    const [plans, fixPack, earlyBird] = await Promise.all([
+      listedPrices(env),
+      listedPlanPrice(env, OFFER_KEYS.FIX_PACK).catch(() => null),
+      advertisedEarlyBird(env).catch(() => null)
+    ]);
+    return {
+      pro: plans[OFFER_KEYS.MONITORING],
+      agency: plans[OFFER_KEYS.AGENCY_WORKSPACE],
+      fixPack: dodoFixPackProductId(env) ? listedPriceLabel(fixPack) : "",
+      earlyBird: dodoFixPackProductId(env) ? earlyBird : null
+    };
+  }
+
+  previewFinalRoute("/features", (c, look) => pages.featuresIndexHtml(originOf(c), look));
+  previewFinalRoute("/features/:slug", async (c, look) => {
+    const slug = c.req.param("slug");
+    if (!FEATURE_PAGES.some((page) => page.slug === slug)) return null;
+    const mail = mailProvidersOn(c.env);
+    const [prices, linkGraph] = await Promise.all([
+      featurePrices(c.env),
+      slug === "link-outreach" ? linkGraphReady(c.env) : false
+    ]);
+    return pages.featurePageHtml(originOf(c), slug, c.env, look, prices, {
+      mailbox: mail.google || mail.microsoft,
+      linkGraph
+    });
+  });
   previewFinalRoute("/vs/:slug", async (c, look) => {
     const slug = c.req.param("slug");
     const priced = COMPARISONS.some((item) => item.slug === slug && item.costs);

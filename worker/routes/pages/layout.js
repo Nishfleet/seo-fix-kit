@@ -162,6 +162,24 @@ const SUPPORT = { href: "/support", label: "Contact support" };
 /** @type {Array<[RegExp, { title: string, text: string, primary: CtaLink, secondary: CtaLink | null }]>} */
 const PAGE_CTAS = [
   [
+    /^\/features(\/fix-pack)?$/,
+    {
+      title: "Start with a free audit.",
+      text: "Audit up to 1,000 pages free. Buy a Fix Pack only when a report finds something worth fixing.",
+      primary: { href: "/#get-started", label: "Audit your site free" },
+      secondary: null
+    }
+  ],
+  [
+    /^\/features\/(ai-answer-tracking|autopilot|link-outreach)$/,
+    {
+      title: "Comes with Pro and Agency Workspace.",
+      text: "Both plans unlock every report you run. See what each includes and what it costs.",
+      primary: { href: "/pricing#plans", label: "See plans and prices" },
+      secondary: null
+    }
+  ],
+  [
     /^\/pricing$/,
     {
       title: "Start free. Upgrade when it pays.",
