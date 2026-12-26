@@ -41,6 +41,11 @@ import { body, parseJsonBody, text } from "../lib/validation.js";
 const NOT_CONFIGURED = "Google connections are not set up on this server yet. Use the CSV import for now.";
 const SITES_PATH = "/beta/sites";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {Awaited<ReturnType<typeof loadGoogleConnection>>} StoredConnection */
+/** @typedef {{ siteUrl: string, permissionLevel: string }} SearchConsoleSite */
+
+/** @param {Request} request @param {string} value @param {number} maxAge */
 const stateCookie = (request, value, maxAge) =>
   stringifySetCookie({
     name: GOOGLE_STATE_COOKIE,
@@ -52,8 +57,10 @@ const stateCookie = (request, value, maxAge) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request */
 const redirectUri = (request) => `${new URL(request.url).origin}${GOOGLE_CALLBACK_PATH}`;
 
+/** @param {Request} request @param {string} outcome */
 function backToSites(request, outcome) {
   const location = `${new URL(request.url).origin}${SITES_PATH}?google=${encodeURIComponent(outcome)}`;
   const headers = secureHeaders({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
@@ -61,8 +68,10 @@ function backToSites(request, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Env} env @param {{ ownerEmail?: string, accessMode?: unknown }} access */
 const eligible = async (env, access) => paidDataCovers(env, access.ownerEmail || "", access);
 
+/** @param {StoredConnection} connection */
 function connectionResponse(connection) {
   if (!connection) return null;
   return {
@@ -75,6 +84,7 @@ function connectionResponse(connection) {
   };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getGoogleStatus(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -101,6 +111,7 @@ export async function getGoogleStatus(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startGoogleConnect(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -124,20 +135,24 @@ export async function startGoogleConnect(request, env) {
   );
   const response = jsonNoStore({
     ok: true,
-    url: authorizationUrl(env, {
-      redirectUri: redirectUri(request),
-      state,
-      challenge,
-      extras: String(new URL(request.url).searchParams.get("add") || "")
-        .split(",")
-        .filter((key) => key !== "ads" || adsAccountReady(env))
-        .filter((key) => key !== "sitemaps" || sitemapScopeReady(env))
-    })
+    url: authorizationUrl(
+      env,
+      /** @type {Parameters<typeof authorizationUrl>[1]} google-oauth.js has no JSDoc yet, so its extras = [] default reads as never[] */ ({
+        redirectUri: redirectUri(request),
+        state,
+        challenge,
+        extras: String(new URL(request.url).searchParams.get("add") || "")
+          .split(",")
+          .filter((key) => key !== "ads" || adsAccountReady(env))
+          .filter((key) => key !== "sitemaps" || sitemapScopeReady(env))
+      })
+    )
   });
   response.headers.append("set-cookie", stateCookie(request, sealed, GOOGLE_STATE_TTL_SECONDS));
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishGoogleConnect(request, env) {
   if (!googleConfigured(env)) return backToSites(request, "unavailable");
   const params = new URL(request.url).searchParams;
@@ -183,6 +198,7 @@ export async function finishGoogleConnect(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 async function connectedAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -212,11 +228,13 @@ async function connectedAccess(request, env) {
   }
 }
 
+/** @param {string} [siteUrl] */
 function siteUrlHost(siteUrl = "") {
   const value = String(siteUrl);
   return value.startsWith("sc-domain:") ? value.slice("sc-domain:".length) : value;
 }
 
+/** @param {string} accessToken @param {{ searchConsole?: boolean, analytics?: boolean }} scopes */
 async function propertiesFor(accessToken, scopes) {
   const [sites, properties] = await Promise.all([
     scopes.searchConsole ? listSearchConsoleSites(accessToken) : [],
@@ -225,6 +243,7 @@ async function propertiesFor(accessToken, scopes) {
   return { sites, properties };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getGoogleProperties(request, env) {
   const result = await connectedAccess(request, env);
   if (result.response) return result.response;
@@ -263,6 +282,7 @@ export async function getGoogleProperties(request, env) {
 const PLATFORM_LIMIT = 20;
 const PLATFORM_DAYS = 28;
 
+/** @param {SearchConsoleSite[]} sites */
 function platformList(sites) {
   return sites
     .map((site) => ({ site, platform: platformProperty(site.siteUrl) }))
@@ -272,7 +292,7 @@ function platformList(sites) {
 }
 
 /** @param {Request} request the signed-in request
- * @param {object} env worker env
+ * @param {Env} env worker env
  * @returns {Promise<Response>} the platform properties (verified Instagram, TikTok, X and YouTube accounts) in the
  *   connected Search Console account, each with its Google Search clicks and impressions over the last 28 days;
  *   performance is null for an account Google has no data for yet
@@ -311,6 +331,7 @@ export async function getGooglePlatforms(request, env) {
 
 const SiteLinkBody = body({ host: text(253), gscSiteUrl: text(300), ga4PropertyId: text(40) });
 
+/** @param {Request} request @param {Env} env */
 export async function saveGoogleSiteLink(request, env) {
   const parsed = await parseJsonBody(request, SiteLinkBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -359,6 +380,7 @@ export async function saveGoogleSiteLink(request, env) {
   return jsonNoStore({ ok: true, host, gscSiteUrl, ga4PropertyId, ga4PropertyName: property?.displayName || "" });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function deleteGoogleConnection(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

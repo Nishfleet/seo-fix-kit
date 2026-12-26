@@ -20,8 +20,12 @@ import { checkQuotaSet, releaseQuotaSet, sha256Hex } from "../lib/security.js";
 import { dayWindow } from "../lib/text.js";
 import { fixKitContext } from "./fix-kit.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} BetaAccess */
+/** @typedef {import("../lib/gitlab.js").GitLabConfig} GitLabConfig */
+
 export const MERGE_REQUESTS_PER_DAY = 20;
 
+/** @param {Env} env @param {BetaAccess} access @param {string} reportId @param {import("../lib/repair-agent-actions.js").RepairReport | undefined} report */
 async function templateOps(env, access, reportId, report) {
   try {
     return opsFromDrafts(
@@ -33,6 +37,7 @@ async function templateOps(env, access, reportId, report) {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params @param {import("../lib/gitlab.js").GitLabFetchOptions} [options] */
 export async function createGitLabMergeRequest(request, env, params, options = {}) {
   const context = await fixKitContext(request, env, params);
   if (context.response) return context.response;
@@ -42,11 +47,12 @@ export async function createGitLabMergeRequest(request, env, params, options = {
       402
     );
   const { access } = context;
+  /** @type {GitLabConfig | null} */
   let config;
   try {
     config = await loadGitLabConfig(env, access.ownerEmail);
   } catch (error) {
-    return jsonNoStore({ error: error.message, code: "GITLAB_RECONNECT" }, 409);
+    return jsonNoStore({ error: /** @type {Error} */ (error).message, code: "GITLAB_RECONNECT" }, 409);
   }
   if (!config)
     return jsonNoStore(
@@ -105,7 +111,7 @@ export async function createGitLabMergeRequest(request, env, params, options = {
         branch,
         mr.iid,
         mr.url,
-        JSON.stringify(plan.files.map((file) => file.path)),
+        JSON.stringify(plan.files.map((/** @type {{ path: string }} */ file) => file.path)),
         new Date().toISOString()
       )
       .run();
@@ -116,7 +122,7 @@ export async function createGitLabMergeRequest(request, env, params, options = {
         project: repo.fullName,
         branch,
         live: plan.live,
-        edited: plan.edited.map((edit) => edit.path),
+        edited: plan.edited.map((/** @type {{ path: string }} */ edit) => edit.path),
         leftForYou: plan.templateSkipped.length
       }
     });
@@ -141,16 +147,19 @@ export async function createGitLabMergeRequest(request, env, params, options = {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function listGitLabMergeRequests(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const [rows, connected] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT project, mr_iid, mr_url, created_at FROM gitlab_merge_requests WHERE owner_email = ? AND report_id = ?
+    /** @type {Promise<D1Result<{ project: string, mr_iid: number, mr_url: string, created_at: string }>>} */ (
+      env.WAITLIST_DB.prepare(
+        `SELECT project, mr_iid, mr_url, created_at FROM gitlab_merge_requests WHERE owner_email = ? AND report_id = ?
         ORDER BY created_at DESC LIMIT 20`
-    )
-      .bind(access.ownerEmail, params.id)
-      .all(),
+      )
+        .bind(access.ownerEmail, params.id)
+        .all()
+    ),
     env.WAITLIST_DB.prepare(
       `SELECT label FROM tracker_connections WHERE owner_email = ? AND provider = 'gitlab' LIMIT 1`
     )

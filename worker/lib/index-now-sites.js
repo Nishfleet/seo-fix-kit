@@ -11,17 +11,23 @@ import { safeFetch } from "../../shared/url-safety.js";
 
 const PING_TIMEOUT_MS = 8000;
 
+/** @typedef {(url: string, init?: RequestInit) => Promise<Response>} IndexNowFetcher */
+/** @typedef {{ siteRequest?: typeof customerSiteRequest }} SiteRequestOptions */
+
+/** @type {IndexNowFetcher} */
 function indexNowFetch(url, init) {
   if (url !== INDEX_NOW_SITE_ENDPOINT) return Promise.reject(new Error(`Refusing to call ${url}.`));
   return safeFetch(url, { ...init, redirect: "manual" });
 }
 
+/** @param {Partial<Env>} env @param {unknown} siteHost */
 export async function indexNowKeyFor(env, siteHost) {
   const secret = env.INDEX_NOW_SITE_SECRET || env.FIX_APPLY_ENCRYPTION_KEY;
   if (!secret || !siteHost) return "";
   return (await hmacSha256Hex(secret, `indexnow:${String(siteHost).toLowerCase()}`)).slice(0, 32);
 }
 
+/** @param {Partial<Env>} env @param {string} origin @param {unknown} siteHost @param {SiteRequestOptions} [options] */
 export async function indexNowStatus(env, origin, siteHost, { siteRequest = customerSiteRequest } = {}) {
   const key = await indexNowKeyFor(env, siteHost);
   if (!key) return { key: "", live: false, state: "off" };
@@ -39,6 +45,7 @@ export async function indexNowStatus(env, origin, siteHost, { siteRequest = cust
   }
 }
 
+/** @param {Partial<Env>} env @param {{ origin?: string, url?: string }} report @param {unknown} siteHost @param {SiteRequestOptions} [options] */
 export async function indexNowOps(env, report, siteHost, options) {
   const origin = report.origin || report.url;
   if (!origin) return [];
@@ -54,6 +61,7 @@ export async function indexNowOps(env, report, siteHost, options) {
   ];
 }
 
+/** @param {Partial<Env>} env @param {{ origin: string, siteHost: unknown, urls: string[] }} ping @param {SiteRequestOptions & { fetcher?: IndexNowFetcher }} [options] */
 export async function pingIndexNow(
   env,
   { origin, siteHost, urls },

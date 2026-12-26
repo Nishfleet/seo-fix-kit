@@ -25,6 +25,12 @@ import { dayWindow, isoSecondsFromNow, isSafeReportId } from "../lib/text.js";
 import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
 import { fixKitContext } from "./fix-kit.js";
 
+/** @typedef {import("../lib/github-app.js").GitHubAppEnv} GitHubAppEnv */
+/** @typedef {import("../lib/github-app.js").RepoSnapshot} RepoSnapshot */
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} BetaAccess */
+/** @typedef {Exclude<Awaited<ReturnType<typeof fixKitContext>>, { response: Response }>} UnlockedContext */
+/** @typedef {{ repo_id: number, installation_id: number, github_user_id: number, github_login: string }} RepoGrantRow */
+
 export const STATE_COOKIE = "sfk_github_state";
 const CALLBACK_PATH = "/api/github/callback";
 const STATE_TTL_SECONDS = 600;
@@ -34,6 +40,7 @@ export const PULL_REQUESTS_PER_DAY = 20;
 const notConfigured = () =>
   jsonNoStore({ error: "GitHub pull requests are not set up on this server yet.", code: "GITHUB_NOT_CONFIGURED" }, 503);
 
+/** @param {Request} request @param {string} value @param {number} maxAge */
 const stateCookie = (request, value, maxAge) =>
   [
     `${STATE_COOKIE}=${value}`,
@@ -44,6 +51,7 @@ const stateCookie = (request, value, maxAge) =>
     ...(new URL(request.url).protocol === "https:" ? ["Secure"] : [])
   ].join("; ");
 
+/** @param {Request} request @param {string} path @param {string} result */
 function redirect(request, path, result) {
   const location = new URL(path, request.url);
   location.searchParams.set("github", result);
@@ -57,6 +65,7 @@ function redirect(request, path, result) {
   });
 }
 
+/** @param {Request} request @returns {Promise<Record<string, unknown>>} */
 async function readBody(request) {
   try {
     const body = await request.json();
@@ -66,7 +75,9 @@ async function readBody(request) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function ownerGrants(env, ownerEmail) {
+  /** @type {D1Result<{ repo_id: number, repo_full_name: string, account_login: string }>} */
   const { results } = await env.WAITLIST_DB.prepare(
     `SELECT repo_id, repo_full_name, account_login FROM github_repo_grants WHERE owner_email = ? ORDER BY
       lower(repo_full_name)`
@@ -76,6 +87,7 @@ async function ownerGrants(env, ownerEmail) {
   return results.map((row) => ({ id: row.repo_id, fullName: row.repo_full_name, account: row.account_login }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getGitHubConnection(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -83,6 +95,7 @@ export async function getGitHubConnection(request, env) {
   return jsonNoStore({ ok: true, configured: true, repos: await ownerGrants(env, access.ownerEmail) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startGitHubConnect(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -105,11 +118,12 @@ export async function startGitHubConnect(request, env) {
       isoSecondsFromNow(STATE_TTL_SECONDS)
     )
   ]);
-  const response = jsonNoStore({ ok: true, url: installUrl(env, state) });
+  const response = jsonNoStore({ ok: true, url: installUrl(/** @type {GitHubAppEnv} */ (env), state) });
   response.headers.append("set-cookie", stateCookie(request, state, STATE_TTL_SECONDS));
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishGitHubConnect(request, env) {
   const url = new URL(request.url);
   const fallback = "/beta/reports";
@@ -117,6 +131,7 @@ export async function finishGitHubConnect(request, env) {
   const state = url.searchParams.get("state") || "";
   const cookie = cookieValue(request, STATE_COOKIE);
   if (!state || !constantTimeEqual(state, cookie)) return redirect(request, fallback, "expired");
+  /** @type {{ owner_email: string, member_email: string | null, report_id: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `DELETE FROM github_connect_states WHERE state_hash = ? AND expires_at > ? RETURNING owner_email, member_email,
       report_id`
@@ -129,18 +144,21 @@ export async function finishGitHubConnect(request, env) {
   const code = url.searchParams.get("code") || "";
   if (!code) return redirect(request, back, "cancelled");
 
+  /** @type {Awaited<ReturnType<typeof pushableRepos>>} */
   let repos;
+  /** @type {Awaited<ReturnType<typeof signedInUser>>} */
   let user;
   try {
-    const userToken = await exchangeUserCode(env, code);
+    const appEnv = /** @type {GitHubAppEnv} */ (env);
+    const userToken = await exchangeUserCode(appEnv, code);
     try {
       user = await signedInUser(userToken);
       repos = await pushableRepos(userToken);
     } finally {
-      await revokeUserToken(env, userToken);
+      await revokeUserToken(appEnv, userToken);
     }
   } catch (error) {
-    console.error("github connect failed", error?.message);
+    console.error("github connect failed", /** @type {Error | undefined} */ (error)?.message);
     return redirect(request, back, "failed");
   }
 
@@ -174,6 +192,7 @@ export async function finishGitHubConnect(request, env) {
   return redirect(request, back, repos.length ? "connected" : "no-repos");
 }
 
+/** @param {Request} request @param {Env} env */
 export async function disconnectGitHub(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -181,14 +200,17 @@ export async function disconnectGitHub(request, env) {
   return jsonNoStore({ ok: true, repos: [] });
 }
 
+/** @param {string} error @param {number} status */
 const reconnect = (error, status) => jsonNoStore({ error, code: "GITHUB_RECONNECT" }, status);
 
+/** @param {Env} env @param {string} ownerEmail @param {number} repoId */
 async function dropGrant(env, ownerEmail, repoId) {
   await env.WAITLIST_DB.prepare(`DELETE FROM github_repo_grants WHERE owner_email = ? AND repo_id = ?`)
     .bind(ownerEmail, repoId)
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} reportId @param {number} repoId */
 async function claimPullRequest(env, ownerEmail, reportId, repoId) {
   const now = new Date().toISOString();
   const [, inserted] = await env.WAITLIST_DB.batch([
@@ -210,6 +232,7 @@ async function claimPullRequest(env, ownerEmail, reportId, repoId) {
   };
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, reportId: string, repoId: number, repo: RepoSnapshot, branch: string, pull: { number: number, url: string }, plan: ReturnType<typeof planFixPullRequest> }} record */
 async function recordPullRequest(env, { ownerEmail, reportId, repoId, repo, branch, pull, plan }) {
   const statement = env.WAITLIST_DB.prepare(
     `INSERT INTO github_fix_pull_requests (id, owner_email, report_id, repo_id, repo_full_name, branch, pr_number,
@@ -223,7 +246,7 @@ async function recordPullRequest(env, { ownerEmail, reportId, repoId, repo, bran
     branch,
     pull.number,
     pull.url,
-    JSON.stringify(plan.files.map((file) => file.path)),
+    JSON.stringify(plan.files.map((/** @type {{ path: string }} */ file) => file.path)),
     new Date().toISOString()
   );
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -231,11 +254,12 @@ async function recordPullRequest(env, { ownerEmail, reportId, repoId, repo, bran
       await statement.run();
       return;
     } catch (error) {
-      console.error("github pull request record failed", attempt, error?.message);
+      console.error("github pull request record failed", attempt, /** @type {Error | undefined} */ (error)?.message);
     }
   }
 }
 
+/** @param {Env} env @param {BetaAccess} access @param {string} reportId @param {import("../lib/repair-agent-actions.js").RepairReport | undefined} report */
 async function templateOps(env, access, reportId, report) {
   try {
     return opsFromDrafts(
@@ -243,11 +267,15 @@ async function templateOps(env, access, reportId, report) {
       opsFromRepairItems(await ensureRepairQueueRows(env, access, reportId, report))
     );
   } catch (error) {
-    console.warn("fix pull request: page fixes unavailable, sending fix files only", error?.message);
+    console.warn(
+      "fix pull request: page fixes unavailable, sending fix files only",
+      /** @type {Error | undefined} */ (error)?.message
+    );
     return [];
   }
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function createFixPullRequest(request, env, params) {
   if (!githubAppConfigured(env)) return notConfigured();
   const context = await fixKitContext(request, env, params);
@@ -262,6 +290,7 @@ export async function createFixPullRequest(request, env, params) {
   const body = await readBody(request);
   const repoId = Number(body.repoId);
   if (!Number.isSafeInteger(repoId) || repoId <= 0) return jsonNoStore({ error: "Choose a repository." }, 400);
+  /** @type {RepoGrantRow | null} */
   const grant = await env.WAITLIST_DB.prepare(
     `SELECT repo_id, installation_id, github_user_id, github_login FROM github_repo_grants WHERE owner_email = ?
       AND repo_id = ? LIMIT 1`
@@ -300,6 +329,7 @@ export async function createFixPullRequest(request, env, params) {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params @param {UnlockedContext} context @param {RepoGrantRow} grant @param {number} repoId */
 async function openClaimedPullRequest(request, env, params, context, grant, repoId) {
   const { access } = context;
   const day = dayWindow(new Date());
@@ -317,7 +347,7 @@ async function openClaimedPullRequest(request, env, params, context, grant, repo
 
   const reportUrl = new URL(`/beta/reports/${encodeURIComponent(params.id)}`, request.url).toString();
   try {
-    const token = await repoToken(env, grant.installation_id, repoId);
+    const token = await repoToken(/** @type {GitHubAppEnv} */ (env), grant.installation_id, repoId);
     const repo = await readRepo(token, repoId);
     if (!(await canStillPush(token, repo.fullName, { id: grant.github_user_id, login: grant.github_login }))) {
       await releaseQuotaSet(env, quotaChecks);
@@ -363,7 +393,7 @@ async function openClaimedPullRequest(request, env, params, context, grant, repo
         repo: repo.fullName,
         branch,
         live: plan.live,
-        edited: plan.edited.map((edit) => edit.path),
+        edited: plan.edited.map((/** @type {{ path: string }} */ edit) => edit.path),
         leftForYou: plan.templateSkipped.length,
         keptInKit: plan.keptInKit
       }
@@ -385,14 +415,16 @@ async function openClaimedPullRequest(request, env, params, context, grant, repo
     if (error instanceof GitHubError && error.status === 409) {
       return jsonNoStore({ error: "That repository is archived or empty, so a pull request can't be opened." }, 409);
     }
-    console.error("github pull request failed", error?.message);
+    console.error("github pull request failed", /** @type {Error | undefined} */ (error)?.message);
     return jsonNoStore({ error: "GitHub didn't accept the pull request. Try again in a minute." }, 502);
   }
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function listFixPullRequests(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
+  /** @type {D1Result<{ repo_full_name: string, pr_number: number, pr_url: string, created_at: string }>} */
   const { results } = await env.WAITLIST_DB.prepare(
     `SELECT repo_full_name, pr_number, pr_url, created_at FROM github_fix_pull_requests WHERE owner_email = ? AND
       report_id = ? ORDER BY created_at DESC LIMIT 20`

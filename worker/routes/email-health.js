@@ -9,6 +9,7 @@ const SuppressionBody = z.object({
   action: z.enum(["suppress", "unsuppress"])
 });
 
+/** @param {Request} request @param {Env} env */
 export async function getEmailHealth(request, env) {
   const admin = await adminAccessStatus(request, env, "email-health");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -16,6 +17,7 @@ export async function getEmailHealth(request, env) {
   return jsonNoStore({ ok: true, ...health, client });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function changeEmailSuppression(request, env) {
   const admin = await adminAccessStatus(request, env, "email-suppression");
   if (!admin.ok) return adminDeniedJson(admin);

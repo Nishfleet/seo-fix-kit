@@ -11,25 +11,39 @@ const TIMEOUT_MS = 30_000;
 const MAX_ACCOUNTS = 10;
 const ROW_LIMIT = 2000;
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} AdsFetcher */
+/** @typedef {{ body?: unknown, loginCustomerId?: string }} AdsRequestOptions */
+/** @typedef {any} GoogleAdsRow A Google Ads search row, as Google sends it (vendor JSON) */
+/** @typedef {{ request: (path: string, options?: AdsRequestOptions) => Promise<any>, listAccessible: () => Promise<string[]>, search: (customerId: unknown, query: string, loginCustomerId?: string) => Promise<GoogleAdsRow[]> }} GoogleAdsClient The Google Ads REST calls; answers are Google's JSON as sent */
+/** @typedef {{ id: string, name: string, currency: string, loginCustomerId: string }} AdsAccountRef */
+/** @typedef {{ id: string, loginCustomerId: string, name: string, currency: string }} AdsAccountInfo */
+/** @typedef {{ account?: AdsAccountInfo | null, ads?: GoogleAdsRow[], campaigns?: GoogleAdsRow[], searchTerms?: GoogleAdsRow[], keywordMetrics?: GoogleAdsRow[], keywords?: GoogleAdsRow[], conversionActions?: GoogleAdsRow[], conversionCounts?: GoogleAdsRow[] | null }} RawAccountData */
+
 export class GoogleAdsError extends Error {
+  /** @param {string} message @param {number} [status] */
   constructor(message, status = 0) {
     super(message);
     this.status = status;
   }
 }
 
+/** @param {Env} env */
 export function googleAdsVersion(env) {
   return /^v\d+$/.test(String(env?.GOOGLE_ADS_API_VERSION || "")) ? env.GOOGLE_ADS_API_VERSION : DEFAULT_VERSION;
 }
 
+/** @param {Env} env */
 export function adsAccountReady(env) {
   return googleConfigured(env) && String(env?.GOOGLE_ADS_ENABLED || "").toLowerCase() === "true";
 }
 
+/** @param {unknown} value */
 const digits = (value) => String(value || "").replace(/\D/g, "");
 
+/** @param {Env} env @param {string} accessToken @param {AdsFetcher} [fetcher] @returns {GoogleAdsClient} */
 export function adsClient(env, accessToken, fetcher = safeFetch) {
   const base = `https://googleads.googleapis.com/${googleAdsVersion(env)}`;
+  /** @param {string} path @param {AdsRequestOptions} [options] @returns {Promise<any>} Google's JSON answer */
   const request = async (path, { body, loginCustomerId = "" } = {}) => {
     let response;
     try {
@@ -45,7 +59,9 @@ export function adsClient(env, accessToken, fetcher = safeFetch) {
       });
     } catch (error) {
       throw new GoogleAdsError(
-        error?.name === "TimeoutError" ? "Google Ads did not answer in time." : "Google Ads could not be reached."
+        /** @type {{ name?: unknown } | null} */ (error)?.name === "TimeoutError"
+          ? "Google Ads did not answer in time."
+          : "Google Ads could not be reached."
       );
     }
     const payload = await response.json().catch(() => null);
@@ -98,6 +114,7 @@ export const ADS_QUERIES = Object.freeze({
   conversionCounts: `SELECT segments.conversion_action, metrics.all_conversions FROM customer WHERE ${LAST_30}`
 });
 
+/** @param {RawAccountData} [raw] */
 export function parseAccountData(raw = {}) {
   const keywordMetrics = new Map(
     (raw.keywordMetrics || []).map((row) => [
@@ -183,6 +200,7 @@ export function parseAccountData(raw = {}) {
   };
 }
 
+/** @param {string[]} [urls] @param {string} [host] */
 export function matchesHost(urls = [], host = "") {
   const want = hostKey(host);
   return urls.filter((url) => {
@@ -194,8 +212,10 @@ export function matchesHost(urls = [], host = "") {
   }).length;
 }
 
+/** @param {GoogleAdsClient} client */
 export async function adsAccounts(client) {
   const names = (await client.listAccessible()).slice(0, MAX_ACCOUNTS);
+  /** @type {AdsAccountRef[]} */
   const accounts = [];
   for (const name of names) {
     const id = digits(name);
@@ -228,12 +248,14 @@ export async function adsAccounts(client) {
   return accounts.slice(0, MAX_ACCOUNTS);
 }
 
+/** @param {GoogleAdsClient} client @param {AdsAccountRef[]} accounts @param {string} host */
 export async function pickAccountForHost(client, accounts, host) {
+  /** @type {{ account: AdsAccountRef, hits: number, ads: GoogleAdsRow[] } | null} */
   let best = null;
   for (const account of accounts) {
     const ads = await client.search(account.id, ADS_QUERIES.ads, account.loginCustomerId).catch(() => []);
     const hits = matchesHost(
-      ads.flatMap((row) => row.adGroupAd?.ad?.finalUrls || []),
+      ads.flatMap((/** @type {GoogleAdsRow} */ row) => row.adGroupAd?.ad?.finalUrls || []),
       host
     );
     if (hits && (!best || hits > best.hits)) best = { account, hits, ads };
@@ -241,7 +263,9 @@ export async function pickAccountForHost(client, accounts, host) {
   return best;
 }
 
+/** @param {GoogleAdsClient} client @param {AdsAccountRef} account @param {GoogleAdsRow[]} ads */
 export async function readAccount(client, account, ads) {
+  /** @param {string} query */
   const run = (query) => client.search(account.id, query, account.loginCustomerId);
   const [customer, campaigns, searchTerms, keywordMetrics, keywords, conversionActions, conversionCounts] =
     await Promise.all([
@@ -271,6 +295,8 @@ export async function readAccount(client, account, ads) {
   });
 }
 
+/** @param {Env} env @param {{ owner_email?: unknown, access_mode?: unknown, target_url?: string }} job
+ * @param {{ keywordRows?: { query?: string, position?: unknown, clicks?: unknown }[] | null, fetcher?: AdsFetcher }} [options] */
 export async function googleAdsAccountForAudit(env, job, { keywordRows = [], fetcher = safeFetch } = {}) {
   const ownerEmail = String(job?.owner_email || "");
   if (!adsAccountReady(env) || !ownerEmail) return null;
@@ -294,7 +320,9 @@ export async function googleAdsAccountForAudit(env, job, { keywordRows = [], fet
   } catch (error) {
     return {
       status: "skipped",
-      warnings: [`Google Ads could not be read: ${cleanText(error?.message || "error", 200)}`]
+      warnings: [
+        `Google Ads could not be read: ${cleanText(/** @type {{ message?: unknown } | null} */ (error)?.message || "error", 200)}`
+      ]
     };
   }
 }

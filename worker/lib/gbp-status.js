@@ -6,16 +6,22 @@ import { emailSender, sendWorkerEmail } from "./email.js";
 import { businessProfileStatuses } from "./google.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
+/** @typedef {import("../../shared/gbp-status.js").ListingStatusRow} ListingStatusRow */
+/** @typedef {(env: Env, ownerEmail: string, host: string) => Promise<{ connected: boolean, statuses: ListingStatusRow[] }>} StatusReader */
+
 const INK = "#0b0f0d";
 const MUTED = "#6b6f6c";
 const BAD = "#b42318";
 
+/** @param {unknown} site */
 const bareSite = (site) =>
   String(site || "")
     .toLowerCase()
     .replace(/^www\./, "");
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site */
 export async function storedListingStatuses(env, ownerEmail, site) {
+  /** @type {D1Result<{ location: string, title: string, state: string, duplicate_of: string, is_primary: number, checked_at: string, changed_at: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT location, title, state, duplicate_of, is_primary, checked_at, changed_at FROM gbp_listing_status WHERE
       owner_email = ? AND site = ? ORDER BY is_primary DESC, title LIMIT 50`
@@ -33,16 +39,20 @@ export async function storedListingStatuses(env, ownerEmail, site) {
   }));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site */
 export async function publishingPaused(env, ownerEmail, site) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT state FROM gbp_listing_status WHERE owner_email = ? AND site = ? AND is_primary = 1 LIMIT 1`
-  )
-    .bind(ownerEmail, bareSite(site))
-    .first()
-    .catch(() => null);
+  const row = /** @type {{ state: string } | null} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT state FROM gbp_listing_status WHERE owner_email = ? AND site = ? AND is_primary = 1 LIMIT 1`
+    )
+      .bind(ownerEmail, bareSite(site))
+      .first()
+      .catch(() => null)
+  );
   return blocksPublishing(row?.state);
 }
 
+/** @param {string} site @param {ListingStatusRow[]} changes @param {{ appOrigin: string, unsubscribeUrl: string }} links */
 export function buildStatusEmail(site, changes, { appOrigin, unsubscribeUrl }) {
   const { subject, lines } = statusAlertText(site, changes);
   const intro = changes.some((row) => blocksPublishing(row.state))
@@ -77,6 +87,7 @@ export function buildStatusEmail(site, changes, { appOrigin, unsubscribeUrl }) {
   return { subject, html, text, preheader: lines[0] || subject, tag: "listing-status" };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {ListingStatusRow[]} changes */
 async function alertStatusChanges(env, ownerEmail, site, changes) {
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
   await deliverApiWebhooks(env, ownerEmail, "listing.status_changed", {
@@ -102,6 +113,7 @@ async function alertStatusChanges(env, ownerEmail, site, changes) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {{ now?: number, read?: StatusReader }} [options] */
 export async function checkListingStatus(
   env,
   ownerEmail,

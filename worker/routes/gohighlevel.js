@@ -26,6 +26,12 @@ const STATE_TTL_SECONDS = 900;
 const SETTINGS_PATH = "/beta/developers/integrations";
 const OFF_MESSAGE = "HighLevel is switching on soon.";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof ghlConnection>>>} GhlRow */
+/** @typedef {{ locationId?: string }} LocationParams */
+/** @typedef {{ fetcher?: typeof fetch }} HandlerOptions */
+
+/** @param {Request} request @param {string} value @param {number} maxAge */
 const stateCookie = (request, value, maxAge) =>
   stringifySetCookie({
     name: GHL_STATE_COOKIE,
@@ -37,9 +43,12 @@ const stateCookie = (request, value, maxAge) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request @param {Env} env */
 const appOrigin = (request, env) => env.SEOFIXKIT_APP_ORIGIN || new URL(request.url).origin;
+/** @param {Request} request @param {Env} env */
 const redirectUri = (request, env) => `${appOrigin(request, env)}${GHL_CALLBACK_PATH}`;
 
+/** @param {Request} request @param {Env} env @param {string} outcome */
 function backToSettings(request, env, outcome) {
   const location = `${appOrigin(request, env)}${SETTINGS_PATH}?highlevel=${encodeURIComponent(outcome)}`;
   const headers = secureHeaders({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
@@ -47,6 +56,8 @@ function backToSettings(request, env, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Request} request @param {Env} env
+ * @returns {Promise<{ response: Response, access?: undefined } | { response?: undefined, access: SignedInAccess }>} */
 async function agencyAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -56,6 +67,7 @@ async function agencyAccess(request, env) {
   return { access };
 }
 
+/** @param {GhlRow} row */
 const locationResponse = (row) => ({
   locationId: row.location_id,
   name: row.location_name || row.location_id,
@@ -69,6 +81,7 @@ const locationResponse = (row) => ({
   lastPushedAt: row.last_pushed_at || null
 });
 
+/** @param {Request} request @param {Env} env */
 export async function getHighLevel(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -87,10 +100,11 @@ export async function getHighLevel(request, env) {
     configured,
     eligible,
     lockedMessage: AGENCY_WORKSPACE_MESSAGE,
-    locations: (rows.results || []).map(locationResponse)
+    locations: /** @type {GhlRow[]} */ (rows.results || []).map(locationResponse)
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startHighLevelConnect(request, env) {
   const result = await agencyAccess(request, env);
   if (result.response) return result.response;
@@ -99,7 +113,9 @@ export async function startHighLevelConnect(request, env) {
   const response = jsonNoStore({
     ok: true,
     url: ghlAuthorizeUrl({
-      clientId: env.GHL_CLIENT_ID,
+      clientId: /** @type {string} agencyAccess answers 503 unless ghlConfigured(env), which needs GHL_CLIENT_ID */ (
+        env.GHL_CLIENT_ID
+      ),
       appId: env.GHL_APP_ID,
       redirectUri: redirectUri(request, env),
       state
@@ -109,6 +125,7 @@ export async function startHighLevelConnect(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env @param {URLSearchParams} params @returns {Promise<string | null>} */
 async function callbackOwner(request, env, params) {
   const stateParam = params.get("state");
   if (stateParam) {
@@ -120,7 +137,9 @@ async function callbackOwner(request, env, params) {
   return access.ok ? access.ownerEmail : "";
 }
 
+/** @param {HandlerOptions} [options] */
 export function highLevelCallbackHandler({ fetcher } = {}) {
+  /** @param {Request} request @param {Env} env */
   return async (request, env) => {
     if (!ghlConfigured(env)) return backToSettings(request, env, "unavailable");
     const params = new URL(request.url).searchParams;
@@ -144,6 +163,8 @@ export function highLevelCallbackHandler({ fetcher } = {}) {
 
 export const finishHighLevelConnect = highLevelCallbackHandler();
 
+/** @param {Request} request @param {Env} env @param {LocationParams} params
+ * @returns {Promise<{ response: Response, access?: undefined, row?: undefined } | { response?: undefined, access: SignedInAccess, row: GhlRow }>} */
 async function linkedLocation(request, env, params) {
   const result = await agencyAccess(request, env);
   if (result.response) return result;
@@ -152,18 +173,23 @@ async function linkedLocation(request, env, params) {
   return { ...result, row };
 }
 
+/** @param {unknown} error */
 function ghlFailure(error) {
   const reconnect = error instanceof HighLevelError && error.code === "needs_reconnect";
   return jsonNoStore(
     {
-      error: reconnect ? error.message : `HighLevel didn’t answer: ${error?.message || "try again in a minute"}`,
+      error: reconnect
+        ? error.message
+        : `HighLevel didn’t answer: ${/** @type {Error | null | undefined} */ (error)?.message || "try again in a minute"}`,
       code: reconnect ? "GHL_RECONNECT" : "GHL_UNAVAILABLE"
     },
     reconnect ? 409 : 502
   );
 }
 
+/** @param {HandlerOptions} [options] */
 export function highLevelPipelinesHandler({ fetcher } = {}) {
+  /** @param {Request} request @param {Env} env @param {LocationParams} params */
   return async (request, env, params) => {
     const result = await linkedLocation(request, env, params);
     if (result.response) return result.response;
@@ -182,6 +208,7 @@ export function highLevelPipelinesHandler({ fetcher } = {}) {
 
 export const listHighLevelPipelines = highLevelPipelinesHandler();
 
+/** @param {Request} request @param {Env} env @param {LocationParams} params */
 export async function saveHighLevelLocation(request, env, params) {
   const result = await linkedLocation(request, env, params);
   if (result.response) return result.response;
@@ -207,11 +234,15 @@ export async function saveHighLevelLocation(request, env, params) {
     .run();
   return jsonNoStore({
     ok: true,
-    location: locationResponse(await ghlConnection(env, ownerEmail, result.row.location_id))
+    location: locationResponse(
+      /** @type {GhlRow} the row was just updated */ (await ghlConnection(env, ownerEmail, result.row.location_id))
+    )
   });
 }
 
+/** @param {HandlerOptions} [options] */
 export function highLevelSummaryHandler({ fetcher } = {}) {
+  /** @param {Request} request @param {Env} env @param {LocationParams} params */
   return async (request, env, params) => {
     const result = await linkedLocation(request, env, params);
     if (result.response) return result.response;
@@ -231,7 +262,7 @@ export function highLevelSummaryHandler({ fetcher } = {}) {
         await markGhlError(
           env,
           result.row,
-          `The latest score didn’t reach HighLevel: ${error?.message || "no answer"}`
+          `The latest score didn’t reach HighLevel: ${/** @type {Error | null | undefined} */ (error)?.message || "no answer"}`
         );
       return ghlFailure(error);
     }
@@ -240,6 +271,7 @@ export function highLevelSummaryHandler({ fetcher } = {}) {
 
 export const pushHighLevelSummary = highLevelSummaryHandler();
 
+/** @param {Request} request @param {Env} env @param {LocationParams} params */
 export async function deleteHighLevelLocation(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -249,11 +281,13 @@ export async function deleteHighLevelLocation(request, env, params) {
   return jsonNoStore({ ok: true, removed: removed.meta?.changes || 0 });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function highLevelWebhook(request, env) {
   if (!env.GHL_WEBHOOK_PUBLIC_KEY) return jsonNoStore({ error: OFF_MESSAGE }, 503);
   const raw = await request.text();
   if (!(await verifyGhlSignature(env, raw, request.headers.get("x-ghl-signature"))))
     return jsonNoStore({ error: "Signature did not match." }, 401);
+  /** @type {any} HighLevel's webhook body (vendor JSON) */
   let event;
   try {
     event = JSON.parse(raw);

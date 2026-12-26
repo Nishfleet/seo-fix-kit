@@ -59,6 +59,11 @@ export async function schemaFromUrl(
     await recordSpend(env, ownerEmail, "anthropic-schema-from-url", allowance, now);
   }
   const checked = checkRemixedSchema(payload, { pageUrl, sourceUrl });
-  if (!checked.ok) throw new AiFixError(checked.error, 422, "SCHEMA_REJECTED");
+  if (!checked.ok)
+    throw new AiFixError(
+      /** @type {string} checkRemixedSchema sets error on each result that is not ok */ (checked.error),
+      422,
+      "SCHEMA_REJECTED"
+    );
   return { ...checked, types: source.types };
 }

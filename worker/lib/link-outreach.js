@@ -33,7 +33,14 @@ const PROMISED_CHECKS = 30;
 const JOURNO_INSTANCES = ["mastodon.social", "journa.host"];
 export const OUTREACH_DRAFT_COST_USD = 0.03;
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} OutreachFetcher */
+/** @typedef {(hostname: string) => boolean | Promise<boolean>} AddressResolver */
+/** @typedef {{ url?: string, title?: string, description?: string, rendered?: { description?: string, h1s?: string[] } | null }} OutreachReportPage */
+/** @typedef {{ id?: string, url?: string, localSeoAudit?: { input?: { businessName?: string } } | null, pages?: OutreachReportPage[] }} OutreachReport The saved audit report fields outreach reads */
+/** @typedef {{ ok: boolean, status: number, url: string, html: string, robotsHeader: string }} PoliteFetchResult */
+
 export class LinkOutreachError extends Error {
+  /** @param {string} message @param {number} status @param {string} code */
   constructor(message, status, code) {
     super(message);
     this.status = status;
@@ -41,6 +48,9 @@ export class LinkOutreachError extends Error {
   }
 }
 
+/** @template {object} T
+ * @param {Env} env @param {string} key @param {number} maxAgeMs @param {number} now @param {() => Promise<T>} load
+ * @returns {Promise<T & { checkedAt: string }>} */
 async function cached(env, key, maxAgeMs, now, load) {
   const hit = await env.REPORTS?.get(key).catch(() => null);
   if (hit) {
@@ -54,6 +64,7 @@ async function cached(env, key, maxAgeMs, now, load) {
   return fresh;
 }
 
+/** @param {OutreachFetcher} fetcher @param {string} url @returns {Promise<any>} the vendor API's JSON answer, or null */
 async function getJson(fetcher, url) {
   const response = await fetcher(url, {
     headers: { accept: "application/json", "user-agent": CRAWLER_USER_AGENT },
@@ -62,8 +73,11 @@ async function getJson(fetcher, url) {
   return response.ok ? response.json().catch(() => null) : null;
 }
 
+/** @param {OutreachFetcher} [fetcher] @param {AddressResolver} [privateAddressResolver] */
 export function politeFetcher(fetcher = safeFetch, privateAddressResolver = resolvesToPrivateAddress) {
+  /** @type {Map<string, Promise<ReturnType<typeof robotsParser>>>} */
   const robots = new Map();
+  /** @param {URL} url */
   const allowed = async (url) => {
     const origin = url.origin;
     if (!robots.has(origin)) {
@@ -85,8 +99,14 @@ export function politeFetcher(fetcher = safeFetch, privateAddressResolver = reso
         })()
       );
     }
-    return (await robots.get(origin)).isAllowed(url.href, CRAWLER_AGENT_TOKEN) !== false;
+    return (
+      (await /** @type {Promise<ReturnType<typeof robotsParser>>} set just above */ (robots.get(origin))).isAllowed(
+        url.href,
+        CRAWLER_AGENT_TOKEN
+      ) !== false
+    );
   };
+  /** @param {unknown} value @returns {Promise<PoliteFetchResult | null>} */
   return async (value) => {
     const url = safeUrl(value);
     if (!url || !(await allowed(url))) return null;
@@ -115,6 +135,7 @@ export function politeFetcher(fetcher = safeFetch, privateAddressResolver = reso
   };
 }
 
+/** @param {OutreachReport | null | undefined} report @param {unknown} [override] */
 export function brandFor(report, override = "") {
   return (
     cleanText(override, 80) ||
@@ -123,6 +144,7 @@ export function brandFor(report, override = "") {
   );
 }
 
+/** @param {Env} env @param {OutreachReport | null | undefined} report @param {{ brand?: string, fetcher?: OutreachFetcher, privateAddressResolver?: AddressResolver, now?: number }} [options] */
 export async function unlinkedMentionsFor(
   env,
   report,
@@ -143,6 +165,7 @@ export async function unlinkedMentionsFor(
         () => null
       )
     ]);
+    /** @type {Set<string>} */
     const seen = new Set();
     const candidates = [...parseGdeltArticles(news), ...parseHnHits(hn)].filter((row) => {
       const domain = registrableDomain(row.url);
@@ -169,12 +192,14 @@ export async function unlinkedMentionsFor(
   });
 }
 
+/** @param {Env} env @param {OutreachReport | null | undefined} report @param {unknown[]} [brands] @returns {Promise<any[]>} the cached mention rows, as saved JSON read back from R2 */
 export async function cachedMentions(env, report, brands = []) {
   const site = registrableDomain(report?.url || "");
   if (!site) return [];
   const names = [...new Set([brandFor(report), ...brands.map((name) => cleanText(name, 80))])].filter(
     (name) => name.length >= 3
   );
+  /** @type {any[]} */
   const rows = [];
   for (const name of names) {
     const hit = await env.REPORTS?.get(
@@ -186,6 +211,7 @@ export async function cachedMentions(env, report, brands = []) {
   return rows;
 }
 
+/** @param {Env} env @param {OutreachReport | undefined} report @param {{ fetcher?: OutreachFetcher, now?: number }} [options] */
 export async function journalistRequestsFor(env, report, { fetcher = safeFetch, now = Date.now() } = {}) {
   const terms = topicTerms(report);
   const feed = await cached(env, "link-outreach/journorequests.json", HOUR_MS, now, async () => {
@@ -208,6 +234,7 @@ export async function journalistRequestsFor(env, report, { fetcher = safeFetch, 
   };
 }
 
+/** @param {Env} env @param {unknown} domainInput @param {{ fetcher?: OutreachFetcher, privateAddressResolver?: AddressResolver, now?: number, siteLanguage?: unknown }} [options] */
 export async function contactsFor(
   env,
   domainInput,
@@ -224,6 +251,7 @@ export async function contactsFor(
   };
 }
 
+/** @param {Env} env @param {unknown} domainInput @param {{ fetcher?: OutreachFetcher, privateAddressResolver?: AddressResolver, now: number }} options */
 async function siteContacts(env, domainInput, { fetcher, privateAddressResolver, now }) {
   const domain = registrableDomain(domainInput);
   if (!domain) throw new LinkOutreachError("Pass a site, like blog.com.", 400, "BAD_DOMAIN");
@@ -268,12 +296,14 @@ async function siteContacts(env, domainInput, { fetcher, privateAddressResolver,
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {{ fetcher?: OutreachFetcher, privateAddressResolver?: AddressResolver, now?: number, watch?: boolean, staleBefore?: string }} [options] */
 export async function checkPromisedLinks(
   env,
   ownerEmail,
   site,
   { fetcher = safeFetch, privateAddressResolver, now = Date.now(), watch = false, staleBefore = "" } = {}
 ) {
+  /** @type {D1Result<{ prospect_domain: string, link_url: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     watch
       ? `SELECT prospect_domain, link_url FROM outreach_prospects WHERE owner_email = ? AND site_domain = ?
@@ -305,8 +335,8 @@ export async function checkPromisedLinks(
 }
 
 /** @param {any} opportunity the prospect being pitched
- * @param {typeof fetch} fetcher the fetcher to read the page with
- * @param {(host: string) => Promise<boolean> | boolean} [privateAddressResolver] refuses hosts that resolve to private addresses
+ * @param {OutreachFetcher} [fetcher] the fetcher to read the page with
+ * @param {AddressResolver} [privateAddressResolver] refuses hosts that resolve to private addresses
  * @returns {Promise<null | { url: string, title: string, facts: string[], linkSentence: string, linkedRival: string }>} the facts on the prospect's most relevant page, or null when it can't be read */
 export async function prospectPage(opportunity = {}, fetcher = safeFetch, privateAddressResolver = undefined) {
   const domain = registrableDomain(opportunity.domain || "");
@@ -314,7 +344,7 @@ export async function prospectPage(opportunity = {}, fetcher = safeFetch, privat
   const url = [
     opportunity.brokenLink?.from,
     opportunity.listUrl,
-    ...(opportunity.keywords || []).map((row) => row?.url),
+    ...(opportunity.keywords || []).map((/** @type {{ url?: string } | null} */ row) => row?.url),
     `https://${domain}/`
   ].find((value) => value && registrableDomain(value) === domain);
   const result = await politeFetcher(fetcher, privateAddressResolver)(url).catch(() => null);
@@ -323,6 +353,7 @@ export async function prospectPage(opportunity = {}, fetcher = safeFetch, privat
   return facts.facts.length ? { url: result.url || url, ...facts } : null;
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode: unknown, report: OutreachReport | null | undefined, opportunity: { domain: string, reasons?: string[], pitchUrl?: string, brokenLink?: import("../../shared/link-outreach.js").BrokenLinkPitch | null }, contactName?: unknown }} input opportunity is the prospect being pitched: the route finds it by domain in the saved opportunities @param {{ fetcher?: OutreachFetcher, now?: number }} [options] */
 export async function draftOutreachEmail(
   env,
   { ownerEmail, accessMode, report, opportunity, contactName = "" },
@@ -390,7 +421,9 @@ export async function draftOutreachEmail(
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-outreach-drafts", allowance, now);
   }
-  const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
+  const text =
+    (payload?.content || []).find((/** @type {{ type?: string, text?: string }} */ block) => block.type === "text")
+      ?.text || "";
   const draft = parseJson(text, null);
   if (!draft?.subject || !draft?.body)
     throw new LinkOutreachError("The email writer didn't return a usable draft. Try again.", 502, "DRAFT_FAILED");
@@ -411,7 +444,9 @@ export async function rivalPageGapFor(report, rival = {}, { fetcher = safeFetch,
   const theirs = await get(rivalUrl).catch(() => null);
   if (!theirs?.ok || !theirs.html)
     throw new LinkOutreachError("That rival page didn't load, or its robots.txt blocks us.", 502, "RIVAL_UNREACHABLE");
-  const pages = (report?.pages || []).filter((page) => registrableDomain(page?.url || "") === site);
+  const pages = (report?.pages || []).filter(
+    (/** @type {{ url?: string } | null} */ page) => registrableDomain(page?.url || "") === site
+  );
   const ourUrl = matchingPage(`${rival.rivalTitle || ""} ${rivalUrl}`, pages);
   const ours = ourUrl ? await get(ourUrl).catch(() => null) : null;
   return {

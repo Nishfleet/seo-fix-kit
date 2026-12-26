@@ -17,8 +17,15 @@ export const CALLRAIL_MAX_PAGES_PER_DAY = 40;
 export const CALLRAIL_SYNC_EVERY_MS = 20 * 60 * 60 * 1000;
 export const CALLRAIL_SYNCS_PER_TICK = 3;
 
+/** @typedef {typeof safeFetch} CallRailFetcher */
+/** @typedef {{ url: string, init?: RequestInit }} CallRailRequest */
+/** @typedef {{ error: string, payload?: undefined } | { error?: undefined, payload: any }} CallRailAnswer payload is CallRail's JSON (vendor JSON) */
+/** @typedef {{ fetcher?: CallRailFetcher, now?: number }} CallRailSyncOptions */
+
+/** @param {string} ownerEmail */
 export const callRailSealContext = (ownerEmail) => `callrail:${ownerEmail}`;
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<string[]>} */
 export async function monitoredHosts(env, ownerEmail) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT DISTINCT target_host FROM audit_reports WHERE owner_email = ? AND target_host IS NOT NULL
@@ -29,11 +36,14 @@ export async function monitoredHosts(env, ownerEmail) {
   const stopped = await stoppedHosts(env, ownerEmail);
   return [
     ...new Set(
-      (rows.results || []).map((row) => siteHost(row.target_host)).filter((host) => host && !stopped.has(host))
+      /** @type {{ target_host: string }[]} */ (rows.results || [])
+        .map((row) => siteHost(row.target_host))
+        .filter((host) => host && !stopped.has(host))
     )
   ];
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {string} sinceDay */
 export async function callRailRows(env, ownerEmail, host, sinceDay) {
   const stored = await env.WAITLIST_DB.prepare(
     `SELECT day, landing_path, source, calls, first_time_calls, qualified_calls FROM callrail_daily_calls WHERE
@@ -41,7 +51,9 @@ export async function callRailRows(env, ownerEmail, host, sinceDay) {
   )
     .bind(ownerEmail, siteHost(host), sinceDay)
     .all();
-  return (stored.results || []).map((entry) => ({
+  return /** @type {{ day: string, landing_path: string, source: string, calls: number, first_time_calls: number, qualified_calls: number }[]} */ (
+    stored.results || []
+  ).map((entry) => ({
     day: entry.day,
     path: entry.landing_path,
     source: entry.source,
@@ -51,12 +63,14 @@ export async function callRailRows(env, ownerEmail, host, sinceDay) {
   }));
 }
 
+/** @param {CallRailFetcher} fetcher @param {CallRailRequest} request */
 async function readJson(fetcher, { url, init }) {
   const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });
   const payload = await response.json().catch(() => ({}));
   return { status: response.status, payload };
 }
 
+/** @param {CallRailFetcher} fetcher @param {CallRailRequest} request @returns {Promise<CallRailAnswer>} */
 export async function callRailGet(fetcher, request) {
   try {
     const { status, payload } = await readJson(fetcher, request);
@@ -67,6 +81,7 @@ export async function callRailGet(fetcher, request) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {{ at: string, error?: string, syncedThrough?: string }} fields */
 async function recordSync(env, ownerEmail, fields) {
   await env.WAITLIST_DB.prepare(
     `UPDATE callrail_connections SET synced_through = COALESCE(?, synced_through), last_sync_at = ?, last_error = ?
@@ -76,13 +91,16 @@ async function recordSync(env, ownerEmail, fields) {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {CallRailSyncOptions} [options] */
 export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
-  const connection = await env.WAITLIST_DB.prepare(
-    `SELECT config_sealed, synced_through FROM callrail_connections WHERE owner_email = ? LIMIT 1`
-  )
-    .bind(ownerEmail)
-    .first();
+  const connection = /** @type {{ config_sealed: string, synced_through: string | null } | null} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT config_sealed, synced_through FROM callrail_connections WHERE owner_email = ? LIMIT 1`
+    )
+      .bind(ownerEmail)
+      .first()
+  );
   if (!connection) return { ok: false, error: "Connect CallRail first." };
   if (!(await hasAnyPaidPlan(env, ownerEmail))) {
     const error = "CallRail calls come with a paid plan.";
@@ -127,7 +145,7 @@ export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now =
   }
   const complete = page > totalPages;
   const lastDay = /^\d{4}-\d{2}-\d{2}$/.test(lastCallDay()) ? lastCallDay() : endDate;
-  const nextDay = (day) => dayString(Date.parse(`${day}T00:00:00Z`) + 86_400_000);
+  const nextDay = (/** @type {string} */ day) => dayString(Date.parse(`${day}T00:00:00Z`) + 86_400_000);
   const startDayUnfinished = !complete && lastCallDay() === startDate;
   const wholeBefore = complete ? endDate : lastDay;
   const clearBefore = startDayUnfinished ? nextDay(startDate) : wholeBefore;
@@ -165,6 +183,7 @@ export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now =
 
 export const CALLRAIL_PLAN_ERROR = "CallRail sync is paused until a paid plan is active.";
 
+/** @param {Env} env @param {CallRailSyncOptions} [options] */
 export async function syncDueCallRail(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!secretBoxConfigured(env)) return [];
   const cutoff = new Date(now - CALLRAIL_SYNC_EVERY_MS).toISOString();
@@ -174,8 +193,9 @@ export async function syncDueCallRail(env, { fetcher = safeFetch, now = Date.now
   )
     .bind(cutoff, CALLRAIL_SYNCS_PER_TICK)
     .all();
+  /** @type {(Awaited<ReturnType<typeof syncCallRail>> | { ok: false, skipped?: string })[]} */
   const results = [];
-  for (const row of due.results || []) {
+  for (const row of /** @type {{ owner_email: string }[]} */ (due.results || [])) {
     if (!(await hasAnyPaidPlan(env, row.owner_email))) {
       await recordSync(env, row.owner_email, { at: new Date(now).toISOString(), error: CALLRAIL_PLAN_ERROR });
       results.push({ ok: false, skipped: "plan" });

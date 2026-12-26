@@ -12,6 +12,9 @@ import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { SUBSCRIPTION_OWNERS_SQL, hasSubscriptionPlan } from "./paid-features.js";
 
+/** @typedef {{ id: string, owner_email: string, target_host: string, target_url: string, status: string, uptime_status: string | null, uptime_checked_at: string | null, uptime_fail_count: number | null, uptime_first_fail_at: string | null, uptime_down_since: string | null }} UptimeSchedule The audit_schedules columns the uptime check reads */
+/** @typedef {{ kind: string, error?: string, since?: string, now: string, appOrigin: string }} UptimeEvent */
+
 const CHECK_EVERY_MINUTES = 14;
 const CHECK_BATCH = 50;
 const CHECK_CONCURRENCY = D1_MAX_CONCURRENCY;
@@ -21,15 +24,18 @@ const CHECK_TIMEOUT_MS = 10_000;
 const FAILS_BEFORE_DOWN = 2;
 const USER_AGENT = "SEOFixKitUptime/1.0 (+https://seofixkit.com/bot)";
 
+/** @param {string} owner the SQL column that holds the owner email */
 const PAID_OWNER_SQL = (owner) => `(
   EXISTS (SELECT 1 FROM (${SUBSCRIPTION_OWNERS_SQL}) s WHERE s.owner_email = ${owner})
 )`;
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {{ accessMode?: unknown } | null} [access] */
 async function uptimeAlertsIncluded(env, ownerEmail, access) {
   if (!ownerEmail) return false;
   return hasSubscriptionPlan(env, ownerEmail, access).catch(() => false);
 }
 
+/** @param {string} url */
 async function probe(url) {
   let response;
   try {
@@ -43,7 +49,8 @@ async function probe(url) {
       },
       { privateAddressResolver: resolvesToPrivateAddress }
     ));
-  } catch (error) {
+  } catch (caught) {
+    const error = /** @type {{ message?: unknown, name?: unknown } | null} */ (caught);
     if (/private|internal|public website URL/i.test(String(error?.message || ""))) return { blocked: true };
     const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
     return {
@@ -56,6 +63,7 @@ async function probe(url) {
   return { up: true };
 }
 
+/** @param {string} since @param {string} now */
 function downFor(since, now) {
   const minutes = Math.max(1, Math.round((Date.parse(now) - Date.parse(since)) / 60_000));
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
@@ -65,6 +73,7 @@ function downFor(since, now) {
   return `${days} days`;
 }
 
+/** @param {UptimeEvent & { host: string, url: string, unsubscribeUrl: string }} input */
 function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOrigin, unsubscribeUrl }) {
   const down = kind === "down";
   const subject = down ? `${host} is down` : `${host} is back up`;
@@ -98,6 +107,7 @@ function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOri
   return { subject, html, text, preheader: headline, tag: down ? "uptime-down" : "uptime-up" };
 }
 
+/** @param {Env} env @param {UptimeSchedule} schedule @param {UptimeEvent} details */
 async function sendUptimeEmail(env, schedule, details) {
   if (!env.EMAIL || !emailSender(env)) return "skipped";
   try {
@@ -120,6 +130,7 @@ async function sendUptimeEmail(env, schedule, details) {
 
 const STALE_STATE_MINUTES = 6 * 60;
 
+/** @template {Pick<UptimeSchedule, "uptime_checked_at">} S @param {S} schedule @param {string} now */
 function freshState(schedule, now) {
   const checkedAt = Date.parse(schedule.uptime_checked_at || "");
   if (!Number.isFinite(checkedAt) || Date.parse(now) - checkedAt <= STALE_STATE_MINUTES * 60_000) return schedule;
@@ -130,10 +141,12 @@ function freshState(schedule, now) {
   };
 }
 
+/** @param {Env} env @param {UptimeSchedule} storedSchedule @param {string} now @param {string} appOrigin */
 async function checkSchedule(env, storedSchedule, now, appOrigin) {
   const schedule = freshState(storedSchedule, now);
   const result = await probe(schedule.target_url);
   const db = env.WAITLIST_DB;
+  /** @type {{ status: string, uptime_alerted: string | null } | null} */
   const current = await db
     .prepare(`SELECT status, uptime_alerted FROM audit_schedules WHERE id = ? LIMIT 1`)
     .bind(schedule.id)
@@ -147,9 +160,12 @@ async function checkSchedule(env, storedSchedule, now, appOrigin) {
     return "skipped";
   }
 
+  /** @type {string | null} */
   let status;
   let fails = 0;
+  /** @type {string | null} */
   let firstFailAt = null;
+  /** @type {string | null} */
   let downSince = null;
   if (result.up) status = "up";
   else {
@@ -194,13 +210,16 @@ async function checkSchedule(env, storedSchedule, now, appOrigin) {
   return "up";
 }
 
+/** @param {Env} env @param {{ clock?: () => number }} [options] */
 async function runUptimeChecks(env, { clock = Date.now } = {}) {
   const now = new Date().toISOString();
   const stopAt = clock() + TICK_BUDGET_MS;
   const cutoff = new Date(Date.parse(now) - CHECK_EVERY_MINUTES * 60_000).toISOString();
   const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
+  /** @type {string[]} */
   const outcomes = [];
   for (let batch = 0; batch < MAX_BATCHES_PER_TICK && clock() < stopAt; batch += 1) {
+    /** @type {D1Result<UptimeSchedule>} */
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT * FROM audit_schedules WHERE status = 'active' AND (uptime_checked_at IS NULL OR uptime_checked_at <= ?)
         AND ${PAID_OWNER_SQL("audit_schedules.owner_email")} ORDER BY uptime_checked_at IS NOT NULL, uptime_checked_at

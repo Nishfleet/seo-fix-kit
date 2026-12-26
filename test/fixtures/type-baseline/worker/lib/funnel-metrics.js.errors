@@ -1,24 +1,16 @@
-TS2322: Type 'string[]' is not assignable to type 'never[]'.
 TS2339: Property 'amountMinor' does not exist on type '{}'.
-TS2339: Property 'groupOf' does not exist on type '{ keys?: never[] | undefined; now?: number | undefined; }'.
-TS2339: Property 'payments' does not exist on type '{}'.
 TS2339: Property 'refundedMinor' does not exist on type '{}'.
-TS2339: Property 'signups' does not exist on type '{}'.
-TS2339: Property 'trials' does not exist on type '{}'.
 TS2554: Expected 0 arguments, but got 1.
 TS7006: Parameter 'a' implicitly has an 'any' type.
 TS7006: Parameter 'a' implicitly has an 'any' type.
-TS7006: Parameter 'at' implicitly has an 'any' type.
 TS7006: Parameter 'b' implicitly has an 'any' type.
 TS7006: Parameter 'b' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'group' implicitly has an 'any' type.
 TS7006: Parameter 'group' implicitly has an 'any' type.
 TS7006: Parameter 'key' implicitly has an 'any' type.
 TS7006: Parameter 'list' implicitly has an 'any' type.
 TS7006: Parameter 'list' implicitly has an 'any' type.
 TS7006: Parameter 'outcome' implicitly has an 'any' type.
-TS7006: Parameter 'owner' implicitly has an 'any' type.
 TS7006: Parameter 'owner' implicitly has an 'any' type.
 TS7006: Parameter 'owner' implicitly has an 'any' type.
 TS7006: Parameter 'owner' implicitly has an 'any' type.
@@ -35,12 +27,10 @@ TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'signups' implicitly has an 'any' type.
-TS7006: Parameter 'sinceIso' implicitly has an 'any' type.
 TS7006: Parameter 'statement' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7006: Parameter 'whole' implicitly has an 'any' type.
-TS7031: Binding element 'keys' implicitly has an 'any[]' type.
 TS7031: Binding element 'now' implicitly has an 'any' type.
 TS7031: Binding element 'payments' implicitly has an 'any' type.
 TS7031: Binding element 'trial' implicitly has an 'any' type.

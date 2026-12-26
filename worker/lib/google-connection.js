@@ -3,14 +3,19 @@ import { GoogleApiError, googleFetch } from "./google-http.js";
 import { tokenRequest } from "./google-oauth.js";
 import { openSecret, openSecretWithKey, sealSecret, sealingKeyMatches, tokenContext } from "./google-secrets.js";
 
+/** @typedef {{ owner_email: string, google_email: string | null, scopes: string | null, refresh_token_enc: string, status: string, last_error: string | null, created_at: string, updated_at: string, last_used_at?: string | null }} GoogleConnectionRow A google_connections row */
+/** @typedef {{ token?: string, expiresAt?: number, pending?: Promise<string> }} HeldAccessToken */
+
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<GoogleConnectionRow | null>} */
 export async function loadGoogleConnection(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM google_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {{ refreshToken: string, scope: string, googleEmail: string }} grant */
 export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scope, googleEmail }) {
   const now = new Date().toISOString();
   const sealed = await sealSecret(env, refreshToken, tokenContext(ownerEmail));
@@ -31,6 +36,7 @@ export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scop
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} message */
 async function markNeedsReconnect(env, ownerEmail, message) {
   forgetAccessToken(ownerEmail);
   await env.WAITLIST_DB.prepare(
@@ -41,6 +47,7 @@ async function markNeedsReconnect(env, ownerEmail, message) {
     .run();
 }
 
+/** @param {Env} env @param {string} outcome */
 async function recordTokenOutcome(env, outcome) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO google_token_outcomes (day, outcome, count) VALUES (?, ?, 1)
@@ -51,7 +58,9 @@ async function recordTokenOutcome(env, outcome) {
     .catch(() => {});
 }
 
+/** @param {Env} env @param {string} [day] */
 export async function googleTokenOutcomes(env, day = new Date().toISOString().slice(0, 10)) {
+  /** @type {D1Result<{ outcome: string, count: number | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT outcome, count FROM google_token_outcomes WHERE day = ?`
   )
@@ -62,6 +71,7 @@ export async function googleTokenOutcomes(env, day = new Date().toISOString().sl
 
 const ACCESS_TOKEN_EARLY_MS = 5 * 60_000;
 const ACCESS_TOKEN_FALLBACK_SECONDS = 3_000;
+/** @type {Map<string, HeldAccessToken>} */
 const accessTokens = new Map();
 
 /** @param {string} ownerEmail drops the cached access token, so the next call asks Google again */
@@ -81,7 +91,8 @@ export async function accessTokenFor(env, connection) {
   }
   const key = `${String(connection.owner_email).toLowerCase()}\u0000${connection.refresh_token_enc}`;
   const held = accessTokens.get(key);
-  if (held && (held.pending || held.expiresAt - ACCESS_TOKEN_EARLY_MS > Date.now())) return held.pending || held.token;
+  if (held && (held.pending || Number(held.expiresAt) - ACCESS_TOKEN_EARLY_MS > Date.now()))
+    return /** @type {Promise<string> | string} a held entry has pending or token */ (held.pending || held.token);
   const pending = refreshedAccessToken(env, connection).then(
     ({ token, expiresIn }) => {
       if (accessTokens.get(key)?.pending === pending)
@@ -97,6 +108,8 @@ export async function accessTokenFor(env, connection) {
   return pending;
 }
 
+/** @param {Env} env @param {{ owner_email: string, refresh_token_enc: string }} connection
+ * @returns {Promise<{ token: string, expiresIn: number }>} */
 async function refreshedAccessToken(env, connection) {
   const context = tokenContext(connection.owner_email);
   const { plain: refreshToken, previousKey } = await openSecretWithKey(env, connection.refresh_token_enc, context);
@@ -104,7 +117,9 @@ async function refreshedAccessToken(env, connection) {
     await env.WAITLIST_DB.prepare(`UPDATE google_connections SET refresh_token_enc = ? WHERE owner_email = ?`)
       .bind(await sealSecret(env, refreshToken, context), connection.owner_email)
       .run()
-      .catch((error) => console.error("Google token re-seal failed", error?.message));
+      .catch((/** @type {{ message?: string } | undefined} */ error) =>
+        console.error("Google token re-seal failed", error?.message)
+      );
   }
   let reason = "The saved Google sign-in can no longer be read. Reconnect.";
   if (refreshToken) {
@@ -144,6 +159,7 @@ const PENDING_REVOKE_CONTEXT = "google-pending-revoke";
 const PENDING_REVOKE_MAX_ATTEMPTS = 6;
 const PENDING_REVOKE_BATCH = 20;
 
+/** @param {string} refreshToken */
 function revokeAtGoogle(refreshToken) {
   return googleFetch(REVOKE_URL, {
     method: "POST",
@@ -155,6 +171,7 @@ function revokeAtGoogle(refreshToken) {
   );
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function disconnectGoogle(env, ownerEmail) {
   forgetAccessToken(ownerEmail);
   const connection = await loadGoogleConnection(env, ownerEmail);
@@ -183,7 +200,9 @@ export async function disconnectGoogle(env, ownerEmail) {
   return { revokedAtGoogle, revokeRetrying: pending.length > 0 };
 }
 
+/** @param {Env} env @param {Date} [now] */
 export async function retryPendingGoogleRevokes(env, now = new Date()) {
+  /** @type {D1Result<{ id: string, token_enc: string, attempts: number | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, token_enc, attempts FROM google_pending_revokes WHERE next_attempt_at <= ? ORDER BY next_attempt_at
       LIMIT ${PENDING_REVOKE_BATCH}`

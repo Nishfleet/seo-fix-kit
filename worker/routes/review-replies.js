@@ -10,6 +10,7 @@ import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 const loadReport = ownedLocalReport;
 
+/** @param {Request} request @param {Env} env */
 export async function getReportReviews(request, env) {
   const loaded = await loadReport(request, env);
   if (loaded.response) return loaded.response;
@@ -23,6 +24,7 @@ export async function getReportReviews(request, env) {
   return jsonNoStore({ ok: true, ...result });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function draftReportReviewReplies(request, env) {
   const loaded = await loadReport(request, env);
   if (loaded.response) return loaded.response;
@@ -43,6 +45,7 @@ export async function draftReportReviewReplies(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function postReportReviewReply(request, env) {
   const loaded = await loadReport(request, env);
   if (loaded.response) return loaded.response;
@@ -62,6 +65,7 @@ export async function postReportReviewReply(request, env) {
 
 const WATCH_PLANS = new Set(["agency_workspace", "proof_monitoring", "founder"]);
 
+/** @param {Request} request @param {Env} env */
 async function loadWatchSite(request, env) {
   const loaded = await loadReport(request, env);
   if (loaded.response) return loaded;
@@ -69,12 +73,14 @@ async function loadWatchSite(request, env) {
   return { ...loaded, plan, site: loaded.host.replace(/^www\./, ""), allowed: WATCH_PLANS.has(plan) };
 }
 
+/** @param {{ mode?: string | null, checked_at?: string | null } | null | undefined} watch @param {string} plan */
 const watchView = (watch, plan) => ({
   mode: watch?.mode || "off",
   checkedAt: watch?.checked_at || "",
   every: plan === "agency_workspace" ? "hour" : "day"
 });
 
+/** @param {Request} request @param {Env} env */
 export async function getReportReviewWatch(request, env) {
   const loaded = await loadWatchSite(request, env);
   if (loaded.response) return loaded.response;
@@ -84,6 +90,7 @@ export async function getReportReviewWatch(request, env) {
   return jsonNoStore({ ok: true, watch: watchView(watch, loaded.plan), replies });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function putReportReviewWatch(request, env) {
   const loaded = await loadWatchSite(request, env);
   if (loaded.response) return loaded.response;
@@ -99,6 +106,7 @@ export async function putReportReviewWatch(request, env) {
   return jsonNoStore({ ok: true, watch: watchView(result.watch, loaded.plan) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function undoReportAutoReply(request, env) {
   const loaded = await loadWatchSite(request, env);
   if (loaded.response) return loaded.response;
@@ -113,6 +121,7 @@ export async function undoReportAutoReply(request, env) {
   return result.ok ? jsonNoStore({ ok: true }) : jsonNoStore({ error: result.error }, result.status || 400);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getReportReviewThemes(request, env) {
   const loaded = await loadReport(request, env);
   if (loaded.response) return loaded.response;
@@ -122,6 +131,7 @@ export async function getReportReviewThemes(request, env) {
   return jsonNoStore({ ok: true, themes: await latestReviewThemes(env, loaded.ownerEmail, loaded.host) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function runReportReviewThemes(request, env) {
   const loaded = await loadReport(request, env);
   if (loaded.response) return loaded.response;

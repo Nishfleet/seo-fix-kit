@@ -27,6 +27,12 @@ import { reportJsonForRow } from "./report-data.js";
 import { cleanText, parseJson } from "./text.js";
 import { body, text, z } from "./validation.js";
 
+/** @typedef {{ ownerEmail: string }} RepairAccess */
+/** @typedef {import("../../shared/repair-queue.js").RepairReport & { id?: unknown, reportId?: unknown, report_id?: unknown }} RepairReport The saved audit report, as the repair queue and the shared repair rules read it */
+/** @typedef {{ id: string, report_id: string, queue_item_id: string, approval_state: string, execution_state: string, rerun_report_id: string | null, approved_at: string | null, applied_at: string | null, [column: string]: unknown }} RepairActionRow A repair_agent_actions row (SELECT *) */
+/** @typedef {{ ok: false, error: string, status: number }} RepairActionError */
+/** @typedef {{ decision: string, decidedBy: string, note?: string }} ClientDecision A client's decision from the agency portal */
+
 const repairQueueItemFields = {
   issueId: text(160),
   issue_id: text(160),
@@ -64,10 +70,15 @@ const RepairActionPatchBody = body({
   last_rerun_report_id: z.string().nullish()
 });
 
+/** @param {Env} env @param {RepairAccess} access @param {string} reportId @param {RepairReport | undefined} report @param {unknown} [body]
+ * @returns {Promise<{ ok: true } | RepairActionError>} */
 async function saveRepairQueueItems(env, access, reportId, report, body = {}) {
   const items = await ensureRepairQueueRows(env, access, reportId, report);
   const normalized = normalizeRepairQueuePatchItems(body, items);
-  if (!normalized.ok) return repairActionError(normalized.error, normalized.status || 400);
+  if (!normalized.ok) {
+    const failed = /** @type {RepairActionError} only the error result has ok false */ (normalized);
+    return repairActionError(failed.error, failed.status || 400);
+  }
   const now = new Date().toISOString();
   const update = normalized.update;
   const statement = env.WAITLIST_DB.prepare(
@@ -92,6 +103,9 @@ async function saveRepairQueueItems(env, access, reportId, report, body = {}) {
   return { ok: true };
 }
 
+/** @param {Env} env @param {RepairAccess} access @param {string} reportId @param {RepairReport | undefined} report
+ * @param {{ issueId?: unknown, issue_id?: unknown, proposedChange?: unknown, proposed_change?: unknown, acceptance?: unknown, [key: string]: unknown }} [body]
+ * @returns {Promise<{ ok: true, status: number, action: Record<string, unknown>, events: string[] } | RepairActionError>} */
 async function createRepairActionRecord(env, access, reportId, report, body = {}) {
   const items = await ensureRepairQueueRows(env, access, reportId, report);
   const issueId = cleanText(body.issueId || body.issue_id || "", 160);
@@ -104,7 +118,10 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
   );
   if (!proposedChange) return repairActionError("Add the proposed change before saving this draft.", 400);
   const normalized = normalizeRepairActionCreateInput(body, item);
-  if (!normalized.ok) return repairActionError(normalized.error, normalized.status || 400);
+  if (!normalized.ok) {
+    const failed = /** @type {RepairActionError} only the error result has ok false */ (normalized);
+    return repairActionError(failed.error, failed.status || 400);
+  }
 
   const now = new Date().toISOString();
   const action = {
@@ -171,7 +188,11 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
   return { ok: true, status: 201, action, events: ["repair_action.drafted"] };
 }
 
+/** @param {Env} env @param {RepairAccess} access @param {string} reportId @param {RepairReport | undefined} report @param {string} actionId @param {unknown} [body]
+ * @param {{ client?: ClientDecision | null }} [options]
+ * @returns {Promise<{ ok: true, action: Record<string, unknown>, events: string[] } | RepairActionError>} */
 async function updateRepairActionRecord(env, access, reportId, report, actionId, body = {}, options = {}) {
+  /** @type {RepairActionRow | null} */
   const action = await env.WAITLIST_DB.prepare(
     `SELECT * FROM repair_agent_actions WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
@@ -180,7 +201,10 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
   if (!action?.id) return repairActionError("Action not found.", 404);
 
   const normalized = normalizeRepairActionPatch(body, action);
-  if (!normalized.ok) return repairActionError(normalized.error, normalized.status || 400);
+  if (!normalized.ok) {
+    const failed = /** @type {RepairActionError} only the error result has ok false */ (normalized);
+    return repairActionError(failed.error, failed.status || 400);
+  }
   const { approvalState, executionState, rerunState, rerunReportId } = normalized;
   const now = new Date().toISOString();
   if (rerunProofBlockedByNewApply(action, executionState, rerunState)) {
@@ -279,6 +303,7 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
   return { ok: true, action: patchedAction, events };
 }
 
+/** @param {Env} env @param {RepairAccess} access @param {string} reportId @param {RepairReport | undefined} report */
 async function ensureRepairQueueRows(env, access, reportId, report) {
   const [savedRows, actionRows] = await Promise.all([
     env.WAITLIST_DB.prepare(`SELECT * FROM repair_queue_items WHERE report_id = ? AND owner_email = ?`)
@@ -348,6 +373,8 @@ async function ensureRepairQueueRows(env, access, reportId, report) {
   return deriveRepairQueueItems(report, freshRows.results, freshActions.results);
 }
 
+/** @param {D1Database} db @param {RepairAccess} access @param {string} reportId @param {string} queueItemId
+ * @param {{ approvalState: string, executionState: string, rerunState: string, rerunReportId: string, now: string, actorEmail: string, clientGuard: { actionId: string, at: string, by: string } | null }} state */
 function queueUpdateFromActionStateStatement(db, access, reportId, queueItemId, state) {
   const status = queueStatusFromActionState(state);
   const guard = state.clientGuard;
@@ -373,9 +400,12 @@ function queueUpdateFromActionStateStatement(db, access, reportId, queueItemId, 
     );
 }
 
+/** @param {({ meta?: { changes?: number }, changes?: number } | undefined)[]} [results] @param {number} [index] */
 const mutationChangeCount = (results = [], index = 0) =>
   Number(results?.[index]?.meta?.changes ?? results?.[index]?.changes ?? 0);
 
+/** @param {Env} env @param {RepairAccess} access @param {string} reportId @param {RepairReport} [referenceReport] @param {string} [sourceReportId]
+ * @param {{ freshAfterMs?: number, issue?: unknown, rerunState?: string }} [options] */
 async function ownerHasReport(env, access, reportId, referenceReport = {}, sourceReportId = "", options = {}) {
   if (!cleanRerunReportId(reportId)) return false;
   const referenceReportId = cleanRerunReportId(
@@ -409,8 +439,10 @@ async function ownerHasReport(env, access, reportId, referenceReport = {}, sourc
   return true;
 }
 
+/** @param {string} error @param {number} [status] @returns {RepairActionError} */
 const repairActionError = (error, status = 400) => ({ ok: false, error, status });
 
+/** @param {string} rawUrl @param {string} prefix @param {string} suffix */
 function repairActionPathParts(rawUrl, prefix, suffix) {
   const pathname = new URL(rawUrl).pathname;
   const marker = "/repair-actions/";
@@ -423,25 +455,28 @@ function repairActionPathParts(rawUrl, prefix, suffix) {
   );
 }
 
+/** @param {{ markdown?: unknown, filename?: unknown, contentType?: unknown, [field: string]: unknown }} doc an ok repair document */
 const markdownDownload = (doc) =>
-  new Response(doc.markdown, {
+  new Response(/** @type {string} an ok repair document's markdown */ (doc.markdown), {
     status: 200,
     headers: secureHeaders({
       "cache-control": "no-store",
       "content-disposition": `attachment; filename="${doc.filename}"`,
-      "content-type": doc.contentType,
+      "content-type": /** @type {string} */ (doc.contentType),
       "x-robots-tag": "noindex, nofollow"
     })
   });
 
+/** @param {{ env: Env, ownerEmail: string, ctx?: { waitUntil?: (promise: Promise<unknown>) => void } | null, report: unknown, label: string }} context
+ * @param {string} eventType @param {object} [action] */
 function scheduleRepairActionWebhook({ env, ownerEmail, ctx, report, label }, eventType, action = {}) {
   const delivery = deliverApiWebhooks(env, ownerEmail, eventType, repairActionWebhookPayload(action, report)).catch(
     (error) => {
       console.error(label, {
         eventType,
-        actionId: action?.id || "",
-        reportId: action?.report_id || "",
-        error: error?.message || String(error)
+        actionId: /** @type {{ id?: unknown }} */ (action)?.id || "",
+        reportId: /** @type {{ report_id?: unknown }} */ (action)?.report_id || "",
+        error: /** @type {Error | undefined} */ (error)?.message || String(error)
       });
     }
   );

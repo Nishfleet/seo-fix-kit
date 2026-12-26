@@ -21,11 +21,16 @@ const READINESS_DAYS = 6;
 const USER_AGENT = "SEOFixKitBot/1.0 (+https://seofixkit.com/bot)";
 const MCP_REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers";
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} AgentFetcher */
+/** @typedef {import("../../shared/coding-agent-visibility.js").PackageRef} PackageRef */
+
+/** @param {Response} response @param {number} limit */
 async function readCapped(response, limit) {
   const text = await response.text().catch(() => "");
   return text.slice(0, limit);
 }
 
+/** @param {string} url @param {AgentFetcher} fetcher @param {(hostname: string) => Promise<boolean>} resolver */
 async function readDocsPage(url, fetcher, resolver) {
   try {
     const { response, finalUrl } = await fetchPublicUrl(
@@ -47,11 +52,13 @@ async function readDocsPage(url, fetcher, resolver) {
   }
 }
 
+/** @param {PackageRef} pkg */
 const registryUrl = (pkg) =>
   pkg.manager === "pypi"
     ? `https://pypi.org/pypi/${encodeURIComponent(pkg.name)}/json`
     : `https://registry.npmjs.org/${pkg.name.startsWith("@") ? `@${encodeURIComponent(pkg.name.slice(1))}` : encodeURIComponent(pkg.name)}`;
 
+/** @param {PackageRef} pkg @param {AgentFetcher} fetcher */
 async function published(pkg, fetcher) {
   try {
     const response = await fetcher(registryUrl(pkg), {
@@ -64,6 +71,7 @@ async function published(pkg, fetcher) {
   }
 }
 
+/** @param {string | null | undefined} url */
 function hostOf(url) {
   try {
     return new URL(url || "").hostname.toLowerCase();
@@ -72,6 +80,7 @@ function hostOf(url) {
   }
 }
 
+/** @param {unknown} value */
 const slug = (value) =>
   String(value || "")
     .toLowerCase()
@@ -99,6 +108,7 @@ export function brandMcpServer(payload, brand = {}) {
   return null;
 }
 
+/** @param {{ name?: string, host?: string }} brand @param {AgentFetcher} fetcher */
 async function mcpRegistryEntry(brand, fetcher) {
   const term = slug(brand.name) || slug(String(brand.host || "").split(".")[0]);
   if (term.length < 3) return null;
@@ -120,7 +130,7 @@ async function mcpRegistryEntry(brand, fetcher) {
  * @returns {Promise<any>} the coding agent readiness checklist, from the saved report plus a fresh read of up to
  *   three docs pages (without JavaScript), npm and PyPI lookups and an MCP Registry search */
 export async function readCodingAgentReadiness(report, signals, brand, fetcher) {
-  const resolver = (hostname) => resolvesToPrivateAddress(hostname, fetcher);
+  const resolver = (/** @type {string} */ hostname) => resolvesToPrivateAddress(hostname, fetcher);
   const urls = [...new Set([signals.quickstartUrl, ...signals.docsUrls].filter(Boolean))].slice(
     0,
     CODING_AGENT_LIMITS.pages

@@ -112,7 +112,6 @@ TS7006: Parameter 'change' implicitly has an 'any' type.
 TS7006: Parameter 'connection' implicitly has an 'any' type.
 TS7006: Parameter 'connection' implicitly has an 'any' type.
 TS7006: Parameter 'connection' implicitly has an 'any' type.
-TS7006: Parameter 'connection' implicitly has an 'any' type.
 TS7006: Parameter 'connectionId' implicitly has an 'any' type.
 TS7006: Parameter 'connectionId' implicitly has an 'any' type.
 TS7006: Parameter 'context' implicitly has an 'any' type.

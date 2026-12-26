@@ -22,14 +22,21 @@ const PLAN_MESSAGE = "Deploy-triggered audits come with the Pro and Agency Works
 const PLAN_SQL = `SELECT 1 AS included FROM offer_entitlements WHERE owner_email = ? AND offer_key IN ('proof_monitoring',
   'agency_workspace') AND status = 'active' AND revoked_at IS NULL LIMIT 1`;
 
+/** @typedef {{ schedule_id: string, owner_email: string, target_host: string, token_hash: string, vercel_secret_sealed: string | null, netlify_secret_sealed: string | null, last_deploy_at: string | null, last_deploy_provider: string | null, last_deploy_url: string | null, last_deploy_result: string | null, last_audit_at: string | null, last_job_id: string | null, last_report_id: string | null, last_delta_json: string | null, created_at: string, updated_at: string, [column: string]: string | null }} DeployHookRow A deploy_hooks row */
+/** @typedef {{ id: string, owner_email: string, target_host: string, status: string, access_mode: string | null, [column: string]: unknown }} ScheduleRow An audit_schedules row (SELECT *), read for the columns named here */
+/** @typedef {{ provider: string, url: string, result: string, auditAt?: string, jobId?: string | { skipped: string } }} DeployFields jobId is whatever the audit starter returned: runAuditSchedule also returns { skipped } */
+
+/** @param {string} scheduleId @param {string} provider */
 const sealContext = (scheduleId, provider) => `deploy-hook:${scheduleId}:${provider}`;
 
+/** @param {Env} env @param {string} ownerEmail @param {string | null | undefined} accessMode */
 async function planIncluded(env, ownerEmail, accessMode) {
   if (await hasFounderAccess(env, ownerEmail, accessMode)) return true;
   if (!ownerEmail) return false;
   return Boolean(await env.WAITLIST_DB.prepare(PLAN_SQL).bind(ownerEmail).first());
 }
 
+/** @param {Request} request @param {Env} env @param {string} reportId */
 async function loadSite(request, env, reportId) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -37,6 +44,7 @@ async function loadSite(request, env, reportId) {
   if (!row?.target_host) return { response: json({ error: "Report not found." }, 404) };
   const ownerEmail = row.owner_email || access.ownerEmail;
   const bare = row.target_host.toLowerCase().replace(/^www\./, "");
+  /** @type {ScheduleRow | null} */
   const schedule = await env.WAITLIST_DB.prepare(
     `SELECT * FROM audit_schedules WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY status = 'active' DESC,
       updated_at DESC LIMIT 1`
@@ -44,6 +52,7 @@ async function loadSite(request, env, reportId) {
     .bind(ownerEmail, bare, `www.${bare}`)
     .first();
   const included = await planIncluded(env, ownerEmail, schedule?.access_mode || access.accessMode);
+  /** @type {DeployHookRow | null} */
   const hook = schedule
     ? await env.WAITLIST_DB.prepare(`SELECT * FROM deploy_hooks WHERE schedule_id = ? LIMIT 1`)
         .bind(schedule.id)
@@ -52,6 +61,7 @@ async function loadSite(request, env, reportId) {
   return { access, ownerEmail, schedule, included, hook };
 }
 
+/** @param {DeployHookRow | null} hook */
 function hookView(hook) {
   if (!hook) return null;
   return {
@@ -65,6 +75,7 @@ function hookView(hook) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function getDeployHook(request, env, params) {
   const site = await loadSite(request, env, params.id);
   if (site.response) return site.response;
@@ -77,6 +88,7 @@ export async function getDeployHook(request, env, params) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function createDeployHook(request, env, params) {
   const site = await loadSite(request, env, params.id);
   if (site.response) return site.response;
@@ -95,6 +107,7 @@ export async function createDeployHook(request, env, params) {
   return jsonNoStore({ ok: true, url: `${origin}/api/hooks/deploy/${token}` });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function saveDeploySecret(request, env, params) {
   const site = await loadSite(request, env, params.id);
   if (site.response) return site.response;
@@ -102,20 +115,25 @@ export async function saveDeploySecret(request, env, params) {
   if (!site.hook) return jsonNoStore({ error: "Create the deploy hook URL first." }, 400);
   const body = await request.json().catch(() => ({}));
   const provider = String(body?.provider || "");
-  if (!DEPLOY_PROVIDERS[provider]) return jsonNoStore({ error: "Pick Vercel or Netlify." }, 400);
+  if (!(/** @type {Readonly<Record<string, string | undefined>>} */ (DEPLOY_PROVIDERS)[provider]))
+    return jsonNoStore({ error: "Pick Vercel or Netlify." }, 400);
   const secret = String(body?.secret || "").trim();
   if (secret && !secretBoxConfigured(env))
     return jsonNoStore({ error: "Signing secrets are switching on soon. The secret URL works without one." }, 503);
   if (secret.length > 500) return jsonNoStore({ error: "That secret is too long." }, 400);
-  const sealed = secret ? await sealJson(env, { secret }, sealContext(site.schedule.id, provider)) : null;
+  const schedule = /** @type {ScheduleRow} loadSite reads a hook only for a schedule, and site.hook is set */ (
+    site.schedule
+  );
+  const sealed = secret ? await sealJson(env, { secret }, sealContext(schedule.id, provider)) : null;
   await env.WAITLIST_DB.prepare(
     `UPDATE deploy_hooks SET ${provider}_secret_sealed = ?, updated_at = ? WHERE schedule_id = ?`
   )
-    .bind(sealed, new Date().toISOString(), site.schedule.id)
+    .bind(sealed, new Date().toISOString(), schedule.id)
     .run();
   return jsonNoStore({ ok: true, hook: hookView({ ...site.hook, [`${provider}_secret_sealed`]: sealed }) });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function deleteDeployHook(request, env, params) {
   const site = await loadSite(request, env, params.id);
   if (site.response) return site.response;
@@ -126,6 +144,7 @@ export async function deleteDeployHook(request, env, params) {
   return jsonNoStore({ ok: true, removed: result.meta?.changes || 0 });
 }
 
+/** @param {Env} env @param {DeployHookRow} hook @param {DeployFields} fields */
 async function recordDeploy(env, hook, fields) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
@@ -146,9 +165,11 @@ async function recordDeploy(env, hook, fields) {
     .run();
 }
 
+/** @param {Request} request @param {Env} env @param {{ token?: string }} params @param {{ now?: number, startAudit?: (env: Env, schedule: ScheduleRow) => Promise<string | { skipped: string } | null | undefined> }} [options] */
 export async function receiveDeployHook(request, env, params, options = {}) {
   const token = String(params.token || "");
   if (!token.startsWith(TOKEN_PREFIX)) return json({ error: "Hook not found." }, 404);
+  /** @type {DeployHookRow | null} */
   const hook = await env.WAITLIST_DB.prepare(`SELECT * FROM deploy_hooks WHERE token_hash = ? LIMIT 1`)
     .bind(await sha256Hex(token))
     .first();
@@ -182,10 +203,11 @@ export async function receiveDeployHook(request, env, params, options = {}) {
     await recordDeploy(env, hook, { provider, url, result: verdict.ignored });
     return json({ ok: true, ignored: verdict.ignored });
   }
+  /** @type {ScheduleRow | null} */
   const schedule = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_schedules WHERE id = ? LIMIT 1`)
     .bind(hook.schedule_id)
     .first();
-  const skip = (result) =>
+  const skip = (/** @type {string} */ result) =>
     recordDeploy(env, hook, { provider, url, result }).then(() => json({ ok: true, ignored: result }));
   if (schedule?.status !== "active") return skip("Monitoring is off for this site.");
   if (!(await planIncluded(env, schedule.owner_email, schedule.access_mode))) return skip(PLAN_MESSAGE);

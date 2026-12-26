@@ -747,7 +747,14 @@ export async function backlinkReport(
       const payload = await ask(env, path, task, fetcher).catch(refund);
       const rows = parseLinks(report, payload, rivals);
       if (report !== "broken") return { rows };
-      return { rows: await verifyBrokenTargets(rows, { fetcher, privateAddressResolver }) };
+      return {
+        rows: await verifyBrokenTargets(
+          /** @type {ReturnType<typeof parseBrokenBacklinks>} report is "broken", so parseLinks used parseBrokenBacklinks */ (
+            rows
+          ),
+          { fetcher, privateAddressResolver }
+        )
+      };
     });
     return {
       report,

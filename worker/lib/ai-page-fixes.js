@@ -24,7 +24,12 @@ const TIMEOUT_MS = 120_000;
 const IMAGE_BYTES_MAX = 3_500_000;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} AiFetcher */
+/** @typedef {{ type: "base64", media_type: string, data: string }} ImageSource An image as the Messages API takes it */
+/** @typedef {{ id: string, page_url: string, kind: string, target: string | null, before_value: string | null, value: string, status: string, updated_at: string }} AiDraftRow An ai_fix_drafts row */
+
 export class AiFixError extends Error {
+  /** @param {string} message @param {number} status @param {string} code */
   constructor(message, status, code) {
     super(message);
     this.status = status;
@@ -32,19 +37,25 @@ export class AiFixError extends Error {
   }
 }
 
+/** @param {Partial<Env> | null | undefined} env */
 export const aiFixesConfigured = (env) => Boolean(env?.AI_VISIBILITY_ANTHROPIC_API_KEY);
 
+/** @template T @param {T[]} items @param {number} size */
 const chunk = (items, size) => {
+  /** @type {T[][]} */
   const out = [];
   for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size));
   return out;
 };
 
+/** @param {{ refund: (usd: number) => unknown }} allowance @param {number} usd @returns {(error: unknown) => never} */
 export const refundIfPaused = (allowance, usd) => (error) => {
   if (isAiBudgetError(error)) allowance.refund(usd);
   throw error;
 };
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode: unknown, report: { id?: string } & import("../../shared/ai-page-fixes.js").AiFixReport, kinds?: string[], pageUrls?: string[] }} input
+ * @param {{ fetcher?: AiFetcher, imageFetcher?: (src: string) => Promise<ImageSource | null>, now?: number }} [options] */
 export async function writeAiFixes(
   env,
   { ownerEmail, accessMode, report, kinds = ["meta", "alt"], pageUrls = [] },
@@ -61,10 +72,9 @@ export async function writeAiFixes(
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
   const voice = brandVoice(report);
   const chosen = new Set(pageUrls);
-  const metaUrls = (chosen.size ? [...chosen] : pagesNeedingMeta(report).map((row) => row.url)).slice(
-    0,
-    AI_FIX_LIMITS.pagesPerRun
-  );
+  const metaUrls = (
+    chosen.size ? [...chosen] : pagesNeedingMeta(report).map((/** @type {{ url: string }} */ row) => row.url)
+  ).slice(0, AI_FIX_LIMITS.pagesPerRun);
   const images = imagesNeedingAlt(report)
     .filter((image) => !chosen.size || chosen.has(image.pageUrl))
     .slice(0, AI_FIX_LIMITS.imagesPerRun);
@@ -123,6 +133,7 @@ export async function writeAiFixes(
   return { drafts, skipped, stoppedForAllowance, pagesAsked: metaUrls.length, imagesAsked: images.length };
 }
 
+/** @param {AiDraftRow} row */
 const publicDraft = (row) => ({
   id: row.id,
   pageUrl: row.page_url,
@@ -134,16 +145,19 @@ const publicDraft = (row) => ({
   updatedAt: row.updated_at
 });
 
+/** @param {Env} env @param {string} ownerEmail @param {string} reportId */
 export async function loadAiDrafts(env, ownerEmail, reportId) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM ai_fix_drafts WHERE report_id = ? AND owner_email = ? ORDER BY page_url, kind, target LIMIT 1000`
-  )
-    .bind(reportId, ownerEmail)
-    .all()
-    .catch(() => ({ results: [] }));
+  const rows = await /** @type {Promise<D1Result<AiDraftRow>>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT * FROM ai_fix_drafts WHERE report_id = ? AND owner_email = ? ORDER BY page_url, kind, target LIMIT 1000`
+    )
+      .bind(reportId, ownerEmail)
+      .all()
+  ).catch(() => ({ results: [] }));
   return (rows.results || []).map(publicDraft);
 }
 
+/** @param {Env} env @param {AiFetcher} unmetered @param {string} model @param {object} schema @param {unknown[]} content @returns {Promise<any>} the model's JSON answer (vendor JSON), or null */
 export async function callModel(env, unmetered, model, schema, content) {
   const fetcher = meteredAiFetch(env, "page-fixes", unmetered, { charged: true });
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
@@ -163,17 +177,20 @@ export async function callModel(env, unmetered, model, schema, content) {
       messages: [{ role: "user", content }]
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS)
-  }).catch((error) => {
+  }).catch((/** @type {unknown} */ error) => {
     if (isAiBudgetError(error)) throw error;
     return null;
   });
   if (!response?.ok) return null;
   const payload = await response.json().catch(() => null);
   if (!payload || payload.stop_reason === "refusal") return null;
-  const text = (payload.content || []).find((block) => block.type === "text")?.text || "";
+  const text =
+    (payload.content || []).find((/** @type {{ type?: string, text?: string }} */ block) => block.type === "text")
+      ?.text || "";
   return parseJson(text, null);
 }
 
+/** @param {string} src @returns {Promise<ImageSource | null>} */
 async function siteImageFetch(src) {
   const response = await customerSiteRequest(src, { headers: { accept: "image/*" } }, { followRedirects: true });
   if (!response.ok) return null;

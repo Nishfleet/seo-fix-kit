@@ -24,19 +24,26 @@ const BUSINESS_VERIFICATIONS_API = "https://mybusinessverifications.googleapis.c
 const PLACE_ACTIONS_API = "https://mybusinessplaceactions.googleapis.com/v1";
 export const MAX_LISTING_ACCOUNTS = 5;
 
+/** @typedef {any} GbpLocation A Business Profile location as Google sends it, plus the account it came from (vendor JSON) */
+/** @typedef {any} GbpPayload A Business Profile API answer (vendor JSON) */
+/** @typedef {{ uri?: unknown, type?: unknown, preferred?: unknown }} PlaceActionInput */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof businessReviews>>>["reviews"][number]} BusinessReview */
+
+/** @param {string | undefined} accessToken */
 export async function businessLocations(accessToken) {
   const accounts = await googleApi(accessToken, `${BUSINESS_ACCOUNTS_API}?pageSize=20`);
   const names = (accounts?.accounts || [])
-    .map((account) => String(account?.name || ""))
-    .filter((name) => /^accounts\/\d+$/.test(name))
+    .map((/** @type {GbpPayload} */ account) => String(account?.name || ""))
+    .filter((/** @type {string} */ name) => /^accounts\/\d+$/.test(name))
     .slice(0, MAX_LISTING_ACCOUNTS);
   const pages = await Promise.all(
-    names.map((name) =>
+    names.map((/** @type {string} */ name) =>
       googleApi(
         accessToken,
         `${BUSINESS_INFO_API}/${name}/locations?pageSize=100&readMask=${encodeURIComponent(BUSINESS_READ_MASK)}`
       ).then(
-        (payload) => (payload?.locations || []).map((location) => ({ ...location, account: name })),
+        (payload) =>
+          (payload?.locations || []).map((/** @type {GbpLocation} */ location) => ({ ...location, account: name })),
         () => []
       )
     )
@@ -44,11 +51,13 @@ export async function businessLocations(accessToken) {
   return { checked: true, locations: pages.flat() };
 }
 
+/** @param {GbpLocation} listing */
 export const listingPathOk = (listing) =>
   /^accounts\/\d+$/.test(listing?.account || "") && /^locations\/\d+$/.test(listing?.name || "");
 
 export const MAX_LOCATION_REVIEWS = 25;
 
+/** @param {string | undefined} accessToken @param {GbpLocation} location */
 export async function locationStatus(accessToken, location) {
   if (!/^locations\/\d+$/.test(location?.name || "")) return null;
   const voice = await googleApi(
@@ -62,6 +71,7 @@ export async function locationStatus(accessToken, location) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 export async function businessProfileStatuses(env, ownerEmail, host) {
   const found = await businessSiteListings(env, ownerEmail, host).catch(() => ({ error: "unreadable" }));
   if (found.error) return { connected: false, statuses: [] };
@@ -71,6 +81,7 @@ export async function businessProfileStatuses(env, ownerEmail, host) {
   return { connected: true, statuses: statuses.filter(Boolean) };
 }
 
+/** @param {string | undefined} accessToken @param {GbpLocation} listing @param {number} [now] */
 export async function businessPerformance(accessToken, listing, now = Date.now()) {
   if (!/^locations\/\d+$/.test(listing?.name || "")) return null;
   const ranges = performanceRanges(now);
@@ -87,6 +98,7 @@ export async function businessPerformance(accessToken, listing, now = Date.now()
   return summarizePerformance(series, keywords, ranges);
 }
 
+/** @param {GbpPayload} reply A review's reviewReply */
 export function reviewReplyStatus(reply) {
   const state = String(reply?.reviewReplyState || reply?.state || "").toUpperCase();
   const violation = reply?.policyViolation;
@@ -104,6 +116,7 @@ export function reviewReplyStatus(reply) {
   };
 }
 
+/** @param {string | undefined} accessToken @param {GbpLocation} listing @param {boolean} [withText] */
 export async function businessReviews(accessToken, listing, withText = false) {
   if (!listingPathOk(listing)) return null;
   const payload = await googleApi(
@@ -113,7 +126,7 @@ export async function businessReviews(accessToken, listing, withText = false) {
   return {
     averageRating: Number(payload?.averageRating || 0),
     totalReviewCount: Number(payload?.totalReviewCount || 0),
-    reviews: (payload?.reviews || []).map((review) => ({
+    reviews: (payload?.reviews || []).map((/** @type {GbpPayload} */ review) => ({
       id: String(review?.reviewId || ""),
       starRating: String(review?.starRating || ""),
       createTime: String(review?.createTime || ""),
@@ -128,6 +141,7 @@ export async function businessReviews(accessToken, listing, withText = false) {
   };
 }
 
+/** @param {GbpPayload[]} items @param {string} field */
 const newest = (items, field) =>
   items
     .map((item) => String(item?.[field] || ""))
@@ -135,6 +149,7 @@ const newest = (items, field) =>
     .sort()
     .at(-1) || "";
 
+/** @param {string | undefined} accessToken @param {GbpLocation} listing */
 export async function listingExtras(accessToken, listing) {
   const base = `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}`;
   const [attributes, media, posts, updated, placeActions] = await Promise.all([
@@ -167,6 +182,7 @@ export async function listingExtras(accessToken, listing) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 async function businessListingFor(env, ownerEmail, host) {
   if (!googleConfigured(env) || !ownerEmail) return { error: "Connect Google Business Profile first." };
   const connection = await loadGoogleConnection(env, ownerEmail);
@@ -180,6 +196,7 @@ async function businessListingFor(env, ownerEmail, host) {
   return { accessToken, listing };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 export async function businessProfileAddress(env, ownerEmail, host) {
   const found = await businessListingFor(env, ownerEmail, host).catch(() => ({ error: "unreadable" }));
   if (found.error) return null;
@@ -191,6 +208,7 @@ export async function businessProfileAddress(env, ownerEmail, host) {
     : null;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 export async function businessSiteListings(env, ownerEmail, host) {
   const found = await businessListingFor(env, ownerEmail, host);
   if (found.error) return { error: found.error, listings: [] };
@@ -201,13 +219,16 @@ export async function businessSiteListings(env, ownerEmail, host) {
   return { accessToken: found.accessToken, listings: [found.listing, ...others].slice(0, 50) };
 }
 
+/** @param {unknown} name */
 const locationPathOk = (name) => /^locations\/\d+$/.test(String(name || ""));
 
+/** @param {string | undefined} accessToken @param {string} name @param {string} readMask */
 export async function readBusinessLocation(accessToken, name, readMask) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   return googleApi(accessToken, `${BUSINESS_INFO_API}/${name}?readMask=${encodeURIComponent(readMask)}`);
 }
 
+/** @param {string | undefined} accessToken @param {string} name @param {string} readMask */
 export async function googleUpdatedBusinessLocation(accessToken, name, readMask) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   return googleApi(
@@ -216,6 +237,7 @@ export async function googleUpdatedBusinessLocation(accessToken, name, readMask)
   );
 }
 
+/** @param {string | undefined} accessToken @param {string} name @param {unknown} body */
 export async function patchBusinessLocation(accessToken, name, body, updateMask) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const response = await googleFetch(`${BUSINESS_INFO_API}/${name}?updateMask=${encodeURIComponent(updateMask)}`, {
@@ -227,12 +249,14 @@ export async function patchBusinessLocation(accessToken, name, body, updateMask)
   return response.json();
 }
 
+/** @param {string | undefined} accessToken @param {string} name */
 export async function readBusinessAttributes(accessToken, name) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const payload = await googleApi(accessToken, `${BUSINESS_INFO_API}/${name}/attributes`);
   return Array.isArray(payload?.attributes) ? payload.attributes : [];
 }
 
+/** @param {string | undefined} accessToken @param {string} name @param {unknown} attributes */
 export async function updateBusinessAttributes(accessToken, name, attributes, attributeMask) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const response = await googleFetch(
@@ -247,6 +271,7 @@ export async function updateBusinessAttributes(accessToken, name, attributes, at
   return response.json();
 }
 
+/** @param {string | undefined} accessToken @param {string} name */
 export async function listPlaceActionLinks(accessToken, name) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const rows = [];
@@ -261,8 +286,10 @@ export async function listPlaceActionLinks(accessToken, name) {
   return cleanPlaceActions(rows);
 }
 
+/** @param {unknown} name */
 const placeActionPathOk = (name) => /^locations\/\d+\/placeActionLinks\/[A-Za-z0-9_-]{1,200}$/.test(String(name || ""));
 
+/** @param {string | undefined} accessToken @param {string} name @param {PlaceActionInput} link */
 export async function createPlaceActionLink(accessToken, name, link) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const payload = await googleApi(accessToken, `${PLACE_ACTIONS_API}/${name}/placeActionLinks`, {
@@ -273,6 +300,7 @@ export async function createPlaceActionLink(accessToken, name, link) {
   return cleanPlaceActions([payload])[0] || null;
 }
 
+/** @param {string | undefined} accessToken @param {string} linkName @param {PlaceActionInput} link */
 export async function patchPlaceActionLink(accessToken, linkName, link) {
   if (!placeActionPathOk(linkName)) throw new GoogleApiError("Unknown link.", { status: 400 });
   const response = await googleFetch(`${PLACE_ACTIONS_API}/${linkName}?updateMask=uri,isPreferred`, {
@@ -284,6 +312,7 @@ export async function patchPlaceActionLink(accessToken, linkName, link) {
   return cleanPlaceActions([await response.json()])[0] || null;
 }
 
+/** @param {string | undefined} accessToken @param {string} linkName */
 export async function deletePlaceActionLink(accessToken, linkName) {
   if (!placeActionPathOk(linkName)) throw new GoogleApiError("Unknown link.", { status: 400 });
   const response = await googleFetch(`${PLACE_ACTIONS_API}/${linkName}`, {
@@ -294,21 +323,24 @@ export async function deletePlaceActionLink(accessToken, linkName) {
   return true;
 }
 
+/** @param {string | undefined} accessToken @param {string} name */
 export async function businessAttributeOptions(accessToken, name) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const params = new URLSearchParams({ parent: name, languageCode: "en", pageSize: "200" });
   const payload = await googleApi(accessToken, `${BUSINESS_INFO_API}/attributes?${params}`);
   return (payload?.attributeMetadata || [])
     .filter(
-      (row) => row?.valueType === "BOOL" && !row.deprecated && /^attributes\/[a-z0-9_]{2,100}$/.test(row.parent || "")
+      (/** @type {GbpPayload} */ row) =>
+        row?.valueType === "BOOL" && !row.deprecated && /^attributes\/[a-z0-9_]{2,100}$/.test(row.parent || "")
     )
-    .map((row) => ({
+    .map((/** @type {GbpPayload} */ row) => ({
       name: String(row.parent),
       label: cleanText(row.displayName || "", 120),
       group: cleanText(row.groupDisplayName || "", 80)
     }));
 }
 
+/** @param {string | undefined} accessToken @param {GbpLocation} listing @param {unknown} sourceUrl */
 export async function addBusinessPhoto(accessToken, listing, sourceUrl) {
   if (!listingPathOk(listing)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const payload = await googleApi(accessToken, `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}/media`, {
@@ -319,6 +351,7 @@ export async function addBusinessPhoto(accessToken, listing, sourceUrl) {
   return String(payload?.name || "");
 }
 
+/** @param {string | undefined} accessToken @param {unknown} mediaName */
 export async function deleteBusinessPhoto(accessToken, mediaName) {
   if (!/^accounts\/\d+\/locations\/\d+\/media\/[A-Za-z0-9_-]{4,200}$/.test(String(mediaName || "")))
     throw new GoogleApiError("Unknown photo.", { status: 400 });
@@ -330,6 +363,7 @@ export async function deleteBusinessPhoto(accessToken, mediaName) {
   return true;
 }
 
+/** @param {string | undefined} accessToken @param {unknown} query @param {string} [regionCode] */
 export async function searchBusinessCategories(accessToken, query, regionCode = "US") {
   const params = new URLSearchParams({
     regionCode: /^[A-Z]{2}$/.test(regionCode) ? regionCode : "US",
@@ -341,12 +375,13 @@ export async function searchBusinessCategories(accessToken, query, regionCode = 
       .slice(0, 60)}`
   });
   const payload = await googleApi(accessToken, `${BUSINESS_INFO_API}/categories?${params}`);
-  return (payload?.categories || []).map((row) => ({
+  return (payload?.categories || []).map((/** @type {GbpPayload} */ row) => ({
     name: String(row?.name || ""),
     displayName: cleanText(row?.displayName || "", 120)
   }));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 export async function unansweredBusinessReviews(env, ownerEmail, host) {
   const found = await businessListingFor(env, ownerEmail, host);
   if (found.error) return { connected: false, error: found.error, reviews: [] };
@@ -354,11 +389,13 @@ export async function unansweredBusinessReviews(env, ownerEmail, host) {
   return {
     connected: true,
     business: String(found.listing.title || ""),
-    reviews: (reviews?.reviews || []).filter((review) => !review.replied && review.id),
-    waiting: (reviews?.reviews || []).filter((review) => review.replyState === "pending").length
+    reviews: (reviews?.reviews || []).filter((/** @type {BusinessReview} */ review) => !review.replied && review.id),
+    waiting: (reviews?.reviews || []).filter((/** @type {BusinessReview} */ review) => review.replyState === "pending")
+      .length
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {number} [limit] */
 export async function businessReviewTexts(env, ownerEmail, host, limit = 150) {
   const found = await businessListingFor(env, ownerEmail, host);
   if (found.error) return { connected: false, reviews: [] };
@@ -377,7 +414,10 @@ export async function businessReviewTexts(env, ownerEmail, host, limit = 150) {
     for (const review of payload?.reviews || [])
       reviews.push({
         id: String(review?.reviewId || ""),
-        stars: { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 }[review?.starRating] || 0,
+        stars:
+          /** @type {Record<string, number | undefined>} */ ({ ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 })[
+            review?.starRating
+          ] || 0,
         text: cleanText(review?.comment || "", 2000)
       });
     pageToken = String(payload?.nextPageToken || "");
@@ -386,6 +426,7 @@ export async function businessReviewTexts(env, ownerEmail, host, limit = 150) {
   return { connected: true, business: String(found.listing.title || ""), reviews: reviews.slice(0, limit) };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {string} reviewId */
 export async function deleteBusinessReviewReply(env, ownerEmail, host, reviewId) {
   if (!/^[A-Za-z0-9_-]{4,200}$/.test(reviewId)) return { ok: false, error: "Unknown review." };
   const found = await businessListingFor(env, ownerEmail, host);
@@ -398,6 +439,7 @@ export async function deleteBusinessReviewReply(env, ownerEmail, host, reviewId)
   return { ok: true };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {string} reviewId @param {string} comment */
 export async function replyToBusinessReview(env, ownerEmail, host, reviewId, comment) {
   if (!/^[A-Za-z0-9_-]{4,200}$/.test(reviewId)) return { ok: false, error: "Unknown review." };
   const found = await businessListingFor(env, ownerEmail, host);
@@ -414,6 +456,7 @@ export async function replyToBusinessReview(env, ownerEmail, host, reviewId, com
   return { ok: true };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {unknown} body */
 export async function publishBusinessPost(env, ownerEmail, host, body) {
   const found = await businessListingFor(env, ownerEmail, host);
   if (found.error) return { ok: false, error: found.error };
