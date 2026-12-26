@@ -452,7 +452,11 @@
 
 /* Round 4b. Paging on the Reports, Sites, site Reports and site Pages lists: the live button keeps its frame, the
    one that can't go anywhere loses it and turns grey, so Previous and Next can never look alike. */
-:root[data-look="new"] .app-shell :is(.rl-pager, .nl-list-pager) .app-button-secondary:disabled {
+/* The unavailable button is aria-disabled rather than disabled so it keeps focus after the last page turn. */
+:root[data-look="new"]
+  .app-shell
+  :is(.rl-pager, .nl-list-pager, .agency-nl-pager)
+  .app-button-secondary:is(:disabled, [aria-disabled="true"]) {
   background: none;
   border-color: transparent;
   color: var(--ink-3);

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { fieldLabel } from "../../../shared/fix-apply/ops.js";
 import { decideAutopilotRun, loadAutopilot, saveAutopilot } from "../../lib/requests.js";
+import { Link } from "../../lib/router.jsx";
 
 const RUN_LABELS = {
   kept: "Every change checked live",
@@ -73,7 +74,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       <details className="cms-edge">
         <summary>Autopilot</summary>
         <p>
-          {data.planMessage} <a href="/beta/billing">See plans</a>
+          {data.planMessage} <Link to="/beta/billing">See plans</Link>
         </p>
       </details>
     );

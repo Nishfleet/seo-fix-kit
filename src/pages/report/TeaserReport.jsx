@@ -15,6 +15,7 @@ import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
 import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
+import { Link } from "../../lib/router.jsx";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
@@ -354,9 +355,9 @@ export function TeaserReport({ report }) {
                   ? "Unlock the fix"
                   : `Unlock all ${formatCount(stakes.total)} fixes`}
             </button>
-            <a className="app-button-secondary" href="/beta/billing">
+            <Link className="app-button-secondary" to="/beta/billing">
               See plans
-            </a>
+            </Link>
             {message && <small className={`checkout-message ${status}`}>{message}</small>}
             {pricing.status === "error" && <small className="checkout-message error">{pricing.message}</small>}
           </span>
@@ -529,9 +530,9 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                 >
                   {buttonText}
                 </button>
-                <a className="rnl-link" href="/beta/billing">
+                <Link className="rnl-link" to="/beta/billing">
                   Or see plans that unlock every report
-                </a>
+                </Link>
                 {message && <small className={`checkout-message ${status}`}>{message}</small>}
                 {pricing.status === "error" && <small className="checkout-message error">{pricing.message}</small>}
                 <p className="nl-caption">We don&rsquo;t guarantee rankings or traffic.</p>

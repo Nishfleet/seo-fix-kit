@@ -134,11 +134,11 @@ function NextFixes({ items, nextAction, toFixByReport }) {
       <div className="home-section-head">
         <h2 id="home-fixes-title">Fix next</h2>
         {nextAction?.href && (
-          <a className="app-card-link" href={nextAction.href}>
+          <Link className="app-card-link" to={nextAction.href}>
             {more
               ? `${more.toLocaleString("en-US")} ${shownThere ? "more" : "to fix"} in the report`
               : "Open the report"}
-          </a>
+          </Link>
         )}
       </div>
       <ol className="home-fixes">
@@ -147,7 +147,7 @@ function NextFixes({ items, nextAction, toFixByReport }) {
           const href = group.hosts.length > 1 ? "/beta/reports" : item.reportPath || nextAction?.href || "/beta";
           return (
             <li key={item.id}>
-              <a href={href}>
+              <Link to={href}>
                 <span className={`home-dot ${item.severity || "notice"}`} aria-hidden="true" />
                 <span className="home-fix-text">
                   <strong>{group.count > 1 && item.title ? group.key : item.title || item.nextActionLabel}</strong>
@@ -159,7 +159,7 @@ function NextFixes({ items, nextAction, toFixByReport }) {
                 <span className="home-fix-cta">
                   {group.hosts.length > 1 ? "See the sites" : item.nextActionLabel || "Open"} →
                 </span>
-              </a>
+              </Link>
             </li>
           );
         })}

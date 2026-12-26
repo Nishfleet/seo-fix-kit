@@ -8,6 +8,7 @@ import { pageStartedAt, readOrCreateFunnelKey, sendAccessBeacon } from "../lib/b
 import { usePaywallPlans } from "../lib/paywall.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchPublicPlans, postAccessRequest } from "../lib/public-requests.js";
+import { Link } from "../lib/router.jsx";
 import "./landing.css";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
@@ -594,9 +595,9 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
         {status === "success" && codeEmail && (
           <>
             {" "}
-            <a className="inline-link" href={`/beta?code=1&email=${encodeURIComponent(codeEmail)}`}>
+            <Link className="inline-link" to={`/beta?code=1&email=${encodeURIComponent(codeEmail)}`}>
               Enter the code instead
-            </a>
+            </Link>
           </>
         )}
       </p>

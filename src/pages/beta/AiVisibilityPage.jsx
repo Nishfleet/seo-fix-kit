@@ -54,6 +54,8 @@ import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
+import { Link } from "../../lib/router.jsx";
+import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -212,9 +214,9 @@ const Locked = () => (
         Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how often
         a competitor is named instead, and which sites they quote. Included with the Pro and Agency Workspace plans.
       </p>
-      <a className="app-button" href="/beta/billing">
+      <Link className="app-button" to="/beta/billing">
         See plans
-      </a>
+      </Link>
     </section>
   </div>
 );
@@ -623,11 +625,12 @@ function Questions({ summary, engines, onOpen }) {
   const [tab, setTab] = useUrlState("questions", "all", { push: true });
   const [all, setAll] = useState(false);
   const current = tabs.find((entry) => entry.key === tab) || tabs[0];
+  const tabList = useSelectedTabFocus(current.key);
   const shown = all ? current.rows : current.rows.slice(0, ROWS_SHOWN);
   const tableId = useId();
   return (
     <div className="aiv-questions">
-      <div aria-label="Filter questions" className="aiv-tabs" role="tablist">
+      <div aria-label="Filter questions" className="aiv-tabs" ref={tabList} role="tablist">
         {tabs.map((entry) => (
           <button
             aria-controls={tableId}
@@ -834,6 +837,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
   const [tab, setTab] = useUrlState("questions", "all", { push: true });
   const [all, setAll] = useState(false);
   const current = tabs.find((entry) => entry.key === tab) || tabs[0];
+  const tabList = useSelectedTabFocus(current.key);
   const shown = all ? current.rows : current.rows.slice(0, ROWS_SHOWN);
   const tableId = useId();
   return (
@@ -850,7 +854,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
         }
         title="Questions"
       />
-      <div aria-label="Filter questions" className="nl-tabs" role="tablist">
+      <div aria-label="Filter questions" className="nl-tabs" ref={tabList} role="tablist">
         {tabs.map((entry) => (
           <button
             aria-controls={tableId}

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
@@ -61,24 +62,13 @@ function ListPager({ first, shown, total, noun, onPage, more = false }) {
       <span aria-live="polite" className="rl-range">
         {`${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}`}
       </span>
-      <span className="nl-list-pager">
-        <button
-          className="app-button-secondary"
-          disabled={first === 0}
-          onClick={() => onPage(first / PAGE_SIZE - 1)}
-          type="button"
-        >
-          Previous
-        </button>
-        <button
-          className="app-button-secondary"
-          disabled={first + PAGE_SIZE >= total && !more}
-          onClick={() => onPage(first / PAGE_SIZE + 1)}
-          type="button"
-        >
-          Next
-        </button>
-      </span>
+      <PagerButtons
+        canNext={first + PAGE_SIZE < total || more}
+        canPrevious={first > 0}
+        className="nl-list-pager"
+        onNext={() => onPage(first / PAGE_SIZE + 1)}
+        onPrevious={() => onPage(first / PAGE_SIZE - 1)}
+      />
     </footer>
   );
 }

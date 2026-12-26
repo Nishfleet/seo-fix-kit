@@ -4,6 +4,7 @@ import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { toast } from "../../lib/toast.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
@@ -769,6 +770,7 @@ function SitePage({ host, ...props }) {
   const siteReports = useSiteReports(entry ? hostKey(entry.host) : "", newLook && Boolean(entry) && !unverified);
   const tabs = newLook && unverified ? TABS.filter(([key]) => key === "overview" || key === "settings") : TABS;
   const current = tabs.some(([key]) => key === tab) ? tab : "overview";
+  const tabList = useSelectedTabFocus(current);
   const reportTotal = siteReports.data?.pages[0]?.total;
   const counts = {
     reports: newLook && reportTotal != null ? Number(reportTotal) : entry?.progress?.points?.length || 0
@@ -880,7 +882,7 @@ function SitePage({ host, ...props }) {
         </EmptyState>
       ) : (
         <>
-          <div className="report-tabs" role="tablist" aria-label="Site sections">
+          <div className="report-tabs" ref={tabList} role="tablist" aria-label="Site sections">
             {tabs.map(([key, label]) => (
               <button
                 aria-controls={`site-panel-${key}`}

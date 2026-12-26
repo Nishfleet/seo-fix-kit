@@ -7,6 +7,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { Link } from "../../lib/router.jsx";
 
 const PLATFORMS = [
   ["cloudflareWorker", "Cloudflare"],
@@ -77,7 +78,7 @@ export default function AgentDeskPanel({ reportId }) {
       {desk.isPending && <SkeletonRows label="Loading the agent desk" />}
       {data && !data.enabled && data.included === false ? (
         <p className="quiet-note">
-          {data.planMessage} <a href="/beta/billing">See plans</a>
+          {data.planMessage} <Link to="/beta/billing">See plans</Link>
         </p>
       ) : data?.enabled ? (
         <div aria-live="polite">

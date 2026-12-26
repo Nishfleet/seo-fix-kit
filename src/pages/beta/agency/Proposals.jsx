@@ -9,6 +9,7 @@ import { LoadingState } from "../../../components/look/Look.jsx";
 import { shownNextStepOn } from "../../../../shared/proposal-shown-day.js";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { enc, get, send, KEYS, plural } from "./helpers.js";
+import { Link } from "../../../lib/router.jsx";
 
 function nextStepLine(row) {
   if (row.answer === "yes") return "Client said yes";
@@ -186,9 +187,9 @@ export function ProposalsNew() {
     return (
       <p className="agency-nl-empty">
         No proposals yet. Use Make a proposal on a report to price its fixes.{" "}
-        <a className="agency-nl-text-link" href="/beta/reports">
+        <Link className="agency-nl-text-link" to="/beta/reports">
           Open a report
-        </a>
+        </Link>
       </p>
     );
   }

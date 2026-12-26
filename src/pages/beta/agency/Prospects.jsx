@@ -12,6 +12,7 @@ import { ListSearch, ListPager } from "./ListControls.jsx";
 import { useUrlState } from "../../../lib/use-url-state.js";
 import { useUrlPage } from "../../../lib/use-url-list.js";
 import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
+import { Link } from "../../../lib/router.jsx";
 
 function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
@@ -237,9 +238,9 @@ export function ProspectsTab() {
                   </span>
                 </span>
                 {row.reportId && (
-                  <a className="text-button" href={`/beta/reports/${enc(row.reportId)}`}>
+                  <Link className="text-button" to={`/beta/reports/${enc(row.reportId)}`}>
                     Open report
-                  </a>
+                  </Link>
                 )}
               </li>
             ))}
@@ -359,9 +360,9 @@ export function ProspectsNew() {
                   <tr key={row.id}>
                     <td className="agency-nl-client">
                       {row.reportId ? (
-                        <a className="agency-nl-link" href={`/beta/reports/${enc(row.reportId)}`}>
+                        <Link className="agency-nl-link" to={`/beta/reports/${enc(row.reportId)}`}>
                           {row.host}
-                        </a>
+                        </Link>
                       ) : (
                         <span className="agency-nl-name">{row.host}</span>
                       )}
