@@ -12,8 +12,11 @@ const SAMPLE_LIMIT = 20_000;
 const PATH = /^\/(api|v1)\/sites\/([^/]+)\/ai-fix-verdicts$/;
 const PLAN_MESSAGE = "AI visibility before-and-after checks come with Pro and Agency Workspace.";
 
-const dayShift = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+const dayShift = (/** @type {string} */ day, /** @type {number} */ days) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, host: string, day?: string, windowDays?: unknown, now?: number }} options */
 export async function aiFixVerdicts(env, { ownerEmail, host, day = "", windowDays, now = Date.now() }) {
   const site = await env.WAITLIST_DB.prepare(
     `SELECT id FROM ai_visibility_sites WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY created_at LIMIT 1`
@@ -25,6 +28,7 @@ export async function aiFixVerdicts(env, { ownerEmail, host, day = "", windowDay
   const window = cleanWindow(windowDays);
   const notes = await siteNotes(env, ownerEmail, host).catch(() => []);
   const since = dayShift(today, -LOOKBACK_DAYS);
+  /** @type {{ id?: string, kind: string, day: string, text?: string, url?: string }[]} */
   const events = day
     ? [notes.find((note) => note.day === day && VERDICT_KINDS.includes(note.kind)) || { id: "", kind: "day", day }]
     : notes
@@ -64,7 +68,7 @@ export async function aiFixVerdicts(env, { ownerEmail, host, day = "", windowDay
   return { site: host, windowDays: window, verdicts };
 }
 
-const getVerdicts = (api) => async (request, env) => {
+const getVerdicts = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
   if (!access.ok) return api ? apiAccessResponse(access) : betaAccessResponse(access);
   const url = new URL(request.url);

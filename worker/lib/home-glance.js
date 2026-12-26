@@ -23,9 +23,9 @@ async function aiGlance(env, ownerEmail) {
   )
     .bind(ownerEmail)
     .all();
-  const latest = rows.results.find((row) => Number(row.rank) === 1);
+  const latest = rows.results.find((/** @type {Record<string, unknown>} */ row) => Number(row.rank) === 1);
   if (!latest || !Number(latest.answers)) return null;
-  const before = rows.results.find((row) => Number(row.rank) === 2);
+  const before = rows.results.find((/** @type {Record<string, unknown>} */ row) => Number(row.rank) === 2);
   return {
     named: Number(latest.named) || 0,
     answers: Number(latest.answers) || 0,

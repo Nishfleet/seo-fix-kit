@@ -4,6 +4,9 @@ import { CARD_FONT_PATH, cardFontSource } from "../lib/card-font.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { notFoundHtml, publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
+/** @typedef {{ id: string, owner_email: string, target_host: string }} BadgeRow A score_badges row */
+/** @typedef {{ score: number, total_findings: number, created_at: string }} ScorePoint A score_history row */
+
 const BADGE_ID = /^[a-f0-9]{20}$/;
 const HISTORY_LIMIT = 12;
 
@@ -12,7 +15,7 @@ function newBadgeId() {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function badgeLinks(origin, id) {
+export function badgeLinks(/** @type {string} */ origin, /** @type {string} */ id) {
   const pageUrl = `${origin}/score/${id}`;
   const imageUrl = `${origin}/badge/${id}.svg`;
   return {
@@ -24,6 +27,7 @@ export function badgeLinks(origin, id) {
   };
 }
 
+/** @param {Env} env @param {string | undefined} id @returns {Promise<BadgeRow | null>} */
 async function activeBadge(env, id) {
   if (!BADGE_ID.test(id || "")) return null;
   return env.WAITLIST_DB.prepare(
@@ -36,17 +40,21 @@ async function activeBadge(env, id) {
     .first();
 }
 
-async function scoreHistory(env, badge, limit = HISTORY_LIMIT) {
+async function scoreHistory(
+  /** @type {Env} */ env,
+  /** @type {Record<string, unknown>} */ badge,
+  limit = HISTORY_LIMIT
+) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT score, total_findings, created_at FROM score_history WHERE owner_email = ? AND target_host = ? AND
       served_error IS NULL ORDER BY created_at DESC, id DESC LIMIT ?`
   )
     .bind(badge.owner_email, badge.target_host, limit)
     .all();
-  return rows.results.reverse();
+  return /** @type {ScorePoint[]} */ (rows.results).reverse();
 }
 
-export function scoreTone(score) {
+export function scoreTone(/** @type {number | null} */ score) {
   if (typeof score !== "number") return { color: "#5b6b63", label: "pending" };
   if (score >= 90) return { color: "#0f7a56", label: "good" };
   if (score >= 70) return { color: "#a86206", label: "ok" };
@@ -93,15 +101,20 @@ export function badgeSvg(score, { note = "" } = {}) {
 </svg>`;
 }
 
-const ownedReport = async (env, ownerEmail, reportId) =>
+const ownedReport = async (/** @type {Env} */ env, /** @type {string} */ ownerEmail, /** @type {string} */ reportId) =>
   env.WAITLIST_DB.prepare(`SELECT id, target_host FROM audit_reports WHERE id = ? AND owner_email = ?`)
     .bind(reportId, ownerEmail)
     .first();
 
-export async function createScoreBadge(request, env, params, origin) {
+export async function createScoreBadge(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params,
+  /** @type {string} */ origin
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const report = await ownedReport(env, access.ownerEmail, params.id);
+  const report = await ownedReport(env, access.ownerEmail, /** @type {string} */ (params.id));
   if (!report?.target_host) return json({ error: "Report not found." }, 404);
   const host = String(report.target_host);
   const verified = await env.WAITLIST_DB.prepare(
@@ -122,23 +135,40 @@ export async function createScoreBadge(request, env, params, origin) {
   const badge = await env.WAITLIST_DB.prepare(`SELECT id FROM score_badges WHERE owner_email = ? AND target_host = ?`)
     .bind(access.ownerEmail, report.target_host)
     .first();
-  return jsonNoStore({ ok: true, host: report.target_host, badge: badgeLinks(origin, badge.id) });
+  return jsonNoStore({
+    ok: true,
+    host: report.target_host,
+    badge: badgeLinks(origin, /** @type {string} */ (/** @type {{ id?: unknown }} */ (badge).id))
+  });
 }
 
-export async function getScoreBadgeForReport(request, env, params, origin) {
+export async function getScoreBadgeForReport(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params,
+  /** @type {string} */ origin
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const report = await ownedReport(env, access.ownerEmail, params.id);
+  const report = await ownedReport(env, access.ownerEmail, /** @type {string} */ (params.id));
   if (!report?.target_host) return json({ error: "Report not found." }, 404);
   const badge = await env.WAITLIST_DB.prepare(
     `SELECT id FROM score_badges WHERE owner_email = ? AND target_host = ? AND revoked_at IS NULL`
   )
     .bind(access.ownerEmail, report.target_host)
     .first();
-  return jsonNoStore({ ok: true, host: report.target_host, badge: badge ? badgeLinks(origin, badge.id) : null });
+  return jsonNoStore({
+    ok: true,
+    host: report.target_host,
+    badge: badge ? badgeLinks(origin, /** @type {string} */ (badge.id)) : null
+  });
 }
 
-export async function revokeScoreBadge(request, env, params) {
+export async function revokeScoreBadge(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const result = await env.WAITLIST_DB.prepare(
@@ -147,11 +177,15 @@ export async function revokeScoreBadge(request, env, params) {
     .bind(new Date().toISOString(), params.id, access.ownerEmail)
     .run();
   if (!result.meta?.changes) return json({ error: "Badge not found." }, 404);
-  await env.REPORTS?.delete(scoreCardKey(params.id)).catch(() => {});
+  await env.REPORTS?.delete(scoreCardKey(/** @type {string} */ (params.id))).catch(() => {});
   return jsonNoStore({ ok: true });
 }
 
-export async function serveBadgeSvg(request, env, params) {
+export async function serveBadgeSvg(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ file: string; }} */ params
+) {
   const badge = await activeBadge(env, String(params.file || "").replace(/\.svg$/, ""));
   const [latest] = badge ? await scoreHistory(env, badge, 1).then((rows) => rows.slice(-1)) : [];
   return new Response(
@@ -181,8 +215,8 @@ export async function maintenanceBadgeSvg(request, env) {
   });
 }
 
-export function trendScale(scores = []) {
-  const clamp = (value) => Math.max(0, Math.min(100, value));
+export function trendScale(/** @type {number[]} */ scores = []) {
+  const clamp = (/** @type {number} */ value) => Math.max(0, Math.min(100, value));
   const low = clamp(Math.min(...scores));
   const high = clamp(Math.max(...scores));
   const span = Math.max(20, high - low);
@@ -190,30 +224,30 @@ export function trendScale(scores = []) {
   return { floor, ceiling: floor + span };
 }
 
-function sparkline(points = []) {
+function sparkline(/** @type {{ score: number }[]} */ points = []) {
   if (points.length < 2) return "";
   const width = 560;
   const height = 120;
   const pad = 8;
   const step = (width - pad * 2) / (points.length - 1);
   const { floor, ceiling } = trendScale(points.map((point) => point.score));
-  const y = (score) =>
+  const y = (/** @type {number} */ score) =>
     height - pad - ((Math.max(floor, Math.min(ceiling, score)) - floor) / (ceiling - floor)) * (height - pad * 2);
   const path = points.map(
     (point, index) => `${index ? "L" : "M"}${(pad + index * step).toFixed(1)},${y(point.score).toFixed(1)}`
   );
-  const last = points.at(-1);
+  const last = /** @type {{ score: number }} */ (points.at(-1));
   return `<svg class="score-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="Score over the last ${points.length} checks" preserveAspectRatio="none">
       <path d="${path.join(" ")}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
     </svg><span class="score-trend-dot" style="left:calc(${(((pad + (points.length - 1) * step) / width) * 100).toFixed(2)}% - 6px);top:calc(${((y(last.score) / height) * 100).toFixed(2)}% - 6px)"></span>`;
 }
 
-export const formatDate = (value) =>
+export const formatDate = (/** @type {string | number | Date} */ value) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
     new Date(value)
   );
 
-function scoreSummary(points = []) {
+function scoreSummary(/** @type {ScorePoint[]} */ points = []) {
   const latest = points.at(-1) || null;
   const first = points[0] || null;
   return {
@@ -247,13 +281,18 @@ export function scoreCardHost(host = "") {
     .replace(/^www\./, "");
   if (name.length <= CARD_HOST_MAX) return name;
   const labels = name.split(".");
-  const keep = labels.length > 2 && labels.at(-1).length === 2 && labels.at(-2).length <= 3 ? 3 : 2;
+  const keep =
+    labels.length > 2 &&
+    /** @type {string} */ (labels.at(-1)).length === 2 &&
+    /** @type {string} */ (labels.at(-2)).length <= 3
+      ? 3
+      : 2;
   const domain = labels.slice(-keep).join(".");
   if (domain.length >= CARD_HOST_MAX - 4) return `…${domain.slice(-(CARD_HOST_MAX - 1))}`;
   return `${name.slice(0, CARD_HOST_MAX - domain.length - 1)}…${domain}`;
 }
 
-/** @param {{ host: string, points: any[], origin?: string, font?: string }} input the site host, its score history, the site origin and the Inter font's source (a data: URL in production) */
+/** @param {{ host: string, points: ScorePoint[], origin?: string, font?: string }} input the site host, its score history, the site origin and the Inter font's source (a data: URL in production) */
 export function scoreCardHtml({ host, points, origin = "https://seofixkit.com", font = "" }) {
   const { latest, first, score, change } = scoreSummary(points);
   const shownHost = scoreCardHost(host);
@@ -304,7 +343,10 @@ export function scoreCardHtml({ host, points, origin = "https://seofixkit.com", 
 </html>`;
 }
 
-export function scorePageHtml(origin, { id, host, points }) {
+export function scorePageHtml(
+  /** @type {string} */ origin,
+  /** @type {{ id: string, host: string, points: ScorePoint[] }} */ { id, host, points }
+) {
   const { latest, first, score, change } = scoreSummary(points);
   const tone = scoreTone(score);
   const pageUrl = `${origin}/score/${id}`;
@@ -390,7 +432,7 @@ export function scorePageHtml(origin, { id, host, points }) {
 </html>`;
 }
 
-async function renderScoreCard(env, html) {
+async function renderScoreCard(/** @type {Env} */ env, /** @type {string} */ html) {
   let browser = null;
   try {
     browser = await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER);
@@ -406,7 +448,7 @@ async function renderScoreCard(env, html) {
 
 const SCORE_CARD_DESIGN = "5";
 
-export function scoreCardVersion(points = []) {
+export function scoreCardVersion(/** @type {ScorePoint[]} */ points = []) {
   let hash = 2166136261;
   for (const char of `${SCORE_CARD_DESIGN}#${points.map((point) => `${point.score}@${point.created_at}`).join("|")}`) {
     hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
@@ -414,9 +456,14 @@ export function scoreCardVersion(points = []) {
   return (hash >>> 0).toString(36);
 }
 
-const scoreCardKey = (id) => `score-cards/${id}.png`;
+const scoreCardKey = (/** @type {string} */ id) => `score-cards/${id}.png`;
 
-export async function serveScoreCard(request, env, params, origin) {
+export async function serveScoreCard(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params,
+  /** @type {string} */ origin
+) {
   const fallback = () => Response.redirect(`${origin}/og-image.png`, 302);
   const badge = await activeBadge(env, params.id);
   if (!badge) return fallback();
@@ -444,7 +491,12 @@ export async function serveScoreCard(request, env, params, origin) {
   }
 }
 
-export async function showScorePage(request, env, params, origin) {
+export async function showScorePage(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params,
+  /** @type {string} */ origin
+) {
   const badge = await activeBadge(env, params.id);
   if (!badge) {
     return new Response(notFoundHtml(origin), {

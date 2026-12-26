@@ -183,10 +183,12 @@ export const MCP_TOOLSETS = Object.freeze(
 
 const TOOLSET_OF = new Map(Object.entries(SETS).flatMap(([set, names]) => names.map((name) => [name, set])));
 
+/** @param {string} name */
 export function toolsetOf(name) {
   return TOOLSET_OF.get(name) || null;
 }
 
+/** @param {unknown} value */
 export function selectedToolsets(value) {
   const asked = String(value || "")
     .toLowerCase()
@@ -198,6 +200,8 @@ export function selectedToolsets(value) {
   return new Set(["core", ...known]);
 }
 
+/** @param {Set<string> | null} selected
+ * @param {string} name */
 export function keepsTool(selected, name) {
   if (!selected) return true;
   const set = toolsetOf(name);

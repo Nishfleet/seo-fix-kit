@@ -9,18 +9,27 @@ const POOL_DAYS = 90;
 const POOL_MAX_TERMS = 200;
 const LIBRARY_ROWS = 100;
 
+/** @typedef {{ keyword: string, monthly?: number | null, cpc?: number | null, competition?: number | string | null,
+ *   difficulty?: number | null, intent?: string | null }} KeywordFactRow */
+
+/** @param {number} now
+ * @param {number} days */
 const isoDaysAgo = (now, days) => new Date(now - days * DAY_MS).toISOString();
+/** @param {string} phrase */
 const likePattern = (phrase) =>
   `%${String(phrase)
     .toLowerCase()
     .replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
+/** @param {Env} env
+ * @param {string} market
+ * @param {KeywordFactRow[]} rows */
 export async function saveKeywordFacts(env, market, rows, now = Date.now()) {
   const db = env.WAITLIST_DB;
-  const list = (rows || []).filter((row) => row?.keyword);
+  const list = (rows || []).filter((/** @type {KeywordFactRow} */ row) => row?.keyword);
   if (!db || !market || !list.length) return 0;
   const updated = new Date(now).toISOString();
-  const statements = list.map((row) =>
+  const statements = list.map((/** @type {KeywordFactRow} */ row) =>
     db
       .prepare(
         `INSERT INTO keyword_facts (market, keyword, monthly, cpc, competition, difficulty, intent, updated_at)
@@ -43,6 +52,7 @@ export async function saveKeywordFacts(env, market, rows, now = Date.now()) {
   return list.length;
 }
 
+/** @param {KeywordFactRow} row */
 const factRow = (row) => ({
   keyword: row.keyword,
   monthly: row.monthly,
@@ -52,20 +62,32 @@ const factRow = (row) => ({
   intent: row.intent
 });
 
+/** @param {Env} env
+ * @param {string} market
+ * @param {string[]} keywords */
 export async function freshKeywordFacts(env, market, keywords, now = Date.now()) {
   const found = new Map();
   if (!env.WAITLIST_DB || !keywords.length) return found;
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT keyword, monthly, cpc, competition, difficulty, intent FROM keyword_facts WHERE market = ? AND
+  const { results = [] } = await /** @type {Promise<{ results?: KeywordFactRow[] }>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT keyword, monthly, cpc, competition, difficulty, intent FROM keyword_facts WHERE market = ? AND
       updated_at >= ? AND keyword IN (SELECT value FROM json_each(?))`
-  )
-    .bind(market, isoDaysAgo(now, FACT_FRESH_DAYS), JSON.stringify(keywords.map((k) => k.toLowerCase())))
-    .all()
-    .catch(() => ({ results: [] }));
+    )
+      .bind(
+        market,
+        isoDaysAgo(now, FACT_FRESH_DAYS),
+        JSON.stringify(keywords.map((/** @type {string} */ k) => k.toLowerCase()))
+      )
+      .all()
+      .catch(() => ({ results: [] }))
+  );
   for (const row of results) found.set(row.keyword, withClickValue(factRow(row)));
   return found;
 }
 
+/** @param {Env} env
+ * @param {string} market
+ * @param {string} phrase */
 export async function searchKeywordLibrary(env, market, phrase, now = Date.now()) {
   const db = env.WAITLIST_DB;
   const like = likePattern(phrase);
@@ -88,7 +110,10 @@ export async function searchKeywordLibrary(env, market, phrase, now = Date.now()
   ]);
   const rows = new Map();
   for (const row of facts.results || [])
-    rows.set(row.keyword, { ...withClickValue(factRow(row)), searchConsole: null });
+    rows.set(row.keyword, {
+      ...withClickValue(factRow(/** @type {KeywordFactRow} */ (/** @type {unknown} */ (row)))),
+      searchConsole: null
+    });
   for (const row of pooled.results || []) {
     const searchConsole = { sites: row.sites, impressions: row.impressions, clicks: row.clicks };
     const known = rows.get(row.keyword);
@@ -118,6 +143,8 @@ export async function searchKeywordLibrary(env, market, phrase, now = Date.now()
     .slice(0, LIBRARY_ROWS);
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail */
 export async function shareSearchTermsOn(env, ownerEmail) {
   if (!ownerEmail || !env.WAITLIST_DB) return false;
   const row = await env.WAITLIST_DB.prepare(`SELECT share_search_terms FROM workspace_settings WHERE owner_email = ?`)
@@ -127,6 +154,8 @@ export async function shareSearchTermsOn(env, ownerEmail) {
   return Number(row?.share_search_terms) === 1;
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, host: string, market: string, rows: Array<{ query?: unknown, impressions?: unknown, clicks?: unknown }>, now?: number }} input1 */
 export async function poolSearchTerms(env, { ownerEmail, host, market, rows, now = Date.now() }) {
   const db = env.WAITLIST_DB;
   if (!db || !host || !market || !(await shareSearchTermsOn(env, ownerEmail))) return 0;
@@ -164,6 +193,9 @@ export async function poolSearchTerms(env, { ownerEmail, host, market, rows, now
   return list.length;
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {boolean} on */
 export async function setShareSearchTerms(env, ownerEmail, on) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(

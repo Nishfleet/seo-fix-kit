@@ -26,6 +26,7 @@ const STATUS_DEADLINE_MS = 2500;
  * @returns {Promise<T>}
  */
 export function beforeDeadline(promise, ms = STATUS_DEADLINE_MS) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
   const late = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms);
@@ -33,6 +34,11 @@ export function beforeDeadline(promise, ms = STATUS_DEADLINE_MS) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
+/** @typedef {{ name: string, detail?: string, status: string, key?: string }} StatusPart */
+/** @typedef {{ status: string, summary?: string, checkedAt: string, components: StatusPart[], integrations: StatusPart[], ok?: boolean, lastAuditCompletedAt?: {} | null }} StatusView What the status page shows */
+/** @typedef {Awaited<ReturnType<typeof readUpstreamStatus>>} UpstreamRows */
+
+/** @param {Env} env */
 async function databaseCheck(env, now = Date.now()) {
   try {
     const row = await beforeDeadline(
@@ -75,11 +81,14 @@ const LIVE_TOOLS_FAILING_MIN = 5;
 
 /** @description What really happened in the last hour: the checks people ran (tool_outcomes) and the
  * 15-minute synthetic runs (synthetic_checks). A part whose recent runs mostly failed, or whose synthetic
- * check failed twice in a row, is not working, whatever its bindings say. */
+ * check failed twice in a row, is not working, whatever its bindings say.
+ * @param {Env} env */
 async function recentOutcomes(env, now = Date.now()) {
   const since = now - 60 * 60_000;
   const [tools, synthetic] = await Promise.all([
-    beforeDeadline(toolOutcomeTotals(env, since)).catch(() => ({})),
+    beforeDeadline(toolOutcomeTotals(env, since)).catch(
+      () => /** @type {Awaited<ReturnType<typeof toolOutcomeTotals>>} */ ({})
+    ),
     (async () =>
       (
         await beforeDeadline(
@@ -100,12 +109,16 @@ async function recentOutcomes(env, now = Date.now()) {
     liveToolsFailing: mostlyFailing(live, LIVE_TOOLS_FAILING_MIN),
     syntheticDown: new Map(
       syntheticFailureStreaks(synthetic)
-        .filter((streak) => SYNTHETIC_PARTS[streak.name])
-        .map((streak) => [SYNTHETIC_PARTS[streak.name].key, SYNTHETIC_PARTS[streak.name].detail])
+        .filter((streak) => SYNTHETIC_PARTS[/** @type {keyof typeof SYNTHETIC_PARTS} */ (streak.name)])
+        .map((streak) => [
+          SYNTHETIC_PARTS[/** @type {keyof typeof SYNTHETIC_PARTS} */ (streak.name)].key,
+          SYNTHETIC_PARTS[/** @type {keyof typeof SYNTHETIC_PARTS} */ (streak.name)].detail
+        ])
     )
   };
 }
 
+/** @param {Env} env */
 async function ownSiteAudit(env) {
   try {
     const host = new URL(String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")).hostname.replace(/^www\./, "");
@@ -123,6 +136,8 @@ async function ownSiteAudit(env) {
   }
 }
 
+/** @param {Env} env
+ * @param {string} sinceIso */
 async function webhookDeliveries(env, sinceIso) {
   try {
     const row = await beforeDeadline(
@@ -139,6 +154,8 @@ async function webhookDeliveries(env, sinceIso) {
   }
 }
 
+/** @param {Env} env
+ * @param {string} since */
 async function geminiKeyError(env, since) {
   const row = await env.WAITLIST_DB?.prepare(
     `SELECT last_ok_at, last_error_at, error FROM ops_heartbeats WHERE name = ?`
@@ -150,7 +167,8 @@ async function geminiKeyError(env, since) {
   return String(row.error || "unknown error").slice(0, 160);
 }
 
-export async function integrationStatus(env = {}, now = Date.now()) {
+/** @param {Env} [env] */
+export async function integrationStatus(env = /** @type {Env} */ ({}), now = Date.now()) {
   const since = new Date(now - DAY_MS).toISOString();
   const engines = configuredEngines(env);
   const [engineHealth, webhooks, geminiKey] = await Promise.all([
@@ -164,103 +182,104 @@ export async function integrationStatus(env = {}, now = Date.now()) {
         .filter((row) => row.failing)
         .map((row) => [
           row.provider,
-          `${engineName(row.provider)}${row.lastError ? ` (last error: ${row.lastError.slice(0, 120)})` : ""}`
+          `${engineName(/** @type {string} */ (row.provider))}${row.lastError ? ` (last error: ${row.lastError.slice(0, 120)})` : ""}`
         ])
     ).values()
   ];
   const webhooksFailing = !webhooks.ok || (webhooks.sent >= 10 && webhooks.delivered === 0);
   const ready = readyIntegrations(env);
-  return [
-    ready.has("google") && {
-      key: "google",
-      name: "Google Search Console and Analytics",
-      ok: true,
-      detail: "Read-only connections to Search Console, GA4, Business Profile and Merchant Center."
-    },
-    ready.has("google-ads") && {
-      key: "google-ads",
-      name: "Google Ads",
-      ok: true,
-      detail: "Account audits and approved changes."
-    },
-    ready.has("microsoft-ads") && {
-      key: "microsoft-ads",
-      name: "Microsoft Advertising",
-      ok: true,
-      detail: "Account audits and approved changes."
-    },
-    openaiAdsConfigured(env) && {
-      key: "openai-ads",
-      name: "OpenAI Ads",
-      ok: true,
-      detail: "ChatGPT ads account audits and approved pauses, with your own key."
-    },
-    ready.has("bing") && {
-      key: "bing",
-      name: "Bing Webmaster Tools",
-      ok: true,
-      detail: "Backlinks, keywords and URL submission with your own Bing key."
-    },
-    ready.has("github") && {
-      key: "github",
-      name: "GitHub pull requests",
-      ok: true,
-      detail: "The SEO Fix Kit GitHub App that opens fix pull requests."
-    },
-    ready.has("wordpress") && {
-      key: "wordpress",
-      name: "WordPress",
-      ok: true,
-      detail: "Previewed fixes through the SEO Fix Kit Connector plugin."
-    },
-    ready.has("shopify") && {
-      key: "shopify",
-      name: "Shopify",
-      ok: true,
-      detail: "Previewed fixes through the Shopify app."
-    },
-    ready.has("webflow") && {
-      key: "webflow",
-      name: "Webflow",
-      ok: true,
-      detail: "Previewed fixes through the Webflow app."
-    },
-    engines.length > 0 && {
-      key: "ai-engines",
-      name: "AI answer tracking",
-      ok: failingEngines.length === 0,
-      detail: `${
-        failingEngines.length
-          ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
-          : `Weekly checks of ${engines.map((engine) => engineName(engine.key)).join(", ")}.`
-      }${geminiKey ? ` The Gemini API key is failing (${geminiKey})${scrapedEngine(env, "gemini") ? ", so Gemini answers come from the answer scraper" : ""}.` : ""}`
-    },
-    metaAdsOn(env) && {
-      key: "meta-ads",
-      name: "Competitors' Meta ads",
-      ok: true,
-      detail: "Competitors' Facebook and Instagram ads from Meta's Ad Library."
-    },
-    tiktokAdsOn(env) && {
-      key: "tiktok-ads",
-      name: "Competitors' TikTok ads",
-      ok: true,
-      detail: "Competitors' TikTok ads shown in Europe, from TikTok's ad library."
-    },
-    {
-      key: "webhooks",
-      name: "Webhooks and chat alerts",
-      ok: !webhooksFailing,
-      detail: webhooksFailing
-        ? "No webhook or chat alert was delivered in the last 24 hours. We're looking into it."
-        : "Signed webhooks and Slack, Teams, Discord and Google Chat alerts."
-    }
-  ]
-    .filter(Boolean)
-    .map(({ key, name, ok, detail }) => ({ key, name, status: ok ? "operational" : "down", detail }));
+  return /** @type {Array<{ key: string, name: string, ok: boolean, detail: string }>} */ (
+    [
+      ready.has("google") && {
+        key: "google",
+        name: "Google Search Console and Analytics",
+        ok: true,
+        detail: "Read-only connections to Search Console, GA4, Business Profile and Merchant Center."
+      },
+      ready.has("google-ads") && {
+        key: "google-ads",
+        name: "Google Ads",
+        ok: true,
+        detail: "Account audits and approved changes."
+      },
+      ready.has("microsoft-ads") && {
+        key: "microsoft-ads",
+        name: "Microsoft Advertising",
+        ok: true,
+        detail: "Account audits and approved changes."
+      },
+      openaiAdsConfigured(env) && {
+        key: "openai-ads",
+        name: "OpenAI Ads",
+        ok: true,
+        detail: "ChatGPT ads account audits and approved pauses, with your own key."
+      },
+      ready.has("bing") && {
+        key: "bing",
+        name: "Bing Webmaster Tools",
+        ok: true,
+        detail: "Backlinks, keywords and URL submission with your own Bing key."
+      },
+      ready.has("github") && {
+        key: "github",
+        name: "GitHub pull requests",
+        ok: true,
+        detail: "The SEO Fix Kit GitHub App that opens fix pull requests."
+      },
+      ready.has("wordpress") && {
+        key: "wordpress",
+        name: "WordPress",
+        ok: true,
+        detail: "Previewed fixes through the SEO Fix Kit Connector plugin."
+      },
+      ready.has("shopify") && {
+        key: "shopify",
+        name: "Shopify",
+        ok: true,
+        detail: "Previewed fixes through the Shopify app."
+      },
+      ready.has("webflow") && {
+        key: "webflow",
+        name: "Webflow",
+        ok: true,
+        detail: "Previewed fixes through the Webflow app."
+      },
+      engines.length > 0 && {
+        key: "ai-engines",
+        name: "AI answer tracking",
+        ok: failingEngines.length === 0,
+        detail: `${
+          failingEngines.length
+            ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
+            : `Weekly checks of ${engines.map((engine) => engineName(engine.key)).join(", ")}.`
+        }${geminiKey ? ` The Gemini API key is failing (${geminiKey})${scrapedEngine(env, "gemini") ? ", so Gemini answers come from the answer scraper" : ""}.` : ""}`
+      },
+      metaAdsOn(env) && {
+        key: "meta-ads",
+        name: "Competitors' Meta ads",
+        ok: true,
+        detail: "Competitors' Facebook and Instagram ads from Meta's Ad Library."
+      },
+      tiktokAdsOn(env) && {
+        key: "tiktok-ads",
+        name: "Competitors' TikTok ads",
+        ok: true,
+        detail: "Competitors' TikTok ads shown in Europe, from TikTok's ad library."
+      },
+      {
+        key: "webhooks",
+        name: "Webhooks and chat alerts",
+        ok: !webhooksFailing,
+        detail: webhooksFailing
+          ? "No webhook or chat alert was delivered in the last 24 hours. We're looking into it."
+          : "Signed webhooks and Slack, Teams, Discord and Google Chat alerts."
+      }
+    ].filter(Boolean)
+  ).map(({ key, name, ok, detail }) => ({ key, name, status: ok ? "operational" : "down", detail }));
 }
 
-export async function serviceStatus(env = {}) {
+/** @param {Env} [env] */
+export async function serviceStatus(env = /** @type {Env} */ ({})) {
   const bindings = bindingStatus(env);
   const [database, integrations, selfAudit, recent] = await Promise.all([
     databaseCheck(env),
@@ -339,6 +358,7 @@ export async function serviceStatus(env = {}) {
   };
 }
 
+/** @param {Env} env */
 export async function recordStatusCheck(env, now = Date.now()) {
   const status = await serviceStatus(env);
   const down = status.components.filter((item) => item.status !== "operational").map((item) => item.name);
@@ -355,6 +375,7 @@ export async function recordStatusCheck(env, now = Date.now()) {
   ]);
 }
 
+/** @param {Array<{ checked_at: string, ok: number, down?: string | null }>} [rows] */
 export function summarizeStatusChecks(rows = [], now = Date.now()) {
   const days = [];
   const byDay = new Map();
@@ -396,6 +417,7 @@ export function summarizeStatusChecks(rows = [], now = Date.now()) {
   };
 }
 
+/** @param {Env} env */
 export async function statusHistory(env, now = Date.now()) {
   try {
     const { results } = await beforeDeadline(
@@ -405,12 +427,17 @@ export async function statusHistory(env, now = Date.now()) {
         .bind(new Date(now - HISTORY_DAYS * DAY_MS).toISOString())
         .all()
     );
-    return summarizeStatusChecks(results || [], now);
+    return summarizeStatusChecks(
+      /** @type {Array<{ checked_at: string, ok: number, down: string | null }>} */ (results || []),
+      now
+    );
   } catch {
     return summarizeStatusChecks([], now);
   }
 }
 
+/** @param {string} origin
+ * @param {ReturnType<typeof summarizeStatusChecks>} history */
 export function statusFeed(origin, history) {
   const entries = history.incidents
     .slice(0, 20)
@@ -435,6 +462,8 @@ ${entries}
 `;
 }
 
+/** @param {Request} _request
+ * @param {Env} env */
 export async function getStatusJson(_request, env) {
   const [status, history, upstream] = await Promise.all([
     serviceStatus(env),
@@ -456,6 +485,7 @@ export async function getStatusJson(_request, env) {
   });
 }
 
+/** @param {UpstreamRows} [upstream] */
 function upstreamHtml(upstream = []) {
   const trouble = upstreamTrouble(upstream);
   if (!trouble.length) return "";
@@ -481,6 +511,7 @@ function upstreamHtml(upstream = []) {
       </section>`;
 }
 
+/** @param {string} iso */
 function relativeTime(iso, now = Date.now()) {
   const then = Date.parse(iso);
   if (Number.isNaN(then)) return null;
@@ -506,7 +537,7 @@ function historyHtml(origin, history, newLook = false) {
   const dayName = (date = "") => (newLook ? DAY_LABEL.format(new Date(`${date}T00:00:00Z`)) : date);
   const shown = partial ? history.days.slice(history.days.length - covered) : history.days;
   const bars = shown
-    .map((day) => {
+    .map((/** @type {{ date: string, checks: number, ok: number }} */ day) => {
       const share = day.checks ? day.ok / day.checks : null;
       const tone = share === null ? "none" : share === 1 ? "up" : share >= 0.95 ? "warn" : "down";
       const label =
@@ -541,10 +572,14 @@ const checkedLabel = (iso, newLook) => {
   return `${DAY_LABEL.format(when)}, ${iso.slice(11, 16)} UTC`;
 };
 
+/** @param {string} origin
+ * @param {StatusView} status
+ * @param {UpstreamRows} [upstream]
+ * @param {ReturnType<typeof summarizeStatusChecks> | null} [history] */
 export function statusHtml(origin, status, history = null, upstream = [], { newLook = false } = {}) {
   const rows = status.components
     .map(
-      (component) => `<li class="status-row">
+      (/** @type {StatusPart} */ component) => `<li class="status-row">
             <span class="status-dot ${component.status === "operational" ? "up" : "down"}" aria-hidden="true"></span>
             <span><strong>${esc(component.name)}</strong><small>${esc(component.detail)}</small></span>
             <span class="status-word ${component.status === "operational" ? "up" : "down"}">${component.status === "operational" ? "Working" : "Not working"}</span>
@@ -552,10 +587,12 @@ export function statusHtml(origin, status, history = null, upstream = [], { newL
     )
     .join("\n          ");
   const integrations = status.integrations || [];
-  const integrationsDown = integrations.filter((item) => item.status !== "operational").length;
+  const integrationsDown = integrations.filter(
+    (/** @type {StatusPart} */ item) => item.status !== "operational"
+  ).length;
   const integrationRows = integrations
     .map(
-      (component) => `<li class="status-row">
+      (/** @type {StatusPart} */ component) => `<li class="status-row">
             <span class="status-dot ${component.status === "operational" ? "up" : "down"}" aria-hidden="true"></span>
             <span><strong>${esc(component.name)}</strong><small>${esc(component.detail)}</small></span>
             <span class="status-word ${component.status === "operational" ? "up" : "down"}">${component.status === "operational" ? "Working" : "Delayed"}</span>
@@ -563,8 +600,9 @@ export function statusHtml(origin, status, history = null, upstream = [], { newL
     )
     .join("\n          ");
   const lastAudit =
-    status.lastAuditCompletedAt && Date.now() - Date.parse(status.lastAuditCompletedAt) <= RECENT_AUDIT_MS
-      ? relativeTime(status.lastAuditCompletedAt)
+    status.lastAuditCompletedAt &&
+    Date.now() - Date.parse(/** @type {string} */ (status.lastAuditCompletedAt)) <= RECENT_AUDIT_MS
+      ? relativeTime(/** @type {string} */ (status.lastAuditCompletedAt))
       : null;
   return publicProductPageHtml({
     origin,
@@ -642,10 +680,10 @@ export function statusHtml(origin, status, history = null, upstream = [], { newL
 }
 
 /** @param {string} origin
- * @param {Record<string, any>} env the live check, history and upstream feeds; if any of them throws, the page still
+ * @param {Env} [env] the live check, history and upstream feeds; if any of them throws, the page still
  * loads and says the live check did not run rather than failing.
  */
-export async function statusPage(origin, env = {}, look = {}) {
+export async function statusPage(origin, env = /** @type {Env} */ ({}), look = {}) {
   try {
     const [current, history, upstream] = await Promise.all([
       serviceStatus(env),

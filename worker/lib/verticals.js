@@ -17,6 +17,8 @@ import { cleanText, parseJson, safeHostname } from "./text.js";
 
 const PINGS_PER_REQUEST = 100;
 
+/** @param {Env} env
+ * @param {{ owner_email?: string, target_url?: string }} row */
 export async function previousPagesForAudit(env, row) {
   const ownerEmail = String(row?.owner_email || "");
   const host = safeHostname(row?.target_url || "");
@@ -25,19 +27,25 @@ export async function previousPagesForAudit(env, row) {
   return { verticalPages: previousVerticalPages(previous), cacheStates: previousCacheStates(previous?.pages || []) };
 }
 
+/** @param {{ pages?: import("../../shared/audit/types").AuditPage[] } | null | undefined} previous */
 function previousVerticalPages(previous) {
   return (previous?.pages || [])
-    .filter((page) => page?.verticalFacts?.fingerprint && page.verticalFacts.dateModified)
+    .filter(
+      (/** @type {import("../../shared/audit/types").AuditPage} */ page) =>
+        page?.verticalFacts?.fingerprint && page.verticalFacts.dateModified
+    )
     .slice(0, 500)
-    .map((page) => ({
+    .map((/** @type {import("../../shared/audit/types").AuditPage} */ page) => ({
       url: page.finalUrl || page.url,
-      dateModified: page.verticalFacts.dateModified,
-      fingerprint: page.verticalFacts.fingerprint
+      dateModified: page.verticalFacts?.dateModified,
+      fingerprint: page.verticalFacts?.fingerprint
     }));
 }
 
 const PRICE_HISTORY_REPORTS = 8;
 
+/** @param {Env} env
+ * @param {{ owner_email?: string, target_url?: string }} row */
 export async function storePriceHistoryForAudit(env, row, now = Date.now()) {
   const ownerEmail = String(row?.owner_email || "");
   const host = safeHostname(row?.target_url || "");
@@ -52,7 +60,9 @@ export async function storePriceHistoryForAudit(env, row, now = Date.now()) {
   for (const saved of rows.results || []) {
     const report = parseJson((await hydrateReportRow(env, { ...saved }))?.report_json, null);
     for (const page of report?.pages || []) {
-      const product = page?.storeFacts?.products?.find((item) => item?.hasOffer && item.price);
+      const product = page?.storeFacts?.products?.find(
+        (/** @type {{ hasOffer?: boolean, price?: string | number }} */ item) => item?.hasOffer && item.price
+      );
       const price = Number(String(product?.price || "").replace(/[^\d.]/g, ""));
       if (price > 0) history.push({ url: page.finalUrl || page.url, price, at: saved.created_at });
       if (history.length >= 5000) return history;
@@ -61,11 +71,15 @@ export async function storePriceHistoryForAudit(env, row, now = Date.now()) {
   return history;
 }
 
+/** @param {string} rawUrl */
 function reportIdFromPath(rawUrl) {
   const match = new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\/indexing-ping$/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ now?: number }} [options] */
 export async function pingIndexingApi(request, env, options = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -89,7 +103,11 @@ export async function pingIndexingApi(request, env, options = {}) {
     accessToken = await accessTokenFor(env, connection);
   } catch (error) {
     return jsonNoStore(
-      { ok: false, needsScope: true, error: cleanText(error?.message || "Reconnect Google.", 200) },
+      {
+        ok: false,
+        needsScope: true,
+        error: cleanText(/** @type {Error} */ (error)?.message || "Reconnect Google.", 200)
+      },
       409
     );
   }
@@ -98,7 +116,11 @@ export async function pingIndexingApi(request, env, options = {}) {
       await publishUrlNotification(accessToken, item.url, "URL_UPDATED");
       return { url: item.url, ok: true };
     } catch (error) {
-      return { url: item.url, ok: false, error: cleanText(error?.message || "Google refused the URL.", 200) };
+      return {
+        url: item.url,
+        ok: false,
+        error: cleanText(/** @type {Error} */ (error)?.message || "Google refused the URL.", 200)
+      };
     }
   });
   const failed = results.filter((item) => !item.ok);

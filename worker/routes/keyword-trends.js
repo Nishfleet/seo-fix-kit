@@ -13,9 +13,11 @@ const FULL_YEAR = 12;
 const CHOICES = 40;
 const BATCH = 50;
 
+/** @param {string} rawUrl */
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
+/** @param {string} rawUrl */
 function readOptions(rawUrl) {
   const params = new URL(rawUrl).searchParams;
   const years = Number(params.get("years"));
@@ -27,6 +29,10 @@ function readOptions(rawUrl) {
   return { keywords, years: [2, 5].includes(years) ? years : 0 };
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} site
+ * @param {string} market */
 async function siteKeywords(env, ownerEmail, site, market) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT keyword, MIN(position) AS best, COUNT(*) AS checks FROM serp_snapshots
@@ -37,15 +43,20 @@ async function siteKeywords(env, ownerEmail, site, market) {
   return results.map((row) => String(row.keyword).toLowerCase());
 }
 
+/** @param {Map<string, { month: string, volume: number }[]>} byProvider */
 function chooseProvider(byProvider) {
   return [...byProvider.entries()].sort(
     ([a, left], [b, right]) =>
       Number(right.length >= FULL_YEAR) - Number(left.length >= FULL_YEAR) ||
-      (PROVIDER_RANK[b] || 0) - (PROVIDER_RANK[a] || 0) ||
+      (PROVIDER_RANK[/** @type {keyof typeof PROVIDER_RANK} */ (b)] || 0) -
+        (PROVIDER_RANK[/** @type {keyof typeof PROVIDER_RANK} */ (a)] || 0) ||
       right.length - left.length
   )[0];
 }
 
+/** @param {Env} env
+ * @param {string} market
+ * @param {string[]} keywords */
 async function storedVolumes(env, market, keywords) {
   const grouped = new Map();
   for (let start = 0; start < keywords.length; start += BATCH) {
@@ -63,7 +74,9 @@ async function storedVolumes(env, market, keywords) {
       byProvider.get(row.provider).push({ month: row.month, volume: Number(row.volume) });
     }
   }
+  /** @type {Record<string, { month: string, volume: number }[]>} */
   const volumes = {};
+  /** @type {Record<string, string>} */
   const sources = {};
   for (const [keyword, byProvider] of grouped) {
     const [provider, months] = chooseProvider(byProvider);
@@ -73,6 +86,11 @@ async function storedVolumes(env, market, keywords) {
   return { volumes, sources };
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} site
+ * @param {string} market
+ * @param {string[]} keywords */
 async function monthlyPositions(env, ownerEmail, site, market, keywords) {
   if (!keywords.length) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
@@ -83,9 +101,16 @@ async function monthlyPositions(env, ownerEmail, site, market, keywords) {
   )
     .bind(ownerEmail, site, market, ...keywords)
     .all();
-  return results.map((row) => ({ ...row, position: Math.round(Number(row.position) * 10) / 10 }));
+  return /** @type {{ keyword: string, month: string, position: number }[]} */ (results).map((row) => ({
+    ...row,
+    position: Math.round(Number(row.position) * 10) / 10
+  }));
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {{ url?: string } | null | undefined} report
+ * @param {{ keywords?: string[], years?: number }} [options] */
 export async function keywordTrendsFor(env, ownerEmail, report, options = {}, now = Date.now()) {
   const site = registrableDomain(report?.url || "");
   if (!site) return { status: "empty", site: "", market: "", choices: [], keywords: [], months: [], series: [] };
@@ -98,7 +123,7 @@ export async function keywordTrendsFor(env, ownerEmail, report, options = {}, no
     .slice(0, CHOICES)
     .map((row) => row.keyword);
   const picked = (options.keywords?.length ? options.keywords : choices).slice(0, TREND_MAX_KEYWORDS);
-  const missing = picked.filter((keyword) => !(keyword in volumes));
+  const missing = picked.filter((/** @type {string} */ keyword) => !(keyword in volumes));
   if (missing.length) {
     const more = await storedVolumes(env, market, missing);
     Object.assign(volumes, more.volumes);
@@ -109,6 +134,7 @@ export async function keywordTrendsFor(env, ownerEmail, report, options = {}, no
   return { ...trends, site, market, years: options.years || 0, choices };
 }
 
+/** @param {Awaited<ReturnType<typeof keywordTrendsFor>>} trends */
 export function keywordTrendsTeaser(trends) {
   return {
     status: trends.status,
@@ -118,6 +144,8 @@ export function keywordTrendsTeaser(trends) {
   };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getReportKeywordTrends(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -130,6 +158,8 @@ export async function getReportKeywordTrends(request, env) {
   return jsonNoStore({ ok: true, trends });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function apiGetKeywordTrends(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

@@ -1,6 +1,0 @@
-TS2339: Property 'accessToken' does not exist on type '{ error: string; } | { error: string; listings: never[]; accessToken?: undefined; } | { error?: undefined
-TS2339: Property 'listing' does not exist on type '{ error: string; accessToken?: undefined; listing?: undefined; } | { error?: undefined; accessToken: string; 
-TS2339: Property 'listings' does not exist on type '{ error: string; } | { error: string; listings: never[]; accessToken?: undefined; } | { error?: undefined; a
-TS7006: Parameter 'attributeMask' implicitly has an 'any' type.
-TS7006: Parameter 'listing' implicitly has an 'any' type.
-TS7006: Parameter 'updateMask' implicitly has an 'any' type.

@@ -176,7 +176,7 @@ async function tokenConnection(provider, data, siteHost) {
       };
     const connection = { meta: { baseUrl }, credentials: { token: data.token.trim() } };
     const configs = await magentoJson(customerSiteRequest, connection, "GET", "/store/storeConfigs");
-    const hosts = (configs || [])
+    const hosts = /** @type {Array<{ secure_base_url?: string, base_url?: string }>} */ (configs || [])
       .flatMap((item) => [item.secure_base_url, item.base_url])
       .map((url) => comparableHost(url || ""));
     if (!hosts.includes(siteHost)) return { field: "baseUrl", error: `That Magento store does not serve ${siteHost}.` };

@@ -34,9 +34,9 @@ const MINOR_WORDS = new Set(
     .concat(["&", "+", "-", "/"])
 );
 
-/** @param {string} region */
+/** @param {string} [region] */
 export const spApiHost = (region) =>
-  `sellingpartnerapi-${["na", "eu", "fe"].includes(region) ? region : "na"}.amazon.com`;
+  `sellingpartnerapi-${["na", "eu", "fe"].includes(/** @type {string} */ (region)) ? region : "na"}.amazon.com`;
 
 /** @param {unknown} [title] @param {unknown} [brand] */
 export function amazonTitleProblems(title = "", brand = "") {

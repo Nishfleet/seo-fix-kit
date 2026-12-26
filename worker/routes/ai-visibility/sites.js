@@ -67,7 +67,7 @@ export async function siteView(env, row, { detail = false, runs: loaded = null }
   const latest = runs.find((run) => run.status === "done") || null;
   const running = runs.find((run) => run.status === "running") || null;
   const dailyRunning = dailyRuns.find((run) => run.status === "running") || null;
-  const view = {
+  const base = {
     ...site,
     prompts: tagPrompts(site.prompts, site.brand),
     running: running ? { startedAt: running.startedAt, progress: running.progress } : null,
@@ -85,6 +85,10 @@ export async function siteView(env, row, { detail = false, runs: loaded = null }
         .map(trendPoint)
     )
   };
+  const view =
+    /** @type {typeof base & { moves: Record<string, unknown>, answers?: Awaited<ReturnType<typeof runSamples>> }} */ (
+      base
+    );
   view.moves = Object.fromEntries(
     ["mentionRate", "citationRate", "share"].map((metric) => [metric, trendMove(view.trend, metric)])
   );

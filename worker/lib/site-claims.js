@@ -34,7 +34,9 @@ async function insertSiteClaim(env, ownerEmail, host) {
   )
     .bind(id, ownerEmail, host, `sfk-${randomToken()}`, now, now)
     .run();
-  return env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(id).first();
+  return /** @type {Promise<Record<string, unknown>>} the row inserted above */ (
+    env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(id).first()
+  );
 }
 
 /** @param {Env} env
@@ -101,7 +103,7 @@ function parseSiteList(text, hosts) {
  * @param {string} ownerEmail
  * @param {string[]} entries
  * @param {{ unlimited?: boolean }} [options]
- * @returns {Promise<{ results: BulkSiteResult[], summary: Record<string, number>, limit: { sites: number, used: number, remaining: number } }>}
+ * @returns {Promise<{ results: BulkSiteResult[], summary: Record<string, number>, limit: { sites: number | null, used: number, remaining: number | null } }>}
  */
 async function bulkClaimSites(env, ownerEmail, entries, { unlimited = false } = {}) {
   const { results: rows = [] } = await env.WAITLIST_DB.prepare(
@@ -122,7 +124,13 @@ async function bulkClaimSites(env, ownerEmail, entries, { unlimited = false } = 
       results.push({ input, host, status: "duplicate", reason: "Listed more than once.", row: null });
     else if (byHost.has(host)) {
       seen.add(host);
-      results.push({ input, host, status: "existing", reason: "Already in your sites.", row: byHost.get(host) });
+      results.push({
+        input,
+        host,
+        status: "existing",
+        reason: "Already in your sites.",
+        row: byHost.get(host) || null
+      });
     } else if (used >= limit) {
       seen.add(host);
       results.push({
@@ -138,6 +146,7 @@ async function bulkClaimSites(env, ownerEmail, entries, { unlimited = false } = 
       results.push({ input, host, status: "added", reason: "", row: await insertSiteClaim(env, ownerEmail, host) });
     }
   }
+  /** @param {string} status */
   const count = (status) => results.filter((result) => result.status === status).length;
   return {
     results,

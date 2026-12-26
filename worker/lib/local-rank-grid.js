@@ -22,26 +22,39 @@ import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-bu
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {{ website?: string, authority?: unknown }} GridRival */
+
+/** @typedef {{ owner_email?: string, access_mode?: string, target_url: string }} GridJob */
+/** @typedef {{ enabled?: boolean, businessName?: string, phone?: string, address?: string, localKeywords?: string[], gridSize?: number, gridSpacingKm?: number }} LocalGridInput */
+
 const MAPS_URL = "https://google.serper.dev/maps";
 const PLACES_URL = "https://google.serper.dev/places";
 const TIMEOUT_MS = 20_000;
 const CACHE_MS = 6 * 86_400_000;
 const CONCURRENCY = 5;
 
-const zoomFor = (spacingKm) => (spacingKm <= 0.5 ? 15 : spacingKm <= 1 ? 14 : spacingKm <= 3 ? 13 : 12);
+const zoomFor = (/** @type {number} */ spacingKm) =>
+  spacingKm <= 0.5 ? 15 : spacingKm <= 1 ? 14 : spacingKm <= 3 ? 13 : 12;
 
 class BudgetSpent extends Error {}
 
-export function localRankGridOn(env) {
+export function localRankGridOn(/** @type {Env} */ env) {
   return Boolean(String(env?.SERPER_API_KEY || "").trim());
 }
 
-async function sha256(text) {
+async function sha256(/** @type {string} */ text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function serperPlaces(env, url, body, fetcher, now, allowance) {
+async function serperPlaces(
+  /** @type {Env} */ env,
+  /** @type {string} */ url,
+  /** @type {Record<string, unknown>} */ body,
+  /** @type {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} */ fetcher,
+  /** @type {number} */ now,
+  /** @type {Awaited<ReturnType<typeof monthlyAllowance>>} */ allowance
+) {
   const key = `maps-cache/${await sha256(`${url} ${JSON.stringify(body)}`)}.json`;
   const cached = await env.REPORTS?.get(key);
   if (cached) {
@@ -69,22 +82,36 @@ async function serperPlaces(env, url, body, fetcher, now, allowance) {
   return places;
 }
 
-function gridKeywords(localSeo, rows, cap) {
+function gridKeywords(
+  /** @type {LocalGridInput} */ localSeo,
+  /** @type {NonNullable<Parameters<typeof pickVolumeKeywords>[0]>} */ rows,
+  /** @type {number} */ cap
+) {
   const own = (localSeo.localKeywords || []).map(normalizeKeyword).filter(Boolean);
   const fromSearch = pickVolumeKeywords(rows, cap * 2);
   return [...new Set([...own, ...fromSearch])].slice(0, cap);
 }
 
 export async function localRankGridForAudit(
-  env,
-  job,
-  { localSeo, keywordRows = [], searchConsoleRows = [], fetcher = safeFetch, now = Date.now() }
+  /** @type {Env} */ env,
+  /** @type {GridJob} */ job,
+  /** @type {{ localSeo?: LocalGridInput, keywordRows?: NonNullable<Parameters<typeof pickVolumeKeywords>[0]>, searchConsoleRows?: NonNullable<Parameters<typeof pickVolumeKeywords>[0]>, fetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>, now?: number }} */ {
+    localSeo,
+    keywordRows = [],
+    searchConsoleRows = [],
+    fetcher = safeFetch,
+    now = Date.now()
+  }
 ) {
   if (!localRankGridOn(env) || !localSeo?.enabled || !localSeo.businessName) return null;
   try {
     const ownerEmail = String(job?.owner_email || "");
     const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
-    const wanted = gridKeywords(localSeo, [...keywordRows, ...searchConsoleRows], plan ? GRID_KEYWORD_CAPS[plan] : 0);
+    const wanted = gridKeywords(
+      localSeo,
+      [...keywordRows, ...searchConsoleRows],
+      plan ? GRID_KEYWORD_CAPS[/** @type {keyof typeof GRID_KEYWORD_CAPS} */ (plan)] : 0
+    );
     if (!wanted.length) return null;
     const { size, spacingKm } = gridSetting(localSeo.gridSize, localSeo.gridSpacingKm);
     const host = (() => {
@@ -96,8 +123,9 @@ export async function localRankGridForAudit(
     })();
     const market = await siteMarket(env, String(job?.owner_email || ""), host);
     const gl = market.toLowerCase();
-    const hl = languageCode(KEYWORD_MARKETS[market]?.language);
+    const hl = languageCode(KEYWORD_MARKETS[/** @type {keyof typeof KEYWORD_MARKETS} */ (market)]?.language);
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+    /** @type {string[]} */
     const warnings = [];
     const keywords = wanted.slice(
       0,
@@ -109,7 +137,7 @@ export async function localRankGridForAudit(
       );
     }
     let budgetSpent = false;
-    const finish = async (result) => {
+    const finish = async (/** @type {{ status: string, [key: string]: unknown }} */ result) => {
       await recordSpend(env, ownerEmail, "serper-maps", allowance, now);
       if (budgetSpent) {
         warnings.push(
@@ -172,7 +200,11 @@ export async function localRankGridForAudit(
         return {
           keyword,
           places: places.slice(0, 10),
-          cell: { ...point, rank: rankAt(places, business), top3: places.slice(0, 3).map((p) => p.title) }
+          cell: {
+            ...point,
+            rank: rankAt(places, business),
+            top3: places.slice(0, 3).map((/** @type {{ title: string }} */ p) => p.title)
+          }
         };
       } catch (error) {
         if (error instanceof BudgetSpent) budgetSpent = true;
@@ -215,7 +247,9 @@ export async function localRankGridForAudit(
   } catch (error) {
     return {
       status: "skipped",
-      warnings: [`The Google Maps rank grid could not be read: ${cleanText(error?.message || "error", 200)}.`]
+      warnings: [
+        `The Google Maps rank grid could not be read: ${cleanText(/** @type {{ message?: string }} */ (error)?.message || "error", 200)}.`
+      ]
     };
   }
 }
@@ -224,9 +258,9 @@ export async function localRankGridForAudit(
  * @param {any} grid a ready map grid; its top 3 rivals get the authority of their website's domain, from our link graph
  * @returns {Promise<void>} */
 export async function addRivalAuthority(env, grid) {
-  const rivals = (grid?.rivals || []).filter((rival) => rival?.website).slice(0, 3);
+  const rivals = (grid?.rivals || []).filter((/** @type {GridRival} */ rival) => rival?.website).slice(0, 3);
   await Promise.all(
-    rivals.map(async (rival) => {
+    rivals.map(async (/** @type {GridRival} */ rival) => {
       const row = await lookupDomain(env, rival.website).catch(() => null);
       if (row?.found) rival.authority = row.authority;
     })

@@ -474,7 +474,7 @@ export async function bingOrganicForAudit(env, job, { now = Date.now(), fetchMet
     const bingOrganic = buildBingOrganic({
       siteUrl,
       ...raw,
-      history,
+      history: /** @type {null | undefined} typed from its null default */ (/** @type {unknown} */ (history)),
       windowDays: BING_WINDOW_DAYS,
       checkedAt: new Date(now).toISOString()
     });

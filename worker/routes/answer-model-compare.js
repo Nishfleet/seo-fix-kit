@@ -22,8 +22,9 @@ const CompareBody = body({
   models: z.array(z.unknown()).nullish()
 });
 
-const round = (value, places = 4) => Number((Number(value) || 0).toFixed(places));
-const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : null);
+const round = (/** @type {unknown} */ value, places = 4) => Number((Number(value) || 0).toFixed(places));
+const percent = (/** @type {number} */ part, /** @type {number} */ whole) =>
+  whole ? Math.round((part / whole) * 100) : null;
 
 /** @param {Record<string, any>} input
  * @returns {{ error: string } | { brand: string, domain: string, prompts: string[], models: string[] }}
@@ -34,12 +35,12 @@ export function compareRequest(input) {
   if (!brand) return { error: "Enter the brand name to look for in the answers." };
   if (!domain || !domain.includes(".")) return { error: "Enter the brand's domain, like example.com." };
   const prompts = (input.prompts || [])
-    .map((prompt) => cleanText(prompt, AI_VISIBILITY_LIMITS.promptLength))
+    .map((/** @type {unknown} */ prompt) => cleanText(prompt, AI_VISIBILITY_LIMITS.promptLength))
     .filter(Boolean);
   if (!prompts.length) return { error: "Add at least one prompt." };
   if (prompts.length > COMPARE_LIMITS.prompts)
     return { error: `Compare up to ${COMPARE_LIMITS.prompts} prompts at a time.` };
-  const models = [...new Set((input.models || []).map((model) => String(model ?? "").trim()))];
+  const models = [...new Set((input.models || []).map((/** @type {unknown} */ model) => String(model ?? "").trim()))];
   const unknown = models.filter((model) => !COMPARE_MODELS.includes(model));
   if (unknown.length)
     return { error: `${unknown.join(", ")} can't be compared. Pick from ${COMPARE_MODELS.join(", ")}.` };
@@ -53,7 +54,7 @@ export function compareRequest(input) {
  * @param {{ payload: any }} seen
  */
 function tapped(fetcher, seen) {
-  return async (input, init) => {
+  return async (/** @type {string} */ input, /** @type {RequestInit} */ init) => {
     const response = await fetcher(input, init);
     if (response?.ok && typeof response.clone === "function")
       seen.payload = await response
@@ -64,8 +65,13 @@ function tapped(fetcher, seen) {
   };
 }
 
+/** @param {Env} env
+ * @param {string} model
+ * @param {string} prompt
+ * @param {{ brand: { name: string, host: string }, competitors: never[] }} site
+ * @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher */
 async function askOne(env, model, prompt, site, fetcher) {
-  const seen = { payload: null };
+  const seen = { payload: /** @type {{ model?: string } | null} */ (null) };
   const metered = meteredAiFetch(env, COMPARE_FEATURE, tapped(fetcher, seen));
   const started = Date.now();
   let answer = null;
@@ -74,7 +80,7 @@ async function askOne(env, model, prompt, site, fetcher) {
     answer = await askEngine(env, { key: "anthropic", model }, prompt, metered);
     if (!String(answer?.text || "").trim()) error = "The model sent back an empty answer.";
   } catch (caught) {
-    error = cleanText(caught?.message || "The model call failed.", 200);
+    error = cleanText(/** @type {Error} */ (caught)?.message || "The model call failed.", 200);
   }
   const latencyMs = Date.now() - started;
   const usage = seen.payload ? aiUsage("anthropic", seen.payload) : { input: 0, output: 0, searches: 0 };
@@ -100,7 +106,7 @@ async function askOne(env, model, prompt, site, fetcher) {
   };
 }
 
-/** @param {Record<string, any>} env
+/** @param {Env} env
  * @param {{ brand: string, domain: string, prompts: string[], models: string[] }} request
  * @param {any} [fetcher]
  * @returns {Promise<{ rows: { prompt: string, answers: any[] }[], spentUsd: number, stopped: boolean }>} each prompt
@@ -128,7 +134,7 @@ export async function compareAnswerModels(env, request, fetcher = safeFetch) {
       return askOne(env, model, prompt, site, fetcher);
     });
     const answers = await Promise.all(asks);
-    for (const answer of answers) {
+    for (const answer of /** @type {{ model: string, costUsd?: number }[]} */ (answers)) {
       spentUsd += answer.costUsd || 0;
       if (answer.costUsd) dearest[answer.model] = Math.max(dearest[answer.model], answer.costUsd);
     }

@@ -7,8 +7,12 @@ import { escapeHtml } from "../../shared/html.js";
 import { readyIntegrations } from "../lib/integration-ready.js";
 import { agencyBookingSection } from "../../shared/agency-booking.js";
 
-const priceOf = (key, prices = {}) => prices[key] || "";
+/** @typedef {{ values?: Record<string, string>, errors?: Record<string, string>, error?: string, sent?: boolean }} FreeFix The free fix form's state */
 
+/** @param {string} key */
+const priceOf = (key, prices = /** @type {Record<string, string>} */ ({})) => prices[key] || "";
+
+/** @param {{ price?: string, cadence?: string } | null | undefined} listed */
 export function listedPriceLabel(listed) {
   if (!listed?.price) return "";
   const unit = /^Per (month|year)$/i.exec(listed.cadence || "")?.[1];
@@ -91,6 +95,7 @@ const SECURITY_QUESTIONNAIRE = [
   }
 ];
 
+/** @param {unknown} value */
 const csvCell = (value) => `"${String(value).replace(/"/g, '""')}"`;
 
 function securityQuestionnaireCsv() {
@@ -98,6 +103,7 @@ function securityQuestionnaireCsv() {
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
+/** @param {string} origin */
 function securityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
@@ -186,6 +192,7 @@ function securityHtml(origin, { newLook = false } = {}) {
   });
 }
 
+/** @param {string} origin */
 function accessibilityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
@@ -274,6 +281,10 @@ const FREE_FIX_FIELDS = [
 
 const FREE_FIX_ACTION = "Get one client site fixed free";
 
+/** @param {{ name: string, id: string, label: string, attrs: string }} input
+ * @param {Record<string, string>} values
+ * @param {Record<string, string>} errors
+ * @param {boolean} focus */
 function freeFixField({ name, id, label, attrs }, values, errors, focus) {
   const error = errors[name];
   const described = error ? ` aria-invalid="true" aria-describedby="${id}-error"` : "";
@@ -282,16 +293,21 @@ function freeFixField({ name, id, label, attrs }, values, errors, focus) {
   }</div>`;
 }
 
+/** @param {unknown} value
+ * @param {number} now */
 const firstStart = (value, now) =>
   /^\d{1,15}$/.test(String(value ?? "")) && Number(value) <= now ? Number(value) : now;
 
 const SUPPORT_ADDRESS = "support@seofixkit.com";
 
+/** @param {string} text */
 const withSupportLink = (text) =>
   escapeHtml(text).replace(SUPPORT_ADDRESS, `<a href="mailto:${SUPPORT_ADDRESS}">${SUPPORT_ADDRESS}</a>`);
 
 const FREE_FIX_URL_SCRIPT = `<script nonce="__SFK_NONCE__">if(location.pathname!=="/agencies")history.replaceState(history.state,"","/agencies"+location.hash)</script>`;
 
+/** @param {string} origin
+ * @param {FreeFix} [input] */
 function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, now = Date.now()) {
   const startedAt = firstStart(values.started, now);
   const firstInvalid = FREE_FIX_FIELDS.find((field) => errors[field.name])?.name;
@@ -308,9 +324,13 @@ const FREE_FIX_KEEP_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){tr
 
 const FREE_FIX_SHOW_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var email=sessionStorage.getItem("${FREE_FIX_EMAIL_KEY}");sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");var to=document.querySelector(".free-fix-sent [data-reply-to]");if(email&&to)to.textContent=email}catch(e){}})()</script>`;
 
+/** @param {string} origin */
 const freeFixSent = (origin, newLook = false) =>
   `<div class="free-fix-sent" role="status" tabindex="-1" autofocus><p><strong>Request sent.</strong> We reply by email to ${newLook ? `<span data-reply-to>the address you gave</span>` : "the address you gave"}. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p><p class="free-fix-next"><a class="btn btn-primary" href="${origin}/#get-started">Create a free account</a></p></div>${newLook ? FREE_FIX_SHOW_EMAIL_SCRIPT : ""}`;
 
+/** @param {string} origin
+ * @param {string} price
+ * @param {FreeFix} [freeFix] */
 function freeFixSection(origin, price, freeFix = {}, inHero = false) {
   return `
       <section class="${inHero ? "free-fix hero-aside" : "band free-fix"}" id="free-fix" aria-labelledby="free-fix-title">
@@ -333,6 +353,8 @@ function freeFixSection(origin, price, freeFix = {}, inHero = false) {
 
 const AGENCY_PLUGINS = "Yoast SEO, Rank Math, SEOPress or All in One SEO";
 
+/** @param {boolean} wordpressLive
+ * @param {boolean} newLook */
 function agencyFixSteps(wordpressLive, newLook) {
   const apply = wordpressLive
     ? `<li><strong>Puts it in the client's own SEO plugin.</strong> The free connector plugin writes titles, meta descriptions, canonical URLs and social share tags into ${AGENCY_PLUGINS}, whichever the site uses. You approve each change first, and each one can be undone.</li>`
@@ -356,6 +378,7 @@ function agencyFixSteps(wordpressLive, newLook) {
 
 const freeFixHasErrors = ({ error = "", errors = {} } = {}) => Boolean(error) || Object.keys(errors).length > 0;
 
+/** @param {string} origin */
 function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix = {} } = {}) {
   const limits = agencyLimits();
   const invoiceEmail = invoiceBillingEmail(env);
@@ -455,6 +478,7 @@ const BRAND_FILES = [
   ["/og-image.png", "Product image (PNG)"]
 ];
 
+/** @param {string} origin */
 const brandPreviews = (origin) =>
   `<ul class="brand-previews">${BRAND_FILES.map(
     ([path, label]) =>
@@ -488,6 +512,7 @@ const coloursSection = () => `
         <p>The logo colours are for the logo only. The website and app use their own green for buttons and links, and navy for text.</p>
       </section>`;
 
+/** @param {string} origin */
 function pressHtml(origin, prices = {}, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,

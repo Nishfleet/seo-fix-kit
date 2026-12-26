@@ -12,6 +12,8 @@ import { memberHostsByEmail } from "../lib/team-sites.js";
 import { canReachMember } from "../../shared/team-access.js";
 import { workspaceSeats } from "../lib/team-seats.js";
 
+/** @typedef {{ id: string, issue_id: string, author_email: string, author_kind: string, visibility: string, body: string, mentions_json: string, created_at: string }} CommentRow An issue_comments row */
+
 const CommentBody = body({
   issueId: z.string().min(1).max(200),
   body: z.string().max(4000),
@@ -20,9 +22,14 @@ const CommentBody = body({
 
 const MAX_COMMENTS_PER_REPORT = 1000;
 
+/** @param {Request} request */
 const reportIdOf = (request) => decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
+/** @param {import("../lib/report-data.js").ReportAccess & { userEmail?: string }} access */
 const actorOf = (access) => String(access.memberEmail || access.userEmail || access.ownerEmail).toLowerCase();
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host */
 export async function workspacePeople(env, ownerEmail, host) {
   const [rows, hosts, seats] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -42,6 +49,7 @@ export async function workspacePeople(env, ownerEmail, host) {
   ];
 }
 
+/** @param {CommentRow} row */
 export function commentResponse(row, actor = "") {
   return {
     id: row.id,
@@ -56,7 +64,11 @@ export function commentResponse(row, actor = "") {
   };
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} reportId */
 export async function reportComments(env, ownerEmail, reportId, { clientOnly = false } = {}) {
+  /** @type {D1Result<CommentRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM issue_comments WHERE owner_email = ? AND report_id = ? AND deleted_at IS NULL ${
       clientOnly ? "AND visibility = 'client'" : ""
@@ -67,12 +79,18 @@ export async function reportComments(env, ownerEmail, reportId, { clientOnly = f
   return rows.results || [];
 }
 
+/** @param {string} issueId
+ * @param {Parameters<typeof deriveRepairQueueItems>[0] & { findings?: { id?: string, title?: string }[] }} report */
 export function issueTitle(report, issueId) {
-  const finding = (report.findings || []).find((item) => item?.id === issueId);
+  const finding = (report.findings || []).find(
+    (/** @type {{ id?: string, title?: string }} */ item) => item?.id === issueId
+  );
   if (finding?.title) return finding.title;
   return deriveRepairQueueItems(report, [], []).find((item) => item.issueId === issueId)?.title || "";
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function listComments(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -93,6 +111,8 @@ export async function listComments(request, env) {
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function addComment(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -182,6 +202,8 @@ export async function addComment(request, env) {
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function deleteComment(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

@@ -8,6 +8,8 @@ import { aiBudgetLeftUsd, isAiBudgetError } from "../lib/spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
 import { overlayKey, readOverlay, readStatic } from "../lib/ui-overlays.js";
 
+/** @typedef {Record<string, { n: number, at: string }>} Failures How often each string has failed, by language and text */
+
 export { readOverlay, readStatic };
 
 const BATCH_SIZE = 60;
@@ -15,6 +17,8 @@ const PER_RUN = 360;
 const AVAILABLE_KEY = "ui-translations/available.json";
 const READY_SHARE = 0.9;
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getUiTranslation(request, env) {
   const language = new URL(request.url).pathname.split("/").pop() || "";
   if (!isUiLanguage(language) || language === "en") return json({ error: "Pick a supported language." }, 400);
@@ -24,11 +28,13 @@ export async function getUiTranslation(request, env) {
   return response;
 }
 
+/** @param {Request} _request
+ * @param {Env} env */
 export async function listUiLanguages(_request, env) {
   const object = await env.REPORTS?.get(AVAILABLE_KEY).catch(() => null);
   const saved = object ? parseJson(await object.text(), {}) : {};
   const languages = Array.isArray(saved?.languages)
-    ? saved.languages.filter((code) => isUiLanguage(code) && code !== "en")
+    ? saved.languages.filter((/** @type {string} */ code) => isUiLanguage(code) && code !== "en")
     : [];
   const response = json({ languages: ["en", ...languages] });
   response.headers.set("cache-control", "public, max-age=3600");
@@ -37,6 +43,7 @@ export async function listUiLanguages(_request, env) {
 
 export const PAGE_STRINGS_KEY = "ui-translations/page-strings.json";
 
+/** @param {Env} env */
 async function pageStringList(env) {
   const object = await env.REPORTS?.get(PAGE_STRINGS_KEY).catch(() => null);
   const list = object ? parseJson(await object.text(), []) : [];
@@ -50,50 +57,74 @@ const GIVE_UP_DAYS = 7;
 const FAILURES_KEY = "ui-translations/failures.json";
 const DAY_MS = 86_400_000;
 
+/** @param {Env} env */
 async function readFailures(env) {
   const object = await env.REPORTS.get(FAILURES_KEY).catch(() => null);
   const saved = object ? parseJson(await object.text(), {}) : {};
   return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
 }
 
+/** @param {string} language
+ * @param {string} text */
 const failureKey = (language, text) => `${language}\u0000${text}`;
 
+/** @param {string} language
+ * @param {Failures} failures
+ * @param {string} text
+ * @param {number} now */
 function restingAfterFailures(failures, language, text, now) {
   const failure = failures[failureKey(language, text)];
   return Boolean(failure && failure.n >= GIVE_UP_FAILURES && now - Date.parse(failure.at) < GIVE_UP_DAYS * DAY_MS);
 }
 
+/** @param {string} language
+ * @param {string[]} missing
+ * @param {Failures} failures */
 function batchesFor(missing, failures, language) {
+  /** @param {string} text */
   const triesOf = (text) => failures[failureKey(language, text)]?.n || 0;
   const batches = [];
   for (const [tries, size] of [
     [0, BATCH_SIZE],
     [1, RETRY_BATCH_SIZE]
   ]) {
-    const group = missing.filter((text) => triesOf(text) === tries);
+    const group = missing.filter((/** @type {string} */ text) => triesOf(text) === tries);
     for (let index = 0; index < group.length; index += size) batches.push(group.slice(index, index + size));
   }
-  for (const text of missing.filter((item) => triesOf(item) >= 2)) batches.push([text]);
+  for (const text of missing.filter((/** @type {string} */ item) => triesOf(item) >= 2)) batches.push([text]);
   return batches;
 }
 
 const RUN_KEY = "ui-translations/run.json";
+/** @param {string} language */
 const retiredKey = (language) => `ui-translations/retired/${language}.json`;
 const RETIRED_KEEP_DAYS = 180;
+/** @param {number} now */
 const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
 
+/** @param {Env} env
+ * @param {string} key */
 async function readJsonObject(env, key) {
   const object = await env.REPORTS.get(key).catch(() => null);
   const saved = object ? parseJson(await object.text(), {}) : {};
   return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
 }
 
+/** @param {Env} env
+ * @param {string} key
+ * @param {unknown} value */
 const putJson = (env, key, value) =>
   env.REPORTS.put(key, JSON.stringify(value), { httpMetadata: { contentType: "application/json" } });
 
+/** @param {Env} env
+ * @param {string} language
+ * @param {Record<string, string>} overlay
+ * @param {Set<string>} wanted
+ * @param {number} now */
 async function sortRetired(env, language, overlay, wanted, now) {
   const retired = await readJsonObject(env, retiredKey(language));
   const at = new Date(now).toISOString();
+  /** @type {Record<string, string>} */
   const kept = {};
   let changed = false;
   for (const [source, text] of Object.entries(overlay)) {
@@ -136,6 +167,7 @@ export async function translateMissingUiStrings(env, { fetcher = safeFetch, stri
   const failures = await readFailures(env);
   const ready = [];
   const wanted = new Set(strings);
+  /** @param {Record<string, string>} dictionary */
   const share = (dictionary) => strings.length && 1 - missingStrings(strings, dictionary).length / strings.length;
   for (const [language, name] of Object.entries(UI_LANGUAGE_NAMES_EN)) {
     const [base, overlay] = await Promise.all([readStatic(env, language), readOverlay(env, language)]);
@@ -172,7 +204,7 @@ export async function translateMissingUiStrings(env, { fetcher = safeFetch, stri
           paused = true;
           return [];
         }
-        if (!error?.paid) return [];
+        if (!(/** @type {{ paid?: unknown }} */ (error)?.paid)) return [];
         for (const text of batch) {
           const before = failures[failureKey(language, text)];
           failures[failureKey(language, text)] = { n: (before?.n || 0) + 1, at: new Date(now).toISOString() };

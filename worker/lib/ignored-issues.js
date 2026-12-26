@@ -1,9 +1,17 @@
 import { cleanText, normalizeEmail } from "./text.js";
 import { ruleIdFor } from "../../shared/rule-ids.js";
 
+/** @typedef {Parameters<typeof savedRuleKey>[0] & { note?: string, ruleId?: string }} IgnoreRule */
+/** @typedef {{ pattern: string, page_url: string | null, note?: string | null, rule_id: string | null }} IgnoredRow */
+
 /** @description Gives rules saved before rule ids existed their id, once, so they keep matching when the check is
  * reworded. Best effort: a rule without an id still matches through its title pattern. */
-async function backfillRuleIds(env, owner, host, rows) {
+async function backfillRuleIds(
+  /** @type {Env} */ env,
+  /** @type {string} */ owner,
+  /** @type {string} */ host,
+  /** @type {IgnoredRow[]} */ rows
+) {
   const missing = rows.filter((row) => !row.rule_id && ruleIdFor(row.pattern));
   if (!missing.length) return;
   await env.WAITLIST_DB.batch(
@@ -16,7 +24,11 @@ async function backfillRuleIds(env, owner, host, rows) {
   ).catch(() => {});
 }
 
-export async function ignoreRulesFor(env, ownerEmail, targetHost) {
+export async function ignoreRulesFor(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string | null} */ targetHost
+) {
   const owner = normalizeEmail(ownerEmail || "");
   const host = String(targetHost || "").toLowerCase();
   if (!owner || !host) return [];
@@ -27,7 +39,7 @@ export async function ignoreRulesFor(env, ownerEmail, targetHost) {
     )
       .bind(owner, host)
       .all();
-    const results = rows.results || [];
+    const results = /** @type {IgnoredRow[]} */ (rows.results || []);
     await backfillRuleIds(env, owner, host, results);
     return results.map((row) => ({
       ruleId: row.rule_id || ruleIdFor(row.pattern),
@@ -60,7 +72,15 @@ export async function hasIgnoreRule(env, { ownerEmail, targetHost, rule }) {
   return Boolean(found);
 }
 
-export async function saveIgnoreRule(env, { ownerEmail, targetHost, rule, byEmail }) {
+export async function saveIgnoreRule(
+  /** @type {Env} */ env,
+  /** @type {{ ownerEmail: string, targetHost: string, rule: IgnoreRule, byEmail?: string }} */ {
+    ownerEmail,
+    targetHost,
+    rule,
+    byEmail
+  }
+) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO ignored_issues (owner_email, target_host, pattern, page_url, note, created_by_email, created_at, rule_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, pattern, page_url) DO UPDATE SET note =
@@ -79,7 +99,15 @@ export async function saveIgnoreRule(env, { ownerEmail, targetHost, rule, byEmai
     .run();
 }
 
-export async function deleteIgnoreRule(env, { ownerEmail, targetHost, pattern, pageUrl }) {
+export async function deleteIgnoreRule(
+  /** @type {Env} */ env,
+  /** @type {{ ownerEmail: string, targetHost: string, pattern: string, pageUrl: string }} */ {
+    ownerEmail,
+    targetHost,
+    pattern,
+    pageUrl
+  }
+) {
   const result = await env.WAITLIST_DB.prepare(
     `DELETE FROM ignored_issues WHERE owner_email = ? AND target_host = ? AND pattern = ? AND page_url = ?`
   )

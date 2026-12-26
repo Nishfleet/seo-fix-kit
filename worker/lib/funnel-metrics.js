@@ -2,6 +2,9 @@ import { weekStarts } from "../../shared/revenue-metrics.js";
 import { sha256Hex } from "./security.js";
 import { fixPackPaymentsSince } from "./paid-features.js";
 
+/** @typedef {{ owner?: string, at?: string | number, kind?: string, currency?: string, amountMinor?: number, refundedMinor?: number }} PaymentRow */
+/** @typedef {{ owner?: string, startedAt?: string | number, endsAt?: string | number }} TrialRow */
+
 const WEEK_MS = 7 * 86_400_000;
 export const FUNNEL_WEEKS = 12;
 export const REVENUE_CURRENCY = "USD";
@@ -20,14 +23,16 @@ export const FUNNEL_DEFINITIONS = Object.freeze({
   netPerSignup: "Net per signup: net revenue divided by every signup in the row, payers or not."
 });
 
-const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
-const ms = (value) => (typeof value === "number" ? value : Date.parse(value || ""));
-const lower = (value) =>
+const pct = (/** @type {number} */ part, /** @type {number} */ whole) =>
+  whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
+const ms = (/** @type {unknown} */ value) =>
+  typeof value === "number" ? value : Date.parse(/** @type {string} */ (value) || "");
+const lower = (/** @type {unknown} */ value) =>
   String(value || "")
     .trim()
     .toLowerCase();
 
-function firstSignups(signups) {
+function firstSignups(/** @type {PaymentRow[]} */ signups) {
   const first = new Map();
   for (const row of signups) {
     const owner = lower(row.owner);
@@ -38,24 +43,29 @@ function firstSignups(signups) {
   return first;
 }
 
+/** @template {{ owner?: string }} Row @param {Row[]} list @param {(row: Row) => boolean} [keep] @returns {Map<string, Row[]>} */
 function byOwner(list, keep = () => true) {
   const map = new Map();
   for (const row of list) {
     const owner = lower(row.owner);
     if (!owner || !keep(row)) continue;
     if (!map.has(owner)) map.set(owner, []);
-    map.get(owner).push(row);
+    /** @type {Row[]} */ (map.get(owner)).push(row);
   }
   return map;
 }
 
+/** @param {{ amountMinor?: unknown, refundedMinor?: unknown }} [payment] */
 export function paymentMoney(payment = {}) {
   const amount = Math.max(0, Math.round(Number(payment.amountMinor || 0)));
   const refunded = Math.min(amount, Math.max(0, Math.round(Number(payment.refundedMinor || 0))));
   return { amount, refunded, fullyRefunded: amount > 0 && refunded >= amount };
 }
 
-function ownerOutcome(owner, { trial, payments, now }) {
+function ownerOutcome(
+  /** @type {string} */ owner,
+  /** @type {{ trial?: TrialRow, payments: PaymentRow[], now: number }} */ { trial, payments, now }
+) {
   const paid = payments.filter((row) => paymentMoney(row).amount > 0 && ms(row.at) <= now);
   const outcome = {
     trial: Boolean(trial),
@@ -93,7 +103,7 @@ function ownerOutcome(owner, { trial, payments, now }) {
   return outcome;
 }
 
-function emptyGroup(key) {
+function emptyGroup(/** @type {string} */ key) {
   return {
     key,
     signups: 0,
@@ -113,7 +123,10 @@ function emptyGroup(key) {
   };
 }
 
-function addOutcome(group, outcome) {
+function addOutcome(
+  /** @type {ReturnType<typeof emptyGroup>} */ group,
+  /** @type {ReturnType<typeof ownerOutcome>} */ outcome
+) {
   group.signups += 1;
   if (outcome.trial) group.trials += 1;
   if (outcome.inTrial) group.inTrial += 1;
@@ -129,7 +142,7 @@ function addOutcome(group, outcome) {
   group.otherCurrencyPayments += outcome.otherCurrency;
 }
 
-function finish(group) {
+function finish(/** @type {ReturnType<typeof emptyGroup>} */ group) {
   group.netMinor = group.grossMinor - group.refundMinor;
   return {
     ...group,
@@ -159,9 +172,11 @@ export function funnelGroups(
     const key = groupOf(owner, at);
     if (key === null || key === undefined || key === "") continue;
     if (!groups.has(key)) groups.set(key, emptyGroup(key));
-    const trial = (trials.get(owner) || []).sort((a, b) => ms(a.startedAt) - ms(b.startedAt))[0];
+    const trial = /** @type {TrialRow[]} */ (trials.get(owner) || []).sort(
+      (a, b) => ms(a.startedAt) - ms(b.startedAt)
+    )[0];
     const outcome = ownerOutcome(owner, { trial, payments: payments.get(owner) || [], now });
-    addOutcome(groups.get(key), outcome);
+    addOutcome(/** @type {ReturnType<typeof emptyGroup>} */ (groups.get(key)), outcome);
     addOutcome(total, outcome);
   }
   return { groups: [...groups.values()].map(finish), total: finish(total) };
@@ -185,10 +200,10 @@ export function funnelCohorts(rows = {}, { now = Date.now(), weeks = FUNNEL_WEEK
   };
 }
 
-const all = async (statement) => (await statement.all()).results || [];
-const trialHash = (owner) => sha256Hex(`pro-trial:${owner}`);
+const all = async (/** @type {D1PreparedStatement} */ statement) => (await statement.all()).results || [];
+const trialHash = (/** @type {string} */ owner) => sha256Hex(`pro-trial:${owner}`);
 
-function dodoRefundsByPayment(list) {
+function dodoRefundsByPayment(/** @type {Record<string, unknown>[]} */ list) {
   const byPayment = new Map();
   for (const row of list) {
     const entry = byPayment.get(row.payment_id) || { minor: 0, full: false };
@@ -252,12 +267,14 @@ export async function loadFunnelRows(env, sinceIso, { owners: onlyOwners = null,
     )
   ]);
   const wanted = onlyOwners ? new Set([...onlyOwners].map(lower)) : null;
-  const keep = (owner) => Boolean(owner) && (!wanted || wanted.has(owner));
-  const signupRows = signups.filter((row) => keep(row.owner)).map((row) => ({ owner: row.owner, at: row.created_at }));
+  const keep = (/** @type {string} */ owner) => Boolean(owner) && (!wanted || wanted.has(owner));
+  const signupRows = signups
+    .filter((row) => keep(/** @type {string} */ (row.owner)))
+    .map((row) => ({ owner: /** @type {string} */ (row.owner), at: /** @type {string} */ (row.created_at) }));
   const trialByHash = new Map(trials.map((row) => [row.email_hash, row]));
   const trialRows = [];
   for (const owner of new Set([...signupRows.map((row) => row.owner), ...(wanted || [])])) {
-    const trial = trialByHash.get(await trialHash(owner));
+    const trial = trialByHash.get(await trialHash(/** @type {string} */ (owner)));
     if (trial) trialRows.push({ owner, startedAt: trial.started_at, endsAt: trial.ends_at });
   }
   const refunded = dodoRefundsByPayment(refunds);
@@ -290,6 +307,6 @@ export async function loadFunnelRows(env, sinceIso, { owners: onlyOwners = null,
       refundedMinor: row.refunded_at ? Number(row.amount || 0) : 0,
       currency: row.currency || REVENUE_CURRENCY
     }))
-  ].filter((row) => keep(row.owner));
+  ].filter((row) => keep(/** @type {string} */ (row.owner)));
   return { signups: signupRows, trials: trialRows, payments };
 }

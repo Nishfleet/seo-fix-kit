@@ -6,13 +6,13 @@ import { loadUpcomingGoogleUpdates, siteNotes } from "../lib/site-notes.js";
 const OWNER_NOTE_LIMIT = 2000;
 const PATH = /^\/(api|v1)\/sites\/([^/]+)\/notes(?:\/([^/]+))?$/;
 
-function parts(request) {
+function parts(/** @type {Request} */ request) {
   const match = new URL(request.url).pathname.match(PATH);
   if (!match) return { host: "", id: "" };
   return { host: siteKey(decodeURIComponent(match[2])), id: match[3] ? decodeURIComponent(match[3]) : "" };
 }
 
-async function access(request, env, api) {
+async function access(/** @type {Request} */ request, /** @type {Env} */ env, /** @type {boolean} */ api) {
   const status = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
   if (!status.ok) return { error: api ? apiAccessResponse(status) : betaAccessResponse(status) };
   const { host, id } = parts(request);
@@ -20,7 +20,7 @@ async function access(request, env, api) {
   return { ownerEmail: status.ownerEmail, host, id };
 }
 
-const listNotes = (api) => async (request, env) => {
+const listNotes = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const owned = await access(request, env, api);
   if (owned.error) return owned.error;
   const params = new URL(request.url).searchParams;
@@ -33,7 +33,7 @@ const listNotes = (api) => async (request, env) => {
   return jsonNoStore({ ok: true, site: owned.host, notes: notesBetween(all, from, to), upcoming });
 };
 
-const createNote = (api) => async (request, env) => {
+const createNote = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const owned = await access(request, env, api);
   if (owned.error) return owned.error;
   const input = await request.json().catch(() => null);
@@ -64,7 +64,7 @@ const createNote = (api) => async (request, env) => {
   );
 };
 
-const deleteNote = (api) => async (request, env) => {
+const deleteNote = (/** @type {boolean} */ api) => async (/** @type {Request} */ request, /** @type {Env} */ env) => {
   const owned = await access(request, env, api);
   if (owned.error) return owned.error;
   const result = await env.WAITLIST_DB.prepare(

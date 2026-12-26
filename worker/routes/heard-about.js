@@ -5,12 +5,16 @@ import { normalizeEmail } from "../lib/text.js";
 
 const choices = HEARD_ABOUT_SOURCES.map(([key, label]) => ({ key, label }));
 
+/** @param {Env} env
+ * @param {string} owner */
 async function answerFor(env, owner) {
   return env.WAITLIST_DB.prepare("SELECT source, other_text, asked_on FROM heard_about WHERE owner_email = ?")
     .bind(owner)
     .first();
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getHeardAbout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -26,6 +30,8 @@ export async function getHeardAbout(request, env) {
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function saveHeardAbout(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

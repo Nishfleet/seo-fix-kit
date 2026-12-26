@@ -1,5 +1,0 @@
-TS2306: File '/home/user/seo-fix-kit/.claude/worktrees/stripe3/worker/env.d.ts' is not a module.
-TS2740: Type 'Record<string, any>' is missing the following properties from type 'Env': WAITLIST_DB, REPORTS, BACKUP_BUCKET, BACKUP_WORKFLOW, and 14 more.
-TS2740: Type 'Record<string, any>' is missing the following properties from type 'Env': WAITLIST_DB, REPORTS, BACKUP_BUCKET, BACKUP_WORKFLOW, and 14 more.
-TS2740: Type 'Record<string, any>' is missing the following properties from type 'Env': WAITLIST_DB, REPORTS, BACKUP_BUCKET, BACKUP_WORKFLOW, and 14 more.
-TS7006: Parameter 'part' implicitly has an 'any' type.
