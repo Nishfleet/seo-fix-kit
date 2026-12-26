@@ -599,7 +599,8 @@ async function updateFixRequestAdmin(request, env) {
   await logAdminAction(request, env, "update-fix-request", true, admin.actorEmail, `${id}:${requestedStatus}`);
 
   const updated = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1").bind(id).first();
-  if (updated && PRESERVED_FIX_REQUEST_STATUSES.includes(updated.status)) await preserveFixRequestReports(env, updated);
+  if (!updated) return jsonNoStore({ error: "Fix request not found." }, 404);
+  if (PRESERVED_FIX_REQUEST_STATUSES.includes(updated.status)) await preserveFixRequestReports(env, updated);
   if (requestedStatus === "in_progress" && existing.status !== "in_progress") {
     await notifyFixRequestStatus(env, updated, "in_progress");
   }

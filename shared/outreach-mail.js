@@ -208,7 +208,8 @@ const DISPOSABLE_DOMAINS = new Set([
 ]);
 
 /** @param {unknown} address */
-export const disposableAddress = (address) => DISPOSABLE_DOMAINS.has(String(address).split("@")[1] || "");
+export const disposableAddress = (address) =>
+  DISPOSABLE_DOMAINS.has((String(address).split("@")[1] || "").trim().toLowerCase());
 
 /** @typedef {{ from?: string }} ThreadMessage */
 

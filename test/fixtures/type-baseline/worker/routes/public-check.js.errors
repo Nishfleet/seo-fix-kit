@@ -53,10 +53,7 @@ TS7006: Parameter 'when' implicitly has an 'any' type.
 TS7006: Parameter 'when' implicitly has an 'any' type.
 TS7006: Parameter 'when' implicitly has an 'any' type.
 TS7006: Parameter 'when' implicitly has an 'any' type.
-TS7031: Binding element 'area' implicitly has an 'any' type.
 TS7031: Binding element 'quotaChecks' implicitly has an 'any' type.
-TS7031: Binding element 'scoreGain' implicitly has an 'any' type.
-TS7031: Binding element 'severity' implicitly has an 'any' type.
 TS7031: Binding element 'teaser' implicitly has an 'any' type.
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ hour: string; day: string; spend: string; }'.
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ hour: string; day: string; spend: string; }'.

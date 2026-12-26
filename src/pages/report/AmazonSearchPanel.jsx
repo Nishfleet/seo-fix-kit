@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
+import { amazonSearchQuery } from "./report-view-queries.js";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const day = (value) => (value ? DAY.format(new Date(value)) : "");
@@ -93,21 +95,12 @@ function Details({ results }) {
 
 export default function AmazonSearchPanel({ reportId }) {
   const path = `/api/reports/${encodeURIComponent(reportId)}/amazon-search`;
-  const [state, setState] = useState({ data: null, error: "", busy: "" });
+  const queryClient = useQueryClient();
+  const query = amazonSearchQuery(reportId);
+  const data = useQuery(query).data;
+  const [state, setState] = useState({ error: "", busy: "" });
   const [form, setForm] = useState(null);
 
-  useEffect(() => {
-    let live = true;
-    call(path).then(
-      (data) => live && setState({ data, error: "", busy: "" }),
-      () => live && setState({ data: null, error: "", busy: "" })
-    );
-    return () => {
-      live = false;
-    };
-  }, [path]);
-
-  const data = state.data;
   if (!data) return null;
 
   function edit() {
@@ -125,7 +118,8 @@ export default function AmazonSearchPanel({ reportId }) {
     try {
       const next = await call(kind === "check" ? `${path}/check` : path, init);
       const failed = (next.errors || []).map((row) => row.error);
-      setState({ data: next, error: failed.length ? failed[0] : "", busy: "" });
+      queryClient.setQueryData(query.queryKey, next);
+      setState({ error: failed.length ? failed[0] : "", busy: "" });
       if (kind === "save") setForm(null);
     } catch (error) {
       setState((current) => ({ ...current, busy: "", error: error.message }));

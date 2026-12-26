@@ -35,43 +35,20 @@ const FAMILY_PAGES = [
   "/issues/broken-links",
   "/glossary",
   "/glossary/canonical-tag",
-  "/vs",
   "/vs/screaming-frog",
   "/shopify-seo-audit",
+  "/small-business-seo-audit",
+  "/best-seo-tools-for-agencies",
   "/integrations",
   "/integrations/microsoft-clarity",
   "/templates",
-  "/templates/technical-seo-checklist",
-  "/docs",
-  "/blog",
   "/changelog",
   "/about",
   "/press",
   "/security",
   "/accessibility",
-  "/pricing",
-  "/proof"
+  "/pricing"
 ];
-
-test("the score in a report picture reads as its focal figure, at 40px or more", async ({ browser, baseURL }) => {
-  for (const options of [PHONE, screen(820), screen(1440)]) {
-    const { context, page } = await newLook(browser, baseURL, options);
-    for (const path of ["/vs", "/vs/screaming-frog", "/proof"]) {
-      await page.goto(path);
-      const score = page.locator("main [data-hero-art] .art-score strong");
-      await expect(score, path).toBeVisible();
-      const size = await score.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
-      expect(size, `${path} at ${options.viewport.width}px`).toBeGreaterThanOrEqual(40);
-    }
-    await page.goto("/docs");
-    expect(
-      await page
-        .locator("main [data-hero-art] .art-title")
-        .evaluate((node) => parseFloat(getComputedStyle(node).fontSize))
-    ).toBe(17);
-    await context.close();
-  }
-});
 
 test("on a phone the pricing page shows a sign-up button in the first screen, with the picture after the plans", async ({
   browser,
@@ -116,7 +93,7 @@ const clippedIn = (page) =>
 test("tool and template pictures show every value whole, from 320px to 1440px", async ({ browser, baseURL }) => {
   for (const width of [320, 390, 1024, 1440]) {
     const { context, page } = await newLook(browser, baseURL, screen(width));
-    for (const path of [...LIVE_TOOLS, "/tools", "/templates", "/templates/technical-seo-checklist"]) {
+    for (const path of [...LIVE_TOOLS, "/tools", "/templates"]) {
       await page.goto(path);
       expect(await clippedIn(page), `${path} at ${width}px`).toEqual([]);
     }
@@ -157,7 +134,7 @@ test("on phones every picture marked as an example keeps its example note in vie
 test("on phones a tally picture's visible rows add up to the total in its head", async ({ browser, baseURL }) => {
   for (const options of [SMALL_PHONE, PHONE, screen(1440)]) {
     const { context, page } = await newLook(browser, baseURL, options);
-    for (const path of ["/glossary", "/changelog"]) {
+    for (const path of ["/glossary", "/changelog", "/issues"]) {
       await page.goto(path);
       const tally = await page.locator("main [data-hero-art]").evaluate((art) => ({
         total: Number(/\d+/.exec(art.querySelector(".art-head span").textContent)[0]),

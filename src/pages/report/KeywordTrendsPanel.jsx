@@ -1,9 +1,10 @@
 import "./keyword-trends.css";
-import { useEffect, useRef, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { monthLabel, TREND_MAX_KEYWORDS, TREND_RANGES, TREND_SOURCE_LABELS } from "../../../shared/keyword-trends.js";
 import { formatCount } from "../../lib/format.js";
-import { fetchKeywordTrends } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { keywordTrendsQuery } from "./report-view-queries.js";
 
 const COLORS = [1, 2, 3, 4, 5].map((n) => `var(--series-${n})`);
 const WIDTH = 720;
@@ -246,34 +247,16 @@ function change(value) {
 }
 
 export default function KeywordTrendsPanel({ reportId }) {
-  const [state, setState] = useState({ status: "loading", trends: null, slots: new Map(), error: "" });
   const [query, setQuery] = useState({ keywords: [], years: 0 });
   const [measure, setMeasure] = useState("interest");
+  const loaded = useQuery({ ...keywordTrendsQuery(reportId, query), placeholderData: keepPreviousData });
+  const [shown, setShown] = useState({ trends: null, slots: new Map() });
+  if (loaded.data && loaded.data !== shown.trends)
+    setShown({ trends: loaded.data, slots: assignSlots(loaded.data.keywords || [], shown.slots) });
 
-  useEffect(() => {
-    let live = true;
-    fetchKeywordTrends(reportId, query).then(
-      (payload) =>
-        live &&
-        setState((current) => ({
-          status: "ready",
-          trends: payload.trends,
-          slots: assignSlots(payload.trends?.keywords || [], current.slots),
-          error: ""
-        })),
-      (error) =>
-        live &&
-        setState((current) =>
-          current.trends ? { ...current, error: error.message } : { ...current, status: "hidden", trends: null }
-        )
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId, query]);
-
-  const { trends, slots } = state;
-  if (state.status !== "ready" || !trends?.choices?.length) return null;
+  const { trends, slots } = shown;
+  if (!trends?.choices?.length) return null;
+  const failure = loaded.isError ? loaded.error.message : "";
   const chosen = new Set(trends.keywords);
 
   function toggle(keyword) {
@@ -294,7 +277,7 @@ export default function KeywordTrendsPanel({ reportId }) {
           100 is the busiest month of the keywords you pick. No extra data cost.
         </p>
       </div>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {failure && <StatusMessage tone="error">{failure}</StatusMessage>}
       <div className="keyword-trends-controls">
         <div className="severity-filter" role="group" aria-label="What to chart">
           {MEASURES.map((row) => (

@@ -1,8 +1,4 @@
 TS2322: Type 'string[]' is not assignable to type 'never[]'.
-TS2339: Property 'area' does not exist on type '(text: string) => string'.
-TS2339: Property 'critical' does not exist on type '(text: string) => string'.
-TS2339: Property 'notice' does not exist on type '(text: string) => string'.
-TS2339: Property 'warning' does not exist on type '(text: string) => string'.
 TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
 TS2560: Value of type '(text: any) => any' has no properties in common with type '{ locale?: string | undefined; }'. Did you mean to call it?
 TS7006: Parameter 'at' implicitly has an 'any' type.
@@ -43,7 +39,6 @@ TS7006: Parameter 'report' implicitly has an 'any' type.
 TS7006: Parameter 'report' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'row' implicitly has an 'any' type.
-TS7006: Parameter 't' implicitly has an 'any' type.
 TS7006: Parameter 't' implicitly has an 'any' type.
 TS7006: Parameter 'token' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.

@@ -17,9 +17,33 @@ import {
   validateOp
 } from "./ops.js";
 
+/** @typedef {import("./types").FixAdapter} FixAdapter */
+/** @typedef {import("./types").FixConnection} FixConnection */
+/** @typedef {import("./types").FixTarget} FixTarget */
+/** @typedef {import("./types").FixChange} FixChange */
+/** @typedef {import("./types").FieldValue} FieldValue */
+/** @typedef {import("./types").FieldValues} FieldValues */
+/** @typedef {import("./types").ValidOp} ValidOp */
+/** @typedef {import("./types").CheckedOp} CheckedOp */
+/** @typedef {import("./types").ApplyOptions} ApplyOptions */
+/** @typedef {import("./types").PublishOptions} PublishOptions */
+/** @typedef {import("./types").PreviewResult} PreviewResult */
+/** @typedef {import("./types").ApplyResult} ApplyResult */
+/** @typedef {import("./types").RollbackResult} RollbackResult */
+/** @typedef {import("./ops.js").FixOpInput} FixOpInput */
+/** @typedef {import("./ops.js").HeadFields} HeadFields */
+/** @typedef {{ [field: string]: unknown, redirect?: string | null, robotsTxt?: string, contentSignal?: string, indexNowKey?: string | null, jsonLdBlocks?: unknown[], imageAlts?: Record<string, string | null>, links?: Record<string, string> }} LiveFields @description HeadFields, plus a null indexNowKey when the site has no key file */
+/** @typedef {ValidOp & { reason: string, [extra: string]: unknown }} UnsupportedOp */
+/** @typedef {{ pageUrl: string, target: FixTarget, ops: ValidOp[] }} ResolvedPage */
+/** @typedef {{ target: FixTarget, changes: FixChange[] }} PageChanges */
+
 export const MAX_OPS_PER_APPLY = 100;
 
+/** @template {{ pageUrl: string }} Item
+ * @param {Item[]} [items]
+ * @returns {Map<string, Item[]>} */
 function groupByPage(items = []) {
+  /** @type {Map<string, Item[]>} */
   const groups = new Map();
   for (const item of items) {
     const list = groups.get(item.pageUrl) || [];
@@ -29,12 +53,23 @@ function groupByPage(items = []) {
   return groups;
 }
 
-const errorMessage = (error) => String(error?.message || error || "Unknown error").slice(0, 500);
-export const signInRefused = (error) => [401, 403].includes(Number(error?.status));
+/** @param {unknown} error */
+const errorMessage = (error) =>
+  String(/** @type {{ message?: unknown } | null | undefined} */ (error)?.message || error || "Unknown error").slice(
+    0,
+    500
+  );
+/** @param {unknown} error */
+export const signInRefused = (error) =>
+  [401, 403].includes(Number(/** @type {{ status?: unknown } | null | undefined} */ (error)?.status));
+/** @param {number} ms
+ * @returns {Promise<void>} */
 const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class BatchRateLimited extends Error {}
 
+/** @param {FixAdapter} adapter
+ * @param {string} step */
 const rateLimitedBatch = (adapter, step) => ({
   ok: false,
   status: 429,
@@ -43,6 +78,9 @@ const rateLimitedBatch = (adapter, step) => ({
   error: `${adapter.label}'s API limit was reached, even after waiting. Nothing was changed. Wait a minute, then ${step} again.`
 });
 
+/** @template Result
+ * @param {() => Promise<Result>} work
+ * @returns {Promise<Result>} */
 async function batchStep(work) {
   try {
     return await work();
@@ -52,11 +90,17 @@ async function batchStep(work) {
   }
 }
 
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {ValidOp[]} ops */
 async function resolvePages(adapter, connection, ops) {
+  /** @type {ResolvedPage[]} */
   const resolved = [];
+  /** @type {UnsupportedOp[]} */
   const unsupported = [];
   let refused = false;
   for (const [pageUrl, pageOps] of groupByPage(ops)) {
+    /** @type {import("./types").ResolveResult<FixTarget> | null | undefined} */
     let result;
     try {
       result = await adapter.resolve(connection, pageUrl);
@@ -69,7 +113,10 @@ async function resolvePages(adapter, connection, ops) {
       for (const op of pageOps) unsupported.push({ ...op, reason: result?.reason || "Page not found in the CMS." });
       continue;
     }
-    const supported = new Set(adapter.supportedKeys(connection, result.target));
+    const target = /** @type {FixTarget} @description an adapter that answers ok always sends the page's target */ (
+      result.target
+    );
+    const supported = new Set(adapter.supportedKeys(connection, target));
     const usable = [];
     for (const op of pageOps) {
       if (
@@ -82,19 +129,26 @@ async function resolvePages(adapter, connection, ops) {
         unsupported.push({
           ...op,
           reason: `${adapter.label} cannot set the ${fieldLabel(op.key)} on this kind of page through its API.`,
-          ...(adapter.handEdit?.(op, result.target) || {})
+          ...(adapter.handEdit?.(op, target) || {})
         });
     }
-    if (usable.length) resolved.push({ pageUrl, target: result.target, ops: usable });
+    if (usable.length) resolved.push({ pageUrl, target, ops: usable });
   }
   return { resolved, unsupported, refused };
 }
 
+/** @param {FixOpInput[]} [ops]
+ * @param {string} [siteHost] */
 export function validateOps(ops = [], siteHost = "") {
+  /** @type {ValidOp[]} */
   const valid = [];
+  /** @type {(FixOpInput & { reason: string })[]} */
   const invalid = [];
   for (const op of ops.slice(0, MAX_OPS_PER_APPLY)) {
-    const checked = validateOp(op, siteHost);
+    const checked =
+      /** @type {CheckedOp} @description validateOp returns op (with a string or null value) exactly when ok is true */ (
+        validateOp(op, siteHost)
+      );
     if (checked.ok) valid.push(checked.op);
     else invalid.push({ ...op, reason: checked.error });
   }
@@ -104,6 +158,10 @@ export function validateOps(ops = [], siteHost = "") {
   return { valid, invalid };
 }
 
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {FixOpInput[]} [ops]
+ * @returns {Promise<PreviewResult>} */
 export async function previewFixes(adapter, connection, ops = []) {
   try {
     return await previewBatch(adapter, connection, ops);
@@ -114,11 +172,16 @@ export async function previewFixes(adapter, connection, ops = []) {
   }
 }
 
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {FixOpInput[]} ops
+ * @returns {Promise<PreviewResult>} */
 async function previewBatch(adapter, connection, ops) {
   const { valid, invalid } = validateOps(ops, connection.siteHost);
   const { resolved, unsupported } = await resolvePages(adapter, connection, valid);
   const rows = [];
   for (const page of resolved) {
+    /** @type {FieldValues} */
     let current;
     try {
       current = await adapter.read(
@@ -148,6 +211,11 @@ async function previewBatch(adapter, connection, ops) {
   return { rows, unsupported: [...invalid, ...unsupported] };
 }
 
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {FixOpInput[]} [ops]
+ * @param {ApplyOptions} [options]
+ * @returns {Promise<ApplyResult>} */
 export async function applyFixes(adapter, connection, ops = [], options = {}) {
   try {
     return await applyBatch(adapter, connection, ops, options);
@@ -157,6 +225,11 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
   }
 }
 
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {FixOpInput[]} ops
+ * @param {ApplyOptions} options
+ * @returns {Promise<ApplyResult>} */
 async function applyBatch(adapter, connection, ops, options) {
   const { valid, invalid } = validateOps(ops, connection.siteHost);
   if (invalid.length) return { ok: false, status: 400, error: invalid[0].reason, invalid };
@@ -181,6 +254,7 @@ async function applyBatch(adapter, connection, ops, options) {
     };
 
   const expected = expectedCheck?.byOp || null;
+  /** @type {PageChanges[]} */
   const pages = [];
   const conflicts = [];
   for (const page of resolved) {
@@ -191,6 +265,7 @@ async function applyBatch(adapter, connection, ops, options) {
         page.ops.map((op) => op.key)
       )
     );
+    /** @type {FixChange[]} */
     const changes = [];
     for (const op of page.ops) {
       const before = current[op.key] ?? null;
@@ -222,9 +297,10 @@ async function applyBatch(adapter, connection, ops, options) {
 
   const changes = pages.flatMap((page) => page.changes);
   if (!changes.length) return { ok: true, changes: [], noop: true };
-  if (adapter.precheck) {
+  const precheck = adapter.precheck?.bind(adapter);
+  if (precheck) {
     const check = await batchStep(() =>
-      adapter.precheck(
+      precheck(
         connection,
         options,
         pages.map((page) => page.target)
@@ -234,6 +310,7 @@ async function applyBatch(adapter, connection, ops, options) {
   }
   if (options.saveSnapshot) await options.saveSnapshot(changes);
 
+  /** @type {PageChanges[]} */
   const written = [];
   for (const page of pages) {
     try {
@@ -289,11 +366,20 @@ async function applyBatch(adapter, connection, ops, options) {
   return { ok: true, changes, afterApply };
 }
 
+/** @param {FixAdapter} adapter */
 const restoreWait = (adapter) => Math.min(RESTORE_WAIT_MS, adapter.rateLimitWaitMs?.() || RESTORE_WAIT_MS);
 
+/** @param {FixChange[]} changes
+ * @param {"before" | "after"} side
+ * @returns {FieldValues} */
 const valuesOf = (changes, side) => Object.fromEntries(changes.map((change) => [change.key, change[side]]));
 
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {PageChanges[]} pages
+ * @param {PageChanges | null} [unfinished] */
 async function restorePages(adapter, connection, pages, unfinished = null) {
+  /** @type {{ pageUrl: string, error: string }[]} */
   const errors = [];
   for (const page of [...pages].reverse()) {
     try {
@@ -312,7 +398,10 @@ async function restorePages(adapter, connection, pages, unfinished = null) {
   return { ok: errors.length === 0, errors };
 }
 
-/** @param {{ label: string, precheck?: Function }} adapter @param {object} connection @param {object[]} targets @returns {Promise<string>} */
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {FixTarget[]} targets
+ * @returns {Promise<string>} */
 async function publishHoldReason(adapter, connection, targets) {
   if (!adapter.precheck) return "";
   try {
@@ -324,10 +413,19 @@ async function publishHoldReason(adapter, connection, targets) {
   return `Undone in ${adapter.label}, but not published: the site has other unpublished changes, and publishing now would have put them live too. Your drafts are untouched. Publish from ${adapter.label} when you're ready.`;
 }
 
+/** @param {FixAdapter} adapter
+ * @param {FixConnection} connection
+ * @param {FixChange[]} [changes]
+ * @param {ApplyOptions} [options]
+ * @returns {Promise<RollbackResult>} */
 export async function rollbackFixes(adapter, connection, changes = [], options = {}) {
+  /** @type {FixChange[]} */
   const restored = [];
+  /** @type {FixChange[]} */
   const alreadyRestored = [];
+  /** @type {(FixChange & { current: FieldValue })[]} */
   const changedSince = [];
+  /** @type {(FixChange & { error: string })[]} */
   const failed = [];
   const groups = [...groupByPage(changes).values()];
   const publishHeld =
@@ -348,7 +446,9 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
       continue;
     }
     const target = pageChanges[0].target;
+    /** @type {FieldValues | undefined} */
     let current;
+    /** @type {FixChange[]} */
     let toRestore = [];
     try {
       current = await adapter.read(
@@ -387,6 +487,7 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
       for (const change of current ? toRestore : pageChanges) failed.push({ ...change, error: errorMessage(error) });
     }
   }
+  /** @type {unknown} */
   let afterApply = null;
   if (restored.length && publishHeld) afterApply = { ok: true, published: false, held: true };
   else if (restored.length && adapter.afterApply) {
@@ -414,9 +515,13 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
   };
 }
 
+/** @param {(url: string) => Promise<string>} fetchHtml
+ * @param {{ pageUrl: string, key: string, after: FieldValue }[]} [changes]
+ * @param {{ redirectTarget?: ((pageUrl: string) => Promise<string | null | undefined>) | null }} [options] */
 export async function verifyLive(fetchHtml, changes = [], { redirectTarget = null } = {}) {
   const results = [];
   for (const [pageUrl, pageChanges] of groupByPage(changes)) {
+    /** @type {LiveFields | null} */
     let live = null;
     let error = "";
     try {
@@ -438,7 +543,13 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
         key: change.key,
         expected: change.after,
         live: live ? liveValue(change.key, live) : null,
-        ok: Boolean(live) && liveFieldMatches(change.key, change.after, live),
+        ok:
+          live !== null &&
+          liveFieldMatches(
+            change.key,
+            change.after,
+            /** @type {HeadFields} @description liveFieldMatches reads a null indexNowKey as no key file */ (live)
+          ),
         error
       });
     }
@@ -446,7 +557,11 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
   return { ok: results.every((result) => result.ok), results };
 }
 
+/** @param {(url: string) => Promise<string>} fetchText
+ * @param {string} pageUrl
+ * @param {{ key: string, after: FieldValue }[]} pageChanges */
 async function siteFields(fetchText, pageUrl, pageChanges) {
+  /** @type {LiveFields} */
   const live = {};
   if (pageChanges.some((change) => change.key === "robotsTxt" || change.key === "contentSignal")) {
     live.robotsTxt = await fetchText(pageUrl);
@@ -463,10 +578,13 @@ async function siteFields(fetchText, pageUrl, pageChanges) {
   return live;
 }
 
+/** @param {string} key
+ * @param {LiveFields} live */
 function liveValue(key, live) {
   if (isAltKey(key)) return live.imageAlts?.[altSource(key)] ?? null;
   if (isLinkKey(key)) return live.links?.[linkTarget(key)] ?? null;
-  if (key === "jsonLd") return (live.jsonLdBlocks || []).length ? `${live.jsonLdBlocks.length} JSON-LD block(s)` : null;
+  const blocks = live.jsonLdBlocks || [];
+  if (key === "jsonLd") return blocks.length ? `${blocks.length} JSON-LD block(s)` : null;
   if (key === "crawlCleanup") return "checked by the next audit";
   return live[key] ?? null;
 }

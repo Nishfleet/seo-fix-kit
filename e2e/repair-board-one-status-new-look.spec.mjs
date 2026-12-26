@@ -307,9 +307,10 @@ test("on a phone, Next steps in Hand it off uses the full width", async ({ page,
   await page.goto(`/beta/reports/${id}?look=new#repair`);
   const steps = page.locator("#report-panel-repair .remediation-next-actions");
   await expect(steps).toBeVisible();
-  const [box, column] = await Promise.all([
-    steps.boundingBox(),
-    page.locator("#report-panel-repair .remediation-brief-panel").boundingBox()
-  ]);
+  const box = await steps.boundingBox();
+  const column = await page.locator("#report-panel-repair .remediation-brief-panel").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { width: element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+  });
   expect(Math.abs(box.width - column.width), "Next steps spans the column").toBeLessThan(2);
 });

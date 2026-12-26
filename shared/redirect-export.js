@@ -6,6 +6,25 @@ const regexEscape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** @param {string} path */
 const routePattern = (path) => path.replace(/[\\()[\]{}:*+?!]/g, "\\$&");
 
+/** @param {string} path */
+const decodedPath = (path) => {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+};
+/** @param {string} path */
+const nginxLocation = (path) => {
+  const plain = decodedPath(path);
+  return /[\s"'{};]/.test(plain) ? `"${plain.replace(/(["\\])/g, "\\$1")}"` : plain;
+};
+/** @param {string} path */
+const apachePattern = (path) =>
+  `^${regexEscape(decodedPath(path).replace(/^\//, "")).replace(/[\s"]/g, (char) => `\\x{${char.codePointAt(0)?.toString(16)}}`)}$`;
+/** @param {string} url */
+const apacheTarget = (url) => url.replace(/[\\%$]/g, "\\$&");
+
 /** @typedef {{ from: string, to?: string, fromUrl?: string, toUrl?: string, confidence?: string, reason?: string, clicks?: number, backlinks?: number }} RedirectRow */
 
 /** @param {{ rows?: RedirectRow[], sameSite?: boolean }} [map] @param {string} [format] @returns {string} */
@@ -18,7 +37,7 @@ export function redirectExport(map = {}, format = "csv") {
       .map((row) =>
         row.from.includes("?")
           ? `# ${row.from} has a query string; nginx matches it with $request_uri\nif ($request_uri = "${row.from}") { return 301 ${target(row)}; }`
-          : `location = ${row.from} { return 301 ${target(row)}; }`
+          : `location = ${nginxLocation(row.from)} { return 301 ${target(row)}; }`
       )
       .join("\n");
   }
@@ -28,7 +47,9 @@ export function redirectExport(map = {}, format = "csv") {
       ...rows.map((row) => {
         const [path, query] = row.from.split("?");
         const condition = query ? `RewriteCond %{QUERY_STRING} ^${regexEscape(query)}$\n` : "";
-        return `${condition}RewriteRule ^${regexEscape(path.replace(/^\//, ""))}$ ${target(row)}${query ? "?" : ""} [R=301,L]`;
+        const to = target(row) || "";
+        const flags = to.includes("%") ? "R=301,L,NE" : "R=301,L";
+        return `${condition}RewriteRule ${apachePattern(path)} ${apacheTarget(to)}${query ? "?" : ""} [${flags}]`;
       })
     ].join("\n");
   }

@@ -2155,6 +2155,7 @@ Only your home page address, and only when you press the button. See External se
 * First release: apply and undo approved SEO fixes.
 `;
 
+/** @type {[string | RegExp, string][]} */
 const WORDPRESS_ORG_REMOVALS = [
   [" * Update URI: https://seofixkit.com/\n", ""],
   ["\t\tadd_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);\n", ""],

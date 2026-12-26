@@ -11,7 +11,7 @@ import {
   matchLandingPage,
   syncWindow
 } from "../shared/callrail.js";
-import { syncDueCallRail } from "../worker/lib/callrail.js";
+import { syncCallRail, syncDueCallRail } from "../worker/lib/callrail.js";
 import { reportCallRail, saveCallRail, syncCallRailNow, checkCallRail } from "../worker/routes/callrail.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -261,6 +261,82 @@ test("unpaid owners can't connect, and the daily sync is bounded and incremental
   assert.equal(later.length, 1);
   const resumed = new URL(big.sent.at(-1).url).searchParams.get("start_date");
   assert.equal(resumed, dayBefore);
+});
+
+function dayFilteredCallRail(calls) {
+  const sorted = [...calls].sort((a, b) => a.start_time.localeCompare(b.start_time));
+  const sent = [];
+  const fetcher = async (url, init) => {
+    sent.push({ url, auth: init.headers.authorization });
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === "/v3/a.json") return Response.json({ accounts: [{ id: "ACC1", name: "Acme Plumbing" }] });
+    const [start, end] = [searchParams.get("start_date"), searchParams.get("end_date")];
+    const inWindow = sorted.filter(
+      (entry) => entry.start_time.slice(0, 10) >= start && entry.start_time.slice(0, 10) <= end
+    );
+    const perPage = Number(searchParams.get("per_page"));
+    const page = Number(searchParams.get("page"));
+    const totalPages = Math.max(1, Math.ceil(inWindow.length / perPage));
+    return Response.json({
+      page,
+      per_page: perPage,
+      total_pages: totalPages,
+      calls: inWindow.slice((page - 1) * perPage, page * perPage)
+    });
+  };
+  return { sent, fetcher };
+}
+
+const savedByDay = (db) =>
+  Object.fromEntries(
+    db.rows("SELECT day, SUM(calls) AS n FROM callrail_daily_calls GROUP BY day").map((row) => [row.day, row.n])
+  );
+
+test("a day with more calls than one sync's page limit is finished whole, never saved half-counted", async () => {
+  const { db, env, request } = world();
+  const now = Date.now();
+  const days = (n) => new Date(now - n * DAY).toISOString().slice(0, 10);
+  const [quietDay, busyDay, lateDay] = [days(10), days(4), days(2)];
+  const calls = [
+    ...Array.from({ length: 2 }, () => call({ start_time: `${quietDay}T09:00:00Z` })),
+    ...Array.from({ length: 3100 }, (_, index) =>
+      call({ start_time: `${busyDay}T${String(Math.floor(index / 200)).padStart(2, "0")}:00:00Z` })
+    ),
+    ...Array.from({ length: 3 }, () => call({ start_time: `${lateDay}T09:00:00Z` }))
+  ];
+  const fake = dayFilteredCallRail(calls);
+  await saveCallRail(request("/api/callrail", "POST", { apiKey: KEY, accountId: "ACC1" }), env, null, fake);
+  const cursors = [db.rows("SELECT synced_through FROM callrail_connections")[0].synced_through];
+  for (let run = 0; run < 4 && cursors.at(-1) !== days(0); run += 1) {
+    const saved = savedByDay(db);
+    assert.ok(!(busyDay in saved) || saved[busyDay] === 3100, `busy day saved with a partial count: ${saved[busyDay]}`);
+    const result = await syncCallRail(env, OWNER, { fetcher: fake.fetcher, now });
+    assert.equal(result.ok, true);
+    cursors.push(db.rows("SELECT synced_through FROM callrail_connections")[0].synced_through);
+    assert.ok(cursors.at(-1) > cursors.at(-2), `cursor stuck at ${cursors.at(-2)}`);
+  }
+  assert.equal(cursors.at(-1), days(0));
+  assert.deepEqual(savedByDay(db), { [quietDay]: 2, [busyDay]: 3100, [lateDay]: 3 });
+  assert.equal(db.rows("SELECT last_error FROM callrail_connections")[0].last_error, "");
+});
+
+test("a single day past the per-day page budget is skipped with an error instead of saved partly", async () => {
+  const { db, env, request } = world();
+  const now = Date.now();
+  const days = (n) => new Date(now - n * DAY).toISOString().slice(0, 10);
+  const [floodDay, nextDay] = [days(90), days(89)];
+  const fake = dayFilteredCallRail([
+    ...Array.from({ length: 10_001 }, () => call({ start_time: `${floodDay}T09:00:00Z` })),
+    call({ start_time: `${nextDay}T09:00:00Z` })
+  ]);
+  await saveCallRail(request("/api/callrail", "POST", { apiKey: KEY, accountId: "ACC1" }), env, null, fake);
+  assert.equal(fake.sent.filter((entry) => entry.url.includes("/calls.json")).length, 40);
+  assert.deepEqual(savedByDay(db), {});
+  const connection = db.rows("SELECT synced_through, last_error FROM callrail_connections")[0];
+  assert.match(connection.last_error, new RegExp(`more than 10,000 calls on ${floodDay}`));
+  assert.equal(syncWindow(connection.synced_through, now).startDate, nextDay);
+  await syncCallRail(env, OWNER, { fetcher: fake.fetcher, now });
+  assert.deepEqual(savedByDay(db), { [nextDay]: 1 });
 });
 
 test("proof reports add organic calls before and after each applied fix", () => {
