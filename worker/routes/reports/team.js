@@ -21,7 +21,6 @@ import { body, parseJsonBody, text, z } from "../../lib/validation.js";
 /** @typedef {Awaited<ReturnType<typeof betaAccessStatus>>} BetaAccess The signed-in access betaAccessStatus returns, once ok */
 /** @typedef {{ id: string, owner_email: string, member_email: string, member_name: string | null, role: string, status: string, created_at: string, updated_at: string, revoked_at: string | null }} TeamMemberRow A team_members row */
 /** @typedef {ReturnType<typeof teamMemberResponse>} TeamMember */
-/** @typedef {{ owner: string, role: string }} Workspace A workspace the user was invited to, as workspacesFor lists it */
 
 const TEAMMATES_PLAN_MESSAGE =
   "Teammates come with a paid plan. Choose Pro or Agency Workspace under Billing to invite them.";

@@ -19,7 +19,7 @@ import {
   reportJsonForRow
 } from "../../lib/report-data.js";
 import { fixRequestResponse } from "../../lib/serializers.js";
-import { cleanText, isSafeReportId, parseJson } from "../../lib/text.js";
+import { isSafeReportId, parseJson } from "../../lib/text.js";
 import { applyIgnoredIssues } from "../../../shared/ignored-issues.js";
 import { buildReportDelta } from "../../../shared/report-delta.js";
 import { HISTORY_STEPS, reportSteps } from "../../../shared/report-steps.js";
@@ -244,29 +244,6 @@ export async function getSavedReport(request, env) {
 
   report.remediationBrief = buildRemediationBrief(report);
   return jsonNoStore(report);
-}
-
-/** @param {unknown} value @param {number} [max] @param {unknown} [fallback] */
-export function jsonForStorage(value, max = 4000, fallback = {}) {
-  const json = JSON.stringify(value ?? fallback);
-  if (json.length <= max) return json;
-  const compactJson = JSON.stringify(compactJsonValue(value, Math.max(120, Math.floor(max / 4))));
-  if (compactJson.length <= max) return compactJson;
-  return JSON.stringify(fallback);
-}
-
-/** @param {unknown} value @param {number} stringMax @returns {unknown} */
-function compactJsonValue(value, stringMax) {
-  if (typeof value === "string") return cleanText(value, stringMax);
-  if (Array.isArray(value)) return value.slice(0, 10).map((item) => compactJsonValue(item, stringMax));
-  if (!value || typeof value !== "object") return value;
-  /** @type {Record<string, unknown>} */
-  const compact = {};
-  for (const [key, child] of Object.entries(value).slice(0, 20)) {
-    compact[key] = compactJsonValue(child, stringMax);
-  }
-  compact.truncated = true;
-  return compact;
 }
 
 /** @param {{ report_json?: unknown }[]} rows */

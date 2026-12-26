@@ -4,10 +4,9 @@ import { betaAccessResponse, betaAccessStatus } from "../../lib/auth.js";
 import { json, jsonNoStore } from "../../lib/http.js";
 import { ownerReportRow } from "../../lib/report-data.js";
 import { repairProposalResponse } from "../../lib/serializers.js";
-import { isSafeReportId, isSafeUuid } from "../../lib/text.js";
+import { cleanText, isSafeReportId, isSafeUuid } from "../../lib/text.js";
 import { body, parseJsonBody, text } from "../../lib/validation.js";
 import { fixRequestOpenSql } from "../../lib/paid-features.js";
-import { jsonForStorage } from "./saved-report.js";
 
 const RepairProposalApprovalBody = body({ action: text(40), ownerNote: text(1000), owner_note: text(1000) });
 
@@ -190,4 +189,27 @@ export async function seedRepairProposalsForReport(env, report, reportRow, owner
       .run();
     existingIssueIds.add(proposal.issueId);
   }
+}
+
+/** @param {unknown} value @param {number} [max] @param {unknown} [fallback] */
+function jsonForStorage(value, max = 4000, fallback = {}) {
+  const json = JSON.stringify(value ?? fallback);
+  if (json.length <= max) return json;
+  const compactJson = JSON.stringify(compactJsonValue(value, Math.max(120, Math.floor(max / 4))));
+  if (compactJson.length <= max) return compactJson;
+  return JSON.stringify(fallback);
+}
+
+/** @param {unknown} value @param {number} stringMax @returns {unknown} */
+function compactJsonValue(value, stringMax) {
+  if (typeof value === "string") return cleanText(value, stringMax);
+  if (Array.isArray(value)) return value.slice(0, 10).map((item) => compactJsonValue(item, stringMax));
+  if (!value || typeof value !== "object") return value;
+  /** @type {Record<string, unknown>} */
+  const compact = {};
+  for (const [key, child] of Object.entries(value).slice(0, 20)) {
+    compact[key] = compactJsonValue(child, stringMax);
+  }
+  compact.truncated = true;
+  return compact;
 }
