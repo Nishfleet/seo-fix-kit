@@ -218,7 +218,13 @@ const searchScript = (newLook) => `
           count.textContent = words.length ? (shown ? plural(shown, "article", "articles") : ${newLook ? '"Nothing matches"' : '"No articles match. Try fewer words, or email support@seofixkit.com."'}) : "";${
             newLook
               ? `
-          empty.hidden = !words.length || shown > 0;`
+          empty.hidden = !words.length || shown > 0;
+          document.querySelector(".help-sections").hidden = !shown;
+          for (const link of document.querySelectorAll(".help-sections a")) {
+            const hits = items.filter((item) => item.score && item.band.id === link.hash.slice(1)).length;
+            link.parentElement.hidden = !hits;
+            link.querySelector(".side-count").textContent = hits;
+          }`
               : ""
           }
         };
@@ -281,21 +287,22 @@ const categoryCards = (articles, origin, newLook, open) => {
 };
 
 /** @param {HelpArticle[]} articles */
-const sectionJumps = (articles) =>
-  `
-      <nav class="help-sections" aria-label="Help sections"><ul>${HELP_CATEGORIES.map(
-        (category) =>
-          /** @type {const} */ ([
-            category,
-            articles.filter((/** @type {HelpArticle} */ article) => article.category === category.id).length
-          ])
-      )
-        .filter(([, count]) => count)
+const sectionJumps = (articles) => {
+  const sections = HELP_CATEGORIES.map(
+    (category) =>
+      /** @type {const} */ ([
+        category,
+        articles.filter((/** @type {HelpArticle} */ article) => article.category === category.id).length
+      ])
+  );
+  return `
+      <nav class="help-sections" aria-label="Help sections"${articles.length ? "" : " hidden"}><ul>${sections
         .map(
           ([category, count]) =>
-            `<li><a href="#${category.id}">${escapeHtml(category.title)} <span class="side-count">${count}</span></a></li>`
+            `<li${count ? "" : " hidden"}><a href="#${category.id}">${escapeHtml(category.title)} <span class="side-count">${count}</span></a></li>`
         )
         .join("")}</ul></nav>`;
+};
 
 const INDEX_PAGES = [
   { title: "Help center", path: "/docs", words: "docs help articles support" },
@@ -398,7 +405,7 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
               })
             : ""
         }<p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : newLook ? "Nothing matches" : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
-      </form>${newLook && !words.length ? sectionJumps(shown) : ""}
+      </form>${newLook ? sectionJumps(shown) : ""}
       ${categories}
       <section class="band">
         <h2>Still stuck?</h2>

@@ -122,7 +122,7 @@ test("schema: an organization becomes JSON-LD with its profiles, and a missing n
   const json = JSON.parse(result.code.replace(/^<script[^>]*>\n|\n<\/script>$/g, ""));
   assert.equal(json["@context"], "https://schema.org");
   assert.equal(json["@type"], "Organization");
-  assert.deepEqual(json.sameAs, ["https://x.com/ridgeline", "ridgeline-on-insta"]);
+  assert.deepEqual(json.sameAs, ["https://x.com/ridgeline"]);
   assert.equal(result.filename, "organization-schema.html");
   assert.ok(has(result, "error", /Profile link "ridgeline-on-insta" must be a full URL/));
   assert.ok(has(schemaMarkup({ schemaType: "Organization" }), "error", /Organization needs a name/));
@@ -173,7 +173,7 @@ test("llms.txt: the name is the only H1, the summary a quote, and links are grou
   });
   assert.equal(
     result.code,
-    "# Ridgeline\n\n> Trail shoes for wet ground.\n\n## Docs\n\n- [Sizing](https://ridgeline.example/sizing): How to measure\n\n## Policies\n\n- [Returns](/returns)\n"
+    "# Ridgeline\n\n> Trail shoes for wet ground.\n\n## Docs\n\n- [Sizing](https://ridgeline.example/sizing): How to measure\n"
   );
   assert.ok(has(result, "error", /"Returns" needs a full URL/));
   const empty = llmsTxt({});
@@ -461,4 +461,77 @@ test("once something is typed in, the generators drop the waiting prompt and tur
   assert.match(html, /<p class="tool-status">Ready to use<\/p>/);
   assert.match(html, /data-download="sitemap\.xml">Download</);
   assert.match(renderOutput(wordCount({ text: "Two words." })), /<p class="tool-status">Ready to use<\/p>/);
+});
+
+test("meta tags and Open Graph leave a flagged address out of the code", () => {
+  const values = { title: "Trail shoes", url: "notaurl", image: "also bad", imageAlt: "A shoe" };
+  for (const result of [metaTags(values), openGraph(values)]) {
+    assert.doesNotMatch(result.code, /notaurl|also bad|rel="canonical"|og:url|og:image|twitter:image/);
+    assert.ok(has(result, "error", /image URL must be a full address/));
+    assert.ok(has(result, "error", /(page|canonical) URL must be a full address/));
+  }
+  assert.match(metaTags(values).code, /<meta name="twitter:card" content="summary" \/>/);
+  assert.doesNotMatch(
+    openGraph({ title: "x", url: "https://site.example/a", image: "/relative.png" }).code,
+    /og:image|twitter:image/
+  );
+});
+
+test("schema leaves a flagged address or currency out of the JSON-LD", () => {
+  const article = schemaMarkup({
+    schemaType: "Article",
+    name: "Head",
+    url: "notaurl",
+    image: "also bad",
+    author: "Sam",
+    authorUrl: "sam-page"
+  });
+  assert.doesNotMatch(article.code, /notaurl|also bad|sam-page/);
+  assert.ok(has(article, "error", /author URL must be a full address/));
+  const person = schemaMarkup({ schemaType: "Person", name: "Sam", sameAs: "insta\nhttps://social.example/sam" });
+  assert.doesNotMatch(person.code, /"insta"/);
+  assert.match(person.code, /https:\/\/social\.example\/sam/);
+  const crumbs = schemaMarkup({ schemaType: "BreadcrumbList", breadcrumbs: "Home | /home\nShoes" });
+  assert.doesNotMatch(crumbs.code, /\/home/);
+  const product = schemaMarkup({ schemaType: "Product", name: "Shoe", price: "49", currency: "dollars" });
+  assert.doesNotMatch(product.code, /DOLLARS|priceCurrency/);
+  const site = schemaMarkup({ schemaType: "WebSite", name: "A", url: "notaurl" });
+  assert.equal(texts(site, "error").length, 1);
+});
+
+test("robots.txt leaves a flagged sitemap line out of the file", () => {
+  const result = robotsTxt({ sitemaps: "/sitemap.xml\nhttps://site.example/sitemap.xml" });
+  assert.deepEqual(result.code.match(/^Sitemap: .*$/gm), ["Sitemap: https://site.example/sitemap.xml"]);
+  assert.ok(has(result, "error", /"\/sitemap\.xml" must be a full URL/));
+  assert.doesNotMatch(robotsTxt({ sitemaps: "/sitemap.xml" }).code, /Sitemap:/);
+});
+
+test("llms.txt leaves lines it flags out of the file and says how many", () => {
+  const result = llmsTxt({
+    siteName: "A",
+    summary: "B",
+    links: [
+      "## Pages",
+      "Home | https://site.example/",
+      "Returns | /returns",
+      "Pricing | example.com/pricing",
+      "## Broken",
+      "Bad | not a url",
+      "[Run](javascript:alert(1))"
+    ].join("\n")
+  });
+  assert.equal(result.code, "# A\n\n> B\n\n## Pages\n\n- [Home](https://site.example/)\n");
+  assert.equal(texts(result, "error").length, 4);
+  assert.ok(has(result, "warn", /^Left out 4 lines with errors/));
+  const none = llmsTxt({ siteName: "A", links: "Returns | /returns" });
+  assert.equal(none.code, "# A\n");
+  assert.ok(has(none, "warn", /Add the pages that matter most/));
+});
+
+test("redirects: a bad line gets one message", () => {
+  const result = redirects({ rules: "badline\n/has space/ /y\nold new\n/ok /fine" });
+  assert.equal(texts(result, "error").length, 3);
+  assert.ok(has(result, "error", /"badline" has no destination/));
+  assert.ok(has(result, "error", /has extra text: "\/y"/));
+  assert.ok(has(result, "warn", /^Left out 3 lines/));
 });

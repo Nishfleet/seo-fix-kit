@@ -220,6 +220,9 @@ function lengthNotes(label, value, { min, max }) {
   return [];
 }
 
+/** @param {unknown} value */
+const absoluteOnly = (value) => (isAbsoluteUrl(clean(value)) ? clean(value) : "");
+
 /** @param {string} label @param {unknown} value */
 function urlNote(label, value) {
   const url = clean(value);
@@ -243,8 +246,10 @@ function twitterHandle(value) {
 export function metaTags(values) {
   const title = clean(values.title);
   const description = clean(values.description);
-  const url = clean(values.url);
-  const image = clean(values.image);
+  const typedUrl = clean(values.url);
+  const typedImage = clean(values.image);
+  const url = absoluteOnly(typedUrl);
+  const image = absoluteOnly(typedImage);
   const siteName = clean(values.siteName);
   const twitter = twitterHandle(values.twitterHandle);
   const robots = clean(values.robots) || "index, follow";
@@ -269,12 +274,12 @@ export function metaTags(values) {
   const notes = [
     ...lengthNotes("title", title, { min: 30, max: 60 }),
     ...lengthNotes("description", description, { min: 70, max: 160 }),
-    ...urlNote("canonical URL", url),
-    ...urlNote("image URL", image),
+    ...urlNote("canonical URL", typedUrl),
+    ...urlNote("image URL", typedImage),
     ...twitter.notes
   ];
-  if (!url) notes.push(warn("Add the page's canonical URL so search engines know which address to index."));
-  if (!image) notes.push(info("Add a share image (1200 × 630 px) so links look good on social apps and chat."));
+  if (!typedUrl) notes.push(warn("Add the page's canonical URL so search engines know which address to index."));
+  if (!typedImage) notes.push(info("Add a share image (1200 × 630 px) so links look good on social apps and chat."));
   if (robots.includes("noindex")) notes.push(warn("noindex keeps this page out of Google. Use it only on purpose."));
   return result({
     code,
@@ -345,8 +350,10 @@ function previewImage(image, pageUrl) {
 export function openGraph(values) {
   const title = clean(values.title);
   const description = clean(values.description);
-  const url = clean(values.url);
-  const image = clean(values.image);
+  const typedUrl = clean(values.url);
+  const typedImage = clean(values.image);
+  const url = absoluteOnly(typedUrl);
+  const image = absoluteOnly(typedImage);
   const imageAlt = clean(values.imageAlt);
   const locale = clean(values.locale).replace(
     /^([a-z]{2,3})[-_]([a-z]{2})$/i,
@@ -373,17 +380,17 @@ export function openGraph(values) {
   if (!title) notes.push(error("Add a title."));
   else if (charCount(title) > 70)
     notes.push(warn(`The title is ${charCount(title)} characters. Most apps cut it around 60 to 70.`));
-  if (!image) notes.push(warn("Add an image. Links without one show as a small grey card on most apps."));
-  if (image && !imageAlt) notes.push(info("Add image alt text for people using screen readers."));
-  const shown = previewImage(image, url);
+  if (!typedImage) notes.push(warn("Add an image. Links without one show as a small grey card on most apps."));
+  if (typedImage && !imageAlt) notes.push(info("Add image alt text for people using screen readers."));
+  const shown = previewImage(typedImage, url);
   notes.push(...twitter.notes);
   if (locale && !/^[a-z]{2,3}_[A-Z]{2}$/.test(locale))
     notes.push(error(`"${locale}" was left out. Write a locale like en_US.`));
-  notes.push(...urlNote("page URL", url));
-  if (image && shown && shown !== image)
-    notes.push(error(`The image URL "${image}" is relative. Apps need the full address: ${shown}`));
-  else notes.push(...urlNote("image URL", image));
-  if (!url) notes.push(warn("Add og:url so shares of different addresses count as one page."));
+  notes.push(...urlNote("page URL", typedUrl));
+  if (typedImage && shown && shown !== typedImage)
+    notes.push(error(`The image URL "${typedImage}" is relative. Apps need the full address: ${shown}`));
+  else notes.push(...urlNote("image URL", typedImage));
+  if (!typedUrl) notes.push(warn("Add og:url so shares of different addresses count as one page."));
   return result({
     code: tags.join("\n"),
     language: "html",
@@ -395,7 +402,7 @@ export function openGraph(values) {
       description,
       url,
       image: shown,
-      badImage: Boolean(image && !shown),
+      badImage: Boolean(typedImage && !shown),
       large: card === "summary_large_image"
     }
   });
@@ -485,6 +492,12 @@ function readPrice(typed) {
   };
 }
 
+/** @param {unknown} typed */
+function currencyCode(typed) {
+  const code = clean(typed).toUpperCase() || "USD";
+  return /^[A-Z]{3}$/.test(code) ? code : "";
+}
+
 /** @param {ToolValues} values */
 const postalAddress = (values) => ({
   "@type": "PostalAddress",
@@ -499,10 +512,13 @@ const postalAddress = (values) => ({
 export function schemaMarkup(values) {
   const type = clean(values.schemaType) || "Organization";
   const name = clean(values.name);
-  const url = clean(values.url);
-  const image = clean(values.image);
+  const typedUrl = clean(values.url);
+  const typedImage = clean(values.image);
+  const url = absoluteOnly(typedUrl);
+  const image = absoluteOnly(typedImage);
   const description = clean(values.description);
-  const sameAs = lines(values.sameAs);
+  const profiles = lines(values.sameAs);
+  const sameAs = profiles.filter(isAbsoluteUrl);
   const notes = [];
   let data;
   /** @param {string} label @param {unknown} value */
@@ -534,14 +550,15 @@ export function schemaMarkup(values) {
         datePublished: schemaDate(values.datePublished),
         dateModified: schemaDate(values.dateModified),
         author: clean(values.author)
-          ? { "@type": "Person", name: clean(values.author), url: clean(values.authorUrl) }
+          ? { "@type": "Person", name: clean(values.author), url: absoluteOnly(values.authorUrl) }
           : null,
         publisher: clean(values.publisher) ? { "@type": "Organization", name: clean(values.publisher) } : null,
         mainEntityOfPage: url
       };
       need("a headline", name);
       if (name.length > 110) notes.push(warn("Keep the headline under 110 characters."));
-      if (!image) notes.push(warn("Google recommends an image for articles."));
+      if (!typedImage) notes.push(warn("Google recommends an image for articles."));
+      notes.push(...urlNote("author URL", values.authorUrl));
       if (!clean(values.datePublished)) notes.push(warn("Add the publish date."));
       break;
     case "Product": {
@@ -558,7 +575,7 @@ export function schemaMarkup(values) {
               "@type": "Offer",
               url,
               price,
-              priceCurrency: clean(values.currency).toUpperCase() || "USD",
+              priceCurrency: currencyCode(values.currency),
               availability: `https://schema.org/${clean(values.availability) || "InStock"}`
             }
           : null
@@ -566,7 +583,7 @@ export function schemaMarkup(values) {
       need("a name", name);
       if (!clean(values.price)) notes.push(error("Product rich results need a price (or reviews or a rating)."));
       notes.push(...priceNotes);
-      if (!image) notes.push(warn("Google recommends a product image."));
+      if (!typedImage) notes.push(warn("Google recommends a product image."));
       break;
     }
     case "FAQPage": {
@@ -598,7 +615,7 @@ export function schemaMarkup(values) {
           "@type": "ListItem",
           position: index + 1,
           name: crumbName,
-          item: item || undefined
+          item: absoluteOnly(item) || undefined
         }))
       };
       if (crumbs.length < 2) notes.push(warn("Breadcrumbs usually have at least two levels."));
@@ -630,7 +647,7 @@ export function schemaMarkup(values) {
       if (!online) {
         need("a venue name", values.venue);
         need("a venue address", clean(values.city) || clean(values.street));
-      } else need("the event URL", url);
+      } else need("the event URL", typedUrl);
       break;
     }
     case "Person":
@@ -649,7 +666,7 @@ export function schemaMarkup(values) {
         operatingSystem: clean(values.operatingSystem) || "Web",
         offers:
           !typed || price
-            ? { "@type": "Offer", price: price || "0", priceCurrency: clean(values.currency).toUpperCase() || "USD" }
+            ? compact({ "@type": "Offer", price: price || "0", priceCurrency: currencyCode(values.currency) })
             : null
       };
       need("a name", name);
@@ -662,7 +679,7 @@ export function schemaMarkup(values) {
     case "WebSite":
       data = { "@type": "WebSite", name, alternateName: clean(values.alternateName), url };
       need("a name", name);
-      need("the home page URL", url);
+      need("the home page URL", typedUrl);
       break;
     default:
       data = {
@@ -676,21 +693,22 @@ export function schemaMarkup(values) {
         sameAs
       };
       need("a name", name);
-      if (!url) notes.push(warn("Add the home page URL."));
+      if (!typedUrl) notes.push(warn("Add the home page URL."));
   }
   for (const [label, value] of [
-    ["URL", url],
-    ["image URL", image]
+    ["URL", typedUrl],
+    ["image URL", typedImage]
   ])
     notes.push(...urlNote(label, value));
-  for (const link of sameAs) if (!isAbsoluteUrl(link)) notes.push(error(`Profile link "${link}" must be a full URL.`));
+  for (const link of profiles)
+    if (!isAbsoluteUrl(link)) notes.push(error(`Profile link "${link}" must be a full URL.`));
   for (const key of ["datePublished", "dateModified", "startDate", "endDate"]) {
     const value = clean(values[key]);
     if (value && !schemaDate(value))
       notes.push(error(`"${value}" is not a date, so it was left out. Use the format 2026-10-13.`));
   }
   const currency = clean(values.currency).toUpperCase();
-  if (clean(values.price) && currency && !/^[A-Z]{3}$/.test(currency))
+  if (clean(values.price) && !currencyCode(values.currency))
     notes.push(error(`"${currency}" is not a currency code, like USD or EUR.`));
   const json = JSON.stringify({ "@context": "https://schema.org", ...compact(data) }, null, 2).replace(/</g, "\\u003c");
   return result({
@@ -773,7 +791,10 @@ export function robotsTxt(values) {
   notes.push(
     info("robots.txt is public and only a request. It does not hide pages. Use noindex or a password for that.")
   );
-  const footer = sitemaps.map((sitemap) => `Sitemap: ${sitemap}`).join("\n");
+  const footer = sitemaps
+    .filter(isAbsoluteUrl)
+    .map((sitemap) => `Sitemap: ${sitemap}`)
+    .join("\n");
   return result({
     code: `${groups.join("\n\n")}${footer ? `\n\n${footer}` : ""}\n`,
     language: "text",
@@ -932,7 +953,16 @@ export function llmsTxt(values) {
   if (details) out.push(details, "");
   const notes = [];
   let section = null;
+  let sectionStart = 0;
+  let sectionLinks = 0;
+  let sectionLeft = 0;
   let linkCount = 0;
+  let left = 0;
+  const closeSection = () => {
+    if (sectionLeft && !sectionLinks) out.length = sectionStart;
+    sectionLinks = 0;
+    sectionLeft = 0;
+  };
   for (const line of String(values.links ?? "")
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -940,6 +970,8 @@ export function llmsTxt(values) {
     if (line.startsWith("#")) {
       const heading = line.replace(/^#+\s*/, "");
       if (!heading) continue;
+      closeSection();
+      sectionStart = out.length;
       if (section && out[out.length - 1] !== "") out.push("");
       section = heading;
       out.push(`## ${section}`, "");
@@ -947,16 +979,26 @@ export function llmsTxt(values) {
     }
     if (!section) {
       section = "Docs";
+      sectionStart = out.length;
       out.push("## Docs", "");
     }
     const { title, url, note } = llmsLink(line.replace(/^[-*+]\s+/, ""));
-    if (!isAbsoluteUrl(url))
+    if (!isAbsoluteUrl(url)) {
       notes.push(error(`"${title}" needs a full URL, like "${title} | https://example.com/page".`));
-    if (!url) continue;
+      sectionLeft += 1;
+      left += 1;
+      continue;
+    }
     const href = url.replace(/[\s()]/g, percentEncode);
     out.push(`- [${title.replace(/[\\[\]]/g, "\\$&")}](${href})${note ? `: ${note}` : ""}`);
     linkCount += 1;
+    sectionLinks += 1;
   }
+  closeSection();
+  if (left)
+    notes.push(
+      warn(`Left out ${left} line${left === 1 ? "" : "s"} with errors, so the file holds only working links.`)
+    );
   if (!name) notes.push(error("Add the site name. It becomes the file's only H1."));
   if (!summary) notes.push(warn("Add a one-line summary. Tools read it first."));
   if (!linkCount) notes.push(warn("Add the pages that matter most, one per line."));
@@ -1174,6 +1216,22 @@ function unmatchable(platform, rule) {
   return "";
 }
 
+/** @param {string} platform @param {ReturnType<typeof redirectRule>} rule */
+function lineProblem(platform, rule) {
+  if (!rule.to) return `"${rule.from}" has no destination. Write: /old-page /new-page`;
+  if (rule.extra)
+    return `"${rule.from} ${rule.to}" has extra text: "${rule.extra}". Write spaces in a URL as %20, and use 301, 302, 307 or 308 as the type.`;
+  if (
+    !rule.from.startsWith("/") ||
+    rule.from.startsWith("//") ||
+    UNSAFE_REDIRECT_CHARS.test(rule.from) ||
+    rule.from.includes("#")
+  )
+    return `"${rule.from}" must be a path like /old-page.`;
+  if (!safeRedirectTarget(rule.to)) return `"${rule.to}" must be a path like /new-page or a full https:// address.`;
+  return unmatchable(platform, rule);
+}
+
 /** @param {ToolValues} values */
 export function redirects(values) {
   const platform = String(values.platform || "apache");
@@ -1188,32 +1246,16 @@ export function redirects(values) {
   const extraSpellings = [];
   let rejected = 0;
   for (const rule of rules) {
-    const found = [];
-    const badTarget = !rule.to || !safeRedirectTarget(rule.to);
-    if (!rule.to) found.push(`"${rule.from}" has no destination. Write: /old-page /new-page`);
-    else if (badTarget) found.push(`"${rule.to}" must be a path like /new-page or a full https:// address.`);
-    if (rule.extra)
-      found.push(
-        `"${rule.from} ${rule.to}" has extra text: "${rule.extra}". Write spaces in a URL as %20, and use 301, 302, 307 or 308 as the type.`
-      );
-    const badSource =
-      !rule.from.startsWith("/") ||
-      rule.from.startsWith("//") ||
-      UNSAFE_REDIRECT_CHARS.test(rule.from) ||
-      rule.from.includes("#");
-    if (badSource) found.push(`"${rule.from}" must be a path like /old-page.`);
-    else {
-      const problem = unmatchable(platform, rule);
-      if (problem) found.push(problem);
-    }
+    let problem = lineProblem(platform, rule);
     const id = `${rule.key}?${rule.query}`;
     const first = bySource.get(id);
     const respelled =
-      first && first.path !== rule.path && first.to === rule.to && first.status === rule.status && !found.length;
-    if (first && !respelled) found.push(`${rule.from} is redirected twice. Only the first rule will run.`);
-    notes.push(...found.map(error));
-    if (found.length) rejected += 1;
-    else if (respelled) extraSpellings.push(rule);
+      first && first.path !== rule.path && first.to === rule.to && first.status === rule.status && !problem;
+    if (first && !respelled) problem ||= `${rule.from} is redirected twice. Only the first rule will run.`;
+    if (problem) {
+      notes.push(error(problem));
+      rejected += 1;
+    } else if (respelled) extraSpellings.push(rule);
     else bySource.set(id, rule);
   }
   const usable = [...bySource.values()];
