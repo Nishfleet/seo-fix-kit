@@ -4,9 +4,10 @@ import { noteLastDay } from "./chart-notes.js";
 /** @typedef {{ id?: string, kind?: string, day?: string, end?: string, text?: string }} VerdictNote */
 /** @typedef {"no_baseline" | "too_early" | "moved_up" | "moved_down" | "no_clear_change"} VerdictStatus */
 /** @typedef {ReturnType<typeof metric>} VerdictMetric */
-/** @typedef {{ day: string, windowDays: number, status: VerdictStatus, answers: { before: number, after: number, pairs: number }, named: VerdictMetric, cited: VerdictMetric, confounders: { kind?: string, day?: string, text?: string }[], checkBackInDays?: number }} FixVerdict */
+/** @typedef {{ day: string, windowDays: number, status: VerdictStatus, answers: { before: number, after: number, pairs: number }, named: VerdictMetric, cited: VerdictMetric, confounders: { kind?: string, day?: string, text?: string }[], checkBackInDays?: number, earlyDays?: number }} FixVerdict */
 
 export const VERDICT_WINDOW_DAYS = Object.freeze({ min: 7, default: 28, max: 90 });
+export const VERDICT_EARLY_DAYS = 21;
 export const VERDICT_MIN_ANSWERS = 12;
 export const VERDICT_KINDS = Object.freeze(["fix", "pr", "fixpack", "note"]);
 
@@ -96,6 +97,7 @@ export function fixVerdict({
     .map((note) => ({ kind: note.kind, day: note.day, text: note.text }))
     .slice(0, 10);
   const daysLeft = Math.max(0, event + Math.min(window, 14) - now);
+  const daysSeen = Math.max(0, Math.min(now, event + window) - event);
   /** @type {VerdictStatus} */
   let status;
   if (before.length < VERDICT_MIN_ANSWERS) status = "no_baseline";
@@ -117,7 +119,10 @@ export function fixVerdict({
     named,
     cited,
     confounders,
-    ...(status === "too_early" ? { checkBackInDays: daysLeft || 7 } : {})
+    ...(status === "too_early" ? { checkBackInDays: daysLeft || 7 } : {}),
+    ...((status === "moved_up" || status === "moved_down") && daysSeen < VERDICT_EARLY_DAYS
+      ? { earlyDays: daysSeen }
+      : {})
   };
 }
 
@@ -135,5 +140,9 @@ export function verdictSentence(verdict, host = "the site") {
   const other = verdict.confounders.length
     ? ` Other changes in the window: ${verdict.confounders.map((note) => `${note.text} (${note.day})`).join("; ")}.`
     : "";
-  return base + (verdict.status === "no_baseline" || verdict.status === "too_early" ? "" : other);
+  const early =
+    verdict.earlyDays !== undefined
+      ? ` Early read: ${verdict.earlyDays} days since the change. Changes this young often fade, so treat it as a sign until ${VERDICT_EARLY_DAYS} days have passed.`
+      : "";
+  return base + early + (verdict.status === "no_baseline" || verdict.status === "too_early" ? "" : other);
 }

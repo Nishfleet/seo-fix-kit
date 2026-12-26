@@ -10,7 +10,12 @@ const hostOf = (url) => {
 };
 
 export function compareBacklinkImports(previous = [], current = [], previousImportedAt = "") {
-  const domains = (rows) => new Set(rows.map((row) => row.source_host || hostOf(row.source_url)).filter(Boolean));
+  const domains = (rows) =>
+    new Set(
+      rows
+        .map((row) => (row.source_host ? row.source_host.replace(/^www\./i, "").toLowerCase() : hostOf(row.source_url)))
+        .filter(Boolean)
+    );
   const before = domains(previous);
   const now = domains(current);
   if (!before.size || !now.size) return null;

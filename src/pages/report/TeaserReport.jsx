@@ -8,7 +8,7 @@ import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { formatCount } from "../../lib/format.js";
 import Sentence from "../../components/Sentence.jsx";
 import { requestFixQuote } from "../../lib/requests.js";
-import { problemAreas, teaserStakes } from "../../lib/teaser-stakes.js";
+import { checkoutLeftOpen, problemAreas, problemCounts, teaserStakes } from "../../lib/teaser-stakes.js";
 import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
 import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
@@ -17,6 +17,7 @@ import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
+const CHECKOUT_LEFT_OPEN = "You opened checkout earlier and didn’t finish it, so nothing was charged.";
 
 const plural = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
@@ -31,6 +32,8 @@ export function TeaserReport({ report }) {
   const host = report.url ? new URL(report.url).hostname : "your site";
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
   const stakes = teaserStakes({ report, locked });
+  const counts = locked.problems ? problemCounts(locked.problems) : locked;
+  const leftOpen = checkoutLeftOpen(report.fixRequest, checkoutParam);
 
   async function unlock() {
     setStatus("submitting");
@@ -57,6 +60,7 @@ export function TeaserReport({ report }) {
         pricing={pricing}
         report={report}
         servedError={servedError}
+        leftOpen={leftOpen}
         stakes={stakes}
         status={status}
         unlock={unlock}
@@ -83,14 +87,14 @@ export function TeaserReport({ report }) {
       {checkoutParam === "cancelled" && (
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
       )}
-      {(checkoutParam === "return" || report.fixRequest) && (
+      {(checkoutParam === "return" || report.fixRequest) && !leftOpen && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutParam === "return"} />
       )}
 
       <section className="app-stats report-stats" aria-label="Audit summary">
-        <Metric label="Critical" tone="critical" value={locked.critical} />
-        <Metric label="Warnings" tone="warning" value={locked.warning} />
-        <Metric label="Notices" tone="notice" value={locked.notice} />
+        <Metric label="Critical" tone="critical" value={counts.critical} />
+        <Metric label="Warnings" tone="warning" value={counts.warning} />
+        <Metric label="Notices" tone="notice" value={counts.notice} />
         <Metric label="False alarms filtered" tone="good" value={report.summary?.guardedFalsePositives || 0} />
       </section>
 
@@ -357,6 +361,7 @@ export function TeaserReport({ report }) {
             <a className="app-button-secondary" href="/beta/billing">
               See plans
             </a>
+            {leftOpen && !message && <small className="checkout-message">{CHECKOUT_LEFT_OPEN}</small>}
             {message && <small className={`checkout-message ${status}`}>{message}</small>}
             {pricing.status === "error" && <small className="checkout-message error">{pricing.message}</small>}
           </span>
@@ -372,7 +377,19 @@ const SEVERITY_WORDS = {
   notice: ["notice", "notices"]
 };
 
-function NewTeaser({ report, locked, host, stakes, pricing, status, message, unlock, servedError, checkoutParam }) {
+function NewTeaser({
+  report,
+  locked,
+  host,
+  stakes,
+  pricing,
+  status,
+  message,
+  unlock,
+  servedError,
+  checkoutParam,
+  leftOpen
+}) {
   const score = Number.isFinite(Number(report.score)) ? Number(report.score) : null;
   const gain = stakes.score ? stakes.score.to - stakes.score.from : 0;
   const target = score !== null && gain > 0 ? Math.min(100, score + gain) : null;
@@ -408,7 +425,7 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
       {checkoutParam === "cancelled" && (
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
       )}
-      {(checkoutParam === "return" || report.fixRequest) && (
+      {(checkoutParam === "return" || report.fixRequest) && !leftOpen && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutParam === "return"} />
       )}
       {!servedError && (
@@ -532,6 +549,7 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                 <a className="rnl-link" href="/beta/billing">
                   Or see plans that unlock every report
                 </a>
+                {leftOpen && !message && <small className="checkout-message">{CHECKOUT_LEFT_OPEN}</small>}
                 {message && <small className={`checkout-message ${status}`}>{message}</small>}
                 {pricing.status === "error" && <small className="checkout-message error">{pricing.message}</small>}
                 <p className="nl-caption">We don&rsquo;t guarantee rankings or traffic.</p>
