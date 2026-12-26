@@ -211,12 +211,35 @@ export async function postAnswersShown(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @description Paid customers are promised a reply the same business day, so their open messages count as late after SUPPORT_REPLY_PROMISE.paidFirstReplyHours, well before the 24-hour line for everyone else. */
+/** @param {Env} env @param {Date} now @returns {Promise<number>} */
+async function paidMessagesWaiting(env, now) {
+  const cutoff = new Date(now.getTime() - SUPPORT_REPLY_PROMISE.paidFirstReplyHours * 3_600_000).toISOString();
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT DISTINCT owner_email FROM support_messages
+      WHERE status = 'open' AND replied_at IS NULL AND owner_email IS NOT NULL AND created_at < ? LIMIT 50`
+  )
+    .bind(cutoff)
+    .all();
+  const owners = (rows.results || []).map((row) => String(row.owner_email));
+  const paid = [];
+  for (const owner of owners) if (await paidPlanName(env, owner)) paid.push(owner);
+  if (!paid.length) return 0;
+  return countRows(
+    env,
+    "support_messages",
+    `status = 'open' AND replied_at IS NULL AND created_at < ? AND owner_email IN (${paid.map(() => "?").join(", ")})`,
+    [cutoff, ...paid]
+  );
+}
+
 export async function supportStats(env, now = new Date()) {
   const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
-  const [waitingOverDay, replies, csat, deflection] = await Promise.all([
+  const [waitingOverDay, paidWaiting, replies, csat, deflection] = await Promise.all([
     countRows(env, "support_messages", "status = 'open' AND replied_at IS NULL AND created_at < ?", [
       new Date(now.getTime() - SUPPORT_REPLY_PROMISE.firstReplyHours * 3_600_000).toISOString()
     ]),
+    paidMessagesWaiting(env, now),
     env.WAITLIST_DB.prepare(
       `SELECT created_at, replied_at FROM support_messages WHERE replied_at IS NOT NULL AND created_at >= ? LIMIT 1000`
     )
@@ -247,6 +270,7 @@ export async function supportStats(env, now = new Date()) {
   const yes = Number(csat?.yes || 0);
   return {
     waitingOverDay,
+    paidWaiting,
     medianFirstReplyHours: firstReply === null ? null : Math.round(firstReply * 10) / 10,
     replied: hours.length,
     csat: { yes, answered, pct: percent(yes, answered) },
