@@ -273,6 +273,7 @@ function Glance({ glance }) {
 }
 
 const MONTH_MS = 28 * 86_400_000;
+const HOME_SITE_ROWS = 25;
 
 function fixHref(item, hosts, fallback) {
   if (hosts.length > 1) return "/beta/reports";
@@ -539,7 +540,10 @@ export function HomeNew({
                     ) : (
                       <p className="nl-caption nl-home-onecheck">{trendWait(checks)}</p>
                     )}
-                    <SiteRows sites={progress} />
+                    <SiteRows sites={progress.slice(0, HOME_SITE_ROWS)} />
+                    {progress.length > HOME_SITE_ROWS && (
+                      <Link className="nl-home-more" to="/beta/sites">{`See all ${progress.length} sites`}</Link>
+                    )}
                   </Card>
                 </Panel>
                 <Glance glance={accountData?.glance} />
