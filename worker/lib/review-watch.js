@@ -319,11 +319,24 @@ export async function checkReviewWatch(env, watch, { now = Date.now(), plan } = 
   });
   const seen = parseJson(watch.seen_json, []);
   const sorted = sortNewReviews(found.reviews || [], seen, { first: !watch.checked_at || !seen.length });
-  if (sorted.low.length) await alertLowStars(env, watch.owner_email, watch.site, sorted.low);
+  if (sorted.low.length)
+    await alertLowStars(
+      env,
+      watch.owner_email,
+      watch.site,
+      /** @type {WatchedReview[]} the found reviews, which have ids */ (sorted.low)
+    );
   let posted = 0;
   const budget = autoReplyBudget(watch, day);
   if (watch.mode === "auto_positive" && !listing.paused && sorted.positive.length && budget && WATCH_PLANS.has(plan)) {
-    posted = await autoReply(env, watch, found.business, sorted.positive, budget, now);
+    posted = await autoReply(
+      env,
+      watch,
+      found.business,
+      /** @type {WatchedReview[]} the found reviews, which have ids */ (sorted.positive),
+      budget,
+      now
+    );
   }
   const used = (watch.auto_day === day ? Number(watch.auto_count || 0) : 0) + posted;
   await env.WAITLIST_DB.prepare(

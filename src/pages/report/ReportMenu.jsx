@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
-import { focusOpenedMenu } from "../../lib/menu-focus.js";
+import { firstPickable, focusOpenedMenu, pickableItem, returnToTrigger } from "../../lib/menu-focus.js";
 
 const ITEMS = "a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]):not([type='hidden'])";
 const TYPED = /^(text|search|email|url|tel|number|password|date)$/;
 const EDGE = 8;
-const FIRST = "a[href], button:not([disabled])";
+const FIRST = "a[href], button";
 
 /** @param {HTMLElement} panel @param {HTMLElement} summary */
 function fitPanel(panel, summary) {
@@ -61,14 +61,14 @@ export function ReportMenu({
       if (event.type === "keydown") {
         if (event.key !== "Escape") return;
         menu.open = false;
-        menu.querySelector("summary")?.focus();
+        returnToTrigger(menu, menu.querySelector("summary"));
         return;
       }
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest(".report-menu-scrim") && menu.contains(target)) {
         event.preventDefault();
         menu.open = false;
-        menu.querySelector("summary")?.focus();
+        returnToTrigger(menu, menu.querySelector("summary"));
         return;
       }
       if (!menu.contains(event.target)) menu.open = false;
@@ -76,7 +76,9 @@ export function ReportMenu({
     function picked(event) {
       const menu = ref.current;
       const target = event.target instanceof Element ? event.target : null;
-      if (menu?.open && target?.closest("[data-menu-close]") && menu.contains(target)) menu.open = false;
+      if (!menu?.open || !target?.closest("[data-menu-close]") || !menu.contains(target)) return;
+      menu.open = false;
+      returnToTrigger(menu, menu.querySelector("summary"));
     }
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -117,8 +119,8 @@ export function ReportMenu({
     if (!menu?.open || !panel) return;
     if (className !== "report-menu" || document.documentElement.dataset.look !== "new") return;
     if (panel.contains(document.activeElement)) return;
-    const first = [...panel.querySelectorAll(FIRST)].find((item) => item.getClientRects().length > 0);
-    focusOpenedMenu(panel, first);
+    const items = panel.querySelectorAll(FIRST);
+    focusOpenedMenu(panel, items.length ? items[firstPickable(items, pickableItem)] : null);
   }
 
   useEffect(() => {

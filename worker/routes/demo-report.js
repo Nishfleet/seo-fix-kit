@@ -32,8 +32,8 @@ const slug = (value) =>
     .slice(0, 60);
 
 /** @param {string} iso */
-export function demoDate(iso) {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+export function demoDate(iso, month = /** @type {"short" | "long"} */ ("short")) {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month, year: "numeric", timeZone: "UTC" }).format(
     new Date(iso)
   );
 }
@@ -396,11 +396,11 @@ function rerunList(title, groups, kind) {
 }
 
 /** @param {DemoReport} data */
-function rerunPanel(data) {
+function rerunPanel(data, newLook = false) {
   const { audit, rerun } = data;
   return `<section class="demo-panel" id="rerun" aria-labelledby="rerun-title">
       <h2 id="rerun-title">Rerun proof</h2>
-      <p>After fixes ship, the same audit runs again and every problem is marked fixed, still open or new. For this sample we made these changes to the made-up site, then reran the engine on ${demoDate(rerun.scannedAt)}:</p>
+      <p>After fixes ship, the same audit runs again and every problem is marked fixed, still open or new. For this sample we made these changes to the made-up site, then reran the engine on ${demoDate(rerun.scannedAt, newLook ? "long" : "short")}:</p>
       <ul class="demo-changes">
         ${rerun.changes.map((change) => `<li>${escapeHtml(change)}</li>`).join("\n        ")}
       </ul>
@@ -461,7 +461,7 @@ export function demoReportMain(origin, data = DEMO_REPORT, { newLook = false } =
           <div><dt>Site</dt><dd><code>${escapeHtml(hostOf(site.origin))}</code> (made up, not a real address)</dd></div>
           <div><dt>Built with</dt><dd>${escapeHtml(site.stack)}</dd></div>
           <div><dt>Pages crawled</dt><dd>${site.pages}</dd></div>
-          <div><dt>Audited</dt><dd>${demoDate(audit.scannedAt)}, engine v${escapeHtml(data.engineVersion)}</dd></div>
+          <div><dt>Audited</dt><dd>${demoDate(audit.scannedAt, newLook ? "long" : "short")}, engine v${escapeHtml(data.engineVersion)}</dd></div>
         </dl>
       </section>${newLook ? focalCard(data) : ""}
       ${scoreSection(data, newLook)}
@@ -474,7 +474,7 @@ export function demoReportMain(origin, data = DEMO_REPORT, { newLook = false } =
       ${pagesPanel(data)}
       ${queuePanel(data)}
       ${promptPanel(data)}
-      ${rerunPanel(data)}
+      ${rerunPanel(data, newLook)}
       <p class="sr-only" aria-live="polite" data-copy-status></p>
       <section class="demo-limits" aria-labelledby="demo-limits-title">
         <h2 id="demo-limits-title">What this sample is, and is not</h2>

@@ -2771,10 +2771,21 @@
   border-color: transparent;
 }
 
-/* The smallest phones (320px) have room for the name and the menu only; the page itself leads with the check. */
+/* The smallest phones (320px) keep the header's action beside the name and the menu by tightening its own padding and
+   the gap before the menu. */
 @media (max-width: 380px) {
   :root[data-look="new"] .site-header .header-cta {
-    display: none;
+    line-height: 1.15;
+    min-width: 0;
+    padding: 0 8px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .site-header-actions {
+    flex: 0 1 auto;
+    gap: 6px;
+    min-width: 0;
   }
 }
 
@@ -2944,6 +2955,12 @@
   color: var(--ink-3);
   font-size: 13px;
   font-weight: var(--weight-medium);
+}
+
+@media (min-width: 381px) {
+  :root[data-look="new"] body[data-site-header] main .csv-table .csv-status {
+    white-space: nowrap;
+  }
 }
 
 :root[data-look="new"] body[data-site-header] main .brand-previews {
@@ -3862,6 +3879,11 @@
     margin-block: -10px -8px;
     padding-block: 10px 8px;
   }
+}
+
+/* A label that leads a "·" list ("Other comparisons:") takes its own line, so the links wrap from one edge. */
+:root[data-look="new"] body[data-site-header] main p.dot-links .dot-label {
+  flex-basis: 100%;
 }
 
 /* Round 6. */
@@ -7544,11 +7566,71 @@
   }
 }
 
+/* While a hub is being searched, what sits between the field and the results steps aside, so the matches show under
+   the field: the check totals at every width, and the hero picture where it is stacked under the text. The count
+   shows under the field. */
+:root[data-look="new"] body[data-site-header] main.is-filtering .check-summary {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  :root[data-look="new"] body[data-site-header] main.is-filtering > :is(.hero, .enter) > .hero-art {
+    display: none;
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main .list-filter [role="status"]:not(.sr-only) {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+
 /* Tool panels on phones: Example and Clear are bordered buttons, so they line up with the panel heading by their
    edge, and keep a full gap from it when they share its line. */
 @media (max-width: 640px) {
   :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions {
     margin-inline-start: 0;
+  }
+}
+
+/* The heading and its two buttons stay on one row on phones: the buttons tighten, and on the smallest phones so do
+   the two boxes around them. */
+@media (max-width: 640px) {
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head h2 {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions {
+    flex: none;
+    gap: 6px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions .btn {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  :root[data-look="new"] body[data-site-header] main .tool-workspace {
+    padding: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel {
+    padding: 14px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head h2 {
+    font-size: 15px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions .btn {
+    padding-inline: 6px;
   }
 }
 
@@ -7766,9 +7848,10 @@
   display: none;
 }
 
-/* Long reading pages (security, methodology): FAQ answers and panel prose read like the running text around them,
-   17px in the page's ink, since buyers read every word of these. */
-:root[data-look="new"] body[data-site-header] main.nl-long-read :is(.faq details > p, .panel > p) {
+/* FAQ answers on every page, and panel prose on the long reading pages (security, methodology), read like running
+   text, 17px in the page's ink, since buyers read every word of these. */
+:root[data-look="new"] body[data-site-header] main .faq details > p,
+:root[data-look="new"] body[data-site-header] main.nl-long-read article.panel > p {
   color: var(--ink);
   font-size: 17px;
   line-height: 1.65;
@@ -7842,4 +7925,69 @@
 :root[data-look="new"] body[data-site-header] main .swatch-list code {
   color: var(--ink-2);
   font-size: 13px;
+}
+
+/* A header name stays whole, and every header value, short or long, is set in the code face. */
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats dt {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats > div dd {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+}
+
+/* An integration picture names each setup step beside its number. */
+:root[data-look="new"] main .art-facts .art-steps {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  grid-column: 2 / -1;
+}
+
+:root[data-look="new"] main .art-facts .art-steps > span {
+  align-items: center;
+  color: var(--ink);
+  display: flex;
+  font-weight: var(--weight-medium);
+  gap: 6px;
+}
+
+/* Security: the response headers card is as wide as the reading column under it, and the three facts are full rows of
+   that column, each title a step above its line. */
+:root[data-look="new"] body[data-site-header] main .hero-art.art-is-headers {
+  max-width: none;
+}
+
+:root[data-look="new"] body[data-site-header] main .grid.at-a-glance {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] body[data-site-header] main .grid.at-a-glance > .panel > strong {
+  font-size: 18px;
+}
+
+/* An integration's "what it does" band: the heading on the left and its card filling the rest, as on the press page. */
+@media (min-width: 1000px) {
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head {
+    align-content: start;
+    column-gap: 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head > :not(h2) {
+    grid-column: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head[data-band] > .check-list {
+    width: auto;
+  }
 }

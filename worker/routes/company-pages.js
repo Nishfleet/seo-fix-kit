@@ -113,7 +113,7 @@ function securityHtml(origin, { newLook = false } = {}) {
     lead: "SEO Fix Kit reads public pages, and only touches your site or your Google data when you connect it. Here is what we do to keep that safe, stated plainly, with answers your security review will ask for.",
     faq: SECURITY_QUESTIONNAIRE.map(({ q, a }) => ({ q, a })),
     body: `
-      <section class="grid three" aria-label="At a glance">
+      <section class="grid three${newLook ? " at-a-glance" : ""}" aria-label="At a glance">
         <article class="panel proof"><strong>No passwords</strong><p>Sign in with a passkey or a one-time email link. Nothing to leak, guess or reuse.</p></article>
         <article class="panel"><strong>Encrypted tokens</strong><p>Every connected-account token is encrypted with AES-GCM before it is stored.</p></article>
         <article class="panel"><strong>Checked on every change</strong><p>Code scanning, secret scanning and dependency checks run before anything ships.</p></article>
@@ -244,7 +244,7 @@ const CLIENT_REPORT_FIXES = [
   ["Home: faster fonts and styles", "+2"]
 ];
 
-const CLIENT_REPORT = `<section class="client-report" aria-label="Example client report"><div class="client-report-top"><span class="client-logo">Your logo</span><span class="client-domain">reports.youragency.com</span></div><div class="client-score"><p class="check-example-label">Example with made-up numbers · fernwaysupply.example · rerun 18 Dec</p><p class="client-figure">71 → 82</p><p>Three fixes shipped and confirmed by a fresh audit of the live pages.</p></div><ul class="client-fixes">${CLIENT_REPORT_FIXES.map(
+const CLIENT_REPORT = `<section class="client-report" aria-label="Example client report"><div class="client-report-top"><span class="client-logo">Your logo</span><span class="client-domain">reports.youragency.com</span></div><div class="client-score"><p class="check-example-label">Example with made-up numbers · fernwaysupply.example · rerun 18 December</p><p class="client-figure">71 → 82</p><p>Three fixes shipped and confirmed by a fresh audit of the live pages.</p></div><ul class="client-fixes">${CLIENT_REPORT_FIXES.map(
   ([text, gain]) =>
     `<li><span class="client-fixed">Fixed</span><span>${text}</span><span class="client-gain">${gain}</span></li>`
 ).join(

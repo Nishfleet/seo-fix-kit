@@ -137,6 +137,18 @@ function followSections() {
     .filter(([, target]) => target);
   if (!pairs.length) return;
   const filter = nav.querySelector(".list-filter input");
+  let opened;
+  const arrive = () => {
+    const link = pairs.find(([, target]) => target.id === hashId(location.hash))?.[0];
+    const group = link?.closest("details[data-filter-group]");
+    if (!group || getComputedStyle(nav).position !== "sticky" || filter?.value) return;
+    if (opened && opened !== group) opened.open = false;
+    opened = group.open ? undefined : group;
+    group.open = true;
+    const box = link.getBoundingClientRect();
+    const frame = nav.getBoundingClientRect();
+    if (box.top < frame.top || box.bottom > frame.bottom) nav.scrollTop += box.top - frame.top - frame.height / 3;
+  };
   let active;
   let current;
   const mark = () => {
@@ -179,7 +191,9 @@ function followSections() {
     },
     { passive: true }
   );
+  addEventListener("hashchange", arrive);
   mark();
+  arrive();
 }
 
 function examplesBeside() {

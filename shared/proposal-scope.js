@@ -2,6 +2,10 @@ import { issuePatternKey } from "./fix-patterns.js";
 import { toFixList } from "./fix-order.js";
 import { onSite } from "./url.js";
 
+/** @typedef {{ url?: string, origin?: string, score?: unknown }} ProposalReport */
+/** @typedef {ReturnType<typeof proposalPlan>[number]} ProposalPlanItem */
+
+/** @param {ProposalReport} [report] the audit report @param {number} [limit] */
 export function proposalPlan(report = {}, limit = 30) {
   const site = report.url || report.origin;
   return toFixList(report)
@@ -21,11 +25,14 @@ export function proposalPlan(report = {}, limit = 30) {
     }));
 }
 
+/** @param {Pick<ProposalPlanItem, "first" | "scoreGain" | "title">[]} [plan] @returns {string[]} */
 export function proposalDefaultPicks(plan = []) {
   const first = plan.filter((item) => item.first && item.scoreGain > 0);
   return (first.length ? first : plan.slice(0, 5)).map((item) => item.title);
 }
 
+/** @param {ProposalReport} [report] the audit report @param {{ title: string }[]} [items] the picked scope
+ * @returns {number} */
 export function proposalScore(report = {}, items = []) {
   const score = Math.max(0, Math.min(100, Number(report.score) || 0));
   const keys = new Set(items.map((item) => issuePatternKey(item.title)));

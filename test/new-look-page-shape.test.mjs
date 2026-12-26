@@ -1,3 +1,4 @@
+import { INTEGRATION_STEP_NAMES } from "../worker/lib/integration-step-names.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -177,14 +178,19 @@ test("the accessibility picture measures contrast on the site's own colour token
   assert.match(heroArtFor("/accessibility"), new RegExp(`${contrastRatio("#1a2b42", "#ffffff")}:1`));
 });
 
-test("an integration picture draws one numbered square per setup step and names the plan, not the first thing it does", () => {
+test("an integration picture names every setup step beside its number and the plan, not the first thing it does", () => {
   for (const item of INTEGRATIONS) {
     const art = heroArtFor(`/integrations/${item.slug}`);
     const steps = item.steps?.length || 1;
-    const squares = /<b class="art-steps">((?:<i>\d+<\/i>)+)<\/b><em>(\d+) steps?<\/em>/.exec(art);
-    assert.ok(squares, item.slug);
-    assert.equal((squares[1].match(/<i>/g) || []).length, steps, item.slug);
-    assert.equal(Number(squares[2]), steps, item.slug);
+    const names = INTEGRATION_STEP_NAMES[item.slug];
+    assert.equal(names?.length, steps, item.slug);
+    assert.ok(
+      names.every((name) => name.split(" ").length <= 3),
+      item.slug
+    );
+    const list = /<b class="art-steps">((?:<span><i>\d+<\/i>[^<]+<\/span>)+)<\/b>/.exec(art);
+    assert.ok(list, item.slug);
+    assert.equal((list[1].match(/<i>/g) || []).length, steps, item.slug);
     assert.match(art, /<li><span>Plan<\/span><em>[^<]+<\/em><\/li>/, item.slug);
     assert.match(art, new RegExp(`<span>${item.status === "soon" ? "Coming soon" : "Connected"}</span>`), item.slug);
     if (item.does?.[0]) assert.ok(!art.includes(item.does[0].replace(/'/g, "&#39;").slice(0, 40)), item.slug);

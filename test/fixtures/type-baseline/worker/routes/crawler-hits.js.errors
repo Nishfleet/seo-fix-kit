@@ -1,4 +1,3 @@
-TS2322: Type 'string[] | null' is not assignable to type 'null | undefined'.
 TS2339: Property 'crawlerAccess' does not exist on type '{}'.
 TS2339: Property 'pages' does not exist on type '{}'.
 TS2339: Property 'pages' does not exist on type '{}'.

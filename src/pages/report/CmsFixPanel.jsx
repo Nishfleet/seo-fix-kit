@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
+import { useNavigate } from "../../lib/router-hooks.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { toast } from "../../lib/toast.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
@@ -97,6 +98,20 @@ function returnMessage() {
   if (params.get("cms"))
     return { tone: "good", text: "Access approved. Preview the fixes next, and apply the ones you want." };
   return null;
+}
+
+const RETURN_PARAMS = ["cms", "cms_error"];
+
+/** @description Once the panel has read a CMS connect return (?cms= or ?cms_error=) into its note, takes it out of the
+ * address, so a reload, a copied link or a disconnect afterwards does not show the return again. */
+function useClearedReturn() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!RETURN_PARAMS.some((name) => url.searchParams.has(name))) return;
+    for (const name of RETURN_PARAMS) url.searchParams.delete(name);
+    navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true });
+  }, [navigate]);
 }
 
 const RERUN_WAITING = {
@@ -577,6 +592,7 @@ function ConnectedLine({ provider, label, busy, onDisconnect }) {
 export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState(returnMessage);
+  useClearedReturn();
   const [disconnected, setDisconnected] = useState(0);
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");

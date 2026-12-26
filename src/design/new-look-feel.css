@@ -1,4 +1,6 @@
-:root[data-look="new"]:has(dialog[open]:modal) {
+/* A drawer sliding away is shown without a backdrop for its last frames; the page stays locked until it has gone, so
+   the scrollbar doesn't come back under it and move it. */
+:root[data-look="new"]:has(dialog[open]:modal, dialog[open][data-closing]) {
   overflow: hidden;
 }
 

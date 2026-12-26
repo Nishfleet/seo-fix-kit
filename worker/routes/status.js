@@ -495,7 +495,7 @@ function relativeTime(iso, now = Date.now()) {
 
 const DAY_LABEL = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-function historyHtml(origin, history) {
+function historyHtml(origin, history, newLook = false) {
   if (!history?.days?.some((day) => day.checks)) return "";
   const covered = history.daysCovered || history.days.length;
   const partial = covered < history.days.length && Boolean(history.since);
@@ -503,13 +503,16 @@ function historyHtml(origin, history) {
   const period = partial
     ? `Since ${since} (${covered} day${covered === 1 ? "" : "s"} of checks)`
     : `Last ${history.days.length} days`;
+  const dayName = (date = "") => (newLook ? DAY_LABEL.format(new Date(`${date}T00:00:00Z`)) : date);
   const shown = partial ? history.days.slice(history.days.length - covered) : history.days;
   const bars = shown
     .map((day) => {
       const share = day.checks ? day.ok / day.checks : null;
       const tone = share === null ? "none" : share === 1 ? "up" : share >= 0.95 ? "warn" : "down";
       const label =
-        share === null ? `${day.date}: no data` : `${day.date}: ${Math.floor(share * 1000) / 10}% of checks passed`;
+        share === null
+          ? `${dayName(day.date)}: no data`
+          : `${dayName(day.date)}: ${Math.floor(share * 1000) / 10}% of checks passed`;
       return `<span class="status-day ${tone}" role="img" title="${esc(label)}" aria-label="${esc(label)}"></span>`;
     })
     .join("");
@@ -518,7 +521,7 @@ function historyHtml(origin, history) {
         .slice(0, 10)
         .map(
           (item) =>
-            `<li><strong>${esc(item.parts.join(", ") || "Service")}</strong> not working, ${esc(item.start.slice(0, 16).replace("T", " "))} to ${esc(item.end.slice(11, 16))} UTC</li>`
+            `<li><strong>${esc(item.parts.join(", ") || "Service")}</strong> not working, ${esc(`${dayName(item.start.slice(0, 10))} ${item.start.slice(11, 16)}`)} to ${esc(item.end.slice(11, 16))} UTC</li>`
         )
         .join("")}</ul>`
     : `<p>No incidents ${partial ? `since ${esc(since)}` : "in the last 90 days"}.</p>`;
@@ -532,13 +535,10 @@ function historyHtml(origin, history) {
       </section>`;
 }
 
-const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 const checkedLabel = (iso, newLook) => {
   const when = new Date(iso);
   if (!newLook || Number.isNaN(when.getTime())) return `${iso.replace("T", " ").slice(0, 16)} UTC`;
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${when.getUTCDate()} ${SHORT_MONTHS[when.getUTCMonth()]}, ${pad(when.getUTCHours())}:${pad(when.getUTCMinutes())} UTC`;
+  return `${DAY_LABEL.format(when)}, ${iso.slice(11, 16)} UTC`;
 };
 
 export function statusHtml(origin, status, history = null, upstream = [], { newLook = false } = {}) {
@@ -600,7 +600,7 @@ export function statusHtml(origin, status, history = null, upstream = [], { newL
         </ul>
       </section>`
           : ""
-      }${upstreamHtml(upstream)}${historyHtml(origin, history)}
+      }${upstreamHtml(upstream)}${historyHtml(origin, history, newLook)}
       <section class="band">
         <h2>About this page</h2>
         <p>Each part is checked live when you load this page: the services it depends on are connected, the database answers, and the checks people ran in the last hour and our own test runs every 15 minutes mostly worked.${

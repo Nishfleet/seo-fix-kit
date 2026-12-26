@@ -78,6 +78,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     domainField
   );
   const [createdShareId, setCreatedShareId] = useState("");
+  const [creating, setCreating] = useState(false);
   const createdListed = shares.some((share) => share.id === createdShareId);
   const newShareCopy = useFocusResult(createdListed ? createdShareId : "", createLinkRef);
   const shareRemoval = useRemovalFocus(
@@ -132,6 +133,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     event.preventDefault();
     if (status === "loading") return;
     showResult("loading", "Creating client link…");
+    setCreating(true);
     try {
       const payload = await createReportShare(report.id, {
         clientName,
@@ -145,6 +147,8 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
       showResult("success", "Client link created.");
     } catch (error) {
       showResult("error", error.message || "The client link wasn’t created. Try again.");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -417,7 +421,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           {shareChecks.errorFor("client-name")}
         </div>
         <BusyButton busy={status === "loading"} className="app-button" ref={createLinkRef} type="submit">
-          Create link
+          {creating ? "Creating link…" : "Create link"}
         </BusyButton>
       </div>
       <details className="share-nl-options">
@@ -496,7 +500,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           <div className="client-report-card-head">
             <strong>Client link</strong>
             <BusyButton busy={status === "loading"} ref={createLinkRef} type="submit">
-              Create link
+              {creating ? "Creating link…" : "Create link"}
             </BusyButton>
           </div>
           <label htmlFor="client-name">Client name</label>

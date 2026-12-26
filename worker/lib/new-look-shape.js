@@ -48,7 +48,7 @@ const BANDS = [
     [/<(?:section|figure|div) class="(store-chart|check-example|client-report|split-view|grid three)"/, WELL]
   ],
   [/^\/ai-answer-readiness$/, [/<(?:section|div) class="(check-example|split-view|band)"/, WELL]],
-  [/^\/integrations\/[\w-]+$/, [/<section class="(growth-section)"/, WELL]],
+  [/^\/integrations\/[\w-]+$/, [/<section class="(growth-section)(?: split-head)?"/, WELL]],
   [/^\/integrations$/, [/<section class="(integrations-category|growth-section)"/, WELL]],
   [/^\/templates\/[\w-]+$/, [/<section class="(growth-section)">\s*<h2>Preview/, WELL]],
   [/^\/templates$/, [/<(?:section|div) class="(growth-grid|growth-section)"/, WELL]],
@@ -57,7 +57,7 @@ const BANDS = [
   [/^\/changelog$/, [/<section class="(band changelog-week)"/, WELL]],
   [/^\/about$/, [/<section class="(grid two)"/, WELL]],
   [/^\/press$/, [/<section class="(band)">\s*<h2>Facts/, WELL]],
-  [/^\/security$/, [/<section class="(grid three)"/, WELL]],
+  [/^\/security$/, [/<section class="(grid three)(?: at-a-glance)?"/, WELL]],
   [/^\/pricing$/, [/<section class="(plans)"/, WELL]],
   [/^\/proof$/, [/<section class="(grid score-steps)"/, NAVY]]
 ];

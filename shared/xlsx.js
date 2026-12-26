@@ -10,6 +10,7 @@ const LINK_WIDTH = 110;
 const STYLE = { header: 1, wrap: 2, link: 3, body: 4, number: 5 };
 const LINK = /^https?:\/\/[^\s"<>]+$/i;
 
+/** @param {unknown} value */
 const xml = (value) =>
   String(value)
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "")
@@ -18,6 +19,7 @@ const xml = (value) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
+/** @param {number} index zero-based column index */
 export function columnName(index) {
   let name = "";
   for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
@@ -38,7 +40,9 @@ function fitSheetName(text, max) {
   return `${cut}…`;
 }
 
+/** @param {unknown[]} [names] */
 export function sheetNames(names = []) {
+  /** @type {Set<string>} */
   const used = new Set();
   return names.map((raw, index) => {
     const clean = String(raw ?? "")
@@ -55,8 +59,10 @@ export function sheetNames(names = []) {
   });
 }
 
+/** @param {unknown} value */
 export const isLinkCell = (value) => typeof value === "string" && value.length <= MAX_LINK_LENGTH && LINK.test(value);
 
+/** @param {unknown} value @param {string} ref @param {number} [styleId] */
 function cellXml(value, ref, styleId = 0) {
   if (value === null || value === undefined || value === "") return "";
   const style = styleId ? ` s="${styleId}"` : "";
@@ -66,10 +72,13 @@ function cellXml(value, ref, styleId = 0) {
   return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${xml(text)}</t></is></c>`;
 }
 
+/** @param {unknown} value */
 const cellText = (value) =>
   value === null || value === undefined ? "" : Array.isArray(value) ? value.join(" | ") : String(value);
 
+/** @param {unknown[][]} [rows] @param {{ min?: number, max?: number, sample?: number }} [options] */
 export function columnWidths(rows = [], { min = 8, max = 60, sample = 500 } = {}) {
+  /** @type {number[]} */
   const widths = [];
   for (const row of rows.slice(0, sample)) {
     (Array.isArray(row) ? row : []).forEach((value, index) => {
@@ -102,21 +111,25 @@ function sheetWidths(rows = []) {
   });
 }
 
+/** @param {unknown[][]} [rows] */
 function filterRange(rows = []) {
   const kept = rows.slice(0, MAX_ROWS);
   const lastColumn = Math.max(0, ...kept.map((row) => (Array.isArray(row) ? row.length : 0)));
   return kept.length > 1 && lastColumn ? `$A$1:$${columnName(lastColumn - 1)}$${kept.length}` : "";
 }
 
+/** @param {unknown[][]} [rows] */
 function sheetXml(rows = []) {
   const kept = rows.slice(0, MAX_ROWS);
   const widths = sheetWidths(kept);
   const wrap = columnWidths(kept, { max: Infinity }).map((width) => width > WRAP_OVER);
+  /** @type {{ ref: string, target: string }[]} */
   const links = [];
+  /** @param {unknown} value @param {number} r @param {number} c */
   const style = (value, r, c) => {
     if (r === 0) return STYLE.header;
     if (links.length < MAX_LINKS && isLinkCell(value)) {
-      links.push({ ref: `${columnName(c)}${r + 1}`, target: value });
+      links.push({ ref: `${columnName(c)}${r + 1}`, target: String(value) });
       return STYLE.link;
     }
     if (typeof value === "number") return STYLE.number;
@@ -150,6 +163,7 @@ function sheetXml(rows = []) {
   };
 }
 
+/** @param {{ ref: string, target: string }[]} links @param {string} ns */
 function sheetRels(links, ns) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships">${links
     .map(
@@ -159,12 +173,15 @@ function sheetRels(links, ns) {
     .join("")}</Relationships>`;
 }
 
+/** @param {string} title @param {Date} date */
 function coreXml(title, date) {
   const stamp = (Number.isNaN(date.getTime()) ? new Date(0) : date).toISOString().replace(/\.\d{3}Z$/, "Z");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${title ? `<dc:title>${xml(title)}</dc:title>` : ""}<dc:creator>SEO Fix Kit</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${stamp}</dcterms:modified></cp:coreProperties>`;
 }
 
+/** @param {{ rows?: unknown[][] }[]} list @param {string[]} names */
 function definedNames(list, names) {
+  /** @param {number} index */
   const quoted = (index) => `'${xml(names[index].replace(/'/g, "''"))}'`;
   const filters = list
     .map((sheet, index) => ({ index, range: filterRange(sheet.rows) }))

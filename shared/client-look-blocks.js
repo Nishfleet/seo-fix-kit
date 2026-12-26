@@ -3,11 +3,21 @@ import { proposalPlan } from "./proposal-scope.js";
 import { crawlMapSections, pagesOf } from "../src/lib/crawl-map.js";
 import { pagesPerSquare } from "../src/lib/crawl-band.js";
 
+/** @typedef {import("./client-locale.js").ClientTranslator} ClientTranslator */
+/** @typedef {import("./repair-types").StoredReport} StoredReport */
+/** @typedef {keyof typeof RANK} Tone */
+/** @typedef {{ id?: string, score?: number | string | null, notScored?: boolean, createdAt?: string, date?: string }} PortalReport @description one saved report in a client's portal list */
+/** @typedef {{ reports?: PortalReport[] | unknown, implementation?: { audits?: number | string | null } | null }} PortalClient */
+
 const RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
 const SQUARES = 48;
 
+/** @param {unknown} value a date or date string @param {string} [locale]
+ * @param {{ year?: boolean, timeZone?: string }} [options]
+ * @description The Date constructor coerces any value, and one that isn't a date becomes an invalid date, which this
+ * returns as the text it was given, so the cast to the constructor's parameter type is safe. */
 export function shortClientDate(value, locale = "en", { year = false, timeZone = "UTC" } = {}) {
-  const date = new Date(value || "");
+  const date = new Date(/** @type {string | number | Date} */ (value || ""));
   if (Number.isNaN(date.getTime())) return String(value || "");
   try {
     const tag = !locale || locale === "en" ? "en-GB" : locale;
@@ -22,18 +32,24 @@ export function shortClientDate(value, locale = "en", { year = false, timeZone =
   }
 }
 
+/** @param {unknown} delta */
 function changeText(delta) {
   const value = Number(delta);
   if (!Number.isFinite(value) || value === 0) return "";
   return `${value > 0 ? "+" : "−"}${Math.abs(value)}`;
 }
 
+/** @param {StoredReport} report @param {ClientTranslator} t */
 function sectionRows(report, t) {
   const sections = crawlMapSections(pagesOf(report))
     .map((section) => ({
       label: section.label,
-      tones: section.pages.map((page) => page.tone).sort((a, b) => RANK[a] - RANK[b]),
-      losing: section.pages.filter((page) => page.tone === "critical" || page.tone === "warning").length
+      tones: section.pages
+        .map((/** @type {{ tone: Tone }} */ page) => page.tone)
+        .sort((/** @type {Tone} */ a, /** @type {Tone} */ b) => RANK[a] - RANK[b]),
+      losing: section.pages.filter(
+        (/** @type {{ tone: Tone }} */ page) => page.tone === "critical" || page.tone === "warning"
+      ).length
     }))
     .sort((a, b) => b.losing - a.losing || b.tones.length - a.tones.length);
   if (!sections.length) return "";
@@ -60,6 +76,7 @@ function sectionRows(report, t) {
     .join(" ")}${per > 1 ? ` · ${escapeHtml(t("keySquare", { per }))}` : ""}</p></div>`;
 }
 
+/** @param {StoredReport} report @param {ClientTranslator} t */
 function firstFixes(report, t) {
   const fixes = proposalPlan(report, 3).map((item) => ({
     title: String(item.title).trim(),
@@ -75,6 +92,7 @@ function firstFixes(report, t) {
     .join("")}</ol></div>`;
 }
 
+/** @param {{ report?: StoredReport, served?: boolean, pagesScanned?: number, maxPages?: number, crawlDay?: string, t: ClientTranslator, timeZone?: string }} input */
 export function clientReportTopHtml({
   report = {},
   served = false,
@@ -84,13 +102,13 @@ export function clientReportTopHtml({
   t,
   timeZone = "UTC"
 }) {
-  const counts = [
+  /** @type {[number, string][]} */
+  const countKeys = [
     [Number(report.summary?.critical || 0), "countCritical"],
     [Number(report.summary?.warnings || 0), "countWarnings"],
     [Number(report.summary?.notices || 0), "countNotices"]
-  ]
-    .filter(([count]) => count > 0)
-    .map(([count, key]) => t(key, { count }));
+  ];
+  const counts = countKeys.filter(([count]) => count > 0).map(([count, key]) => t(key, { count }));
   const delta = report.reportDelta?.summary?.scoreDelta;
   const before = report.reportDelta?.previous?.scannedAt;
   const change = changeText(delta);
@@ -115,6 +133,7 @@ export function clientReportTopHtml({
   </section>`;
 }
 
+/** @param {number[]} scores @param {ClientTranslator} t */
 function sparkline(scores, t) {
   const values = scores.filter((value) => Number.isFinite(value));
   if (values.length < 2) return "";
@@ -131,24 +150,29 @@ function sparkline(scores, t) {
   return `<div class="cl-trend"><span class="cl-label" aria-hidden="true">${escapeHtml(t("trendLabel"))}</span><svg class="cl-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${escapeHtml(t("trendAria", { count: values.length, scores: values.join(", ") }))}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
 }
 
+/** @param {unknown} audits @param {number} shown @param {ClientTranslator} t */
 function missingNote(audits, shown, t) {
   const hidden = Number(audits) - shown;
   if (!shown || !(hidden > 0)) return "";
   return `<p class="cl-note">${escapeHtml(t("olderAudits", { count: hidden }))}</p>`;
 }
 
+/** @param {{ client: PortalClient, base: string, locale?: string, t: ClientTranslator }} input */
 export function clientPortalSiteHtml({ client, base, locale = "en", t }) {
+  /** @type {PortalReport[]} */
   const reports = Array.isArray(client.reports) ? client.reports : [];
   const scored = reports.filter((report) => !report.notScored && Number.isFinite(Number(report.score)));
   const latest = scored[0];
   const previous = scored[1];
   const change = latest && previous ? changeText(Number(latest.score) - Number(previous.score)) : "";
+  /** @param {PortalReport} report */
   const when = (report) => shortClientDate(report.createdAt || report.date, locale);
+  /** @param {PortalReport} report */
   const day = (report) => shortClientDate(report.createdAt || report.date, locale, { year: true });
   const rows = reports
     .map(
       (report) =>
-        `<tr><td>${escapeHtml(day(report))}</td><td class="cl-num">${escapeHtml(report.notScored ? t("notScored") : String(report.score ?? "–"))}</td><td class="cl-end"><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></td></tr>`
+        `<tr><td>${escapeHtml(day(report))}</td><td class="cl-num">${escapeHtml(report.notScored ? t("notScored") : String(report.score ?? "–"))}</td><td class="cl-end"><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(String(report.id))}`)}">${escapeHtml(t("openReport"))}</a></td></tr>`
     )
     .join("");
   return `<div class="cl-site nl-only">
