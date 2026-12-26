@@ -41,7 +41,8 @@ export async function apiGetDataAssets(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/data-assets");
-  const resolved = await resolveApiAuditReport(env, access, id, { allowTeaser: true });
+  const owner = /** @type {{ ownerEmail: string, accessMode?: unknown }} @description apiAccessStatus returned ok, so access names the key owner */ (access);
+  const resolved = await resolveApiAuditReport(env, owner, id, { allowTeaser: true });
   if (!resolved.ok) {
     return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
   }

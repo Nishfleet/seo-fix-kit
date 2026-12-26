@@ -332,7 +332,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     label: t("proposalEyebrow"),
     scheme: "auto",
     social: {
-      title: client && !namedInTitle ? t("proposalTitle", { title: proposal.title, client }) : proposal.title,
+      title: client && !namedInTitle ? t("proposalTitle", { title: proposal.title, client }) : proposal.title || "",
       description: [ogScore, ogPrice].filter(Boolean).join(" · ") || t("proposalBy", { agency: brand.agencyName })
     },
     body: `
@@ -445,7 +445,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
       ${clientPortalSiteHtml({ client, base, locale: locale?.locale || t.language, t })}
-      ${implementationLine(client.implementation, t)}
+      ${implementationLine(client.implementation ?? null, t)}
       ${aiTraffic(client.aiTraffic)}
       ${
         client.reports.length
