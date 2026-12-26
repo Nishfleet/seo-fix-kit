@@ -28,6 +28,12 @@ import { cancelDodoNow, fetchDodoSubscription } from "../../lib/retention.js";
 import { fetchDodoJson, normalizeCurrencyCode } from "./dodo-client.js";
 import { logFixRequestEvent } from "./fix-request-notifications.js";
 
+/** @typedef {ReturnType<typeof import("../../../shared/dodo.js").extractDodoPayment>} DodoPayment */
+/** @typedef {import("./catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {{ paymentId?: string, refundId?: string, checkoutSessionId?: string, amount?: number | null, currency?: string, isPartialRefund?: boolean }} PaymentFacts The payment fields the ledger keeps; Shopify charges send only some of them */
+/** @typedef {{ expected_amount?: number | null, expected_currency?: string | null, refund_id?: string | null, refund_amount?: number | null, payment_amount?: number | null, payment_currency?: string | null }} FixRequestMoney The fix_requests money columns */
+
+/** @param {Env} env @param {DodoPayment} payment @returns {Promise<DodoPayment>} */
 async function addonRenewalPayment(env, payment) {
   if (addonForProductIds(env, payment.productIds) || !payment.subscriptionId) return payment;
   if (!configuredAddons(env).some((addon) => addon.kind === "rank_daily")) return payment;
@@ -37,6 +43,7 @@ async function addonRenewalPayment(env, payment) {
   return { ...payment, productIds: [subscription.productId], productQuantity: 1 };
 }
 
+/** @param {Env} env @param {string} eventType @param {DodoPayment} payment @param {string} webhookId */
 export async function processAddonWebhook(env, eventType, payment, webhookId) {
   if (isRefundOrDisputeEvent(eventType)) {
     const purchase = await addonPurchaseByPayment(env, payment.paymentId);
@@ -65,6 +72,7 @@ export async function processAddonWebhook(env, eventType, payment, webhookId) {
   });
 }
 
+/** @param {Env} env @param {{ subscriptionId?: string, paymentId?: string }} payment @returns {Promise<string>} */
 async function subscriptionIdForPayment(env, payment) {
   if (payment.subscriptionId) return payment.subscriptionId;
   if (!payment.paymentId || !dodoApiKey(env) || !dodoBaseUrl(env)) return "";
@@ -75,21 +83,24 @@ async function subscriptionIdForPayment(env, payment) {
     );
     return response.ok ? String(payload?.subscription_id || "") : "";
   } catch (error) {
-    console.error("Dodo payment lookup failed", error?.message);
+    console.error("Dodo payment lookup failed", /** @type {Error | undefined} */ (error)?.message);
     return "";
   }
 }
 
+/** @param {Env} env @param {string} eventType @param {DodoPayment} payment */
 export async function processSubscriptionPaymentReversal(env, eventType, payment) {
   const revoke = PLAN_REVOKE_EVENTS.has(eventType) && !(eventType === "refund.succeeded" && payment.isPartialRefund);
   const restore = PLAN_RESTORE_EVENTS.has(eventType);
   const subscriptionId = await subscriptionIdForPayment(env, payment);
   if (!subscriptionId) return null;
-  const { results: plans = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {D1Result<{ id: string, owner_email: string, offer_key: string, status: string, revoked_at: string | null }>} */
+  const planRows = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, status, revoked_at FROM offer_entitlements WHERE subscription_id = ?`
   )
     .bind(subscriptionId)
     .all();
+  const { results: plans = [] } = planRows;
   if (!plans.length) {
     return {
       ok: false,
@@ -103,6 +114,7 @@ export async function processSubscriptionPaymentReversal(env, eventType, payment
   const toStatus = eventType.startsWith("dispute.") ? "disputed" : "refunded";
   let changed = 0;
   for (const plan of plans) {
+    /** @type {D1Result | null} */
     let result = null;
     if (revoke && (!plan.revoked_at || REVERSIBLE_PLAN_STATUSES.includes(plan.status))) {
       result = await env.WAITLIST_DB.prepare(
@@ -135,7 +147,9 @@ export async function processSubscriptionPaymentReversal(env, eventType, payment
   if (revoke && changed) {
     await cancelDodoNow(env, subscriptionId, {
       comment: `Payment ${payment.paymentId} reversed (${eventType}).`
-    }).catch((error) => console.error("Dodo cancel after refund failed", error?.message));
+    }).catch((/** @type {Error | undefined} */ error) =>
+      console.error("Dodo cancel after refund failed", error?.message)
+    );
   }
   return {
     ok: true,
@@ -145,6 +159,7 @@ export async function processSubscriptionPaymentReversal(env, eventType, payment
   };
 }
 
+/** @param {FixRequestMoney} [fixRequest] @param {PaymentFacts} [payment] */
 export function expectedAmountIssue(fixRequest = {}, payment = {}) {
   const expectedAmount = Number(fixRequest.expected_amount || 0);
   const expectedCurrency = normalizeCurrencyCode(fixRequest.expected_currency || "");
@@ -159,6 +174,7 @@ export function expectedAmountIssue(fixRequest = {}, payment = {}) {
   return "";
 }
 
+/** @param {Env} env @param {{ id: string, refund_id?: string | null }} fixRequest @param {PaymentFacts} payment @param {string} webhookId @param {string} now */
 export async function recordFixRequestRefund(env, fixRequest, payment, webhookId, now) {
   const refundKey = payment.refundId ? `refund:${payment.refundId}` : `webhook:${webhookId}`;
   const result = await env.WAITLIST_DB.prepare(
@@ -180,11 +196,13 @@ export async function recordFixRequestRefund(env, fixRequest, payment, webhookId
   return Boolean(result?.meta?.changes) && !recordedBeforeLedger;
 }
 
+/** @param {FixRequestMoney} [fixRequest] @param {PaymentFacts} [payment] */
 function refundedSoFar(fixRequest = {}, payment = {}) {
   const repeat = payment.refundId && fixRequest.refund_id === payment.refundId;
   return (repeat ? 0 : Number(fixRequest.refund_amount || 0)) + Number(payment.amount || 0);
 }
 
+/** @param {FixRequestMoney} [fixRequest] @param {PaymentFacts} [payment] @param {number} [total] */
 export function isPartialRefund(fixRequest = {}, payment = {}, total = refundedSoFar(fixRequest, payment)) {
   const paid = Number(fixRequest.payment_amount || 0);
   const paidCurrency = normalizeCurrencyCode(fixRequest.payment_currency || "");
@@ -197,6 +215,7 @@ export function isPartialRefund(fixRequest = {}, payment = {}, total = refundedS
   return sameCurrency;
 }
 
+/** @param {Env} env @param {{ fixRequestId: string, payment: PaymentFacts, role: string, webhookId: string, now: string }} entry */
 export async function recordFixRequestPayment(env, { fixRequestId, payment, role, webhookId, now }) {
   if (!payment.paymentId) return;
   await env.WAITLIST_DB.prepare(
@@ -218,6 +237,7 @@ export async function recordFixRequestPayment(env, { fixRequestId, payment, role
     .run();
 }
 
+/** @param {Env} env @param {PaymentFacts} payment @param {string} status @param {string} now @param {string} [disputeEvent] */
 export async function updateFixRequestPaymentRecord(env, payment, status, now, disputeEvent = "") {
   if (!payment.paymentId) return;
   const refund = status === "refunded" || status === "partially_refunded";
@@ -249,6 +269,7 @@ export async function updateFixRequestPaymentRecord(env, payment, status, now, d
     .run();
 }
 
+/** @param {Env} env @param {string} eventType @param {PaymentFacts} payment @param {{ id: string, status?: string | null }} fixRequest @param {string} webhookId @param {string} now */
 export async function processDuplicatePaymentMoneyEvent(env, eventType, payment, fixRequest, webhookId, now) {
   let status = "paid";
   if (DODO_REFUND_SUCCESS_EVENTS.has(eventType)) status = payment.isPartialRefund ? "partially_refunded" : "refunded";
@@ -279,6 +300,7 @@ export async function processDuplicatePaymentMoneyEvent(env, eventType, payment,
   };
 }
 
+/** @param {string} subscriptionId */
 export function heldPlanReversalError(subscriptionId) {
   return `unmatched_refund_or_dispute: plan_not_found ${subscriptionId}`;
 }
