@@ -71,6 +71,11 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
             ? "success"
             : "idle";
   const createLinkRef = useRef(null);
+  const domainField = useRef(null);
+  const domainRemoval = useRemovalFocus(
+    domains.map((domain) => domain.id),
+    domainField
+  );
   const [createdShareId, setCreatedShareId] = useState("");
   const newShareCopy = useFocusResult(createdShareId, createLinkRef);
   const shareRemoval = useRemovalFocus(
@@ -289,6 +294,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
         {...domainChecks.fieldProps("report-domain", "Report subdomain")}
         onChange={(event) => setDomainName(event.target.value)}
         placeholder="reports.example.com"
+        ref={domainField}
         required
         value={domainName}
       />
@@ -330,7 +336,11 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
                 confirmLabel="Remove domain"
                 disabled={status === "loading"}
                 label="Remove"
-                onConfirm={() => onDomainRevoke(domain.id)}
+                onConfirm={() => {
+                  domainRemoval.removing(domain.id);
+                  onDomainRevoke(domain.id);
+                }}
+                ref={domainRemoval.actionRef(domain.id)}
               />
             </div>
           </article>

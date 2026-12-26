@@ -15,8 +15,8 @@ function returnFocus(cameFrom) {
   if (target?.isConnected && target !== document.body) target.focus({ preventScroll: true });
 }
 
-/** @param {{ item: { id: number, message: string, undo: (() => void) | null, tone: string }, first?: import("react").RefObject<HTMLButtonElement | null>, onLeave: () => void }} props */
-function ToastItem({ item, first, onLeave }) {
+/** @param {{ item: { id: number, message: string, undo: (() => void) | null, tone: string, origin?: HTMLElement | null }, first?: import("react").RefObject<HTMLButtonElement | null>, onEnter: (item: { origin?: HTMLElement | null }, event: import("react").FocusEvent) => void, onLeave: () => void }} props */
+function ToastItem({ item, first, onEnter, onLeave }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const paused = hovered || focused;
@@ -46,7 +46,10 @@ function ToastItem({ item, first, onLeave }) {
       onBlur={(event) => {
         if (!event.currentTarget.contains(/** @type {Node | null} */ (event.relatedTarget))) setFocused(false);
       }}
-      onFocus={() => setFocused(true)}
+      onFocus={(event) => {
+        setFocused(true);
+        onEnter(item, event);
+      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -117,9 +120,8 @@ export function Toaster({ path = "" }) {
       aria-label={`Notifications (${TOAST_SHORTCUT} to reach)`}
       aria-live="polite"
       className="toaster"
-      onFocus={(event) => {
-        const from = /** @type {HTMLElement | null} */ (event.relatedTarget);
-        if (from && !event.currentTarget.contains(from)) cameFrom.current = from;
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(/** @type {Node | null} */ (event.relatedTarget))) cameFrom.current = null;
       }}
       ref={region}
     >
@@ -128,6 +130,10 @@ export function Toaster({ path = "" }) {
           first={index === items.length - 1 ? newest : undefined}
           item={item}
           key={item.id}
+          onEnter={(entered, event) => {
+            if (cameFrom.current || region.current?.contains(/** @type {Node | null} */ (event.relatedTarget))) return;
+            if (entered.origin?.isConnected) cameFrom.current = entered.origin;
+          }}
           onLeave={() => {
             if (region.current?.contains(document.activeElement)) returnFocus(cameFrom);
           }}
