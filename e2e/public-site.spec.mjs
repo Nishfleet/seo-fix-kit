@@ -1,4 +1,3 @@
-import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { ROOT_PUBLIC_PATHS } from "../shared/audit-engine.js";
 import { expect, test } from "./fixtures.mjs";
 
@@ -492,6 +491,7 @@ test.describe("new public look", () => {
   });
 
   test("each page type closes with its own next step", async ({ page }) => {
+    const { NEW_LOOK_ON } = await import("../shared/new-look-switch.js");
     for (const [path, title] of [
       ["/pricing", "Start free. Upgrade when it pays."],
       ["/agencies", "Get one client site fixed free."],

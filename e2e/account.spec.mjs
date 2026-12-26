@@ -10,7 +10,6 @@ import {
   typeLikeAPerson,
   uniqueEmail
 } from "./fixtures.mjs";
-import { openTool } from "./insights-tools.mjs";
 
 const SECTIONS = ["Home", "Reports", "Sites", "AI visibility", "Developers", "Settings"];
 
@@ -1018,7 +1017,7 @@ test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked se
   await expect(panel.getByText(/articles have no named author/).first()).toBeVisible();
   await panel.screenshot({ path: testInfo.outputPath("ai-answers-panel.png") });
 
-  await openTool(page, "AI follow-up searches");
+  await (await import("./insights-tools.mjs")).openTool(page, "AI follow-up searches");
   const fanOut = page.getByRole("region", { name: "What AI searches before it answers" });
   await expect(fanOut.getByText(/come with the Fix Pack/)).toBeVisible();
   await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
@@ -1370,7 +1369,7 @@ test("a report owner uploads a competitor's Top Pages export and gets a content 
     ),
     "https://cdn.rivalcms.example/images/logo.png\t90\t4130\tlogo\tlogo"
   ].join("\r\n");
-  await openTool(page, "Competitor playbook");
+  await (await import("./insights-tools.mjs")).openTool(page, "Competitor playbook");
   await panel.getByLabel("Upload a Top Pages export").setInputFiles({
     name: "rivalcms-top-pages.csv",
     mimeType: "text/csv",
