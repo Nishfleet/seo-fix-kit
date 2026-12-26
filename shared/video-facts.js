@@ -46,7 +46,7 @@ export function timestampSeconds(value) {
  * @returns {string} "M:SS", or "H:MM:SS" past an hour */
 export function formatTimestamp(total) {
   const seconds = Math.max(0, Math.floor(total));
-  const pad = (number) => String(number).padStart(2, "0");
+  const pad = (/** @type {number} */ number) => String(number).padStart(2, "0");
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   return hours ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}` : `${minutes}:${pad(seconds % 60)}`;
@@ -88,6 +88,8 @@ export function videoFactsPrompt({ prospect = "", site = "" } = {}) {
     .join("\n");
 }
 
+/** @param {unknown} value
+ * @param {number} max */
 const clean = (value, max) =>
   String(value || "")
     .replace(/\s+/g, " ")

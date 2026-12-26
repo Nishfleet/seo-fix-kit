@@ -1,2 +1,1 @@
-TS2322: Type 'string[]' is not assignable to type 'never[]'.
 TS7006: Parameter 'block' implicitly has an 'any' type.

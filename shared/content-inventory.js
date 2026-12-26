@@ -4,22 +4,35 @@ export const INVENTORY_LOOKBACK_DAYS = 28;
 
 export const inventoryMonth = (now = Date.now()) => new Date(now).toISOString().slice(0, 7);
 
+/** @param {string} month YYYY-MM */
 export function previousMonth(month) {
   const [year, index] = String(month).split("-").map(Number);
   const date = new Date(Date.UTC(year, index - 2, 1));
   return date.toISOString().slice(0, 7);
 }
 
+/** @param {number | null | undefined} score */
 export const gradeLabel = (score) =>
   score === null || score === undefined ? "unknown" : score >= 80 ? "strong" : score >= 60 ? "close" : "behind";
 
+/** @param {unknown} value */
 const cleanQuery = (value) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 120);
 
+/** @typedef {{ keys?: string[], clicks?: number, impressions?: number, position?: number }} SearchRow
+ * @typedef {{ url: string, clicks: number, impressions: number, query: string, queryClicks: number,
+ *   queryImpressions: number, position?: number | null }} PageTotals
+ * @typedef {{ url: string, score?: number | null, clicks?: number, status?: string,
+ *   query?: string }} GradedRow
+ * @typedef {GradedRow & { score: number, clicks: number }} ScoredRow */
+
+/** @param {SearchRow[]} [rows]
+ * @param {number} [limit] */
 export function inventoryPages(rows = [], limit = 25) {
+  /** @type {Map<string, PageTotals>} */
   const pages = new Map();
   for (const row of rows) {
     const [page, query] = row?.keys || [];
@@ -58,19 +71,36 @@ export function inventoryPages(rows = [], limit = 25) {
     }));
 }
 
+/** @template {GradedRow} T
+ * @param {GradedRow[]} [previous]
+ * @param {T[]} [current]
+ * @param {number} [points] */
 export function gradeDrops(previous = [], current = [], points = GRADE_DROP_POINTS) {
-  const before = new Map(previous.filter((row) => Number.isFinite(row.score)).map((row) => [row.url, row]));
-  return current
+  const scored = /** @type {ScoredRow[]} @description filtered to finite scores */ (
+    previous.filter((row) => Number.isFinite(row.score))
+  );
+  const before = new Map(scored.map((row) => [row.url, row]));
+  const graded = /** @type {(T & ScoredRow)[]} @description filtered to finite scores below */ (current);
+  return graded
     .filter((row) => Number.isFinite(row.score) && before.has(row.url))
-    .map((row) => ({ ...row, previousScore: before.get(row.url).score, change: row.score - before.get(row.url).score }))
+    .map((row) => {
+      const last = /** @type {ScoredRow} @description has() was just checked */ (before.get(row.url));
+      return { ...row, previousScore: last.score, change: row.score - last.score };
+    })
     .filter((row) => row.change <= -points)
     .sort((a, b) => a.change - b.change || b.clicks - a.clicks);
 }
 
+/** @param {GradedRow[]} [rows]
+ * @param {GradedRow[]} [previous] */
 export function inventorySummary(rows = [], previous = []) {
-  const graded = rows.filter((row) => Number.isFinite(row.score));
+  const graded = /** @type {ScoredRow[]} @description filtered to finite scores */ (
+    rows.filter((row) => Number.isFinite(row.score))
+  );
   const average = graded.length ? Math.round(graded.reduce((sum, row) => sum + row.score, 0) / graded.length) : null;
-  const before = previous.filter((row) => Number.isFinite(row.score));
+  const before = /** @type {ScoredRow[]} @description filtered to finite scores */ (
+    previous.filter((row) => Number.isFinite(row.score))
+  );
   const previousAverage = before.length
     ? Math.round(before.reduce((sum, row) => sum + row.score, 0) / before.length)
     : null;
