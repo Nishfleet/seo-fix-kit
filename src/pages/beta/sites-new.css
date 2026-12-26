@@ -546,6 +546,26 @@
   }
 }
 
+/* Phone: the Sites figure columns and the gaps beside them tighten, so an ordinary hostname stays whole. The end
+   padding still holds the sort arrow. */
+@media (max-width: 640px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 48px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-change {
+    width: 62px;
+  }
+
+  :root[data-look="new"] .nl-sites-table :is(th, td).nl-num {
+    padding-inline: 0 12px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-name {
+    padding-inline-end: 4px;
+  }
+}
+
 @media (max-width: 640px) {
   :root[data-look="new"] .app-site .site-connection-row .site-source-state {
     align-self: center;
@@ -694,5 +714,26 @@
 
   :root[data-look="new"] .nl-site-notrend .nl-trend-wait {
     margin: 0;
+  }
+}
+
+/* An unverified site: a drawing of the site row that verifying opens up sits under the section's heading, so the page
+   is not only boxes of code. A phone leaves it out, so the first tag to copy stays near the top. */
+:root[data-look="new"] .app-site .site-setting > .nl-site-verify-art {
+  height: 150px;
+  inset-inline-start: 0;
+  position: absolute;
+  top: 56px;
+  width: 220px;
+}
+
+:root[data-look="new"] .nl-site-verify-art .app-empty-art :is(.ev-card, .ev-rule, .ev-off, .ev-button, .ev-dash) {
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .app-site .site-setting > .nl-site-verify-art {
+    display: none;
   }
 }

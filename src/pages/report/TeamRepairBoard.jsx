@@ -807,6 +807,7 @@ export function TeamRepairBoard({ report }) {
         {!newLook && teamCard}
         <div className="issue-board-column">
           {!newLook && exportControl}
+          <h2 className="visually-hidden">Page fixes</h2>
           {newLook && (
             <p
               aria-live="polite"

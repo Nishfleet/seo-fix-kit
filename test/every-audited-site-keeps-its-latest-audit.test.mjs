@@ -14,7 +14,7 @@ function account(sites) {
   const db = createTestD1();
   const statements = [];
   db.beforeStatement = (sql, values) => {
-    statements.push(sql);
+    if (!sql.includes("INSERT INTO api_latency")) statements.push(sql);
     if (values.length > D1_MAX_BOUND_PARAMS) throw new Error("D1_ERROR: too many SQL variables");
   };
   const token = randomBytes(32).toString("hex");
@@ -62,7 +62,8 @@ function account(sites) {
     );
     assert.equal(response.status, 200);
     const body = await response.json();
-    return { progress: body.progress, queries: statements.length };
+    const queries = statements.filter((sql) => !sql.includes("api_latency")).length;
+    return { progress: body.progress, queries };
   };
   return { db, summary };
 }

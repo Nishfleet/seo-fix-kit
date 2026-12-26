@@ -16,7 +16,11 @@ import { gatherAuditInputs, auditOptionsFromInputs } from "./inputs.js";
 import { runPostAuditSteps } from "./post-audit.js";
 import { auditUrl } from "./engine.js";
 
-async function crawlAuthFor(env, row) {
+/** @typedef {{ id: string, owner_email: string, target_host: string, owner_session_hash: string | null, owner_invite_id: string | null, access_mode: string | null, target_url: string, max_pages: number | null, schedule_id: string | null, crawl_auth_sealed: string | null, keyword_rows_json: string | null, backlink_rows_json: string | null, competitor_urls_json: string | null, extraction_rules_json: string | null, crawl_settings_json: string | null, rendered_crawl_target: number | null, audit_template: string | null, local_seo_input_json: string }} JobRow An audit_jobs row */
+/** @typedef {Awaited<ReturnType<typeof auditUrl>> & { checkpoint?: unknown, warnings?: string[], auditTemplate?: unknown }} ChunkReport A finished report, or one chunk with its checkpoint */
+/** @typedef {{ enqueuedAt?: string, appOrigin?: string, busySince?: string, privateAddressResolver?: typeof resolvesToPrivateAddress, runAudit?: typeof auditUrl, chunkMs?: number }} JobContext */
+
+async function crawlAuthFor(/** @type {Env} */ env, /** @type {JobRow} */ row) {
   if (!row.crawl_auth_sealed) return null;
   try {
     return await openJson(env, row.crawl_auth_sealed, crawlAuthAad(row));
@@ -33,7 +37,7 @@ const BROWSER_BUSY_RAW_AFTER_SECONDS = 10 * 60;
 
 const AUDIT_CHUNK_MS = 8 * 60 * 1000;
 
-async function readAuditCheckpoint(env, jobId) {
+async function readAuditCheckpoint(/** @type {Env} */ env, /** @type {string} */ jobId) {
   if (!env.REPORTS) return null;
   const object = await env.REPORTS.get(auditCheckpointKey(jobId));
   return object ? parseJson(await object.text(), null) : null;
@@ -43,7 +47,16 @@ const AUDITS_RUNNING_PER_OWNER = 2;
 
 const OWNER_BUSY_RETRY_SECONDS = 20;
 
-export async function enqueueAuditJob(env, ctx, jobId, appOrigin, { tick = null, sleep } = {}) {
+export async function enqueueAuditJob(
+  /** @type {Env} */ env,
+  /** @type {ExecutionContext | null} */ ctx,
+  /** @type {string} */ jobId,
+  /** @type {string} */ appOrigin,
+  /** @type {{ tick?: { queueDown?: boolean } | null, sleep?: NonNullable<Parameters<typeof sendAuditQueueMessage>[3]>["sleep"] }} */ {
+    tick = null,
+    sleep
+  } = {}
+) {
   if (!env.AUDIT_QUEUE) {
     const processing = processAuditJob(env, jobId, { appOrigin });
     if (ctx?.waitUntil) ctx.waitUntil(processing);
@@ -58,7 +71,7 @@ export async function enqueueAuditJob(env, ctx, jobId, appOrigin, { tick = null,
 
 const PROGRESS_WRITE_MS = 4000;
 
-function auditProgressRecorder(env, jobId) {
+function auditProgressRecorder(/** @type {Env} */ env, /** @type {string} */ jobId) {
   let lastWrite = 0;
   return (/** @type {number} */ pagesDone) => {
     const now = Date.now();
@@ -71,7 +84,7 @@ function auditProgressRecorder(env, jobId) {
   };
 }
 
-function auditFindingsRecorder(env, jobId) {
+function auditFindingsRecorder(/** @type {Env} */ env, /** @type {string} */ jobId) {
   let lastWrite = -Infinity;
   return (/** @type {{ critical: number, warning: number }} */ found) => {
     const now = Date.now();
@@ -86,7 +99,11 @@ function auditFindingsRecorder(env, jobId) {
   };
 }
 
-export async function processAuditJob(env, jobId, context = {}) {
+export async function processAuditJob(
+  /** @type {Env} */ env,
+  /** @type {string} */ jobId,
+  /** @type {JobContext} */ context = {}
+) {
   if (!isSafeUuid(jobId)) return;
 
   const startedAt = new Date().toISOString();
@@ -119,7 +136,9 @@ export async function processAuditJob(env, jobId, context = {}) {
     return;
   }
 
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_jobs WHERE id = ? LIMIT 1`).bind(jobId).first();
+  const row = /** @type {JobRow | null} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM audit_jobs WHERE id = ? LIMIT 1`).bind(jobId).first()
+  );
   if (!row?.id) return;
 
   try {
@@ -132,30 +151,40 @@ export async function processAuditJob(env, jobId, context = {}) {
     const checkpoint = await readAuditCheckpoint(env, jobId);
     const inputsPending = checkpoint?.inputs
       ? Promise.resolve(checkpoint.inputs)
-      : gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows });
+      : gatherAuditInputs(env, /** @type {Parameters<typeof gatherAuditInputs>[1]} the same audit_jobs row */ (row), {
+          competitorUrls,
+          importedBacklinkRows,
+          importedKeywordRows
+        });
     const rawHtmlOnly =
       checkpoint?.rawHtmlOnly === true ||
       Boolean(context.busySince && context.busySince <= isoSecondsFromNow(-BROWSER_BUSY_RAW_AFTER_SECONDS));
     const lateOptions = inputsPending.then((inputs) =>
-      auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows })
+      auditOptionsFromInputs(
+        inputs,
+        /** @type {Parameters<typeof auditOptionsFromInputs>[1]} the same audit_jobs row */ (row),
+        { importedBacklinkRows, importedKeywordRows }
+      )
     );
     lateOptions.catch(() => {});
-    const report = await (context.runAudit || auditUrl)(row.target_url, env, {
-      crawlResume: checkpoint?.crawl || null,
-      crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
-      maxPages: clampPageLimit(row.max_pages || 10),
-      onProgress: auditProgressRecorder(env, jobId),
-      onFindings: auditFindingsRecorder(env, jobId),
-      appOrigin: context.appOrigin || "https://seofixkit.com",
-      competitorUrls,
-      extractionRules: parseJson(row.extraction_rules_json, []),
-      contentPolicy: await contentPolicyFor(env, row.owner_email, row.target_host),
-      crawlSettings: parseJson(row.crawl_settings_json, null),
-      crawlAuth: await crawlAuthFor(env, row),
-      renderedCrawlTarget: row.rendered_crawl_target || 0,
-      ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}),
-      lateOptions
-    });
+    const report = /** @type {ChunkReport} */ (
+      await (context.runAudit || auditUrl)(row.target_url, env, {
+        crawlResume: checkpoint?.crawl || null,
+        crawlStopAt: env.REPORTS ? Date.now() + (context.chunkMs ?? AUDIT_CHUNK_MS) : 0,
+        maxPages: clampPageLimit(row.max_pages || 10),
+        onProgress: auditProgressRecorder(env, jobId),
+        onFindings: auditFindingsRecorder(env, jobId),
+        appOrigin: context.appOrigin || "https://seofixkit.com",
+        competitorUrls,
+        extractionRules: parseJson(row.extraction_rules_json, []),
+        contentPolicy: await contentPolicyFor(env, row.owner_email, row.target_host),
+        crawlSettings: parseJson(row.crawl_settings_json, null),
+        crawlAuth: await crawlAuthFor(env, row),
+        renderedCrawlTarget: row.rendered_crawl_target || 0,
+        ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}),
+        lateOptions
+      })
+    );
     const inputs = await inputsPending;
     const {
       searchData,
@@ -179,11 +208,15 @@ export async function processAuditJob(env, jobId, context = {}) {
       )
         .bind(new Date().toISOString(), jobId)
         .run();
-      await sendAuditQueueMessage(env, {
-        kind: "audit-job",
-        jobId,
-        appOrigin: context.appOrigin || "https://seofixkit.com"
-      });
+      await sendAuditQueueMessage(
+        env,
+        {
+          kind: "audit-job",
+          jobId,
+          appOrigin: context.appOrigin || "https://seofixkit.com"
+        },
+        undefined
+      );
       return;
     }
     await env.REPORTS?.delete(auditCheckpointKey(jobId)).catch(() => {});
@@ -202,7 +235,11 @@ export async function processAuditJob(env, jobId, context = {}) {
       ...(inputs.cruxHistory?.warnings || [])
     ];
     if (dataWarnings.length && Array.isArray(report?.warnings)) report.warnings.push(...dataWarnings);
-    if (row.audit_template && report) report.auditTemplate = templateSummary(row.audit_template, report);
+    if (row.audit_template && report)
+      report.auditTemplate = templateSummary(
+        row.audit_template,
+        /** @type {Parameters<typeof templateSummary>[1]} */ (report)
+      );
     const stillWanted = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_jobs WHERE id = ? LIMIT 1`)
       .bind(jobId)
       .first();
@@ -229,11 +266,23 @@ export async function processAuditJob(env, jobId, context = {}) {
       .bind(saved.id, completedAt, completedAt, jobId)
       .run();
     if (Number(completed?.meta?.changes || 0) !== 1) return;
-    await runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTracking, context });
+    await runPostAuditSteps(env, {
+      jobId,
+      row: /** @type {Parameters<typeof runPostAuditSteps>[1]["row"]} the same audit_jobs row */ (
+        /** @type {unknown} */ (row)
+      ),
+      saved,
+      completedAt,
+      rankTracking,
+      context
+    });
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
     const busySince = context.busySince || new Date().toISOString();
-    if (error?.code === "BROWSER_BUSY" && busySince > isoSecondsFromNow(-2 * 60 * 60)) {
+    if (
+      /** @type {{ code?: string }} */ (error)?.code === "BROWSER_BUSY" &&
+      busySince > isoSecondsFromNow(-2 * 60 * 60)
+    ) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_jobs
          SET status = 'queued', started_at = NULL, error = NULL, updated_at = ?,
@@ -251,7 +300,7 @@ export async function processAuditJob(env, jobId, context = {}) {
     }
     const completedAt = new Date().toISOString();
     const message =
-      error?.code === "BROWSER_BUSY"
+      /** @type {{ code?: string }} */ (error)?.code === "BROWSER_BUSY"
         ? "Our audit browsers stayed busy for two hours, so this audit stopped. Run it again."
         : cleanText(
             await friendlyCheckError(error, {

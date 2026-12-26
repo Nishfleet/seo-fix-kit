@@ -105,8 +105,9 @@ const originOf = (url) => {
   }
 };
 
-/** @description Opens the page in a fresh tab and runs the engine's function there, once the network has gone idle, so
- * late images and preloads have settled before the facts are read. */
+/** @description Opens the page in a fresh tab and runs the engine's function there, once the page has loaded and the
+ * network has gone idle, so late images and preloads have settled before the facts are read. Network idle alone can
+ * fire while a large page is still being parsed on a busy machine. */
 async function renderFacts(browser, corpusOrigins, url, fn, recorded) {
   const context = await factsContext(browser);
   const page = await context.newPage();
@@ -114,7 +115,8 @@ async function renderFacts(browser, corpusOrigins, url, fn, recorded) {
     await page.route("**/*", (route) =>
       corpusOrigins.has(originOf(route.request().url())) ? route.continue() : route.abort()
     );
-    await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 });
+    await page.goto(url, { waitUntil: "load", timeout: 20_000 });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 });
     const facts = await page.evaluate(fn);
     recorded.set(facts.finalUrl, facts);
     return facts;

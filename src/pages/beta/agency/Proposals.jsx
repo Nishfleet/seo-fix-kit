@@ -191,11 +191,12 @@ export function ProposalsNew({ ghost = false }) {
     return (
       <EmptyState
         action={
-          <Link className="agency-nl-text-link" to="/beta/reports">
+          <Link className="app-button-secondary" to="/beta/reports">
             Open a report
           </Link>
         }
         art="proposal"
+        size="page"
         text="Use Make a proposal on a report to price its fixes."
         title="No proposals yet"
       />

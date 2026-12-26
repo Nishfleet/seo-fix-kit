@@ -32,7 +32,7 @@ export function SavedViews({ scope, filters, onApply }) {
     mutationFn: () => createSavedView({ scope, name: draft.name, shared: draft.shared, filters }),
     onSuccess: (data) => {
       store(data);
-      toast(`Saved view “${draft.name.trim()}”`);
+      toast(`Saved view “${draft.name.trim()}”.`);
       setDraft(null);
       setError("");
     },
@@ -45,7 +45,7 @@ export function SavedViews({ scope, filters, onApply }) {
       setError("");
       const view = deleting.current;
       if (!view) return;
-      toast(`Deleted view “${view.name}”`, {
+      toast(`Deleted view “${view.name}”.`, {
         undo: () =>
           createSavedView({ scope, name: view.name, shared: Boolean(view.shared), filters: view.filters || {} })
             .then(store)

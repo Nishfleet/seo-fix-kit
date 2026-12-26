@@ -18,7 +18,8 @@ export function CodeBlock({ code }) {
           Copy code
         </button>
       </div>
-      <pre>{shown}</pre>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <pre tabIndex={0}>{shown}</pre>
       {long && (
         <button className="code-block-more" onClick={() => setAll((value) => !value)} type="button">
           {all ? "Show less" : `Show all ${lines.length} lines`}

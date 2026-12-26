@@ -27,7 +27,7 @@ const AuditScheduleBody = body({
   intervalDays: number()
 });
 
-export async function listAuditSchedules(request, env) {
+export async function listAuditSchedules(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
@@ -49,7 +49,7 @@ export async function listAuditSchedules(request, env) {
   });
 }
 
-export async function createAuditSchedule(request, env) {
+export async function createAuditSchedule(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, AuditScheduleBody);
@@ -170,7 +170,7 @@ export async function createAuditSchedule(request, env) {
   });
 }
 
-export async function deleteAuditSchedule(request, env) {
+export async function deleteAuditSchedule(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
@@ -201,7 +201,7 @@ const ScheduleClientsBody = body({
   clientSummaryFallback: z.enum(SUMMARY_FALLBACKS).nullish()
 });
 
-export async function updateScheduleClients(request, env) {
+export async function updateScheduleClients(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, ScheduleClientsBody);

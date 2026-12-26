@@ -403,12 +403,9 @@ export function ProspectsNew({ ghost = false }) {
         </>
       ) : (
         <EmptyState
-          action={
-            <button className="agency-nl-text-link" onClick={() => setChecking(true)} type="button">
-              Check a list
-            </button>
-          }
+          action={checkButton}
           art="client"
+          size="page"
           text="Paste their sites and each homepage gets a quick check, ranked by need."
           title="No prospects yet"
         />

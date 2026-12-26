@@ -18,6 +18,13 @@ import { isSafeUuid, isoDaysFromNow, isoSecondsFromNow, parseJson, safeHostname 
 import { crawlAuthAad, AUDIT_JOB_RUNNING_STALE_MINUTES } from "./common.js";
 import { failStaleRunningAuditJobs } from "./stale.js";
 
+/** @param {Env} env
+ * @param {object | undefined} access the caller's ReportAccess
+ * @param {string} targetUrl
+ * @param {unknown[]} [competitorUrls]
+ * @param {Parameters<typeof backlinkRowsKey>[0] & object} [backlinkRows]
+ * @param {Parameters<typeof keywordRowsKey>[0] & object} [keywordRows]
+ * @param {unknown[]} [extractionRules] */
 export async function activeAuditJobForTarget(
   env,
   access,
@@ -31,6 +38,7 @@ export async function activeAuditJobForTarget(
   extractionRules = [],
   crawlSettings = null
 ) {
+  const who = /** @type {import("../../lib/report-data.js").ReportAccess} checked by the route */ (access);
   const crawlKey = crawlSettingsKey(crawlSettings || undefined);
   const competitorKey = competitorUrlsKey(competitorUrls);
   const backlinkKey = backlinkRowsKey(backlinkRows);
@@ -49,14 +57,16 @@ export async function activeAuditJobForTarget(
      ORDER BY created_at DESC
      LIMIT 10`
   )
-    .bind(access.ownerEmail, targetUrl, new Date().toISOString())
+    .bind(who.ownerEmail, targetUrl, new Date().toISOString())
     .all();
   const row = rows.results.find(
     (item) =>
       competitorUrlsKey(parseJson(item.competitor_urls_json, [])) === competitorKey &&
-      backlinkRowsKey(parseJson(item.backlink_rows_json, [])) === backlinkKey &&
+      backlinkRowsKey(/** @type {Parameters<typeof backlinkRowsKey>[0]} */ (parseJson(item.backlink_rows_json, []))) ===
+        backlinkKey &&
       localSeoInputKey(parseJson(item.local_seo_input_json, { enabled: false })) === localSeoKey &&
-      keywordRowsKey(parseJson(item.keyword_rows_json, [])) === keywordKey &&
+      keywordRowsKey(/** @type {Parameters<typeof keywordRowsKey>[0]} */ (parseJson(item.keyword_rows_json, []))) ===
+        keywordKey &&
       extractionRulesKey(parseJson(item.extraction_rules_json, [])) === extractionKey &&
       crawlSettingsKey(parseJson(item.crawl_settings_json, undefined)) === crawlKey &&
       normalizeRenderedCrawlTarget(item.rendered_crawl_target || 0) === renderedTarget &&
@@ -65,6 +75,8 @@ export async function activeAuditJobForTarget(
   return row?.id ? row : null;
 }
 
+/** @param {Env} env
+ * @param {import("../../lib/report-data.js").ReportAccess} access */
 export async function activeAuditJobCount(env, access) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count
@@ -78,19 +90,27 @@ export async function activeAuditJobCount(env, access) {
   return Number(row?.count || 0);
 }
 
+/** @param {Env} env
+ * @param {object | undefined} access the caller's ReportAccess
+ * @param {string} targetUrl
+ * @param {number} maxPages
+ * @param {{ competitorUrls?: unknown, backlinkRows?: unknown, localSeo?: unknown, keywordRows?: unknown, extractionRules?: unknown, crawlSettings?: Parameters<typeof crawlSettingsActive>[0] | null, renderedCrawlTarget?: unknown, scheduleId?: string | null, template?: unknown, crawlAuthSealed?: unknown, crawlAuth?: unknown }} [options] */
 export async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
+  const who = /** @type {import("../../lib/report-data.js").ReportAccess} checked by the route */ (access);
   const now = new Date().toISOString();
   const job = {
     id: crypto.randomUUID(),
-    owner_email: access.ownerEmail,
-    owner_session_hash: access.sessionHash || "",
-    owner_invite_id: access.inviteId || "",
-    access_mode: access.accessMode || "invite",
+    owner_email: who.ownerEmail,
+    owner_session_hash: who.sessionHash || "",
+    owner_invite_id: who.inviteId || "",
+    access_mode: who.accessMode || "invite",
     target_url: targetUrl,
     target_host: safeHostname(targetUrl),
     competitor_urls_json: JSON.stringify(normalizeCompetitorUrlsList(options.competitorUrls || [], targetUrl)),
     backlink_rows_json: JSON.stringify(
-      parseBacklinkRows({ backlinkRows: options.backlinkRows || [] }, targetUrl, { allowPrivate: false }).rows || []
+      /** @type {{ rows?: unknown[] }} */ (
+        parseBacklinkRows({ backlinkRows: options.backlinkRows || [] }, targetUrl, { allowPrivate: false })
+      ).rows || []
     ),
     local_seo_input_json: JSON.stringify(
       parseLocalSeoInput({ localSeo: options.localSeo || {} }, targetUrl, { allowPrivate: false }).input || {
@@ -101,7 +121,9 @@ export async function createAuditJob(env, access, targetUrl, maxPages, options =
       parseKeywordRows({ keywordRows: options.keywordRows || [] }, targetUrl, { allowPrivate: false }).rows || []
     ),
     extraction_rules_json: extractionRulesKey(options.extractionRules || []),
-    crawl_settings_json: crawlSettingsActive(options.crawlSettings) ? crawlSettingsKey(options.crawlSettings) : "",
+    crawl_settings_json: crawlSettingsActive(options.crawlSettings || undefined)
+      ? crawlSettingsKey(options.crawlSettings || undefined)
+      : "",
     crawl_auth_sealed: "",
     rendered_crawl_target: normalizeRenderedCrawlTarget(options.renderedCrawlTarget || 0),
     max_pages: maxPages,
@@ -114,10 +136,10 @@ export async function createAuditJob(env, access, targetUrl, maxPages, options =
     updated_at: now,
     started_at: "",
     completed_at: "",
-    expires_at: isoDaysFromNow(await reportRetentionDaysFor(env, access.ownerEmail))
+    expires_at: isoDaysFromNow(await reportRetentionDaysFor(env, who.ownerEmail))
   };
 
-  if (options.crawlAuthSealed) job.crawl_auth_sealed = options.crawlAuthSealed;
+  if (options.crawlAuthSealed) job.crawl_auth_sealed = /** @type {string} */ (options.crawlAuthSealed);
   else if (options.crawlAuth) job.crawl_auth_sealed = await sealJson(env, options.crawlAuth, crawlAuthAad(job));
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_jobs
@@ -154,12 +176,16 @@ export async function createAuditJob(env, access, targetUrl, maxPages, options =
     )
     .run();
 
-  await persistBacklinkImportHistory(env, access, targetUrl, parseJson(job.backlink_rows_json, []));
-  await persistKeywordImportHistory(env, access, targetUrl, parseJson(job.keyword_rows_json, []));
+  await persistBacklinkImportHistory(env, who, targetUrl, parseJson(job.backlink_rows_json, []));
+  await persistKeywordImportHistory(env, who, targetUrl, parseJson(job.keyword_rows_json, []));
 
   return job;
 }
 
+/** @param {Env} env
+ * @param {import("../../lib/report-data.js").ReportAccess} access
+ * @param {string} targetUrl
+ * @param {Array<{ sourceUrl?: string, targetUrl?: string, anchorText?: string, firstSeen?: string, lastSeen?: string, statusHint?: string }>} [rows] */
 export async function persistBacklinkImportHistory(env, access, targetUrl, rows = []) {
   if (!rows.length) return;
   const now = new Date().toISOString();
@@ -202,6 +228,10 @@ export async function persistBacklinkImportHistory(env, access, targetUrl, rows 
   await runD1BatchChunks(env, statements);
 }
 
+/** @param {Env} env
+ * @param {import("../../lib/report-data.js").ReportAccess} access
+ * @param {string} targetUrl
+ * @param {Partial<import("../../../shared/keyword-rank-audit.js").KeywordRow>[]} [rows] */
 export async function persistKeywordImportHistory(env, access, targetUrl, rows = []) {
   if (!rows.length) return;
   const now = new Date().toISOString();
@@ -247,6 +277,8 @@ export async function persistKeywordImportHistory(env, access, targetUrl, rows =
   await runD1BatchChunks(env, statements);
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getAuditJob(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

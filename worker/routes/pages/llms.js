@@ -11,6 +11,7 @@ import { dataForSeoOn, rankTrackingOn } from "../../lib/rank-tracking.js";
 import { yearlyBillingOn } from "./layout.js";
 import { FIX_PACK_RERUN_SENTENCE } from "../../../shared/offers.js";
 
+/** @param {string} origin */
 export const llmsText = (origin, env = {}) => `# SEO Fix Kit
 
 SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a real browser, shows the evidence for each problem, and ships the fixes as ready-to-ship files or, where the owner connects them, as a GitHub pull request or a previewed WordPress, Shopify or Webflow change that can be undone. A rerun confirms what got fixed.
@@ -154,6 +155,7 @@ Useful routes:
 - ${origin}/tools
 `;
 
+/** @param {string} origin */
 export const homeMarkdown = (origin) => `# SEO Fix Kit
 
 Proof-backed SEO audits, self-serve repair queue, private implementation packs, and approval-safe repair-agent workflow.

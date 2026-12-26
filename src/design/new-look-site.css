@@ -783,6 +783,10 @@
 }
 
 /* Case study: each score carries what changed to get there. */
+:root[data-look="new"] body[data-site-header] main .score-steps .score-count {
+  display: block;
+}
+
 :root[data-look="new"] body[data-site-header] main .score-steps .panel {
   align-content: start;
 }
@@ -1530,6 +1534,14 @@
 
   :root[data-look="new"] body[data-site-header] main :is(.check-example-scroll, .stack-table) th[scope="row"] {
     font-weight: var(--weight-semibold);
+  }
+
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    :is(.check-example-scroll, .stack-table)
+    td[data-head]:nth-child(2):nth-last-child(2) {
+    grid-column: 1 / -1;
   }
 
   :root[data-look="new"] body[data-site-header] main :is(.check-example-scroll, .stack-table) td[data-head]::before {
@@ -5442,6 +5454,13 @@
   }
 }
 
+/* A button whose label wraps keeps air above and below it. */
+@media (max-width: 400px) {
+  :root[data-look="new"] body[data-site-header] .btn {
+    padding-block: 8px;
+  }
+}
+
 /* Inputs: a resting border that stands out from white and the well at 3:1, and the same 2px focus ring as buttons. */
 :root[data-look="new"]
   body[data-site-header]
@@ -6399,6 +6418,11 @@
   max-width: none;
 }
 
+/* The art card's text runs to the card's edge: the reading measure for page prose does not apply inside a picture. */
+:root[data-look="new"] body[data-site-header] main .hero-art .art-card :is(p, li) {
+  max-width: none;
+}
+
 :root[data-look="new"] main .art-head {
   border-bottom: 1px solid var(--line-2);
   display: flex;
@@ -7156,6 +7180,17 @@
 @media (min-width: 900px) {
   :root[data-look="new"] body[data-site-header] main .nl-end .site-cta-actions {
     margin-top: 0;
+  }
+}
+
+/* A narrow desktop or tablet leaves the headline no room beside two buttons, so the navy band stacks. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  :root[data-look="new"] body[data-site-header] main .nl-end.nl-end-navy {
+    display: block;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .nl-end.nl-end-navy .site-cta-actions {
+    margin-top: 24px;
   }
 }
 
