@@ -59,6 +59,22 @@ const ART = {
       <rect className="ev-button" height="11" rx="3" width="18" x="62" y="39.5" />
     </>
   ),
+  fixed: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <circle className="ev-tint" cx="16" cy="17" r="8" />
+      <path className="ev-key" d="M12.5 17.2l2.4 2.4 4.6-4.8" />
+      <rect className="ev-ink" height="4" rx="2" width="34" x="30" y="11" />
+      <rect className="ev-soft" height="3" rx="1.5" width="22" x="30" y="19" />
+      <path className="ev-rule" d="M1 31.5h86" />
+      <path className="ev-key" d="M7.5 38.2l2 2 3.5-3.6" />
+      <rect className="ev-soft" height="3" rx="1.5" width="44" x="18" y="37" />
+      <path className="ev-key" d="M7.5 46.2l2 2 3.5-3.6" />
+      <rect className="ev-soft" height="3" rx="1.5" width="36" x="18" y="45" />
+      <circle className="ev-off" cx="10" cy="53.5" r="2.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="40" x="18" y="52" />
+    </>
+  ),
   team: (
     <>
       <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
@@ -180,13 +196,13 @@ const ART = {
 };
 
 /** @typedef {"report" | "site" | "client" | "key" | "team" | "passkey" | "invoice" | "webhook" | "answers"
- *   | "first-check" | "files" | "proposal" | "activity"} EmptyArtKind */
+ *   | "first-check" | "files" | "proposal" | "activity" | "fixed"} EmptyArtKind */
 
 /** @param {{ kind: EmptyArtKind }} props
  * A picture of the product surface an empty list fills with, in the app's own shapes: a report card with its score
  * ring and ranked problems, a site row with its trend, a client card, an API key, a teammate row with its role, a
  * passkey prompt, an invoice row, a chat alert, an AI answer with brand chips, a site chart waiting on its first
- * check, a fix pack's files, a priced proposal or a dated activity log. EmptyState draws it from its art prop.
+ * check, a fix pack's files, a priced proposal, a dated activity log or a problem list with its fixes ticked off. EmptyState draws it from its art prop.
  */
 export default function EmptyArt({ kind }) {
   return (
