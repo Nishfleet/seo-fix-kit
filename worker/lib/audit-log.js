@@ -1,4 +1,5 @@
-import { csvCell, requestIpHash, sha256Hex } from "./security.js";
+import { tableCsv } from "../../shared/table-csv.js";
+import { requestIpHash, sha256Hex } from "./security.js";
 import { cleanText } from "./text.js";
 
 /** @typedef {{ member?: { email?: string }, action?: string, changed?: number, mentioned?: string[], token?: { label?: string }, webhook?: { url?: string }, domain?: { domain?: string }, brief?: { keyword?: string, share?: { mode?: string } }, site?: { host?: string }, schedule?: { targetHost?: string }, host?: string, pullRequest?: { url?: string }, approved?: { count?: number }, dismissed?: number, tracker?: { provider?: string }, passkey?: { name?: string }, signedOut?: boolean, revoked?: number, appsDisconnected?: number, apiKeysRevoked?: number, cidrs?: string[], requirePasskey?: boolean }} AuditedResponse The fields audited routes' JSON responses carry that name what changed */
@@ -283,7 +284,7 @@ function workspaceEventsCsv(events) {
   const rows = [["Time (UTC)", "Who", "What", "Action code", "Item", "Country"]];
   for (const event of events)
     rows.push([event.at, event.actor, event.label, event.action, event.target, event.country]);
-  return `${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+  return tableCsv(rows);
 }
 
 export {

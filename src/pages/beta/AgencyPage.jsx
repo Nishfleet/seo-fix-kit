@@ -1,3 +1,4 @@
+import { HeaderActionsShape } from "../../components/AuditStates.jsx";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { PageHeader } from "../../components/AppShell.jsx";
@@ -94,25 +95,33 @@ export default function AgencyPage() {
       <PageHeader
         title="Clients"
         description={
-          active.length
-            ? `${plural(active.length, "client")}${average === null ? "" : ` · average score ${average}`}`
-            : "Reports, a portal and a work log for every client site."
+          look && clients.isPending ? (
+            <span aria-hidden="true" className="nl-loading-bar nl-skel-lede" />
+          ) : active.length ? (
+            `${plural(active.length, "client")}${average === null ? "" : ` · average score ${average}`}`
+          ) : (
+            "Reports, a portal and a work log for every client site."
+          )
         }
         actions={
-          data && (
-            <>
-              <PageMenu
-                archivedCount={archived.length}
-                data={data}
-                onArchived={showClients}
-                onSettings={() => setTab("settings")}
-              />
-              {addButton}
-            </>
+          look && clients.isPending ? (
+            <HeaderActionsShape />
+          ) : (
+            data && (
+              <>
+                <PageMenu
+                  archivedCount={archived.length}
+                  data={data}
+                  onArchived={showClients}
+                  onSettings={() => setTab("settings")}
+                />
+                {addButton}
+              </>
+            )
           )
         }
       />
-      {clients.isPending && (look ? <ClientsLoading /> : <SkeletonRows rows={3} label="Loading clients" />)}
+      {clients.isPending && (look ? <ClientsLoading tab={tab} /> : <SkeletonRows rows={3} label="Loading clients" />)}
       {clients.isError && <LoadError error={clients.error} onRetry={() => clients.refetch()} what="your clients" />}
       {clients.data && !clients.data.unlocked && <LockedCard />}
       {data && (

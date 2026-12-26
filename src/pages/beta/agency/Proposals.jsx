@@ -5,7 +5,7 @@ import { Icon } from "../../../components/Icon.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
 import { formatDate } from "../../../lib/format.js";
 import { shortDate } from "../../../lib/look-date.js";
-import { LoadingState } from "../../../components/look/Look.jsx";
+import { GhostView } from "../../../components/GhostView.jsx";
 import { shownNextStepOn } from "../../../../shared/proposal-shown-day.js";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { Link } from "../../../lib/router.jsx";
@@ -182,12 +182,16 @@ export function ProposalsTab() {
   );
 }
 
-export function ProposalsNew() {
-  const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
+export function ProposalsNew({ ghost = false }) {
+  const proposals = useQuery({
+    queryKey: KEYS.proposals,
+    queryFn: () => get("/api/agency/proposals"),
+    enabled: !ghost
+  });
   const { revoke, answer } = useProposalActions();
-  const rows = proposals.data?.proposals || [];
-  if (proposals.isPending) return <LoadingState label="Loading proposals" rows={3} />;
-  if (proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
+  const pending = ghost || proposals.isPending;
+  const rows = pending ? GHOST_PROPOSALS : proposals.data?.proposals || [];
+  if (!pending && proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     return (
       <EmptyState
@@ -203,7 +207,7 @@ export function ProposalsNew() {
       />
     );
   }
-  return (
+  const table = (
     <div className="agency-nl-scroll">
       <FollowUpNote count={proposals.data?.followUps || 0} />
       {revoke.error && <StatusMessage tone="error">{revoke.error.message}</StatusMessage>}
@@ -272,4 +276,16 @@ export function ProposalsNew() {
       </table>
     </div>
   );
+  return pending ? <GhostView label="Loading proposals">{table}</GhostView> : table;
 }
+
+const GHOST_PROPOSALS = [1, 2, 3].map((id) => ({
+  id: `ghost-${id}`,
+  url: "",
+  title: "Fix proposal",
+  items: 3,
+  clientName: "Client name",
+  host: "client.example",
+  price: "$500",
+  billing: "once"
+}));

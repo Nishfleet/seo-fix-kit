@@ -10,7 +10,7 @@ import { scoreClass } from "../../../lib/score-tone.js";
 import { shortDate } from "../../../lib/look-date.js";
 import { ScoreChart } from "../../../components/look/ScoreChart.jsx";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
-import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
+import { isFieldError, useFieldErrors } from "../../../lib/use-field-errors.jsx";
 import { toast } from "../../../lib/toast.js";
 import { useRemovalFocus } from "../../../lib/use-removal-focus.js";
 import { TREND_CHECKS, enc, get, send, KEYS, plural, signed } from "./helpers.js";
@@ -65,6 +65,9 @@ function ClientDetails({ client, look, workspace }) {
     onSuccess: () => {
       setPortalEmail("");
       refresh();
+    },
+    onError: (error) => {
+      if (isFieldError(error)) portalChecks.setError(`portal-${client.host}`, error.message);
     }
   });
   const removeUser = useMutation({
@@ -79,7 +82,8 @@ function ClientDetails({ client, look, workspace }) {
     client.portalUsers.map((user) => user.id),
     portalField
   );
-  const error = update.error || addUser.error || removeUser.error;
+  const addError = addUser.error && !isFieldError(addUser.error) ? addUser.error : null;
+  const error = update.error || addError || removeUser.error;
   const implementation = client.implementation;
   const languageName = UI_LANGUAGES[regional.language] || `Default (${UI_LANGUAGES[workspace?.language] || "English"})`;
   const latest = `/beta/reports/${enc(client.lastReportId)}`;
@@ -203,7 +207,7 @@ function ClientDetails({ client, look, workspace }) {
           </Section>
         )}
         <Section label="Work log">
-          <WorkLog host={client.host} />
+          <WorkLog host={client.host} look={look} />
         </Section>
         <Section label="Access" value={`${accessDone} of ${client.access.length}`}>
           <AccessChecklist host={client.host} items={client.access} />
@@ -308,7 +312,7 @@ function Section({ label, value = "", children }) {
   );
 }
 
-function WorkLog({ host }) {
+function WorkLog({ host, look }) {
   const key = ["agency", "log", host];
   const queryClient = useQueryClient();
   const log = useQuery({ queryKey: key, queryFn: () => get(`/api/agency/clients/${enc(host)}/log`) });
@@ -319,6 +323,9 @@ function WorkLog({ host }) {
     onSuccess: (data) => {
       setNote("");
       queryClient.setQueryData(key, data);
+    },
+    onError: (error) => {
+      if (isFieldError(error)) checks.setError(`log-note-${host}`, error.message);
     }
   });
   return (
@@ -345,6 +352,7 @@ function WorkLog({ host }) {
         </BusyButton>
       </form>
       {checks.errorFor(`log-note-${host}`)}
+      {look && add.error && !isFieldError(add.error) && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
       {log.isPending && <SkeletonRows rows={2} label="Loading the work log" />}
       {log.isError && <LoadError error={log.error} onRetry={() => log.refetch()} what="the work log" />}
       {log.data && (

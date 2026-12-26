@@ -136,7 +136,7 @@ export function buildKeyPageEmail({ host, changes, cadence, appOrigin, unsubscri
     emailText(
       "We found this on the live site just now, so search engines may see it on their next visit. Fix it soon, or tell us it was on purpose by ignoring it in your next report."
     ),
-    emailList(lines.map((line) => line.replace(/[<>&]/g, ""))),
+    emailList(lines),
     emailDetails([["Checked", new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC"]]),
     emailButton(sitesUrl, "See your sites"),
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: "Stop audit emails" })

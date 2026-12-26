@@ -21,7 +21,7 @@ const SKIP = new Set([
   "option",
   "svg"
 ]);
-const TOKENS = /<!--[\s\S]*?(?:-->|$)|<[^>]*>|[^<]+/g;
+const TOKENS = /<!--[\s\S]*?(?:-->|$)|<(?:[^<>"']|"[^"]*"|'[^']*')*>|[^<]+/g;
 const escapeHtml = (value = "") =>
   String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const escapeRegex = (value = "") => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -64,7 +64,7 @@ export function linkMention(html = "", anchor = "", href = "") {
       const end = start + found[2].length;
       return {
         linked: true,
-        html: `${source.slice(0, start)}<a href="${escapeHtml(href)}">${source.slice(start, end)}</a>${source.slice(end)}`
+        html: `${source.slice(0, start)}<a href="${escapeHtml(href)}" ${ADDED_LINK_ATTRIBUTE}="mention">${source.slice(start, end)}</a>${source.slice(end)}`
       };
     }
   }
@@ -116,12 +116,17 @@ export function addLinkSentence(html = "", sentence = {}, href = "") {
 
 export function unlinkTarget(html = "", href = "", base = "") {
   const want = linkHrefKey(href, base);
-  return String(html || "")
+  const source = String(html || "");
+  const ours = (/** @type {string} */ attrs) => attrs.includes(ADDED_LINK_ATTRIBUTE);
+  const marked = [...source.matchAll(/<a\b([^>]*)>/gi)].some(
+    (match) => ours(match[1]) && linkHrefKey(attributes(`<a ${match[1]}>`).href || "", base) === want
+  );
+  return source
     .replace(ADDED_BLOCK, (whole, open, attrs, close) =>
       Boolean(open) === Boolean(close) && linkHrefKey(attributes(`<a ${attrs}>`).href || "", base) === want ? "" : whole
     )
     .replace(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi, (whole, attrs, inner) =>
-      linkHrefKey(attributes(`<a ${attrs}>`).href || "", base) === want ? inner : whole
+      (!marked || ours(attrs)) && linkHrefKey(attributes(`<a ${attrs}>`).href || "", base) === want ? inner : whole
     );
 }
 

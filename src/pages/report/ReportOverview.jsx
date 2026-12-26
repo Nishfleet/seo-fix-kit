@@ -4,12 +4,11 @@ import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { CrawlBand } from "../../components/look/CrawlBand.jsx";
 import { sitePagesPerSquare } from "../../lib/crawl-band.js";
-import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
+import { countBy, crawlMapSections, sectionRows } from "../../lib/crawl-map.js";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 
 const PHONE_SECTIONS = 3;
-const BAND_MIN_PAGES = 10;
 const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
 
 const SEVERITY_WORDS = [
@@ -138,7 +137,7 @@ export function ReportOverview({
     .join(" · ");
   const path = steps.length > 0 && hasScore;
 
-  const bands = pages.length >= BAND_MIN_PAGES && (
+  const bands = sectionRows(pages) > 0 && (
     <SectionBands card={!offer} onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
   );
 

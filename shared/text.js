@@ -1,3 +1,4 @@
+import { FORMULA_START } from "./table-csv.js";
 /** @param {unknown} input @param {number} [maxLength] @returns {string} */
 export function cleanText(input, maxLength = 500) {
   return String(input || "")
@@ -5,6 +6,16 @@ export function cleanText(input, maxLength = 500) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLength);
+}
+
+/** @param {unknown} input @param {number} [maxLength] @returns {string} */
+export function cleanBlock(input, maxLength = 500) {
+  return String(input || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ")
+    .replace(/^\n+|\s+$/g, "")
+    .slice(0, maxLength)
+    .replace(/[\ud800-\udbff]$/, "");
 }
 
 /** @param {unknown} input @param {number} [maxLength] @returns {string} the cleaned text, cut at the last whole word within maxLength with "…" added when it was longer */
@@ -86,8 +97,8 @@ export function splitDelimitedLine(line = "") {
 
 /** @param {unknown} value @returns {string} */
 export function csvCell(value) {
-  const raw = String(value ?? "").replace(/\r?\n/g, " ");
-  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const raw = String(value ?? "").replace(/\r\n?|\n/g, " ");
+  const text = typeof value === "string" && FORMULA_START.test(raw) ? `'${raw}` : raw;
   return /[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

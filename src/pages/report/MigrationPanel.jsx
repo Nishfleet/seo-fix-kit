@@ -27,7 +27,7 @@ const EXPORTS = [
   ["nginx", "nginx", "redirects.nginx.conf", "text/plain"],
   ["apache", "Apache .htaccess", "redirects.htaccess", "text/plain"],
   ["shopify", "Shopify import (CSV)", "shopify-redirects.csv", "text/csv"],
-  ["cloudflare", "Cloudflare bulk redirects (CSV)", "cloudflare-bulk-redirects.csv", "text/csv"],
+  ["cloudflare", "Cloudflare bulk redirects (CSV, skips URLs with ?)", "cloudflare-bulk-redirects.csv", "text/csv"],
   ["netlify", "Netlify _redirects", "_redirects", "text/plain"],
   ["vercel", "Vercel vercel.json", "vercel.json", "application/json"],
   ["next", "Next.js next.config.js", "next.config.redirects.js", "text/javascript"]

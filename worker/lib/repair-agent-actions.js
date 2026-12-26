@@ -25,7 +25,8 @@ import { deliverApiWebhooks } from "./webhooks.js";
 import { secureHeaders } from "./http.js";
 import { reportJsonForRow } from "./report-data.js";
 import { cleanText, parseJson } from "./text.js";
-import { body, text, z } from "./validation.js";
+import { body, multilineText, text, z } from "./validation.js";
+import { cleanBlock } from "../../shared/text.js";
 
 /** @typedef {{ ownerEmail: string }} RepairAccess */
 /** @typedef {import("../../shared/repair-queue.js").RepairReport & { id?: unknown, reportId?: unknown, report_id?: unknown }} RepairReport The saved audit report, as the repair queue and the shared repair rules read it */
@@ -48,8 +49,8 @@ const RepairQueuePatchBody = body({ ...repairQueueItemFields, items: z.array(bod
 const RepairActionCreateBody = body({
   issueId: text(160),
   issue_id: text(160),
-  proposedChange: text(4000),
-  proposed_change: text(4000),
+  proposedChange: multilineText(4000),
+  proposed_change: multilineText(4000),
   acceptance: text(1000),
   actionMode: z.unknown().optional(),
   action_mode: z.unknown().optional(),
@@ -112,7 +113,7 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
   const item = items.find((candidate) => candidate.issueId === issueId);
   if (!item?.id) return repairActionError("That repair item is no longer in this report. Refresh the report.", 400);
 
-  const proposedChange = cleanText(
+  const proposedChange = cleanBlock(
     body.proposedChange || body.proposed_change || defaultProposedChangeForItem(item),
     4000
   );

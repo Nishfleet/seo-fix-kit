@@ -170,7 +170,7 @@ function parseCsvLine(line) {
   return cells;
 }
 
-const FORMULA = /^[=+\-@\t\r]/;
+const FORMULA = /^[=+\-@\t\r\n\uff1d\uff0b\uff0d\uff20]/;
 
 const ROWS = [
   [

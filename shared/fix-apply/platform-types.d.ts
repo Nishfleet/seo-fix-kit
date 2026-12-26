@@ -173,7 +173,7 @@ export interface ShopifyData {
 
 export interface ShopifyAnswer {
   data?: ShopifyData;
-  errors?: { message?: string }[] | string;
+  errors?: { message?: string; extensions?: { code?: string } }[] | string;
 }
 
 /* BigCommerce and Magento */
@@ -347,6 +347,7 @@ export interface DatoConnection {
 }
 
 export interface StrapiRow {
+  updatedAt?: string;
   documentId?: string;
   title?: string;
   seo?: JsonObject | null;
@@ -476,6 +477,9 @@ export interface WebflowCollection {
 export interface WebflowItem {
   id?: string;
   isArchived?: boolean;
+  isDraft?: boolean;
+  lastUpdated?: string;
+  lastPublished?: string | null;
   fieldData?: Record<string, unknown> & { slug?: string; name?: string };
 }
 

@@ -337,13 +337,13 @@
   opacity: 0.45;
 }
 
-.integrations-list li strong {
+:is(.integrations-list li strong, .integrations-shape li b) {
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
 }
 
-.integrations-list .integrations-list-end {
+:is(.integrations-list, .integrations-shape) .integrations-list-end {
   align-items: center;
   display: flex;
   flex-shrink: 0;

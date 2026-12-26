@@ -1,10 +1,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { CardSkeletons, SkeletonRows } from "../../components/AppStates.jsx";
+import { SkeletonRows } from "../../components/AppStates.jsx";
 import { highLevelStatusQuery, INTEGRATION_STATUS_QUERIES } from "../../lib/integration-status-queries.js";
 import { awaitingFirstAnswer } from "../../lib/queries.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { Link } from "../../lib/router.jsx";
 import { HighLevelCard } from "./HighLevelCard.jsx";
+import { IntegrationsShape } from "./IntegrationsCard.jsx";
 import { IntegrationsList } from "./IntegrationsList.jsx";
 
 /** @description Developers, Integrations. Waits for every status the tab reads, so its list and cards draw once and no
@@ -13,7 +14,7 @@ export default function IntegrationsTab() {
   const newLook = useNewLook();
   const statuses = useQueries({ queries: newLook ? INTEGRATION_STATUS_QUERIES : [] });
   const highLevel = useQuery(highLevelStatusQuery);
-  if (newLook && statuses.some(awaitingFirstAnswer)) return <CardSkeletons cards={[7]} label="Loading integrations" />;
+  if (newLook && statuses.some(awaitingFirstAnswer)) return <IntegrationsShape label="Loading integrations" />;
   if (!newLook && awaitingFirstAnswer(highLevel)) return <SkeletonRows rows={2} label="Loading integrations" />;
   return (
     <>

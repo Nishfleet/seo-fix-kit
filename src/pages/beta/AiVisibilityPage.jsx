@@ -5,6 +5,7 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
+import { storageGet, storageSet } from "../../storage.js";
 import { Link } from "../../lib/router.jsx";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
@@ -57,7 +58,6 @@ import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibilit
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { BETA_EMAIL_KEY } from "../../lib/constants.js";
-import { storageGet, storageSet } from "../../storage.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
@@ -111,6 +111,10 @@ const SITE_PARAMS = ["view", "questions"];
 
 const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
 
+/** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note, 1 before the first
+ *   look */
+const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 1);
+
 const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
 );
@@ -141,10 +145,16 @@ function AiFirstLoading() {
 
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
+  const ask = rememberedAsk();
   return (
     <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
       <div aria-hidden="true">
         {bar("44%", "aiv-nl-loading-sub")}
+        {ask > 0 && (
+          <div className="nl-ghost-block" inert>
+            <SingleRunNote onOpen={() => {}} repeatLimit={ask} site={{ repeats: 1 }} />
+          </div>
+        )}
         <div className="nl-cols">
           <div className="nl-cols-main">
             <div className="nl-card aiv-nl-loading-card">
@@ -190,6 +200,11 @@ export function AiVisibilityPage() {
     storageSet(shapeKey(), data.plan.included ? found : "locked", "local");
   }, [data]);
   const engines = (data?.engines || []).filter((engine) => engine.on);
+  const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
+  const ask = shownSite?.latest?.summary && (shownSite.repeats || 1) <= 1 ? data.plan?.repeatLimit || 1 : 0;
+  useEffect(() => {
+    if (data) storageSet(`${shapeKey()}:ask`, String(ask), "local");
+  }, [data, ask]);
   if (!data)
     return (
       <div className={`app-page nl-page aiv-page aiv-nl${shape === "sites" ? "" : " aiv-first"}`}>

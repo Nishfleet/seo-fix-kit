@@ -1,6 +1,6 @@
 import { issuePatternKey } from "./fix-patterns.js";
 import { openFindings, toFixList } from "./fix-order.js";
-import { cleanText, severityRank, slug } from "./text.js";
+import { cleanBlock, cleanText, severityRank, slug } from "./text.js";
 import { onSite } from "./url.js";
 
 /** @typedef {{ title?: string | null, fix?: string | null, pageUrl?: string | null, page_url?: string | null, pageLabel?: string | null, page_label?: string | null }} RepairPageRef */
@@ -192,7 +192,7 @@ const queueSnapshotFromFinding = (finding = {}, plan = {}) => ({
   page_label: cleanText(finding.pageLabel || plan.pageLabel, 120),
   proof: cleanText(finding.evidence || plan.proof, 1200),
   fix: cleanText(finding.fix || plan.fix, 1600),
-  snippet: cleanText(finding.snippet || plan.snippet, 3000),
+  snippet: cleanBlock(finding.snippet || plan.snippet, 3000),
   acceptance: cleanText(plan.acceptance || finding.acceptance, 1000),
   confidence: cleanText(finding.confidence || plan.confidence || "verified", 80),
   source: cleanText(finding.source || plan.source, 160),
@@ -212,7 +212,7 @@ const queueSnapshotFromPlan = (plan = {}) => ({
   page_label: cleanText(plan.pageLabel, 120),
   proof: cleanText(plan.proof, 1200),
   fix: cleanText(plan.fix, 1600),
-  snippet: cleanText(plan.snippet, 3000),
+  snippet: cleanBlock(plan.snippet, 3000),
   acceptance: cleanText(plan.acceptance, 1000),
   confidence: cleanText(plan.confidence || "verified", 80),
   source: cleanText(plan.source, 160),
@@ -325,7 +325,7 @@ function defaultProposedChangeForItem(item = {}) {
     item.snippet ? `Snippet:\n${item.snippet}` : "",
     item.acceptance ? `Done when: ${item.acceptance}` : ""
   ].filter(Boolean);
-  return cleanText(lines.join("\n\n"), 4000);
+  return cleanBlock(lines.join("\n\n"), 4000);
 }
 
 /** @param {RepairReport} [report] */

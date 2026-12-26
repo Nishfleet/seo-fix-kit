@@ -465,6 +465,8 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
     onError: (caught) => setError(caught.message)
   });
   const fixed = (application.rerun?.issues || []).filter((issue) => issue.fixed).length;
+  const storedDifferently =
+    application.status === "applied" ? application.changes.filter((change) => change.requested !== undefined) : [];
   return (
     <li className="cms-application">
       <p ref={headline} tabIndex={focusOnArrival ? -1 : undefined}>
@@ -472,6 +474,18 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
         {application.changes.length === 1 ? "" : "s"} in {PROVIDERS[application.provider]},{" "}
         {shortDate(application.createdAt)}
       </p>
+      {storedDifferently.length > 0 && (
+        <div className="cms-note">
+          <p>Your CMS saved these differently from the preview:</p>
+          <ul>
+            {storedDifferently.map((change) => (
+              <li key={`${change.pageUrl} ${change.key}`}>
+                <strong>{change.label}</strong> on {change.pageUrl}: {change.after || "left empty"}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {application.verify && (
         <p className="cms-note">
           Live check: {application.verify.results.filter((item) => item.ok).length} of{" "}

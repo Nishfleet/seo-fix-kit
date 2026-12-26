@@ -1,4 +1,4 @@
-import { lastPathSegment, nullable } from "./head-html.js";
+import { lastPathSegment, storedText } from "./head-html.js";
 import { translatedRefusal } from "./locale.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
@@ -9,7 +9,7 @@ import { translatedRefusal } from "./locale.js";
 /** @typedef {{ sys: { id: string }, fields?: ContentfulField[] }} ContentfulContentType */
 /** @typedef {{ code?: string, default?: boolean }} ContentfulLocale */
 /** @typedef {{ id: string, version?: number, publishedVersion?: number, contentType: { sys: { id: string } } }} ContentfulSys */
-/** @typedef {{ sys: ContentfulSys, fields?: Record<string, Record<string, unknown> | undefined> }} ContentfulEntry */
+/** @typedef {{ sys: ContentfulSys, fields?: Record<string, Record<string, unknown> | undefined>, metadata?: unknown }} ContentfulEntry */
 /** @typedef {{ id: string, json: boolean }} ContentfulFieldRef */
 /** @typedef {{ slug: string, seoLink: string, fields: Record<string, ContentfulFieldRef> }} ContentfulFieldMap */
 /** @typedef {{ locale: string, locales: string[], types: Map<string, ContentfulFieldMap> }} ContentfulSchema */
@@ -185,7 +185,7 @@ export function createContentfulAdapter({ request }) {
         keys.map((key) => {
           const field = map[key];
           const value = field ? item.fields?.[field.id]?.[locale] : undefined;
-          return [key, field?.json && value ? JSON.stringify(value) : nullable(value)];
+          return [key, field?.json && value ? JSON.stringify(value) : storedText(value)];
         })
       );
     },
@@ -195,12 +195,14 @@ export function createContentfulAdapter({ request }) {
       for (const [key, value] of Object.entries(values)) {
         const field = map[key];
         if (!field) throw new Error(`This Contentful entry has no field for the ${key}.`);
-        if (value === null) delete fields[field.id]?.[locale];
-        else fields[field.id] = { ...fields[field.id], [locale]: field.json ? JSON.parse(value) : value };
+        if (value === null) {
+          delete fields[field.id]?.[locale];
+          if (!Object.keys(fields[field.id] || {}).length) delete fields[field.id];
+        } else fields[field.id] = { ...fields[field.id], [locale]: field.json ? JSON.parse(value) : value };
       }
       const saved = /** @type {ContentfulEntry} @description the saved entry */ (
         await contentfulJson(request, connection, "PUT", `/entries/${encodeURIComponent(item.sys.id)}`, {
-          body: { fields },
+          body: { fields, ...(item.metadata ? { metadata: item.metadata } : {}) },
           version: item.sys.version
         })
       );
