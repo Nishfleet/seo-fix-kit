@@ -1,5 +1,11 @@
 import { GOOGLE_UPDATES, updateLastDay } from "./google-updates.js";
 
+/** @typedef {{ id: string, kind: string, day: string, text?: string, end?: string, url?: string, path?: string, focus?: string, editable?: boolean }} ChartNote */
+/** @typedef {{ id?: string | null, created_at?: string | null }} AuditEventRow */
+/** @typedef {{ id?: string | null, report_id?: string | null, provider?: string | null, changes_json?: string | null, applied_at?: string | null, rolled_back_at?: string | null }} FixEventRow */
+/** @typedef {{ id?: string | null, pr_number?: number | string | null, pr_url?: string | null, created_at?: string | null }} PullRequestEventRow */
+/** @typedef {{ id?: string | null, delivered_at?: string | null }} FixPackEventRow */
+
 export const NOTE_TEXT_MAX = 200;
 export const NOTES_PER_SITE = 200;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,6 +21,7 @@ export const NOTE_KIND_LABEL = {
   note: "Your note"
 };
 
+/** @param {unknown} value a host, URL or Search Console property */
 export function siteKey(value) {
   let host = String(value || "")
     .trim()
@@ -33,12 +40,14 @@ export function siteKey(value) {
   return /^[a-z0-9.-]{1,253}$/.test(host) && host.includes(".") ? host : "";
 }
 
+/** @param {unknown} value */
 export function isNoteDay(value) {
   if (!DAY.test(String(value || ""))) return false;
   const time = Date.parse(`${value}T00:00:00Z`);
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
+/** @param {{ day?: unknown, date?: unknown, text?: unknown, note?: unknown } | null | undefined} input @param {number} [now] */
 export function cleanNote(input, now = Date.now()) {
   const day = String(input?.day ?? input?.date ?? "").trim();
   const text = String(input?.text ?? input?.note ?? "")
@@ -52,8 +61,10 @@ export function cleanNote(input, now = Date.now()) {
   return { day, text };
 }
 
+/** @param {unknown} value */
 const dayOf = (value) => String(value || "").slice(0, 10);
 
+/** @param {{ id: string, name: string, start: string, end?: string, url: string, focus?: string }[]} [updates] */
 export function googleNotes(updates = GOOGLE_UPDATES) {
   return updates.map((entry) => ({
     id: `google-${entry.id}`,
@@ -66,6 +77,7 @@ export function googleNotes(updates = GOOGLE_UPDATES) {
   }));
 }
 
+/** @param {string | null | undefined} value */
 function changeCount(value) {
   try {
     const changes = JSON.parse(value || "[]");
@@ -75,8 +87,11 @@ function changeCount(value) {
   }
 }
 
+/** @param {{ audits?: AuditEventRow[], fixes?: FixEventRow[], pullRequests?: PullRequestEventRow[], fixPacks?: FixPackEventRow[] }} [rows] */
 export function eventNotes({ audits = [], fixes = [], pullRequests = [], fixPacks = [] } = {}) {
+  /** @type {ChartNote[]} */
   const notes = [];
+  /** @type {Map<string, { count: number, id: string | null | undefined }>} */
   const auditDays = new Map();
   for (const row of audits) {
     const day = dayOf(row.created_at);
@@ -88,7 +103,7 @@ export function eventNotes({ audits = [], fixes = [], pullRequests = [], fixPack
       kind: "audit",
       day,
       text: count > 1 ? `${count} audits ran` : "Audit ran",
-      path: `/beta/reports/${encodeURIComponent(id)}`
+      path: `/beta/reports/${encodeURIComponent(String(id))}`
     });
   }
   for (const row of fixes) {
@@ -102,7 +117,7 @@ export function eventNotes({ audits = [], fixes = [], pullRequests = [], fixPack
         kind: "fix",
         day: dayOf(row.applied_at),
         text: `${count > 1 ? `${count} fixes` : "Fix"} applied${where ? ` in ${where}` : ""}`,
-        path: `/beta/reports/${encodeURIComponent(row.report_id)}`
+        path: `/beta/reports/${encodeURIComponent(String(row.report_id))}`
       });
     if (DAY.test(dayOf(row.rolled_back_at)))
       notes.push({
@@ -110,7 +125,7 @@ export function eventNotes({ audits = [], fixes = [], pullRequests = [], fixPack
         kind: "fix",
         day: dayOf(row.rolled_back_at),
         text: `Fixes undone${where ? ` in ${where}` : ""}`,
-        path: `/beta/reports/${encodeURIComponent(row.report_id)}`
+        path: `/beta/reports/${encodeURIComponent(String(row.report_id))}`
       });
   }
   for (const row of pullRequests) {
@@ -120,7 +135,7 @@ export function eventNotes({ audits = [], fixes = [], pullRequests = [], fixPack
       kind: "pr",
       day: dayOf(row.created_at),
       text: `Fix pull request #${row.pr_number} opened`,
-      url: /^https:\/\/github\.com\//.test(row.pr_url) ? row.pr_url : ""
+      url: row.pr_url && /^https:\/\/github\.com\//.test(row.pr_url) ? row.pr_url : ""
     });
   }
   for (const row of fixPacks) {
@@ -130,23 +145,28 @@ export function eventNotes({ audits = [], fixes = [], pullRequests = [], fixPack
   return notes;
 }
 
+/** @param {{ id: string, day: string, text: string }[]} [rows] @returns {ChartNote[]} */
 export function userNotes(rows = []) {
   return rows.map((row) => ({ id: row.id, kind: "note", day: row.day, text: row.text, editable: true }));
 }
 
+/** @param {{ kind?: string, day?: string, end?: string } | null | undefined} note @returns {string} */
 export function noteLastDay(note) {
   if (note?.end) return note.end;
   return note?.kind === "google" ? updateLastDay({ start: note.day }) : note?.day || "";
 }
 
+/** @param {ChartNote[] | null | undefined} notes @param {string | null} [from] @param {string | null} [to] */
 export function notesBetween(notes, from, to) {
   return (notes || [])
     .filter((note) => DAY.test(note.day) && (!from || noteLastDay(note) >= from) && (!to || note.day <= to))
     .sort((a, b) => a.day.localeCompare(b.day) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
 }
 
+/** @param {string} day */
 const dayNumber = (day) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
 
+/** @param {string} day @param {string} from @param {string} to */
 export function dayPosition(day, from, to) {
   const start = dayNumber(from);
   const span = dayNumber(to) - start;
@@ -154,6 +174,7 @@ export function dayPosition(day, from, to) {
   return Math.min(1, Math.max(0, (dayNumber(day) - start) / span));
 }
 
+/** @param {{ month?: string }[]} [months] */
 export function monthSpan(months = []) {
   const first = months[0]?.month;
   const last = months.at(-1)?.month;
@@ -163,6 +184,7 @@ export function monthSpan(months = []) {
   return { from: `${first}-01`, to: end };
 }
 
+/** @param {string} day @param {{ month: string }[]} [months] */
 export function monthPosition(day, months = []) {
   const index = months.findIndex((row) => row.month === day.slice(0, 7));
   if (index < 0) return day < `${months[0]?.month}-01` ? 0 : 1;
@@ -171,18 +193,21 @@ export function monthPosition(day, months = []) {
   return (index + (Number(day.slice(8, 10)) - 0.5) / length) / months.length;
 }
 
+/** @param {string} day @param {{ createdAt?: string | null }[]} [points] */
 export function sparkPosition(day, points = []) {
   const days = points.map((point) => String(point.createdAt || "").slice(0, 10));
   if (days.length < 2) return 0.5;
   if (day <= days[0]) return 0;
-  if (day >= days.at(-1)) return 1;
+  if (day >= days[days.length - 1]) return 1;
   const index = days.findIndex((value, at) => at < days.length - 1 && day >= value && day <= days[at + 1]);
   const span = dayNumber(days[index + 1]) - dayNumber(days[index]);
   const step = span > 0 ? (dayNumber(day) - dayNumber(days[index])) / span : 0;
   return (index + step) / (days.length - 1);
 }
 
+/** @template T @param {T[]} notes @param {(note: T) => number} positionOf @param {number} [step] */
 export function groupNotes(notes, positionOf, step = 0.015) {
+  /** @type {{ position: number, notes: T[] }[]} */
   const groups = [];
   for (const note of notes) {
     const position = positionOf(note);

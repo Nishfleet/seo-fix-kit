@@ -4,33 +4,57 @@ import { currentMarketRuns } from "./ai-visibility-market.js";
 import { BRANDING_LABELS, INTENT_LABELS } from "./ai-prompt-tags.js";
 import { rateChange, rateRange } from "./rate-range.js";
 
+/** @typedef {{ answers: number, prompts: number, mentionRate?: number | null, citationRate?: number | null, share?: number | null }} AiSegmentCell */
+/** @typedef {{ scored: number, positiveRate: number, negativeRate: number }} AiSentimentRow */
+/** @typedef {AiSentimentRow & { byEngine?: Record<string, AiSentimentRow | null | undefined> | null }} AiSentiment */
+/** @typedef {{ aspect: string, label: string, negativeRate: number, negative: number, mentions: number, rival?: string | null, rivalNegativeRate?: number | null, examples?: string[] }} AiDriver */
+/** @typedef {{ drivers?: AiDriver[] | null }} AiAspects */
+/** @typedef {{ answers?: number, segments?: { cells?: Record<string, AiSegmentCell | undefined> | null } | null, sentiment?: AiSentiment | null, aspects?: AiAspects | null, lostCount?: number | null, lostCitations?: { withinNoise?: boolean }[] | null, market?: string, [field: string]: unknown }} AiSummary @description the parts of a stored AI visibility run summary this report reads */
+/** @typedef {{ status?: string, summary?: AiSummary | null, startedAt?: string, finishedAt?: string }} AiRun */
+/** @typedef {{ host: string, brand?: { name?: string } | null }} AiSite */
+/** @typedef {"mentionRate" | "citationRate" | "share"} AiMetric */
+/** @typedef {ReturnType<typeof clientAiVisibility>} ClientAiVisibility */
+
 const RIVALS = 4;
 const STEPS = 3;
 const DRIVERS = 3;
 
+/** @param {unknown} value */
 const pct = (value) => Math.round(Number(value) || 0);
+/** @param {unknown} value */
 const maybe = (value) => (value === null || value === undefined ? null : pct(value));
 
+/** @type {[string, string][]} */
 const SEGMENTS = [
   ["nonbranded:all", BRANDING_LABELS.nonbranded],
   ["branded:all", BRANDING_LABELS.branded],
-  ...Object.entries(INTENT_LABELS).map(([key, label]) => [`all:${key}`, label])
+  ...Object.entries(INTENT_LABELS).map(([key, label]) => /** @type {[string, string]} */ ([`all:${key}`, label]))
 ];
 
+/** @param {AiSummary | null | undefined} summary */
 export function segmentRows(summary) {
+  /** @type {Record<string, AiSegmentCell | undefined>} */
   const cells = summary?.segments?.cells || {};
-  return SEGMENTS.filter(([key]) => cells[key]?.answers > 0).map(([key, label]) => ({
-    key,
-    label,
-    prompts: cells[key].prompts,
-    mentionRate: maybe(cells[key].mentionRate),
-    citationRate: maybe(cells[key].citationRate),
-    share: maybe(cells[key].share)
-  }));
+  return SEGMENTS.flatMap(([key, label]) => {
+    const cell = cells[key];
+    if (!cell || !(cell.answers > 0)) return [];
+    return [
+      {
+        key,
+        label,
+        prompts: cell.prompts,
+        mentionRate: maybe(cell.mentionRate),
+        citationRate: maybe(cell.citationRate),
+        share: maybe(cell.share)
+      }
+    ];
+  });
 }
 
+/** @param {AiSentiment | null | undefined} sentiment */
 function sentimentView(sentiment) {
   if (!sentiment?.scored) return null;
+  /** @param {AiSentimentRow} row */
   const share = (row) => ({
     positiveRate: pct(row.positiveRate),
     negativeRate: pct(row.negativeRate),
@@ -40,12 +64,14 @@ function sentimentView(sentiment) {
   return {
     ...share(sentiment),
     engines: Object.entries(sentiment.byEngine || {})
-      .filter(([, row]) => row?.scored > 0)
-      .map(([key, row]) => ({ key, label: PROVIDER_LABELS[key] || key, ...share(row) }))
+      .flatMap(([key, row]) =>
+        row && row.scored > 0 ? [{ key, label: PROVIDER_LABELS[key] || key, ...share(row) }] : []
+      )
       .sort((a, b) => b.negativeRate - a.negativeRate)
   };
 }
 
+/** @param {AiAspects | null | undefined} aspects */
 function driverView(aspects) {
   return (aspects?.drivers || []).slice(0, DRIVERS).map((row) => ({
     aspect: row.aspect,
@@ -59,8 +85,10 @@ function driverView(aspects) {
   }));
 }
 
+/** @param {AiSite | null | undefined} site @param {AiRun[]} [runs] newest first */
 export function clientAiVisibility(site, runs = []) {
-  const done = currentMarketRuns(runs.filter((run) => run?.status === "done" && run.summary?.answers > 0));
+  /** @type {(AiRun & { summary: AiSummary })[]} */
+  const done = currentMarketRuns(runs.filter((run) => run?.status === "done" && Number(run.summary?.answers) > 0));
   if (!site || !done.length) return null;
   const latest = done[0];
   const point = trendPoint(latest);
@@ -93,9 +121,11 @@ export function clientAiVisibility(site, runs = []) {
     }));
   const previous = trend.length > 1 ? trend.at(-2) : null;
   const before = done.length > 1 ? trendPoint(done[1]) : null;
-  const moved = (metric) => {
+  /** @param {NonNullable<typeof before>} base @param {AiMetric} metric */
+  const moved = (base, metric) => {
+    /** @param {typeof point} row */
     const whole = (row) => (metric === "share" ? row.mentions : row.answers);
-    return rateChange(before[metric], whole(before), point[metric], whole(point)).withinNoise;
+    return rateChange(base[metric], whole(base), point[metric], whole(point)).withinNoise;
   };
   return {
     host: site.host,
@@ -118,7 +148,11 @@ export function clientAiVisibility(site, runs = []) {
         }
       : null,
     withinNoise: before
-      ? { mentionRate: moved("mentionRate"), citationRate: moved("citationRate"), share: moved("share") }
+      ? {
+          mentionRate: moved(before, "mentionRate"),
+          citationRate: moved(before, "citationRate"),
+          share: moved(before, "share")
+        }
       : null,
     engines: Object.entries(point.byEngine)
       .map(([key, row]) => ({
@@ -146,10 +180,12 @@ export function clientAiVisibility(site, runs = []) {
   };
 }
 
+/** @param {ClientAiVisibility} ai */
 export function aiVisibilityRows(ai) {
   if (!ai) return [];
   return ai.trend.flatMap((row) => {
     const base = { date: String(row.at || "").slice(0, 10), site: ai.host };
+    /** @param {string} key */
     const toneOf = (key) => row.sentiment?.engines.find((engine) => engine.key === key) || null;
     return [
       {
