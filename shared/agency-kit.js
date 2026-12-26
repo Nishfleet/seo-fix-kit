@@ -542,7 +542,7 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "", t = cli
     </section>`;
 }
 
-/** @param {{ branding?: BrandingInput, origin?: string, title: string, message: string, locale?: ClientLocale, label?: string, social?: SocialCard | null, action?: { href?: string, label?: string } | null }} options */
+/** @param {{ branding?: BrandingInput, origin?: string, title: string, message: string, locale?: ClientLocale, label?: string, social?: SocialCard | null, action?: { href?: string, label?: string } | null, form?: { action: string, label: string } | null }} options */
 export function portalMessageHtml({
   branding = {},
   origin = "",
@@ -551,7 +551,8 @@ export function portalMessageHtml({
   locale = null,
   label = "",
   social = null,
-  action = null
+  action = null,
+  form = null
 }) {
   const t = clientTranslator(locale?.language);
   const link = action?.href
@@ -564,7 +565,7 @@ export function portalMessageHtml({
     t,
     label: label || t("clientPortal"),
     social,
-    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p>${link}</section>`
+    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p>${form ? `<form class="portal-form" method="post" action="${escapeHtml(form.action)}"><button type="submit">${escapeHtml(form.label)}</button></form>` : ""}${link}</section>`
   });
 }
 

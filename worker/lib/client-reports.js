@@ -537,7 +537,7 @@ export async function sendClientReports(
   /** @type {ClientDelivery[]} */
   const deliveries = [];
   for (const { recipient, claim } of claimed) {
-    const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
+    const unsubscribeUrl = `${base}/email/client-unsubscribe/${recipient.token}`;
     try {
       const message = buildClientReportEmail({
         report,

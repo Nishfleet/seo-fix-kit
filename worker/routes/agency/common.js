@@ -1,4 +1,5 @@
 /** @description What every agency route shares: the agency workspace gate, host parsing and client lookup, the work log writer, the client portal link, the HTML response and the client email failure log. */
+import { workingReportDomain } from "../../lib/report-branding.js";
 import { betaAccessResponse, betaAccessStatus } from "../../lib/auth.js";
 import { secureHeaders } from "../../lib/http.js";
 import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../../lib/paid-features.js";
@@ -58,14 +59,8 @@ async function portalIdFor(env, owner) {
 
 /** @param {Env} env @param {string} owner @param {string} origin */
 export async function portalUrlFor(env, owner, origin) {
-  /** @type {{ domain: string } | null} */
-  const domain = await env.WAITLIST_DB.prepare(
-    `SELECT domain FROM report_domains WHERE owner_email = ? AND status = 'verified' AND revoked_at IS NULL ORDER BY
-      verified_at DESC LIMIT 1`
-  )
-    .bind(owner)
-    .first();
-  if (domain?.domain) return `https://${domain.domain}/portal`;
+  const domain = await workingReportDomain(env, owner);
+  if (domain) return `https://${domain.domain}/portal`;
   return `${origin}/portal/${await portalIdFor(env, owner)}`;
 }
 
