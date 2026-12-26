@@ -317,11 +317,10 @@ async function connectedAndPaid({ permission = "write", slow = false, failPullWi
   const session = signIn(db);
   const github = fakeGitHub({ permission, slow, failPullWith, openPulls });
   await withFetch(github.handler, () => connect(db, session));
-  const open = () =>
-    withFetch(github.handler, () =>
-      call(db, `/api/reports/${REPORT_ID}/github-pr`, { session, method: "POST", body: { repoId: 101 } })
-    );
-  return { db, github, open };
+  const post = () =>
+    call(db, `/api/reports/${REPORT_ID}/github-pr`, { session, method: "POST", body: { repoId: 101 } });
+  const open = () => withFetch(github.handler, post);
+  return { db, github, post, open };
 }
 
 const writesToGitHub = (github) =>
@@ -425,9 +424,12 @@ test("the audit log names the team member who connected GitHub and opened the pu
 });
 
 test("a double click opens one fix pull request", async () => {
-  const { db, github, open } = await connectedAndPaid({ slow: true });
-  const statuses = (await Promise.all([open(), open()])).map((response) => response.status).sort();
+  const { db, github, post, open } = await connectedAndPaid({ slow: true });
+  const clicks = await withFetch(github.handler, () => Promise.all([post(), post()]));
+  const statuses = clicks.map((response) => response.status).sort();
   assert.deepEqual(statuses, [200, 409]);
+  const lost = clicks.find((response) => response.status === 409);
+  assert.equal((await lost.json()).code, "GITHUB_PR_IN_PROGRESS", "the second click is told one is on its way");
   assert.equal(github.calls.filter((entry) => entry.path.endsWith("/pulls")).length, 1);
   assert.equal(db.rows("SELECT id FROM github_fix_pull_requests").length, 1);
   assert.deepEqual(db.rows("SELECT * FROM github_fix_pr_claims"), [], "the claim is let go once the request ends");
