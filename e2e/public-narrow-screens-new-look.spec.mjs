@@ -44,12 +44,16 @@ test("on a 320px phone the home headline takes five lines at most and both score
 }) => {
   const { context, page } = await newLook(browser, baseURL, phone(320));
   await page.goto("/");
-  const lines = await page
-    .locator("main h1")
-    .evaluate((node) =>
-      Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight))
-    );
-  expect(lines).toBeLessThanOrEqual(5);
+  await page.locator(".crawl-demo-delta").waitFor();
+  await expect
+    .poll(() =>
+      page
+        .locator("main h1")
+        .evaluate((node) =>
+          Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight))
+        )
+    )
+    .toBeLessThanOrEqual(5);
   const before = await page.locator(".crawl-demo-delta").boundingBox();
   const after = await page.locator(".crawl-demo-score strong").boundingBox();
   expect(before.x + before.width).toBeLessThanOrEqual(after.x);
