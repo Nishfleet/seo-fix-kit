@@ -24,8 +24,13 @@ const SettingsBody = body({
   segments: z.array(z.object({ name: z.string(), pattern: z.string() })).optional()
 });
 
+/** @typedef {import("../lib/serializers.js").AuditScheduleRow} AuditScheduleRow */
+/** @typedef {Extract<Awaited<ReturnType<typeof ownedSite>>, { host: string }>} OwnedSite */
+
+/** @param {string} host */
 const siblingOf = (host) => (host.startsWith("www.") ? host.slice(4) : `www.${host}`);
 
+/** @param {Request} request @param {Env} env */
 async function ownedSite(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { error: apiAccessResponse(access) };
@@ -48,7 +53,9 @@ async function ownedSite(request, env) {
   return { access, claim, host: String(claim.host) };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host */
 async function schedulesFor(env, ownerEmail, host) {
+  /** @type {D1Result<AuditScheduleRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM audit_schedules WHERE owner_email = ? AND target_host IN (?, ?)
       ORDER BY status = 'active' DESC, updated_at DESC`
@@ -58,6 +65,7 @@ async function schedulesFor(env, ownerEmail, host) {
   return rows.results || [];
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function activeScheduleCount(env, ownerEmail) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM audit_schedules WHERE owner_email = ? AND status = 'active'`
@@ -67,6 +75,7 @@ async function activeScheduleCount(env, ownerEmail) {
   return Number(row?.count || 0);
 }
 
+/** @param {Env} env @param {OwnedSite} site @param {number} [status] */
 async function settingsResponse(env, site, status = 200) {
   const { access, claim, host } = site;
   const [schedule] = await schedulesFor(env, access.ownerEmail, host);
@@ -115,12 +124,14 @@ async function settingsResponse(env, site, status = 200) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetSiteSettings(request, env) {
   const site = await ownedSite(request, env);
   if (site.error) return site.error;
   return settingsResponse(env, site);
 }
 
+/** @param {Env} env @param {OwnedSite} site @param {{ enabled?: boolean, interval_days?: number, max_pages?: number }} input */
 async function updateWeeklyCheck(env, site, input) {
   const { access, host } = site;
   const schedules = await schedulesFor(env, access.ownerEmail, host);
@@ -201,6 +212,7 @@ async function updateWeeklyCheck(env, site, input) {
   return null;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiUpdateSiteSettings(request, env) {
   const site = await ownedSite(request, env);
   if (site.error) return site.error;

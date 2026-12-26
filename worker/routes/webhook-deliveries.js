@@ -62,6 +62,7 @@ async function spendManualSend(env, webhookId) {
   return { ok: false, retryAfter: 3600 - (now.getUTCMinutes() * 60 + now.getUTCSeconds()) };
 }
 
+/** @param {number} retryAfter */
 function tooManySends(retryAfter) {
   const response = jsonNoStore(
     {
@@ -91,6 +92,7 @@ const sentResponse = (sent, eventId) =>
  * `limit` (1-100, default 25), `before` (a created_at from the last page) and `status` narrow the list.
  */
 function listWebhookDeliveries({ api = false } = {}) {
+  /** @param {Request} request @param {Env} env @param {{ id?: string, deliveryId?: string }} [params] */
   return async (request, env, params = {}) => {
     const owner = await ownerAccess(request, env, api);
     if (owner.response) return owner.response;
@@ -126,12 +128,14 @@ function listWebhookDeliveries({ api = false } = {}) {
 
 /** @description POST /v1/webhooks/:id/deliveries/:deliveryId/redeliver: sends the same event body again, once, now. */
 function redeliverWebhookEvent({ api = false } = {}) {
+  /** @param {Request} request @param {Env} env @param {{ id?: string, deliveryId?: string }} [params] */
   return async (request, env, params = {}) => {
     const owner = await ownerAccess(request, env, api);
     if (owner.response) return owner.response;
     const webhook = await ownedWebhook(env, String(params.id || ""), owner.access.ownerEmail);
     if (!webhook) return notFound();
     const deliveryId = String(params.deliveryId || "");
+    /** @type {{ id: string, event_type: string, payload_json: string | null, audit_job_id: string | null, report_id: string | null } | null} */
     const row = isSafeUuid(deliveryId)
       ? await env.WAITLIST_DB.prepare(
           `SELECT id, event_type, payload_json, audit_job_id, report_id FROM api_webhook_events WHERE id = ?
@@ -160,6 +164,7 @@ function redeliverWebhookEvent({ api = false } = {}) {
 
 /** @description POST /v1/webhooks/:id/test: sends a signed webhook.test event (or a connected message to a chat webhook). */
 function sendWebhookTestEvent({ api = false } = {}) {
+  /** @param {Request} request @param {Env} env @param {{ id?: string, deliveryId?: string }} [params] */
   return async (request, env, params = {}) => {
     const owner = await ownerAccess(request, env, api);
     if (owner.response) return owner.response;

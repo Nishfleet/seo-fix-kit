@@ -26,6 +26,10 @@ import {
 import { checkQuotaSet, constantTimeEqual, sha256Hex } from "./security.js";
 import { normalizeEmail } from "./text.js";
 
+/** @typedef {{ id: string, account_email: string, contact_email: string, status: string, token_hash: string | null, finish_hash: string | null, cancel_hash: string | null, reminder_cancel_hash: string | null, renewals_stopped: string | null, created_at: string, start_expires_at: string | null, started_at: string | null, ready_at: string, finish_expires_at: string, finishing_at: string | null, cancelled_at: string | null, completed_at: string | null }} RecoveryRequestRow An account_recovery_requests row */
+/** @typedef {{ offerKey: string, subscriptionId: string }} RenewalPlan */
+/** @typedef {{ ok: boolean, step?: "code" | "sent", status?: number, error?: string, contactEmail?: string }} InviteStep */
+
 /** @description How long the owner has to cancel a recovery before the contact can finish it. */
 export const RECOVERY_WAIT_DAYS = 7;
 /** @description How long the contact has to finish once the wait is over. */
@@ -45,7 +49,9 @@ const STALE_FINISH_MS = 10 * 60_000;
 
 const randomHex32 = () =>
   [...crypto.getRandomValues(new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+/** @param {unknown} token */
 const isToken = (token) => /^[a-f0-9]{64}$/.test(String(token || ""));
+/** @param {Date} now @param {number} ms */
 const later = (now, ms) => new Date(now.getTime() + ms).toISOString();
 
 /** @param {any} env
@@ -62,7 +68,7 @@ async function send(env, to, build, tag, languageOf = to) {
     await sendWorkerEmail(env, { to, ...message, tag });
     return true;
   } catch (error) {
-    console.error("Account recovery email failed", error?.message || "");
+    console.error("Account recovery email failed", /** @type {Error | undefined} */ (error)?.message || "");
     return false;
   }
 }
@@ -98,18 +104,21 @@ export async function recoveryState(env, ownerEmail, now = new Date()) {
   };
 }
 
+/** @param {Env} env @param {string} accountEmail */
 function waitingRequestFor(env, accountEmail) {
-  return env.WAITLIST_DB.prepare(
-    `SELECT * FROM account_recovery_requests WHERE account_email = ? AND status IN ('waiting', 'finishing') AND
+  return /** @type {Promise<(RecoveryRequestRow & { started_at: string }) | null>} a waiting or finishing recovery has started */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT * FROM account_recovery_requests WHERE account_email = ? AND status IN ('waiting', 'finishing') AND
       cancelled_at IS NULL ORDER BY started_at DESC LIMIT 1`
-  )
-    .bind(accountEmail)
-    .first();
+    )
+      .bind(accountEmail)
+      .first()
+  );
 }
 
 /** @param {any} env
  * @param {{ ownerEmail: string, contactEmail: string, code?: string, sessionHash?: string, origin: string, request?: Request, now?: Date }} options without a code, a 6-digit code goes to the owner's own address first, so a stolen session alone can't name a contact
- * @returns {Promise<{ ok: boolean, step?: "code" | "sent", status?: number, error?: string, contactEmail?: string }>} */
+ * @returns {Promise<InviteStep>} */
 export async function inviteRecoveryContact(
   env,
   { ownerEmail, contactEmail, code = "", sessionHash = "", origin, request, now = new Date() }
@@ -179,6 +188,7 @@ export async function inviteRecoveryContact(
  * @param {string} contact
  * @returns {string} */
 const codeTarget = (contact) => `recovery-contact:${contact}`;
+/** @param {string} id @param {string} code */
 const codeHash = (id, code) => sha256Hex(`recovery-contact-code:${id}:${code}`);
 
 function randomSixDigits() {
@@ -189,6 +199,7 @@ function randomSixDigits() {
   return String(values[0] % 1_000_000).padStart(6, "0");
 }
 
+/** @param {Env} env @param {{ owner: string, contact: string, sessionHash: string, now: Date }} options @returns {Promise<InviteStep>} */
 async function sendOwnerCode(env, { owner, contact, sessionHash, now }) {
   const recent = await env.WAITLIST_DB.prepare(
     "SELECT COUNT(*) AS n FROM email_change_codes WHERE user_email = ? AND new_email LIKE 'recovery-contact:%' AND created_at > ?"
@@ -227,10 +238,12 @@ async function sendOwnerCode(env, { owner, contact, sessionHash, now }) {
   return { ok: true, step: "code", contactEmail: contact };
 }
 
+/** @param {Env} env @param {{ owner: string, contact: string, sessionHash: string, code: string, now: Date }} options @returns {Promise<InviteStep>} */
 async function spendOwnerCode(env, { owner, contact, sessionHash, code, now }) {
   const wrong = { ok: false, status: 401, error: "That code isn't right, or it expired. Ask for a new one." };
   const digits = String(code || "").replace(/[\s-]/g, "");
   if (!/^\d{6}$/.test(digits)) return wrong;
+  /** @type {{ id: string, code_hash: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, code_hash FROM email_change_codes WHERE user_email = ? AND new_email = ? AND session_hash = ? AND
       used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1`
@@ -315,13 +328,15 @@ export async function removeRecoveryContact(env, { ownerEmail, request, now = ne
   return { ok: true, removed: true };
 }
 
+/** @param {Env} env @param {string} accountEmail @param {Date} now */
 async function cancelWaitingRecovery(env, accountEmail, now) {
-  const finishing = await env.WAITLIST_DB.prepare(
-    "SELECT id, contact_email FROM account_recovery_requests WHERE account_email = ? AND status = 'finishing' LIMIT 1"
-  )
-    .bind(accountEmail)
-    .first()
-    .catch(() => null);
+  const finishing = await /** @type {Promise<Pick<RecoveryRequestRow, "id" | "contact_email"> | null>} */ (
+    env.WAITLIST_DB.prepare(
+      "SELECT id, contact_email FROM account_recovery_requests WHERE account_email = ? AND status = 'finishing' LIMIT 1"
+    )
+      .bind(accountEmail)
+      .first()
+  ).catch(() => null);
   if (finishing) {
     await notifyAdminBillingAlert(env, {
       reason: "recovery_cancelled_while_finishing",
@@ -333,6 +348,7 @@ async function cancelWaitingRecovery(env, accountEmail, now) {
         "The owner cancelled a recovery while its finish was running or had stopped part way. The owner keeps the account. Check their plans in Dodo and turn renewal back on for any the finish set to end."
     }).catch(() => null);
   }
+  /** @type {D1Result<Pick<RecoveryRequestRow, "id" | "contact_email" | "status" | "renewals_stopped">>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `UPDATE account_recovery_requests SET status = 'cancelled', cancelled_at = ? WHERE account_email = ? AND
       status IN ('asked', 'waiting', 'finishing') RETURNING id, contact_email, status, renewals_stopped`
@@ -492,6 +508,7 @@ export async function recoveryForToken(env, token, now = new Date()) {
   return row.finish_expires_at > at ? { row, step: "finish" } : null;
 }
 
+/** @param {Env} env @param {Pick<RecoveryRequestRow, "account_email" | "contact_email">} row */
 const stillContact = (env, row) =>
   env.WAITLIST_DB.prepare(
     "SELECT 1 AS ok FROM account_recovery_contacts WHERE owner_email = ? AND contact_email = ? AND status = 'active'"
@@ -501,7 +518,7 @@ const stillContact = (env, row) =>
 
 /** @param {any} env
  * @param {{ token: string, origin: string, request?: Request, now?: Date }} options
- * @returns {Promise<{ ok: boolean, error?: string, readyAt?: string }>} starts the wait and tells the owner; the
+ * @returns {Promise<{ ok: false, error: string, readyAt?: undefined } | { ok: true, error?: undefined, readyAt: string }>} starts the wait and tells the owner; the
  * wait only counts once that email has gone out, so a failed send puts the attempt back where it was */
 export async function startRecovery(env, { token, origin, request, now = new Date() }) {
   const found = await recoveryForToken(env, token, now);
@@ -654,6 +671,7 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
       .run();
   const oldEmail = row.account_email;
   const newEmail = row.contact_email;
+  /** @param {string} reason @param {Record<string, unknown>} detail @param {string} advice */
   const alert = (reason, detail, advice) =>
     notifyAdminBillingAlert(env, {
       reason,
@@ -726,18 +744,23 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
       ]
     });
   } catch (error) {
-    console.error("Account recovery move failed", error?.message || "");
+    console.error("Account recovery move failed", /** @type {Error | undefined} */ (error)?.message || "");
     const cancelled = await env.WAITLIST_DB.prepare(
       "SELECT 1 AS yes FROM account_recovery_requests WHERE id = ? AND status = 'cancelled'"
     )
       .bind(row.id)
       .first()
       .catch(() => null);
-    await abandon(cancelled ? "the owner cancelled while it was finishing" : String(error?.message || "move failed"));
+    await abandon(
+      cancelled
+        ? "the owner cancelled while it was finishing"
+        : String(/** @type {Error | undefined} */ (error)?.message || "move failed")
+    );
     return cancelled
       ? { ok: false, error: "The owner cancelled this recovery." }
       : { ok: false, error: "Something went wrong moving the account. Nothing changed. Try this link again." };
   }
+  /** @type {string[]} */
   const pausedLeft = [];
   for (const plan of billing.paused) {
     await cancelDodoNow(env, plan.subscriptionId, { comment: "Account recovered by its recovery contact" }).catch(() =>
@@ -786,11 +809,13 @@ export async function finishRecovery(env, { token, request, now = new Date() }) 
  * it is, and never turned back on.
  * @param {any} env
  * @param {string} ownerEmail
+ * @param {{ alreadyStopped?: RenewalPlan[], record?: (list: RenewalPlan[]) => Promise<unknown> }} [options] what an earlier finish already stopped, and where to save the list
  * @returns {Promise<{ ok: boolean, plans: Array<{ offerKey: string, endsAt: string }>,
  *   scheduled: Array<{ offerKey: string, subscriptionId: string }>, paused: Array<{ offerKey: string,
  *   subscriptionId: string }>, failed: string[], notUndone: string[] }>} */
 export async function stopRenewals(env, ownerEmail, { alreadyStopped = [], record = async () => {} } = {}) {
   const ours = new Set(alreadyStopped.map((plan) => plan.subscriptionId));
+  /** @type {D1Result<{ offer_key: string, status: string, provider: string, subscription_id: string, current_period_end: string | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT offer_key, status, provider, subscription_id, current_period_end FROM offer_entitlements WHERE
       owner_email = ? AND status IN ('active', 'paused') AND revoked_at IS NULL AND subscription_id IS NOT NULL AND
@@ -798,8 +823,11 @@ export async function stopRenewals(env, ownerEmail, { alreadyStopped = [], recor
   )
     .bind(ownerEmail)
     .all();
+  /** @type {Array<{ offerKey: string, endsAt: string }>} */
   const plans = [];
+  /** @type {RenewalPlan[]} */
   const scheduled = [];
+  /** @type {RenewalPlan[]} */
   const paused = [];
   const failed = results
     .filter((row) => row.provider !== "dodo" || !dodoRetentionReady(env))
@@ -822,7 +850,7 @@ export async function stopRenewals(env, ownerEmail, { alreadyStopped = [], recor
       }
       plans.push({ offerKey: row.offer_key, endsAt: live.nextBillingDate || row.current_period_end || "" });
     } catch (error) {
-      failed.push(`${row.offer_key} (${error?.message || "Dodo error"})`);
+      failed.push(`${row.offer_key} (${/** @type {Error | undefined} */ (error)?.message || "Dodo error"})`);
       break;
     }
   }
@@ -836,6 +864,7 @@ export async function stopRenewals(env, ownerEmail, { alreadyStopped = [], recor
  * @param {Array<{ offerKey: string, subscriptionId: string }>} scheduled
  * @returns {Promise<string[]>} the plans whose renewal couldn't be turned back on */
 async function undoRenewalStops(env, scheduled) {
+  /** @type {string[]} */
   const left = [];
   for (const plan of scheduled) {
     await undoDodoCancel(env, plan.subscriptionId).catch(() => left.push(planLabel(plan)));
@@ -843,6 +872,7 @@ async function undoRenewalStops(env, scheduled) {
   return left;
 }
 
+/** @param {RenewalPlan} plan */
 const planLabel = (plan) => `${plan.offerKey} (${plan.subscriptionId})`;
 
 /** @param {any} row a recovery request
