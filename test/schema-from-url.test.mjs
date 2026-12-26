@@ -57,6 +57,41 @@ test("Start from a URL: picks the richest block, keeps only the target site's fa
   );
 });
 
+test("Start from a URL: a rewrite that still points at the source site with or without www is refused", () => {
+  const opts = { pageUrl: `${SITE}/steel-widget`, sourceUrl: "https://www.rival-shop.example/products/blue-widget" };
+  const remix = (extra) =>
+    checkRemixedSchema(
+      {
+        json_ld: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Product",
+          url: `${SITE}/steel-widget`,
+          ...extra
+        })
+      },
+      opts
+    );
+  assert.equal(remix({ image: "https://rival-shop.example/blue.png" }).ok, false, "bare host of a www source");
+  assert.equal(remix({ image: "https://cdn.rival-shop.example/blue.png" }).ok, false, "a subdomain of the source");
+  assert.equal(remix({ brand: { "@type": "Brand", url: "https://WWW.Rival-Shop.example/" } }).ok, false, "any case");
+  assert.equal(
+    remix({ image: "https://myrival-shop.example/blue.png" }).ok,
+    true,
+    "a different site that ends the same"
+  );
+  const ownWww = checkRemixedSchema(
+    {
+      json_ld: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Product",
+        url: "https://www.acme.example/a"
+      })
+    },
+    { pageUrl: "https://acme.example/a", sourceUrl: "https://www.acme.example/b" }
+  );
+  assert.equal(ownWww.ok, true, "a source on the same site under www is not a leak");
+});
+
 test("Start from a URL: paid only, fetches the page, stores a schema draft, refuses a page outside the report", async (t) => {
   const calls = [];
   let reply = {
