@@ -6,6 +6,7 @@ import { storageGet } from "../../storage.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import "./sign-in.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { BrandTile } from "../../components/BrandTile.jsx";
 import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const loadSent = () => import("./SignInSent.jsx");
@@ -55,6 +56,7 @@ export function SignIn({
   const [focusSent, setFocusSent] = useState(false);
   const busy = status === "submitting" || passkey.status === "working";
   const canUsePasskey = passkeysSupported();
+  const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
   useEffect(() => {
     loadSent();
@@ -102,15 +104,7 @@ export function SignIn({
     <div className="signin-shell signin-plain">
       <header className="signin-brand">
         <a className="app-brand" href="/">
-          {connectingApp !== null ? (
-            <img alt="" className="signin-tile" height="24" src="/favicon.svg" width="24" />
-          ) : (
-            <span aria-hidden="true" className="signin-mark">
-              {Array.from({ length: 9 }, (_, index) => (
-                <i key={index} />
-              ))}
-            </span>
-          )}
+          <BrandTile size={24} />
           SEO Fix Kit
         </a>
       </header>
@@ -140,7 +134,12 @@ export function SignIn({
           </Suspense>
         ) : (
           <>
-            <h1 id="beta-title" style={connectingApp === undefined ? { visibility: "hidden" } : undefined}>
+            <h1
+              id="beta-title"
+              ref={touch ? focusIfLost : undefined}
+              style={connectingApp === undefined ? { visibility: "hidden" } : undefined}
+              tabIndex={-1}
+            >
               {connectingApp !== null ? (
                 connectingApp ? (
                   `Sign in to connect ${connectingApp}`
@@ -183,6 +182,7 @@ export function SignIn({
                   if (emailError) setEmailError(emailProblem(event.target.value));
                 }}
                 placeholder="you@company.com"
+                ref={touch ? undefined : focusIfLost}
                 required
                 type="email"
                 value={email}

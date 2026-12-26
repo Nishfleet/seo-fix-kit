@@ -32,7 +32,7 @@ test("in the new look the report list shows each change, moves with J and K, and
       .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)));
     expect(new Set(gaps).size).toBe(1);
   } else {
-    await expect(newest.locator(".rl-sub")).toHaveText("−6 · 5 to fix");
+    await expect(newest.locator(".rl-sub")).toHaveText("Change −6 · 5 to fix");
   }
   await expect(newest.locator(".rl-host")).toHaveCSS("font-weight", "500");
   await expect(page.getByText("1 – 2 of 2 reports")).toBeVisible();
@@ -189,4 +189,22 @@ test("in the new look the report search is 32px on a desktop and 40px with 16px 
     font: getComputedStyle(input).fontSize
   }));
   expect(size).toEqual(isMobile ? { height: 40, font: "16px" } : { height: 32, font: "14px" });
+});
+
+test("a phone report row labels its change and says when the score did not move", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(!isMobile, "the second line of a row is drawn on phones");
+  const email = uniqueEmail(testInfo, "reports-change-label");
+  await signIn(page, request, email, { look: "new" });
+  for (const daysAgo of [8, 1])
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 60, daysAgo, reportUrl: "https://steady.example/" }
+    });
+  await page.goto("/beta/reports");
+  const subs = page.locator(".rl-sub");
+  await expect(subs.first()).toHaveText(/^No change · \d+ to fix$/);
+  await expect(subs.nth(1)).toHaveText(/^\d+ to fix$/);
 });

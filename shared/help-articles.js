@@ -1092,7 +1092,10 @@ export const HELP_ARTICLES = [
         whenOff: "reportDomains",
         text: "Report domains aren't switched on yet. Until they are, client links and PDFs carry your logo and colours on a seofixkit.com address."
       },
-      `Agency Workspace includes ${PAID_AGENCY_LIMITS.reportDomains} report domains.`
+      {
+        whenOn: "reportDomains",
+        text: `Agency Workspace includes ${PAID_AGENCY_LIMITS.reportDomains} report domains.`
+      }
     ],
     related: ["agency-white-label"]
   },

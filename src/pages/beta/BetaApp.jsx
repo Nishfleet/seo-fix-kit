@@ -534,8 +534,8 @@ export function BetaApp() {
     setSiteMessage(`Removing ${host}…`);
     try {
       await deleteSite(host);
-      setSiteStatus("success");
-      setSiteMessage(`${host} is removed. Its checks, tracking and automations are stopped.`);
+      setSiteStatus("idle");
+      setSiteMessage("");
       await refreshAccount();
       return true;
     } catch (error) {
