@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createSanityAdapter } from "../shared/fix-apply/sanity.js";
-import { existing, put, roundTrip, seeded, SITE, words } from "./k3-preview-undo-kit.mjs";
+import { existing, put, roundTrip, seeded, SITE, words } from "./support/preview-and-undo-kit.mjs";
 
 const PAGE = `${SITE}/about`;
 const connection = {

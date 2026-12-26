@@ -3,7 +3,7 @@ import test from "node:test";
 import { applyFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createGhostAdapter } from "../shared/fix-apply/ghost.js";
 import { jsonLdFromHead } from "../shared/fix-apply/head-html.js";
-import { existing, roundTrip, seeded, SITE, words } from "./k3-preview-undo-kit.mjs";
+import { existing, roundTrip, seeded, SITE, words } from "./support/preview-and-undo-kit.mjs";
 
 const PAGE = `${SITE}/about/`;
 const HERO = `${SITE}/content/images/hero.jpg`;

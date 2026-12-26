@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createContentfulAdapter } from "../shared/fix-apply/contentful.js";
-import { existing, roundTrip, seeded, SITE, words } from "./k3-preview-undo-kit.mjs";
+import { existing, roundTrip, seeded, SITE, words } from "./support/preview-and-undo-kit.mjs";
 
 const IDS = { title: "seoTitle", description: "seoDescription", "og:title": "ogTitle", jsonLd: "structuredData" };
 const PAGE = `${SITE}/about`;

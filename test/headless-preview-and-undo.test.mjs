@@ -8,7 +8,7 @@ import {
   createStoryblokAdapter,
   createStrapiAdapter
 } from "../shared/fix-apply/headless.js";
-import { existing, put, roundTrip, seeded, SITE, words } from "./k3-preview-undo-kit.mjs";
+import { existing, put, roundTrip, seeded, SITE, words } from "./support/preview-and-undo-kit.mjs";
 
 const PAGE = `${SITE}/about`;
 const connection = (meta) => ({ id: "k3-headless", siteHost: "acme.com", meta, credentials: { token: "t" } });

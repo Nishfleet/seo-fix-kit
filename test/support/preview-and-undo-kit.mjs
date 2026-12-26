@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
+import { applyFixes, previewFixes, rollbackFixes } from "../../shared/fix-apply/engine.js";
 
 export const SITE = "https://acme.com";
 
