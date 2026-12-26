@@ -575,6 +575,8 @@ test("a refusal after part of a page was saved puts that part back and keeps the
   ]);
   assert.equal(failed.ok, false);
   assert.match(failed.error, /changed in WordPress after SEO Fix Kit last read it/);
+  assert.doesNotMatch(failed.error, /still has the new values/);
+  assert.equal(failed.rolledBack, true);
   const end = await site.host.dump();
   assert.equal(end.meta[12]._seofixkit_title, "Owner's");
   assert.equal(end.options.seofixkit_redirects["/about"].to, `${SITE}/old`);

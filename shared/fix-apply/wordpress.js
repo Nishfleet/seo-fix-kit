@@ -354,7 +354,8 @@ export function createWordPressAdapter({ request }) {
        * @param {unknown} error */
       const refused = (error) => {
         const { code, message } = wpError(error);
-        return code === "seofixkit_changed" && !wrote ? versionConflict(message) : error;
+        if (code !== "seofixkit_changed") return error;
+        return wrote ? Object.assign(/** @type {Error} */ (error), { customerEdit: true }) : versionConflict(message);
       };
       /** @template Result
        * @param {() => Promise<Result>} work
