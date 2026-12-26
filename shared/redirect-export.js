@@ -89,10 +89,10 @@ export function redirectExport(map = {}, format = "csv") {
     ].join("\n");
   if (format === "netlify") return rows.map((row) => `${row.from} ${target(row)} 301`).join("\n");
   if (format === "cloudflare") {
-    return [
-      "source_url,target_url,status_code",
-      ...rows.map((row) => [row.fromUrl, row.toUrl, 301].map(quoteCsv).join(","))
-    ].join("\n");
+    return rows
+      .filter((row) => !row.from.includes("?"))
+      .map((row) => [row.fromUrl, row.toUrl, 301].map(quoteCsv).join(","))
+      .join("\n");
   }
   return [
     "old_url,new_url,confidence,reason,clicks,backlinks",

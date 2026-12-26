@@ -1,5 +1,6 @@
 /** @description Listing large crawls, showing one crawl and downloading an issue CSV, from the app and the API. */
 import { largeCrawlIssue, largeCrawlIssueRowsSql } from "../../../shared/large-crawl-issues.js";
+import { tableCsv } from "../../../shared/table-csv.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../../lib/auth.js";
 import { jsonNoStore } from "../../lib/http.js";
 import { filterVisible } from "../../lib/team-sites.js";
@@ -102,16 +103,11 @@ async function largeCrawlIssueCsvForAccess(request, env, access) {
   const loaded = await loadLargeRenderedCrawl(env, access, decodeURIComponent(match[1]));
   if (!loaded.ok) return jsonNoStore({ error: loaded.error }, loaded.status || 404);
   const rows = await env.WAITLIST_DB.prepare(largeCrawlIssueRowsSql(issue)).bind(loaded.row.id).all();
-  /** @param {unknown} value */
-  const cell = (value) => {
-    const text = String(value ?? "");
-    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  const lines = [["URL", "Final URL", "Status", "Title", "Canonical", "Robots"].join(",")];
+  /** @type {unknown[][]} */
+  const lines = [["URL", "Final URL", "Status", "Title", "Canonical", "Robots"]];
   for (const row of rows.results)
-    lines.push([row.url, row.final_url, row.status_code, row.title, row.canonical, row.robots].map(cell).join(","));
-  return new Response(`${lines.join("\r\n")}\r\n`, {
+    lines.push([row.url, row.final_url, row.status_code, row.title, row.canonical, row.robots]);
+  return new Response(tableCsv(lines), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="${loaded.row.target_host || "site"}-${issue.id}.csv"`,

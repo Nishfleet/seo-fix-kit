@@ -193,6 +193,7 @@ test("a Pro crawl started from one URL discovers the site by links, finishes, an
     ctx
   );
   assert.equal(csv.status, 200);
+  assert.deepEqual([...new Uint8Array(await csv.clone().arrayBuffer()).slice(0, 3)], [0xef, 0xbb, 0xbf]);
   const lines = (await csv.text()).trim().split("\r\n");
   assert.equal(lines.length, 2);
   assert.match(lines[1], /^https:\/\/big\.example\/p7,/);

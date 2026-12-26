@@ -168,7 +168,7 @@ test("redirect rules export for nginx, Apache, Netlify, Cloudflare and CSV", () 
     /RewriteCond %\{QUERY_STRING\} \^id=7\$\nRewriteRule \^old-promo\$ https:\/\/new\.example\/old-promo\/\? \[R=301,L\]/
   );
   assert.match(redirectExport(map, "netlify"), /^\/About\.html https:\/\/new\.example\/about 301$/m);
-  assert.match(redirectExport(map, "cloudflare"), /^source_url,target_url,status_code\n/);
+  assert.match(redirectExport(map, "cloudflare"), /^https:\/\/[^,]+,https:\/\/new\.example\/[^,]*,301\n/);
   assert.match(
     redirectExport(map, "shopify"),
     /^Redirect from,Redirect to\n[\s\S]*^\/About\.html,https:\/\/new\.example\/about$/m
