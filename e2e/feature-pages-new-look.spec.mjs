@@ -70,6 +70,30 @@ test.describe("feature and AI tracker comparison pages in the new look", () => {
     }
   });
 
+  test("give a 2x screen two image pixels for every screen pixel of each screenshot", async ({ browser, isMobile }) => {
+    test.slow();
+    for (const width of isMobile ? [320, 390] : [820, 1024, 1440]) {
+      const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width, height: 900 } });
+      const page = await context.newPage();
+      for (const path of ["/features", ...FEATURES]) {
+        await page.goto(`${path}?look=new`);
+        const images = page.locator("main :is(.feature-shot, .feature-list) img");
+        for (const image of await images.all()) {
+          await image.scrollIntoViewIfNeeded();
+          const density = await image.evaluate(async (node) => {
+            if (!node.complete) await new Promise((resolve) => node.addEventListener("load", resolve, { once: true }));
+            const file = await window.createImageBitmap(await (await fetch(node.currentSrc)).blob());
+            const style = getComputedStyle(node);
+            const inner = node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            return file.width / inner;
+          });
+          expect(density, `${path} at ${width}px`).toBeGreaterThanOrEqual(1.99);
+        }
+      }
+      await context.close();
+    }
+  });
+
   test("mark each job page as current in the Product menu", async ({ page, isMobile }) => {
     for (const path of FEATURES) {
       await page.goto(`${path}?look=new`);

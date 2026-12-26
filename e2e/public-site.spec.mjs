@@ -2267,6 +2267,9 @@ test.describe("new public look", () => {
       await page.goto("/?look=new", { waitUntil: "commit" });
       await page.locator("#hero-url").waitFor({ state: "attached" });
       await page.evaluate(() => document.documentElement.setAttribute("data-boot", "old"));
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('link[rel="stylesheet"]')].every((link) => link.sheet)
+      );
       const size = await page.locator("h1").evaluate((node) => getComputedStyle(node).fontSize);
       await page.locator("#hero-url").click();
       await page.keyboard.type("typed.example");
