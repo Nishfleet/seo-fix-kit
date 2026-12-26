@@ -15,7 +15,7 @@ import { recordWorkspaceEvent } from "./audit-log.js";
 import { createWebflowAdapter } from "../../shared/fix-apply/webflow.js";
 import { rateLimitedRequest } from "../../shared/fix-apply/rate-limit.js";
 import { createWixAdapter } from "../../shared/fix-apply/wix.js";
-import { WORDPRESS_PLUGIN_VERSION } from "../../shared/fix-apply/wordpress-plugin.js";
+import { WORDPRESS_RELEASE } from "../../shared/fix-apply/wordpress-release.js";
 import {
   connectorOlderThan,
   createWordPressAdapter,
@@ -223,7 +223,9 @@ export function publicConnection(row = {}) {
     ...(row.provider === "wordpress" && meta.pluginInstalled && typeof meta.pluginVersion === "string"
       ? {
           pluginVersion: meta.pluginVersion,
-          pluginUpdate: connectorOlderThan(meta.pluginVersion, WORDPRESS_PLUGIN_VERSION) ? WORDPRESS_PLUGIN_VERSION : ""
+          pluginUpdate: connectorOlderThan(meta.pluginVersion, WORDPRESS_RELEASE.version)
+            ? WORDPRESS_RELEASE.version
+            : ""
         }
       : {}),
     createdAt: row.created_at,
