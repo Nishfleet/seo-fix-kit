@@ -46,6 +46,13 @@ import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { readOwnedReport } from "../lib/report-store.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
+/** @typedef {import("../lib/paid-research.js").ResearchWho} ResearchWho */
+/** @typedef {import("../lib/paid-research.js").ResearchOptions & { privateAddressResolver?: (hostname: string) => Promise<boolean> }} RunOptions */
+/** @typedef {{ url?: string, backlinks?: { links?: { source?: string }[] }, searchPerformance?: unknown } | null | undefined} ResearchReport The parts of the audit report a lookup reads */
+/** @typedef {{ mode?: string, seed?: string, target?: string, app?: string, compare?: string | string[], competitors?: string | string[], country?: string, source?: string, competitor?: string, chatgpt?: boolean, keywords?: string | string[], global?: boolean | string, keyword?: string, report?: string, targets?: string | string[], rivals?: string | string[] } | null | undefined} ResearchBody A research request body */
+/** @typedef {(env: Env, who: ResearchWho, report: ResearchReport, input: ResearchBody, options: RunOptions) => Promise<Response>} ResearchRun */
+
+/** @param {unknown} value */
 function domainFrom(value) {
   const text = String(value || "").trim();
   if (!text) return "";
@@ -53,31 +60,37 @@ function domainFrom(value) {
   return status.ok ? registrableDomain(status.url) : "";
 }
 
+/** @param {unknown} value */
 const cleanSeed = (value) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);
 
+/** @param {unknown} error */
 function failure(error) {
   if (error instanceof ResearchError) return jsonNoStore({ error: error.message }, error.status);
   console.error("Research call failed", error);
   return jsonNoStore({ error: "The data provider didn't answer. Try again in a minute." }, 502);
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {string} own @param {Record<string, unknown>} research */
 async function withTracked(env, who, own, research) {
   const lists = ["keywords", "gap"].filter((key) => Array.isArray(research?.[key]));
   if (!own || !lists.length) return research;
   const saved = await savedRankKeywords(env, who.ownerEmail, own).catch(() => []);
   const tracked = trackedKeywordSet(saved);
   const out = { ...research };
-  for (const key of lists) out[key] = markTrackedRows(research[key], tracked);
+  for (const key of lists) out[key] = markTrackedRows(/** @type {unknown[]} */ (research[key]), tracked);
   return out;
 }
 
+/** @type {ResearchRun} */
 async function runKeywords(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
-  const mode = KEYWORD_MODES.includes(input?.mode) ? input.mode : "ranked";
+  const mode = /** @type {string} */ (
+    KEYWORD_MODES.includes(/** @type {string} */ (input?.mode)) ? input?.mode : "ranked"
+  );
   const market = await marketOf(env, who, own, input);
   try {
     if (mode === "library") {
@@ -89,7 +102,9 @@ async function runKeywords(env, who, report, input, options) {
     if (mode === "content") {
       const seed = cleanSeed(input?.seed);
       if (seed.length < 2) return jsonNoStore({ error: "Enter a topic, like standing desks." }, 400);
-      const linkingDomains = (report?.backlinks?.links || []).map((link) => link?.source).filter(Boolean);
+      const linkingDomains = /** @type {string[]} */ (
+        (report?.backlinks?.links || []).map((link) => link?.source).filter(Boolean)
+      );
       return jsonNoStore({
         ok: true,
         research: await contentExplorer(env, who, { seed, own, linkingDomains }, options)
@@ -143,18 +158,28 @@ async function runKeywords(env, who, report, input, options) {
     if (mode !== "ranked" || target === own || !own)
       return jsonNoStore({ ok: true, research: await withTracked(env, who, own, research) });
     const mine = await keywordResearch(env, who, { mode, target: own, market }, options);
-    const withGap = { ...research, gap: keywordGap(mine.keywords, research.keywords) };
+    const withGap = {
+      ...research,
+      gap: keywordGap(
+        "keywords" in mine ? mine.keywords : undefined,
+        "keywords" in research ? research.keywords : undefined
+      )
+    };
     return jsonNoStore({ ok: true, research: await withTracked(env, who, own, withGap) });
   } catch (error) {
     return failure(error);
   }
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {string} own @param {ResearchBody} input @returns {Promise<string>} */
 async function marketOf(env, who, own, input) {
   const asked = String(input?.country || "").toUpperCase();
-  return KEYWORD_MARKETS[asked] ? asked : siteMarket(env, who?.ownerEmail, own);
+  return /** @type {Record<string, unknown>} */ (KEYWORD_MARKETS)[asked]
+    ? asked
+    : siteMarket(env, who?.ownerEmail, own);
 }
 
+/** @type {ResearchRun} */
 async function runGap(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   const listed = Array.isArray(input?.competitors) ? input.competitors : String(input?.competitors || "").split(",");
@@ -176,6 +201,7 @@ async function runGap(env, who, report, input, options) {
   }
 }
 
+/** @type {ResearchRun} */
 async function runCompetitors(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   if (!own) return jsonNoStore({ error: "This audit has no site to compare." }, 400);
@@ -206,7 +232,6 @@ async function runCompetitors(env, who, report, input, options) {
       competitors: {
         site: own,
         source: "keyword-overlap",
-        checkedAt: new Date(options.now ?? Date.now()).toISOString(),
         ...found,
         domains: found.competitors
       }
@@ -216,6 +241,7 @@ async function runCompetitors(env, who, report, input, options) {
   }
 }
 
+/** @type {ResearchRun} */
 async function runCompetitorAds(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   if (!own) return jsonNoStore({ error: "This audit has no site to compare." }, 400);
@@ -233,6 +259,7 @@ async function runCompetitorAds(env, who, report, input, options) {
   if (input?.chatgpt === true) return runChatgptAds(env, who, own, stored, input, options, base);
   if (!competitor) return jsonNoStore({ ok: true, competitorAds: base });
   if (competitor === own) return jsonNoStore({ error: "Enter a competitor's domain, not your own." }, 400);
+  /** @type {{ domain: string, links: unknown, serpCopy: unknown, transparency: Awaited<ReturnType<typeof competitorAds>> | null, transparencyNote: string, libraries?: unknown }} */
   const detail = {
     domain: competitor,
     links: adLibraryLinks(competitor),
@@ -260,11 +287,13 @@ async function runCompetitorAds(env, who, report, input, options) {
     env,
     who,
     { domain: competitor, market: await marketOf(env, who, own, input) },
-    options
+    /** @type {Parameters<typeof libraryAds>[3]} */ (options)
   );
   return jsonNoStore({ ok: true, competitorAds: { ...base, competitor: detail } });
 }
 
+/** @param {Env} env @param {ResearchWho} who @param {string} own @param {Awaited<ReturnType<typeof readSerpSnapshots>>} stored
+ * @param {ResearchBody} input @param {RunOptions} options @param {Record<string, unknown>} base */
 async function runChatgptAds(env, who, own, stored, input, options, base) {
   const asked = (Array.isArray(input?.keywords) ? input.keywords : []).map(cleanSeed).filter(Boolean);
   if (asked.length > CHATGPT_ADS_KEYWORDS)
@@ -272,7 +301,9 @@ async function runChatgptAds(env, who, own, stored, input, options, base) {
   const tracked = asked.length
     ? asked
     : [
-        ...(await savedRankKeywords(env, who.ownerEmail, own).catch(() => [])).map((row) => row.keyword),
+        ...(await savedRankKeywords(env, who.ownerEmail, own).catch(() => [])).map(
+          (/** @type {{ keyword: string }} */ row) => row.keyword
+        ),
         ...latestByKeyword(stored).map((row) => row.keyword)
       ];
   const keywords = [...new Set(tracked.map(cleanSeed).filter(Boolean))].slice(0, CHATGPT_ADS_KEYWORDS);
@@ -291,6 +322,7 @@ async function runChatgptAds(env, who, own, stored, input, options, base) {
   }
 }
 
+/** @type {ResearchRun} */
 async function runMetrics(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   const listed = Array.isArray(input?.keywords) ? input.keywords : String(input?.keywords || "").split(",");
@@ -308,6 +340,7 @@ async function runMetrics(env, who, report, input, options) {
   }
 }
 
+/** @type {ResearchRun} */
 async function runSerp(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   const keyword = cleanSeed(input?.keyword);
@@ -325,9 +358,12 @@ async function runSerp(env, who, report, input, options) {
   }
 }
 
+/** @type {ResearchRun} */
 async function runBacklinks(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
-  const kind = BACKLINK_REPORTS.includes(input?.report) ? input.report : "summary";
+  const kind = /** @type {string} */ (
+    BACKLINK_REPORTS.includes(/** @type {string} */ (input?.report)) ? input?.report : "summary"
+  );
   if (kind === "bulk") {
     const listed = Array.isArray(input?.targets) ? input.targets : String(input?.targets || "").split(/[\s,]+/);
     const targets = [...new Set(listed.map(domainFrom).filter(Boolean))];
@@ -363,7 +399,10 @@ async function runBacklinks(env, who, report, input, options) {
       const links = await backlinkReport(env, who, { report: kind, target }, options);
       if (own && target !== own)
         await saveBrokenProspects(env, who.ownerEmail, own, target, links).catch((error) =>
-          console.error("Saving broken link prospects failed", error?.message || error)
+          console.error(
+            "Saving broken link prospects failed",
+            /** @type {Error | undefined} */ (error)?.message || error
+          )
         );
       return jsonNoStore({ ok: true, links });
     }
@@ -375,6 +414,8 @@ async function runBacklinks(env, who, report, input, options) {
   }
 }
 
+/** @param {Request} request @param {Env} env
+ * @returns {Promise<{ response: Response, who?: undefined, report?: undefined } | { response?: undefined, who: ResearchWho, report: ResearchReport }>} */
 async function ownedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -392,20 +433,25 @@ async function ownedReport(request, env) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {string} suffix
+ * @returns {Promise<{ response: Response, who?: undefined, report?: undefined } | { response?: undefined, who: ResearchWho, report: ResearchReport }>} */
 async function apiReport(request, env, suffix) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
-  const resolved = await resolveApiAuditReport(env, access, apiAuditIdFromPath(request.url, "/v1/audits/", suffix));
+  const signedIn =
+    /** @type {{ ownerEmail: string, accessMode?: string }} apiAccessStatus answers ok with the key's owner */ (access);
+  const resolved = await resolveApiAuditReport(env, signedIn, apiAuditIdFromPath(request.url, "/v1/audits/", suffix));
   if (!resolved.ok)
     return {
       response: jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status)
     };
   return {
-    who: { ownerEmail: access.ownerEmail, accessMode: access.accessMode, scope: { reportId: resolved.report.id } },
+    who: { ownerEmail: signedIn.ownerEmail, accessMode: signedIn.accessMode, scope: { reportId: resolved.report.id } },
     report: resolved.report
   };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getResearchStatus(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
@@ -418,38 +464,46 @@ export async function getResearchStatus(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {RunOptions} [options] */
 export async function postKeywordResearch(request, env, options = {}) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
   return runKeywords(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
 }
 
+/** @param {Request} request @param {Env} env @param {RunOptions} [options] */
 export async function postBacklinkDepth(request, env, options = {}) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
   return runBacklinks(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
 }
 
+/** @param {Request} request @param {Env} env @param {RunOptions} [options] */
 export async function apiKeywordResearch(request, env, options = {}) {
   const loaded = await apiReport(request, env, "/keyword-research");
   if (loaded.response) return loaded.response;
   return runKeywords(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
 }
 
+/** @param {Request} request @param {Env} env @param {RunOptions} [options] */
 export async function apiBacklinkDepth(request, env, options = {}) {
   const loaded = await apiReport(request, env, "/backlink-depth");
   if (loaded.response) return loaded.response;
   return runBacklinks(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
 }
 
+/** @param {string} suffix @param {ResearchRun} run */
 const apiRunner = (suffix, run) =>
+  /** @param {Request} request @param {Env} env @param {RunOptions} [options] */
   async function (request, env, options = {}) {
     const loaded = await apiReport(request, env, suffix);
     if (loaded.response) return loaded.response;
     return run(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
   };
 
+/** @param {ResearchRun} run */
 const ownedRunner = (run) =>
+  /** @param {Request} request @param {Env} env @param {RunOptions} [options] */
   async function (request, env, options = {}) {
     const loaded = await ownedReport(request, env);
     if (loaded.response) return loaded.response;

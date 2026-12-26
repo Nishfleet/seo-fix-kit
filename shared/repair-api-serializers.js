@@ -8,6 +8,7 @@ import {
   cleanRerunState
 } from "./repair-queue.js";
 
+/** @param {import("./repair-types").RepairItemInput} [item] */
 const repairQueueItemDetailResponse = (item = {}) => ({
   id: item.id || "",
   issue_id: item.issueId || "",
@@ -27,6 +28,7 @@ const repairQueueItemDetailResponse = (item = {}) => ({
   updated_at: item.updatedAt || ""
 });
 
+/** @param {import("./repair-types").RepairActionInput} [action] */
 function repairActionDetailResponse(action = {}) {
   const response = agentActionResponse(action);
   return {

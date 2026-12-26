@@ -7,6 +7,21 @@ export const MAX_LOG_LINES = 500_000;
 const TOP_LIMIT = 20;
 const DAY_MS = 86_400_000;
 
+/** @typedef {{ name: string, pattern: RegExp, ranges?: string, search?: boolean, answers?: boolean, ai?: boolean, purpose?: string }} Crawler */
+/** @typedef {{ ip: string, time: string, method: string, path: string, status: number, userAgent: string, referer: string, signatureAgent?: string }} LogEntry */
+/** @typedef {{ version: number, network: bigint, shift: bigint }} CidrRange */
+/** @typedef {{ ipv4Prefix?: string, ipv6Prefix?: string, ip_prefix?: string, cidr?: string, prefix?: string }} PublishedPrefix */
+/** @typedef {Array<string | PublishedPrefix | null | undefined>} PublishedPrefixes */
+/** @typedef {{ url?: string, finalUrl?: string, indexable?: boolean, status: number }} LogPageSummary */
+/** @typedef {{ url?: string, origin?: string, pageSummaries?: LogPageSummary[], summary?: { crawlLimitHit?: boolean } | null }} LogReport */
+/** @typedef {{ hits: number, lastSeen: string, status: number }} GooglePath */
+/** @typedef {{ path: string, hits: number, lastSeen: string }} OrphanPath */
+/** @typedef {{ name: string, hits: number, verified: number, spoofed: number, unchecked: number, statuses: Record<string, number>, paths: Set<string>, answers: boolean, search: boolean }} BotTally */
+/** @typedef {{ domain: string, hits: number, topPath: string }} RefererRow */
+/** @typedef {{ agent: string, hits: number, blocked: number, steps: { product: number, cart: number, checkout: number } }} AgentBrowserRow */
+/** @typedef {{ [key: string]: unknown, proxy?: { path?: unknown, statusCode?: unknown, userAgent?: unknown, referer?: unknown, clientIp?: unknown, method?: unknown, timestamp?: unknown } }} JsonLogEntry */
+
+/** @type {Crawler[]} */
 export const CRAWLERS = [
   {
     name: "Googlebot",
@@ -111,6 +126,7 @@ export const CRAWLERS = [
   { name: "CCBot", pattern: /CCBot/i, ai: true, purpose: "training" }
 ];
 
+/** @type {Record<string, string | string[]>} */
 export const CRAWLER_RANGE_SOURCES = {
   googlebot: "https://developers.google.com/static/search/apis/ipranges/googlebot.json",
   bingbot: "https://www.bing.com/toolbox/bingbot.json",
@@ -136,6 +152,7 @@ export const CRAWLER_RANGE_SOURCES = {
   ]
 };
 
+/** @param {string} [userAgent] @returns {Crawler | null} */
 export function classifyCrawler(userAgent = "") {
   return CRAWLERS.find((crawler) => crawler.pattern.test(userAgent)) || null;
 }
@@ -149,15 +166,19 @@ export const BOT_PURPOSES = Object.freeze({
 
 const PURPOSE_OF = new Map(CRAWLERS.map((crawler) => [crawler.name, crawler.purpose || "search"]));
 
+/** @param {string} [crawlerName] */
 export const purposeOf = (crawlerName = "") => PURPOSE_OF.get(crawlerName) || "search";
 
+/** @param {{ crawler?: string, path?: string, hits?: unknown }[]} [rows] @param {number} [limit] */
 export function purposeFunnel(rows = [], limit = TOP_LIMIT) {
   const totals = { search: 0, training: 0, "ai-search": 0, user: 0 };
+  /** @type {Map<string, { path: string, training: number, "ai-search": number, user: number }>} */
   const pages = new Map();
   for (const row of rows) {
     const hits = Number(row.hits) || 0;
     if (!hits || !row.path) continue;
-    const purpose = purposeOf(row.crawler);
+    /** @description purposeOf gives any purpose a crawler names, so the in check below keeps only the ones totals counts */
+    const purpose = /** @type {keyof typeof totals} */ (purposeOf(row.crawler));
     if (!(purpose in totals)) continue;
     totals[purpose] += hits;
     if (purpose === "search") continue;
@@ -186,8 +207,10 @@ export function purposeFunnel(rows = [], limit = TOP_LIMIT) {
   };
 }
 
+/** @type {Record<string, number>} */
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 
+/** @param {string} [value] */
 function clfTime(value = "") {
   const match = value.match(/^(\d{2})\/(\w{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})$/);
   if (!match || !(match[2] in MONTHS)) return "";
@@ -198,6 +221,7 @@ function clfTime(value = "") {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
 }
 
+/** @param {unknown} value */
 function isoTime(value) {
   if (value === undefined || value === null || value === "") return "";
   const number = Number(value);
@@ -208,6 +232,7 @@ function isoTime(value) {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
 }
 
+/** @param {unknown} [value] */
 function requestPath(value = "") {
   const raw = String(value || "").trim();
   if (!raw) return "";
@@ -231,17 +256,20 @@ const SIGNATURE_AGENT_KEYS = [
   "http_signature_agent"
 ];
 
+/** @param {JsonLogEntry} entry */
 function signatureAgentOf(entry) {
   const headers = [entry, entry.RequestHeaders, entry.request_headers, entry.headers].find(
     (value) => value && typeof value === "object" && pick(value, SIGNATURE_AGENT_KEYS)
   );
-  const raw = headers ? pick(headers, SIGNATURE_AGENT_KEYS) : "";
+  /** @description find keeps only an object */
+  const raw = headers ? pick(/** @type {object} */ (headers), SIGNATURE_AGENT_KEYS) : "";
   return String(Array.isArray(raw) ? raw[0] : raw || "")
     .replace(/^"|"$/g, "")
     .trim()
     .slice(0, 200);
 }
 
+/** @param {string} [value] */
 function signatureHost(value = "") {
   try {
     return new URL(value).hostname.toLowerCase();
@@ -253,12 +281,16 @@ function signatureHost(value = "") {
   }
 }
 
+/** @param {object} object @param {string[]} keys @returns {unknown} */
 function pick(object, keys) {
+  /** @description any object can be read by key; a missing key reads as undefined */
+  const record = /** @type {Record<string, unknown>} */ (object);
   for (const key of keys)
-    if (object[key] !== undefined && object[key] !== null && object[key] !== "") return object[key];
+    if (record[key] !== undefined && record[key] !== null && record[key] !== "") return record[key];
   return undefined;
 }
 
+/** @param {string} [value] */
 const W3C_DECODE = (value = "") => {
   const text = String(value);
   if (text === "-") return "";
@@ -269,14 +301,17 @@ const W3C_DECODE = (value = "") => {
   }
 };
 
+/** @param {unknown} [line] @returns {string[] | null} */
 export function w3cFields(line = "") {
   const match = String(line).match(/^#Fields:\s*(.+)$/i);
   return match ? match[1].trim().split(/\s+/) : null;
 }
 
+/** @param {string} text @param {string[]} fields @returns {LogEntry | null} */
 function parseW3cLine(text, fields) {
   const values = text.split(text.includes("\t") ? "\t" : " ");
   if (values.length < fields.length) return null;
+  /** @param {string} name */
   const field = (name) => {
     const index = fields.indexOf(name);
     return index === -1 ? "" : values[index];
@@ -299,11 +334,13 @@ function parseW3cLine(text, fields) {
   };
 }
 
+/** @param {unknown} [line] @param {{ fields?: string[] | null }} [options] @returns {LogEntry | null} */
 export function parseLogLine(line = "", { fields = null } = {}) {
   const text = String(line).trim();
   if (!text || text.startsWith("#")) return null;
   if (fields?.length && !text.startsWith("{")) return parseW3cLine(text, fields);
   if (text.startsWith("{")) {
+    /** @type {JsonLogEntry} */
     let entry;
     try {
       entry = JSON.parse(text);
@@ -360,6 +397,7 @@ export function parseLogLine(line = "", { fields = null } = {}) {
   };
 }
 
+/** @param {string} ip @returns {bigint | null} */
 function ipv4ToBigInt(ip) {
   const parts = ip.split(".");
   if (parts.length !== 4) return null;
@@ -371,6 +409,7 @@ function ipv4ToBigInt(ip) {
   return value;
 }
 
+/** @param {string} ip @returns {bigint | null} */
 function ipv6ToBigInt(ip) {
   let text = ip.toLowerCase();
   const v4 = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
@@ -394,6 +433,7 @@ function ipv6ToBigInt(ip) {
   return value;
 }
 
+/** @param {unknown} [ip] */
 export function parseIp(ip = "") {
   const text = String(ip)
     .trim()
@@ -406,6 +446,7 @@ export function parseIp(ip = "") {
   return value === null ? null : { version: 4, value };
 }
 
+/** @param {unknown} [cidr] @returns {CidrRange | null} */
 export function parseCidr(cidr = "") {
   const [address, bitsText] = String(cidr).trim().split("/");
   const ip = parseIp(address);
@@ -417,6 +458,7 @@ export function parseCidr(cidr = "") {
   return { version: ip.version, network: (ip.value >> shift) << shift, shift };
 }
 
+/** @param {unknown} ip @param {Array<CidrRange | null | undefined>} [ranges] */
 export function ipInRanges(ip, ranges = []) {
   const parsed = parseIp(ip);
   if (!parsed) return false;
@@ -426,6 +468,7 @@ export function ipInRanges(ip, ranges = []) {
   );
 }
 
+/** @param {PublishedPrefixes | { prefixes?: PublishedPrefixes } | null} [json] */
 export function rangesFromPublishedJson(json = {}) {
   const list = Array.isArray(json) ? json : Array.isArray(json?.prefixes) ? json.prefixes : [];
   return list
@@ -439,10 +482,12 @@ export function rangesFromPublishedJson(json = {}) {
     .filter(Boolean);
 }
 
+/** @param {LogReport} [report] */
 function auditedPaths(report = {}) {
   const origin = (() => {
     try {
-      return new URL(report.url || report.origin).origin;
+      /** @description new URL throws on a missing address, and the catch turns that into no origin */
+      return new URL(/** @type {string} */ (report.url || report.origin)).origin;
     } catch {
       return "";
     }
@@ -451,7 +496,8 @@ function auditedPaths(report = {}) {
     .filter((page) => page.indexable !== false && page.status >= 200 && page.status < 300)
     .map((page) => {
       try {
-        const url = new URL(page.finalUrl || page.url);
+        /** @description new URL throws on a missing address, and the catch drops the page */
+        const url = new URL(/** @type {string} */ (page.finalUrl || page.url));
         return url.origin === origin ? `${url.pathname}${url.search}` : "";
       } catch {
         return "";
@@ -462,22 +508,27 @@ function auditedPaths(report = {}) {
 
 const PAGE_PATH = /^\/(?:[^?#.]*|[^?#]*\.(?:html?|php|aspx?|jsp))$/i;
 
+/** @param {LogReport} [report] @param {Map<string, GooglePath>} [googlePaths] @returns {OrphanPath[]} */
 function logOrphanPaths(report = {}, googlePaths = new Map()) {
   const summaries = report.pageSummaries || [];
   if (!summaries.length || report.summary?.crawlLimitHit !== false) return [];
   let origin = "";
   let scope = "/";
   try {
-    const start = new URL(report.url || report.origin);
+    /** @description new URL throws on a missing address, and the catch gives no orphans */
+    const start = new URL(/** @type {string} */ (report.url || report.origin));
     origin = start.origin;
     scope = start.pathname.replace(/[^/]*$/, "") || "/";
   } catch {
     return [];
   }
+  /** @type {Set<string>} */
   const known = new Set();
+  /** @param {string | undefined} value */
   const addKnown = (value) => {
     try {
-      const url = new URL(value);
+      /** @description new URL throws on a missing address, and the catch skips it */
+      const url = new URL(/** @type {string} */ (value));
       if (url.origin === origin) known.add(url.pathname.replace(/\/+$/, "") || "/");
     } catch {
       return;
@@ -496,23 +547,33 @@ function logOrphanPaths(report = {}, googlePaths = new Map()) {
     .map(([path, value]) => ({ path, hits: value.hits, lastSeen: value.lastSeen }));
 }
 
+/** @template {{ hits: number }} T @param {Map<string, T>} map @param {number} [limit] @returns {[string, T][]} */
 const topEntries = (map, limit = TOP_LIMIT) =>
   [...map.entries()].sort((a, b) => b[1].hits - a[1].hits || (a[0] < b[0] ? -1 : 1)).slice(0, limit);
 
+/** @param {unknown} [text] @param {{ report?: LogReport, ranges?: Record<string, Array<CidrRange | null> | undefined>, maxLines?: number }} [options] */
 export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MAX_LOG_LINES } = {}) {
   const lines = String(text).split(/\r?\n/);
+  /** @type {Map<string, BotTally>} */
   const bots = new Map();
+  /** @type {Map<string, GooglePath>} */
   const googlePaths = new Map();
+  /** @type {Map<string, { path: string, hits: number, bots: Set<string> }>} */
   const aiPaths = new Map();
+  /** @type {Map<string, number>} */
   const signedAgents = new Map();
   const agentBrowsers = createAgentBrowserTally();
+  /** @type {Map<string, RefererRow>} */
   const referrers = new Map();
+  /** @type {Map<string, number>} */
   const aiReferrals = new Map();
   const site = registrableDomain(report.url || report.origin || "");
   let linesRead = 0;
   let linesParsed = 0;
   let truncated = false;
+  /** @type {string[] | null} */
   let fields = null;
+  /** @type {Map<string, number>} */
   const purposeHits = new Map();
   let from = "";
   let to = "";
@@ -566,7 +627,8 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
         search: Boolean(crawler.search)
       });
     }
-    const bot = bots.get(crawler.name);
+    /** @description set just above when it was missing */
+    const bot = /** @type {BotTally} */ (bots.get(crawler.name));
     bot[verification] += 1;
     if (verification === "spoofed") continue;
     bot.hits += 1;
@@ -676,6 +738,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
   };
 }
 
+/** @param {string} value */
 function refererHost(value) {
   if (!value || value === "-") return "";
   try {
@@ -685,6 +748,7 @@ function refererHost(value) {
   }
 }
 
+/** @param {LogEntry} entry @param {string} site @param {Map<string, RefererRow>} referrers @param {Map<string, number>} aiReferrals */
 function countReferer(entry, site, referrers, aiReferrals) {
   if (entry.status >= 400 || entry.method !== "GET") return;
   const host = refererHost(entry.referer);
@@ -700,13 +764,16 @@ function countReferer(entry, site, referrers, aiReferrals) {
   referrers.set(domain, row);
 }
 
+/** @param {string[]} items @param {number} [limit] */
 function list(items, limit = 5) {
   const shown = items.slice(0, limit).join(", ");
   return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
 }
 
+/** @param {number} part @param {number} whole */
 const share = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
+/** @param {{ google: BotTally | undefined, errorPaths: [string, GooglePath][], redirectPaths: [string, GooglePath][], paramHits: number, nextParamHits: number, notCrawled: string[], orphans?: OrphanPath[], windowDays: number, bots: Map<string, BotTally>, signedAgents?: Map<string, number>, agentBrowsers?: AgentBrowserRow[] }} input */
 function logFindings({
   google,
   errorPaths,
@@ -720,6 +787,7 @@ function logFindings({
   signedAgents = new Map(),
   agentBrowsers = []
 }) {
+  /** @type {Record<string, string>[]} */
   const findings = [];
   if (orphans.length) {
     findings.push({

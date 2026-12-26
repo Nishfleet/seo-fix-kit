@@ -1,6 +1,12 @@
 import { severityRank } from "./text.js";
 import { hostname } from "./url.js";
 
+/** @typedef {import("./repair-types").StoredReport} StoredReport */
+/** @typedef {{ targetUrl?: string, targetHost?: string, limit?: number, ownerEmail?: string, reportId?: string, fixRequestId?: string }} RepairProposalContext */
+/** @typedef {ReturnType<typeof normalizeRepairItem>} RepairItem */
+/** @typedef {{ mode: string, workType: string, reason: string }} RepairClassification */
+/** @typedef {{ issueId: string, issueTitle: string, targetUrl: string, targetHost: string, severity: string, source: string, priority: number, executionMode: string, approvalStatus: string, deliveryStatus: string, generatedTitle: string, generatedSummary: string, proof: { evidence: string, confidence: string, source: string, pageUrl: string }, proposal: { fix: string, snippet: string, workType: string, estimatedEffort: string, modeReason: string, requiresOwnerApproval: boolean }, acceptance: string[] }} RepairProposal */
+
 const MAX_REPAIR_PROPOSALS = 25;
 
 const REPAIR_EXECUTION_MODES = new Set([
@@ -11,6 +17,7 @@ const REPAIR_EXECUTION_MODES = new Set([
   "unsupported"
 ]);
 
+/** @param {StoredReport} [report] @param {RepairProposalContext} [context] */
 function buildRepairProposalsFromReport(report = {}, context = {}) {
   const targetUrl = context.targetUrl || report.url || "";
   const targetHost = context.targetHost || hostname(targetUrl);
@@ -25,6 +32,7 @@ function buildRepairProposalsFromReport(report = {}, context = {}) {
     .filter((item) => item.title && item.severity !== "good")
     .sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || a.priority - b.priority);
 
+  /** @type {RepairProposal[]} */
   const proposals = [];
   const seen = new Set();
   for (const item of items) {
@@ -67,6 +75,7 @@ function buildRepairProposalsFromReport(report = {}, context = {}) {
   return proposals;
 }
 
+/** @param {import("./repair-types").StoredFinding} raw @param {number} index @param {StoredReport} [report] @param {RepairProposalContext} [context] @param {string} [kind] */
 const normalizeRepairItem = (raw = {}, index, report = {}, context = {}, kind = "finding") => ({
   kind,
   priority: Number(raw.priority || index + 1),
@@ -86,6 +95,7 @@ const normalizeRepairItem = (raw = {}, index, report = {}, context = {}, kind = 
   reportUrl: context.targetUrl || report.url || ""
 });
 
+/** @param {Partial<RepairItem>} [item] @returns {RepairClassification} */
 function classifyRepairItem(item = {}) {
   const haystack = `${item.title} ${item.fix} ${item.source} ${item.workType}`.toLowerCase();
   if (!item.fix && !item.snippet) {
@@ -167,23 +177,26 @@ function classifyRepairItem(item = {}) {
   };
 }
 
+/** @param {RepairItem} item @param {RepairClassification} classification */
 function generatedProposalTitle(item, classification) {
   const prefix =
-    {
+    /** @type {Record<string, string>} */ ({
       generated_proposal: "Approve suggested fix",
       cms_candidate: "Review CMS edit",
       github_pr_candidate: "Review code change",
       manual_task: "Assign manual repair",
       unsupported: "Needs manual review"
-    }[classification.mode] || "Review repair";
+    })[classification.mode] || "Review repair";
   return `${prefix}: ${item.title}`;
 }
 
+/** @param {RepairItem} item @param {RepairClassification} classification */
 function generatedProposalSummary(item, classification) {
   const fix = item.fix || "Look at what the audit found and decide whether to fix it.";
   return compactText(`${classification.reason} ${fix}`, 700);
 }
 
+/** @param {RepairItem} item @param {RepairClassification} classification */
 function acceptanceForMode(item, classification) {
   if (classification.mode === "unsupported")
     return "Don't sell this as a done-for-you fix until there is a safe way to make it.";
@@ -191,6 +204,7 @@ function acceptanceForMode(item, classification) {
   return "You approve the task, the change is written down, and a rerun shows the problem gone or marked as accepted.";
 }
 
+/** @param {unknown} value @param {string} [fallback] */
 function normalizeRepairExecutionMode(value, fallback = "manual_task") {
   const mode = String(value || "")
     .trim()
@@ -198,14 +212,17 @@ function normalizeRepairExecutionMode(value, fallback = "manual_task") {
   return REPAIR_EXECUTION_MODES.has(mode) ? mode : fallback;
 }
 
+/** @param {string} [value] @param {string[]} [needles] */
 const hasAny = (value = "", needles = []) => needles.some((needle) => value.includes(needle));
 
+/** @param {unknown} [value] @param {number} [max] */
 const compactText = (value = "", max = 500) =>
   String(value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
+/** @param {unknown} [value] */
 function slugify(value = "") {
   const slug = String(value || "")
     .toLowerCase()

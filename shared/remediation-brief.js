@@ -1,10 +1,19 @@
 import { hostname } from "./url.js";
 
+/** @typedef {import("./repair-types").StoredReport} StoredReport */
+/** @typedef {import("./repair-types").StoredFinding} StoredFinding */
+/** @typedef {import("./repair-types").StoredRepairPlanItem} StoredRepairPlanItem */
+/** @typedef {import("./repair-types").StoredReportDelta} StoredReportDelta */
+/** @typedef {ReturnType<typeof repairQueueItem>} RemediationRepair */
+
+/** @type {Record<string, number>} */
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2, good: 3 };
 
+/** @param {StoredReport} [report] */
 export function buildRemediationBrief(report = {}) {
   const issues = issueQueue(report);
   const repairPlan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
+  /** @type {Set<StoredFinding>} */
   const usedIssues = new Set();
   const plannedQueue = repairPlan.map((plan, index) => {
     const issue = issues.find((item) => !usedIssues.has(item) && sameIssue(plan, item)) || {};
@@ -15,6 +24,7 @@ export function buildRemediationBrief(report = {}) {
     .filter((issue) => !usedIssues.has(issue))
     .map((issue, index) => repairQueueItem({ issue, plan: {}, index: plannedQueue.length + index, report }));
   const priorityQueue = [...plannedQueue, ...findingQueue].slice(0, 8);
+  /** @type {Partial<StoredReportDelta>} */
   const delta = report.reportDelta || report.report_delta || {};
 
   return {
@@ -56,6 +66,7 @@ export function buildRemediationBrief(report = {}) {
   };
 }
 
+/** @param {{ issue?: StoredFinding, plan?: StoredRepairPlanItem, index?: number, report?: StoredReport }} input */
 const repairQueueItem = ({ issue = {}, plan = {}, index = 0, report = {} }) => ({
   id: issue.id || plan.id || `repair-${index + 1}`,
   priority: index + 1,
@@ -71,11 +82,13 @@ const repairQueueItem = ({ issue = {}, plan = {}, index = 0, report = {} }) => (
   acceptanceChecks: acceptanceChecksFor(issue, plan, report)
 });
 
+/** @param {StoredReport} [report] */
 const issueQueue = (report = {}) =>
   (report.findings || [])
     .filter((finding) => finding?.severity && finding.severity !== "good")
-    .sort((a, b) => (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9));
+    .sort((a, b) => (SEVERITY_RANK[a.severity || ""] ?? 9) - (SEVERITY_RANK[b.severity || ""] ?? 9));
 
+/** @param {StoredRepairPlanItem} [plan] @param {StoredFinding} [issue] */
 function sameIssue(plan = {}, issue = {}) {
   const planIssueId = clean(plan.findingId || plan.issueId);
   const issueId = clean(issue.id);
@@ -94,13 +107,16 @@ function sameIssue(plan = {}, issue = {}) {
   return true;
 }
 
+/** @param {StoredFinding} [issue] */
 const hasIssue = (issue = {}) => Boolean(issue.id || issue.title || issue.pageUrl || issue.evidence);
 
+/** @param {unknown} [value] */
 const clean = (value = "") =>
   String(value || "")
     .trim()
     .toLowerCase();
 
+/** @param {StoredFinding} [issue] @param {StoredRepairPlanItem} [plan] @param {StoredReport} [report] */
 function acceptanceChecksFor(issue = {}, plan = {}, report = {}) {
   const checks = [
     "Rerun the saved audit and check this problem is fixed, less severe, or marked as not applicable.",
@@ -119,6 +135,7 @@ function acceptanceChecksFor(issue = {}, plan = {}, report = {}) {
   return [...new Set(checks)].slice(0, 5);
 }
 
+/** @param {RemediationRepair[]} [priorityQueue] @param {Partial<StoredReportDelta>} [delta] */
 function nextActions(priorityQueue = [], delta = {}) {
   if (!priorityQueue.length) {
     return [

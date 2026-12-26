@@ -3,7 +3,6 @@ TS2322: Type '() => Promise<{ ok: true; } | { ok: false; error: string; resetAt:
 TS2322: Type '() => Promise<{ ok: true; } | { ok: false; error: string; resetAt: string; bucket: string; }>' is not assignable to type 'null | undefined'.
 TS2322: Type '{ headline: string; wins: string[]; problems: string[]; nextSteps: string[]; labels: { eyebrow: string; wins: string; problems: string; nextSteps:
 TS2322: Type '{ headline: string; wins: string[]; problems: string[]; nextSteps: string[]; labels: { eyebrow: string; wins: string; problems: string; nextSteps:
-TS2322: Type '{ headline: string; wins: string[]; problems: string[]; nextSteps: string[]; labels: { eyebrow: string; wins: string; problems: string; nextSteps:
 TS2339: Property 'SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET' does not exist on type '{}'.
 TS2339: Property 'SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET' does not exist on type '{}'.
 TS2339: Property 'SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET' does not exist on type '{}'.

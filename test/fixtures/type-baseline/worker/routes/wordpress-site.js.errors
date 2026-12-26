@@ -22,9 +22,6 @@ TS2339: Property 'response' does not exist on type '{ response?: Response | unde
 TS2339: Property 'response' does not exist on type '{ response?: Response | undefined; access?: object | undefined; } | { access: object | undefined; report: an
 TS2339: Property 'status' does not exist on type '{}'.
 TS2339: Property 'status' does not exist on type '{}'.
-TS2345: Argument of type 'string' is not assignable to parameter of type 'undefined'.
-TS2345: Argument of type '{ autoRedirects: boolean; ga4Id: string; dashboardUrl: string; dashboardToken: string; dashboardConnection: any; }' is not assignable 
-TS2345: Argument of type '{ from: string; to: string; code?: number | undefined; }[]' is not assignable to parameter of type 'undefined'.
 TS7006: Parameter 'connectionId' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
@@ -33,7 +30,6 @@ TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
 TS7006: Parameter 'error' implicitly has an 'any' type.
-TS7006: Parameter 'item' implicitly has an 'any' type.
 TS7006: Parameter 'page' implicitly has an 'any' type.
 TS7006: Parameter 'page' implicitly has an 'any' type.
 TS7006: Parameter 'params' implicitly has an 'any' type.

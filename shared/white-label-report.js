@@ -18,6 +18,25 @@ import { clientReportTopHtml, shortClientDate } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
 import { reportReviewThemes } from "./review-themes.js";
 
+/** @typedef {import("./repair-types").StoredReport} StoredReport */
+/** @typedef {import("./repair-types").StoredFinding} StoredFinding */
+/** @typedef {import("./repair-types").StoredReportDelta} StoredReportDelta */
+/** @typedef {import("./repair-types").BrandingInput} BrandingInput */
+/** @typedef {import("./repair-types").ReportShare} ReportShare */
+/** @typedef {import("./repair-types").ReportLocale} ReportLocale */
+/** @typedef {import("./repair-types").ClientSummary} ClientSummary */
+/** @typedef {import("./repair-types").ImplementationRate} ImplementationRate */
+/** @typedef {import("./repair-types").PeerBenchmark} PeerBenchmark */
+/** @typedef {import("./repair-types").AiTraffic} AiTraffic */
+/** @typedef {import("./repair-types").ClientAiVisibility} ClientAiVisibility */
+/** @typedef {import("./client-locale.js").ClientTranslator} ClientTranslator */
+/** @template T @typedef {import("./repair-types").MaybeSection<T>} MaybeSection */
+/** @typedef {import("./resource-waterfall.js").ResourceWaterfall} ResourceWaterfall */
+/** @typedef {ReturnType<typeof normalizeBrandingInput>} Branding */
+/** @typedef {Parameters<typeof import("./review-themes.js").reportReviewThemes>[0]} ReviewThemesResult */
+/** @typedef {NonNullable<ReturnType<typeof import("./review-themes.js").reportReviewThemes>>} ReportReviewThemes */
+/** @typedef {{ title?: string, estimatedEffort?: string, workType?: string, proof?: string, fix?: string, acceptance?: unknown }} RepairOpportunity */
+
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
 
@@ -37,6 +56,7 @@ export function defaultBranding() {
   });
 }
 
+/** @param {BrandingInput} [input] @param {BrandingInput} [fallback] */
 export function normalizeBrandingInput(input = {}, fallback = {}) {
   return {
     agencyName:
@@ -58,6 +78,7 @@ export function normalizeBrandingInput(input = {}, fallback = {}) {
   };
 }
 
+/** @param {{ report?: StoredReport, branding?: BrandingInput, share?: ReportShare }} [input] */
 export function whiteLabelReportFilename({ report = {}, branding = {}, share = {} } = {}) {
   const brand = normalizeBrandingInput(branding);
   const host = bareHost(report.url || report.origin || "") || "seo-report";
@@ -75,6 +96,9 @@ export function whiteLabelReportFilename({ report = {}, branding = {}, share = {
   return `${pieces.join("-") || "seo-audit-report"}.pdf`;
 }
 
+/** @typedef {{ report?: StoredReport, branding?: BrandingInput, share?: ReportShare, origin?: string, locked?: boolean, gone?: boolean, error?: string, includeDraftBriefs?: boolean, clientSummary?: ClientSummary | null, implementation?: ImplementationRate | null, peerBenchmark?: PeerBenchmark | null, aiVisibility?: ClientAiVisibility | null, aiTraffic?: AiTraffic | null, reviewThemes?: ReviewThemesResult, extraSection?: string, locale?: ReportLocale | null }} WhiteLabelReportInput */
+
+/** @param {WhiteLabelReportInput} [input] */
 export function buildWhiteLabelReportHtml({
   report = {},
   branding = {},
@@ -175,9 +199,11 @@ export function buildWhiteLabelReportHtml({
   const topFindings = findings.slice(0, 12);
   const repairPlan = (report.repairPlan || []).slice(0, 10);
   const timeZone = cleanTimeZone(locale?.timeZone) || "UTC";
+  /** @param {string | undefined} value */
   const shortDay = (value) => (validDate(value) ? shortClientDate(value, t.language, { year: true, timeZone }) : "");
   const crawlDay = shortDay(report.scannedAt || report.createdAt || "");
   const pdfInHeading = Boolean(topFindings.length && !served);
+  /** @param {string} html @param {string} [source] */
   const crawled = (html, source = t("source_crawl")) => withSource(html, source, crawlDay, t);
   const performance = report.performance || null;
   const resourceWaterfall = report.resourceWaterfall || report.pages?.[0]?.resourceWaterfall || null;
@@ -233,7 +259,7 @@ export function buildWhiteLabelReportHtml({
             }
           </aside>
         </section>
-        ${clientReportTopHtml({ report, served, pagesScanned, maxPages, crawlDay, t, timeZone })}
+        ${clientReportTopHtml({ report, served: Boolean(served), pagesScanned, maxPages, crawlDay, t, timeZone })}
 
         <section class="meta-grid" aria-label="${escapeHtml(t("auditSummary"))}">
           ${metric(t("pages"), `${pagesScanned}${maxPages ? `/${maxPages}` : ""}`)}
@@ -345,6 +371,7 @@ export function buildWhiteLabelReportHtml({
   });
 }
 
+/** @param {import("./repair-types").StoredRepairPlanItem} [fix] */
 function repairEffortLine(fix = {}) {
   const effort = String(fix.estimatedEffort || "").replace(/(\d)\s*-\s*(\d)/g, "$1–$2");
   const work = String(fix.workType || "");
@@ -352,6 +379,7 @@ function repairEffortLine(fix = {}) {
   return parts.length ? `<span>${escapeHtml(parts.join(" · "))}</span>` : "";
 }
 
+/** @param {Branding} brand @param {ClientTranslator} t @param {string} day */
 function reportFooterHtml(brand, t, day) {
   const note =
     brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT
@@ -361,7 +389,9 @@ function reportFooterHtml(brand, t, day) {
   return `<footer><span>${note}</span>${scanned ? `<span>${scanned}</span>` : ""}</footer>`;
 }
 
+/** @param {{ branding: Branding, title: string, description: string, url?: string }} input */
 function socialMeta({ branding, title, description, url = "" }) {
+  /** @param {string} property @param {string} content */
   const tag = (property, content) => `<meta property="${property}" content="${escapeHtml(content)}" />`;
   return [
     tag("og:type", "website"),
@@ -376,6 +406,7 @@ function socialMeta({ branding, title, description, url = "" }) {
     .join("\n    ");
 }
 
+/** @param {{ title: string, branding: BrandingInput, body: string, language?: string, social?: string, scheme?: string }} input */
 function fullHtml({ title, branding, body, language = "en", social = "", scheme = "light" }) {
   const brand = normalizeBrandingInput(branding);
   const auto = scheme === "auto";
@@ -678,8 +709,10 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
 </html>`;
 }
 
+/** @param {ClientSummary | null} summary @param {ClientTranslator} [t] */
 function clientSummarySection(summary, t = clientTranslator("en")) {
   if (!summary?.headline) return "";
+  /** @param {string} title @param {string[] | undefined} items */
   const list = (title, items) =>
     items?.length
       ? `<h3>${escapeHtml(title)}</h3><ul class="url-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
@@ -697,11 +730,13 @@ function clientSummarySection(summary, t = clientTranslator("en")) {
         </section>`;
 }
 
+/** @template {{ logoUrl: string }} B @param {B} branding @param {string} origin @returns {B} */
 function withAbsoluteLogo(branding, origin) {
   if (!origin || !branding.logoUrl?.startsWith("/") || branding.logoUrl.startsWith("//")) return branding;
   return { ...branding, logoUrl: `${origin.replace(/\/+$/, "")}${branding.logoUrl}` };
 }
 
+/** @param {Branding} branding @param {ClientTranslator} [t] @param {string} [label] */
 function brandHeader(branding, t = clientTranslator("en"), label = "") {
   const logo = branding.logoUrl
     ? `<span class="brand-logo"><img src="${escapeHtml(branding.logoUrl)}" alt="" /></span>`
@@ -719,6 +754,7 @@ function brandHeader(branding, t = clientTranslator("en"), label = "") {
   `;
 }
 
+/** @template T @param {T[]} repairs @param {string} empty @param {(item: T) => string[]} lines @param {string} [listClass] */
 const repairList = (repairs, empty, lines, listClass = "repair-list") =>
   repairs.length
     ? `<ol class="${listClass}">${repairs
@@ -732,6 +768,7 @@ const repairList = (repairs, empty, lines, listClass = "repair-list") =>
         .join("")}</ol>`
     : `<p class="muted">${empty}</p>`;
 
+/** @param {RepairOpportunity[]} repairs @param {string} title @param {string} effort @param {string} work @param {string} proof @param {string} empty @param {string} [listClass] */
 const effortRepairs = (repairs, title, effort, work, proof, empty, listClass) =>
   repairList(
     repairs,
@@ -744,11 +781,14 @@ const effortRepairs = (repairs, title, effort, work, proof, empty, listClass) =>
     listClass
   );
 
+/** @param {unknown} value */
 const breakable = (value) => escapeHtml(String(value)).replace(/\.(?=[a-z])/gi, ".<wbr>");
 
+/** @param {string} label @param {unknown} value */
 const metric = (label, value) =>
   `<div class="metric${String(value).length > 12 ? " metric-long" : ""}"><strong>${breakable(value)}</strong><span>${escapeHtml(label)}</span></div>`;
 
+/** @param {{ report: StoredReport, findings: StoredFinding[], pagesScanned: number, t?: ClientTranslator }} input */
 function summaryCopy({ report, findings, pagesScanned, t = clientTranslator("en") }) {
   const critical = Number(report.summary?.critical || 0);
   const warnings = Number(report.summary?.warnings || 0);
@@ -756,8 +796,10 @@ function summaryCopy({ report, findings, pagesScanned, t = clientTranslator("en"
   return findings.length ? t("summaryIssues", { pages, critical, warnings }) : t("summaryClean", { pages });
 }
 
+/** @param {MaybeSection<StoredReport["crawlInventory"]>} [inventory] */
 function crawlInventorySection(inventory = {}) {
-  if (!["ready", "empty"].includes(inventory?.status)) return "";
+  if (!inventory || !["ready", "empty"].includes(inventory.status)) return "";
+  /** @type {{ urlsDiscovered?: number, renderedPagesCovered?: number, renderedPagesScanned?: number, coveragePercent?: number, sitemapsFetched?: number, inventoryLimit?: number }} */
   const summary = inventory.summary || {};
   const sampleUrls = (inventory.sampleUrls || []).slice(0, 8);
   return `
@@ -779,6 +821,7 @@ function crawlInventorySection(inventory = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["renderedCrawlScale"]>} [plan] */
 function renderedCrawlScaleSection(plan = {}) {
   if (plan?.status !== "ready") return "";
   const summary = plan.summary || {};
@@ -805,6 +848,7 @@ function renderedCrawlScaleSection(plan = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["crawlIntelligence"]>} [audit] */
 function crawlIntelligenceSection(audit = {}) {
   if (audit?.status !== "ready") return "";
   const summary = audit.summary || {};
@@ -828,8 +872,10 @@ function crawlIntelligenceSection(audit = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReportDelta>} [delta] @param {ClientTranslator} [t] */
 function reportDeltaSection(delta = {}, t = clientTranslator("en")) {
-  if (!["ready", "first_run"].includes(delta?.status)) return "";
+  if (!delta || !["ready", "first_run"].includes(delta.status)) return "";
+  /** @type {{ scoreDelta?: number, issuesDelta?: number, fixedIssuesCount?: number, newIssuesCount?: number, persistentIssuesCount?: number }} */
   const summary = delta.summary || {};
   if (delta.status === "first_run") {
     return `
@@ -844,16 +890,19 @@ function reportDeltaSection(delta = {}, t = clientTranslator("en")) {
   }
   const fixedIssues = (delta.fixedIssues || []).slice(0, 5);
   const newIssues = (delta.newIssues || []).slice(0, 5);
-  const shown = [
+  /** @type {[string, number | undefined, ((value: number) => string)?][]} */
+  const rows = [
     ["tileScoreChange", summary.scoreDelta, signed],
     ["tileIssueChange", summary.issuesDelta, signed],
     ["tileFixed", summary.fixedIssuesCount],
     ["tileNew", summary.newIssuesCount],
     ["tileStillOpen", summary.persistentIssuesCount]
-  ].filter(([, value]) => typeof value === "number");
+  ];
+  const shown = rows.filter(([, value]) => typeof value === "number");
   const tiles = (shown.length === 1 && shown[0][0] === "tileScoreChange" ? [] : shown)
-    .map(([label, value, format]) => metric(t(label), format ? format(value) : value))
+    .map(([label, value, format]) => metric(t(label), format ? format(Number(value)) : value))
     .join("");
+  /** @param {{ title?: string, pageLabel?: string | null }[]} issues */
   const issueList = (issues) =>
     `<ul class="url-list">${issues.map((issue) => `<li>${escapeHtml(issue.title || t("issueFallback"))}${issue.pageLabel ? ` - ${escapeHtml(issue.pageLabel)}` : ""}</li>`).join("")}</ul>`;
   const points = { points: Math.abs(Number(summary.scoreDelta) || 0) };
@@ -861,7 +910,7 @@ function reportDeltaSection(delta = {}, t = clientTranslator("en")) {
     <section class="section cl-delta">
       <div class="section-title">
         <p class="eyebrow">${escapeHtml(t("historyEyebrow"))}</p>
-        <h2>${escapeHtml(summary.scoreDelta > 0 ? t("historyUp", points) : summary.scoreDelta < 0 ? t("historyDown", points) : t("historySame"))}</h2>
+        <h2>${escapeHtml(Number(summary.scoreDelta) > 0 ? t("historyUp", points) : Number(summary.scoreDelta) < 0 ? t("historyDown", points) : t("historySame"))}</h2>
       </div>
       <p>${escapeHtml(t("historyCompared"))}</p>
       ${tiles ? `<div class="meta-grid cl-history">${tiles}</div>` : ""}
@@ -871,7 +920,11 @@ function reportDeltaSection(delta = {}, t = clientTranslator("en")) {
   `;
 }
 
+/** @typedef {{ display?: string, displayValue?: string, category?: string, value?: unknown }} LabMetric */
+
+/** @param {NonNullable<StoredReport["performance"]>} performance */
 function performanceSection(performance) {
+  /** @type {{ largestContentfulPaint?: LabMetric, totalBlockingTime?: LabMetric, cumulativeLayoutShift?: LabMetric, speedIndex?: LabMetric, [metric: string]: unknown }} */
   const metrics = performance.labMetrics || {};
   return `
     <section class="section">
@@ -890,8 +943,10 @@ function performanceSection(performance) {
   `;
 }
 
+/** @param {MaybeSection<Partial<ResourceWaterfall>>} [waterfall] */
 function resourceWaterfallSection(waterfall = {}) {
-  if (!["ready", "empty"].includes(waterfall?.status)) return "";
+  if (!waterfall || !["ready", "empty"].includes(String(waterfall.status))) return "";
+  /** @type {Partial<ResourceWaterfall["summary"]>} */
   const summary = waterfall.summary || {};
   const repairs = (waterfall.repairOpportunities || []).slice(0, 4);
   return `
@@ -919,6 +974,7 @@ function resourceWaterfallSection(waterfall = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["competitorBenchmark"]>} [benchmark] */
 function competitorBenchmarkSection(benchmark = {}) {
   if (benchmark?.status !== "ready" || !benchmark.competitors?.length) return "";
   const repairs = (benchmark.repairOpportunities || []).slice(0, 5);
@@ -943,8 +999,10 @@ function competitorBenchmarkSection(benchmark = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["backlinkAudit"]>} [audit] */
 function backlinkAuditSection(audit = {}) {
   if (audit?.status !== "ready" || !audit.rows?.length) return "";
+  /** @type {{ repairOpportunityCount?: number, imported?: number, live?: number, lost?: number, toxicRisk?: number, brokenTargets?: number }} */
   const summary = audit.summary || {};
   const repairs = (audit.repairOpportunities || []).slice(0, 5);
   const fromBing = audit.source === "bing-webmaster";
@@ -967,8 +1025,10 @@ function backlinkAuditSection(audit = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["localSeoAudit"]>} [audit] */
 function localSeoAuditSection(audit = {}) {
   if (audit?.status !== "ready") return "";
+  /** @type {{ enabled?: boolean, repairOpportunityCount?: number, napFieldsFoundOnSite?: number, napFieldsSupplied?: number, localSchemaFound?: boolean, googleBusinessProfileLinked?: boolean, citationRowsPassed?: number, citationRowsChecked?: number, localKeywordsCovered?: number, localKeywordsChecked?: number }} */
   const summary = audit.summary || {};
   const repairs = (audit.repairOpportunities || []).slice(0, 5);
   return `
@@ -990,31 +1050,38 @@ function localSeoAuditSection(audit = {}) {
   `;
 }
 
+/** @param {unknown} value */
 const signedPct = (value) =>
   value === null || value === undefined || !Number.isFinite(Number(value))
     ? ""
     : ` (${Number(value) > 0 ? "+" : ""}${Math.round(Number(value))}%)`;
 
+/** @param {{ row: number, col: number, rank: number | null }[]} [cells] */
 function gridHeatSvg(cells = []) {
   if (!cells.length) return "";
   const rows = Math.max(...cells.map((cell) => cell.row)) + 1;
   const cols = Math.max(...cells.map((cell) => cell.col)) + 1;
   const size = 18;
-  const fill = (rank) => (rank > 0 && rank <= 3 ? "#1f8a4c" : rank > 0 && rank <= 10 ? "#d9a21b" : "#c8413b");
+  /** @param {number | null} rank */
+  const fill = (rank) =>
+    Number(rank) > 0 && Number(rank) <= 3 ? "#1f8a4c" : Number(rank) > 0 && Number(rank) <= 10 ? "#d9a21b" : "#c8413b";
   const boxes = cells
     .map(
       (cell) =>
-        `<rect x="${cell.col * size + 1}" y="${cell.row * size + 1}" width="${size - 2}" height="${size - 2}" rx="3" fill="${fill(cell.rank)}"><title>${cell.rank > 0 ? `#${cell.rank}` : "Not in top 20"}</title></rect>`
+        `<rect x="${cell.col * size + 1}" y="${cell.row * size + 1}" width="${size - 2}" height="${size - 2}" rx="3" fill="${fill(cell.rank)}"><title>${Number(cell.rank) > 0 ? `#${cell.rank}` : "Not in top 20"}</title></rect>`
     )
     .join("");
   return `<svg role="img" aria-label="Map rank grid: green is top 3, amber is 4 to 10, red is lower" width="${cols * size}" height="${rows * size}" viewBox="0 0 ${cols * size} ${rows * size}">${boxes}</svg>`;
 }
 
+/** @param {number | null | undefined} value */
 const sharePct = (value) => (value === null || value === undefined ? "No data" : `${value}%`);
 
+/** @param {ReportReviewThemes | null} themes */
 function reviewThemesBlock(themes) {
   if (!themes) return "";
   const rivals = themes.rivals > 0;
+  /** @param {ReportReviewThemes["rows"][number]} row @param {"praiseQuote" | "complaintQuote"} field @param {string} label */
   const quote = (row, field, label) =>
     row.you[field]
       ? `<li><strong>${escapeHtml(label)}, ${escapeHtml(row.label.toLowerCase())}:</strong> "${escapeHtml(row.you[field])}"</li>`
@@ -1047,6 +1114,7 @@ function reviewThemesBlock(themes) {
       ${quotes ? `<ul class="url-list">${quotes}</ul>` : ""}`;
 }
 
+/** @param {StoredReport} [report] @param {ReportReviewThemes | null} [themes] */
 function localResultsSection(report = {}, themes = null) {
   const depth = report.localDepth?.status === "ready" ? report.localDepth : null;
   const pack = report.localSeoPack?.status === "ready" ? report.localSeoPack : null;
@@ -1131,6 +1199,7 @@ function localResultsSection(report = {}, themes = null) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["keywordRankAudit"]>} [audit] */
 function keywordRankAuditSection(audit = {}) {
   if (audit?.status !== "ready") return "";
   const summary = audit.summary || {};
@@ -1157,26 +1226,36 @@ function keywordRankAuditSection(audit = {}) {
   `;
 }
 
+/** @param {unknown} value */
 const percent = (value) => `${Math.round(Number(value || 0) * 1000) / 10}%`;
+/** @param {unknown} value */
 const position = (value) => (Number(value) > 0 ? String(Math.round(Number(value) * 10) / 10) : "n/a");
+/** @param {unknown} value */
 const count = (value) => Number(value || 0).toLocaleString("en-US");
 
 const RANKING_ROWS = 15;
 
+/** @param {{ position?: unknown } | undefined} row */
 const rankCell = (row) => {
   if (!row) return "Waiting";
   return Number(row.position) > 0 ? `#${Math.round(Number(row.position))}` : "Not in top 10";
 };
 
+/** @param {number[]} values */
 const averageOf = (values) =>
   values.length ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10 : null;
 
+/** @typedef {{ keyword?: string, tags?: string[], position?: unknown, previousPosition?: unknown }} RankKeywordRow */
+
+/** @param {RankKeywordRow[]} [keywords] */
 export function rankGroupRows(keywords = []) {
+  /** @type {Map<string, RankKeywordRow[]>} */
   const groups = new Map();
   for (const row of keywords) {
     for (const tag of Array.isArray(row?.tags) ? row.tags : []) {
       if (!groups.has(tag)) groups.set(tag, []);
-      groups.get(tag).push(row);
+      /** @description The line above created the tag's list. */
+      /** @type {RankKeywordRow[]} */ (groups.get(tag)).push(row);
     }
   }
   return [...groups.entries()]
@@ -1190,16 +1269,18 @@ export function rankGroupRows(keywords = []) {
         keywords: rows.length,
         average: averageOf(now),
         top10: now.filter((value) => value <= 10).length,
-        change: before === null ? null : Math.round((before - after) * 10) / 10
+        change: before === null || after === null ? null : Math.round((before - after) * 10) / 10
       };
     })
     .sort((a, b) => b.keywords - a.keywords || a.tag.localeCompare(b.tag))
     .slice(0, 12);
 }
 
+/** @param {RankKeywordRow[]} [keywords] */
 function rankGroupsTable(keywords = []) {
   const groups = rankGroupRows(keywords);
   if (!groups.length) return "";
+  /** @param {number | null} value */
   const change = (value) => (value === null || value === 0 ? "–" : `${value > 0 ? "▲" : "▼"} ${Math.abs(value)}`);
   return `
       <table>
@@ -1213,6 +1294,7 @@ function rankGroupsTable(keywords = []) {
       </table>`;
 }
 
+/** @param {RankKeywordRow[]} [keywords] */
 function rankTrendSvg(keywords = []) {
   const points = rankTrend(keywords).slice(-90);
   if (points.length < 2) return "";
@@ -1220,13 +1302,16 @@ function rankTrendSvg(keywords = []) {
   const height = 120;
   const pad = 8;
   const top = Math.min(100, Math.max(10, Math.ceil(Math.max(...points.map((point) => point.visibility)) / 10) * 10));
+  /** @param {number} index */
   const x = (index) => pad + (index * (width - pad * 2)) / (points.length - 1);
+  /** @param {number} value */
   const y = (value) => pad + (height - pad * 2) * (1 - value / top);
   const line = points
     .map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(point.visibility).toFixed(1)}`)
     .join("");
   const first = points[0];
-  const last = points.at(-1);
+  /** @description The trend has at least two points here. */
+  const last = /** @type {typeof first} */ (points.at(-1));
   return `
       <svg class="ai-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(`Visibility ${first.visibility}% on ${first.day}, ${last.visibility}% on ${last.day}`)}">
         <line x1="${pad}" x2="${width - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" />
@@ -1235,6 +1320,7 @@ function rankTrendSvg(keywords = []) {
       <p class="muted">${escapeHtml(`Visibility ${first.visibility}% on ${first.day}, ${last.visibility}% on ${last.day}. Average position ${first.average} to ${last.average}; top 10 ${first.top10} to ${last.top10}.`)}</p>`;
 }
 
+/** @param {MaybeSection<StoredReport["rankTracking"]>} [rank] */
 export function rankingsSection(rank = {}) {
   if (rank?.status !== "ready") return "";
   const keywords = (rank.keywords || []).filter((row) => row?.keyword).slice(0, RANKING_ROWS);
@@ -1270,6 +1356,7 @@ export function rankingsSection(rank = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["bingOrganic"]>} [bing] */
 function bingOrganicSection(bing = {}) {
   if (bing?.status !== "ready") return "";
   const totals = bing.totals || {};
@@ -1310,6 +1397,7 @@ function bingOrganicSection(bing = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["platformSeoAudit"]>} [audit] */
 function platformSeoAuditSection(audit = {}) {
   if (audit?.status !== "ready") return "";
   const summary = audit.summary || {};
@@ -1333,6 +1421,7 @@ function platformSeoAuditSection(audit = {}) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["aiAnswerReadiness"]>} [audit] @param {boolean} [sampled] */
 function aiAnswerReadinessSection(audit = {}, sampled = false) {
   if (audit?.status !== "ready") return "";
   const summary = audit.summary || {};
@@ -1358,14 +1447,18 @@ function aiAnswerReadinessSection(audit = {}, sampled = false) {
   `;
 }
 
+/** @param {ClientAiVisibility["trend"]} [trend] */
 function aiTrendSvg(trend = []) {
   if (trend.length < 2) return "";
   const width = 560;
   const height = 120;
   const pad = 8;
   const top = Math.max(10, ...trend.flatMap((row) => [row.mentionRate, row.citationRate]));
+  /** @param {number} index */
   const x = (index) => pad + (index * (width - pad * 2)) / (trend.length - 1);
+  /** @param {number} value */
   const y = (value) => pad + (height - pad * 2) * (1 - value / top);
+  /** @param {"mentionRate" | "citationRate"} key */
   const line = (key) =>
     trend.map((row, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(row[key]).toFixed(1)}`).join("");
   return `
@@ -1377,8 +1470,10 @@ function aiTrendSvg(trend = []) {
       <p class="muted ai-trend-key"><span class="ai-key ai-key-named"></span>Named <span class="ai-key ai-key-cited"></span>Cited \u00b7 ${escapeHtml(String(trend.length))} checks</p>`;
 }
 
+/** @param {unknown} value */
 const cell = (value) => `<td>${escapeHtml(String(value))}</td>`;
 
+/** @param {ClientAiVisibility} ai */
 function aiToneSection(ai) {
   const sentiment = ai.sentiment;
   if (!sentiment) return "";
@@ -1415,10 +1510,13 @@ function aiToneSection(ai) {
       ${drivers}`;
 }
 
+/** @param {ClientAiVisibility | null} ai */
 function aiVisibilitySection(ai) {
   if (!ai) return "";
+  /** @param {"mentionRate" | "citationRate" | "share"} key */
   const change = (key) =>
     ai.change ? ` (${signed(ai.change[key])}${ai.withinNoise?.[key] ? ", within normal variation" : ""})` : "";
+  /** @param {number} value @param {import("./repair-types").RateRange | undefined} range */
   const ranged = (value, range) => `${value}%${range ? ` (${range.low}\u2013${range.high}%)` : ""}`;
   const engines = ai.engines.length
     ? `<table>
@@ -1431,6 +1529,7 @@ function aiVisibilitySection(ai) {
           .join("")}</tbody>
       </table>`
     : "";
+  /** @param {number | null | undefined} value */
   const pctText = (value) => (value === null || value === undefined ? "\u2014" : `${value}%`);
   const nonBranded = ai.segments?.find((row) => row.key === "nonbranded:all");
   const segments = nonBranded
@@ -1489,9 +1588,12 @@ function aiVisibilitySection(ai) {
   `;
 }
 
+/** @param {AiTraffic | null | undefined} traffic @param {ClientTranslator} [t] @param {{ tables?: boolean }} [options] */
 export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = true } = {}) {
   const { referrals = null, crawlers = null, answers = null } = traffic || {};
   const crawls = (crawlers?.engines || []).reduce((total, row) => total + row.crawls, 0);
+  /** @description Read only where crawls is above zero, which needs crawler rows. */
+  const crawled = /** @type {NonNullable<typeof crawlers>} */ (crawlers);
   const metrics = [
     referrals ? metric(t("aiSessions"), count(referrals.sessions)) : "",
     referrals ? metric(t("aiKeyEvents"), count(referrals.keyEvents)) : "",
@@ -1504,11 +1606,14 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
     answers?.bing ? metric(t("copilotCitations"), count(answers.bing.citations)) : ""
   ].join("");
   if (!metrics) return "";
+  /** @param {string[]} heads @param {unknown[][]} rows */
   const table = (heads, rows) =>
     `<table><thead><tr>${heads.map((head) => `<th>${escapeHtml(head)}</th>`).join("")}</tr></thead><tbody>${rows
       .map((row) => `<tr>${row.map(cell).join("")}</tr>`)
       .join("")}</tbody></table>`;
   const sources = answers ? Object.values(answers) : [];
+  /** @description Read only where sources is not empty, which needs answer totals. */
+  const answered = /** @type {NonNullable<typeof answers>} */ (answers);
   return `
       <div class="meta-grid">${metrics}</div>
       ${
@@ -1522,17 +1627,17 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
       ${referrals ? sourceNote("Google Analytics 4", rangeLabel(referrals.range?.startDate, referrals.range?.endDate, t), t) : ""}
       ${
         tables && crawls
-          ? `<h3>${escapeHtml(t("aiCrawlsTitle", { days: crawlers.windowDays }))}</h3>${table(
+          ? `<h3>${escapeHtml(t("aiCrawlsTitle", { days: crawled.windowDays }))}</h3>${table(
               [t("aiColAssistant"), t("aiCrawls"), t("aiColVisits"), t("aiColRatio")],
-              crawlers.engines.map((row) => [row.engine, count(row.crawls), count(row.visits), row.ratio ?? "\u2013"])
+              crawled.engines.map((row) => [row.engine, count(row.crawls), count(row.visits), row.ratio ?? "\u2013"])
             )}`
           : ""
       }
-      ${crawls ? sourceNote(t("aiCrawlerSource"), rangeLabel(...crawlWindow(crawlers.windowDays), t), t) : ""}
+      ${crawls ? sourceNote(t("aiCrawlerSource"), rangeLabel(...crawlWindow(crawled.windowDays), t), t) : ""}
       ${
         sources.length
           ? sourceNote(
-              [answers.google && "Google Search Console", answers.bing && "Bing Webmaster Tools"]
+              [answered.google && "Google Search Console", answered.bing && "Bing Webmaster Tools"]
                 .filter(Boolean)
                 .join(", "),
               rangeLabel(
@@ -1550,11 +1655,13 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
       ${sources.some((row) => row.estimated) ? `<p class="source-note">${escapeHtml(t("aiIncludesEstimates"))}</p>` : ""}`;
 }
 
+/** @param {number} days @param {number} [now] @returns {[Date, Date]} */
 const crawlWindow = (days, now = Date.now()) => [new Date(now - (days - 1) * 86_400_000), new Date(now)];
 
+/** @param {AiTraffic | null} traffic @param {ClientTranslator} t */
 function aiTrafficSection(traffic, t) {
   const body = aiTrafficBody(traffic, t);
-  if (!body) return "";
+  if (!body || !traffic) return "";
   const sessions = traffic.referrals?.sessions;
   return `
     <section class="section">
@@ -1567,6 +1674,7 @@ function aiTrafficSection(traffic, t) {
   `;
 }
 
+/** @param {MaybeSection<StoredReport["growthOpportunities"]>} [growth] */
 function growthOpportunitiesSection(growth = {}) {
   if (growth?.status !== "ready" || !growth.opportunities?.length) return "";
   const summary = growth.summary || {};
@@ -1602,12 +1710,14 @@ function growthOpportunitiesSection(growth = {}) {
   `;
 }
 
+/** @param {string | undefined} severity @param {ClientTranslator} t */
 function severityLabel(severity, t) {
   if (!severity) return t("sev_issue");
   const label = t(`sev_${severity}`);
   return label === `sev_${severity}` ? severity : label;
 }
 
+/** @param {StoredFinding} finding @param {ClientTranslator} [t] */
 function findingItem(finding, t = clientTranslator("en")) {
   const proof = finding.proof || finding.evidence || finding.snippet || "";
   const page = finding.page || finding.url || finding.pageUrl || finding.pageLabel || "";
@@ -1627,6 +1737,7 @@ function findingItem(finding, t = clientTranslator("en")) {
   `;
 }
 
+/** @param {StoredFinding} finding @param {string} page @param {ClientTranslator} t */
 function findingPagesMeta(finding, page, t) {
   const listed = [finding.pages, finding.affectedPages, finding.urls].find(
     (list) => Array.isArray(list) && list.length
@@ -1644,6 +1755,7 @@ function findingPagesMeta(finding, page, t) {
   return `<span class="finding-meta">${page ? `<span class="cl-old">${escapeHtml(page)}</span>` : ""}<span class="nl-only">${escapeHtml(label)}</span></span>`;
 }
 
+/** @param {string} url @param {ClientTranslator} t */
 function pageName(url, t) {
   try {
     const parsed = new URL(url);
@@ -1654,6 +1766,7 @@ function pageName(url, t) {
   }
 }
 
+/** @param {StoredFinding} [finding] */
 function defaultFindingAcceptanceCheck(finding = {}) {
   const title = String(finding.title || "").toLowerCase();
   if (title.includes("title")) return "acc_title";
@@ -1667,6 +1780,7 @@ function defaultFindingAcceptanceCheck(finding = {}) {
   return "acc_rerun";
 }
 
+/** @param {ReportPageRow[]} pages @param {ClientTranslator} t */
 function pagesSection(pages, t) {
   if (!pages.length) return "";
   return `<section class="section">
@@ -1678,14 +1792,23 @@ function pagesSection(pages, t) {
         </section>`;
 }
 
+/** @typedef {{ url?: string, status?: unknown, score?: unknown, critical?: unknown, warnings?: unknown, notices?: unknown, title?: string | null, h1?: unknown, h1s?: unknown, rendered?: { title?: string | null, h1?: unknown, h1s?: unknown } | boolean | null }} ReportPageRow */
+/** @typedef {[string, (page: ReportPageRow) => string]} PageColumn */
+
+/** @description A crawled page keeps its rendered facts under rendered; a page summary has only a rendered flag there.
+ * @param {ReportPageRow} page */
+const renderedFacts = (page) => (page.rendered && typeof page.rendered === "object" ? page.rendered : null);
+
+/** @param {ReportPageRow[]} pages @param {ClientTranslator} [t] */
 function pagesTable(pages, t = clientTranslator("en")) {
-  const columns = [
+  const columns = /** @type {PageColumn[]} */ ([
     ["colStatus", (page) => String(page.status ?? "")],
     ["colScore", (page) => String(page.score ?? "")],
     ["colProblems", (page) => String(pageProblemCount(page))],
-    ["colTitle", (page) => page.rendered?.title || page.title || ""],
+    ["colTitle", (page) => renderedFacts(page)?.title || page.title || ""],
     ["H1", (page) => pageH1Text(page)]
-  ].filter(([, read]) => pages.some((page) => read(page) !== ""));
+  ]).filter(([, read]) => pages.some((page) => read(page) !== ""));
+  /** @type {Record<string, string>} */
   const classes = {
     colStatus: "cl-num cl-phone-hide",
     colScore: "cl-num",
@@ -1693,23 +1816,28 @@ function pagesTable(pages, t = clientTranslator("en")) {
     colTitle: "cl-phone-hide",
     H1: "cl-phone-hide"
   };
+  /** @param {string} tag @param {string} key @param {string} html */
   const cell = (tag, key, html) => `<${tag} class="${classes[key]}">${html}</${tag}>`;
+  /** @param {ReportPageRow} page */
   const problems = (page) => {
     const count = pageProblemCount(page);
     return count === "" ? -1 : count;
   };
   const sorted = [...pages].sort((a, b) => problems(b) - problems(a));
+  /** @param {string} key @param {string} value */
   const cellHtml = (key, value) =>
     value === "" && (key === "colTitle" || key === "H1")
       ? `<span class="cell-missing">${escapeHtml(t("cellMissing"))}</span>`
       : escapeHtml(value);
   const heads = columns.map(([key]) => cell("th", key, escapeHtml(key === "H1" ? key : t(key)))).join("");
+  /** @param {ReportPageRow} page */
   const row = (page) => `
           <tr>
             <td>${pagePath(page.url || "", t)}</td>
             ${columns.map(([key, read]) => cell("td", key, cellHtml(key, read(page)))).join("")}
           </tr>`;
   const split = sorted.length > 4;
+  /** @param {ReportPageRow[]} rows @param {string} attrs */
   const body = (rows, attrs) => (rows.length ? `<tbody${attrs}>${rows.map(row).join("")}</tbody>` : "");
   return `
     <table class="pages-table">
@@ -1721,6 +1849,7 @@ function pagesTable(pages, t = clientTranslator("en")) {
   `;
 }
 
+/** @param {string} url @param {ClientTranslator} [t] */
 function pagePath(url, t = clientTranslator("en")) {
   let parsed;
   try {
@@ -1734,21 +1863,26 @@ function pagePath(url, t = clientTranslator("en")) {
   return `<span class="cl-old">${escapeHtml(url)}</span><span class="nl-only">${escapeHtml(shown)}</span>`;
 }
 
+/** @param {ReportPageRow} [page] */
 function pageProblemCount(page = {}) {
   if (page.critical === undefined && page.warnings === undefined) return "";
   return Number(page.critical || 0) + Number(page.warnings || 0) + Number(page.notices || 0);
 }
 
+/** @param {ReportPageRow} [page] */
 function pageH1Text(page = {}) {
-  const value = page.rendered?.h1s || page.rendered?.h1 || page.h1s || page.h1 || "";
+  const rendered = renderedFacts(page);
+  const value = rendered?.h1s || rendered?.h1 || page.h1s || page.h1 || "";
   return Array.isArray(value) ? value.join(", ") : String(value || "");
 }
 
+/** @param {{ displayValue?: string, category?: string, value?: unknown } | null | undefined} metric */
 function metricValue(metric) {
   if (!metric) return "n/a";
   return metric.displayValue || metric.category || String(metric.value ?? "n/a");
 }
 
+/** @param {unknown} name */
 function initials(name) {
   const words = String(name || "SEO")
     .trim()
@@ -1762,11 +1896,13 @@ function initials(name) {
   );
 }
 
+/** @param {unknown} value */
 function cleanColor(value) {
   const text = String(value || "").trim();
   return /^#[0-9a-fA-F]{6}$/.test(text) ? text.toLowerCase() : "";
 }
 
+/** @param {unknown} value */
 function cleanDomain(value) {
   const text = cleanText(value, 120)
     .replace(/^https?:\/\//i, "")
@@ -1775,6 +1911,7 @@ function cleanDomain(value) {
   return /^[a-z0-9.-]+(?::\d+)?$/i.test(text) ? text.toLowerCase() : "";
 }
 
+/** @param {unknown} value */
 function cleanPublicAssetUrl(value) {
   const text = cleanText(value, 500);
   if (!text) return "";
@@ -1789,25 +1926,34 @@ function cleanPublicAssetUrl(value) {
   }
 }
 
+/** @type {Intl.DateTimeFormatOptions} */
 const DAY_FORMAT = { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" };
 
+/** @typedef {string | number | Date | null | undefined} DateInput */
+
+/** @param {DateInput} value */
 function validDate(value) {
   if (!value) return null;
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? `${value}T00:00:00Z` : value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** @param {DateInput} value */
 function dayLabel(value) {
   const date = validDate(value);
   return date ? date.toLocaleDateString("en-GB", DAY_FORMAT) : "";
 }
 
+/** @param {DateInput} start @param {DateInput} end @param {ClientTranslator | null} [t] */
 function rangeLabel(start, end, t = null) {
   const from = validDate(start);
   const to = validDate(end);
   if (t && t.language !== "en") {
     const format = new Intl.DateTimeFormat(t.language, DAY_FORMAT);
-    if (!from || !to) return from || to ? format.format(from || to) : "";
+    if (!from || !to) {
+      const either = from || to;
+      return either ? format.format(either) : "";
+    }
     return from.toISOString().slice(0, 10) === to.toISOString().slice(0, 10)
       ? format.format(to)
       : format.formatRange(from, to);
@@ -1821,32 +1967,40 @@ function rangeLabel(start, end, t = null) {
   return sameYear ? `${head} \u2013 ${dayLabel(to)}` : `${dayLabel(from)} \u2013 ${dayLabel(to)}`;
 }
 
+/** @param {string} source @param {string} [when] @param {ClientTranslator} [t] */
 function sourceNote(source, when = "", t = clientTranslator("en")) {
   if (!source) return "";
   return `<p class="source-note">${escapeHtml(t("sourceLine", { source }))}${when ? ` \u00b7 ${escapeHtml(when)}` : ""}</p>`;
 }
 
+/** @param {string} html @param {string} source @param {string} [when] @param {ClientTranslator} [t] */
 function withSource(html, source, when = "", t = clientTranslator("en")) {
   if (!html || !html.trim()) return html || "";
   const at = html.lastIndexOf("</section>");
   return at === -1 ? html : `${html.slice(0, at)}${sourceNote(source, when, t)}\n${html.slice(at)}`;
 }
 
+/** @param {StoredReport} [report] @param {ClientTranslator} [t] @param {(value: string | undefined) => string} [day] */
 function deltaDates(report = {}, t = clientTranslator("en"), day = dayLabel) {
   const before = report.reportDelta?.previous?.scannedAt;
   const now = report.scannedAt || report.createdAt;
   return before ? t("datesCompared", { before: day(before), now: day(now) }) : day(now);
 }
 
+/** @param {{ status?: string, analysisTimestamp?: string }} performance */
+const pageSpeedTimestamp = (performance) => performance.analysisTimestamp;
+
+/** @param {NonNullable<StoredReport["performance"]>} performance @param {string} crawlDay */
 function performanceWithSource(performance, crawlDay) {
   const fromPageSpeed = performance.status === "success";
   return withSource(
     performanceSection(performance),
     fromPageSpeed ? "Google PageSpeed Insights (mobile lab test)" : "Site crawl (lab timing)",
-    fromPageSpeed ? dayLabel(performance.analysisTimestamp) || crawlDay : crawlDay
+    fromPageSpeed ? dayLabel(pageSpeedTimestamp(performance)) || crawlDay : crawlDay
   );
 }
 
+/** @param {ImplementationRate | null} implementation @param {ClientTranslator} [t] */
 function implementationLine(implementation, t = clientTranslator("en")) {
   if (!implementation || implementation.rate === null || implementation.rate === undefined) return "";
   const rate = `<strong>${escapeHtml(String(implementation.rate))}%</strong>`;
@@ -1855,6 +2009,7 @@ function implementationLine(implementation, t = clientTranslator("en")) {
       ${sourceNote(t("source_audits"), t("implSource", { audits: implementation.audits, range }), t)}`;
 }
 
+/** @param {PeerBenchmark | null} peer @param {unknown} score @param {ClientTranslator} [t] */
 function peerBenchmarkSection(peer, score, t = clientTranslator("en")) {
   if (!peer || peer.scorePercentile === null || peer.scorePercentile === undefined) return "";
   const label = peer.label || "sites";
@@ -1869,6 +2024,7 @@ function peerBenchmarkSection(peer, score, t = clientTranslator("en")) {
       ${sourceNote(t("peerSource"), t("peerWhen", { days: peer.windowDays || 90, day }), t)}`;
 }
 
+/** @param {ImplementationRate | null} implementation @param {PeerBenchmark | null} peer @param {StoredReport} [report] @param {ClientTranslator} [t] */
 function progressSection(implementation, peer, report = {}, t = clientTranslator("en")) {
   const impl = implementationLine(implementation, t);
   const bench = peerBenchmarkSection(peer, report.score, t);
@@ -1885,6 +2041,7 @@ function progressSection(implementation, peer, report = {}, t = clientTranslator
   `;
 }
 
+/** @param {StoredReport["searchPerformance"] | null} search */
 function searchPerformanceSection(search) {
   if (search?.status !== "ready") return "";
   const totals = search.totals || {};
@@ -1907,11 +2064,13 @@ function searchPerformanceSection(search) {
   `;
 }
 
+/** @param {StoredReport["cruxHistory"] | null} history */
 function cruxSection(history) {
   if (history?.status !== "ready") return "";
   const site = (history.sites || []).find((row) => row.own);
   if (!site) return "";
   const trend = site.trend || {};
+  /** @param {number | null | undefined} value */
   const seconds = (value) => (value === null || value === undefined ? "n/a" : `${(Number(value) / 1000).toFixed(2)} s`);
   const cls = trend.cls?.latest;
   return `

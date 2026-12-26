@@ -13,6 +13,35 @@ import { clicksAtStake } from "./proof-forecast.js";
 import { reportServedError } from "./served-error.js";
 import { issuePatternKey, problemPoints } from "./fix-patterns.js";
 
+/** @typedef {"critical" | "warning" | "notice"} Severity */
+/** @typedef {{ id?: unknown, title?: unknown, severity?: unknown, pageUrl?: string, pages?: string[] }} TeaserFinding */
+/** @typedef {import("./post-stack.js").PostStackReport} PostStackReport */
+/** @typedef {NonNullable<Parameters<typeof rankTrackingTeaser>[0]> & NonNullable<PostStackReport["rankTracking"]>} TeaserRankTracking */
+/** @typedef {{ id?: unknown, label?: unknown, pages?: unknown, open?: unknown }} TeaserVertical */
+/** @typedef {{
+ *   id?: string, url?: string, origin?: string, scannedAt?: string, score?: unknown, servedError?: unknown,
+ *   findings?: TeaserFinding[], pages?: PostStackReport["pages"],
+ *   searchPerformance?: Parameters<typeof clicksAtStake>[1],
+ *   summary?: { pagesScanned?: unknown, critical?: unknown, warnings?: unknown, notices?: unknown, guardedFalsePositives?: unknown, totalFindings?: unknown } | null,
+ *   projectedScore?: { from?: unknown, to?: unknown, fixes?: unknown } | null,
+ *   renderCoverage?: { rendered?: unknown } | null,
+ *   keywordIdeas?: { status?: string, ideas: { monthly: number }[] } | null,
+ *   linkProfile?: Parameters<typeof linkProfileTeaser>[0],
+ *   rankTracking?: TeaserRankTracking | null,
+ *   brandAuthority?: { score?: unknown } | null,
+ *   competitorPlaybook?: Parameters<typeof competitorPlaybookTeaser>[0],
+ *   localRankGrid?: Parameters<typeof localRankGridTeaser>[0],
+ *   cruxHistory?: Parameters<typeof cruxHistoryTeaser>[0],
+ *   paidAds?: Parameters<typeof paidAdsTeaser>[0],
+ *   storeMarkup?: { status?: string, score?: unknown, grade?: unknown, products?: unknown } | null,
+ *   verticalAudit?: { status?: string, verticals?: TeaserVertical[] } | null,
+ *   localSeoPack?: Parameters<typeof localSeoPackTeaser>[0],
+ *   localDepth?: Parameters<typeof localDepthTeaser>[0],
+ *   multiLocation?: Parameters<typeof multiLocationTeaser>[0],
+ *   reportDelta?: { pageChanges?: { status?: string, criticalCount?: unknown, changesCount?: unknown } | null } | null
+ * }} TeaserReport */
+
+/** @type {Array<[string, RegExp]>} */
 const AREAS = [
   [
     "Paid ads",
@@ -52,27 +81,33 @@ const TEASER_AREAS = [...AREAS.map(([name]) => name), "Other"];
 
 const PAGE_DETAIL = /https?:\/\/|(?:^|[\s(])\/[\w%~-]|["“”«»]|\{[^}]*\}/;
 
+/** @param {unknown} title */
 function teaserTitle(title) {
   const key = issuePatternKey(title);
   return PAGE_DETAIL.test(key) ? "" : key;
 }
 
+/** @param {unknown} title @returns {string} */
 function teaserArea(title) {
   const text = String(title || "");
   return AREAS.find(([, pattern]) => pattern.test(text))?.[0] || "Other";
 }
 
+/** @param {TeaserReport} [report] */
 function teaserSummary(report = {}) {
   const findings = (Array.isArray(report.findings) ? report.findings : []).filter((finding) =>
     SEVERITIES.includes(String(finding?.severity || ""))
   );
   const points = problemPoints(report);
+  /** @type {Map<string, { area: string } & Record<Severity, number>>} */
   const areas = new Map();
   const counts = { critical: 0, warning: 0, notice: 0 };
+  /** @type {Set<string>} */
   const pages = new Set();
   const stake = clicksAtStake(findings, report.searchPerformance);
   const locked = findings.map((finding, index) => {
-    const severity = String(finding.severity);
+    /** @description findings keeps only those whose severity is one of SEVERITIES */
+    const severity = /** @type {Severity} */ (String(finding.severity));
     const area = teaserArea(finding.title);
     const row = areas.get(area) || { area, critical: 0, warning: 0, notice: 0 };
     row[severity] += 1;
@@ -88,8 +123,10 @@ function teaserSummary(report = {}) {
       clicksAtStake: stake.byFinding.get(String(finding.id)) || 0
     };
   });
+  /** @param {string} severity */
   const rank = (severity) => SEVERITIES.indexOf(severity);
   locked.sort((a, b) => rank(a.severity) - rank(b.severity) || b.scoreGain - a.scoreGain);
+  /** @type {Map<string, { id: string, title: string, severity: string, area: string, pages: number, scoreGain: number }>} */
   const grouped = new Map();
   findings.forEach((finding) => {
     const key = issuePatternKey(finding.title);
@@ -125,6 +162,7 @@ function teaserSummary(report = {}) {
   };
 }
 
+/** @param {TeaserReport} [report] @param {Record<string, unknown>} [extra] */
 function teaseReport(report = {}, extra = {}) {
   const summary = report.summary || {};
   const served = reportServedError(report);
@@ -189,7 +227,11 @@ function teaseReport(report = {}, extra = {}) {
         : null,
     localSeoPack: localSeoPackTeaser(report.localSeoPack),
     localDepth: localDepthTeaser(report.localDepth),
-    multiLocation: multiLocationTeaser(report.multiLocation),
+    multiLocation: multiLocationTeaser(
+      /** @description multiLocationTeaser checks !audit, so a report without the section (undefined) gets null too @type {Parameters<typeof multiLocationTeaser>[0]} */ (
+        report.multiLocation
+      )
+    ),
     pageChanges:
       report.reportDelta?.pageChanges?.status === "ready"
         ? {

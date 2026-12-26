@@ -17,8 +17,14 @@ import { signed, slug } from "./text.js";
 import { isServedErrorReport } from "./served-error.js";
 import { actionModeLabel, actionTypeLabel, block, bullet, fencedBlock, text } from "./repair-implementation-pack.js";
 
+/** @typedef {import("./repair-types").StoredReport} StoredReport */
+/** @typedef {import("./repair-types").RepairActionInput} RepairActionInput */
+/** @typedef {import("./repair-types").RepairItemInput} RepairItemInput */
+/** @typedef {import("./repair-types").RepairDocumentError} RepairDocumentError */
+
 const REPAIR_PROOF_RECEIPT_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
+/** @param {{ report?: StoredReport, item?: RepairItemInput, action?: RepairActionInput, rerunReport?: StoredReport }} [input] */
 function buildRepairProofReceipt({ report = {}, item = {}, action = {}, rerunReport = {} } = {}) {
   const actionId = text(action.id || action.actionId, 160);
   const reportId = text(action.report_id || action.reportId || report.id || item.reportId || item.report_id, 160);
@@ -206,18 +212,21 @@ function buildRepairProofReceipt({ report = {}, item = {}, action = {}, rerunRep
   };
 }
 
+/** @param {string} [reportId] @param {string} [actionId] */
 function repairProofReceiptFilename(reportId = "", actionId = "") {
   const report = slug(reportId, "report", 70);
   const action = slug(actionId, "repair-action", 70);
   return `${report}-${action}-repair-proof.md`.slice(0, 180);
 }
 
+/** @param {StoredReport} [report] @param {StoredReport} [rerunReport] */
 const observedOutcomeLines = (report = {}, rerunReport = {}) => [
   `- Score: ${scoreOutcome(report.score, rerunReport.score)}`,
   `- Issues (excluding confirmed false positives): ${issueCountOutcome(report, rerunReport)}`,
   `- Fixed issues recorded by the rerun report: ${fixedIssuesRecorded(rerunReport)}`
 ];
 
+/** @param {unknown} sourceScore @param {unknown} rerunScore */
 function scoreOutcome(sourceScore, rerunScore) {
   const before = finiteNumber(sourceScore);
   const after = finiteNumber(rerunScore);
@@ -225,6 +234,7 @@ function scoreOutcome(sourceScore, rerunScore) {
   return `${before} -> ${after} (${signed(after - before)})`;
 }
 
+/** @param {StoredReport} [report] @param {StoredReport} [rerunReport] */
 function issueCountOutcome(report = {}, rerunReport = {}) {
   const before = issueCount(report);
   const after = issueCount(rerunReport);
@@ -232,11 +242,13 @@ function issueCountOutcome(report = {}, rerunReport = {}) {
   return `${before} -> ${after} (${signed(after - before)})`;
 }
 
+/** @param {StoredReport} [report] */
 function issueCount(report = {}) {
   if (!Array.isArray(report.findings)) return null;
   return report.findings.filter((finding) => finding?.severity && finding.severity !== "good").length;
 }
 
+/** @param {StoredReport} [rerunReport] */
 function fixedIssuesRecorded(rerunReport = {}) {
   const delta = rerunReport.reportDelta || rerunReport.report_delta;
   if (!delta || typeof delta !== "object") return "not recorded";
@@ -245,6 +257,7 @@ function fixedIssuesRecorded(rerunReport = {}) {
   return String(camel.length + snake.length);
 }
 
+/** @param {unknown} value */
 function finiteNumber(value) {
   if (value === null || value === undefined || typeof value === "boolean") return null;
   if (String(value).trim() === "") return null;
@@ -252,6 +265,7 @@ function finiteNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+/** @param {RepairItemInput} [item] @param {RepairActionInput} [action] */
 const issueFromQueueItem = (item = {}, action = {}) => ({
   ...item,
   id: item.id || item.issueId || item.issue_id || action.issue_id || action.issueId || "",
@@ -260,8 +274,10 @@ const issueFromQueueItem = (item = {}, action = {}) => ({
   source_proof: action.source_proof || action.sourceProof || item.proof || item.evidence || ""
 });
 
+/** @param {string} error @param {number} [status] @returns {RepairDocumentError} */
 const receiptError = (error, status = 400) => ({ ok: false, status, error });
 
+/** @param {number} [timestampMs] */
 const timestampLabel = (timestampMs = 0) =>
   Number.isFinite(timestampMs) && timestampMs > 0 ? new Date(timestampMs).toISOString() : "";
 

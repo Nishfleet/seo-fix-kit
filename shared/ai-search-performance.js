@@ -4,6 +4,14 @@ import { isZip, readZipEntries, xlsxSheets } from "./zip-read.js";
 export const MAX_AI_EXPORT_BYTES = 5_000_000;
 export const AI_SEARCH_SOURCES = ["google", "bing"];
 
+/** @typedef {{ date?: string, month?: number, day?: number, year?: number }} DatePart */
+/** @typedef {{ from: number, to: number, parts: DatePart[][] }} DateRun */
+/** @typedef {{ start: string, end: string }} DateRange */
+/** @typedef {{ key: string, start?: string, end?: string, hour?: number, impressions: number, clicks: number, surfaces?: Record<string, number> }} TableRow */
+/** @typedef {{ dimension: string, period?: string, hasClicks?: boolean, previousPeriodSkipped?: boolean, periodUnclear?: boolean, undated?: number, ambiguousDates?: boolean, rows: TableRow[] }} ExportTable */
+/** @typedef {{ key: string, impressions: number, clicks: number, surfaces?: Record<string, number>, estimated?: boolean, partial?: boolean, hours?: number[][] }} DailyRow */
+
+/** @type {Array<[string, RegExp[]]>} */
 const DIMENSIONS = [
   ["date", [/^date$/, /^day$/, /^dates?\b/, /^(hour|week|month)s?\b/]],
   ["page", [/page/, /^url$/, /^urls?\b/]],
@@ -13,12 +21,14 @@ const DIMENSIONS = [
   ["appearance", [/appearance/, /surface/, /feature/]]
 ];
 
+/** @param {unknown} value */
 const metric = (value) => {
   const text = String(value ?? "").trim();
   if (!text || text === "~" || text === "-" || text === "—") return 0;
   return Number(text.replace(/[,\s%]/g, "")) || 0;
 };
 
+/** @param {unknown} value @returns {string} */
 export const isoDay = (value) => {
   const text = String(value ?? "").trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
@@ -43,11 +53,17 @@ const TOKENS = new RegExp(
   "gi"
 );
 const DAY_MS = 86_400_000;
+/** @param {number} value */
 const pad = (value) => String(value).padStart(2, "0");
+/** @param {string} day @param {number} count */
 const addDays = (day, count) => new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
+/** @param {string} from @param {string} to */
 const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+/** @param {number} year @param {number} month */
 const lastOfMonth = (year, month) => new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+/** @param {number} year */
 const fullYear = (year) => (year < 100 ? 2000 + year : year);
+/** @param {number} year @param {number} month @param {number} day */
 const ymd = (year, month, day) => {
   const text = `${year}-${pad(month)}-${pad(day)}`;
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -82,15 +98,18 @@ export function numericOrders(texts) {
 }
 
 /** @param {string} text a lower-cased header or cell
- * @returns {{ from: number, to: number, parts: { date?: string, month?: number, day?: number, year?: number }[][] }[]}
- *   each run of date words (a numeric date, a month name with a day or year, or a year), split at its dash
+ * @returns {DateRun[]} each run of date words (a numeric date, a month name with a day or year, or a year), split at its dash
  */
 function dateRuns(text) {
+  /** @type {DateRun[]} */
   const runs = [];
+  /** @type {DateRun | null} */
   let run = null;
   const close = () => {
     if (!run) return;
-    while (run.parts.length && !run.parts.at(-1).length) run.parts.pop();
+    /** @description a run starts with one part and only gains parts, so while it has parts the last one is there */
+    const lastPart = () => /** @type {DatePart[]} */ (/** @type {DateRun} */ (run).parts.at(-1));
+    while (run.parts.length && !lastPart().length) run.parts.pop();
     const items = run.parts.flat();
     const dated =
       items.some((item) => item.date || item.year) ||
@@ -116,7 +135,9 @@ function dateRuns(text) {
         continue;
       }
       run ||= { from: at, to: at, parts: [[]] };
-      run.parts.at(-1).push(item);
+      /** @description a run starts with one part and only gains parts here */
+      const lastPart = /** @type {DatePart[]} */ (run.parts.at(-1));
+      lastPart.push(item);
       run.to = at + whole.length;
     } else if (dash && run) {
       run.parts.push([]);
@@ -127,20 +148,25 @@ function dateRuns(text) {
   return runs;
 }
 
-/** @param {{ date?: string, month?: number, day?: number, year?: number }[]} part one side of a range
- * @returns {{ date?: string, month?: number, day?: number, year?: number }} its fields; two days or months fail
+/** @param {DatePart[]} part one side of a range
+ * @returns {DatePart & { bad?: true }} its fields; two days or months fail
  */
 function partFields(part) {
+  /** @type {Record<string, string | number | undefined>} */
   const fields = {};
   for (const item of part) {
+    /** @description each item is a DatePart with one field, read by its own key */
+    const entry = /** @type {Record<string, string | number | undefined>} */ (item);
     const [key] = Object.keys(item);
     if (key in fields) return { bad: true };
-    fields[key] = item[key];
+    fields[key] = entry[key];
   }
-  return fields;
+  /** @description fields holds DatePart fields copied from the items */
+  const known = /** @type {DatePart} */ (fields);
+  return known;
 }
 
-/** @param {{ parts: object[][] }} run a run from dateRuns
+/** @param {DateRun} run a run from dateRuns
  * @param {string} order dmy or mdy
  * @param {string} today YYYY-MM-DD, for dates written without a year
  * @returns {{ start: string, end: string } | null} the first and last day the run covers
@@ -159,6 +185,7 @@ function runRange(run, order, today) {
   }
   const guessYear = left.year === undefined && !left.date;
   const year = guessYear ? +today.slice(0, 4) : 0;
+  /** @param {DatePart} side @param {boolean} last @returns {string} */
   const bound = (side, last) => {
     if (side.date) return numericDay(side.date, order);
     const y = side.year ?? year;
@@ -179,7 +206,7 @@ function runRange(run, order, today) {
 }
 
 /** @param {string} name a lower-cased column name
- * @returns {{ rest: string, runs: object[] }} the name without its dates, and the date runs taken out
+ * @returns {{ rest: string, runs: DateRun[] }} the name without its dates, and the date runs taken out
  */
 function withoutDates(name) {
   const runs = dateRuns(name);
@@ -188,34 +215,41 @@ function withoutDates(name) {
   return { rest, runs };
 }
 
-/** @param {object[]} runs a column's date runs
+/** @param {DateRun[]} runs a column's date runs
  * @param {string} order dmy or mdy
  * @param {string} today YYYY-MM-DD
  * @returns {{ start: string, end: string } | null} the period the column covers
  */
 function columnRange(runs, order, today) {
   if (!runs.length) return null;
-  const ranges = runs.map((run) => runRange(run, order, today));
-  if (ranges.some((range) => !range)) return null;
+  const read = runs.map((run) => runRange(run, order, today));
+  if (read.some((range) => !range)) return null;
+  /** @description the check above leaves only ranges, and runs is not empty, so the last end is there */
+  const ranges = /** @type {DateRange[]} */ (read);
   return {
     start: ranges.map((range) => range.start).sort()[0],
-    end: ranges
-      .map((range) => range.end)
-      .sort()
-      .at(-1)
+    end: /** @type {string} */ (
+      ranges
+        .map((range) => range.end)
+        .sort()
+        .at(-1)
+    )
   };
 }
 
-/** @param {{ name: string, runs: object[] }[]} group columns that differ only by their period
+/** @param {{ name: string, runs: DateRun[] }[]} group columns that differ only by their period
  * @param {string[]} orders the day and month orders the header's numeric dates can be read in
  * @param {string} today YYYY-MM-DD
  * @returns {{ index: number, clear: boolean }} the position in group of the current period, and whether that was certain
  */
 function currentPeriod(group, orders, today) {
+  /** @type {{ verdict: number, past: boolean, even: boolean }[]} */
   let readings = [];
   for (const order of orders) {
-    const ranges = group.map(({ runs }) => columnRange(runs, order, today));
-    if (ranges.some((range) => !range)) continue;
+    const read = group.map(({ runs }) => columnRange(runs, order, today));
+    if (read.some((range) => !range)) continue;
+    /** @description the check above leaves only ranges */
+    const ranges = /** @type {DateRange[]} */ (read);
     const after = ranges.findIndex((range, index) =>
       ranges.every((other, at) => at === index || range.start > other.end)
     );
@@ -227,7 +261,7 @@ function currentPeriod(group, orders, today) {
       even: new Set(ranges.map((range) => daysBetween(range.start, range.end))).size === 1
     });
   }
-  for (const key of ["past", "even"])
+  for (const key of /** @type {const} */ (["past", "even"]))
     if (readings.some((reading) => reading[key]) && !readings.every((reading) => reading[key]))
       readings = readings.filter((reading) => reading[key]);
   const verdicts = readings.map((reading) => reading.verdict);
@@ -254,12 +288,14 @@ function metricColumns(header, metric, today) {
     .map((name, index) => ({ name, index }))
     .filter(({ name }) => metric.test(name) && !NOT_A_COUNT.test(name));
   const orders = numericOrders(header);
+  /** @param {string} name */
   const bare = (name) =>
     name
       .replace(metric, "")
       .replace(PERIOD, "")
       .replace(/\b(total|all|ai|sum)\b/g, "")
       .replace(/[^a-z0-9]+/g, "");
+  /** @type {Map<string, { name: string, index: number, key: string, runs: DateRun[] }[]>} */
   const groups = new Map();
   for (const column of columns.filter(({ name }) => !COMPARED.test(name))) {
     const { rest, runs } = withoutDates(column.name);
@@ -405,15 +441,19 @@ function guessUnit(starts) {
 
 /** @param {{ period: string, rows: DateRow[] }} table the date table
  * @param {string} today the last day a weekly or monthly total may be spread to
- * @returns {{ unit: string, looksWeekly: boolean, days: { key: string, impressions: number, clicks: number,
- *   surfaces?: Record<string, number>, estimated?: boolean, partial?: boolean }[] }} one row per day. Hours are added
+ * @returns {{ unit: string, looksWeekly: boolean, days: DailyRow[], periods: { from: string, to: string, impressions: number,
+ *   clicks: number }[] }} one row per day. Hours are added
  *   up, and a day without all 24 hours is partial. A week, month or range is spread evenly over the days it covers,
  *   up to the next row and today, and marked estimated. A part-day lists its hours as [hour, impressions, clicks], and
  *   periods lists each spread total with its first and last day, so stored exact days can be taken out of it.
  */
 function dailyRows(table, today) {
+  /** @typedef {Omit<DailyRow, "hours"> & { hours: Map<number, [number, number]> }} DayEntry */
+  /** @type {Map<string, DayEntry>} */
   const byDay = new Map();
+  /** @param {string} key @param {{ impressions: number, clicks: number, surfaces?: Record<string, number> }} values @param {{ hour?: number, estimated?: boolean }} flags */
   const add = (key, values, flags) => {
+    /** @type {DayEntry} */
     const entry = byDay.get(key) || { key, impressions: 0, clicks: 0, hours: new Map() };
     entry.impressions += values.impressions;
     entry.clicks += values.clicks;
@@ -434,6 +474,7 @@ function dailyRows(table, today) {
   const starts = [...new Set(rows.map((row) => row.start))].sort();
   const guessed = !hourly && !table.period && rows.every((row) => row.start === row.end) ? guessUnit(starts) : null;
   const unit = hourly ? "hour" : table.period || guessed?.unit || "day";
+  /** @type {{ from: string, to: string, impressions: number, clicks: number }[]} */
   const periods = [];
   for (const row of rows) {
     if (hourly) {
@@ -451,7 +492,11 @@ function dailyRows(table, today) {
     if (length > 1) periods.push({ from: row.start, to: end, impressions: row.impressions, clicks: row.clicks });
     const impressions = spread(row.impressions, length);
     const clicks = spread(row.clicks, length);
-    const surfaces = row.surfaces && Object.entries(row.surfaces).map(([name, count]) => [name, spread(count, length)]);
+    const surfaces =
+      row.surfaces &&
+      Object.entries(row.surfaces).map(
+        ([name, count]) => /** @type {[string, number[]]} */ ([name, spread(count, length)])
+      );
     for (let index = 0; index < length; index += 1)
       add(
         addDays(row.start, index),
@@ -486,7 +531,9 @@ function dailyRows(table, today) {
 function cellOrder(dates, period, today) {
   const orders = numericOrders(dates);
   if (orders.length === 1) return orders[0];
+  /** @param {string} order @returns {string[] | null} */
   const read = (order) => {
+    /** @type {Set<string>} */
     const days = new Set();
     for (const raw of dates) {
       if (!raw) continue;
@@ -498,11 +545,16 @@ function cellOrder(dates, period, today) {
     }
     return [...days].sort();
   };
-  const fits = orders.map((order) => ({ order, days: read(order) })).filter(({ days }) => days?.length);
+  /** @description the filter keeps only the readings that found days */
+  const fits = /** @type {{ order: string, days: string[] }[]} */ (
+    orders.map((order) => ({ order, days: read(order) })).filter(({ days }) => days?.length)
+  );
   if (fits.length < 2) return fits[0]?.order || orders[0];
   const [a, b] = fits;
   if (a.days.join() === b.days.join()) return a.order;
+  /** @param {{ days: string[] }} fit */
   const monthStarts = ({ days }) => days.every((day) => day.endsWith("-01"));
+  /** @param {{ days: string[] }} fit */
   const monthly = (fit) =>
     monthStarts(fit) &&
     fit.days.slice(1).every((day, at) => {
@@ -511,21 +563,26 @@ function cellOrder(dates, period, today) {
       return y2 * 12 + m2 - (y1 * 12 + m1) === 1;
     });
   if (period === "month" && monthStarts(a) !== monthStarts(b)) return monthStarts(a) ? a.order : b.order;
+  /** @description every fit has at least one day, so its last day is there @param {{ days: string[] }} fit */
+  const lastDay = (fit) => /** @type {string} */ (fit.days.at(-1));
+  /** @param {{ days: string[] }} fit */
   const steady = (fit) =>
     fit.days.length > 1 &&
     (monthly(fit) || fit.days.slice(1).every((day, at) => [1, 7].includes(daysBetween(fit.days[at], day))));
   if (period === "hour" || dates.some((raw) => HAS_TIME.test(raw)))
-    if (a.days.at(-1) !== b.days.at(-1)) return a.days.at(-1) > b.days.at(-1) ? a.order : b.order;
+    if (a.days.at(-1) !== b.days.at(-1)) return lastDay(a) > lastDay(b) ? a.order : b.order;
   if (steady(a) !== steady(b)) return steady(a) ? a.order : b.order;
   if (steady(a) && monthly(a) !== monthly(b)) {
     if (period === "month") return monthly(a) ? a.order : b.order;
     if (period === "") return "ambiguous";
   }
-  const span = ({ days }) => daysBetween(days[0], days.at(-1));
+  /** @param {{ days: string[] }} fit */
+  const span = (fit) => daysBetween(fit.days[0], lastDay(fit));
   if (span(a) !== span(b)) return span(a) < span(b) ? a.order : b.order;
   return "ambiguous";
 }
 
+/** @param {unknown[][]} rows @param {string} today @returns {ExportTable | null} */
 function readTable(rows, today) {
   const headerAt = rows.findIndex((cells) => cells.some((cell) => /impression|click/i.test(String(cell))));
   if (headerAt < 0) return null;
@@ -533,29 +590,36 @@ function readTable(rows, today) {
   const impressions = metricColumns(header, /impressions?/, today);
   const clicks = metricColumns(header, /clicks?/, today);
   const clicksAt = clicks.plain >= 0 ? clicks.plain : (clicks.parts[0] ?? -1);
-  const dimension = DIMENSIONS.map(([key, patterns]) => [
-    key,
-    header.findIndex(
-      (name) => !/impression|click|ctr|position/.test(name) && patterns.some((pattern) => pattern.test(name))
-    )
-  ]).find(([, index]) => index >= 0);
+  const dimension = DIMENSIONS.map(
+    ([key, patterns]) =>
+      /** @type {[string, number]} */ ([
+        key,
+        header.findIndex(
+          (name) => !/impression|click|ctr|position/.test(name) && patterns.some((pattern) => pattern.test(name))
+        )
+      ])
+  ).find(([, index]) => index >= 0);
   if (!dimension || (!impressions.parts.length && clicksAt < 0)) return null;
   const surfaceColumns = [impressions, clicks].flatMap(({ plain, parts }) => {
     const split = parts.filter((index) => index !== plain);
     return split.length > 1 ? split : [];
   });
-  const surfaces = surfaceColumns.map((index) => [index, String(rows[headerAt][index]).trim()]);
+  const surfaces = surfaceColumns.map(
+    (index) => /** @type {[number, string]} */ ([index, String(rows[headerAt][index]).trim()])
+  );
   const body = rows.slice(headerAt + 1);
   const isDate = dimension[0] === "date";
   const period = isDate ? header[dimension[1]].match(/^(hour|week|month)/)?.[1] || "" : "";
   const dates = body.map((cells) => String(cells[dimension[1]] ?? "").trim());
   const order = isDate ? cellOrder(dates, period, today) : "mdy";
   if (order === "ambiguous") return { dimension: "date", ambiguousDates: true, rows: [] };
+  /** @type {TableRow[]} */
   const out = [];
   let undated = 0;
   body.forEach((cells, at) => {
     const raw = dates[at];
     if (!raw) return;
+    /** @type {{ key: string, start?: string, end?: string, hour?: number }} */
     let place = { key: raw };
     if (isDate) {
       const hour = (period === "hour" || HAS_TIME.test(raw)) && hourCell(raw, order, today);
@@ -564,12 +628,16 @@ function readTable(rows, today) {
         undated += 1;
         return;
       }
+      /** @description without an hour, the check above leaves a range */
+      const known = /** @type {DateRange} */ (range);
       place = hour
         ? { key: hour.day, start: hour.day, end: hour.day, hour: hour.hour }
-        : { key: range.start, ...range };
+        : { key: known.start, ...known };
     }
+    /** @param {{ plain: number, parts: number[] }} columns */
     const total = ({ plain, parts }) =>
       plain >= 0 ? metric(cells[plain]) : parts.reduce((sum, index) => sum + metric(cells[index]), 0);
+    /** @type {TableRow} */
     const row = { ...place, impressions: total(impressions), clicks: total(clicks) };
     if (surfaces.length > 1)
       row.surfaces = Object.fromEntries(surfaces.map(([index, name]) => [name, metric(cells[index])]));
@@ -586,6 +654,7 @@ function readTable(rows, today) {
   };
 }
 
+/** @param {string | Uint8Array} input @returns {Promise<unknown[][][]>} */
 async function tablesFrom(input) {
   const bytes = typeof input === "string" ? null : input;
   if (bytes && isZip(bytes)) {
@@ -599,6 +668,7 @@ async function tablesFrom(input) {
   return [parseCsv(typeof input === "string" ? input : new TextDecoder().decode(input))];
 }
 
+/** @template {{ impressions: number, clicks: number }} T @param {T[]} rows @param {number} [limit] */
 const top = (rows, limit = 25) =>
   [...rows].sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks).slice(0, limit);
 
@@ -612,6 +682,7 @@ export async function analyzeGscAiPerformance(input, { today = new Date().toISOS
   } catch {
     return { status: "unreadable" };
   }
+  /** @type {Record<string, ExportTable>} */
   const found = {};
   for (const rows of tables) {
     const table = readTable(rows, today);
@@ -625,9 +696,16 @@ export async function analyzeGscAiPerformance(input, { today = new Date().toISOS
     looksWeekly,
     days: daily,
     periods
-  } = found.date ? dailyRows(found.date, today) : { unit: "day", looksWeekly: false, days: [], periods: [] };
+  } = found.date
+    ? dailyRows(
+        /** @description every row of a date table has a start and end, and the table a period */
+        /** @type {{ period: string, rows: DateRow[] }} */ (found.date),
+        today
+      )
+    : { unit: "day", looksWeekly: false, days: [], periods: [] };
   const estimated = daily.filter((row) => row.estimated).length;
   const partial = daily.filter((row) => row.partial).length;
+  /** @param {ExportTable} table */
   const totalFrom = (table) => table.rows.reduce((sum, row) => sum + row.impressions, 0);
   const anchor = found.date || found.country || found.device || found.page || Object.values(found)[0];
   const impressions = totalFrom(anchor);
@@ -646,7 +724,7 @@ export async function analyzeGscAiPerformance(input, { today = new Date().toISOS
       : {}),
     ...(partial ? { partialDays: partial } : {}),
     ...(looksWeekly ? { looksWeekly: true } : {}),
-    range: daily.length ? { start: daily[0].key, end: daily.at(-1).key } : null,
+    range: daily.length ? { start: daily[0].key, end: /** @type {DailyRow} */ (daily.at(-1)).key } : null,
     daily: daily.map((row) => ({
       day: row.key,
       impressions: row.impressions,
@@ -664,7 +742,9 @@ export async function analyzeGscAiPerformance(input, { today = new Date().toISOS
   };
 }
 
+/** @param {{ day?: unknown, impressions?: unknown, clicks?: unknown, citations?: unknown }[]} [days] */
 export function monthlyTotals(days = []) {
+  /** @type {Map<string, { month: string, impressions: number, clicks: number, citations: number }>} */
   const months = new Map();
   for (const row of days) {
     const month = String(row.day).slice(0, 7);
@@ -677,10 +757,14 @@ export function monthlyTotals(days = []) {
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
+/** @param {number} part @param {number} whole */
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
 
+/** @param {{ day?: unknown, impressions?: unknown, clicks?: unknown, partial?: boolean }[]} [aiDays]
+ * @param {{ day?: unknown, impressions?: unknown, clicks?: unknown }[]} [searchDays] */
 export function aiSearchShare(aiDays = [], searchDays = []) {
   const totals = new Map(searchDays.map((row) => [row.day, row]));
+  /** @type {Map<string, { month: string, aiImpressions: number, aiClicks: number, impressions: number, clicks: number }>} */
   const months = new Map();
   let ai = { impressions: 0, clicks: 0 };
   let all = { impressions: 0, clicks: 0 };

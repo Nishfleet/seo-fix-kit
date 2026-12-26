@@ -24,7 +24,7 @@ test("a cold load of Insights holds its loading shape until every panel can draw
     window.requestAnimationFrame(frame);
   });
   await page.goto(`/beta/reports/${id}?look=new#insights`);
-  await expect(page.locator("#report-panel-insights section").first()).toBeVisible();
+  await expect(page.locator("#report-panel-insights section:visible").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   const frames = await page.evaluate(() => /** @type {any} */ (window).insightFrames.slice());
 

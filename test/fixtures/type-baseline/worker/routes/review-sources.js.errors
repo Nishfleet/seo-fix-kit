@@ -54,8 +54,6 @@ TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'site' implicitly has an 'any' type.
 TS7006: Parameter 'value' implicitly has an 'any' type.
-TS7031: Binding element 'id' implicitly has an 'any' type.
-TS7031: Binding element 'name' implicitly has an 'any' type.
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ facebook: { path: string; cookie: string; context: 
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ facebook: { path: string; cookie: string; context: 
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ facebook: { path: string; cookie: string; context: 
