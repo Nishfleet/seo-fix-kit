@@ -60,3 +60,20 @@ test("a problem on many pages counts once, so the pitch matches the problem list
   assert.deepEqual(stakes.lead, { count: 1, kind: "critical" });
   assert.deepEqual(stakes.topArea, { area: "Speed", count: 2, critical: 1 });
 });
+
+test("the summary cards count problems the way the heading does, and a checkout left open stays quiet", async () => {
+  const { checkoutLeftOpen, problemCounts } = await import("../src/lib/teaser-stakes.js");
+  const problems = [
+    { severity: "warning", area: "Speed" },
+    { severity: "warning", area: "Other" },
+    { severity: "notice", area: "Speed" },
+    { severity: "notice", area: "Other" },
+    { severity: "notice", area: "Speed" },
+    { severity: "notice", area: "Content quality" }
+  ];
+  assert.deepEqual(problemCounts(problems), { critical: 0, warning: 2, notice: 4 });
+  assert.equal(checkoutLeftOpen({ status: "checkout_created" }, null), true);
+  assert.equal(checkoutLeftOpen({ status: "checkout_created" }, "return"), false, "just back from Dodo: show the panel");
+  assert.equal(checkoutLeftOpen({ status: "paid" }, null), false);
+  assert.equal(checkoutLeftOpen(null, null), false);
+});
