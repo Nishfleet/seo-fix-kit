@@ -1,4 +1,5 @@
 import { replyToBusinessReview, unansweredBusinessReviews } from "../lib/google.js";
+import { BUSINESS_PROFILE, pausedWriteResponse } from "../lib/fix-apply-controls.js";
 import { jsonNoStore } from "../lib/http.js";
 import { ownedLocalReport, pathPart } from "./local-report.js";
 import { ReviewDraftError, draftReviewReplies } from "../lib/review-replies.js";
@@ -56,6 +57,8 @@ export async function postReportReviewReply(request, env) {
   const body = await request.json().catch(() => ({}));
   const comment = String(body?.comment || "").trim();
   if (!comment || comment.length > 4000) return jsonNoStore({ error: "Write a reply of up to 4,000 characters." }, 400);
+  const paused = await pausedWriteResponse(env, BUSINESS_PROFILE.provider, BUSINESS_PROFILE.label);
+  if (paused) return paused;
   const result = await replyToBusinessReview(env, loaded.ownerEmail, loaded.host, reviewId, comment).catch((error) => ({
     ok: false,
     error: String(error?.message || "Google didn't take the reply.")

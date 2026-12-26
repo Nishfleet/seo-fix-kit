@@ -337,10 +337,12 @@ async function validateAuthorize(env, params, origin) {
 /** @param {URLSearchParams | Record<string, unknown>} source @returns {AuthorizeParams} */
 function authorizeParams(source) {
   const fields =
-    /** @type {{ get?: (key: string) => string | null } & Record<string, unknown>} a URLSearchParams answers get, a parsed form answers by key */ (
+    /** @type {Record<string, unknown> & { get?: (key: string) => string | null }} a URLSearchParams answers get, a parsed form answers by key */ (
       source
     );
-  return Object.fromEntries(AUTHORIZE_KEYS.map((key) => [key, String(fields.get?.(key) ?? fields[key] ?? "")]));
+  return Object.fromEntries(
+    AUTHORIZE_KEYS.map((key) => [key, String((typeof fields.get === "function" ? fields.get(key) : fields[key]) ?? "")])
+  );
 }
 
 const APP_NAME_LIMIT = 40;

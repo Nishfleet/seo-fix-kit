@@ -162,7 +162,9 @@ export default function TeamSettings() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon="people">No teammates yet.</EmptyState>
+            <EmptyState art="team" icon="people">
+              No teammates yet.
+            </EmptyState>
           )}
           <AddTeammate onDone={refresh} />
           {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}

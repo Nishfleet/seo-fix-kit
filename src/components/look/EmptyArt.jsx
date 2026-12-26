@@ -58,13 +58,135 @@ const ART = {
       <circle className="ev-ink" cx="48" cy="45" r="1.5" />
       <rect className="ev-button" height="11" rx="3" width="18" x="62" y="39.5" />
     </>
+  ),
+  team: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <circle className="ev-tint" cx="14" cy="16" r="6" />
+      <rect className="ev-ink" height="4" rx="2" width="28" x="26" y="11" />
+      <rect className="ev-soft" height="3" rx="1.5" width="20" x="26" y="18.5" />
+      <rect className="ev-tint" height="9" rx="4.5" width="18" x="62" y="11.5" />
+      <path className="ev-rule" d="M1 31.5h86" />
+      <circle className="ev-off" cx="14" cy="45" r="6" />
+      <path className="ev-key" d="M14 42v6m-3-3h6" />
+      <rect className="ev-soft" height="4" rx="2" width="24" x="26" y="40" />
+      <rect className="ev-soft" height="3" rx="1.5" width="16" x="26" y="47.5" />
+      <rect className="ev-button" height="11" rx="3" width="18" x="62" y="39.5" />
+    </>
+  ),
+  passkey: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <circle className="ev-tint" cx="44" cy="17" r="10" />
+      <circle className="ev-key" cx="44" cy="14.5" r="3" />
+      <path className="ev-key" d="M38.5 23a5.5 5.5 0 0 1 11 0" />
+      <rect className="ev-ink" height="4" rx="2" width="36" x="26" y="33" />
+      <rect className="ev-soft" height="3" rx="1.5" width="28" x="30" y="40.5" />
+      <rect className="ev-button" height="9" rx="3" width="28" x="30" y="47" />
+    </>
+  ),
+  invoice: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <rect className="ev-ink" height="4" rx="2" width="24" x="8" y="10" />
+      <rect className="ev-soft" height="3" rx="1.5" width="16" x="8" y="17.5" />
+      <rect className="ev-paid" height="9" rx="4.5" width="20" x="60" y="9.5" />
+      <path className="ev-rule" d="M1 31.5h86" />
+      <rect className="ev-soft" height="3" rx="1.5" width="30" x="8" y="38" />
+      <rect className="ev-ink" height="3" rx="1.5" width="16" x="64" y="38" />
+      <rect className="ev-soft" height="3" rx="1.5" width="24" x="8" y="46" />
+      <rect className="ev-ink" height="3" rx="1.5" width="12" x="68" y="46" />
+    </>
+  ),
+  webhook: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <rect className="ev-tint" height="12" rx="3" width="12" x="8" y="9" />
+      <rect className="ev-ink" height="4" rx="2" width="26" x="25" y="10" />
+      <rect className="ev-soft" height="3" rx="1.5" width="12" x="55" y="10.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="40" x="25" y="17.5" />
+      <rect className="ev-bad" height="24" rx="1" width="2" x="25" y="27" />
+      <rect className="ev-ink" height="4" rx="2" width="30" x="31" y="28" />
+      <rect className="ev-soft" height="3" rx="1.5" width="44" x="31" y="35.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="36" x="31" y="42" />
+      <rect className="ev-soft" height="3" rx="1.5" width="20" x="31" y="48" />
+    </>
+  ),
+  answers: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <circle className="ev-tint" cx="14" cy="15" r="6" />
+      <path className="ev-key" d="M14 11.5v7m-3.5-3.5h7" />
+      <rect className="ev-ink" height="4" rx="2" width="40" x="26" y="10" />
+      <rect className="ev-soft" height="3" rx="1.5" width="30" x="26" y="17.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="70" x="8" y="28" />
+      <rect className="ev-soft" height="3" rx="1.5" width="56" x="8" y="35" />
+      <rect className="ev-tint" height="9" rx="4.5" width="22" x="8" y="44" />
+      <circle className="ev-good" cx="13.5" cy="48.5" r="2" />
+      <rect className="ev-button" height="9" rx="4.5" width="18" x="34" y="44" />
+      <rect className="ev-button" height="9" rx="4.5" width="22" x="56" y="44" />
+    </>
+  ),
+  "first-check": (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <rect className="ev-ink" height="4" rx="2" width="28" x="8" y="9" />
+      <rect className="ev-soft" height="3" rx="1.5" width="18" x="8" y="16.5" />
+      <path className="ev-rule" d="M8 51.5h72" />
+      <path className="ev-dash" d="M17 42.5h63" />
+      <rect className="ev-tint" height="9" rx="4.5" width="28" x="8" y="27" />
+      <circle className="ev-mark" cx="13" cy="42.5" r="3.5" />
+      <path className="ev-rule" d="M13 36v2.5" />
+    </>
+  ),
+  files: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <rect className="ev-tint" height="18" rx="2" width="14" x="8" y="9" />
+      <rect className="ev-ink" height="4" rx="2" width="30" x="27" y="12" />
+      <rect className="ev-soft" height="3" rx="1.5" width="20" x="27" y="19.5" />
+      <path className="ev-rule" d="M1 34.5h86" />
+      <path className="ev-check" d="M8 43.5l2.5 2.5 4.5-4.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="40" x="20" y="42.5" />
+      <path className="ev-check" d="M8 51.5l2.5 2.5 4.5-4.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="32" x="20" y="50.5" />
+    </>
+  ),
+  proposal: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <rect className="ev-ink" height="4" rx="2" width="32" x="8" y="10" />
+      <rect className="ev-soft" height="3" rx="1.5" width="22" x="8" y="17.5" />
+      <rect className="ev-ink" height="6" rx="2" width="18" x="62" y="10" />
+      <path className="ev-rule" d="M1 31.5h86" />
+      <rect className="ev-soft" height="3" rx="1.5" width="44" x="8" y="38" />
+      <rect className="ev-soft" height="3" rx="1.5" width="36" x="8" y="45" />
+      <rect className="ev-tint" height="11" rx="3" width="20" x="60" y="39.5" />
+    </>
+  ),
+  activity: (
+    <>
+      <rect className="ev-card" height="58" rx="6" width="86" x="1" y="1" />
+      <path className="ev-rule" d="M13 14v34" />
+      <circle className="ev-mark" cx="13" cy="14" r="3" />
+      <circle className="ev-off" cx="13" cy="31" r="3" />
+      <circle className="ev-off" cx="13" cy="48" r="3" />
+      <rect className="ev-ink" height="4" rx="2" width="36" x="22" y="12" />
+      <rect className="ev-soft" height="3" rx="1.5" width="14" x="64" y="12.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="44" x="22" y="29.5" />
+      <rect className="ev-soft" height="3" rx="1.5" width="30" x="22" y="46.5" />
+    </>
   )
 };
 
-/** @param {{ kind: "report" | "site" | "client" | "key" }} props
- * A small picture of the product surface an empty list fills with, in the app's own shapes: a report card with its
- * score ring and ranked problems, a site row with its status dot and trend, a client card with its portal badge, an
- * API key with its endpoint. Shown as an EmptyState visual in place of the plain ghost (EmptyVisual).
+/** @typedef {"report" | "site" | "client" | "key" | "team" | "passkey" | "invoice" | "webhook" | "answers"
+ *   | "first-check" | "files" | "proposal" | "activity"} EmptyArtKind */
+
+/** @param {{ kind: EmptyArtKind }} props
+ * A picture of the product surface an empty list fills with, in the app's own shapes: a report card with its score
+ * ring and ranked problems, a site row with its trend, a client card, an API key, a teammate row with its role, a
+ * passkey prompt, an invoice row, a chat alert, an AI answer with brand chips, a site chart waiting on its first
+ * check, a fix pack's files, a priced proposal or a dated activity log. EmptyState draws it from its art prop.
  */
 export default function EmptyArt({ kind }) {
   return (

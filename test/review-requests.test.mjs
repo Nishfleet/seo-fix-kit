@@ -340,3 +340,23 @@ test("a text message that only uses the word stop in passing still says how to o
     "Review us: T. Text stop to end."
   );
 });
+
+test("the review link placeholder is filled whatever its case, and never left in the message", () => {
+  const base = {
+    subject: "S",
+    name: "Sam",
+    reviewLink: LINK,
+    tracked: "https://seofixkit.com/rv/abc",
+    unsubscribe: "U"
+  };
+  for (const body of ["Review us: {Review Link}", "Review us: {REVIEW LINK}", "Review us: {review_link}"]) {
+    const email = reviewEmail({ ...base, body });
+    assert.match(email.body, /^Review us: https:\/\/seofixkit\.com\/rv\/abc\n/);
+    assert.ok(!/\{review[ _]link\}/i.test(email.body));
+  }
+  const both = reviewEmail({ ...base, body: `Review us: {review link}\n\nOr paste ${LINK}` });
+  assert.ok(!both.body.includes("{review link}"));
+  assert.ok(!both.body.includes(LINK));
+  const sms = reviewSms({ sms: "Review us: {Review Link}", name: "", reviewLink: LINK, tracked: "T" });
+  assert.equal(sms, "Review us: T Reply STOP to opt out.");
+});

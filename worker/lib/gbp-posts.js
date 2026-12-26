@@ -1,6 +1,7 @@
 import { cleanPostInput, localPostBody, nextRepeat } from "../../shared/gbp-posts.js";
 import { publishingPaused } from "./gbp-status.js";
 import { publishBusinessPost } from "./google.js";
+import { BUSINESS_PROFILE, pausedWriteHold } from "./fix-apply-controls.js";
 import { cleanText, parseJson } from "./text.js";
 
 const DUE_BATCH = 20;
@@ -164,6 +165,9 @@ export async function createGbpPost(env, ownerEmail, site, input, now = Date.now
   if (row.status === "publishing" && (await publishingPaused(env, ownerEmail, site))) {
     throw new GbpPostError(PAUSED_NOTE, 409);
   }
+  const hold =
+    row.status === "publishing" && (await pausedWriteHold(env, BUSINESS_PROFILE.provider, BUSINESS_PROFILE.label));
+  if (hold) throw new GbpPostError(hold.error, hold.status);
   await insertRow(env, row, stamp);
   if (row.status === "scheduled") return rowOut(row);
   return rowOut(await publishRow(env, row, now));
@@ -186,6 +190,7 @@ export async function publishDueGbpPosts(env, now = Date.now()) {
   )
     .bind(new Date(now - STUCK_MS).toISOString())
     .run();
+  if (await pausedWriteHold(env, BUSINESS_PROFILE.provider, BUSINESS_PROFILE.label)) return { due: 0, posted: 0 };
   /** @type {D1Result<GbpPostRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM gbp_posts WHERE status = 'scheduled' AND publish_at <= ? ORDER BY publish_at LIMIT ?`

@@ -8,7 +8,7 @@ import { logOfferEntitlementEvent } from "./billing/plan-entitlements.js";
 
 const SHOPIFY_CHARGE = /^gid:\/\/shopify\/(?:AppPurchaseOneTime|AppSubscription)\/\d+$/;
 const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED"]);
-/** @typedef {{ id: string, status: string | null, payment_id: string, payment_amount: number | null, payment_currency: string | null, refund_amount: number | null }} FixRequestRow The fix_requests columns a refund reads */
+/** @typedef {{ id: string, status: string | null, payment_id: string, payment_amount: number | null, payment_currency: string | null, refund_amount: number | null, refunded_at?: string | null }} FixRequestRow The fix_requests columns a refund reads */
 /** @typedef {{ payment_id: string, addon_key: string, amount: number | null, refunded_at: string | null }} AddonRow The addon_purchases columns a refund reads */
 /** @typedef {{ id: string, owner_email: string, offer_key: string, status: string, subscription_id: string }} PlanRow The offer_entitlements columns a refund reads */
 /** @typedef {{ id: string, status: string | null, refunded: number, full: boolean }} FixRequestRefund */
@@ -265,7 +265,8 @@ async function recordShopifyRefund(request, env) {
     return outcome.response;
   }
   const paid = Number(fixRequest?.payment_amount) || 0;
-  const fixRequestDone = !fixRequest || (paid > 0 && (Number(fixRequest.refund_amount) || 0) >= paid);
+  const fixRequestDone =
+    !fixRequest || (paid > 0 ? (Number(fixRequest.refund_amount) || 0) >= paid : Boolean(fixRequest.refunded_at));
   if (fixRequestDone && (!addon || addon.refunded_at)) {
     await logAdminAction(request, env, "record-shopify-refund", false, admin.actorEmail, chargeId);
     return jsonNoStore({ error: "This charge is already refunded in full.", code: "ALREADY_REFUNDED" }, 409);

@@ -162,6 +162,7 @@ export async function readGitLabRepo(client) {
   if (!base) throw new GitLabError("This project is empty.", 409);
   /** @type {string[]} */
   const paths = [];
+  const modes = new Map();
   let truncated = false;
   for (let page = 1; page <= GITLAB_TREE_PAGES + 1; page += 1) {
     if (page > GITLAB_TREE_PAGES) {
@@ -171,7 +172,11 @@ export async function readGitLabRepo(client) {
     const batch = await client.call(
       `/repository/tree?recursive=true&per_page=100&page=${page}&ref=${encodeURIComponent(base)}`
     );
-    for (const entry of batch || []) if (entry.type === "blob") paths.push(String(entry.path));
+    for (const entry of batch || []) {
+      if (entry.type !== "blob") continue;
+      paths.push(String(entry.path));
+      modes.set(String(entry.path), String(entry.mode || "100644"));
+    }
     if (!batch || batch.length < 100) break;
   }
   /** @type {unknown} */
@@ -190,19 +195,22 @@ export async function readGitLabRepo(client) {
     webUrl: String(project.web_url || ""),
     base,
     paths,
-    modes: /** @type {Map<string, string>} */ (new Map()),
+    modes,
     truncated,
     packageJson
   };
 }
 
-/** @param {GitLabClient} client @param {{ base: string }} repo @param {string[]} paths @param {number} maxBytes */
+/** @param {GitLabClient} client @param {{ base: string, modes?: Map<string, string> }} repo @param {string[]} paths @param {number} maxBytes */
 export async function readGitLabFiles(client, repo, paths, maxBytes) {
   /** @type {Map<string, string>} */
   const files = new Map();
-  for (let start = 0; start < paths.length; start += READS_AT_ONCE) {
+  const readable = paths.filter((/** @type {string} */ path) =>
+    /^100(644|755)$/.test(repo.modes?.get(path) || "100644")
+  );
+  for (let start = 0; start < readable.length; start += READS_AT_ONCE) {
     await Promise.all(
-      paths.slice(start, start + READS_AT_ONCE).map(async (path) => {
+      readable.slice(start, start + READS_AT_ONCE).map(async (path) => {
         try {
           const text = await client.call(
             `/repository/files/${encodeURIComponent(path)}/raw?ref=${encodeURIComponent(repo.base)}`,

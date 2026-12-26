@@ -212,7 +212,8 @@ async function saveFeedback(request, env) {
   if (!row) return gone(url.origin);
   if (row.answered_at) return thanks(url.origin);
   const form = await request.formData().catch(() => null);
-  const score = Number(form?.get("score"));
+  const given = String(form?.get("score") ?? "").trim();
+  const score = given ? Number(given) : NaN;
   if (!Number.isInteger(score) || score < 0 || score > 10) return showFeedback(request, env);
   await env.WAITLIST_DB.prepare(
     `UPDATE customer_feedback SET answered_at = ?, recommend_score = ?, quote = ?, publish_ok = ?, display_name = ?

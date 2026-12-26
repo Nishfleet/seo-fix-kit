@@ -130,7 +130,7 @@ async function collaborationFor(env, ownerEmail, reportId) {
  * @returns {PageFinding[]} */
 export function pageFindings(report, key, collaboration = new Map()) {
   return (Array.isArray(report?.findings) ? report.findings : [])
-    .filter((finding) => finding?.severity !== "good" && pageKey(finding.pageUrl) === key)
+    .filter((finding) => finding && finding.severity !== "good" && pageKey(finding.pageUrl) === key)
     .map((finding) => ({
       finding,
       state: collaboration.get(/** @type {string} a finding with no id finds no row */ (finding.id)) || {

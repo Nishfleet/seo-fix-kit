@@ -3,7 +3,7 @@ import { publicAuditUrlStatus } from "../audit-basics.js";
 import { runAxe } from "../axe-rules.js";
 import { runPageExtraction } from "../custom-extraction.js";
 import { NETWORK_BUSY_REQUESTS, NETWORK_IDLE_WAIT_MS } from "./limits.js";
-import { pageFacts, waitForQuietDom } from "./page-facts.browser.js";
+import { pageFacts, phoneFirstScreenFacts, waitForQuietDom } from "./page-facts.browser.js";
 
 const NETWORK_QUIET_MS = 500;
 
@@ -48,6 +48,23 @@ async function scriptMainThreadTime(page) {
     : [];
 }
 
+const HOME_PATH = /^\/(?:index\.html?|home|[a-z]{2}(?:-[a-z]{2})?)?\/?$/i;
+const PHONE_SCREEN = { width: 390, height: 844 };
+
+/** @description Resizes the tab to a phone screen and reads the home page's first screen there, last, so the other facts stay at the desktop size. Puppeteer tabs resize with setViewport and Playwright tabs with setViewportSize. Other pages, and tabs that can't resize, return null.
+ * @param {import("./types").BrowserTab} page @param {string} url */
+async function phoneScreen(page, url) {
+  const resize = page.setViewport?.bind(page) || page.setViewportSize?.bind(page);
+  if (!resize || !HOME_PATH.test(new URL(url).pathname)) return null;
+  try {
+    await resize(PHONE_SCREEN);
+    await page.evaluate(waitForQuietDom, { quietMs: 150, maxMs: 1000 }).catch(() => false);
+    return await page.evaluate(phoneFirstScreenFacts);
+  } catch {
+    return null;
+  }
+}
+
 /** @description Opens a new tab, renders `url` until the network and DOM settle, and returns the page facts, timings, TLS details, script main-thread time, accessibility results and custom extraction. The tab is always closed.
  * @param {import("./types").AuditBrowser} browser The browser to open the tab in.
  * @param {string} url The page to render.
@@ -89,11 +106,13 @@ export async function extractRenderedFacts(browser, url, options = {}) {
     const scriptMainThread = await scriptMainThreadTime(page);
     const loadDurationMs = clock.now() - started;
     const axe = await runAxe(page, options.axeSource);
+    const phoneFirstScreen = await phoneScreen(page, url);
 
     return {
       ...facts,
       ...(extraction ? { extraction } : {}),
       ...(axe ? { axe } : {}),
+      ...(phoneFirstScreen ? { phoneFirstScreen } : {}),
       ...(scriptMainThread.length ? { scriptMainThread } : {}),
       status: response?.status() || null,
       tls: await tlsDetails(response),

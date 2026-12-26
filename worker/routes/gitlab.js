@@ -97,11 +97,13 @@ export async function createGitLabMergeRequest(request, env, params, options = {
         422
       );
     }
-    if (planBytes(plan) > MAX_PLAN_BYTES)
+    if (planBytes(plan) > MAX_PLAN_BYTES) {
+      await releaseQuotaSet(env, quotaChecks);
       return jsonNoStore(
         { error: "The fix files are too large for one merge request. Download the zip instead." },
         413
       );
+    }
     const branch = fixBranchName(context.report, params.id, new Date());
     const mr = await openGitLabMergeRequest(client, repo, plan, branch);
     await env.WAITLIST_DB.prepare(
