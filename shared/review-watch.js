@@ -23,7 +23,7 @@ export function watchInterval(plan) {
 export function sortNewReviews(reviews = [], seen = [], { first = false } = {}) {
   const known = new Set(seen);
   const fresh = reviews.filter((review) => review?.id && !known.has(review.id));
-  const ids = [...new Set([...reviews.map((review) => review.id).filter(Boolean), ...seen])].slice(0, SEEN_LIMIT);
+  const ids = [...new Set([...reviews.map((review) => review?.id).filter(Boolean), ...seen])].slice(0, SEEN_LIMIT);
   if (first) return { low: [], positive: [], ids };
   return {
     low: fresh.filter((review) => starsOf(review) > 0 && starsOf(review) <= 2),
