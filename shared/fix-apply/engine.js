@@ -407,7 +407,15 @@ async function restorePages(adapter, connection, pages, unfinished = null) {
       if (page === unfinished) {
         const keys = changes.map((change) => change.key);
         const current = await adapter.read(connection, page.target, keys);
-        changes = changes.filter((change) => !sameFieldValue(change.key, current[change.key] ?? null, change.before));
+        const moved = changes.filter(
+          (change) => !sameFieldValue(change.key, current[change.key] ?? null, change.before)
+        );
+        changes = moved.filter((change) => sameFieldValue(change.key, current[change.key] ?? null, change.after));
+        if (changes.length < moved.length)
+          errors.push({
+            pageUrl: page.changes[0].pageUrl,
+            error: "This page holds a value that is neither yours from before nor ours, so it was left as it is."
+          });
         if (!changes.length) continue;
       }
       await adapter.write(connection, page.target, valuesOf(changes, "before"));
