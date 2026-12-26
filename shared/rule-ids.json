@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "rules": [
     {
       "id": "a-bot-challenge-stopped-some-of-our-link-checks",
@@ -1290,6 +1290,11 @@
       "id": "heavy-javascript-payload",
       "title": "Heavy JavaScript payload",
       "since": 1
+    },
+    {
+      "id": "help-docs-send-visitors-to-a-sign-in-page",
+      "title": "Help docs send visitors to a sign-in page",
+      "since": 3
     },
     {
       "id": "hidden-instructions-aimed-at-ai-assistants",
