@@ -74,3 +74,45 @@ test.describe("refused by the server", () => {
     await expect(note).toHaveAccessibleDescription("That note can't be saved.");
   });
 });
+
+test("on a phone the Clients menus, dialog close and proposal page take a 40px press", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(!isMobile, "40px is the phone target");
+  const id = await workspace(page, request, testInfo, "clients-targets");
+  await page.goto("/beta/agency?look=new");
+  const made = await page.evaluate(async (reportId) => {
+    const response = await fetch(`/api/reports/${reportId}/proposals`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Plan", price: 100, currency: "USD", bookingUrl: "https://book.example/x" })
+    });
+    return response.json();
+  }, id);
+  const takes40px = async (control) => {
+    await control.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    return control.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      return [y - 19, y + 19].every((top) => element.contains(document.elementFromPoint(x, top)));
+    });
+  };
+
+  await page.getByRole("button", { name: "Add a client" }).click();
+  expect(await takes40px(page.getByRole("button", { name: "Close", exact: true })), "Close").toBe(true);
+
+  await page.goto("/beta/agency?look=new&tab=proposals");
+  const more = page.locator(".agency-nl-proposals summary").first();
+  expect(await takes40px(more), "More").toBe(true);
+  await more.click();
+  for (const name of ["Client said yes", "Withdraw"]) {
+    const { height } = await page.getByRole("button", { name, exact: true }).boundingBox();
+    expect(height, name).toBeGreaterThanOrEqual(40);
+  }
+
+  await page.goto(made.proposal.url);
+  const { height } = await page.getByRole("link", { name: "Book a call" }).boundingBox();
+  expect(height, "Book a call").toBeGreaterThanOrEqual(40);
+});
