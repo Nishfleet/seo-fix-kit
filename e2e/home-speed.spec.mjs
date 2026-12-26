@@ -98,11 +98,12 @@ test("a signed-in page carries the account summary itself, so Home needs no seco
   const html = await (await page.request.get("/beta")).text();
   expect(html).toContain('data-summary="inline"');
   expect(html).toMatch(/<script type="application\/json" id="sfk-account-summary">\{"status":200,"body":\{"ok":true/);
+  await page.goto("/api/health");
   const asked = [];
   page.on("request", (sent) => {
     if (new URL(sent.url()).pathname === "/api/account/summary") asked.push(sent.url());
   });
-  await page.reload();
+  await page.goto("/beta");
   await expect(homeSites(page)).toContainText("acme-widgets.example");
   expect(asked).toEqual([]);
 });
