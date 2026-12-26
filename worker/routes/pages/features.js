@@ -16,7 +16,7 @@ import { publicProductPageHtml } from "./layout.js";
 
 /** @typedef {{ fixPack?: string, earlyBird?: { price: string, regularPrice: string, endsLabel: string } | null, pro?: string, agency?: string }} FeaturePrices */
 /** @typedef {{ engines: string, mailbox: boolean, linkGraph: boolean }} FeatureSwitches */
-/** @typedef {{ src: string, width: number, height: number, phone: { width: number, height: number }, alt: string, caption: string }} FeatureShot */
+/** @typedef {{ src: string, width: number, height: number, phone: { width: number, height: number }, small: { width: number, height: number }, alt: string, caption: string }} FeatureShot */
 /** @typedef {{ slug: string, name: string, title: string, description: string, heading: string, lead: (on: FeatureSwitches) => string, summary: string, shot: FeatureShot, does: (on: FeatureSwitches) => string[], limits: (on: FeatureSwitches) => string[], forWho: string, plans: string, cost: (prices: FeaturePrices) => string }} FeaturePage */
 
 const EXAMPLE = "A screen from the app, with example data for fernwaysupply.example, a made-up outdoor shop.";
@@ -63,6 +63,7 @@ export const FEATURE_PAGES = [
       src: "/features/ai-answer-tracking.webp",
       width: 1168,
       height: 741,
+      small: { width: 592, height: 1537 },
       phone: { width: 780, height: 1463 },
       alt: "AI visibility in SEO Fix Kit for fernwaysupply.example: named in 13 of 32 answers, the share of mentions for each brand, and each question per engine",
       caption: EXAMPLE
@@ -106,6 +107,7 @@ export const FEATURE_PAGES = [
       src: "/features/fix-pack.webp",
       width: 1168,
       height: 835,
+      small: { width: 592, height: 1787 },
       phone: { width: 780, height: 1711 },
       alt: "A paid SEO Fix Kit report for fernwaysupply.example: 36 pages checked, the score now and after the first three fixes, and the payment confirmed",
       caption: EXAMPLE
@@ -142,6 +144,7 @@ export const FEATURE_PAGES = [
       src: "/features/autopilot.webp",
       width: 1120,
       height: 678,
+      small: { width: 592, height: 1957 },
       phone: { width: 644, height: 1566 },
       alt: "Autopilot in SEO Fix Kit for fernwaysupply.example: fixes waiting for approval, each with its before and after",
       caption: EXAMPLE
@@ -178,6 +181,7 @@ export const FEATURE_PAGES = [
       src: "/features/link-outreach.webp",
       width: 1143,
       height: 846,
+      small: { width: 592, height: 1583 },
       phone: { width: 780, height: 1444 },
       alt: "Who to ask for a link next, in SEO Fix Kit for fernwaysupply.example: sites to ask, with each score and why it is on the list",
       caption: EXAMPLE
@@ -228,15 +232,16 @@ const SHOT_STYLE = `
       @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }`;
 
 const PHONE_SHOT = "(max-width: 900px)";
+const SMALL_SHOT = "(max-width: 374px)";
 const CARD_SHOT = { width: 716, height: 537 };
 
-/** @param {FeatureShot} shot @param {"phone" | "card"} kind */
+/** @param {FeatureShot} shot @param {"small" | "phone" | "card"} kind */
 const variant = (shot, kind) => shot.src.replace(/\.webp$/, `-${kind}.webp`);
 
 /** @param {FeatureShot} shot @param {boolean} eager */
 const shotHtml = (shot, eager) => `
       <figure class="feature-shot">
-        <div class="feature-shot-frame"><picture><source media="${PHONE_SHOT}" srcset="${variant(shot, "phone")}" width="${shot.phone.width}" height="${shot.phone.height}" /><img src="${shot.src}" width="${shot.width}" height="${shot.height}" alt="${escapeHtml(shot.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></picture></div>
+        <div class="feature-shot-frame"><picture><source media="${SMALL_SHOT}" srcset="${variant(shot, "small")}" width="${shot.small.width}" height="${shot.small.height}" /><source media="${PHONE_SHOT}" srcset="${variant(shot, "phone")}" width="${shot.phone.width}" height="${shot.phone.height}" /><img src="${shot.src}" width="${shot.width}" height="${shot.height}" alt="${escapeHtml(shot.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></picture></div>
         <figcaption>${escapeHtml(shot.caption)}</figcaption>
       </figure>`;
 
