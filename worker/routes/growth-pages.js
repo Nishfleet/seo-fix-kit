@@ -447,7 +447,7 @@ export function templateHtml(/** @type {string} */ origin, /** @type {string} */
   const actions = `
       <div class="growth-actions">
         <a class="btn btn-primary" href="${origin}${templateDownloadPath(item)}" download="${esc(item.filename)}">Download the template</a>
-        ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">Use the interactive version</a>` : ""}
+        ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">${item.interactiveLabel || "Use the interactive version"}</a>` : ""}
       </div>`;
   return publicProductPageHtml({
     origin,
