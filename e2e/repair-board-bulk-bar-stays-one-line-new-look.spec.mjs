@@ -56,12 +56,14 @@ test("the desktop bulk bar keeps its controls on one line at every desktop width
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "the phone bar opens its fields below on purpose");
   const { bar } = await pickRows(page, testInfo, "bulk-one-line", 2);
-  for (const width of [1440, 1366, 1280, 1024, 900]) {
+  for (const width of [1440, 1366, 1280, 1024, 900, 820, 721]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await controlRowSpread(bar), `one line of controls at ${width}`).toBeLessThanOrEqual(2);
     expect(await crowdedControls(bar), `no control sits on another at ${width}`).toEqual([]);
     const box = await bar.boundingBox();
-    expect(box?.height, `one control high at ${width}`).toBeLessThanOrEqual(56);
+    expect(box?.height, `one control high at ${width}`).toBeLessThanOrEqual(width > 860 ? 56 : 60);
+    const word = await bar.getByText("selected", { exact: false }).boundingBox();
+    expect(word?.width, `the count says what it counts at ${width}`).toBeGreaterThan(30);
   }
 
   await page.setViewportSize({ width: 1024, height: 900 });

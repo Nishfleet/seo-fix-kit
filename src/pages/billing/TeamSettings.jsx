@@ -24,7 +24,7 @@ function AddTeammate({ onDone }) {
     mutationFn: () => createTeamMember({ ...draft, hosts: [] }),
     onSuccess: () => {
       toast(
-        newLook ? "Invite sent." : `Added ${draft.email.trim()} as ${(ROLES[draft.role] || draft.role).toLowerCase()}`
+        newLook ? "Invite sent." : `Added ${draft.email.trim()} as ${(ROLES[draft.role] || draft.role).toLowerCase()}.`
       );
       setDraft({ email: "", name: "", role: "editor" });
       setOpen(false);
@@ -108,7 +108,7 @@ export default function TeamSettings() {
   const remove = useMutation({
     mutationFn: revokeTeamMember,
     onSuccess: () => {
-      toast("Teammate removed");
+      toast("Teammate removed.");
       refresh();
     }
   });
