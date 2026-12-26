@@ -19,7 +19,7 @@ const AUTHORITY_LOOKUPS = 60;
 /** @typedef {{ prospect_domain: string, status: string, note: string, link_url: string, contacted_at: string | null, replied_at: string | null, won_at: string | null, updated_at: string }} OutreachDbRow */
 /** @typedef {{ domain: string, status: string, note: string, linkUrl: string, contactedAt: string | null, repliedAt: string | null, wonAt: string | null, updatedAt: string }} SavedOutreach */
 /** @typedef {{ signals_json: string | null, log_from: string, log_to: string, analyzed_at: string }} LogDbRow */
-/** @typedef {{ url?: string, origin?: string, linkProfile?: { target?: { topReferringDomains?: { domain: string }[] } | null, backlinks?: { links?: { source: string }[] } | null, competitors?: { domain: string }[], linkGap?: unknown[] } | null, backlinkAudit?: { rows?: { live?: boolean, sourceUrl?: string }[] } | null, rankTracking?: { competitors?: string[] } | null, pages?: { url?: string, title?: string }[], serviceCity?: { cities?: string[] } | null } | null | undefined} LinkReport */
+/** @typedef {{ url?: string, origin?: string, linkProfile?: { target?: { topReferringDomains?: { domain: string }[] } | null, backlinks?: { links?: { source: string }[] } | null, competitors?: { domain: string }[], linkGap?: { domain: string, authority?: number | null, linksTo?: string[] | null }[] } | null, backlinkAudit?: { rows?: { live?: boolean, sourceUrl?: string }[] } | null, rankTracking?: { competitors?: string[] } | null, pages?: { url?: string, title?: string }[], serviceCity?: { cities?: string[] } | null } | null | undefined} LinkReport */
 
 /** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {number} now @returns {Promise<SerpDbRow[]>} */
 async function serpRows(env, ownerEmail, siteDomain, now) {
@@ -247,7 +247,7 @@ export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.n
     serp: latestSerps(snapshots, now),
     aiCitations: ai.citations,
     logSignals: logRow ? parseJson(logRow.signals_json, null) : null,
-    outreach: outreachRows.results || [],
+    outreach: /** @type {OutreachDbRow[]} */ (outreachRows.results || []),
     blocked,
     elsewhere,
     broken: await brokenProspects(env, ownerEmail, site).catch(() => []),
