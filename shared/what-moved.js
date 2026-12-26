@@ -4,8 +4,11 @@ const WEEK = 7;
 const CAUSE_LOOKBACK_DAYS = 21;
 const MIN_CHANGE = 0.1;
 
+/** @param {string} day @param {number} days */
 const addDays = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+/** @param {{ clicks: number }[]} rows */
 const sum = (rows) => rows.reduce((total, row) => total + (Number(row.clicks) || 0), 0);
+/** @param {number} value */
 const percent = (value) => `${value > 0 ? "+" : ""}${Math.round(value * 100)}%`;
 
 /** @description True when a week-on-week change is too small to read anything into: under 10%, or inside about two

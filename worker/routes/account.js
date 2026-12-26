@@ -281,11 +281,12 @@ async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false, previous
   return summaries;
 }
 
-/** @template {{ reportId: string, title: string }} Item @param {Item[]} [items] @param {ReportListRow[]} [reportRows] */
+/** @template {{ reportId?: string, title: string }} Item @param {Item[]} [items] @param {ReportListRow[]} [reportRows] */
 function withFixPoints(items = [], reportRows = []) {
   const gains = new Map(reportRows.map((row) => [row.id, parseJson(row.summary_json, {}).home?.gains || {}]));
   return items.map((item) => {
-    const points = Number(gains.get(item.reportId)?.[item.title]);
+    const reportId = /** @type {string} @description an item with no report finds no gain */ (item.reportId);
+    const points = Number(gains.get(reportId)?.[item.title]);
     return { ...item, points: points > 0 ? points : null };
   });
 }
@@ -402,7 +403,7 @@ async function accountFallbackRepairReports(env, access, reports = [], queueRows
 
 /** @param {ReturnType<typeof reportListItem>[]} reports @param {ReturnType<typeof billingFixRequestResponse>[]} requests
  * @param {ReturnType<typeof siteClaimResponse>[]} [sites] @param {ReturnType<typeof auditJobResponse>[]} [jobs]
- * @param {{ nextItems?: { nextActionId: string, nextActionLabel: string, nextActionDetail: string, reportPath: string }[] }} [repairAgent] */
+ * @param {{ nextItems?: { nextActionId: string, nextActionLabel: string, nextActionDetail: string, reportPath?: string }[] }} [repairAgent] */
 function accountNextActions(reports, requests, sites = [], jobs = [], repairAgent = {}) {
   if (jobs.some((job) => ["queued", "running"].includes(job.status))) {
     return [

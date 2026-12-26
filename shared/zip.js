@@ -8,12 +8,14 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
+/** @param {Uint8Array} bytes */
 export function crc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+/** @param {Date} date */
 function dosDateTime(date) {
   const time = (date.getUTCHours() << 11) | (date.getUTCMinutes() << 5) | Math.floor(date.getUTCSeconds() / 2);
   const day = ((date.getUTCFullYear() - 1980) << 9) | ((date.getUTCMonth() + 1) << 5) | date.getUTCDate();
@@ -28,7 +30,8 @@ export const ZIP_MAX_BYTES = 0xffffffff;
 
 /** @description Throws before any bytes are written when the entries would not fit a ZIP without ZIP64, so the
  * writer never produces a file whose counts, sizes or offsets have wrapped. Each entry gives its encoded name and data
- * sizes. */
+ * sizes.
+ * @param {{ nameBytes: number, dataBytes: number }[]} entries */
 export function assertZipFits(entries) {
   if (entries.length > ZIP_MAX_ENTRIES) {
     throw new RangeError(`A ZIP can hold at most ${ZIP_MAX_ENTRIES} files; this one has ${entries.length}.`);
@@ -46,6 +49,7 @@ export function assertZipFits(entries) {
   }
 }
 
+/** @param {{ path: string, content: string | Uint8Array }[]} [files] @param {Date} [date] */
 export function zipFiles(files = [], date = new Date()) {
   const encoder = new TextEncoder();
   const { time, day } = dosDateTime(date);

@@ -1,8 +1,22 @@
 import { hostname } from "./url.js";
 
+/** @typedef {import("./repair-queue.js").RepairQueueItem} RepairQueueItem */
+/** @typedef {{ severity?: string, title?: string, evidence?: string, fix?: string }} DeltaIssue */
+/** @typedef {{ summary?: { newIssuesCount?: number, criticalDelta?: number, warningDelta?: number } | null, newIssues?: DeltaIssue[] | null, persistentIssues?: DeltaIssue[] | null, note?: string }} AccountReportDelta */
+/** @typedef {{ id?: string, url?: string, reportDelta?: AccountReportDelta | null, report_delta?: AccountReportDelta | null }} AccountReport */
+/** @typedef {{ id?: string, url?: string, targetHost?: string, reportPath?: string }} AccountReportResponse */
+/** @typedef {{ report: AccountReport, response: AccountReportResponse, items: (RepairQueueItem | null | undefined)[] }} AccountReportContext */
+/** @typedef {ReturnType<typeof accountRepairItemResponse>} AccountRepairItem */
+/** @typedef {Record<string, number> & { total: number, active: number, awaitingApproval: number, approvedActions: number, appliedAwaitingRerun: number }} AccountRepairCounts */
+
+/** @param {AccountReportContext[]} contexts @param {{ lastReportId?: string | null }[]} schedules */
 function repairAccountSummaryFromItems(contexts, schedules) {
-  const monitoredReportIds = new Set(schedules.map((schedule) => schedule.lastReportId).filter(Boolean));
+  /** @param {string | null | undefined} id @returns {id is string} */
+  const present = (id) => Boolean(id);
+  const monitoredReportIds = new Set(schedules.map((schedule) => schedule.lastReportId).filter(present));
+  /** @type {AccountRepairItem[]} */
   const queueItems = [];
+  /** @type {NonNullable<ReturnType<typeof monitorRegressionItem>>[]} */
   const regressionItems = [];
 
   for (const context of latestContextPerUrl(contexts)) {
@@ -20,6 +34,7 @@ function repairAccountSummaryFromItems(contexts, schedules) {
     .sort((a, b) => a.rank - b.rank || severityRank(a.severity) - severityRank(b.severity) || a.priority - b.priority)
     .slice(0, 12);
   const counts = queueItems.reduce(
+    /** @param {AccountRepairCounts} totals @param {AccountRepairItem} item */
     (totals, item) => {
       totals.total += 1;
       totals[item.status] = (totals[item.status] || 0) + 1;
@@ -50,6 +65,7 @@ function repairAccountSummaryFromItems(contexts, schedules) {
   return { counts, nextItems, updatedAt: new Date().toISOString() };
 }
 
+/** @param {AccountRepairItem} item */
 function accountRepairAwaitingApply(item) {
   if (item.rerunStatus !== "not_run") return false;
   if (["applied", "fixed", "ignored", "regressed"].includes(item.status)) return false;
@@ -57,11 +73,13 @@ function accountRepairAwaitingApply(item) {
   return item.latestAction?.approvalState === "approved" || item.status === "approved";
 }
 
+/** @param {AccountRepairItem} item */
 function accountRepairNeedsRerun(item) {
   if (["fixed", "regressed"].includes(item.status) || item.rerunStatus !== "not_run") return false;
   return item.status === "applied" || item.latestAction?.executionState === "applied";
 }
 
+/** @param {RepairQueueItem} item @param {AccountReportResponse & { targetHost?: string }} report */
 const accountRepairItemResponse = (item, report) => ({
   id: `${report.id}:${item.issueId}`,
   kind: "repair_queue",
@@ -81,6 +99,7 @@ const accountRepairItemResponse = (item, report) => ({
   ...repairNextAction(item)
 });
 
+/** @param {RepairQueueItem} item */
 function repairNextAction(item) {
   if (item.status === "regressed" || item.rerunStatus === "regressed") {
     return {
@@ -130,6 +149,7 @@ function repairNextAction(item) {
   };
 }
 
+/** @param {AccountReport} report @param {AccountReportResponse} response @param {Set<string>} monitoredReportIds */
 function monitorRegressionItem(report, response, monitoredReportIds) {
   const reportId = response.id || report.id || "";
   const delta = report.reportDelta || report.report_delta || null;
@@ -139,6 +159,7 @@ function monitorRegressionItem(report, response, monitoredReportIds) {
   const criticalDelta = Number(summary.criticalDelta || 0);
   const warningDelta = Number(summary.warningDelta || 0);
   if (newIssues <= 0 && criticalDelta <= 0 && warningDelta <= 0) return null;
+  /** @type {DeltaIssue} */
   const issue = (delta.newIssues || [])[0] || (delta.persistentIssues || [])[0] || {};
   const severity = issue.severity || (criticalDelta > 0 ? "critical" : "warning");
   const targetHost = response.targetHost || hostname(response.url);
@@ -169,6 +190,7 @@ function monitorRegressionItem(report, response, monitoredReportIds) {
   };
 }
 
+/** @param {AccountReportContext[]} contexts */
 function latestContextPerUrl(contexts) {
   const seen = new Set();
   return contexts.filter((context) => {
@@ -179,15 +201,20 @@ function latestContextPerUrl(contexts) {
   });
 }
 
+/** @param {string | undefined} value */
 function urlKey(value) {
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return `${url.protocol}//${url.host.toLowerCase()}${url.pathname.replace(/\/+$/, "")}${url.search}`;
   } catch {
     return "";
   }
 }
 
-const severityRank = (severity) => ({ critical: 0, warning: 1, notice: 2 })[severity] ?? 3;
+/** @type {Record<string, number | undefined>} */
+const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
+
+/** @param {string} severity */
+const severityRank = (severity) => SEVERITY_RANK[severity] ?? 3;
 
 export { repairAccountSummaryFromItems };
