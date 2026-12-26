@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
-const HOST_ADDED_IN_BETA_APP = "{} added";
 
 const sources = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -41,7 +40,7 @@ test("every toast written out in the app is a sentence with its full stop", () =
   );
   assert.ok(messages.length > 8, "the toasts are found");
   assert.deepEqual(
-    messages.filter((message) => !/[.!?…]$/.test(message) && message !== HOST_ADDED_IN_BETA_APP),
+    messages.filter((message) => !/[.!?…]$/.test(message)),
     []
   );
 });

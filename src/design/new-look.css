@@ -269,6 +269,15 @@
     --icon-target-reach: 11px;
   }
 
+  /* A confirm and its Cancel stacked on one another keep their reaches apart, each on one line. */
+  :root[data-look="new"] .app-shell .confirm-inline {
+    row-gap: calc(2 * var(--target-reach)) !important;
+  }
+
+  :root[data-look="new"] .app-shell .confirm-inline button {
+    white-space: nowrap;
+  }
+
   :root[data-look="new"]
     .app-shell
     :is(.rnl-band-row, .aiv-question, .app-brand, .nl-tabs button, .severity-filter button) {
