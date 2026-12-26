@@ -146,6 +146,26 @@ test("a store whose email already has an account must sign in by email link, not
   assert.equal(db.rows("SELECT * FROM fix_connections").length, 1);
 });
 
+test("an install never signs in an earlier installer when the store's email is now someone else's", async (t) => {
+  const { db, install } = world(t, "new-owner@acme.example");
+  const now = new Date().toISOString();
+  db.seed("waitlist_leads", {
+    email: "old-owner@acme.example",
+    source: "shopify-app",
+    utm_content: SHOP,
+    created_at: now,
+    updated_at: now
+  });
+  const done = await install();
+  assert.equal(done.status, 200);
+  const owners = db.rows("SELECT owner_email FROM beta_sessions").map((row) => row.owner_email);
+  assert.deepEqual(owners, ["new-owner@acme.example"]);
+  assert.deepEqual(
+    db.rows("SELECT owner_email FROM fix_connections").map((row) => row.owner_email),
+    ["new-owner@acme.example"]
+  );
+});
+
 function billingWorld(t, shopEmail) {
   const base = world(t, shopEmail);
   const charges = new Map();
