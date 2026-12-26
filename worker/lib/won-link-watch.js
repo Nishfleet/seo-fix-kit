@@ -1,11 +1,10 @@
 import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { PROMISED_LINK_LABELS } from "../../shared/link-outreach.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { checkPromisedLinks } from "./link-outreach.js";
 import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {{ prospect_domain: string, link_status: string | null, contact_email: string | null }} WonLinkRow An outreach_prospects row with a won link */
 /** @typedef {{ domain: string, linkUrl: string, status: string }} CheckedLink */
@@ -130,16 +129,10 @@ async function alertLost(env, ownerEmail, site, lost) {
     links: lost.map((row) => ({ domain: row.domain, page: row.page, reason: row.reason, contact: row.contact })),
     dashboard_url: `${appOrigin}/beta/sites`
   }).catch((error) => console.error("Lost link webhook failed", error));
-  if (!env.EMAIL || !emailSender(env)) return;
-  try {
-    const preferences = await emailPreferencesFor(env, ownerEmail);
-    if (!preferences?.auditEmails) return;
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-  } catch (error) {
-    console.error("Lost link email failed", error);
-  }
+  await deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl })
+  });
 }
 
 /** @param {Env} env @param {{ now?: number, fetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>, privateAddressResolver?: (host: string) => boolean | Promise<boolean> }} [options] */

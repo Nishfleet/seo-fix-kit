@@ -8,9 +8,9 @@ import {
 import { linkKey } from "../../shared/backlinks.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { checkedSourcesFor } from "./backlinks.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { buildLostLinkEmail, buildNewLinkEmail } from "./won-link-watch.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {ReturnType<typeof profileNewLinks>["links"][number]} NewLinkGroup A new linking site and its pages */
 /** @typedef {NewLinkGroup["entries"][number]} NewLinkEntry */
@@ -331,18 +331,11 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
     links: lost.map((row) => ({ domain: row.domain, page: row.page, reason: row.reason, contact: "" })),
     dashboard_url: `${appOrigin}/beta/sites`
   }).catch((error) => console.error("Lost link webhook failed", error));
-  if (env.EMAIL && emailSender(env)) {
-    try {
-      const preferences = await emailPreferencesFor(env, ownerEmail);
-      if (preferences?.auditEmails && preferences.lostLinkEmails) {
-        const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-        const message = buildLostLinkEmail(host, lost, { appOrigin, unsubscribeUrl, profile: true });
-        await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-      }
-    } catch (error) {
-      console.error("Lost link email failed", error);
-    }
-  }
+  await deliverAlertEmail(env, {
+    ownerEmail,
+    wants: ["auditEmails", "lostLinkEmails"],
+    build: (unsubscribeUrl) => buildLostLinkEmail(host, lost, { appOrigin, unsubscribeUrl, profile: true })
+  });
   return lost;
 }
 
@@ -386,14 +379,10 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
     links: gained,
     dashboard_url: `${appOrigin}/beta/sites`
   }).catch((error) => console.error("New link webhook failed", error));
-  if (env.EMAIL && emailSender(env) && preferences?.auditEmails && preferences.newLinkEmails) {
-    try {
-      const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-      const message = buildNewLinkEmail(host, gained, { appOrigin, unsubscribeUrl, all });
-      await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    } catch (error) {
-      console.error("New link email failed", error);
-    }
-  }
+  await deliverAlertEmail(env, {
+    ownerEmail,
+    wants: ["auditEmails", "newLinkEmails"],
+    build: (unsubscribeUrl) => buildNewLinkEmail(host, gained, { appOrigin, unsubscribeUrl, all })
+  });
   return gained;
 }

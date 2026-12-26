@@ -2,11 +2,10 @@ import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
-import { emailPreferencesFor } from "./audit-emails.js";
 import { runBounded } from "./bounded.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { PAID_OWNER_SQL } from "./uptime.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 const DAY_MS = 86_400_000;
 const CHECK_EVERY_HOURS = 24;
@@ -382,18 +381,11 @@ function buildExpiryEmail({ kind, host, domain, expiresAt, days, appOrigin, unsu
 }
 
 async function sendExpiryEmail(env, schedule, details) {
-  if (!env.EMAIL || !emailSender(env)) return "skipped";
-  try {
-    const preferences = await emailPreferencesFor(env, schedule.owner_email);
-    if (!preferences?.auditEmails) return "skipped";
-    const unsubscribeUrl = `${details.appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildExpiryEmail({ ...details, host: schedule.target_host, unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    return "sent";
-  } catch (error) {
-    console.error("Expiry email failed", error);
-    return "failed";
-  }
+  return deliverAlertEmail(env, {
+    ownerEmail: schedule.owner_email,
+    topic: `expiry:${details.kind}:${schedule.id}`,
+    build: (unsubscribeUrl) => buildExpiryEmail({ ...details, host: schedule.target_host, unsubscribeUrl })
+  });
 }
 
 async function notifyExpiry(env, schedule, details) {

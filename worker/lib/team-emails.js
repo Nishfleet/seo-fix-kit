@@ -9,6 +9,7 @@ import {
 } from "../../shared/email-layout.js";
 import { dictionaryFor, emailDateLocale, localizeEmail, recipientLanguage, same } from "./email-language.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {((text: string) => string) & { locale?: string }} Translate */
 /** @typedef {{ title: string, host?: string, dueOn?: string }} DueFix */
@@ -154,6 +155,19 @@ export async function sendTeamEmail(env, to, build, ownerEmail = "") {
   } catch {
     return false;
   }
+}
+
+/** @param {Env} env @param {string} to @param {Parameters<typeof localizeEmail>[0]} build @param {string} [ownerEmail] */
+export async function sendTeamAlertEmail(env, to, build, ownerEmail = "") {
+  if (!to) return false;
+  const outcome = await deliverAlertEmail(env, {
+    to,
+    build: async () => {
+      const language = await recipientLanguage(env, to, ownerEmail);
+      return localizeEmail(build, await dictionaryFor(env, language), language);
+    }
+  });
+  return outcome === "sent";
 }
 
 /** @param {{ eyebrow: string, subject: string, from: string, body: unknown, link: string, why: string, tag: string, t: Translate }} parts */

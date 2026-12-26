@@ -13,7 +13,6 @@ import { PROPOSAL_ANSWERS, cleanNextStepOn, followUpDue } from "../../../shared/
 import { emailText } from "../../../shared/email-layout.js";
 import { escapeHtml } from "../../../shared/html.js";
 import { betaAccessStatus } from "../../lib/auth.js";
-import { sendWorkerEmail } from "../../lib/email.js";
 import { deliverApiWebhooks } from "../../lib/webhooks.js";
 import { json, jsonNoStore } from "../../lib/http.js";
 import { hasAgencyWorkspace } from "../../lib/paid-features.js";
@@ -28,6 +27,7 @@ import { clientLocaleFor } from "../../lib/workspace-settings.js";
 import { clientReportHostAccess, reportBrandingForOwner } from "../shares.js";
 import { isRealView } from "../../lib/real-view.js";
 import { nowIso, agencyAccess, portalUrlFor, htmlResponse } from "./common.js";
+import { deliverAlertEmail } from "../../lib/alert-delivery.js";
 
 /** @typedef {{ id: string, owner_email: string, report_id: string, host: string, client_name: string | null, title: string, items_json: string, price_cents: number, currency: string, billing: string, booking_url: string | null, note: string | null, score: number | null, projected_score: number | null, first_viewed_at: string | null, view_count: number, revoked_at: string | null, created_at: string, updated_at: string, next_step: string, next_step_on: string, answer: string | null, answered_at: string | null }} ProposalRow An agency_proposals row */
 
@@ -239,9 +239,7 @@ async function countProposalOpen(env, row, ctx) {
   }).catch(() => {});
   if (ctx?.waitUntil) ctx.waitUntil(hook);
   else await hook;
-  if (!env.EMAIL) return;
-  const sending = sendWorkerEmail(env, {
-    to: row.owner_email,
+  const viewed = {
     subject: `${row.client_name || row.host} opened your proposal`,
     preheader: `${row.title} was just opened.`,
     tag: "proposal-viewed",
@@ -250,7 +248,8 @@ async function countProposalOpen(env, row, ctx) {
       `<strong>${escapeHtml(row.client_name || row.host)}</strong> just opened “${escapeHtml(row.title)}”. A good moment to follow up.`,
       { html: true }
     )
-  }).catch(() => {});
+  };
+  const sending = deliverAlertEmail(env, { to: row.owner_email, build: () => viewed });
   if (ctx?.waitUntil) ctx.waitUntil(sending);
 }
 

@@ -10,8 +10,6 @@ import {
   starsOf,
   watchInterval
 } from "../../shared/review-watch.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { checkListingStatus } from "./gbp-status.js";
 import { deleteBusinessReviewReply, replyToBusinessReview, unansweredBusinessReviews } from "./google.js";
 import { BUSINESS_PROFILE, pausedWriteHold } from "./fix-apply-controls.js";
@@ -20,6 +18,7 @@ import { checkReviewSources } from "./review-sources.js";
 import { paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {{ owner_email: string, site: string, mode: string, seen_json: string | null, checked_at: string | null, due_at: string, auto_day: string | null, auto_count: number | null, created_at: string, updated_at: string }} WatchRow A review_watch row */
 /** @typedef {{ id: string, source?: string, reviewer?: unknown, comment?: unknown, createTime?: string, starRating?: string, stars?: number, replyState?: string }} WatchedReview A review from Google or another review site */
@@ -160,16 +159,10 @@ async function alertLowStars(env, ownerEmail, site, reviews) {
     })),
     dashboard_url: `${appOrigin}/beta/sites`
   }).catch((error) => console.error("Review alert webhook failed", error));
-  if (!env.EMAIL || !emailSender(env)) return;
-  try {
-    const preferences = await emailPreferencesFor(env, ownerEmail);
-    if (!preferences?.auditEmails) return;
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildLowStarEmail(site, reviews, { appOrigin, unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-  } catch (error) {
-    console.error("Review alert email failed", error);
-  }
+  await deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => buildLowStarEmail(site, reviews, { appOrigin, unsubscribeUrl })
+  });
 }
 
 /** @param {string} site @param {string} reviewUrl @param {{ unsubscribeUrl: string }} links */
@@ -215,7 +208,6 @@ async function reviewsUrlFor(env, ownerEmail, site) {
 
 /** @param {Env} env @param {string} ownerEmail @param {string} site @param {string[]} reviewIds */
 async function alertRejectedReply(env, ownerEmail, site, reviewIds) {
-  const appOrigin = appOriginFor(env);
   const reviewUrl = await reviewsUrlFor(env, ownerEmail, site);
   await deliverApiWebhooks(env, ownerEmail, "review.reply_rejected", {
     site: { host: site },
@@ -224,16 +216,10 @@ async function alertRejectedReply(env, ownerEmail, site, reviewIds) {
     mode: "alerts",
     dashboard_url: reviewUrl
   }).catch((error) => console.error("Rejected reply webhook failed", error));
-  if (!env.EMAIL || !emailSender(env)) return;
-  try {
-    const preferences = await emailPreferencesFor(env, ownerEmail);
-    if (!preferences?.auditEmails) return;
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildReplyRejectedEmail(site, reviewUrl, { unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-  } catch (error) {
-    console.error("Rejected reply email failed", error);
-  }
+  await deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => buildReplyRejectedEmail(site, reviewUrl, { unsubscribeUrl })
+  });
 }
 
 /** @param {Env} env @param {WatchRow} watch @param {string | undefined} business @param {WatchedReview[]} reviews @param {number} budget @param {number} now */

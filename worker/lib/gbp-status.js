@@ -1,10 +1,9 @@
 import { emailButton } from "../../shared/email-layout.js";
 import { blocksPublishing, statusAlertText, statusChanges } from "../../shared/gbp-status.js";
 import { escapeHtml } from "../../shared/html.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { businessProfileStatuses } from "./google.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {import("../../shared/gbp-status.js").ListingStatusRow} ListingStatusRow */
 /** @typedef {(env: Env, ownerEmail: string, host: string) => Promise<{ connected: boolean, statuses: ListingStatusRow[] }>} StatusReader */
@@ -101,16 +100,10 @@ async function alertStatusChanges(env, ownerEmail, site, changes) {
     })),
     dashboard_url: `${appOrigin}/beta/sites`
   }).catch((error) => console.error("Listing status webhook failed", error));
-  if (!env.EMAIL || !emailSender(env)) return;
-  try {
-    const preferences = await emailPreferencesFor(env, ownerEmail);
-    if (!preferences?.auditEmails) return;
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildStatusEmail(site, changes, { appOrigin, unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-  } catch (error) {
-    console.error("Listing status email failed", error);
-  }
+  await deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => buildStatusEmail(site, changes, { appOrigin, unsubscribeUrl })
+  });
 }
 
 /** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {{ now?: number, read?: StatusReader }} [options] */

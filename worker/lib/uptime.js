@@ -8,9 +8,8 @@ import {
 } from "../../shared/email-layout.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { D1_MAX_CONCURRENCY, runBounded } from "./bounded.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { SUBSCRIPTION_OWNERS_SQL, hasSubscriptionPlan } from "./paid-features.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {{ id: string, owner_email: string, target_host: string, target_url: string, status: string, uptime_status: string | null, uptime_checked_at: string | null, uptime_fail_count: number | null, uptime_first_fail_at: string | null, uptime_down_since: string | null }} UptimeSchedule The audit_schedules columns the uptime check reads */
 /** @typedef {{ kind: string, error?: string, since?: string, now: string, appOrigin: string }} UptimeEvent */
@@ -109,25 +108,16 @@ function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOri
 
 /** @param {Env} env @param {UptimeSchedule} schedule @param {UptimeEvent} details */
 async function sendUptimeEmail(env, schedule, details) {
-  if (!env.EMAIL || !emailSender(env)) return "skipped";
-  try {
-    const preferences = await emailPreferencesFor(env, schedule.owner_email);
-    if (!preferences?.auditEmails) return "skipped";
-    const unsubscribeUrl = `${details.appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildUptimeEmail({
-      ...details,
-      host: schedule.target_host,
-      url: schedule.target_url,
-      unsubscribeUrl
-    });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    return "sent";
-  } catch (error) {
-    console.error("Uptime email failed", error);
-    return "failed";
-  }
+  return deliverAlertEmail(env, {
+    ownerEmail: schedule.owner_email,
+    topic: `uptime:${schedule.id}`,
+    ttlMs: UPTIME_ALERT_TTL_MS,
+    build: (unsubscribeUrl) =>
+      buildUptimeEmail({ ...details, host: schedule.target_host, url: schedule.target_url, unsubscribeUrl })
+  });
 }
 
+const UPTIME_ALERT_TTL_MS = 24 * 3_600_000;
 const STALE_STATE_MINUTES = 6 * 60;
 
 /** @template {Pick<UptimeSchedule, "uptime_checked_at">} S @param {S} schedule @param {string} now */

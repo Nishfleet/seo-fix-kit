@@ -12,9 +12,6 @@ import {
   trafficAlertSummary,
   trafficDropMetrics
 } from "../../shared/traffic-alerts.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { sendFailureIsRetryable } from "./email-guard.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
 import { syncGenerativeAiDays } from "./gsc-ai-sync.js";
 import { SUBSCRIPTION_OWNERS_SQL, hasSubscriptionPlan } from "./paid-features.js";
@@ -24,6 +21,7 @@ import { hydrateReportRow } from "./report-data.js";
 import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {{ owner_email: string, target_host: string, gsc_site_url: string, status: string | null, last_day: string | null, episode_day: string | null, alert_json: string | null }} TrafficSite A linked Search Console site and its traffic_alerts state */
 /** @typedef {{ checkedOn: string, status?: string, lastDay?: string, episodeDay?: string | null, alertedAt?: string, alert?: object | null }} TrafficState */
@@ -257,18 +255,10 @@ export function buildTrafficDropEmail(alert, { appOrigin, unsubscribeUrl }) {
 
 /** @param {Env} env @param {string} ownerEmail @param {TrafficAlert} alert @param {string} appOrigin */
 async function sendTrafficDropEmail(env, ownerEmail, alert, appOrigin) {
-  if (!env.EMAIL || !emailSender(env)) return "skipped";
-  try {
-    const preferences = await emailPreferencesFor(env, ownerEmail);
-    if (!preferences?.auditEmails) return "skipped";
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildTrafficDropEmail(alert, { appOrigin, unsubscribeUrl });
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    return "sent";
-  } catch (error) {
-    console.error("Traffic drop email failed", error);
-    return sendFailureIsRetryable(error) ? "failed" : "skipped";
-  }
+  return deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => buildTrafficDropEmail(alert, { appOrigin, unsubscribeUrl })
+  });
 }
 
 /** @param {Env} env @param {TrafficSite} site @param {string} accessToken @param {number} now @param {string} appOrigin */

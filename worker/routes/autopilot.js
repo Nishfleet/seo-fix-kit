@@ -11,11 +11,9 @@ import { previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/
 import { comparableHost } from "../../shared/fix-apply/ops.js";
 import { fixKind, kindReleasedFor } from "../../shared/fix-apply/controls.js";
 import { loadFixApplyControls } from "../lib/fix-apply-controls.js";
-import { emailPreferencesFor } from "../lib/audit-emails.js";
 import { AUTOPILOT_PAUSED, buildAutopilotEmail } from "../lib/autopilot-emails.js";
 import { dictionaryFor, localizeEmail } from "../lib/email-language.js";
 import { workspaceSettings } from "../lib/workspace-settings.js";
-import { emailSender, sendWorkerEmail } from "../lib/email.js";
 import { siteRedirectTarget } from "../lib/fix-connections.js";
 import { jsonNoStore } from "../lib/http.js";
 import { hasSubscriptionPlan } from "../lib/paid-features.js";
@@ -30,6 +28,7 @@ import {
   reportContext,
   setQueueStatus
 } from "./cms-fixes.js";
+import { deliverAlertEmail } from "../lib/alert-delivery.js";
 
 const PLAN_MESSAGE = "Autopilot comes with Pro and Agency Workspace, because it works on your site every week.";
 const RUNS_SHOWN = 10;
@@ -704,32 +703,26 @@ export async function runAutopilot(env, { limit = SITES_PER_TICK } = {}) {
  * @param {AutopilotSiteRow} settings
  * @param {Partial<Omit<AutopilotEmailRun, "paused">> & { paused?: string | null, reportId: string }} run */
 async function sendAutopilotEmail(env, settings, run) {
-  if (!env.EMAIL || !emailSender(env)) return "skipped";
-  try {
-    const preferences = await emailPreferencesFor(env, settings.owner_email);
-    if (!preferences?.auditEmails) return "skipped";
-    const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
-    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
-    const language = chosen || "en";
-    const message = await localizeEmail(
-      (t) =>
-        buildAutopilotEmail(
-          /** @type {AutopilotEmailRun} @description a staged run has no detail, and its email reads none */ ({
-            site: settings.site_host,
-            ...run,
-            reportUrl: `${appOrigin}/beta/reports/${run.reportId}`
-          }),
-          { unsubscribeUrl, t }
-        ),
-      await dictionaryFor(env, language),
-      language,
-      locale
-    );
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-    return "sent";
-  } catch (error) {
-    console.error("Autopilot email failed", error);
-    return "failed";
-  }
+  const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
+  return deliverAlertEmail(env, {
+    ownerEmail: settings.owner_email,
+    build: async (unsubscribeUrl) => {
+      const { language: chosen, locale } = await workspaceSettings(env, settings.owner_email);
+      const language = chosen || "en";
+      return localizeEmail(
+        (t) =>
+          buildAutopilotEmail(
+            /** @type {AutopilotEmailRun} @description a staged run has no detail, and its email reads none */ ({
+              site: settings.site_host,
+              ...run,
+              reportUrl: `${appOrigin}/beta/reports/${run.reportId}`
+            }),
+            { unsubscribeUrl, t }
+          ),
+        await dictionaryFor(env, language),
+        language,
+        locale
+      );
+    }
+  });
 }

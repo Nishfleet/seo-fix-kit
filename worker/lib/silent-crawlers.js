@@ -7,12 +7,10 @@ import {
   emailText
 } from "../../shared/email-layout.js";
 import { SILENT_BASELINE_DAYS, SILENT_QUIET_DAYS, silentCrawlers } from "../../shared/crawler-beacon.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { sendFailureIsRetryable } from "./email-guard.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 const DAY_MS = 86_400_000;
 const BEACONS_PER_TICK = 25;
@@ -66,12 +64,10 @@ export function newlySilent(silent = [], previous = []) {
 }
 
 async function sendSilentEmail(env, ownerEmail, host, silent, appOrigin) {
-  if (!env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, ownerEmail);
-  if (!preferences?.auditEmails) return;
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  const message = silentCrawlerMessage(host, silent, { appOrigin, unsubscribeUrl });
-  await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+  return deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => silentCrawlerMessage(host, silent, { appOrigin, unsubscribeUrl })
+  });
 }
 
 export async function runSilentCrawlerAlerts(env, now = Date.now()) {
@@ -96,14 +92,10 @@ export async function runSilentCrawlerAlerts(env, now = Date.now()) {
     const fresh = newlySilent(silent, parseJson(beacon.silent_json, []));
     let outcome = silent.length ? "still-silent" : "ok";
     if (fresh.length && (await hasSubscriptionPlan(env, beacon.owner_email).catch(() => false))) {
-      try {
-        await sendSilentEmail(env, beacon.owner_email, beacon.target_host, fresh, appOrigin);
-      } catch (error) {
-        console.error("Silent crawler email failed", error);
-        if (sendFailureIsRetryable(error)) {
-          outcomes.push("failed");
-          continue;
-        }
+      const sent = await sendSilentEmail(env, beacon.owner_email, beacon.target_host, fresh, appOrigin);
+      if (sent === "failed") {
+        outcomes.push("failed");
+        continue;
       }
       await deliverApiWebhooks(env, beacon.owner_email, "crawlers.silent", {
         site: { host: beacon.target_host },
