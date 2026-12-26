@@ -130,9 +130,10 @@ npm run test:e2e  # Playwright, desktop + phone, against the real Worker and dat
 with a real SQLite D1 and `.cloudflare/output/v1/workers/default/assets` as its assets) and runs `e2e/*.spec.mjs` on a
 desktop and a phone viewport: every sitemap page, the header and phone menu,
 the homepage without JavaScript, sign-up by emailed link, every app section,
-sign-out, pricing, the free check and the 404 page. CI runs it after
-`npm run check`; on failure the trace and screenshots are kept as the
-`playwright-report` artifact.
+sign-out, pricing, the free check and the 404 page. CI runs it in the merge queue, in six shards, with traces off. On failure the
+HTML report and screenshots are kept as the `playwright-report-<shard>`
+artifact, and the failed tests run again with traces on into
+`playwright-trace-<shard>`.
 
 A spec that needs a signed-in owner uses `signIn` from `e2e/fixtures.mjs` (or
 `finishSignIn` after typing the email itself): it waits for the session, not
