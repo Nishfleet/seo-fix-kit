@@ -3,6 +3,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const where = (draft) => (draft?.client === "docs" ? " in Google Docs" : "");
 
@@ -80,14 +81,14 @@ export function DraftVersions({ url, who, onRestore, disabled = false }) {
                 {when(version.updatedAt)} · {who(version.by)}
                 {where(version)} · {formatCount(version.words)} words
               </span>
-              <button
+              <BusyButton
                 className="text-button"
                 disabled={disabled || state.status === "restoring"}
                 onClick={() => restore(version)}
                 type="button"
               >
                 Restore
-              </button>
+              </BusyButton>
             </li>
           ))}
         </ul>

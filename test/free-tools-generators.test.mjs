@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
+import { FREE_TOOLS, defaultValues, exampleValues } from "../shared/free-tools/catalog.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 import {
   SERP_LIMITS,
@@ -12,6 +12,7 @@ import {
   normalizeHreflang,
   openGraph,
   parseFaq,
+  redirects,
   robotsTest,
   robotsTxt,
   schemaMarkup,
@@ -151,11 +152,11 @@ test("robots.txt: allow and disallow rules, AI bot blocks and the sitemap are wr
     sitemaps: "https://shop.example/sitemap.xml",
     aiTraining: "block"
   });
-  assert.match(result.code, /^User-agent: \*\nAllow: \/public\nDisallow: \/admin\nDisallow: cart\n\n/);
+  assert.match(result.code, /^User-agent: \*\nAllow: \/public\nDisallow: \/admin\nDisallow: \/cart\n\n/);
   assert.match(result.code, /User-agent: GPTBot\n[\s\S]*User-agent: Bytespider\nDisallow: \/\n/);
   assert.doesNotMatch(result.code, /OAI-SearchBot/);
   assert.match(result.code, /\n\nSitemap: https:\/\/shop\.example\/sitemap\.xml\n$/);
-  assert.ok(has(result, "error", /"cart" must start with \//));
+  assert.ok(has(result, "warn", /"cart" was written as "\/cart"/));
   const closed = robotsTxt({ access: "block", aiSearch: "block", disallow: "/assets/app.js" });
   assert.match(closed.code, /^User-agent: \*\nDisallow: \/\n/);
   assert.ok(has(closed, "error", /blocks every search engine/));
@@ -207,7 +208,7 @@ test("Open Graph: a relative image is previewed against the page URL and a value
   assert.doesNotMatch(renderOutput(openGraph({ title: "x" })), /data-src|isn’t a web address/);
 });
 
-test("hreflang quotes codes exactly as typed and only rewrites the case of codes that are valid", () => {
+test("hreflang quotes codes exactly as typed, rewrites the case of valid ones and leaves invalid ones out", () => {
   const result = hreflang({
     entries:
       "english-version | https://site.example/\nen_gb | https://site.example/uk/\nEN-uk | https://site.example/x/\nZZ-us | https://a.example/"
@@ -216,8 +217,62 @@ test("hreflang quotes codes exactly as typed and only rewrites the case of codes
   assert.ok(has(result, "error", /^"EN-uk" should be en-GB/));
   assert.ok(has(result, "error", /^"ZZ-us": "ZZ" isn't an ISO 639-1 language code/));
   assert.doesNotMatch(texts(result).join("\n"), /VERSION/);
-  assert.match(result.code, /hreflang="english-version"/);
-  assert.match(result.code, /hreflang="en-GB" href="https:\/\/site\.example\/uk\/"/);
+  assert.equal(result.code, '<link rel="alternate" hreflang="en-GB" href="https://site.example/uk/" />');
+  assert.ok(has(result, "warn", /^3 language versions left out/));
+});
+
+test("hreflang never writes a tag with a bad code or an empty address, in any format", () => {
+  for (const format of ["html", "header", "sitemap"]) {
+    const mixed = hreflang({
+      entries: "english | https://site.example/\nen-gb\nde | https://site.example/de/",
+      format
+    });
+    assert.doesNotMatch(mixed.code, /english|en-GB|href=""|<>/, format);
+    assert.match(mixed.code, /https:\/\/site\.example\/de\//, format);
+    assert.ok(has(mixed, "warn", /^2 language versions left out/), format);
+    assert.equal(hreflang({ entries: "english | https://site.example/", format }).code, "", format);
+  }
+  assert.ok(has(hreflang({ entries: "en-gb" }), "warn", /^1 language version left out/));
+});
+
+test("a file built from lines that were all rejected cannot be copied or downloaded", () => {
+  for (const output of [
+    disavow({ entries: "not a domain" }),
+    disavow({ entries: "not a domain", note: "cleanup" }),
+    redirects({ rules: "old new", platform: "apache" }),
+    redirects({ rules: "old new", platform: "vercel" })
+  ]) {
+    assert.equal(output.unusable, true);
+    assert.doesNotMatch(renderOutput(output), /data-(copy|download="[^"]*")>/);
+  }
+  assert.equal(disavow({ entries: "spam.example" }).unusable, undefined);
+  assert.equal(disavow({ entries: "" }).unusable, undefined);
+});
+
+test("counts in tool notes read as one line or several, never as line(s)", () => {
+  assert.ok(has(redirects({ rules: "old /new\n/a /b" }), "warn", /^Left out 1 line with errors/));
+  assert.ok(has(redirects({ rules: "old /new\nolder /newer" }), "warn", /^Left out 2 lines with errors/));
+  const once = sitemapXml({ urls: "https://site.example/\nhttps://site.example/" });
+  assert.ok(has(once, "warn", /^Removed 1 duplicate URL\./));
+});
+
+test("every note keeps its text in one element, so a clipped quote stays inside its sentence", () => {
+  const html = renderOutput(robotsTxt({ sitemaps: `not-a-url-${"x".repeat(80)}` }));
+  const notes = [...html.matchAll(/<li class="note-\w+"><span class="note-tag">[^<]*<\/span>(.*?)<\/li>/g)];
+  assert.match(html, /class="note-clip"/);
+  assert.ok(notes.length > 1);
+  for (const [, body] of notes) assert.match(body, /^<span class="note-text">.*<\/span>$/);
+});
+
+test("the schema example fills in the chosen type and keeps every choice", () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "schema");
+  for (const { value } of tool.fields[0].options) {
+    const values = exampleValues(tool, { ...defaultValues(tool), schemaType: value, eventMode: "online" });
+    assert.equal(values.schemaType, value);
+    assert.equal(values.eventMode, "online");
+    const errors = tool.generate(values).notes.filter((note) => note.level === "error");
+    assert.deepEqual(errors, [], value);
+  }
 });
 
 test("the robots.txt tester says in words when no group or rule applies", () => {
@@ -356,7 +411,7 @@ test("disavow: domains are normalized and deduplicated, URLs kept, and junk line
     note: "Paid links\nfrom 2024"
   });
   assert.equal(result.code, "# Paid links from 2024\ndomain:spam.example\nhttps://bad.example/page\n");
-  assert.ok(has(result, "error", /"not a link" is neither a full URL nor a domain/));
+  assert.ok(has(result, "error", /"not a link" is not a URL or domain/));
   assert.equal(disavow({ entries: "https://www.bad.example/page", mode: "domain" }).code, "domain:bad.example\n");
 });
 

@@ -10,6 +10,9 @@ import { enc, send, KEYS, ACCESS_STATUS } from "./helpers.js";
 import { Dialog } from "./Dialog.jsx";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { Link } from "../../../lib/router.jsx";
+import { BusyButton } from "../../../components/BusyButton.jsx";
+import { busyControl } from "../../../lib/busy-control.js";
+import { handOnFocus } from "../../../lib/focus-revealed.js";
 
 export function AddClient({ data, onClose }) {
   return (
@@ -57,7 +60,7 @@ export function AccessChecklist({ host, items }) {
             </span>
             <select
               aria-label={`${row.label} access`}
-              disabled={save.isPending}
+              {...busyControl(save.isPending)}
               onChange={(event) => save.mutate({ item: row.item, status: event.target.value })}
               value={row.status}
             >
@@ -110,9 +113,9 @@ export function IntakeLink({ host = "", url = "", variant = "", manage = false }
   if (!link) {
     return (
       <>
-        <button className={className} disabled={busy} onClick={() => start(false)} type="button">
+        <BusyButton className={className} disabled={busy} onClick={() => start(false)} type="button">
           {create.isPending ? "Creating…" : `Get ${noun}`}
-        </button>
+        </BusyButton>
         {revoke.isSuccess && (
           <StatusMessage>Link turned off. Anyone who has it now sees that it is gone.</StatusMessage>
         )}
@@ -124,18 +127,20 @@ export function IntakeLink({ host = "", url = "", variant = "", manage = false }
   return (
     <>
       <CopyButton className={className} label={`Copy ${noun}`} value={link} />
-      <ConfirmButton
-        confirmLabel="Turn off the old link and make a new one"
-        disabled={busy}
-        label={create.isPending ? "Making a new link…" : "New link"}
-        onConfirm={() => start(true)}
-      />
-      <ConfirmButton
-        confirmLabel="Turn this link off"
-        disabled={busy || !linkId}
-        label={revoke.isPending ? "Turning off…" : "Turn off link"}
-        onConfirm={() => revoke.mutate(linkId)}
-      />
+      <span className="agency-actions" ref={handOnFocus}>
+        <ConfirmButton
+          confirmLabel="Turn off the old link and make a new one"
+          disabled={busy}
+          label={create.isPending ? "Making a new link…" : "New link"}
+          onConfirm={() => start(true)}
+        />
+        <ConfirmButton
+          confirmLabel="Turn this link off"
+          disabled={busy || !linkId}
+          label={revoke.isPending ? "Turning off…" : "Turn off link"}
+          onConfirm={() => revoke.mutate(linkId)}
+        />
+      </span>
       {create.data?.rotated && <StatusMessage>New link made. The old one no longer takes answers.</StatusMessage>}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
     </>
@@ -184,7 +189,7 @@ export function IntakeAnswers({ submission }) {
   ].filter(([, value]) => value);
   const failure = start.error || dismiss.error;
   return (
-    <div className="agency-intake">
+    <div ref={handOnFocus} className="agency-intake">
       <div className="agency-intake-head">
         <strong>{answers.businessName}</strong>
         <span className="app-card-subtle">{`Intake answers · ${formatDate(submission.createdAt)}`}</span>
@@ -198,12 +203,12 @@ export function IntakeAnswers({ submission }) {
         ))}
       </dl>
       <div className="agency-actions">
-        <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
+        <BusyButton className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
           {start.isPending ? "Auditing…" : "Start first audit with these answers"}
-        </button>
-        <button className="text-button" disabled={dismiss.isPending} onClick={() => dismiss.mutate()} type="button">
+        </BusyButton>
+        <BusyButton className="text-button" disabled={dismiss.isPending} onClick={() => dismiss.mutate()} type="button">
           Dismiss
-        </button>
+        </BusyButton>
       </div>
       {progress && (
         <p className="app-card-subtle" role="status">

@@ -6,6 +6,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const LINK_STATUS = {
   live: "Live",
@@ -65,24 +66,24 @@ export function ProspectActions({ reportId, domain }) {
     <div>
       <div className="link-engine-actions">
         {!contacts && (
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={Boolean(state.busy)}
             onClick={() => load("contacts")}
             type="button"
           >
             {state.busy === "contacts" ? "Looking…" : "Find contact"}
-          </button>
+          </BusyButton>
         )}
         {!draft && (
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={Boolean(state.busy)}
             onClick={() => load("draft")}
             type="button"
           >
             {state.busy === "draft" ? "Writing…" : "Draft email"}
-          </button>
+          </BusyButton>
         )}
       </div>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
@@ -197,9 +198,9 @@ export function CheckPromisedLinks({ reportId, onDone }) {
   }
   return (
     <div className="link-engine-actions">
-      <button className="app-button-secondary" disabled={state.busy} onClick={run} type="button">
+      <BusyButton className="app-button-secondary" disabled={state.busy} onClick={run} type="button">
         {state.busy ? "Checking…" : "Check promised links"}
-      </button>
+      </BusyButton>
       {state.result && <StatusMessage tone="success">{state.result}</StatusMessage>}
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
     </div>
@@ -232,9 +233,9 @@ export function LinkUrlField({ domain, onSave, busy }) {
         />
       </label>
       {checks.errorFor(id)}
-      <button className="app-button-secondary" disabled={busy} type="submit">
+      <BusyButton className="app-button-secondary" disabled={busy} type="submit">
         Save and watch it
-      </button>
+      </BusyButton>
       <p className="quiet-note">On Pro and Agency Workspace we re-check it every week and tell you if the link goes.</p>
     </form>
   );
@@ -262,14 +263,14 @@ export function MentionsAndRequests({ reportId }) {
         easiest links to win: ask the writer to add one.
       </p>
       {mentions.status !== "ready" && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={mentions.status === "loading"}
           onClick={load("mentions", setMentions, "mentions")}
           type="button"
         >
           {mentions.status === "loading" ? "Reading the stories…" : "Find unlinked mentions"}
-        </button>
+        </BusyButton>
       )}
       {mentions.error && <StatusMessage tone="error">{mentions.error}</StatusMessage>}
       {mentions.data && !mentions.data.mentions.length && (
@@ -319,14 +320,14 @@ export function MentionsAndRequests({ reportId }) {
         reply.
       </p>
       {requests.status !== "ready" && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={requests.status === "loading"}
           onClick={load("journalist-requests", setRequests, "requests")}
           type="button"
         >
           {requests.status === "loading" ? "Looking…" : "Find requests"}
-        </button>
+        </BusyButton>
       )}
       {requests.error && <StatusMessage tone="error">{requests.error}</StatusMessage>}
       {requests.data && !requests.data.requests.length && (

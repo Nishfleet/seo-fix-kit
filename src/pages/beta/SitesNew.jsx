@@ -22,6 +22,8 @@ import {
   lastCheckChange,
   lastCheckFigure,
   toFixOf,
+  toFixText,
+  toFixTotal,
   TREND_CHECKS,
   trendWait
 } from "../../lib/home-summary.js";
@@ -41,13 +43,19 @@ const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` 
 const PAGE_SIZE = 25;
 const count = (value) => Number(value || 0).toLocaleString("en-GB");
 
-/** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void }} props */
-function ListSearch({ label, placeholder, value, onChange }) {
+/** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void, ref?: import("react").Ref<HTMLInputElement> }} props */
+function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
   return (
     <label className="rl-search nl-list-search">
       <Icon name="search" size={16} />
       <span className="nl-visually-hidden">{label}</span>
-      <input onChange={(event) => onChange(event.target.value)} placeholder={placeholder} type="search" value={value} />
+      <input
+        ref={ref}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        type="search"
+        value={value}
+      />
     </label>
   );
 }
@@ -152,6 +160,7 @@ export function SitesListNew({
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
   const refreshing = useRefreshing(account.isFetching && loaded);
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(SITE_SORT_FIRST, SITE_SORT_KEYS);
   const onSort = (key) => {
@@ -165,7 +174,7 @@ export function SitesListNew({
   const found = siteOrder(entries, sort).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
   const first = firstOnPage(page, found.length);
   const scored = entries.filter((entry) => entry.progress);
-  const problems = scored.reduce((sum, entry) => sum + toFixOf(entry.progress), 0);
+  const problems = toFixTotal(scored.map((entry) => entry.progress));
   const checked = entries.filter((entry) => !entry.schedule || !weeklyOver.includes(entry.schedule.targetHost));
   const weekly = checked.filter((entry) => entry.schedule).length;
   const nextDays = [
@@ -188,7 +197,7 @@ export function SitesListNew({
             {loaded && entries.length
               ? [
                   plural(entries.length, "site"),
-                  `${count(problems)} to fix`,
+                  problems == null ? "counting older reports" : `${count(problems)} to fix`,
                   sharedNext ? `next check ${sharedNext}` : weekly ? `${weekly} checked weekly` : "",
                   refreshing ? "updating…" : ""
                 ]
@@ -233,12 +242,25 @@ export function SitesListNew({
       ) : (
         <>
           {entries.length > PAGE_SIZE && (
-            <ListSearch label="Search sites" onChange={onQuery} placeholder="Search by domain" value={query} />
+            <ListSearch
+              ref={searchBox}
+              label="Search sites"
+              onChange={onQuery}
+              placeholder="Search by domain"
+              value={query}
+            />
           )}
           {words && !found.length ? (
             <NoMatches
               actions={
-                <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+                <button
+                  className="rl-text-link"
+                  onClick={() => {
+                    onQuery("");
+                    searchBox.current?.focus();
+                  }}
+                  type="button"
+                >
                   Clear search
                 </button>
               }
@@ -307,7 +329,7 @@ export function SitesListNew({
                             <span className="nl-zero">–</span>
                           )}
                         </td>
-                        <td className="nl-num">{progress ? toFixOf(progress).toLocaleString("en-GB") : "–"}</td>
+                        <td className="nl-num">{progress ? toFixText(progress) : "–"}</td>
                         <td
                           className={`nl-wide-only nl-caption${weeklyOver.includes(entry.schedule?.targetHost) ? " nl-sites-paused" : ""}`}
                         >
@@ -458,7 +480,10 @@ export function SiteOverviewNew({
             value={progress.scoreNow}
             {...lastCheckFigure(change, { first: "first check" })}
           />
-          <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
+          <Figure
+            label="To fix"
+            value={<span data-testid="site-to-fix">{!report && progress.toFixPending ? "–" : count(toFix)}</span>}
+          />
           {pages > 0 && <Figure label="Pages" value={count(pages)} />}
         </div>
         {trend ? (
@@ -537,7 +562,7 @@ const REPORT_SORTS = {
   date: (item) => Date.parse(item.createdAt) || 0,
   score: (item) => (item.notScored || item.score == null ? null : Number(item.score)),
   change: (item) => (item.notScored || !Number.isFinite(Number(item.scoreChange)) ? null : Number(item.scoreChange)),
-  toFix: (item) => (item.notScored ? null : Number(item.toFix ?? item.totalFindings) || 0),
+  toFix: (item) => (item.notScored || item.toFixPending ? null : Number(item.toFix ?? item.totalFindings) || 0),
   pages: (item) => (item.pagesScanned ? Number(item.pagesScanned) : null)
 };
 const REPORT_SORT_KEYS = /** @type {(keyof typeof REPORT_SORTS)[]} */ (Object.keys(REPORT_SORTS));
@@ -633,7 +658,9 @@ export function SiteReportsNew({ reports }) {
                   </td>
                   <td className="nl-num">{item.notScored || item.score == null ? "–" : item.score}</td>
                   <td className={change.className}>{change.text}</td>
-                  <td className="nl-num">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
+                  <td className="nl-num">
+                    {item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)}
+                  </td>
                   <td className="nl-num nl-wide-only">{item.pagesScanned ? count(item.pagesScanned) : "–"}</td>
                 </tr>
               );
@@ -687,6 +714,7 @@ function pageOrder(rows, sort) {
 /** @param {{ pages: any[], latestPath: string }} props */
 export function SitePagesNew({ pages, latestPath }) {
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(PAGE_SORT_FIRST, PAGE_SORT_KEYS);
   const onSort = (key) => {
@@ -707,11 +735,24 @@ export function SitePagesNew({ pages, latestPath }) {
   const first = firstOnPage(page, found.length);
   return (
     <>
-      <ListSearch label="Search pages" onChange={onQuery} placeholder="Search by path or H1" value={query} />
+      <ListSearch
+        ref={searchBox}
+        label="Search pages"
+        onChange={onQuery}
+        placeholder="Search by path or H1"
+        value={query}
+      />
       {words && !found.length ? (
         <NoMatches
           actions={
-            <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+            <button
+              className="rl-text-link"
+              onClick={() => {
+                onQuery("");
+                searchBox.current?.focus();
+              }}
+              type="button"
+            >
               Clear search
             </button>
           }

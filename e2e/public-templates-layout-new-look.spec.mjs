@@ -164,14 +164,11 @@ test("the free tools' Example and Clear buttons show a border and a fill at rest
   await context.close();
 });
 
-test("the agency tools summary's scroll box has a name of its own, apart from its section's", async ({
-  browser,
-  baseURL
-}) => {
+test("the agency tools summary is one named region with its table in it", async ({ browser, baseURL }) => {
   const { context, page } = await newLook(browser, baseURL, DESK(1440));
   await page.goto("/best-seo-tools-for-agencies");
   await expect(page.getByRole("region", { name: "At a glance", exact: true })).toHaveAttribute("id", "at-a-glance");
-  await expect(page.getByRole("region", { name: "At a glance table, scrolls sideways", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "At a glance", exact: true }).getByRole("table")).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).withRules(["landmark-unique"]).analyze();
   expect(violations.map((violation) => violation.nodes.map((node) => node.target))).toEqual([]);
   await context.close();

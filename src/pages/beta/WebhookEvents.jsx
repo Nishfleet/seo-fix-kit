@@ -2,6 +2,7 @@ import { useState } from "react";
 import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
 import { sentenceCase } from "../../lib/sentence-case.js";
 import { useNewLook } from "../../lib/new-look.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 function webhookEventLabel(event, newLook) {
   const label = WEBHOOK_EVENT_DETAILS[event]?.[0] || event;
@@ -63,12 +64,12 @@ export default function WebhookEventsEditor({ busy, onCancel, onSave, webhook })
         </fieldset>
       )}
       <div className="webhook-events-actions">
-        <button className="app-button" disabled={busy || (mode === "chosen" && !picked.length)} type="submit">
+        <BusyButton className="app-button" disabled={busy || (mode === "chosen" && !picked.length)} type="submit">
           Save alerts
-        </button>
-        <button className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
+        </BusyButton>
+        <BusyButton className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
           Cancel
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

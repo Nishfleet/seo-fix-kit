@@ -6,6 +6,8 @@ import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAiFollowUps, trackAiFollowUp, updateAiVisibilitySite } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const engineList = (keys) => keys.map((key) => PROVIDER_LABELS[key] || key).join(", ");
 const answersText = (count) => `${count} answer${count === 1 ? "" : "s"}`;
@@ -51,7 +53,8 @@ export function AiFollowUps({ id }) {
               {row.tracked ? (
                 <Badge tone="good">{row.trackedBy === "auto" ? "Tracked automatically" : "Tracked"}</Badge>
               ) : (
-                <button
+                <BusyButton
+                  ref={handOnFocus}
                   className="text-button"
                   disabled={track.isPending || data.room < 1}
                   onClick={() => track.mutate(row.text)}
@@ -59,7 +62,7 @@ export function AiFollowUps({ id }) {
                   type="button"
                 >
                   Track this prompt
-                </button>
+                </BusyButton>
               )}
             </li>
           ))}
@@ -71,7 +74,7 @@ export function AiFollowUps({ id }) {
           <span id={autoId}>
             Track the most suggested ones for me (up to {data.autoTrackLimit} after each check, while there is room)
           </span>
-          <button
+          <BusyButton
             aria-checked={Boolean(data.autoTrack)}
             aria-labelledby={autoId}
             className={`app-switch${data.autoTrack ? " on" : ""}`}
@@ -81,7 +84,7 @@ export function AiFollowUps({ id }) {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         </div>
       )}
       {auto.error && <StatusMessage tone="error">{auto.error.message}</StatusMessage>}

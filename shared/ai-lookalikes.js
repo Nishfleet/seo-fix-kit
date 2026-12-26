@@ -1,5 +1,6 @@
 import { registrableDomain } from "./link-graph.js";
 
+/** @type {Array<[RegExp, string]>} */
 const HOMOGLYPHS = [
   [/rn/g, "m"],
   [/vv/g, "w"],
@@ -13,16 +14,20 @@ const HOMOGLYPHS = [
 const WORDS =
   /(review|reviews|login|support|help|official|deals|coupon|coupons|discount|promo|shop|store|app|online|scam|vs|alternative|alternatives|pricing|free|download)/;
 
+/** @param {unknown} domain */
 function label(domain) {
   return String(domain || "").split(".")[0];
 }
 
+/** @param {unknown} value */
 function normalize(value) {
   let text = String(value || "").toLowerCase();
   for (const [pattern, swap] of HOMOGLYPHS) text = text.replace(pattern, swap);
   return text.replace(/-/g, "");
 }
 
+/** @param {string} a
+ * @param {string} b */
 export function editDistance(a, b) {
   if (a === b) return 0;
   const row = Array.from({ length: b.length + 1 }, (_, index) => index);
@@ -38,6 +43,8 @@ export function editDistance(a, b) {
   return row[b.length];
 }
 
+/** @param {string} brandHost
+ * @param {string} host */
 export function lookalikeReason(brandHost, host) {
   const own = registrableDomain(`https://${brandHost}/`);
   const other = registrableDomain(`https://${host}/`);
@@ -54,8 +61,12 @@ export function lookalikeReason(brandHost, host) {
   return null;
 }
 
+/** @param {string} brandHost
+ * @param {Array<{ error?: unknown, citedHosts?: string[] | null, provider?: string }>} [samples]
+ * @param {string[]} [skip] */
 export function lookalikeDomains(brandHost, samples = [], skip = []) {
   const skipped = new Set(skip.map((host) => registrableDomain(`https://${host}/`)).filter(Boolean));
+  /** @type {Map<string, { host: string, reason: string, answers: number, engines: Set<string | undefined> }>} */
   const counts = new Map();
   for (const sample of samples) {
     if (sample.error) continue;

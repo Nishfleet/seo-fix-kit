@@ -56,8 +56,10 @@ export const LEAD_CATEGORIES = [
   { key: "driving-school", label: "Driving schools", tags: [["amenity", "driving_school"]] }
 ];
 
+/** @param {unknown} key */
 export const leadCategory = (key) => LEAD_CATEGORIES.find((item) => item.key === key) || null;
 
+/** @param {unknown} value */
 export function cleanCity(value) {
   return String(value ?? "")
     .replace(/[\u0000-\u001f\u007f"\\[\]{}<>]+/g, " ")
@@ -66,6 +68,9 @@ export function cleanCity(value) {
     .slice(0, 120);
 }
 
+/** @param {{ tags: string[][] }} category
+ * @param {{ areaId?: number, radius?: number, lat?: number, lon?: number }} area
+ * @param {number} [limit] */
 export function overpassQuery(category, area, limit = LEAD_LIMIT) {
   const scope =
     area.areaId != null
@@ -76,6 +81,7 @@ export function overpassQuery(category, area, limit = LEAD_LIMIT) {
   return `[out:json][timeout:25];${head}(${parts});out center tags ${limit};`;
 }
 
+/** @param {{ osm_id?: unknown, osm_type?: string, display_name?: string, name?: string, lat?: unknown, lon?: unknown } | null | undefined} place */
 export function areaFromPlace(place) {
   if (!place) return null;
   const id = Number(place.osm_id);
@@ -87,6 +93,7 @@ export function areaFromPlace(place) {
   return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, radius: 15000, name } : null;
 }
 
+/** @param {unknown} value */
 export function cleanWebsite(value) {
   const text = String(value || "")
     .split(/[;\s]+/)[0]
@@ -102,16 +109,20 @@ export function cleanWebsite(value) {
   }
 }
 
+/** @param {Record<string, string>} tags */
 function addressOf(tags) {
   const street = [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" ");
   return [street, tags["addr:city"] || tags["addr:town"], tags["addr:postcode"]].filter(Boolean).join(", ");
 }
 
+/** @param {{ elements?: ({ type?: string, id?: number, tags?: Record<string, string> })[] } | null | undefined} payload @param {number} [limit] */
 export function leadsFromOverpass(payload, limit = LEAD_LIMIT) {
   const seen = new Set();
   const leads = [];
   for (const element of Array.isArray(payload?.elements) ? payload.elements : []) {
-    const tags = element?.tags || {};
+    const tags =
+      element?.tags ||
+      /** @type {Record<string, string>} @description an element without tags has no name and is skipped */ ({});
     const name = String(tags.name || "").trim();
     if (!name) continue;
     const website = cleanWebsite(tags.website || tags["contact:website"] || tags.url);
@@ -131,6 +142,7 @@ export function leadsFromOverpass(payload, limit = LEAD_LIMIT) {
   return leads.sort((a, b) => Number(Boolean(b.website)) - Number(Boolean(a.website)) || a.name.localeCompare(b.name));
 }
 
+/** @param {{ name: string, website: string, phone: string, email: string, address: string, osmUrl: string }[]} [leads] */
 export function leadRows(leads = []) {
   return [
     ["Business", "Website", "Phone", "Email", "Address", "OpenStreetMap"],

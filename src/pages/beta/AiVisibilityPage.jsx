@@ -56,6 +56,7 @@ import Sentence from "../../components/Sentence.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -339,9 +340,9 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
         Questions about one product or service tell you more than questions about everything. Leave empty to cover the
         whole site.
       </p>
-      <button className="app-button" disabled={add.isPending || full} type="submit">
+      <BusyButton className="app-button" disabled={add.isPending || full} type="submit">
         {full ? "Site limit reached" : add.isPending ? "Adding…" : "Start tracking"}
-      </button>
+      </BusyButton>
       {add.error && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
     </form>
   );
@@ -1041,7 +1042,7 @@ function MoreMenu({ items }) {
             item.divider ? (
               <hr key={item.key} />
             ) : (
-              <button
+              <BusyButton
                 data-danger={item.danger || undefined}
                 disabled={item.disabled}
                 key={item.key}
@@ -1053,7 +1054,7 @@ function MoreMenu({ items }) {
               >
                 {item.label}
                 {item.hint && <small>{item.hint}</small>}
-              </button>
+              </BusyButton>
             )
           )}
         </div>
@@ -1079,6 +1080,7 @@ function Drawer({ title, onClose, children }) {
 function OldDrawer({ title, onClose, children }) {
   const ref = useRef(null);
   const titleId = useId();
+  const titleRef = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
@@ -1088,10 +1090,15 @@ function OldDrawer({ title, onClose, children }) {
     dialog.addEventListener("click", outside);
     return () => dialog.removeEventListener("click", outside);
   }, []);
+  useEffect(() => {
+    if (ref.current?.open && !ref.current.contains(document.activeElement)) titleRef.current?.focus();
+  }, [title]);
   return (
     <dialog aria-labelledby={titleId} className="aiv-drawer" onClose={onClose} ref={ref} tabIndex={-1}>
       <div className="aiv-drawer-head">
-        <h2 id={titleId}>{title}</h2>
+        <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+          {title}
+        </h2>
         <button aria-label="Close" className="aiv-icon-button" onClick={() => ref.current?.close()} type="button">
           <Icon name="x" size={18} />
         </button>
@@ -1441,7 +1448,7 @@ function RecommendationStrength({ rows }) {
   return (
     <div className="aiv-local">
       <h3>How strongly answers recommend each brand</h3>
-      <table className="app-table">
+      <table className="app-table aiv-stack-table">
         <thead>
           <tr>
             <th scope="col">Brand</th>
@@ -1454,15 +1461,15 @@ function RecommendationStrength({ rows }) {
           {rows.map((row) => (
             <tr key={row.name} data-brand={row.isBrand || undefined}>
               <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
-              <td className="aiv-figure">
+              <td className="aiv-figure" data-label="Top pick">
                 {row.topPick}%
                 {row.topPickRange && <span className="aiv-range">{` (${rangeText(row.topPickRange)})`}</span>}
               </td>
-              <td className="aiv-figure">
+              <td className="aiv-figure" data-label="Recommended">
                 {row.recommended}%
                 {row.recommendedRange && <span className="aiv-range">{` (${rangeText(row.recommendedRange)})`}</span>}
               </td>
-              <td>{row.strengthWhenNamed || "–"}</td>
+              <td data-label="Strength when named (of 3)">{row.strengthWhenNamed || "–"}</td>
             </tr>
           ))}
         </tbody>
@@ -1479,7 +1486,7 @@ function SourcePosition({ rows }) {
   return (
     <div className="aiv-local">
       <h3>Where each site sits in the answers’ source lists</h3>
-      <table className="app-table">
+      <table className="app-table aiv-stack-table">
         <thead>
           <tr>
             <th scope="col">Site</th>
@@ -1492,9 +1499,9 @@ function SourcePosition({ rows }) {
           {rows.map((row) => (
             <tr key={row.name}>
               <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
-              <td>{row.firstSource}%</td>
-              <td>{row.topThree}%</td>
-              <td>{row.averageRank ? `#${row.averageRank}` : "–"}</td>
+              <td data-label="First source">{row.firstSource}%</td>
+              <td data-label="In the top 3">{row.topThree}%</td>
+              <td data-label="Average place when cited">{row.averageRank ? `#${row.averageRank}` : "–"}</td>
             </tr>
           ))}
         </tbody>
@@ -1948,9 +1955,9 @@ function EditForm({
         prompts={Math.min(chosen.size + (category.trim() ? lines(areas).length * 2 : 0), 25)}
         repeats={repeats}
       />
-      <button className="app-button" disabled={save.isPending || chosen.size > 25} type="submit">
+      <BusyButton className="app-button" disabled={save.isPending || chosen.size > 25} type="submit">
         {save.isPending ? "Saving…" : "Save"}
-      </button>
+      </BusyButton>
       {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </form>
   );

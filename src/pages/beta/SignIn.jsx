@@ -5,6 +5,8 @@ import { CHECK_URL_KEY } from "../../lib/constants.js";
 import { storageGet } from "../../storage.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import "./sign-in.css";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const loadSent = () => import("./SignInSent.jsx");
 const SignInSent = lazy(() => loadSent().then((module) => ({ default: module.SignInSent })));
@@ -38,6 +40,7 @@ export function SignIn({
   verifying = false
 }) {
   const newLook = useNewLook();
+  const [leftCode, setLeftCode] = useState(false);
   const [useCode, setUseCode] = useState(() => Boolean(inviteCode));
   const [linkSent, setLinkSent] = useState(
     () =>
@@ -212,7 +215,7 @@ export function SignIn({
                   )}
                 </>
               )}
-              <button className="signin-submit" disabled={busy} type="submit">
+              <BusyButton className="signin-submit" disabled={busy} type="submit">
                 {busy
                   ? useCode
                     ? "Signing in…"
@@ -222,7 +225,7 @@ export function SignIn({
                     : signingUp
                       ? "Create my account"
                       : "Email me a sign-in link"}
-              </button>
+              </BusyButton>
               <p className={`form-message ${passkey.message ? "error" : status}`} aria-live="polite">
                 {passkey.message ||
                   message ||
@@ -250,12 +253,19 @@ export function SignIn({
             </Suspense>
             <div className="signin-alt">
               {canUsePasskey && (
-                <button className="signin-secondary" disabled={busy} onClick={passkeySignIn} type="button">
+                <BusyButton className="signin-secondary" disabled={busy} onClick={passkeySignIn} type="button">
                   {passkey.status === "working" ? "Waiting for your passkey…" : "Sign in with a passkey"}
-                </button>
+                </BusyButton>
               )}
               {useCode ? (
-                <button className="text-button" onClick={() => setUseCode(false)} type="button">
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    setLeftCode(true);
+                    setUseCode(false);
+                  }}
+                  type="button"
+                >
                   Email me a link instead
                 </button>
               ) : (
@@ -265,6 +275,7 @@ export function SignIn({
                     aria-expanded={codeChoices}
                     className="text-button"
                     onClick={() => setCodeChoices((value) => !value)}
+                    ref={leftCode ? focusIfLost : undefined}
                     type="button"
                   >
                     Have a code?

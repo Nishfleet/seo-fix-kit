@@ -6,6 +6,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { saveScheduleClients } from "../../lib/requests.js";
 import { sentences } from "../../lib/sentences.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const SUMMARY_MODES = [
   ["off", "Don’t write a summary"],
@@ -124,9 +125,9 @@ export function ClientReportRecipients({ schedule }) {
             they can unsubscribe themselves.
           </p>
           <div className="client-recipients-actions">
-            <button className="app-button" disabled={status === "loading"} type="submit">
+            <BusyButton className="app-button" disabled={status === "loading"} type="submit">
               {status === "loading" ? "Saving…" : "Save"}
-            </button>
+            </BusyButton>
             <button className="app-button-secondary" onClick={() => setOpen(false)} type="button">
               Cancel
             </button>

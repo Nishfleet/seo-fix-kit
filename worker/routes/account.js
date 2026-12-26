@@ -31,8 +31,6 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
-import { countToFix } from "../../shared/fix-patterns.js";
-import { fixNextList } from "../../shared/fix-order.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 /** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
@@ -40,10 +38,10 @@ import { withProgressNotes } from "../lib/site-notes.js";
 /** @typedef {import("../lib/serializers.js").AuditJobRow} AuditJobRow */
 /** @typedef {import("../lib/serializers.js").AuditScheduleRow} AuditScheduleRow */
 /** @typedef {import("../lib/serializers.js").SiteClaimRow} SiteClaimRow */
-/** @typedef {{ id: string, url: string, target_host: string | null, score: number | null, summary_json: string | null, created_at: string, expires_at: string | null, served_error?: string | null, previous_score?: number | null }} ReportListRow An audit_reports row as the report lists read it */
+/** @typedef {{ id: string, url: string, target_host: string | null, score: number | null, summary_json: string | null, created_at: string, expires_at: string | null, served_error?: string | null, previous_score?: number | null, counts_due?: number }} ReportListRow An audit_reports row as the report lists read it */
 /** @typedef {{ url: string, score: number | null, total_findings: number | null, pages_scanned: number | null, created_at: string, report_id: string, report_exists: number }} ProgressRow A score_history row with whether its report still exists */
 /** @typedef {{ id: string, report_json: string }} ReportJsonRow */
-/** @typedef {{ id: string, summary_json: string | null }} ReportSummaryRow */
+/** @typedef {{ id: string, summary_json: string | null, counts_due: number }} ReportSummaryRow counts_due marks a report the scheduled job has yet to count */
 /** @typedef {import("../../shared/repair-queue.js").RepairQueueRow & import("../../shared/repair-queue.js").RepairActionRow & { reportId?: string }} RepairRow A repair_queue_items or repair_agent_actions row (SELECT *) */
 /** @typedef {any} ReportSummary A stored summary_json: what the audit saved, read as it is */
 /** @typedef {any} SavedReportJson A saved report, as fix-order and fix-patterns read it */
@@ -52,15 +50,15 @@ import { withProgressNotes } from "../lib/site-notes.js";
 const HISTORY_PER_SITE = 120;
 const HISTORY_LIMIT = 3000;
 
-/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
-async function getAccountSummary(request, env, ctx = null) {
+/** @param {Request} request @param {Env} env */
+async function getAccountSummary(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
   const glance = homeGlance(env, access.ownerEmail);
   /** @type {Promise<D1Result<ReportListRow>>} */
   const reportsQuery = env.WAITLIST_DB.prepare(
-    `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email =
+    `SELECT id, url, target_host, score, summary_json, created_at, expires_at, counts_due FROM audit_reports WHERE owner_email =
       ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 12`
   )
     .bind(access.ownerEmail, new Date().toISOString())
@@ -146,7 +144,7 @@ async function getAccountSummary(request, env, ctx = null) {
   ] = await Promise.all([
     repairRows,
     fallbackReportById,
-    Promise.all(reportRows.map((row) => hasFullReportAccess(env, access, reportListItem(row).id))),
+    Promise.all(reportRows.map((row) => hasFullReportAccess(env, access, row.id))),
     offerCatalogForOwner(env, access.ownerEmail),
     monitoringAccessForOwner(env, access.ownerEmail, schedules.length),
     agencyWorkspaceAccessForOwner(env, access.ownerEmail),
@@ -155,7 +153,6 @@ async function getAccountSummary(request, env, ctx = null) {
     hasAgencyExtras(env, access.ownerEmail, access),
     siteProgressForHome(
       env,
-      ctx,
       access.ownerEmail,
       buildSiteProgress(
         progressReports.results.map((row) => ({
@@ -234,48 +231,19 @@ async function getAccountSummary(request, env, ctx = null) {
   });
 }
 
-/** @param {Env} env @param {ExecutionContext | null} ctx @param {string} ownerEmail @param {ReturnType<typeof buildSiteProgress>} sites */
-async function siteProgressForHome(env, ctx, ownerEmail, sites) {
+/** @param {Env} env @param {string} ownerEmail @param {ReturnType<typeof buildSiteProgress>} sites */
+async function siteProgressForHome(env, ownerEmail, sites) {
   const ids = [...new Set(sites.map((site) => reportIdFromPath(site.reportPath)).filter(Boolean))];
-  const previousOf = new Map(
-    sites
-      .map(
-        (site) =>
-          /** @type {[string, string]} */ ([
-            reportIdFromPath(site.reportPath),
-            reportIdFromPath(site.points?.at(-2)?.reportPath)
-          ])
-      )
-      .filter(([latest, before]) => latest && before && latest !== before)
-  );
   const [withNotes, rows] = await Promise.all([
     withProgressNotes(env, ownerEmail, sites),
     reportSummaries(env, ownerEmail, ids)
   ]);
-  const summaries = await withToFix(env, ctx, ownerEmail, rows, { fixNext: true, previousOf });
-  return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
-}
-
-const TO_FIX_BACKFILL_LIMIT = 4;
-
-/** @param {any} env @param {any} ctx @param {string} ownerEmail @param {any[]} rows
- * @param {{ fixNext?: boolean, previousOf?: Map<string, string> }} [options] previousOf maps a report to the one
- * checked before it, so a backfill also stores that report's problem count (toFixBefore) in the same read.
- */
-async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false, previousOf = new Map() } = {}) {
-  const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
-  const missing = [...summaries.keys()]
-    .filter((id) => {
-      const home = summaries.get(id).home;
-      return (
-        !Number.isFinite(Number(home?.toFix ?? NaN)) ||
-        (fixNext && home?.fixNextComplete !== true) ||
-        (previousOf.has(id) && home?.toFixBefore === undefined)
-      );
-    })
-    .slice(0, TO_FIX_BACKFILL_LIMIT);
-  if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries, previousOf);
-  return summaries;
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return withNotes.map((site) => {
+    const row = byId.get(reportIdFromPath(site.reportPath));
+    const fields = homeSiteFields(site, parseJson(row?.summary_json, {}));
+    return row?.counts_due && fields.toFix === null ? { ...fields, toFixPending: true } : fields;
+  });
 }
 
 /** @template {{ reportId?: string, title: string }} Item @param {Item[]} [items] @param {ReportListRow[]} [reportRows] */
@@ -293,66 +261,12 @@ async function reportSummaries(env, ownerEmail, ids) {
   if (!ids.length) return [];
   return /** @type {Promise<D1Result<ReportSummaryRow>>} */ (
     env.WAITLIST_DB.prepare(
-      `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (SELECT value FROM json_each(?))`
+      `SELECT id, summary_json, counts_due FROM audit_reports WHERE owner_email = ? AND id IN (SELECT value FROM
+        json_each(?))`
     )
       .bind(ownerEmail, JSON.stringify(ids))
       .all()
   ).then((result) => result.results || []);
-}
-
-/** @param {Env} env @param {ExecutionContext | null} ctx @param {string} ownerEmail @param {string[]} ids @param {Map<string, ReportSummary>} summaries @param {Map<string, string>} [previousOf] */
-async function backfillToFix(env, ctx, ownerEmail, ids, summaries, previousOf = new Map()) {
-  try {
-    const before = ids.map((id) => previousOf.get(id)).filter((id) => id && !ids.includes(id));
-    const wanted = [...new Set([...ids, ...before])];
-    /** @type {D1Result<ReportJsonRow>} */
-    const { results } = await env.WAITLIST_DB.prepare(
-      `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${wanted.map(() => "?").join(", ")})`
-    )
-      .bind(ownerEmail, ...wanted)
-      .all();
-    const reports = new Map(
-      await Promise.all(
-        (results || []).map(
-          async (row) =>
-            /** @type {[string, SavedReportJson]} */ ([row.id, parseJson(await reportJsonForRow(env, row), null)])
-        )
-      )
-    );
-    const updates = [];
-    for (const id of ids) {
-      const report = reports.get(id);
-      if (!report) continue;
-      const summary = summaries.get(id) || {};
-      const saved = Number(summary.home?.toFix ?? NaN);
-      const previous = previousOf.has(id)
-        ? reports.get(/** @type {string} has() just checked */ (previousOf.get(id)))
-        : null;
-      const next = {
-        ...summary,
-        home: {
-          ...(summary.home || {}),
-          toFix: Number.isFinite(saved) ? saved : countToFix(report),
-          toFixBefore: summary.home?.toFixBefore ?? (previous ? countToFix(previous) : null),
-          fixNext: fixNextList(report, Infinity),
-          fixNextComplete: true
-        }
-      };
-      summaries.set(id, next);
-      updates.push(
-        env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ? AND owner_email = ?").bind(
-          JSON.stringify(next),
-          id,
-          ownerEmail
-        )
-      );
-    }
-    const save = updates.length ? env.WAITLIST_DB.batch(updates).catch(() => null) : null;
-    if (save && ctx?.waitUntil) ctx.waitUntil(save);
-    else if (save) await save;
-  } catch {
-    return;
-  }
 }
 
 /** @param {string | undefined} [path] */
@@ -524,8 +438,10 @@ function summaryToFix(summary) {
   return Math.max(0, open - repeats);
 }
 
-/** @param {ReportListRow} row @param {ReportSummary} [summary] */
-function reportListItem(row, summary = parseJson(row.summary_json, {})) {
+/** @param {ReportListRow} row */
+function reportListItem(row) {
+  const summary = parseJson(row.summary_json, {});
+  const pending = Boolean(row.counts_due) && summary.home?.toFix == null;
   return {
     id: row.id,
     url: row.url,
@@ -538,7 +454,8 @@ function reportListItem(row, summary = parseJson(row.summary_json, {})) {
         : Number(row.score) - Number(row.previous_score),
     pagesScanned: summary.pagesScanned || 0,
     totalFindings: summary.totalFindings || 0,
-    toFix: summaryToFix(summary),
+    toFix: pending ? null : summaryToFix(summary),
+    ...(pending ? { toFixPending: true } : {}),
     guardedFalsePositives: summary.guardedFalsePositives || 0,
     reportPath: `/beta/reports/${row.id}`,
     createdAt: row.created_at,
@@ -555,8 +472,8 @@ function withHostFilter(scope, host) {
   return { sql: `${scope.sql} AND target_host IN (?, ?)`, binds: [...scope.binds, bare, `www.${bare}`] };
 }
 
-/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
-async function listReports(request, env, ctx = null) {
+/** @param {Request} request @param {Env} env */
+async function listReports(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
@@ -568,7 +485,7 @@ async function listReports(request, env, ctx = null) {
   const nowIso = new Date().toISOString();
   /** @type {D1Result<ReportListRow>} */
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, url, target_host, score, summary_json, created_at, expires_at, served_error,
+    `SELECT id, url, target_host, score, summary_json, created_at, expires_at, served_error, counts_due,
       (SELECT p.score FROM audit_reports p WHERE p.owner_email = r.owner_email AND p.target_host IS r.target_host
         AND p.url = r.url AND p.score IS NOT NULL AND p.served_error IS NULL AND (p.created_at < r.created_at OR (p.created_at = r.created_at AND p.id < r.id))
         ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS previous_score
@@ -588,7 +505,6 @@ async function listReports(request, env, ctx = null) {
   const results = rows.results;
   const page = results.slice(0, REPORT_LIST_PAGE_SIZE);
   const last = page.at(-1);
-  const summaries = await withToFix(env, ctx, access.ownerEmail, page);
   const total = hasCursor
     ? undefined
     : (
@@ -600,7 +516,7 @@ async function listReports(request, env, ctx = null) {
       )?.total;
   return jsonNoStore({
     ok: true,
-    reports: page.map((row) => reportListItem(row, summaries.get(row.id))),
+    reports: page.map(reportListItem),
     ...(total == null ? {} : { total: Number(total) }),
     nextCursor: results.length > REPORT_LIST_PAGE_SIZE && last ? `${last.created_at}|${last.id}` : ""
   });

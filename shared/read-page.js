@@ -1,5 +1,6 @@
 import { HEAD_SCAN_MAX_CHARS, JSON_LD_BLOCK_MAX_CHARS, JSON_LD_MAX_BLOCKS } from "./free-tools/live-config.js";
 import { lowerAscii, nextOpenTag, openTagPattern, stripTags } from "./html-scan.js";
+import { words } from "./words.js";
 import { describeSchemaProblem, structuredDataProblems } from "./site-audit-rules.js";
 
 const decode = (value = "") =>
@@ -10,19 +11,30 @@ const decode = (value = "") =>
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 
+/** @param {string} tag @param {string} name */
 function attr(tag, name) {
   const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return decode((match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim());
 }
 
+/** @param {unknown} node @returns {string[]} */
 const typesOf = (node) =>
   !node || typeof node !== "object"
     ? []
     : Array.isArray(node)
       ? node.flatMap(typesOf)
       : [
-          ...[node["@type"]].flat().filter(Boolean).map(String),
-          ...(Array.isArray(node["@graph"]) ? node["@graph"].flatMap(typesOf) : [])
+          ...[/** @type {Record<string, unknown>} @description a parsed JSON-LD object */ (node)["@type"]]
+            .flat()
+            .filter(Boolean)
+            .map(String),
+          ...(Array.isArray(
+            /** @type {Record<string, unknown>} @description a parsed JSON-LD object */ (node)["@graph"]
+          )
+            ? /** @type {{ "@graph": unknown[] }} @description checked to be an array on the line above */ (node)[
+                "@graph"
+              ].flatMap(typesOf)
+            : [])
         ];
 
 const META_OR_LINK = openTagPattern("meta", "link");
@@ -31,6 +43,7 @@ const HEAD = openTagPattern("head");
 const HIDDEN_BLOCK = openTagPattern("script", "style", "noscript", "template");
 const LD_JSON_TYPE = /type\s*=\s*["']?application\/ld\+json/i;
 
+/** @param {string} head @param {string} lower */
 function metaAndLinkTags(head, lower) {
   const tags = [];
   let tag = nextOpenTag(META_OR_LINK, lower);
@@ -43,6 +56,7 @@ function metaAndLinkTags(head, lower) {
   return tags;
 }
 
+/** @param {string} head @param {string} lower */
 function titleText(head, lower) {
   const at = lower.indexOf("<title");
   const open = at === -1 ? -1 : lower.indexOf(">", at + 6);
@@ -50,6 +64,7 @@ function titleText(head, lower) {
   return close === -1 ? "" : head.slice(open + 1, close);
 }
 
+/** @param {string} html @param {string} lower @param {number} limit */
 function jsonLdTexts(html, lower, limit) {
   const texts = [];
   let tag = nextOpenTag(SCRIPT, lower);
@@ -66,12 +81,16 @@ function jsonLdTexts(html, lower, limit) {
   return texts;
 }
 
+/** @param {string} html @param {string} lower */
 function withoutHead(html, lower) {
   const tag = nextOpenTag(HEAD, lower);
   const close = tag ? lower.indexOf("</head>", tag.at + 5) : -1;
-  return close === -1 ? html : `${html.slice(0, tag.at)} ${html.slice(close + 7)}`;
+  return close === -1
+    ? html
+    : `${html.slice(0, /** @type {{ at: number }} @description a closing head tag is only found after an opening one */ (tag).at)} ${html.slice(close + 7)}`;
 }
 
+/** @param {string} html */
 function withoutHiddenBlocks(html) {
   const lower = lowerAscii(html);
   const unclosed = new Set();
@@ -92,13 +111,14 @@ function withoutHiddenBlocks(html) {
   return out + html.slice(from);
 }
 
+/** @param {string} html @param {string} baseUrl */
 export function readPage(html, baseUrl) {
   const head = html.slice(0, HEAD_SCAN_MAX_CHARS);
   const lowerHtml = lowerAscii(html);
   const lowerHead = lowerHtml.slice(0, HEAD_SCAN_MAX_CHARS);
   const tags = metaAndLinkTags(head, lowerHead);
   const canonicals = tags.filter((tag) => /^<link/i.test(tag) && /\brel\s*=\s*["']?canonical\b/i.test(tag));
-  const resolve = (href) => {
+  const resolve = (/** @type {string} */ href) => {
     try {
       return new URL(href, baseUrl).href;
     } catch {
@@ -129,7 +149,7 @@ export function readPage(html, baseUrl) {
     canonical: canonicals[0] ? resolve(attr(canonicals[0], "href")) : "",
     canonicalCount: canonicals.length,
     metaRobots,
-    rawWords: (text.match(/[\p{L}\p{N}]+/gu) || []).length,
+    rawWords: words(text).length,
     jsonLd: jsonLd.map(({ text: blockText, types }) => ({ text: blockText.slice(0, JSON_LD_BLOCK_MAX_CHARS), types })),
     jsonLdProblems: problems,
     microdata: /\sitemscope\b/i.test(html)

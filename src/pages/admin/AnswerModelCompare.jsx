@@ -1,6 +1,7 @@
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { postAdminModelCompare } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const MODELS = [
   ["claude-opus-5-5", "Claude Opus 5.5"],
@@ -132,13 +133,13 @@ export function AnswerModelCompare() {
             </label>
           ))}
         </fieldset>
-        <button
+        <BusyButton
           className="action-link paid-action"
           disabled={busy || !models.length || !prompts.length || prompts.length > MAX_PROMPTS}
           type="submit"
         >
           {busy ? "Asking the models…" : "Run comparison"}
-        </button>
+        </BusyButton>
       </form>
       <StatusMessage tone="error">{error}</StatusMessage>
       {result && (

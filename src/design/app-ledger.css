@@ -359,7 +359,7 @@
   box-shadow: var(--btn-primary-shadow);
 }
 
-:root[data-theme="light"] .app-shell .app-button:hover:not(:disabled) {
+:root[data-theme="light"] .app-shell .app-button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--btn-primary-bg-hover);
   filter: none;
 }

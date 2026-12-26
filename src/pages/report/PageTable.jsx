@@ -6,6 +6,7 @@ import { newLookOn } from "../../lib/new-look.js";
 import { fitColumns } from "./fit-columns.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useUrlSort } from "../../lib/use-url-list.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const redirects = (page) => Number(page.status) >= 300 && Number(page.status) < 400;
 /** @param {{ status?: number | string }} page
@@ -373,22 +374,22 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
         <div className="page-table-footer">
           <span aria-live="polite">{`${formatCount(first + 1)}–${formatCount(first + rows.length)} of ${formatCount(pages.length)} pages`}</span>
           <span className="page-table-pager">
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={first === 0}
               onClick={() => turnTo(Math.max(0, first - PAGE_SIZE))}
               type="button"
             >
               Previous
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               className="app-button-secondary"
               disabled={first + PAGE_SIZE >= pages.length}
               onClick={() => turnTo(first + PAGE_SIZE)}
               type="button"
             >
               Next
-            </button>
+            </BusyButton>
           </span>
         </div>
       )}

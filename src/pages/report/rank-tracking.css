@@ -87,7 +87,7 @@
   justify-items: start;
 }
 
-.rank-devices button:disabled {
+.rank-devices button:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   opacity: 0.45;
 }

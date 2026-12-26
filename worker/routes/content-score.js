@@ -94,7 +94,9 @@ export async function pageFacts(url, fetcher, privateAddressResolver = resolvesT
   );
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const { text } = await readTextLimited(response, PAGE_BYTES);
-  return extractContentFacts(text, finalUrl);
+  return /** @type {ReturnType<typeof extractContentFacts> & { failed?: undefined }} @description callers add failed to unread pages */ (
+    extractContentFacts(text, finalUrl)
+  );
 }
 
 function cleanUrls(values, pageUrl) {
@@ -184,7 +186,7 @@ export async function scoreContent(request, env, options = {}) {
   if (own.failed) return jsonNoStore({ error: `Couldn't read your page: ${own.failed}.` }, 422);
   const result = buildContentScore({
     keyword,
-    page: own,
+    page: /** @type {Awaited<ReturnType<typeof pageFacts>>} @description a failed read returned above */ (own),
     competitors: rivals.filter((facts) => !facts.failed),
     overview
   });
@@ -236,6 +238,11 @@ async function sitePages(env, ownerEmail, host, reportId) {
   return Array.isArray(report?.pages) ? report.pages : [];
 }
 
+/** @typedef {{ id: string, keyword: string, market: string, site: string | null, source: string, checkedAt: string,
+ *   cached: boolean, plan?: unknown, benchmark: unknown, unreadable?: unknown, overrides?: unknown }} BriefReply */
+
+/** @returns {Promise<{ brief: BriefReply, status?: undefined, error?: undefined }
+ *   | { brief?: undefined, status: number, error: string }>} */
 export async function createContentBrief(
   env,
   { ownerEmail, accessMode, input, host = "", reportId = "" },
@@ -264,9 +271,11 @@ export async function createContentBrief(
       }
       await carryBriefDraft(env, ownerEmail, replacing.id, id, now, { customised: Boolean(cached.overrides) });
     }
-    return { brief: { ...customiseBrief(cached), cached: true } };
+    const saved = /** @type {BriefReply} @description a brief saved by an earlier call */ (customiseBrief(cached));
+    return { brief: { ...saved, cached: true } };
   }
   let source = "pasted";
+  /** @type {string[]} */
   let questions = [];
   const scope = reportId ? { reportId } : host ? { host } : null;
   if (!pasted) {
@@ -411,7 +420,11 @@ export async function postReportContentBrief(request, env, options = {}) {
     options
   );
   if (made.error) return jsonNoStore({ error: made.error }, made.status);
-  const draft = await readBriefDraft(env, row.owner_email || access.ownerEmail, made.brief.id);
+  const draft = await readBriefDraft(
+    env,
+    row.owner_email || access.ownerEmail,
+    /** @type {BriefReply} @description no error means a brief */ (made.brief).id
+  );
   return jsonNoStore({ ok: true, brief: made.brief, draft });
 }
 
@@ -444,12 +457,13 @@ export async function apiCreateContentBrief(request, env, options = {}) {
     options
   );
   if (made.error) return jsonNoStore({ error: made.error }, made.status);
-  let brief = made.brief;
+  let brief = /** @type {BriefReply} @description no error means a brief */ (made.brief);
   const customise = pickOverrides(input);
   if (Object.keys(customise).length) {
     const changed = await saveBriefOverrides(env, access.ownerEmail, brief.id, customise);
     if (changed.error) return jsonNoStore({ error: changed.error }, changed.status);
-    brief = { ...changed.brief, cached: brief.cached };
+    const saved = /** @type {BriefReply} @description saved just above */ (changed.brief);
+    brief = { ...saved, cached: brief.cached };
   }
   const draft = input?.html ?? input?.text;
   const score = draft !== undefined ? scoreBriefDraft(brief, input) : null;
@@ -626,7 +640,10 @@ export async function apiCustomiseContentBrief(request, env) {
     return jsonNoStore({ error: `Send any of ${BRIEF_OVERRIDE_FIELDS.join(", ")}.` }, 400);
   const changed = await saveBriefOverrides(env, access.ownerEmail, id, input);
   if (changed.error) return jsonNoStore({ error: changed.error }, changed.status);
-  return jsonNoStore({ ok: true, brief: { ...briefSummary(changed.brief), plan: changed.brief.plan || null } });
+  const saved = /** @type {Parameters<typeof briefSummary>[0] & { plan?: unknown }} @description saved just above */ (
+    changed.brief
+  );
+  return jsonNoStore({ ok: true, brief: { ...briefSummary(saved), plan: saved.plan || null } });
 }
 
 export async function apiScoreContentDraft(request, env) {

@@ -3,6 +3,8 @@ import { Badge } from "../../components/AppStates.jsx";
 import { addDoNotContact, fetchDoNotContact, removeDoNotContact } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const REASON_TONES = { opted_out: "bad", refused: "warn", manual: "neutral", imported: "neutral" };
 const SHOWN = 50;
@@ -107,9 +109,9 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
         />
         {checks.errorFor("dnc-entries")}
         <div className="link-engine-actions">
-          <button className="app-button" disabled={state.busy} type="submit">
+          <BusyButton className="app-button" disabled={state.busy} type="submit">
             {state.busy ? "Saving…" : "Add to list"}
-          </button>
+          </BusyButton>
           <input
             accept=".csv,.txt,text/csv,text/plain"
             className="visually-hidden"
@@ -138,14 +140,14 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
       {shown.length > 0 && (
         <ul className="dnc-entries" aria-label="Do-not-contact list">
           {shown.slice(0, SHOWN).map((row) => (
-            <li key={row.entry}>
+            <li ref={handOnFocus} key={row.entry}>
               <strong>{row.entry}</strong>
               <Badge tone={REASON_TONES[row.reason]}>{row.reasonLabel}</Badge>
               <small>
                 {row.createdAt.slice(0, 10)}
                 {row.sourceSite ? <> · from {row.sourceSite}</> : ""}
               </small>
-              <button
+              <BusyButton
                 className="text-button"
                 disabled={state.busy}
                 onClick={() => remove(row.entry)}
@@ -153,7 +155,7 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
                 aria-label={`Remove ${row.entry} from the do-not-contact list`}
               >
                 Remove
-              </button>
+              </BusyButton>
             </li>
           ))}
         </ul>

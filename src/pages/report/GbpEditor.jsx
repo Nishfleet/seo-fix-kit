@@ -14,6 +14,8 @@ import {
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const STATUS = {
   live: ["Live on Google", "is-live"],
@@ -66,7 +68,7 @@ function SpecialHoursInput({ holidays = [], value, onChange }) {
     <fieldset className="content-score-form">
       <legend>Holiday hours</legend>
       {rows.map((row, index) => (
-        <div key={index} className="inline-fields">
+        <div ref={handOnFocus} key={index} className="inline-fields">
           <input
             aria-label="Date"
             onChange={(event) => set(index, { date: event.target.value })}
@@ -537,7 +539,7 @@ export default function GbpEditor({ reportId }) {
               detail={`Yours: ${row.mine || "empty"}`}
               proof={
                 <>
-                  <button
+                  <BusyButton
                     className="app-button-secondary"
                     disabled={Boolean(busy)}
                     onClick={() =>
@@ -553,8 +555,8 @@ export default function GbpEditor({ reportId }) {
                     type="button"
                   >
                     Keep mine
-                  </button>{" "}
-                  <button
+                  </BusyButton>{" "}
+                  <BusyButton
                     className="app-button-secondary"
                     disabled={Boolean(busy)}
                     onClick={() =>
@@ -570,7 +572,7 @@ export default function GbpEditor({ reportId }) {
                     type="button"
                   >
                     Take Google&apos;s
-                  </button>
+                  </BusyButton>
                 </>
               }
             />
@@ -641,9 +643,9 @@ export default function GbpEditor({ reportId }) {
             ))}
           </fieldset>
         )}
-        <button className="app-button-secondary" disabled={busy === "preview" || !locations.length} type="submit">
+        <BusyButton className="app-button-secondary" disabled={busy === "preview" || !locations.length} type="submit">
           {busy === "preview" ? "Checking…" : "Preview the change"}
-        </button>
+        </BusyButton>
       </form>
       {preview && (
         <>
@@ -659,7 +661,7 @@ export default function GbpEditor({ reportId }) {
               />
             ))}
           </div>
-          <button
+          <BusyButton
             className="app-button"
             disabled={busy === "apply" || !preview.some((row) => row.changed)}
             onClick={() =>
@@ -678,7 +680,7 @@ export default function GbpEditor({ reportId }) {
             type="button"
           >
             {busy === "apply" ? "Sending…" : "Send to Google"}
-          </button>
+          </BusyButton>
         </>
       )}
       {state.edits.length > 0 && (
@@ -695,7 +697,7 @@ export default function GbpEditor({ reportId }) {
                 detail={edit.error || (edit.field === "photo" ? "" : `Before: ${edit.before || "empty"}`)}
                 proof={
                   canUndo ? (
-                    <button
+                    <BusyButton
                       className="app-button-secondary"
                       disabled={busy === edit.id}
                       onClick={() =>
@@ -707,7 +709,7 @@ export default function GbpEditor({ reportId }) {
                       type="button"
                     >
                       Undo
-                    </button>
+                    </BusyButton>
                   ) : (
                     ""
                   )

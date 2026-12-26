@@ -27,6 +27,7 @@ export const COST_TIERS = Object.freeze({
   paid: { label: "Paid post", basis: "They sell posts" }
 });
 
+/** @param {string} value */
 function cleanUrl(value) {
   try {
     const url = new URL(value);

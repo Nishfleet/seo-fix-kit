@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { SkeletonRows } from "../../components/AppStates.jsx";
 import { highLevelStatusQuery, INTEGRATION_STATUS_QUERIES } from "../../lib/integration-status-queries.js";
+import { awaitingFirstAnswer } from "../../lib/queries.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { Link } from "../../lib/router.jsx";
 import { HighLevelCard } from "./HighLevelCard.jsx";
@@ -13,8 +14,8 @@ export default function IntegrationsTab() {
   const newLook = useNewLook();
   const statuses = useQueries({ queries: newLook ? INTEGRATION_STATUS_QUERIES : [] });
   const highLevel = useQuery(highLevelStatusQuery);
-  if (newLook && statuses.some((status) => status.isPending)) return <IntegrationsShape label="Loading integrations" />;
-  if (!newLook && highLevel.isPending) return <SkeletonRows rows={2} label="Loading integrations" />;
+  if (newLook && statuses.some(awaitingFirstAnswer)) return <IntegrationsShape label="Loading integrations" />;
+  if (!newLook && awaitingFirstAnswer(highLevel)) return <SkeletonRows rows={2} label="Loading integrations" />;
   return (
     <>
       {newLook && <IntegrationsList />}

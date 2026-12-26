@@ -12,6 +12,7 @@ export function pageSearchWords(value) {
     .filter(Boolean);
 }
 
+/** @param {string} url */
 function pathOf(url) {
   try {
     const parsed = new URL(url);

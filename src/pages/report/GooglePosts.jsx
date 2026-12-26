@@ -4,6 +4,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const ACTIONS = [
   ["", "No button"],
@@ -252,9 +254,9 @@ export default function GooglePosts({ reportId }) {
             <input type="date" {...field("repeatUntil")} />
           </label>
         )}
-        <button className="app-button" disabled={busy === "post"} type="submit">
+        <BusyButton className="app-button" disabled={busy === "post"} type="submit">
           {busy === "post" ? "Posting…" : form.publishAt ? "Schedule post" : "Post now"}
-        </button>
+        </BusyButton>
       </form>
       {state.posts.length > 0 && (
         <div className="keyword-rank-grid">
@@ -269,14 +271,15 @@ export default function GooglePosts({ reportId }) {
                 detail={post.error || (post.url ? post.url : "")}
                 proof={
                   post.status === "scheduled" ? (
-                    <button
+                    <BusyButton
+                      ref={handOnFocus}
                       className="app-button-secondary"
                       disabled={busy === post.id}
                       onClick={() => cancel(post.id)}
                       type="button"
                     >
                       {post.repeat ? "Stop repeating" : "Cancel"}
-                    </button>
+                    </BusyButton>
                   ) : (
                     ""
                   )

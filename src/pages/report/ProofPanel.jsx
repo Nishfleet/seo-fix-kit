@@ -10,6 +10,8 @@ import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { proofQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const GOAL_LABELS = {
   clicks: "Google clicks a month",
@@ -187,9 +189,9 @@ function GoalForm({ reportId, onSaved }) {
           {`Write the date like ${exampleDay()}.`}
         </p>
       )}
-      <button className="app-button" disabled={save.isPending} type="submit">
+      <BusyButton className="app-button" disabled={save.isPending} type="submit">
         Save goal
-      </button>
+      </BusyButton>
       {save.error && (
         <p className="cms-note cms-error" role="alert">
           {save.error.message}
@@ -218,9 +220,9 @@ function SplitTestStart({ reportId, onStarted }) {
         Ship the title and description fixes to half of the pages at the edge and keep the other half as they are. After
         a few weeks of Search Console data you see whether the change won.
       </p>
-      <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
+      <BusyButton className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
         Start a split test
-      </button>
+      </BusyButton>
       {start.error && (
         <p className="cms-note cms-error" role="alert">
           {start.error.message}
@@ -396,7 +398,7 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                 ) : test.endedAt ? (
                   ""
                 ) : (
-                  <button className="action-link" onClick={() => stop.mutate(test.id)} type="button">
+                  <button ref={handOnFocus} className="action-link" onClick={() => stop.mutate(test.id)} type="button">
                     Stop test
                   </button>
                 )

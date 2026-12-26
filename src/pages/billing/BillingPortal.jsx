@@ -26,7 +26,7 @@ import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, CardSkeletons, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
-import { queryKeys } from "../../lib/queries.js";
+import { awaitingFirstAnswer, queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailChange } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
@@ -35,6 +35,9 @@ import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const loadSecurityCard = () => import("./SecurityCard.jsx");
 const SecurityCard = lazy(loadSecurityCard);
@@ -71,14 +74,14 @@ function ManageBillingButton({ compact = false }) {
   });
   return (
     <div>
-      <button
+      <BusyButton
         className="app-button-secondary"
         disabled={open.isPending || open.isSuccess}
         onClick={() => open.mutate()}
         type="button"
       >
         {open.isPending || open.isSuccess ? "Opening billing…" : "Manage billing"}
-      </button>
+      </BusyButton>
       {!compact && (
         <p className="app-footnote">
           Update your card, change billing details and download invoices on the secure Dodo Payments page.
@@ -149,9 +152,9 @@ function SignInEmailCard({ email }) {
             value={newEmail}
           />
           {!askingCode && (
-            <button className="app-button-secondary" disabled={change.isPending} ref={continueButton} type="submit">
+            <BusyButton className="app-button-secondary" disabled={change.isPending} ref={continueButton} type="submit">
               {change.isPending ? "Sending…" : "Continue"}
-            </button>
+            </BusyButton>
           )}
         </div>
         {checks.errorFor("new-sign-in-email")}
@@ -169,17 +172,17 @@ function SignInEmailCard({ email }) {
                 required
                 value={code}
               />
-              <button className="app-button-secondary" disabled={change.isPending} type="submit">
+              <BusyButton className="app-button-secondary" disabled={change.isPending} type="submit">
                 {change.isPending ? "Checking…" : "Send confirmation link"}
-              </button>
-              <button
+              </BusyButton>
+              <BusyButton
                 className="text-button"
                 disabled={change.isPending}
                 onClick={() => change.mutate({ newEmail: typed })}
                 type="button"
               >
                 Send a new code
-              </button>
+              </BusyButton>
             </div>
             {checks.errorFor("email-change-code")}
           </>
@@ -237,9 +240,9 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
             type="email"
             value={confirmEmail}
           />
-          <button className="danger-button" disabled={!matches || remove.isPending} type="submit">
+          <BusyButton className="danger-button" disabled={!matches || remove.isPending} type="submit">
             {remove.isPending ? "Deleting…" : "Delete account"}
-          </button>
+          </BusyButton>
         </div>
         {checks.errorFor("delete-account-email")}
       </form>
@@ -322,9 +325,9 @@ function DeleteAccountRow({ ownerEmail, onDeleted }) {
             <button className="app-button-secondary" onClick={close} type="button">
               Cancel
             </button>
-            <button className="danger-button" disabled={!matches || remove.isPending} type="submit">
+            <BusyButton className="danger-button" disabled={!matches || remove.isPending} type="submit">
               {remove.isPending ? "Deleting…" : "Delete account"}
-            </button>
+            </BusyButton>
           </div>
         </form>
       </dialog>
@@ -402,7 +405,13 @@ function planStateOf(billing) {
 function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
   const next = upgrade.nextAmount && upgrade.nextBillingDate;
   return (
-    <div className="upgrade-confirm" role="group" aria-labelledby="upgrade-confirm-title">
+    <div
+      aria-labelledby="upgrade-confirm-title"
+      className="upgrade-confirm"
+      ref={focusIfLost}
+      role="group"
+      tabIndex={-1}
+    >
       <h3 id="upgrade-confirm-title">Upgrade Pro to Agency</h3>
       {upgrade.trial ? (
         <p className="app-card-text">
@@ -423,12 +432,12 @@ function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
       )}
       <p className="app-footnote">If the payment fails you stay on Pro and nothing changes.</p>
       <div className="upgrade-confirm-actions">
-        <button className="app-button" disabled={busy} onClick={onConfirm} type="button">
+        <BusyButton className="app-button" disabled={busy} onClick={onConfirm} type="button">
           {busy ? "Upgrading…" : upgrade.trial ? "Upgrade now" : "Pay and upgrade"}
-        </button>
-        <button className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
+        </BusyButton>
+        <BusyButton className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
           Not now
-        </button>
+        </BusyButton>
       </div>
     </div>
   );
@@ -537,8 +546,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const heardQuery = useQuery({ ...heardAboutQuery, enabled: tab === "billing" });
   const extrasQuery = useQuery({ ...billingExtrasQuery, enabled: tab === "billing" });
   const planPayments = useQuery({ ...planPaymentsQuery, enabled: tab === "billing" });
-  const cardDataPending =
-    tab === "billing" && (heardQuery.isPending || extrasQuery.isPending || planPayments.isPending);
+  const cardDataPending = tab === "billing" && [heardQuery, extrasQuery, planPayments].some(awaitingFirstAnswer);
   const billing = cardDataPending ? null : billingQuery.data || null;
   const tabDataPending = useSettingsTabPending(tab);
   const tabSkeleton = TAB_SKELETONS[tab];
@@ -550,6 +558,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
   const [agencyCheckoutMessage, setAgencyCheckoutMessage] = useState("");
   const [agencyUpgrade, setAgencyUpgrade] = useState(null);
+  const upgradeOpener = useFocusWhenGone(Boolean(agencyUpgrade));
   const [chosen] = useState(() => chosenPlan(window.location.search));
   const [yearly, setYearly] = useState(chosen?.interval === "year");
   const annualReady = billing?.provider?.annualReady || {};
@@ -751,7 +760,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                   {annualReady.proof_monitoring && (
                     <YearlyToggle annual={annualFor("proof_monitoring")} checked={yearly} onChange={setYearly} />
                   )}
-                  <button
+                  <BusyButton
                     className="app-button"
                     disabled={monitoringDisabled}
                     onClick={startMonitoringCheckout}
@@ -762,7 +771,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                       : trialDays
                         ? `Start ${trialDays}-day free trial`
                         : "Get Pro"}
-                  </button>
+                  </BusyButton>
                   <StatusMessage tone={monitoringCheckoutStatus}>{monitoringCheckoutMessage}</StatusMessage>
                   {trialDays > 0 && (
                     <TrialTimeline
@@ -803,10 +812,11 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                         onCancel={() => setAgencyUpgrade(null)}
                       />
                     ) : (
-                      <button
+                      <BusyButton
                         className={monitoringActive ? "app-button" : "app-button-secondary"}
                         disabled={agencyCheckoutStatus === "submitting"}
                         onClick={() => startAgencyCheckout()}
+                        ref={upgradeOpener}
                         type="button"
                       >
                         {agencyCheckoutStatus === "submitting"
@@ -814,7 +824,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                           : monitoringActive
                             ? "Upgrade to Agency"
                             : "Start Agency Workspace"}
-                      </button>
+                      </BusyButton>
                     )}
                     <StatusMessage tone={agencyCheckoutStatus}>{agencyCheckoutMessage}</StatusMessage>
                     {!agencyUpgrade && (

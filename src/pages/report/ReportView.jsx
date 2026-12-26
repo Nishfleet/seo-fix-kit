@@ -65,6 +65,7 @@ import {
 import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.jsx";
 import { FixKitCodeHosts, FixKitDownload } from "./FixKitPanel.jsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { awaitingFirstAnswer } from "../../lib/queries.js";
 import { clientToolsQuery, fixKitQuery } from "./report-view-queries.js";
 import { insightPanelCode, insightsDrawn, prefetchReportViewsWhenIdle } from "./report-view-prefetch.js";
 import { lazyPanel } from "./panel-code.js";
@@ -94,6 +95,8 @@ import { IssueTable } from "./IssueTable.jsx";
 import { crawlMapSections, pagesOf, sectionRows } from "../../lib/crawl-map.js";
 import ShareTabNew from "./ShareTabNew.jsx";
 import { InsightsViewShape } from "../../components/AuditStates.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 /** @param {{ reportId: string }} props */
 function ShareViewActions({ reportId }) {
@@ -644,7 +647,7 @@ function ReportPage({
   const fixKitEnabled = Boolean(report.id && !report.teaser);
   const fixKitLoad = useQuery({ ...fixKitQuery(report.id), enabled: fixKitEnabled });
   const fixKit = fixKitLoad.data;
-  const unlockUnknown = fixKitEnabled && fixKitLoad.isPending;
+  const unlockUnknown = fixKitEnabled && awaitingFirstAnswer(fixKitLoad);
   const queryClient = useQueryClient();
   const [, setViewsWarmed] = useState("");
   useEffect(() => {
@@ -692,7 +695,7 @@ function ReportPage({
     </Suspense>
   );
   const rerunButton = (className, close) => (
-    <button
+    <BusyButton
       className={className}
       data-menu-close={close || undefined}
       disabled={rerunStatus === "loading"}
@@ -700,7 +703,7 @@ function ReportPage({
       type="button"
     >
       {rerunStatus === "loading" ? "Checking…" : "Check again"}
-    </button>
+    </BusyButton>
   );
   const planFor = (finding) =>
     topFixes.find((fix) => fix.title === finding.title) ||
@@ -1109,14 +1112,14 @@ function ReportPage({
                       onSchedule && (
                         <p>
                           Hear when something breaks.{" "}
-                          <button
+                          <BusyButton
                             className="rnl-link"
                             disabled={scheduleStatus === "loading"}
                             onClick={onSchedule}
                             type="button"
                           >
                             Turn on weekly checks
-                          </button>
+                          </BusyButton>
                         </p>
                       )
                     )}
@@ -1124,12 +1127,12 @@ function ReportPage({
                     {report.summary?.crawlLimitHit && morePages && onRerun && (
                       <p>
                         {`This check stopped at the ${formatCount(maxPages)}-page limit.`}{" "}
-                        <button
+                        <BusyButton
                           className="rnl-link"
                           disabled={rerunStatus === "loading"}
                           onClick={() => onRerun(morePages)}
                           type="button"
-                        >{`Check up to ${formatCount(morePages)} pages`}</button>
+                        >{`Check up to ${formatCount(morePages)} pages`}</BusyButton>
                       </p>
                     )}
                   </div>
@@ -1273,7 +1276,12 @@ function ReportPage({
                 {issueFiltersOn && newLook && issueGroups.length === 0 && (
                   <NoMatches
                     actions={
-                      <button className="app-button-secondary" onClick={clearProblemFilters} type="button">
+                      <button
+                        className="app-button-secondary"
+                        onClick={clearProblemFilters}
+                        ref={handOnFocus}
+                        type="button"
+                      >
                         Clear filters
                       </button>
                     }
@@ -1283,7 +1291,7 @@ function ReportPage({
                 {issueFiltersOn && newLook && issueGroups.length > 0 && (
                   <p className="quiet-note" aria-live="polite">
                     {`Showing ${formatCount(issueGroups.length)} of ${formatCount(allGroups.length)}.`}{" "}
-                    <button className="text-button" onClick={clearProblemFilters} type="button">
+                    <button className="text-button" onClick={clearProblemFilters} ref={handOnFocus} type="button">
                       Clear filters
                     </button>
                   </p>
@@ -1303,6 +1311,7 @@ function ReportPage({
                     <button
                       className="text-button"
                       onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
+                      ref={handOnFocus}
                       type="button"
                     >
                       Clear filters
@@ -1356,23 +1365,23 @@ function ReportPage({
                       !newLook &&
                       listedGroups.length > 1 && (
                         <>
-                          <button
+                          <BusyButton
                             className="app-button-secondary"
                             disabled={openIndex <= 0}
                             onClick={() => stepProblem(-1)}
                             type="button"
                           >
                             Previous
-                          </button>
+                          </BusyButton>
                           <span className="problem-panel-position">{`${openIndex + 1} of ${listedGroups.length}`}</span>
-                          <button
+                          <BusyButton
                             className="app-button-secondary"
                             disabled={openIndex >= listedGroups.length - 1}
                             onClick={() => stepProblem(1)}
                             type="button"
                           >
                             Next
-                          </button>
+                          </BusyButton>
                         </>
                       )
                     }

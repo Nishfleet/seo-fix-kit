@@ -11,14 +11,23 @@ export const ENGINE_LABELS = {
   google_play: "Google Play"
 };
 
+/** @param {string} mode */
 export const engineCost = (mode) => (mode === "youtube" ? YOUTUBE_SUGGEST_COST_USD : LABS_COST_USD);
 
+/** @param {unknown} value */
 const num = (value) => {
   const n = Number(value);
   return value !== null && value !== undefined && value !== "" && Number.isFinite(n) ? n : null;
 };
+/** @typedef {{ suggestion?: unknown, keyword_data?: { keyword?: unknown, keyword_info?: { search_volume?: unknown } },
+ *   ranked_serp_element?: { serp_item?: { rank_group?: unknown, title?: unknown } } }} EngineItem */
+/** @typedef {{ tasks?: Array<{ result?: Array<{ items?: EngineItem[] | null } | null> | null }> } | null | undefined} EnginePayload */
+
+/** @param {EnginePayload} payload */
 const firstResult = (payload) => payload?.tasks?.[0]?.result?.[0] || null;
 
+/** @param {string} mode
+ * @param {unknown} value */
 export function appIdFrom(mode, value) {
   const text = String(value || "").trim();
   if (mode === "app_store") {
@@ -33,8 +42,11 @@ export function appIdFrom(mode, value) {
   return "";
 }
 
+/** @param {Parameters<typeof parseKeywordList>[0]} payload */
 export const parseAmazonKeywords = (payload) => parseKeywordList(payload);
 
+/** @param {EnginePayload} payload
+ * @param {string} [seed] */
 export function parseYoutubeSuggestions(payload, seed = "") {
   const seen = new Set([String(seed).trim().toLowerCase()]);
   return (firstResult(payload)?.items || [])
@@ -49,6 +61,7 @@ export function parseYoutubeSuggestions(payload, seed = "") {
     .map((keyword, index) => ({ keyword, order: index + 1, monthly: null }));
 }
 
+/** @param {EnginePayload} payload */
 export function parseAppKeywords(payload) {
   const seen = new Set();
   const rows = [];
@@ -59,7 +72,9 @@ export function parseAppKeywords(payload) {
       .slice(0, 200);
     if (!keyword || seen.has(keyword.toLowerCase())) continue;
     seen.add(keyword.toLowerCase());
-    const serp = item?.ranked_serp_element?.serp_item || {};
+    const serp =
+      item?.ranked_serp_element?.serp_item ||
+      /** @type {{ rank_group?: unknown, title?: unknown }} @description no result page entry */ ({});
     rows.push({
       keyword,
       monthly: num(item?.keyword_data?.keyword_info?.search_volume),

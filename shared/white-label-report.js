@@ -39,6 +39,7 @@ import { reportReviewThemes } from "./review-themes.js";
 
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
+const STOCK_LOGO = "/brand/mark.svg";
 
 export { brandHeader, fullHtml, metric, socialMeta, withAbsoluteLogo };
 
@@ -49,7 +50,7 @@ export const DEFAULT_FOOTER_TEXT = "Prepared for your team.";
 export function defaultBranding() {
   return normalizeBrandingInput({
     agencyName: "SEO Fix Kit",
-    logoUrl: "/brand/mark.svg",
+    logoUrl: STOCK_LOGO,
     brandColor: DEFAULT_BRAND_COLOR,
     accentColor: DEFAULT_ACCENT_COLOR,
     footerText: DEFAULT_FOOTER_TEXT
@@ -733,14 +734,24 @@ function clientSummarySection(summary, t = clientTranslator("en")) {
 /** @template {{ logoUrl: string }} B @param {B} branding @param {string} origin @returns {B} */
 function withAbsoluteLogo(branding, origin) {
   if (!origin || !branding.logoUrl?.startsWith("/") || branding.logoUrl.startsWith("//")) return branding;
-  return { ...branding, logoUrl: `${origin.replace(/\/+$/, "")}${branding.logoUrl}` };
+  const stockLogo = branding.logoUrl === STOCK_LOGO;
+  return { ...branding, stockLogo, logoUrl: `${origin.replace(/\/+$/, "")}${branding.logoUrl}` };
+}
+
+/** @param {Branding & { stockLogo?: boolean }} branding @returns {string} the header's logo. Branding nobody has changed
+ *   carries the app's green tile beside the old mark, one for each look. */
+function brandLogo(branding) {
+  if (!branding.logoUrl) return `<span class="brand-logo">${escapeHtml(initials(branding.agencyName))}</span>`;
+  const image = (/** @type {string} */ url, look = "") => `<img${look} src="${escapeHtml(url)}" alt="" />`;
+  const stock = (branding.stockLogo || branding.logoUrl === STOCK_LOGO) && branding.brandColor === DEFAULT_BRAND_COLOR;
+  if (!stock) return `<span class="brand-logo">${image(branding.logoUrl)}</span>`;
+  const tile = branding.logoUrl.replace(STOCK_LOGO, "/brand/app-icon.svg");
+  return `<span class="brand-logo" data-stock>${image(branding.logoUrl, ' class="cl-old"')}${image(tile, ' class="nl-only"')}</span>`;
 }
 
 /** @param {Branding} branding @param {ClientTranslator} [t] @param {string} [label] */
 function brandHeader(branding, t = clientTranslator("en"), label = "") {
-  const logo = branding.logoUrl
-    ? `<span class="brand-logo"><img src="${escapeHtml(branding.logoUrl)}" alt="" /></span>`
-    : `<span class="brand-logo">${escapeHtml(initials(branding.agencyName))}</span>`;
+  const logo = brandLogo(branding);
   return `
     <header class="brand-header">
       <div class="brand-lockup">
@@ -1296,7 +1307,11 @@ function rankGroupsTable(keywords = []) {
 
 /** @param {RankKeywordRow[]} [keywords] */
 function rankTrendSvg(keywords = []) {
-  const points = rankTrend(keywords).slice(-90);
+  const points = rankTrend(
+    /** @type {{ history?: import("./rank-history.js").HistoryPoint[] }[]} @description rows carry their daily history */ (
+      keywords
+    )
+  ).slice(-90);
   if (points.length < 2) return "";
   const width = 560;
   const height = 120;

@@ -7,6 +7,8 @@ import { formatCount, hostKey } from "../../lib/format.js";
 import { fetchAnalyticsSources } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const QUERY_KEY = ["analytics-sources"];
 const FIELD_LABELS = {
@@ -99,9 +101,9 @@ function SourceForm({ host, providers, onSaved, onCancel, formRef, fieldRef }) {
       ))}
       <StatusMessage tone="error">{save.error?.message}</StatusMessage>
       <div className="google-data-actions">
-        <button className="app-button" disabled={save.isPending} type="submit">
+        <BusyButton className="app-button" disabled={save.isPending} type="submit">
           {save.isPending ? <>Checking with {providers[provider].label}…</> : "Connect"}
-        </button>
+        </BusyButton>
         <button className="text-button" onClick={onCancel} type="button">
           Cancel
         </button>
@@ -140,9 +142,15 @@ function SourceRow({ host, source, providers, onChanged }) {
             {source ? "Change" : "Use Plausible, Fathom, Matomo, PostHog or Umami"}
           </button>
           {source && (
-            <button className="text-button" disabled={remove.isPending} onClick={() => remove.mutate()} type="button">
+            <BusyButton
+              ref={handOnFocus}
+              className="text-button"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+              type="button"
+            >
               {remove.isPending ? "Switching…" : "Switch back to GA4"}
-            </button>
+            </BusyButton>
           )}
         </p>
       )}

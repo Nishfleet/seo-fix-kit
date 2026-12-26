@@ -88,14 +88,23 @@ export function Figure({ label, value, change, bad = false, note }) {
 /** @param {{ label: string, value?: import("react").ReactNode, onClick?: () => void, onClear?: () => void, pressed?: boolean }} props
  */
 export function FilterPill({ label, value, onClick, onClear, pressed }) {
+  const main = useRef(/** @type {HTMLButtonElement | null} */ (null));
   return (
     <span className={`nl-pill${value ? " nl-pill-set" : ""}`}>
-      <button aria-pressed={pressed} className="nl-pill-main" onClick={onClick} type="button">
+      <button aria-pressed={pressed} className="nl-pill-main" onClick={onClick} ref={main} type="button">
         <span className="nl-pill-label">{label}</span>
         {value && <span className="nl-pill-value">{value}</span>}
       </button>
       {value && onClear && (
-        <button aria-label={`Clear ${label}`} className="nl-pill-clear" onClick={onClear} type="button">
+        <button
+          aria-label={`Clear ${label}`}
+          className="nl-pill-clear"
+          onClick={() => {
+            main.current?.focus();
+            onClear();
+          }}
+          type="button"
+        >
           <span aria-hidden="true">×</span>
         </button>
       )}

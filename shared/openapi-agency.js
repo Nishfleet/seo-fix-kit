@@ -1,8 +1,11 @@
+/** @param {string} name */
 const ref = (name) => ({ $ref: `#/components/responses/${name}` });
+/** @param {string} description */
 const anyObject = (description) => ({
   description,
   content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
 });
+/** @param {...(400 | 401 | 402 | 404 | 409 | 429)} codes */
 const errors = (...codes) =>
   Object.fromEntries(
     codes.map((code) => [
@@ -19,6 +22,7 @@ const errors = (...codes) =>
       )
     ])
   );
+/** @param {Record<string, unknown>} properties @param {{ required?: string[], example?: unknown }} [options] */
 const jsonBody = (properties, { required = [], example } = {}) => ({
   required: true,
   content: {

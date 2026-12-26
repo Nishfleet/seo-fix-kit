@@ -4,6 +4,9 @@ import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { loadWordPressSite, wordpressSiteAction } from "../../lib/requests.js";
 import "./WordPressSiteTools.css";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 function NotFoundRow({ item, onSave, busy }) {
   const [to, setTo] = useState(item.suggestion || "");
@@ -33,14 +36,14 @@ function NotFoundRow({ item, onSave, busy }) {
         placeholder="https://… page to send visitors to"
         value={to}
       />
-      <button
+      <BusyButton
         className="app-button-secondary"
         disabled={busy || !to}
         onClick={() => onSave([{ from: item.path, to, code: 301 }])}
         type="button"
       >
         Redirect
-      </button>
+      </BusyButton>
     </li>
   );
 }
@@ -53,7 +56,7 @@ function DashboardAndAnalytics({ data, busy, onSave }) {
       <label className="cms-row-check">
         <input
           checked={data.dashboard}
-          disabled={busy}
+          {...busyControl(busy)}
           onChange={(event) => onSave({ dashboard: event.target.checked })}
           type="checkbox"
         />
@@ -77,9 +80,13 @@ function DashboardAndAnalytics({ data, busy, onSave }) {
             placeholder="G-ABC123XYZ"
             value={ga4Id}
           />
-          <button className="app-button-secondary" disabled={busy || ga4Id.trim() === (data.ga4Id || "")} type="submit">
+          <BusyButton
+            className="app-button-secondary"
+            disabled={busy || ga4Id.trim() === (data.ga4Id || "")}
+            type="submit"
+          >
             {ga4Id.trim() ? "Add the tag" : "Remove the tag"}
-          </button>
+          </BusyButton>
         </form>
       )}
     </>
@@ -162,7 +169,7 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
       {data.notFound.length ? (
         <>
           {withSuggestion.length > 1 && (
-            <button
+            <BusyButton
               className="app-button"
               disabled={redirects.isPending}
               onClick={() =>
@@ -171,7 +178,7 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
               type="button"
             >
               Redirect all {withSuggestion.length} to the suggested pages
-            </button>
+            </BusyButton>
           )}
           <ul className="cms-site-list">
             {data.notFound.slice(0, 50).map((item) => (
@@ -191,7 +198,7 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
         <label className="cms-row-check">
           <input
             checked={data.autoRedirects}
-            disabled={settings.isPending}
+            {...busyControl(settings.isPending)}
             onChange={(event) => settings.mutate({ autoRedirects: event.target.checked })}
             type="checkbox"
           />
@@ -203,19 +210,19 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
           <h3>Your redirects</h3>
           <ul className="cms-site-list">
             {data.redirects.map((rule) => (
-              <li className="cms-site-row" key={rule.from}>
+              <li ref={handOnFocus} className="cms-site-row" key={rule.from}>
                 <span>
                   {rule.from} → {rule.to} ({rule.code})
                   {rule.source === "url-change" && <span className="cms-site-meta">Made when the address changed</span>}
                 </span>
-                <button
+                <BusyButton
                   className="cms-link"
                   disabled={redirects.isPending}
                   onClick={() => redirects.mutate([{ from: rule.from, to: "" }])}
                   type="button"
                 >
                   Remove
-                </button>
+                </BusyButton>
               </li>
             ))}
           </ul>
@@ -230,18 +237,24 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
         It uses the same IDs as Yoast and Rank Math, so it adds to their markup instead of duplicating it.
       </p>
       {data.siteSchemaDraft && <CodeBlock code={JSON.stringify(JSON.parse(data.siteSchemaDraft), null, 2)} />}
-      <button
+      <BusyButton
         className="app-button"
         disabled={schema.isPending || live || !data.siteSchemaDraft}
         onClick={() => schema.mutate(data.siteSchemaDraft)}
         type="button"
       >
         {live ? "Live on every page" : "Add to every page"}
-      </button>
+      </BusyButton>
       {data.siteSchema && (
-        <button className="cms-link" disabled={schema.isPending} onClick={() => schema.mutate("")} type="button">
+        <BusyButton
+          ref={handOnFocus}
+          className="cms-link"
+          disabled={schema.isPending}
+          onClick={() => schema.mutate("")}
+          type="button"
+        >
           Remove
-        </button>
+        </BusyButton>
       )}
     </details>
   );

@@ -191,7 +191,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                   </Link>
                   <span className="rl-sub">
                     <span className={change < 0 ? "nl-bad" : undefined}>{changeText(item.scoreChange)}</span>
-                    {` · ${item.notScored ? "–" : count(item.toFix ?? item.totalFindings)} to fix`}
+                    {` · ${item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)} to fix`}
                   </span>
                 </td>
                 <td className="nl-num rl-score">
@@ -199,7 +199,9 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 </td>
                 <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
                 <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
-                <td className="nl-num rl-wide">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
+                <td className="nl-num rl-wide">
+                  {item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)}
+                </td>
                 <td className="rl-date">
                   <ReportDate value={item.createdAt || item.savedAt || item.generatedAt} />
                 </td>
@@ -314,6 +316,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const heading = useArrivalHeading();
   const [tab, setTab] = useUrlState("tab", "all", { push: true, resets: ["page"] });
   const [query, setQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [sort, setSort] = useUrlSort(SORT_FIRST, SORT_KEYS);
   const [page, setPage] = useUrlPage();
   const onSort = (key) => {
@@ -440,6 +443,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     <span className="nl-visually-hidden">Search reports</span>
                     <input
                       onChange={(event) => setQuery(event.target.value)}
+                      ref={searchBox}
                       placeholder="Search by site or page"
                       type="search"
                       value={query}
@@ -458,7 +462,14 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 ) : words && !shown.length && !shownJobs.length ? (
                   <NoMatches
                     actions={
-                      <button className="rl-text-link" onClick={() => setQuery("")} type="button">
+                      <button
+                        className="rl-text-link"
+                        onClick={() => {
+                          setQuery("");
+                          searchBox.current?.focus();
+                        }}
+                        type="button"
+                      >
                         Clear search
                       </button>
                     }

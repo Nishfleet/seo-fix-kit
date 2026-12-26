@@ -1,8 +1,17 @@
 const APP = "https://seofixkit.com";
 
-/** @param {any} report an audit report
+/** @typedef {{ localDepth?: { status?: string } | null, localRankGrid?: { status?: string,
+ *     keywords?: { keyword: string, summary?: { top3?: number } | null }[] } | null,
+ *   serviceCity?: { status?: string, missing?: { service: string, city: string }[] } | null,
+ *   multiLocation?: { status?: string } | null, findings?: { title?: string }[],
+ *   reviewRequest?: { focus?: { name: string, reason: string } | null } | null,
+ *   authorityTarget?: { gap?: unknown, own?: unknown, target?: unknown } | null,
+ *   updateImpact?: { state?: string, name?: string, judgeAfter?: string }[] }} LocalReport */
+
+/** @param {object} [input] an audit report
  * @returns {boolean} true when the report has local data to plan around */
-export function hasLocalData(report = {}) {
+export function hasLocalData(input = {}) {
+  const report = /** @type {LocalReport} @description stored report data */ (input);
   return Boolean(
     report.localDepth?.status === "ready" ||
     report.localRankGrid?.status === "ready" ||
@@ -11,20 +20,26 @@ export function hasLocalData(report = {}) {
   );
 }
 
+/** @param {LocalReport} report
+ * @param {RegExp} pattern */
 const titles = (report, pattern) =>
   (report.findings || [])
     .filter((finding) => pattern.test(String(finding.title || "")))
     .map((finding) => finding.title);
 
-/** @param {any} report an audit report
+/** @param {{ summary?: { top3?: number } | null }} row */
+const top3 = (row) => row.summary?.top3 || 0;
+
+/** @param {object} [input] an audit report
  * @returns {{ weeks: string, title: string, detail: string, tool: { label: string, href: string } }[]} a week-by-week 90-day local plan, each step linked to the tool that does it */
-export function localPlan(report = {}) {
+export function localPlan(input = {}) {
+  const report = /** @type {LocalReport} @description stored report data */ (input);
   const categoryIssues = titles(report, /categor/i);
   const hoursIssues = titles(report, /hours|holiday/i);
   const missing = report.serviceCity?.missing || [];
   const weakGrid = (report.localRankGrid?.keywords || [])
     .filter((row) => row?.summary)
-    .sort((a, b) => (a.summary.top3 || 0) - (b.summary.top3 || 0))
+    .sort((a, b) => top3(a) - top3(b))
     .slice(0, 2)
     .map((row) => row.keyword);
   const focus = report.reviewRequest?.focus;
@@ -113,7 +128,7 @@ export function localPlan(report = {}) {
   ];
 }
 
-/** @param {any} report an audit report
+/** @param {object} [report] an audit report
  * @returns {string} the plan as a markdown checklist */
 export function localPlanMarkdown(report = {}) {
   return localPlan(report)

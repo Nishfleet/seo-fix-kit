@@ -2,12 +2,18 @@ import { Icon } from "../../../components/Icon.jsx";
 import { PagerButtons } from "../../../components/look/PagerButtons.jsx";
 import { PAGE_SIZE } from "./helpers.js";
 
-export function ListSearch({ label, placeholder, value, onChange }) {
+export function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
   return (
     <label className="rl-search">
       <Icon name="search" size={16} />
       <span className="nl-visually-hidden">{label}</span>
-      <input onChange={(event) => onChange(event.target.value)} placeholder={placeholder} type="search" value={value} />
+      <input
+        ref={ref}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        type="search"
+        value={value}
+      />
     </label>
   );
 }

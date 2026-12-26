@@ -81,8 +81,10 @@
 }
 
 .agency-timeline {
+  column-gap: var(--space-12);
   display: grid;
-  gap: var(--space-8);
+  grid-template-columns: max-content minmax(0, 1fr);
+  row-gap: var(--space-8);
   list-style: none;
   margin: 0;
   max-height: 360px;
@@ -94,12 +96,14 @@
   display: grid;
   font-size: var(--text-14);
   gap: var(--space-12);
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .agency-timeline time {
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .agency-wide {
@@ -194,8 +198,8 @@
 
 @media (max-width: 640px) {
   .agency-timeline li {
-    grid-template-columns: 1fr;
     gap: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1436,8 +1440,8 @@
   background: var(--surface-well);
 }
 
-:root[data-look="new"] .agency-nl-panel .app-button:disabled,
-:root[data-look="new"] .agency-page .app-button:disabled {
+:root[data-look="new"] .agency-nl-panel .app-button:is(:disabled, [aria-disabled="true"]),
+:root[data-look="new"] .agency-page .app-button:is(:disabled, [aria-disabled="true"]) {
   background: var(--accent-button);
   color: white;
   cursor: not-allowed;

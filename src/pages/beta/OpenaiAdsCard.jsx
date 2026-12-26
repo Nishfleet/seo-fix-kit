@@ -4,6 +4,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { Badge, LoadError } from "../../components/AppStates.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 
 const KEY = ["openai-ads"];
 
@@ -25,6 +27,7 @@ export function OpenaiAdsCard() {
     mutationFn: () => apiFetch("/api/openai-ads", { method: "DELETE" }),
     onSuccess: refresh
   });
+  const heading = useFocusWhenGone(Boolean(status.data?.connection));
   const data = status.data;
   if (!status.isError && !data?.configured) return null;
   const connection = data?.connection;
@@ -34,7 +37,9 @@ export function OpenaiAdsCard() {
     <section className="app-card" aria-labelledby="openai-ads-title">
       <div className="app-card-head">
         <div>
-          <h2 id="openai-ads-title">ChatGPT ads (OpenAI Ads)</h2>
+          <h2 id="openai-ads-title" ref={heading} tabIndex={-1}>
+            ChatGPT ads (OpenAI Ads)
+          </h2>
           <p className="app-card-subtle">
             Paste your OpenAI Ads API key once. Every audit then checks the last 30 days of ChatGPT ad spend, clicks and
             click rate per campaign, next to how often ChatGPT names you for free. Nothing changes in your account
@@ -59,14 +64,14 @@ export function OpenaiAdsCard() {
             <Badge tone="bad">Needs a new key</Badge>
           )}{" "}
           {connection.accountName || "Ad account"} · key {connection.keyHint || "saved"}{" "}
-          <button
+          <BusyButton
             className="action-link"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate()}
             type="button"
           >
             Remove key
-          </button>
+          </BusyButton>
         </p>
       )}
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
@@ -92,9 +97,9 @@ export function OpenaiAdsCard() {
           {checks.errorFor("openai-ads-key")}
           <StatusMessage tone="error">{save.error?.message}</StatusMessage>
           <div className="google-data-actions">
-            <button className="app-button" disabled={save.isPending} type="submit">
+            <BusyButton className="app-button" disabled={save.isPending} type="submit">
               {save.isPending ? "Checking with OpenAI…" : "Save key"}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}

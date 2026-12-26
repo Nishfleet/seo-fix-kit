@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { Badge, EmptyState, LoadError } from "../../../components/AppStates.jsx";
 import { SidePanel } from "../../../components/SidePanel.jsx";
@@ -14,6 +14,9 @@ import { useUrlState } from "../../../lib/use-url-state.js";
 import { useUrlPage } from "../../../lib/use-url-list.js";
 import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
 import { Link } from "../../../lib/router.jsx";
+import { Revealed } from "../../../components/Revealed.jsx";
+import { focusIfLost } from "../../../lib/focus-revealed.js";
+import { BusyButton } from "../../../components/BusyButton.jsx";
 
 function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
@@ -69,13 +72,13 @@ function LeadFinder({ onUse, quiet = false }) {
           placeholder="City or town, like Leeds, UK"
           value={city}
         />
-        <button
+        <BusyButton
           className={quiet ? "app-button-secondary" : "app-button"}
           disabled={search.isPending || city.trim().length < 2}
           type="submit"
         >
           {search.isPending ? "Searching…" : "Find businesses"}
-        </button>
+        </BusyButton>
       </form>
       {search.error && <StatusMessage tone="error">{search.error.message}</StatusMessage>}
       {search.data && (
@@ -88,14 +91,14 @@ function LeadFinder({ onUse, quiet = false }) {
           {leads.length > 0 && (
             <>
               <div className="agency-lead-actions">
-                <button
+                <BusyButton
                   className={quiet ? "app-button-secondary" : "app-button"}
                   disabled={!picked.size}
                   onClick={() => onUse([...picked].slice(0, 100))}
                   type="button"
                 >
                   {picked.size === 1 ? "Check 1 site" : `Check ${Math.min(picked.size, 100)} sites`}
-                </button>
+                </BusyButton>
                 <TableExport filename={`leads-${search.data.category}`} label="leads" rows={leadRows(leads)} />
               </div>
               <ul className="agency-list agency-leads" aria-label="Businesses found">
@@ -176,7 +179,8 @@ export function ProspectsTab() {
         >
           <label htmlFor="prospect-list">Websites, one per line</label>
           <textarea
-            {...checks.fieldProps("prospect-list", "Websites")}
+            {...checks.fieldProps("prospect-list")}
+            data-error-missing="Add at least one website."
             onChange={(event) => setList(event.target.value)}
             placeholder={"acme.com\nhttps://shop.example.org"}
             required
@@ -194,9 +198,9 @@ export function ProspectsTab() {
             }}
             type="file"
           />
-          <button className="app-button" disabled={start.isPending} type="submit">
+          <BusyButton className="app-button" disabled={start.isPending} type="submit">
             {start.isPending ? "Starting…" : "Check these sites"}
-          </button>
+          </BusyButton>
         </form>
         {start.error && <StatusMessage tone="error">{start.error.message}</StatusMessage>}
         {start.data && (
@@ -283,6 +287,7 @@ export function ProspectsNew({ ghost = false }) {
   const rows = pending ? GHOST_PROSPECTS : prospects.data?.prospects || [];
   const done = rows.filter((row) => row.status === "done").length;
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const words = query.trim().toLowerCase();
   const found = rows.filter(
@@ -294,7 +299,12 @@ export function ProspectsNew({ ghost = false }) {
   );
   const first = firstOnPage(page, found.length);
   const checkButton = (
-    <button className="app-button-secondary" onClick={() => setChecking(true)} type="button">
+    <button
+      className="app-button-secondary"
+      onClick={() => setChecking(true)}
+      ref={start.isSuccess ? focusIfLost : undefined}
+      type="button"
+    >
       Check a list
     </button>
   );
@@ -325,11 +335,24 @@ export function ProspectsNew({ ghost = false }) {
           {start.data?.overLimit > 0 && (
             <StatusMessage tone="info">{`${start.data.overLimit} sites over the limit of 100 were left out.`}</StatusMessage>
           )}
-          <ListSearch label="Search prospects" onChange={onQuery} placeholder="Search by site" value={query} />
+          <ListSearch
+            ref={searchBox}
+            label="Search prospects"
+            onChange={onQuery}
+            placeholder="Search by site"
+            value={query}
+          />
           {words && !found.length && (
             <NoMatches
               actions={
-                <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+                <button
+                  className="rl-text-link"
+                  onClick={() => {
+                    onQuery("");
+                    searchBox.current?.focus();
+                  }}
+                  type="button"
+                >
                   Clear search
                 </button>
               }
@@ -401,7 +424,7 @@ export function ProspectsNew({ ghost = false }) {
             total={found.length}
           />
         </>
-      ) : (
+      ) : prospects.data ? (
         <EmptyState
           action={checkButton}
           art="client"
@@ -409,7 +432,7 @@ export function ProspectsNew({ ghost = false }) {
           text="Paste their sites and each homepage gets a quick check, ranked by need."
           title="No prospects yet"
         />
-      )}
+      ) : null}
       {checking && (
         <SidePanel
           bodyClassName="agency-dialog-body"
@@ -428,7 +451,8 @@ export function ProspectsNew({ ghost = false }) {
           >
             <label htmlFor="prospect-list">Websites, one per line</label>
             <textarea
-              {...checks.fieldProps("prospect-list", "Websites")}
+              {...checks.fieldProps("prospect-list")}
+              data-error-missing="Add at least one website."
               onChange={(event) => setList(event.target.value)}
               placeholder={"acme.com\nhttps://shop.example.org"}
               required
@@ -460,20 +484,22 @@ export function ProspectsNew({ ghost = false }) {
               <button className="app-button-secondary" onClick={() => setChecking(false)} type="button">
                 Cancel
               </button>
-              <button className="app-button" disabled={start.isPending} type="submit">
+              <BusyButton className="app-button" disabled={start.isPending} type="submit">
                 {start.isPending ? "Starting…" : "Check these sites"}
-              </button>
+              </BusyButton>
             </div>
           </form>
           {finding ? (
-            <LeadFinder
-              onUse={(sites) => {
-                setList(sites.join("\n"));
-                setFinding(false);
-                document.getElementById("prospect-list")?.focus();
-              }}
-              quiet
-            />
+            <Revealed label="Find businesses to pitch">
+              <LeadFinder
+                onUse={(sites) => {
+                  setList(sites.join("\n"));
+                  setFinding(false);
+                  document.getElementById("prospect-list")?.focus();
+                }}
+                quiet
+              />
+            </Revealed>
           ) : (
             <p className="agency-nl-finder-link">
               No list yet?{" "}

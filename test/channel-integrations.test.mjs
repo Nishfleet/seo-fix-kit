@@ -925,3 +925,17 @@ test("GitLab fix merge requests never read or overwrite a symlink or submodule a
   assert.deepEqual([...files.keys()].sort(), ["bin/build.sh", "index.html"]);
   assert.deepEqual(reads.sort(), ["bin/build.sh", "index.html"]);
 });
+
+test("null entries in an Amazon listing's lists are skipped", () => {
+  const listing = auditAmazonListing(
+    {
+      sku: "S1",
+      summaries: [null, { marketplaceId: "ATVPDKIKX0DER", asin: "B0" }],
+      issues: [null, { code: "X1", enforcements: { actions: [null, { action: "SEARCH_SUPPRESSED" }] } }]
+    },
+    "ATVPDKIKX0DER"
+  );
+  assert.equal(listing.asin, "B0");
+  assert.equal(listing.suppressed, true);
+  assert.ok(listing.findings.some((finding) => finding.title === "Hidden from search"));
+});

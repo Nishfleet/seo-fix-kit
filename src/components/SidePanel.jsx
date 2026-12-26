@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from "react";
+import { BusyButton } from "./BusyButton.jsx";
 import { Icon } from "./Icon.jsx";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
 import "./side-panel.css";
@@ -114,6 +115,7 @@ export function SidePanel({
   const closedHere = useRef(false);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
+  const titleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
 
   const requestClose = useCallback(() => {
     const dialog = ref.current;
@@ -169,6 +171,7 @@ export function SidePanel({
       const first = dialog.querySelector("[data-autofocus]") || (focusSelf ? dialog : closeRef.current);
       if (first instanceof HTMLElement) first.focus();
     }
+    if (dialog?.open && !dialog.contains(document.activeElement)) titleRef.current?.focus();
     const body = bodyRef.current;
     if (body) {
       body.scrollTop = 0;
@@ -210,12 +213,14 @@ export function SidePanel({
       <div className="side-panel-head">
         <div className="side-panel-titles">
           {eyebrow && <p className="side-panel-eyebrow">{eyebrow}</p>}
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+            {title}
+          </h2>
         </div>
         {step && (
           <div className="side-panel-nav">
             <span className="side-panel-nav-position">{step.position}</span>
-            <button
+            <BusyButton
               aria-keyshortcuts="ArrowUp K"
               aria-label={`Previous ${step.noun}`}
               className="nl-icon-button"
@@ -224,8 +229,8 @@ export function SidePanel({
               type="button"
             >
               <Icon className="side-panel-up" name="chevron" size={16} />
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               aria-keyshortcuts="ArrowDown J"
               aria-label={`Next ${step.noun}`}
               className="nl-icon-button"
@@ -234,7 +239,7 @@ export function SidePanel({
               type="button"
             >
               <Icon className="side-panel-down" name="chevron" size={16} />
-            </button>
+            </BusyButton>
           </div>
         )}
         <button aria-label="Close" className="side-panel-close" onClick={requestClose} ref={closeRef} type="button">

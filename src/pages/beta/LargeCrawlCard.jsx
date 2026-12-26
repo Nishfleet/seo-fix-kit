@@ -7,6 +7,7 @@ import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchLargeCrawl, fetchLargeCrawls, startLargeCrawl } from "../../lib/requests.js";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const RUNNING = new Set(["queued", "running", "retrying"]);
 const number = (value) => Number(value || 0).toLocaleString("en-US");
@@ -90,9 +91,9 @@ export function LargeCrawlCard({ sites = [] }) {
                 </option>
               ))}
             </select>
-            <button disabled={start.isPending || left === 0 || RUNNING.has(latest?.status)} type="submit">
+            <BusyButton disabled={start.isPending || left === 0 || RUNNING.has(latest?.status)} type="submit">
               {start.isPending ? "Starting…" : RUNNING.has(latest?.status) ? "Crawl running" : "Start large crawl"}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}

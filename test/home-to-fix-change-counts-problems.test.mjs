@@ -4,6 +4,7 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { buildHomeDigest } from "../shared/home-digest.js";
 import { homeSiteFields } from "../shared/site-progress.js";
+import { backfillReportCounts } from "../worker/lib/report-counts.js";
 import { toFixChange, toFixChangeTotal } from "../src/lib/home-summary.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -52,7 +53,7 @@ test("a site's count from before comes from its latest digest, and only once it 
   assert.equal(homeSiteFields({ ...site, points: twoChecks.slice(1) }, { home: { toFixBefore: 4 } }).toFixBefore, null);
 });
 
-test("the account summary backfills the previous report's problem count, not its finding count, and saves it", async () => {
+test("an older report is counted with the previous report's problem count, not its finding count, and saved", async () => {
   const db = createTestD1();
   const owner = "units@example.com";
   const token = randomBytes(32).toString("hex");
@@ -95,6 +96,8 @@ test("the account summary backfills the previous report's problem count, not its
     ...pages("Product schema has no price", 30),
     ...pages("Images have no width and height", 50)
   ]);
+  db.sqlite.exec("UPDATE audit_reports SET counts_due = 1");
+  await backfillReportCounts({ WAITLIST_DB: db });
   const response = await app.fetch(
     new Request("https://seofixkit.com/api/account/summary", { headers: { cookie: `sfk_beta_session=${token}` } }),
     { WAITLIST_DB: db },
