@@ -1759,9 +1759,10 @@
   align-content: start;
   display: grid;
   gap: 4px;
-  inset: 0;
+  inset: 0 auto auto 0;
   justify-content: start;
   margin: 0;
+  max-width: 100%;
   position: absolute;
 }
 

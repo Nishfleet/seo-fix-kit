@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { StatusLabel } from "../../components/look/Look.jsx";
 import { focusInPlace } from "../../lib/focus-in-place.js";
-import { useLocation } from "../../lib/router-hooks.js";
+import { useLocationSelector } from "../../lib/router-hooks.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { storageGet, storageSet } from "../../storage.js";
 import { insightToolState } from "./insight-tool-states.js";
@@ -186,14 +186,14 @@ export default function InsightsOverviewNew({ report, panels }) {
     setChoices(next);
   }
 
-  const location = useLocation();
-  const anchored = tools.find((item) => `#${item.id}` === location.hash) || null;
+  const arrival = useLocationSelector((location) => (location.hash.startsWith("#insight-") ? location : null));
+  const anchored = (arrival && tools.find((item) => `#${item.id}` === arrival.hash)) || null;
   const [arrivedAt, setArrivedAt] = useState(/** @type {unknown} */ (null));
-  if (anchored && arrivedAt !== location) {
-    setArrivedAt(location);
+  if (anchored && arrivedAt !== arrival) {
+    setArrivedAt(arrival);
     if (!isOpen(anchored)) setChoices({ ...choices, [anchored.key]: true });
   }
-  useFocusRequest(anchored ? location : null, () => {
+  useFocusRequest(anchored ? arrival : null, () => {
     if (!anchored) return;
     choose(anchored.key, true);
     focusInPlace(summaries.current.get(anchored.key), { block: "start" });
