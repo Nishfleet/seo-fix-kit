@@ -75,17 +75,18 @@ test.describe("API reference on a wide screen in the new look", () => {
     await expect(sites).toHaveAttribute("open", "");
   });
 
-  test("response examples start folded while request examples show beside each endpoint", async ({ page }) => {
+  test("each endpoint shows its response example under its request beside the text, with no toggle", async ({
+    page
+  }) => {
     await openReference(page);
     const responses = page.locator("main article.api-op details.api-response");
     expect(await responses.count()).toBeGreaterThan(100);
-    await expect(page.locator("main article.api-op details.api-response[open]")).toHaveCount(0);
     const first = page.locator("main article.api-op").first();
     await expect(first.locator("pre.api-code").first()).toBeVisible();
-    await expect(first.locator("details.api-response pre.api-code")).toBeHidden();
-    await expect(first.locator("details.api-response pre.api-code")).toContainText('"ok"');
-    await first.locator("details.api-response > summary").click();
+    await expect(first.locator("details.api-response > summary")).toBeHidden();
+    await expect(first.locator(".api-response-title")).toHaveText(/^Response \d{3}$/);
     await expect(first.locator("details.api-response pre.api-code")).toBeVisible();
+    await expect(first.locator("details.api-response pre.api-code")).toContainText('"ok"');
   });
 
   test("an endpoint link from the endpoint list or the address lands on that endpoint", async ({ page }) => {

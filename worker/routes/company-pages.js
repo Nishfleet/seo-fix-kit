@@ -461,6 +461,33 @@ const brandPreviews = (origin) =>
       `<li><a href="${origin}${path}" class="${/dark/.test(path) ? "on-dark" : ""}"><img src="${origin}${path}" alt="" loading="lazy">${label}</a></li>`
   ).join("")}</ul>`;
 
+const LOGO_COLOURS = [
+  ["Green", "#0f7a56"],
+  ["Mint", "#d3ebdf"],
+  ["Ink", "#0b1210"]
+];
+
+const UI_COLOURS = [
+  ["Buttons", "#00704a"],
+  ["Links and accents", "#007a50"],
+  ["Text", "#1a2b42"],
+  ["Secondary text", "#45566d"],
+  ["Tinted panels", "#f5f7fa"]
+];
+
+/** @param {string} title @param {string[][]} colours */
+const swatches = (title, colours) =>
+  `<div><h3>${title}</h3><ul class="swatch-list">${colours
+    .map(([name, hex]) => `<li><i style="background:${hex}"></i><span>${name}</span><code>${hex}</code></li>`)
+    .join("")}</ul></div>`;
+
+const coloursSection = () => `
+      <section class="band" id="colours">
+        <h2>Colours</h2>
+        <div class="press-colours">${swatches("Logo", LOGO_COLOURS)}${swatches("Website and app", UI_COLOURS)}</div>
+        <p>The logo colours are for the logo only. The website and app use their own green for buttons and links, and navy for text.</p>
+      </section>`;
+
 function pressHtml(origin, prices = {}, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
@@ -489,7 +516,7 @@ function pressHtml(origin, prices = {}, { newLook = false } = {}) {
           <li><a href="${origin}/og-image.png">Product image (PNG)</a></li>
         </ul>${newLook ? brandPreviews(origin) : ""}
         <p>Please don't change the logo's colours or proportions.</p>
-      </section>
+      </section>${newLook ? coloursSection() : ""}
       <section class="band">
         <h2>Contact</h2>
         <p>Press, partnerships and interviews: <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. See it work on a real site: <a href="${origin}/proof">the case study</a> and <a href="${origin}/demo">a sample report</a>.</p>
