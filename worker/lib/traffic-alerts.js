@@ -29,6 +29,7 @@ const PARALLEL_SITES = 4;
 const TICK_BUDGET_MS = 120_000;
 const FETCH_DAYS = 70;
 const EXPECTED_LAG_DAYS = 4;
+const MAX_DELAY_DAYS = 7;
 const BREAKDOWN_ROWS = 1000;
 const PAGE_CHANGE_LOOKBACK_DAYS = 14;
 const DOWNTIME_LOOKBACK_DAYS = 3;
@@ -260,7 +261,8 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     .sort()
     .pop();
   const expectedDay = pacificDate(now, EXPECTED_LAG_DAYS);
-  const lastDay = newestDay && newestDay > expectedDay ? newestDay : newestDay ? expectedDay : "";
+  const delayed = newestDay < expectedDay && newestDay >= addDays(expectedDay, -MAX_DELAY_DAYS);
+  const lastDay = !newestDay || delayed ? "" : newestDay > expectedDay ? newestDay : expectedDay;
   if (!lastDay || (site.last_day && lastDay <= site.last_day)) {
     await saveState(env, site, { checkedOn });
     return "no-new-data";
