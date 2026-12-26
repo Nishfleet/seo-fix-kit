@@ -45,6 +45,8 @@ const SETTINGS_LOADS = [
   { tab: "billing", path: "/api/billing/subscription-payments", then: "Payment history" },
   { tab: "billing", path: "/api/account/heard-about", then: "Your plan", silent: true },
   { tab: "team", path: "/api/team", then: "Teammates" },
+  { tab: "team", path: "/api/account/team-sign-in", then: "Teammate sign-in" },
+  { tab: "team", path: "/api/sso/settings", then: "Teammates" },
   { tab: "general", path: "/api/account/regional", then: "Language and region", look: "new" },
   { tab: "appearance", path: "/api/account/regional", then: "Language and region" }
 ];
@@ -93,10 +95,10 @@ for (const look of ["old", "new"]) {
 }
 
 /** @param {import("@playwright/test").Page} page @param {import("@playwright/test").APIRequestContext} request
- * @param {import("@playwright/test").TestInfo} testInfo */
-async function ownReport(page, request, testInfo) {
+ * @param {import("@playwright/test").TestInfo} testInfo @param {"new"} [look] */
+async function ownReport(page, request, testInfo, look) {
   const email = uniqueEmail(testInfo, "failed-report-load");
-  await signIn(page, request, email, { look: "new" });
+  await signIn(page, request, email, { look });
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 70 } })).json();
   return id;
 }
@@ -105,7 +107,7 @@ test("a report's Share view is drawn, not left loading, when the branding load f
   page,
   request
 }, testInfo) => {
-  const id = await ownReport(page, request, testInfo);
+  const id = await ownReport(page, request, testInfo, "new");
   const seen = await failRequests(page, "/api/branding");
   await page.goto(`/beta/reports/${id}?look=new#share`);
   await expectErrorAndFewRequests(page, page.getByRole("heading", { name: "Send this report to a client" }), seen);
@@ -115,19 +117,30 @@ test("opening Score badge from a report's Share view keeps the view when the bad
   page,
   request
 }, testInfo) => {
-  const id = await ownReport(page, request, testInfo);
+  const id = await ownReport(page, request, testInfo, "new");
   const seen = await failRequests(page, `/api/reports/${id}/badge`);
   await page.goto(`/beta/reports/${id}?look=new#share`);
   await page.getByRole("button", { name: "Score badge" }).click();
   await expectErrorAndFewRequests(page, page.getByRole("dialog", { name: "Score badge" }), seen);
 });
 
-test("a report's To fix view is drawn, not left loading, when the fix files load fails", async ({
-  page,
-  request
-}, testInfo) => {
-  const id = await ownReport(page, request, testInfo);
-  const seen = await failRequests(page, `/api/reports/${id}/fix-kit`);
-  await page.goto(`/beta/reports/${id}?look=new#fixes`);
-  await expectErrorAndFewRequests(page, page.locator(".report-layout"), seen);
-});
+for (const look of ["old", "new"]) {
+  test(`a report in the ${look} look shows the error with a retry when the fix files load fails`, async ({
+    page,
+    request
+  }, testInfo) => {
+    const id = await ownReport(page, request, testInfo, look === "new" ? "new" : undefined);
+    const seen = await failRequests(page, `/api/reports/${id}/fix-kit`);
+    await page.goto(`/beta/reports/${id}?look=${look}`);
+    const report = page.locator(".report-layout");
+    const error = report.getByRole("alert").filter({ hasText: "the fix files" });
+    const retry = error.getByRole("button", { name: "Try again" });
+    await expectErrorAndFewRequests(page, retry, seen);
+    await expect(report.locator("#fix-pack")).toHaveCount(0);
+    await expect(report.getByRole("button", { name: "Get the fix files" })).toHaveCount(0);
+    seen.heal();
+    await retry.click();
+    await expect(error).toHaveCount(0);
+    await expect(report.locator("#fix-pack")).toBeVisible();
+  });
+}
