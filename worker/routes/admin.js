@@ -60,6 +60,12 @@ import { dodoConfigMissing } from "./billing/dodo-client.js";
 import { logFixRequestEvent, notifyFixRequestStatus } from "./billing/fix-request-notifications.js";
 import { isAllowedAdminStatusTransition, validateFinalReportForFixRequest } from "./billing/fix-requests.js";
 
+/** @typedef {import("./billing/catalog.js").FixRequestRecord} FixRequestRecord */
+/** @typedef {Awaited<ReturnType<typeof repairProposalSummaryForFixRequest>>} RepairProposalSummary */
+/** @typedef {{ fix_request_id?: string, event: string | null, recipient_type: string, recipient_email: string | null, status: string, provider: string | null, provider_message_id: string | null, error: string | null, created_at: string }} NotificationRow */
+/** @typedef {{ fix_request_id?: string, event: string, actor_type: string | null, actor_email: string | null, from_status: string | null, to_status: string | null, reason: string | null, created_at: string }} FixEventRow */
+
+/** @param {unknown} value */
 const blankToUndefined = (value) => (value === "" || value === null ? undefined : value);
 
 const AccountDeletionBody = body({ email: email(), confirmEmail: text(254) });
@@ -93,6 +99,7 @@ const InviteBody = body(
   { ownerEmail: "email" }
 );
 
+/** @param {number} maxLength */
 const kept = (maxLength) =>
   z
     .union([z.string(), z.number()])
@@ -139,6 +146,7 @@ function funnelWindowDays(raw) {
   return days >= 1 && days <= FUNNEL_MAX_DAYS ? days : null;
 }
 
+/** @param {Request} request @param {Env} env */
 async function exportLeadsCsv(request, env) {
   const admin = await adminAccessStatus(request, env, "export-leads");
   if (!admin.ok) {
@@ -186,6 +194,7 @@ async function exportLeadsCsv(request, env) {
 /** @type {number} how long an admin-made support session lasts */
 const SUPPORT_SESSION_SECONDS = 30 * 60;
 
+/** @param {Request} request @param {Env} env */
 async function createAdminBetaSession(request, env) {
   const admin = await adminAccessStatus(request, env, "create-beta-proof-session");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -221,7 +230,7 @@ async function createAdminBetaSession(request, env) {
       );
       await sendWorkerEmail(env, { to: ownerEmail, ...message, tag: "support-sign-in" });
     } catch (error) {
-      console.error("Support sign-in notice failed", error?.message || "");
+      console.error("Support sign-in notice failed", /** @type {Error | undefined} */ (error)?.message || "");
     }
   }
 
@@ -230,6 +239,7 @@ async function createAdminBetaSession(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function getAdminSummary(request, env) {
   const admin = await adminAccessStatus(request, env, "view-summary");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -294,12 +304,17 @@ async function getAdminSummary(request, env) {
     alertDeliveryStatus(env),
     scheduledJobsSummary(env)
   ]);
-  const notificationsByFixRequest = groupNotificationsByFixRequest(notificationRows.results);
-  const eventsByFixRequest = groupEventsByFixRequest(eventRows.results);
-  const fixQueueRows = fixQueue.results;
+  const notificationsByFixRequest = groupNotificationsByFixRequest(
+    /** @type {NotificationRow[]} */ (notificationRows.results)
+  );
+  const eventsByFixRequest = groupEventsByFixRequest(/** @type {FixEventRow[]} */ (eventRows.results));
+  const fixQueueRows = /** @type {FixRequestRecord[]} SELECT * FROM fix_requests */ (fixQueue.results);
   const proposalSummaries = new Map(
     await Promise.all(
-      fixQueueRows.map(async (row) => [row.id, await repairProposalSummaryForFixRequest(env, row.id, row.owner_email)])
+      fixQueueRows.map(
+        async (row) =>
+          /** @type {const} */ ([row.id, await repairProposalSummaryForFixRequest(env, row.id, row.owner_email)])
+      )
     )
   );
   const dodoConfig = dodoCheckoutConfigStatus(env);
@@ -380,6 +395,7 @@ async function getAdminSummary(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function getFunnelSummary(request, env) {
   const admin = await adminAccessStatus(request, env, "view-summary");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -409,6 +425,7 @@ async function getFunnelSummary(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function createInvite(request, env) {
   const admin = await adminAccessStatus(request, env, "create-invite");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -454,6 +471,7 @@ async function createInvite(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function updateFixRequestAdmin(request, env) {
   const admin = await adminAccessStatus(request, env, "update-fix-request");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -461,6 +479,7 @@ async function updateFixRequestAdmin(request, env) {
   const id = decodeURIComponent(new URL(request.url).pathname.slice("/admin/fix-requests/".length));
   if (!isSafeUuid(id)) return jsonNoStore({ error: "Fix request not found." }, 404);
 
+  /** @type {FixRequestRecord | null} */
   const existing = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1").bind(id).first();
   if (!existing?.id) return jsonNoStore({ error: "Fix request not found." }, 404);
 
@@ -489,6 +508,7 @@ async function updateFixRequestAdmin(request, env) {
   }
 
   const now = new Date().toISOString();
+  /** @param {string | undefined} value @param {unknown} saved */
   const keep = (value, saved) => (value === undefined ? String(saved || "") : value);
   const assignedTo = keep(body.assignedTo, existing.assigned_to);
   const adminNote = keep(body.adminNote, existing.admin_note);
@@ -598,7 +618,9 @@ async function updateFixRequestAdmin(request, env) {
   });
   await logAdminAction(request, env, "update-fix-request", true, admin.actorEmail, `${id}:${requestedStatus}`);
 
-  const updated = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1").bind(id).first();
+  const updated = /** @type {FixRequestRecord | null} */ (
+    await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1").bind(id).first()
+  );
   if (!updated) return jsonNoStore({ error: "Fix request not found." }, 404);
   if (PRESERVED_FIX_REQUEST_STATUSES.includes(updated.status)) await preserveFixRequestReports(env, updated);
   if (requestedStatus === "in_progress" && existing.status !== "in_progress") {
@@ -613,12 +635,14 @@ async function updateFixRequestAdmin(request, env) {
   ) {
     await notifyFixRequestStatus(env, updated, "delivered");
   }
+  /** @type {D1Result<NotificationRow>} */
   const notifications = await env.WAITLIST_DB.prepare(
     `SELECT event, recipient_type, recipient_email, status, provider, provider_message_id, error, created_at FROM
       fix_request_notifications WHERE fix_request_id = ? ORDER BY created_at DESC LIMIT 20`
   )
     .bind(id)
     .all();
+  /** @type {D1Result<FixEventRow>} */
   const events = await env.WAITLIST_DB.prepare(
     `SELECT event, actor_type, actor_email, from_status, to_status, reason, created_at FROM fix_request_events WHERE
       fix_request_id = ? ORDER BY created_at DESC LIMIT 20`
@@ -637,6 +661,7 @@ async function updateFixRequestAdmin(request, env) {
   });
 }
 
+/** @param {Env} env @param {{ fixRequestId: string, status: string, deliveryUrl: string, finalReportId: string, now: string }} change */
 async function syncRepairProposalDeliveryState(env, { fixRequestId, status, deliveryUrl, finalReportId, now }) {
   if (!fixRequestId || !["in_progress", "delivered"].includes(status)) return;
   if (status === "in_progress") {
@@ -656,6 +681,8 @@ async function syncRepairProposalDeliveryState(env, { fixRequestId, status, deli
     .run();
 }
 
+/** @param {FixRequestRecord} row @param {NotificationRow[]} [notifications] @param {FixEventRow[]} [events]
+ * @param {RepairProposalSummary | null} [proposalSummary] @param {string} [now] */
 function fixRequestAdminResponse(
   row,
   notifications = [],
@@ -713,6 +740,7 @@ function fixRequestAdminResponse(
   };
 }
 
+/** @param {NotificationRow[]} rows @returns {Map<string | undefined, NotificationRow[]>} */
 function groupNotificationsByFixRequest(rows) {
   const groups = new Map();
   for (const row of rows) {
@@ -722,6 +750,7 @@ function groupNotificationsByFixRequest(rows) {
   return groups;
 }
 
+/** @param {FixEventRow[]} rows @returns {Map<string | undefined, FixEventRow[]>} */
 function groupEventsByFixRequest(rows) {
   const groups = new Map();
   for (const row of rows) {
@@ -733,6 +762,7 @@ function groupEventsByFixRequest(rows) {
 
 const DIGEST_QUERY_CONCURRENCY = D1_MAX_CONCURRENCY;
 
+/** @param {{ includeTest?: boolean }} [options] */
 async function buildOpsSnapshot(env, options = {}) {
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
@@ -851,6 +881,7 @@ async function buildOpsSnapshot(env, options = {}) {
 const SERVER_ERROR_ALERT_PER_HOUR = 5;
 
 /** @description Sends one ops alert line the one way every alert goes: push (ntfy, Slack) and an email to the admin address. Ops email always goes out when email is set up, our own inboxes included, because an alert nobody receives is worse than a duplicate. A failed email send is reported, not thrown, so the caller can record it. @returns {Promise<{ pushed: number, pushTargets: string[], emailed: boolean, emailSkipped: string, emailError: string, delivered: boolean }>} */
+/** @param {Env} env @param {string} line */
 async function deliverOpsAlert(env, line) {
   const adminEmail = adminNotificationEmail(env);
   const pushTargets = pushAlertTargets(env).map((target) => target.kind);
@@ -866,18 +897,23 @@ async function deliverOpsAlert(env, line) {
     });
     return { ...result, emailed: true, delivered: true };
   } catch (error) {
-    return { ...result, emailError: String(error?.message || "Email send failed.").slice(0, 300) };
+    return {
+      ...result,
+      emailError: String(/** @type {Error | undefined} */ (error)?.message || "Email send failed.").slice(0, 300)
+    };
   }
 }
 
-/** @description Why an alert reached nobody, in a line for the admin page and the alert row. */
+/** @description Why an alert reached nobody, in a line for the admin page and the alert row.
+ * @param {{ pushTargets: string[], emailSkipped: string, emailError: string }} result */
 function undeliveredReason({ pushTargets, emailSkipped, emailError }) {
   const push = pushTargets.length ? `no push target answered (${pushTargets.join(", ")})` : "no push target is set";
   const email = emailError ? `the email failed: ${emailError}` : `the email was not sent (${emailSkipped})`;
   return `Not delivered: ${push}, and ${email}.`;
 }
 
-/** @description Sends a test line through the real alert path and records it with the other alerts. Answers 503 when nothing carried it. */
+/** @description Sends a test line through the real alert path and records it with the other alerts. Answers 503 when nothing carried it.
+ * @param {Env} env @param {string} actor */
 async function testOpsAlertResponse(env, actor) {
   const sentAt = new Date().toISOString();
   const result = await deliverOpsAlert(
@@ -895,13 +931,15 @@ async function testOpsAlertResponse(env, actor) {
   return jsonNoStore({ ok: result.delivered, ...result, error }, result.delivered ? 200 : 503);
 }
 
-/** @description POST /api/ops/test-alert with the ops token: sends a test line through the real alert path, so a person can see an alert arrive. Answers 503 when nothing could carry it. */
+/** @description POST /api/ops/test-alert with the ops token: sends a test line through the real alert path, so a person can see an alert arrive. Answers 503 when nothing could carry it.
+ * @param {Request} request @param {Env} env */
 async function sendTestOpsAlert(request, env) {
   if (!opsTokenValid(request, env)) return jsonNoStore({ error: "Not found." }, 404);
   return testOpsAlertResponse(env, "");
 }
 
-/** @description POST /admin/ops/test-alert, for a signed-in admin: the same test alert as the ops route, from the admin page's button. */
+/** @description POST /admin/ops/test-alert, for a signed-in admin: the same test alert as the ops route, from the admin page's button.
+ * @param {Request} request @param {Env} env */
 async function sendAdminTestAlert(request, env) {
   const admin = await adminAccessStatus(request, env, "ops-test-alert");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -909,7 +947,8 @@ async function sendAdminTestAlert(request, env) {
   return testOpsAlertResponse(env, "the admin page");
 }
 
-/** @description What the admin page shows about alerts: where they go, without the secret URLs, and the last 10 sent, failed or test alerts. */
+/** @description What the admin page shows about alerts: where they go, without the secret URLs, and the last 10 sent, failed or test alerts.
+ * @param {Env} env */
 async function alertDeliveryStatus(env) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT digest_key, status, error, sent_at, updated_at FROM ops_digest_runs WHERE digest_key LIKE 'alert:%' ORDER
@@ -950,6 +989,7 @@ async function fixPackPriceAlerts(env, { now = new Date(), fetchImpl, cache } = 
 }
 
 const EARLY_BIRD_REMINDER_DAYS = 3;
+/** @param {Env} env */
 async function googleTokenAlerts(env) {
   if (!googleConfigured(env)) return [];
   const alerts = [];
@@ -969,6 +1009,7 @@ async function googleTokenAlerts(env) {
   return alerts;
 }
 
+/** @param {Env} env */
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
   const emailReady = Boolean(adminEmail && isEmailConfigured(env));
@@ -1099,6 +1140,7 @@ async function sendUrgentOpsAlerts(env) {
   });
 }
 
+/** @param {Env} env */
 async function sendDailyOpsDigest(env) {
   const digestKey = new Date().toISOString().slice(0, 10);
   const now = new Date().toISOString();
@@ -1153,7 +1195,7 @@ async function sendDailyOpsDigest(env) {
     )
       .bind(
         JSON.stringify(snapshot || {}),
-        String(error?.message || "Digest failed.").slice(0, 1000),
+        String(/** @type {Error | undefined} */ (error)?.message || "Digest failed.").slice(0, 1000),
         new Date().toISOString(),
         digestKey
       )
@@ -1161,6 +1203,7 @@ async function sendDailyOpsDigest(env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 async function deleteAccountAdmin(request, env) {
   const admin = await adminAccessStatus(request, env, "delete-account");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -1177,12 +1220,16 @@ async function deleteAccountAdmin(request, env) {
   return jsonNoStore(result);
 }
 
+/** @param {Request} request @param {Env} env */
 async function exportSubjectAdmin(request, env) {
   const admin = await adminAccessStatus(request, env, "dsar-export");
   if (!admin.ok) return adminDeniedJson(admin);
   const email = normalizeEmail(new URL(request.url).searchParams.get("email") || "");
   if (!email) return jsonNoStore({ error: "Add ?email= with the address the request came from." }, 400);
-  const payload = await exportSubjectData(env, email);
+  const payload =
+    /** @type {NonNullable<Awaited<ReturnType<typeof exportSubjectData>>>} null only for an empty email, refused above */ (
+      await exportSubjectData(env, email)
+    );
   await logAdminAction(
     request,
     env,
@@ -1200,6 +1247,7 @@ async function exportSubjectAdmin(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function eraseSubjectAdmin(request, env) {
   const admin = await adminAccessStatus(request, env, "dsar-erase");
   if (!admin.ok) return adminDeniedJson(admin);

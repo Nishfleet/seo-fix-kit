@@ -114,6 +114,7 @@ function createServer(request, env, ctx, readOnly = false, cms = { read: true, w
   return server;
 }
 
+/** @param {{ read: boolean, write: boolean }} [cms] the API key's CMS scopes */
 const serve = (request, env, ctx, readOnly = false, cms = undefined) =>
   createMcpHandler(() => createServer(request, env, ctx, readOnly, cms)).fetch(request);
 

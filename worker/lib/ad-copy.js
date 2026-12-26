@@ -9,6 +9,7 @@ export const AD_COPY_COST_USD = 0.15;
 const TIMEOUT_MS = 120_000;
 
 export class AdCopyError extends Error {
+  /** @param {string} message @param {number} status @param {string} code */
   constructor(message, status, code) {
     super(message);
     this.status = status;
@@ -16,8 +17,12 @@ export class AdCopyError extends Error {
   }
 }
 
+/** @param {Partial<Env> | null | undefined} env */
 export const adCopyConfigured = (env) => Boolean(env?.AI_VISIBILITY_ANTHROPIC_API_KEY);
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, accessMode?: string, report: import("./serializers.js").SavedReport, landingUrl?: string, keywords?: string[] }} input
+ * @param {{ fetcher?: typeof safeFetch, now?: number }} [options] */
 export async function writeAdCopy(
   env,
   { ownerEmail, accessMode, report, landingUrl = "", keywords = [] },

@@ -221,6 +221,45 @@ test("React Router 7 routes come from app/routes.ts", () => {
   assert.match(result.edits[0].content, /title: "About the library"/);
 });
 
+test("React Router 7 routes nested under prefix() or a parent route keep the parent's path", () => {
+  const files = {
+    "package.json": JSON.stringify({ dependencies: { "react-router": "7.6.0" } }),
+    "app/root.tsx": "export default function App() { return null; }\n",
+    "app/routes.ts": [
+      'import { index, layout, prefix, route } from "@react-router/dev/routes";',
+      "export default [",
+      '  layout("layouts/main.tsx", [route("about", "routes/about.tsx")]),',
+      '  route("blog", "routes/blog-layout.tsx", [index("routes/blog-index.tsx")]),',
+      '  ...prefix("company", [route("team", "routes/team.tsx")]),',
+      '  route("users/:id", "routes/user.tsx", [route("edit", "routes/edit.tsx")])',
+      "];",
+      ""
+    ].join("\n"),
+    "app/routes/about.tsx": `export const meta = () => [{ title: "About" }];\n`,
+    "app/routes/blog-index.tsx": `export const meta = () => [{ title: "Blog" }];\n`,
+    "app/routes/team.tsx": `export const meta = () => [{ title: "Team" }];\n`,
+    "app/routes/edit.tsx": `export const meta = () => [{ title: "Edit" }];\n`
+  };
+  const home = plan(files, [op("title", "Home")]);
+  assert.deepEqual(home.edits, []);
+  assert.match(home.skipped[0].reason, /No template/);
+  const team = plan(files, [op("title", "Our team", "/team")]);
+  assert.deepEqual(team.edits, []);
+  const edit = plan(files, [op("title", "Edit", "/edit")]);
+  assert.deepEqual(edit.edits, []);
+
+  const nested = plan(files, [
+    op("title", "The blog", "/blog"),
+    op("title", "Our team", "/company/team"),
+    op("title", "About us", "/about")
+  ]);
+  assert.deepEqual(nested.skipped, []);
+  assert.deepEqual(
+    nested.edits.map((edit) => edit.path),
+    ["app/routes/blog-index.tsx", "app/routes/team.tsx", "app/routes/about.tsx"]
+  );
+});
+
 test("Vite SPA: the root route can change index.html, other routes are refused with the prerender advice", () => {
   const index = `<!doctype html>\n<html lang="en">\n  <head>\n    <title>Lovable App</title>\n  </head>\n  <body>\n    <div id="root"></div>\n  </body>\n</html>\n`;
   const files = { "package.json": JSON.stringify({ devDependencies: { vite: "5.4.0" } }), "index.html": index };

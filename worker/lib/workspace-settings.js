@@ -9,48 +9,64 @@ import { isUiLanguage } from "../../shared/ui-language.js";
 import { parseJson } from "./text.js";
 import { zonedDay } from "../../shared/team-access.js";
 
+/** @typedef {{ time_zone?: string | null, locale?: string | null, language?: string | null, app_language?: string | null }} WorkspaceSettingsRow A workspace_settings row */
+
+/** @typedef {{ id?: string | null, owner_email?: string | null, target_host?: string | null, next_run_at?: string | null, client_emails_json?: string | null }} ScheduleTimingRow The audit_schedules columns that set when a check runs */
+
+/** @param {unknown} host */
 const hostVariants = (host) => {
   const clean = String(host || "").toLowerCase();
   return [clean, clean.startsWith("www.") ? clean.slice(4) : `www.${clean}`];
 };
 
+/** @param {WorkspaceSettingsRow | null} row */
 function settingsView(row) {
   return {
     timeZone: cleanTimeZone(row?.time_zone),
     locale: cleanLocale(row?.locale),
     language: [row?.app_language, row?.language].find((code) => isUiLanguage(code)) || "",
-    clientLanguage: isUiLanguage(row?.language) ? row.language : "",
-    appLanguage: isUiLanguage(row?.app_language) ? row.app_language : "",
+    clientLanguage: isUiLanguage(row?.language)
+      ? /** @type {string} isUiLanguage just matched it */ (row?.language)
+      : "",
+    appLanguage: isUiLanguage(row?.app_language)
+      ? /** @type {string} isUiLanguage just matched it */ (row?.app_language)
+      : "",
     saved: Boolean(row)
   };
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail */
 export async function workspaceSettings(env, ownerEmail) {
   if (!ownerEmail) return settingsView(null);
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT time_zone, locale, language, app_language FROM workspace_settings WHERE owner_email = ?`
-  )
-    .bind(ownerEmail)
-    .first()
-    .catch(() => null);
+  const row = await /** @type {Promise<WorkspaceSettingsRow | null>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT time_zone, locale, language, app_language FROM workspace_settings WHERE owner_email = ?`
+    )
+      .bind(ownerEmail)
+      .first()
+  ).catch(() => null);
   return settingsView(row);
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {Date} [now] */
 export async function workspaceToday(env, ownerEmail, now = new Date()) {
   return zonedDay(now, (await workspaceSettings(env, ownerEmail)).timeZone || "UTC");
 }
 
+/** @param {Env} env @param {(string | null | undefined)[]} [ownerEmails] */
 export async function workspaceSettingsFor(env, ownerEmails = []) {
   const list = [...new Set(ownerEmails.filter(Boolean))];
+  /** @type {Map<string, ReturnType<typeof settingsView>>} */
   const map = new Map();
   if (!list.length) return map;
-  const { results = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {Promise<D1Result<WorkspaceSettingsRow & { owner_email: string }>>} */
+  const rows = env.WAITLIST_DB.prepare(
     `SELECT owner_email, time_zone, locale, language, app_language FROM workspace_settings WHERE owner_email IN
       (SELECT value FROM json_each(?))`
   )
     .bind(JSON.stringify(list))
-    .all()
-    .catch(() => ({ results: [] }));
+    .all();
+  const { results = [] } = await rows.catch(() => ({ results: [] }));
   for (const row of results) map.set(row.owner_email, settingsView(row));
   return map;
 }
@@ -120,6 +136,7 @@ export function resolveClientLocale(workspace = {}, client = null) {
   };
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {unknown} host */
 export async function clientLocaleFor(env, ownerEmail, host) {
   const [workspace, client] = await Promise.all([
     workspaceSettings(env, ownerEmail),
@@ -128,16 +145,19 @@ export async function clientLocaleFor(env, ownerEmail, host) {
   return resolveClientLocale(workspace, client);
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {unknown} reportId */
 export async function reportClientLocale(env, ownerEmail, reportId) {
   const row = reportId
-    ? await env.WAITLIST_DB.prepare(`SELECT target_host FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`)
-        .bind(reportId, ownerEmail)
-        .first()
-        .catch(() => null)
+    ? await /** @type {Promise<{ target_host: string | null } | null>} */ (
+        env.WAITLIST_DB.prepare(`SELECT target_host FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`)
+          .bind(reportId, ownerEmail)
+          .first()
+      ).catch(() => null)
     : null;
   return clientLocaleFor(env, ownerEmail, row?.target_host || "");
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {unknown} host @param {{ preferClient?: boolean }} [options] */
 export async function scheduleTimeZone(env, ownerEmail, host, { preferClient = true } = {}) {
   const [workspace, client] = await Promise.all([
     workspaceSettings(env, ownerEmail),
@@ -146,6 +166,7 @@ export async function scheduleTimeZone(env, ownerEmail, host, { preferClient = t
   return cleanTimeZone(client?.time_zone) || workspace.timeZone || "";
 }
 
+/** @param {Env} env @param {ScheduleTimingRow} schedule @param {string} fromIso */
 export async function nextScheduledRun(env, schedule, fromIso) {
   const zone = await scheduleTimeZone(env, schedule.owner_email, schedule.target_host, {
     preferClient: hasClientRecipients(schedule)
@@ -161,26 +182,34 @@ export async function nextScheduledRun(env, schedule, fromIso) {
 
 export const SCHEDULE_LEAD_WINDOW_MINUTES = 45;
 
+/** @param {unknown} id */
 export function scheduleLeadMinutes(id) {
   let hash = 0;
   for (const char of String(id || "")) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return hash % SCHEDULE_LEAD_WINDOW_MINUTES;
 }
 
+/** @param {ScheduleTimingRow} schedule */
 function hasClientRecipients(schedule) {
   const list = parseJson(schedule?.client_emails_json, []);
-  return Array.isArray(list) && list.some((item) => item?.email && !item.unsubscribedAt);
+  return (
+    Array.isArray(list) &&
+    list.some((/** @type {any} a stored recipient (JSON) */ item) => item?.email && !item.unsubscribedAt)
+  );
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} [host] */
 export async function realignSchedules(env, ownerEmail, host = "") {
-  const { results = [] } = await env.WAITLIST_DB.prepare(
+  /** @type {Promise<D1Result<ScheduleTimingRow & { next_run_at: string }>>} */
+  const rows = env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, target_host, next_run_at, client_emails_json FROM audit_schedules
       WHERE owner_email = ? AND status = 'active' AND next_run_at IS NOT NULL LIMIT 500`
   )
     .bind(ownerEmail)
-    .all()
-    .catch(() => ({ results: [] }));
+    .all();
+  const { results = [] } = await rows.catch(() => ({ results: [] }));
   const hosts = host ? new Set(hostVariants(host)) : null;
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
   for (const schedule of results) {
     if (hosts && !hosts.has(String(schedule.target_host || "").toLowerCase())) continue;
