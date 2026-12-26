@@ -20,7 +20,8 @@ import {
 import { nonprofitRequestFor } from "../lib/discount-requests.js";
 import { buildDiscountDecision } from "../lib/lifecycle-emails.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
-import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "../lib/email.js";
+import { SUPPORT_EMAIL, emailSender } from "../lib/email.js";
+import { sendOnce } from "../lib/once-email.js";
 import { jsonNoStore } from "../lib/http.js";
 import { offerEntitlementsForOwner } from "../lib/offers.js";
 import { dataAllowanceForOwner, paidPlanKey } from "../lib/spend-budget.js";
@@ -231,11 +232,15 @@ async function alertNonprofitRequest(
     note ? `Note: ${note}` : "",
     `Approve or decline: ${appOrigin}/beta/admin?discount=${encodeURIComponent(id)}#discount-requests`
   ].filter(Boolean);
-  await sendWorkerEmail(env, {
-    to: adminNotificationEmail(env) || SUPPORT_EMAIL,
-    ...email,
-    text: `${email.text}\n\n${details.join("\n")}`,
-    tag: "ops-alert"
+  await sendOnce(env, {
+    key: `discount-request:${id}`,
+    ownerEmail,
+    message: {
+      to: adminNotificationEmail(env) || SUPPORT_EMAIL,
+      ...email,
+      text: `${email.text}\n\n${details.join("\n")}`,
+      tag: "ops-alert"
+    }
   }).catch(() => {});
 }
 
@@ -305,9 +310,11 @@ async function emailDiscountDecision(
     await dictionaryFor(env, language).catch(() => null),
     language
   );
-  await sendWorkerEmail(env, { to: row.owner_email, ...email }).catch((error) =>
-    console.error("Discount decision email failed", error?.message)
-  );
+  await sendOnce(env, {
+    key: `discount-decision:${row.id}:${row.status}:${row.decided_at}`,
+    ownerEmail: row.owner_email,
+    message: { to: row.owner_email, ...email }
+  }).catch((error) => console.error("Discount decision email failed", error?.message));
 }
 
 const approveDiscountRequest = decideDiscountRequest("approved");
