@@ -1305,3 +1305,19 @@ test("a Search Console AI week across New Year with its year written once counts
   assert.deepEqual(result.range, { start: "2026-12-28", end: "2027-01-10" });
   assert.equal(result.daily.length, 14);
 });
+
+test("a silent crawler's visits a day are averaged over the seven baseline days only", async () => {
+  const { silentCrawlers, SILENT_BASELINE_DAYS, SILENT_QUIET_DAYS } = await import("../shared/crawler-beacon.js");
+  const day = (back) => new Date(NOW - back * 86_400_000).toISOString().slice(0, 10);
+  const rows = [];
+  for (let back = SILENT_QUIET_DAYS; back <= SILENT_QUIET_DAYS + SILENT_BASELINE_DAYS + 3; back += 1) {
+    rows.push({ day: day(back), crawler: "Googlebot", hits: 4 });
+  }
+  const [silent] = silentCrawlers(rows, { now: NOW });
+  assert.equal(silent.dailyBefore, 4);
+  const lastWeekOnly = silentCrawlers(
+    [{ day: day(SILENT_QUIET_DAYS + SILENT_BASELINE_DAYS), crawler: "Googlebot", hits: 100 }],
+    { now: NOW }
+  );
+  assert.deepEqual(lastWeekOnly, [], "a day before the baseline week does not count");
+});
