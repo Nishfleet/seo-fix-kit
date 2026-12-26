@@ -4,6 +4,26 @@ Paid reports can push fixes straight into WordPress, Shopify and Webflow (`share
 edge (Cloudflare Worker or a script tag) when there is no CMS access. Every apply previews first, keeps a snapshot,
 checks the live page afterwards, re-audits, and can be undone.
 
+## Edits made while we write
+
+Where the platform can refuse a stale write, the adapter uses that, so an edit made between our read and our write is
+kept. These have the check:
+
+- Shopify SEO title, meta description, JSON-LD and noindex: `metafieldsSet` with `compareDigest`.
+- Shopify redirects on a path that had none: `urlRedirectCreate` refuses a path that has one by then.
+- GitHub and GitLab fix requests: a new branch from the commit that was read. The default branch is never written, and
+  the platform's merge shows any later change.
+
+These have no version check, so an edit made in the moment between our read and our write is overwritten:
+
+- Shopify: removing a metafield (undo of a field that was empty before, or lifting noindex), product image alt text,
+  translations (`translationsRegister` checks only the main-language source, `translationsRemove` nothing), changing or
+  removing an existing redirect, the IndexNow key redirect, and `robots.txt.liquid`.
+- WordPress (core REST API and our plugin): SEO fields, image alt text, redirects, site settings, and internal links,
+  which save the whole post body.
+- BigCommerce: product, category and web page title and description.
+- Magento: product, category and CMS page meta title and description.
+
 ## AI-written fixes
 
 `shared/ai-page-fixes.js` (prompts, limits, validation) and `worker/lib/ai-page-fixes.js` (model calls) write:

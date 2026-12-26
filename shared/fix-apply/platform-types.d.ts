@@ -80,6 +80,7 @@ export type ShopifySiteTarget = ShopifyTarget & { pageUrl: string };
 export interface ShopifyUserError {
   field?: string[] | null;
   message?: string;
+  code?: string | null;
 }
 
 export interface ShopifyMutationResult {
@@ -110,6 +111,7 @@ export interface ShopifyTheme {
 export interface ShopifyMetafield {
   value?: string | null;
   type?: string;
+  compareDigest?: string | null;
 }
 
 export interface ShopifyMediaNode {
@@ -155,7 +157,9 @@ export interface ShopifyData {
   themes?: { nodes?: ShopifyTheme[] } | null;
   node?: ShopifyNode | null;
   fileUpdate?: ShopifyMutationResult | null;
-  metafieldsSet?: ShopifyMutationResult | null;
+  metafieldsSet?:
+    | (ShopifyMutationResult & { metafields?: { namespace: string; key: string; compareDigest?: string | null }[] })
+    | null;
   metafieldsDelete?: ShopifyMutationResult | null;
   urlRedirectCreate?: ShopifyMutationResult | null;
   appPurchaseOneTimeCreate?: ShopifyChargeResult | null;
