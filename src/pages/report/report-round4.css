@@ -198,7 +198,10 @@
 
 :root[data-look="new"]
   .report-layout
-  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):disabled {
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):is(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
   background: var(--surface-field);
   border: 1px solid var(--line-strong);
   color: var(--ink);
@@ -458,18 +461,22 @@
     .app-shell
     .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
     .report-header-actions
-    .app-button:hover:not(:disabled),
+    .app-button:hover:not(:disabled, [aria-disabled="true"]),
   :root[data-look="new"]
     .app-shell
     .report-layout:has(.report-header-actions a.app-button)
     .fix-kit-download
-    .app-button:hover:not(:disabled),
+    .app-button:hover:not(:disabled, [aria-disabled="true"]),
   :root[data-look="new"]
     .app-shell
     .report-layout
     :is(.assistant-panel, .cms-fix-panel)
-    .app-button:hover:not(:disabled),
-  :root[data-look="new"] .app-shell .report-layout #report-panel-repair .action-link.paid-action:hover:not(:disabled) {
+    .app-button:hover:not(:disabled, [aria-disabled="true"]),
+  :root[data-look="new"]
+    .app-shell
+    .report-layout
+    #report-panel-repair
+    .action-link.paid-action:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
   }
 }

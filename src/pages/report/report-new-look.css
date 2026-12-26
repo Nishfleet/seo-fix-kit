@@ -701,7 +701,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .rnl-band-row:hover:not(:disabled) {
+  :root[data-look="new"] .rnl-band-row:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
   }
 }
@@ -711,7 +711,7 @@
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-:root[data-look="new"] .rnl-band-row:disabled {
+:root[data-look="new"] .rnl-band-row:is(:disabled, [aria-disabled="true"]) {
   cursor: default;
 }
 
@@ -1402,7 +1402,11 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .report-layout .rnl-offer .paid-action:hover:not(:disabled) {
+  :root[data-look="new"]
+    .app-shell
+    .report-layout
+    .rnl-offer
+    .paid-action:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
     color: var(--ink);
   }
@@ -1875,7 +1879,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell #report-panel-insights .app-button:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell #report-panel-insights .app-button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
   }
 }
@@ -2613,7 +2617,7 @@
     .report-tab-panel
     .assistant-panel
     .severity-filter
-    button:hover:not(:disabled) {
+    button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
   }
 }
@@ -2800,7 +2804,12 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .report-layout .cms-fix-panel .cms-apply-row .app-button:hover:not(:disabled) {
+  :root[data-look="new"]
+    .app-shell
+    .report-layout
+    .cms-fix-panel
+    .cms-apply-row
+    .app-button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--accent-hover);
   }
 }

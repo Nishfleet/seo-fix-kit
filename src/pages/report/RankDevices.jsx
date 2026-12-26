@@ -5,6 +5,8 @@ import { ENGINE_LABELS, EXTRA_ENGINES } from "../../../shared/rank-engines.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { COUNTRY_OPTIONS, countryName } from "../../lib/countries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 export default function RankDevices({ reportId, current }) {
   const path = `/api/reports/${encodeURIComponent(reportId)}/rank-devices`;
@@ -63,7 +65,7 @@ export default function RankDevices({ reportId, current }) {
       <label className="rank-market">
         Search country
         <select
-          disabled={state.status === "saving"}
+          {...busyControl(state.status === "saving")}
           onChange={(event) => {
             setSuggestions([]);
             save({ market: event.target.value === settings.domainMarket ? "" : event.target.value });
@@ -80,14 +82,14 @@ export default function RankDevices({ reportId, current }) {
       </label>
       {settings.suggestedMarket && (
         <div className="severity-filter" role="group" aria-label="Suggested search country">
-          <button
+          <BusyButton
             data-tone="all"
             disabled={state.status === "saving"}
             onClick={() => save({ market: settings.suggestedMarket })}
             type="button"
           >
             Use {countryName(settings.suggestedMarket)}, from your page’s language
-          </button>
+          </BusyButton>
         </div>
       )}
       <p className="field-note">
@@ -96,7 +98,7 @@ export default function RankDevices({ reportId, current }) {
       </p>
       <div className="severity-filter" role="group" aria-label="Device for rank checks">
         {RANK_DEVICES.map((devices) => (
-          <button
+          <BusyButton
             aria-pressed={settings.devices === devices}
             data-tone="all"
             disabled={devices !== "desktop" && !settings.mobileReady}
@@ -105,7 +107,7 @@ export default function RankDevices({ reportId, current }) {
             type="button"
           >
             {DEVICE_LABELS[devices]}
-          </button>
+          </BusyButton>
         ))}
       </div>
       <p className="field-note">
@@ -118,7 +120,7 @@ export default function RankDevices({ reportId, current }) {
       </p>
       <div className="severity-filter" role="group" aria-label="Other search engines to check">
         {EXTRA_ENGINES.map((engine) => (
-          <button
+          <BusyButton
             aria-pressed={(settings.engines || []).includes(engine)}
             data-tone="all"
             disabled={!settings.enginesReady}
@@ -127,7 +129,7 @@ export default function RankDevices({ reportId, current }) {
             type="button"
           >
             Also {ENGINE_LABELS[engine]}
-          </button>
+          </BusyButton>
         ))}
       </div>
       <p className="field-note">
@@ -140,47 +142,47 @@ export default function RankDevices({ reportId, current }) {
         {settings.place ? (
           <p className="field-note">
             Checking Google near <strong>{settings.place.name}</strong> after each audit.{" "}
-            <button
+            <BusyButton
               className="text-button"
               disabled={state.status === "saving"}
               onClick={() => save({ place: "" })}
               type="button"
             >
               Stop
-            </button>
+            </BusyButton>
           </p>
         ) : (
           <div className="rank-place-row">
             <input
               autoComplete="off"
               {...checks.fieldProps(`rank-place-${reportId}`, "City or ZIP code")}
-              disabled={!settings.enginesReady || state.status === "saving"}
+              {...busyControl(!settings.enginesReady || state.status === "saving")}
               onChange={(event) => setPlaceText(event.target.value)}
               placeholder="Leeds or 10001"
               required
               type="text"
               value={placeText}
             />
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={!settings.enginesReady || state.status === "saving"}
               type="submit"
             >
               Add
-            </button>
+            </BusyButton>
           </div>
         )}
         {checks.errorFor(`rank-place-${reportId}`)}
         {!settings.place && settings.businessPlace && suggestions.length === 0 && (
           <div className="severity-filter" role="group" aria-label="Place from your Business Profile">
-            <button
+            <BusyButton
               data-tone="all"
               disabled={!settings.enginesReady || state.status === "saving"}
               onClick={() => savePlace(null, settings.businessPlace)}
               type="button"
             >
               Use {settings.businessPlace}, from your Business Profile
-            </button>
+            </BusyButton>
           </div>
         )}
         {suggestions.length > 0 && (

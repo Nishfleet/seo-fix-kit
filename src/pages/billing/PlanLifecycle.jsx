@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { shortDate } from "../../lib/look-date.js";
 import { newLookOn } from "../../lib/new-look.js";
 import "./plan-lifecycle.css";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const formatDate = (value) =>
   !value
@@ -83,9 +84,9 @@ function SaveOffer({ offer, plan, pauseMonths, reason, onSaved }) {
         </div>
       )}
       <div>
-        <button className="app-button" disabled={save.isPending} onClick={() => save.mutate()} type="button">
+        <BusyButton className="app-button" disabled={save.isPending} onClick={() => save.mutate()} type="button">
           {save.isPending ? "Saving…" : copy.action}
-        </button>
+        </BusyButton>
       </div>
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </div>
@@ -251,9 +252,9 @@ function CancelPanel({ data, onClose, onDone }) {
         value={comment}
       />
       <div className="plan-cancel-actions">
-        <button className="danger-button" disabled={cancel.isPending} type="submit">
+        <BusyButton className="danger-button" disabled={cancel.isPending} type="submit">
           {cancel.isPending ? "Cancelling…" : <>Cancel {plan.name}</>}
-        </button>
+        </BusyButton>
         <button className="app-button-secondary" onClick={onClose} type="button">
           Keep my plan
         </button>
@@ -319,13 +320,18 @@ export function PlanCard({ manage = null, note = "", trialEndsAt = "" }) {
       {!open && (
         <div className="plan-card-actions">
           {ending ? (
-            <button className="app-button" disabled={keep.isPending} onClick={() => keep.mutate()} type="button">
+            <BusyButton className="app-button" disabled={keep.isPending} onClick={() => keep.mutate()} type="button">
               {keep.isPending ? "Saving…" : "Keep my plan"}
-            </button>
+            </BusyButton>
           ) : paused && plan.resumable ? (
-            <button className="app-button" disabled={resume.isPending} onClick={() => resume.mutate()} type="button">
+            <BusyButton
+              className="app-button"
+              disabled={resume.isPending}
+              onClick={() => resume.mutate()}
+              type="button"
+            >
               {resume.isPending ? "Resuming…" : "Resume now"}
-            </button>
+            </BusyButton>
           ) : null}
           {manage}
           {plan.cancellable && !ending && (
@@ -392,9 +398,14 @@ export function PlanLifecycle() {
             not being charged, and reports you made on the plan stay readable.
           </span>
           {plan.resumable && (
-            <button className="app-button" disabled={resume.isPending} onClick={() => resume.mutate()} type="button">
+            <BusyButton
+              className="app-button"
+              disabled={resume.isPending}
+              onClick={() => resume.mutate()}
+              type="button"
+            >
               {resume.isPending ? "Resuming…" : "Resume now"}
-            </button>
+            </BusyButton>
           )}
         </p>
       )}
@@ -404,9 +415,9 @@ export function PlanLifecycle() {
             Cancelled. {plan.name} stays on{plan.renewsAt ? <> until {formatDate(plan.renewsAt)}</> : ""} and won’t
             renew.
           </span>
-          <button className="app-button" disabled={keep.isPending} onClick={() => keep.mutate()} type="button">
+          <BusyButton className="app-button" disabled={keep.isPending} onClick={() => keep.mutate()} type="button">
             {keep.isPending ? "Saving…" : "Keep my plan"}
-          </button>
+          </BusyButton>
         </p>
       )}
       {plan.status === "active" && !plan.cancelAtPeriodEnd && !open && (

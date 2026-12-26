@@ -2,6 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { queryKeys } from "../../lib/queries.js";
+import { focusRevealed } from "../../lib/focus-revealed.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 function useIgnoreRequest(reportId) {
   const queryClient = useQueryClient();
@@ -54,6 +56,7 @@ export function IgnoreIssueControl({ finding, reportId }) {
           maxLength={300}
           onChange={(event) => setNote(event.target.value)}
           placeholder="e.g. intentional"
+          ref={focusRevealed}
           value={note}
         />
       </label>
@@ -64,9 +67,9 @@ export function IgnoreIssueControl({ finding, reportId }) {
         </label>
       )}
       <div>
-        <button className="app-button-secondary" disabled={busy} type="submit">
+        <BusyButton className="app-button-secondary" disabled={busy} type="submit">
           {busy ? "Saving…" : "Ignore"}
-        </button>
+        </BusyButton>
         <button className="app-button-secondary" onClick={() => setOpen(false)} type="button">
           Cancel
         </button>
@@ -98,14 +101,14 @@ export function IgnoredIssuesList({ findings = [], reportId }) {
                 {finding.ignoreNote ? <> · {finding.ignoreNote}</> : ""}
               </small>
             </div>
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={busy}
               onClick={() => send("DELETE", { pattern: finding.ignorePattern, pageUrl: finding.ignorePageUrl })}
               type="button"
             >
               Stop ignoring
-            </button>
+            </BusyButton>
           </li>
         ))}
       </ul>

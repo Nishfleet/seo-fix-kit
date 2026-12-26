@@ -55,6 +55,7 @@ import Sentence from "../../components/Sentence.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -314,9 +315,9 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
         Questions about one product or service tell you more than questions about everything. Leave empty to cover the
         whole site.
       </p>
-      <button className="app-button" disabled={add.isPending || full} type="submit">
+      <BusyButton className="app-button" disabled={add.isPending || full} type="submit">
         {full ? "Site limit reached" : add.isPending ? "Adding…" : "Start tracking"}
-      </button>
+      </BusyButton>
       {add.error && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
     </form>
   );
@@ -1016,7 +1017,7 @@ function MoreMenu({ items }) {
             item.divider ? (
               <hr key={item.key} />
             ) : (
-              <button
+              <BusyButton
                 data-danger={item.danger || undefined}
                 disabled={item.disabled}
                 key={item.key}
@@ -1028,7 +1029,7 @@ function MoreMenu({ items }) {
               >
                 {item.label}
                 {item.hint && <small>{item.hint}</small>}
-              </button>
+              </BusyButton>
             )
           )}
         </div>
@@ -1054,6 +1055,7 @@ function Drawer({ title, onClose, children }) {
 function OldDrawer({ title, onClose, children }) {
   const ref = useRef(null);
   const titleId = useId();
+  const titleRef = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
@@ -1063,10 +1065,15 @@ function OldDrawer({ title, onClose, children }) {
     dialog.addEventListener("click", outside);
     return () => dialog.removeEventListener("click", outside);
   }, []);
+  useEffect(() => {
+    if (ref.current?.open && !ref.current.contains(document.activeElement)) titleRef.current?.focus();
+  }, [title]);
   return (
     <dialog aria-labelledby={titleId} className="aiv-drawer" onClose={onClose} ref={ref} tabIndex={-1}>
       <div className="aiv-drawer-head">
-        <h2 id={titleId}>{title}</h2>
+        <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+          {title}
+        </h2>
         <button aria-label="Close" className="aiv-icon-button" onClick={() => ref.current?.close()} type="button">
           <Icon name="x" size={18} />
         </button>
@@ -1923,9 +1930,9 @@ function EditForm({
         prompts={Math.min(chosen.size + (category.trim() ? lines(areas).length * 2 : 0), 25)}
         repeats={repeats}
       />
-      <button className="app-button" disabled={save.isPending || chosen.size > 25} type="submit">
+      <BusyButton className="app-button" disabled={save.isPending || chosen.size > 25} type="submit">
         {save.isPending ? "Saving…" : "Save"}
-      </button>
+      </BusyButton>
       {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </form>
   );

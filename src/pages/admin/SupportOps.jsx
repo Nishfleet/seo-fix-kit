@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { formatDate } from "../../lib/format.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const STATUS_LABELS = { open: "Needs reply", waiting: "Replied", closed: "Closed" };
 const ROADMAP_LABELS = { planned: "Planned", in_progress: "In progress", shipped: "Shipped" };
@@ -91,33 +92,33 @@ function SupportInbox() {
               <div className="queue-links">
                 <a href={`mailto:${ticket.email}?subject=${enc(`Re: ${ticket.message.slice(0, 60)}`)}`}>Reply</a>
                 {ticket.status === "open" && (
-                  <button
+                  <BusyButton
                     className="action-link"
                     disabled={Boolean(busy)}
                     onClick={() => act(ticket, "replied")}
                     type="button"
                   >
                     Mark replied
-                  </button>
+                  </BusyButton>
                 )}
                 {ticket.status === "closed" ? (
-                  <button
+                  <BusyButton
                     className="action-link"
                     disabled={Boolean(busy)}
                     onClick={() => act(ticket, "reopen")}
                     type="button"
                   >
                     Reopen
-                  </button>
+                  </BusyButton>
                 ) : (
-                  <button
+                  <BusyButton
                     className="action-link paid-action"
                     disabled={Boolean(busy)}
                     onClick={() => act(ticket, "close")}
                     type="button"
                   >
                     Close
-                  </button>
+                  </BusyButton>
                 )}
               </div>
             </div>
@@ -188,24 +189,24 @@ function DiscountRequests() {
               {item.status !== "used" && (
                 <div className="queue-links">
                   {item.status !== "approved" && (
-                    <button
+                    <BusyButton
                       className="action-link paid-action"
                       disabled={Boolean(busy)}
                       onClick={() => decide(item, "approve")}
                       type="button"
                     >
                       Approve
-                    </button>
+                    </BusyButton>
                   )}
                   {item.status !== "declined" && (
-                    <button
+                    <BusyButton
                       className="action-link"
                       disabled={Boolean(busy)}
                       onClick={() => decide(item, "decline")}
                       type="button"
                     >
                       Decline
-                    </button>
+                    </BusyButton>
                   )}
                 </div>
               )}
@@ -302,9 +303,14 @@ function ShopifyRefunds() {
                         value={amounts[item.chargeId] || ""}
                       />
                     </label>
-                    <button className="action-link" disabled={Boolean(busy)} onClick={() => record(item)} type="button">
+                    <BusyButton
+                      className="action-link"
+                      disabled={Boolean(busy)}
+                      onClick={() => record(item)}
+                      type="button"
+                    >
                       Record refund
-                    </button>
+                    </BusyButton>
                   </div>
                 )}
               </div>
@@ -379,9 +385,9 @@ function FreeReportUnlocks() {
           Note
           <input onChange={(event) => setNote(event.target.value)} value={note} />
         </label>
-        <button className="action-link" disabled={Boolean(busy)} type="submit">
+        <BusyButton className="action-link" disabled={Boolean(busy)} type="submit">
           Unlock report
-        </button>
+        </BusyButton>
       </form>
       <div className="fix-queue-list">
         {grants.map((item) => (
@@ -405,7 +411,7 @@ function FreeReportUnlocks() {
               </div>
               {!item.revokedAt && (
                 <div className="queue-links">
-                  <button
+                  <BusyButton
                     className="action-link"
                     disabled={Boolean(busy)}
                     onClick={() =>
@@ -419,7 +425,7 @@ function FreeReportUnlocks() {
                     type="button"
                   >
                     Undo
-                  </button>
+                  </BusyButton>
                 </div>
               )}
             </div>
@@ -492,9 +498,9 @@ function OutreachOutcome({ item, reasons, busy, onSave }) {
           </label>
         </>
       )}
-      <button className="action-link" disabled={busy} type="submit">
+      <BusyButton className="action-link" disabled={busy} type="submit">
         Save answer
-      </button>
+      </BusyButton>
     </form>
   );
 }
@@ -602,9 +608,9 @@ function AgencyOutreach() {
           Note
           <input onChange={field("note")} value={form.note} />
         </label>
-        <button className="action-link" disabled={busy} type="submit">
+        <BusyButton className="action-link" disabled={busy} type="submit">
           Log message
-        </button>
+        </BusyButton>
       </form>
       <div className="fix-queue-list">
         {rows.map((item) => (
@@ -659,7 +665,7 @@ function AgencyOutreach() {
                 />
               </div>
               <div className="queue-links">
-                <button
+                <BusyButton
                   className="action-link"
                   disabled={busy}
                   onClick={() =>
@@ -668,7 +674,7 @@ function AgencyOutreach() {
                   type="button"
                 >
                   Remove
-                </button>
+                </BusyButton>
               </div>
             </div>
           </article>

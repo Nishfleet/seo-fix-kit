@@ -11,6 +11,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { reportsPageQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const CONFIDENCE = { high: "Sure", medium: "Likely", low: "Check", none: "No match" };
 const SOURCE_LABELS = {
@@ -47,14 +48,14 @@ function ExportPicker({ redirects }) {
           ))}
         </select>
       </label>
-      <button
+      <BusyButton
         className="app-button-secondary"
         disabled={!redirects.rows.length}
         onClick={() => downloadText(filename, redirectExport(redirects, format), type)}
         type="button"
       >
         Download {label.replace(/ \(CSV\)$/, "")}
-      </button>
+      </BusyButton>
     </div>
   );
 }
@@ -88,7 +89,7 @@ function ShopifyPush({ reportId, store, redirects }) {
   }
   return (
     <div className="migration-push">
-      <button className="app-button" disabled={state.status === "loading"} onClick={push} type="button">
+      <BusyButton className="app-button" disabled={state.status === "loading"} onClick={push} type="button">
         {state.status === "loading" ? (
           "Sending to Shopify…"
         ) : (
@@ -96,7 +97,7 @@ function ShopifyPush({ reportId, store, redirects }) {
             Add {formatCount(Math.min(rows.length, 500))} sure and likely redirects to {store.label}
           </>
         )}
-      </button>
+      </BusyButton>
       {state.message && (
         <StatusMessage tone={state.status === "error" ? "error" : "success"}>{state.message}</StatusMessage>
       )}
@@ -366,9 +367,9 @@ export default function MigrationPanel({ reportId, siteUrl }) {
             value={extraUrls}
           />
         </label>
-        <button className="app-button" disabled={state.status === "loading" || !compareId} type="submit">
+        <BusyButton className="app-button" disabled={state.status === "loading" || !compareId} type="submit">
           {state.status === "loading" ? "Matching the pages…" : "Build the redirect map"}
-        </button>
+        </BusyButton>
       </form>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.result && <Result result={state.result} />}

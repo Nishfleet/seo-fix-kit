@@ -169,7 +169,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell :is(.text-button, .inline-link):hover:not(:disabled) {
+  :root[data-look="new"] .app-shell :is(.text-button, .inline-link):hover:not(:disabled, [aria-disabled="true"]) {
     text-decoration-line: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
@@ -975,7 +975,7 @@
 
 @media (hover: hover) {
   :root[data-look="new"] .app-shell .app-button:hover:not(:disabled, [aria-disabled="true"]),
-  :root[data-look="new"] .app-shell .action-link.paid-action:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .action-link.paid-action:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--accent-hover);
     filter: none;
   }
@@ -998,7 +998,7 @@
 
 @media (hover: hover) {
   :root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled, [aria-disabled="true"]),
-  :root[data-look="new"] .app-shell .action-link:not(.paid-action):hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .action-link:not(.paid-action):hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
   }
 }
@@ -1015,7 +1015,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .app-button-secondary.danger-text:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .app-button-secondary.danger-text:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--bad-soft);
   }
 }
@@ -1861,7 +1861,7 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .webhook-events-actions .app-button:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .webhook-events-actions .app-button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface-well);
   }
 }
@@ -2731,13 +2731,13 @@
   margin-top: 2px;
 }
 
-:root[data-look="new"] .email-updates-row.is-off .app-switch:disabled {
+:root[data-look="new"] .email-updates-row.is-off .app-switch:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   filter: none;
   opacity: 0.4;
 }
 
-:root[data-look="new"] .email-updates-row.is-off .app-switch.on:disabled {
+:root[data-look="new"] .email-updates-row.is-off .app-switch.on:is(:disabled, [aria-disabled="true"]) {
   background: var(--accent-strong);
 }
 
@@ -3230,7 +3230,7 @@
   }
 
   @media (hover: hover) {
-    :root[data-look="new"] .app-shell .app-more-nav :is(a, .text-button):hover:not(:disabled) {
+    :root[data-look="new"] .app-shell .app-more-nav :is(a, .text-button):hover:not(:disabled, [aria-disabled="true"]) {
       text-decoration: none;
     }
   }

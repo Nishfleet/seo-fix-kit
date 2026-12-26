@@ -5,6 +5,7 @@ import { formatCount } from "../../lib/format.js";
 import { analyzeLogFile } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const dateOnly = (value) => (value ? value.slice(0, 10) : "unknown");
 
@@ -44,7 +45,7 @@ export function LogAnalysisPanel({ reportId }) {
         type="file"
         accept=".log,.txt,.json,.jsonl,.tsv,.gz,text/plain"
         onChange={onFile}
-        disabled={state.status === "loading"}
+        {...busyControl(state.status === "loading")}
       />
       <label className="app-button log-upload" htmlFor="log-file">
         {state.status === "loading" ? "Reading the log…" : "Upload an access log"}

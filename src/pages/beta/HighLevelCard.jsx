@@ -6,6 +6,7 @@ import { Badge, LoadError } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSummary } from "../../lib/requests.js";
 import { highLevelStatusQuery } from "../../lib/integration-status-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const KEY = highLevelStatusQuery.queryKey;
 const OUTCOMES = {
@@ -123,11 +124,11 @@ function LocationRow({ location, hosts }) {
         {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
         {message && <StatusMessage tone={message[0]}>{message[1]}</StatusMessage>}
         <div className="google-data-actions">
-          <button className="app-button-secondary" disabled={save.isPending} type="submit">
+          <BusyButton className="app-button-secondary" disabled={save.isPending} type="submit">
             {save.isPending ? "Saving…" : "Save"}
-          </button>
+          </BusyButton>
           {location.host && (
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={summary.isPending}
               onClick={() => {
@@ -137,11 +138,11 @@ function LocationRow({ location, hosts }) {
               type="button"
             >
               {summary.isPending ? "Sending…" : "Send latest score"}
-            </button>
+            </BusyButton>
           )}
-          <button className="text-button" disabled={remove.isPending} onClick={() => remove.mutate()} type="button">
+          <BusyButton className="text-button" disabled={remove.isPending} onClick={() => remove.mutate()} type="button">
             Remove
-          </button>
+          </BusyButton>
         </div>
       </form>
     </li>
@@ -180,14 +181,14 @@ export function HighLevelCard() {
             </a>
           ) : (
             data && (
-              <button
+              <BusyButton
                 className="app-button"
                 disabled={connect.isPending}
                 onClick={() => connect.mutate()}
                 type="button"
               >
                 {connect.isPending ? "Opening HighLevel…" : locations.length ? "Add sub-accounts" : "Connect HighLevel"}
-              </button>
+              </BusyButton>
             )
           )}
         </div>

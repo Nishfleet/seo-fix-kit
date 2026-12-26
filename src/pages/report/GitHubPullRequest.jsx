@@ -5,6 +5,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { disconnectGitHub, openFixPullRequest, startGitHubConnect } from "../../lib/requests.js";
 import { fixPullRequestsQuery, gitHubConnectionQuery } from "./report-view-queries.js";
 import { formatDay } from "../../lib/format.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const RETURN_MESSAGES = {
   connected: ["", "GitHub is connected. Pick a repository and open the pull request."],
@@ -72,30 +73,35 @@ export function GitHubPullRequest({ reportId }) {
               ))}
             </select>
           </label>
-          <button className="app-button" disabled={open.isPending} onClick={() => open.mutate()} type="button">
+          <BusyButton className="app-button" disabled={open.isPending} onClick={() => open.mutate()} type="button">
             {open.isPending ? "Opening pull request…" : "Open pull request"}
-          </button>
-          <button className="text-button" disabled={connect.isPending} onClick={() => connect.mutate()} type="button">
+          </BusyButton>
+          <BusyButton
+            className="text-button"
+            disabled={connect.isPending}
+            onClick={() => connect.mutate()}
+            type="button"
+          >
             Add a repository
-          </button>
-          <button
+          </BusyButton>
+          <BusyButton
             className="text-button"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate()}
             type="button"
           >
             Disconnect
-          </button>
+          </BusyButton>
         </div>
       ) : (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={connect.isPending}
           onClick={() => connect.mutate()}
           type="button"
         >
           {connect.isPending ? "Opening GitHub…" : "Connect GitHub"}
-        </button>
+        </BusyButton>
       )}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {disconnect.isSuccess && (

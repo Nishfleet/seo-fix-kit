@@ -506,7 +506,7 @@
     .app-shell
     .nl-home-actions
     > .app-card
-    :is(.app-button, .app-button-secondary, .text-button):hover:not(:disabled) {
+    :is(.app-button, .app-button-secondary, .text-button):hover:not(:disabled, [aria-disabled="true"]) {
     background: none;
   }
 }
@@ -713,7 +713,11 @@
   color: var(--ink-2);
 }
 
-:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .heard-about .app-button-secondary:disabled {
+:root[data-look="new"]
+  .app-shell
+  :is(.nl-home, .nl-home .nl-cols-after)
+  > .heard-about
+  .app-button-secondary:is(:disabled, [aria-disabled="true"]) {
   display: none;
 }
 
@@ -728,7 +732,7 @@
     .app-shell
     :is(.nl-home, .nl-home .nl-cols-after)
     > .heard-about
-    .text-button:hover:not(:disabled) {
+    .text-button:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--ink);
   }
 }

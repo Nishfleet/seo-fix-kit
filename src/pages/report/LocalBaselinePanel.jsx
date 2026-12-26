@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchLocalBaseline, saveLocalBaseline } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const day = (value) => (value ? DAY.format(new Date(`${String(value).slice(0, 10)}T00:00:00Z`)) : "");
@@ -58,9 +59,14 @@ export default function LocalBaselinePanel({ reportId }) {
         </p>
       )}
       {data.canSave && (
-        <button className="app-button-secondary" disabled={save.isPending} onClick={() => save.mutate()} type="button">
+        <BusyButton
+          className="app-button-secondary"
+          disabled={save.isPending}
+          onClick={() => save.mutate()}
+          type="button"
+        >
           {save.isPending ? "Saving…" : comparison ? "Save a new baseline" : "Save baseline"}
-        </button>
+        </BusyButton>
       )}
     </div>
   );
