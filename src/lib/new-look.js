@@ -3,7 +3,17 @@ import { NEW_LOOK_ON } from "../../shared/new-look-switch.js";
 
 export const NEW_LOOK_ENABLED = NEW_LOOK_ON;
 const PREVIEW_KEY = "seofixkit-look";
-const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+/** @typedef {{ name?: string, content?: string, remove: () => void }} MetaTag */
+/** @typedef {{ window: { location: { search: string, protocol: string }, localStorage: { getItem: (key: string) => string | null,
+ *   setItem: (key: string, value: string) => void, removeItem: (key: string) => void } },
+ *   document: { cookie: string, documentElement: { dataset: Record<string, string | undefined> },
+ *   querySelector: (selector: string) => unknown, createElement: (tag: string) => MetaTag,
+ *   head: { appendChild: (node: MetaTag) => void } } }} Browser */
+const browser =
+  /** @type {Browser} @description The parts of the browser used here; the Worker's types have no DOM. */ (
+    /** @type {unknown} */ (globalThis)
+  );
+const useBrowserLayoutEffect = typeof browser.window === "undefined" ? useEffect : useLayoutEffect;
 
 /** @param {string} search
  * @param {string | null} stored
@@ -17,12 +27,15 @@ export function resolveLook(search, stored) {
 
 const LOOK_COOKIE = "sfk_look";
 
+/** @param {boolean} on */
 function syncLookCookie(on) {
   try {
-    const has = document.cookie.split(/;\s*/).includes(`${LOOK_COOKIE}=new`);
+    const has = browser.document.cookie.split(/;\s*/).includes(`${LOOK_COOKIE}=new`);
     if (has === on) return;
-    const flags = `Path=/; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
-    document.cookie = on ? `${LOOK_COOKIE}=new; Max-Age=2592000; ${flags}` : `${LOOK_COOKIE}=; Max-Age=0; ${flags}`;
+    const flags = `Path=/; SameSite=Lax${browser.window.location.protocol === "https:" ? "; Secure" : ""}`;
+    browser.document.cookie = on
+      ? `${LOOK_COOKIE}=new; Max-Age=2592000; ${flags}`
+      : `${LOOK_COOKIE}=; Max-Age=0; ${flags}`;
   } catch {
     return;
   }
@@ -30,10 +43,10 @@ function syncLookCookie(on) {
 
 function readPreview() {
   try {
-    const stored = window.localStorage.getItem(PREVIEW_KEY);
-    const look = resolveLook(window.location.search, stored);
-    if (look === "new" && stored !== "new") window.localStorage.setItem(PREVIEW_KEY, "new");
-    else if (look !== "new" && stored !== null) window.localStorage.removeItem(PREVIEW_KEY);
+    const stored = browser.window.localStorage.getItem(PREVIEW_KEY);
+    const look = resolveLook(browser.window.location.search, stored);
+    if (look === "new" && stored !== "new") browser.window.localStorage.setItem(PREVIEW_KEY, "new");
+    else if (look !== "new" && stored !== null) browser.window.localStorage.removeItem(PREVIEW_KEY);
     syncLookCookie(look === "new");
     return look === "new";
   } catch {
@@ -43,29 +56,30 @@ function readPreview() {
 
 export function newLookOn() {
   if (NEW_LOOK_ENABLED) return true;
-  return typeof window !== "undefined" && readPreview();
+  return typeof browser.window !== "undefined" && readPreview();
 }
 
 let holders = 0;
+/** @type {MetaTag | null} */
 let robots = null;
 
 /** @param {boolean} preview */
 function holdLook(preview) {
   holders += 1;
   if (holders > 1) return;
-  document.documentElement.dataset.look = "new";
-  if (preview && !document.querySelector('meta[name="robots"][content*="noindex"]')) {
-    robots = document.createElement("meta");
+  browser.document.documentElement.dataset.look = "new";
+  if (preview && !browser.document.querySelector('meta[name="robots"][content*="noindex"]')) {
+    robots = browser.document.createElement("meta");
     robots.name = "robots";
     robots.content = "noindex, nofollow";
-    document.head.appendChild(robots);
+    browser.document.head.appendChild(robots);
   }
 }
 
 function releaseLook() {
   holders = Math.max(0, holders - 1);
   if (holders > 0) return;
-  delete document.documentElement.dataset.look;
+  delete browser.document.documentElement.dataset.look;
   robots?.remove();
   robots = null;
 }
@@ -76,7 +90,7 @@ const onServer = () => false;
 export function useNewLook() {
   const preview = useSyncExternalStore(
     subscribe,
-    () => !NEW_LOOK_ENABLED && document.documentElement.dataset.boot !== "old" && readPreview(),
+    () => !NEW_LOOK_ENABLED && browser.document.documentElement.dataset.boot !== "old" && readPreview(),
     onServer
   );
   const on = NEW_LOOK_ENABLED || preview;

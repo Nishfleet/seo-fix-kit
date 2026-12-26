@@ -62,7 +62,8 @@ function account(sites) {
     );
     assert.equal(response.status, 200);
     const body = await response.json();
-    return { progress: body.progress, queries: statements.length };
+    const queries = statements.filter((sql) => !sql.includes("api_latency")).length;
+    return { progress: body.progress, queries };
   };
   return { db, summary };
 }

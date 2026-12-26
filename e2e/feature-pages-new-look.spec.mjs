@@ -41,7 +41,7 @@ test.describe("feature and AI tracker comparison pages in the new look", () => {
         if (!image.complete) await new Promise((resolve) => image.addEventListener("load", resolve, { once: true }));
         const box = image.getBoundingClientRect();
         const phone = image.currentSrc.endsWith("-phone.webp");
-        const sized = phone ? image.parentElement.querySelector("source") : image;
+        const sized = phone ? image.parentElement.querySelector('source[srcset$="-phone.webp"]') : image;
         return {
           phone,
           natural: [image.naturalWidth, image.naturalHeight],

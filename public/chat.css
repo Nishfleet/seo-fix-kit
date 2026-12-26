@@ -291,6 +291,11 @@
   width: auto;
 }
 
+/* New look: the chat's fields carry the same resting border as every other field, 3:1 against their background. */
+:root[data-look="new"] #sfk-chat :is(textarea, input) {
+  border-color: #7d8a9c;
+}
+
 /* New look: a white launcher with the site's hairline and type. On wide screens it shrinks to a round icon so it stays out of the content column. */
 :root[data-look="new"] #sfk-chat {
   font-family: Inter, var(--font-sans, system-ui, sans-serif);

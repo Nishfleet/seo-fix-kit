@@ -9,6 +9,7 @@ import { lastCrawlSettingsRow } from "./common.js";
 import { activeAuditJobForTarget, createAuditJob } from "./jobs.js";
 import { enqueueAuditJob } from "./process.js";
 
+/** @param {Env} env */
 export async function runDueAuditSchedules(env) {
   const now = new Date().toISOString();
   const rows = await env.WAITLIST_DB.prepare(
@@ -25,7 +26,10 @@ export async function runDueAuditSchedules(env) {
   const queue = [...rows.results];
   const tick = { queueDown: false };
   const lane = async () => {
-    while (queue.length) await runAuditSchedule(env, queue.shift(), { tick });
+    while (queue.length)
+      await runAuditSchedule(env, /** @type {ScheduleRow | undefined} */ (/** @type {unknown} */ (queue.shift())), {
+        tick
+      });
   };
   await Promise.all(Array.from({ length: Math.min(SCHEDULE_LANES, queue.length) }, lane));
 }
@@ -37,6 +41,10 @@ const SCHEDULE_LANES = 6;
 export const SCHEDULE_PLAN_PAUSED =
   "Paused: this site is over your plan's weekly check limit. Upgrade or turn off weekly checks on another site.";
 
+/** @typedef {import("../../lib/client-reports.js").ClientSchedule & { owner_email: string, target_url: string, access_mode?: string, max_pages?: number | null, owner_session_hash?: string, owner_invite_id?: string, created_at?: string }} ScheduleRow An audit_schedules row */
+
+/** @param {Env} env
+ * @param {ScheduleRow} schedule */
 async function scheduleWithinPlan(env, schedule) {
   if (await hasFounderAccess(env, schedule.owner_email, schedule.access_mode)) return true;
   const monitoring = await monitoringAccessForOwner(env, schedule.owner_email);
@@ -49,6 +57,9 @@ async function scheduleWithinPlan(env, schedule) {
   return Number(ahead?.count || 0) < Number(monitoring.limit || 0);
 }
 
+/** @param {Env} env
+ * @param {ScheduleRow | undefined} schedule
+ * @param {{ tick?: { queueDown: boolean } | null }} [options] */
 export async function runAuditSchedule(env, schedule, { tick = null } = {}) {
   if (!schedule?.id) return null;
   const now = new Date().toISOString();
@@ -116,7 +127,13 @@ export async function runAuditSchedule(env, schedule, { tick = null } = {}) {
     )
       .bind(now, job.id, isoDaysFromDate(now, 1), now, schedule.id)
       .run();
-    await enqueueAuditJob(env, null, job.id, String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"), { tick });
+    await enqueueAuditJob(
+      env,
+      null,
+      job.id,
+      String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"),
+      /** @type {Parameters<typeof enqueueAuditJob>[4]} */ (/** @type {unknown} */ ({ tick }))
+    );
     return job.id;
   } catch (error) {
     const retryAt = isoDaysFromDate(now, 1);
@@ -125,12 +142,18 @@ export async function runAuditSchedule(env, schedule, { tick = null } = {}) {
        SET last_error = ?, next_run_at = ?, updated_at = ?
        WHERE id = ?`
     )
-      .bind(cleanText(error?.message || "Scheduled audit failed.", 260), retryAt, new Date().toISOString(), schedule.id)
+      .bind(
+        cleanText(/** @type {Error} */ (error)?.message || "Scheduled audit failed.", 260),
+        retryAt,
+        new Date().toISOString(),
+        schedule.id
+      )
       .run();
     return null;
   }
 }
 
+/** @param {Env} env */
 export async function rerunFixPackAudits(env, options = {}) {
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com");
   return rerunPaidFixPacks(env, {

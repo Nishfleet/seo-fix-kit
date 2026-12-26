@@ -188,6 +188,10 @@ const PROOF_STEP_CHANGES = [
 /** @param {boolean} newLook @param {number} index */
 const stepChange = (newLook, index) => (newLook ? `<p class="step-change">${PROOF_STEP_CHANGES[index]}</p>` : "");
 
+/** @param {boolean} newLook @param {number} findings */
+const problemCount = (newLook, findings) =>
+  newLook ? ` <span class="score-count">${findings} problems</span>` : ` &middot; ${findings} problems`;
+
 /** @param {boolean} newLook */
 const proofReceipt = (newLook) => `      <section class="receipt" aria-label="Case details">
         <h2>Details</h2>
@@ -301,15 +305,15 @@ ${ldBlock(
       <section class="grid${newLook ? " score-steps" : ""}" aria-label="Audit scores before and after each fix">
         <article class="panel before score" style="--score: ${PROOF_CASE.before.score}">
           <strong>Before</strong>
-          <p>Score <strong>${PROOF_CASE.before.score}</strong>/100 &middot; ${PROOF_CASE.before.findings} problems</p>
+          <p>Score <strong>${PROOF_CASE.before.score}</strong>/100${problemCount(newLook, PROOF_CASE.before.findings)}</p>
         ${stepChange(newLook, 0)}</article>
         <article class="panel intermediate score" style="--score: ${PROOF_CASE.intermediate.score}">
           <strong>After fix 1</strong>
-          <p>Score <strong>${PROOF_CASE.intermediate.score}</strong>/100 &middot; ${PROOF_CASE.intermediate.findings} problems</p>
+          <p>Score <strong>${PROOF_CASE.intermediate.score}</strong>/100${problemCount(newLook, PROOF_CASE.intermediate.findings)}</p>
         ${stepChange(newLook, 1)}</article>
         <article class="panel after score" style="--score: ${PROOF_CASE.after.score}">
           <strong>After fix 2</strong>
-          <p>Score <strong>${PROOF_CASE.after.score}</strong>/100 &middot; ${PROOF_CASE.after.findings} problems</p>
+          <p>Score <strong>${PROOF_CASE.after.score}</strong>/100${problemCount(newLook, PROOF_CASE.after.findings)}</p>
         ${stepChange(newLook, 2)}</article>
       </section>
 ${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${ownHistorySection(history, origin, newLook)}${customerQuotesHtml(quotes)}

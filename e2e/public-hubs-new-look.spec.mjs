@@ -154,33 +154,32 @@ test("on a phone support keeps one column with the contact card under the headin
   await context.close();
 });
 
-test("on a phone the agency tools summary is one line per tool in a table that swipes sideways and says so", async ({
-  browser,
-  baseURL
-}) => {
-  const { context, page } = await newLook(browser, baseURL, TOUCH(390, 844));
-  await page.goto("/best-seo-tools-for-agencies");
-  const summary = page.locator("main .tool-summary");
-  expect((await summary.boundingBox()).height).toBeLessThan(560);
-  await expect(summary.locator(".tool-table-cue")).toBeVisible();
-  await expect(summary.locator(".tool-table-cue")).toContainText("Swipe");
-  const rows = summary.locator("tbody tr");
-  await expect(rows).toHaveCount(7);
-  const heights = await rows.evaluateAll((items) => items.map((row) => row.getBoundingClientRect().height));
-  expect(Math.max(...heights)).toBeLessThan(56);
-  const scroller = summary.locator(".tool-table-scroll");
-  const sizes = await scroller.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }));
-  expect(sizes.scroll).toBeGreaterThan(sizes.client);
-  await expect(scroller).toHaveAttribute("tabindex", "0");
-  const name = rows.first().locator("th");
-  const before = (await name.boundingBox()).x;
-  await scroller.evaluate((node) => (node.scrollLeft = 200));
-  expect(Math.abs((await name.boundingBox()).x - before)).toBeLessThan(2);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-  await expect(rows.first().locator("td").last()).toContainText("pricing page");
-  await context.close();
-});
+for (const width of [320, 390, 759]) {
+  test(`at ${width}px every tool in the agency summary shows its price without scrolling sideways`, async ({
+    browser,
+    baseURL
+  }) => {
+    const { context, page } = await newLook(browser, baseURL, TOUCH(width, 844));
+    await page.goto("/best-seo-tools-for-agencies");
+    const rows = page.locator("main .tool-summary tbody tr");
+    await expect(rows).toHaveCount(7);
+    const cut = await rows.evaluateAll((items) =>
+      items.flatMap((row) =>
+        [...row.children]
+          .filter((cell) => {
+            const box = cell.getBoundingClientRect();
+            return box.left < 0 || box.right > window.innerWidth || cell.scrollWidth > cell.clientWidth + 1;
+          })
+          .map((cell) => cell.textContent)
+      )
+    );
+    expect(cut).toEqual([]);
+    for (const cell of await rows.locator("td[data-label='Starting price']").all()) await expect(cell).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await context.close();
+  });
+}
 
 for (const width of [390, 1440]) {
   test(`at ${width}px the agency tools jump row marks the section in view`, async ({ browser, baseURL }) => {

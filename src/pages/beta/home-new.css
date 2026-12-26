@@ -318,7 +318,12 @@
 }
 
 :root[data-look="new"] .nl-home-rowlabel {
-  display: none;
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
 }
 
 :root[data-look="new"] .nl-home-more {
@@ -358,7 +363,8 @@
 }
 
 :root[data-look="new"] .nl-home-example .nl-home-rowlabel {
-  display: inline;
+  clip-path: none;
+  position: static;
 }
 
 :root[data-look="new"] .nl-home-example .nl-band-key {
@@ -392,8 +398,9 @@
   }
 
   :root[data-look="new"] .nl-home-rowlabel {
+    clip-path: none;
     color: var(--ink-3);
-    display: inline;
+    position: static;
     font-size: 12px;
   }
 }

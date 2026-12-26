@@ -775,7 +775,7 @@ function NewOverview({ site, summary, onOpen }) {
             {brands.length > 1 && (
               <div className="aiv-nl-named">
                 <div className="nl-card-head">
-                  <h3 className="nl-card-title">Who gets named</h3>
+                  <h2 className="nl-card-title">Who gets named</h2>
                   <button className="text-button aiv-nl-link" onClick={() => onOpen("competitors")} type="button">
                     Competitors
                   </button>
@@ -820,14 +820,14 @@ function NewOverview({ site, summary, onOpen }) {
       side={
         <Card className="aiv-nl-side-card">
           <div className="aiv-nl-side-part">
-            <h3 className="nl-card-title">Cited as a source</h3>
+            <h2 className="nl-card-title">Cited as a source</h2>
             <p className="aiv-nl-side-text">
               {`${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
             </p>
           </div>
           {next && (
             <div className="aiv-nl-side-part">
-              <h3 className="nl-card-title">Next step</h3>
+              <h2 className="nl-card-title">Next step</h2>
               <p className="aiv-nl-side-text">{next.title}</p>
               <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
                 See what to do
@@ -1416,7 +1416,7 @@ function RecommendationStrength({ rows }) {
   return (
     <div className="aiv-local">
       <h3>How strongly answers recommend each brand</h3>
-      <table className="app-table">
+      <table className="app-table aiv-stack-table">
         <thead>
           <tr>
             <th scope="col">Brand</th>
@@ -1429,15 +1429,15 @@ function RecommendationStrength({ rows }) {
           {rows.map((row) => (
             <tr key={row.name} data-brand={row.isBrand || undefined}>
               <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
-              <td className="aiv-figure">
+              <td className="aiv-figure" data-label="Top pick">
                 {row.topPick}%
                 {row.topPickRange && <span className="aiv-range">{` (${rangeText(row.topPickRange)})`}</span>}
               </td>
-              <td className="aiv-figure">
+              <td className="aiv-figure" data-label="Recommended">
                 {row.recommended}%
                 {row.recommendedRange && <span className="aiv-range">{` (${rangeText(row.recommendedRange)})`}</span>}
               </td>
-              <td>{row.strengthWhenNamed || "–"}</td>
+              <td data-label="Strength when named (of 3)">{row.strengthWhenNamed || "–"}</td>
             </tr>
           ))}
         </tbody>
@@ -1454,7 +1454,7 @@ function SourcePosition({ rows }) {
   return (
     <div className="aiv-local">
       <h3>Where each site sits in the answers’ source lists</h3>
-      <table className="app-table">
+      <table className="app-table aiv-stack-table">
         <thead>
           <tr>
             <th scope="col">Site</th>
@@ -1467,9 +1467,9 @@ function SourcePosition({ rows }) {
           {rows.map((row) => (
             <tr key={row.name}>
               <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
-              <td>{row.firstSource}%</td>
-              <td>{row.topThree}%</td>
-              <td>{row.averageRank ? `#${row.averageRank}` : "–"}</td>
+              <td data-label="First source">{row.firstSource}%</td>
+              <td data-label="In the top 3">{row.topThree}%</td>
+              <td data-label="Average place when cited">{row.averageRank ? `#${row.averageRank}` : "–"}</td>
             </tr>
           ))}
         </tbody>

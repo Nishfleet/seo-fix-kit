@@ -11,6 +11,9 @@ import { auditUrl } from "../audits/engine.js";
 import { auditWhenBrowserFrees, friendlyCheckError } from "../public-check.js";
 import { nowIso, agencyAccess } from "./common.js";
 
+/** @typedef {{ id: string, owner_email: string, url: string, host: string, status: string, score: number | null, critical: number | null, warnings: number | null, notices: number | null, need: number | null, top_json: string | null, report_id: string | null, error: string | null }} ProspectRow An agency_prospects row */
+/** @typedef {Awaited<ReturnType<typeof auditUrl>> & { score?: number, summary?: { critical?: number, warnings?: number, notices?: number }, repairPlan?: Parameters<typeof distinctFixes>[0] }} ProspectReport */
+
 const PROSPECTS_PER_DAY = 300;
 const PROSPECT_STALE_MINUTES = 10;
 const PROSPECT_GIVE_UP_MINUTES = 60;
@@ -18,7 +21,7 @@ const PROSPECT_TIMEOUT_ERROR = "This check timed out. Add the site again to retr
 
 const ProspectBody = body({ list: z.string().max(200_000).nullish() });
 
-function prospectView(row) {
+function prospectView(/** @type {Record<string, unknown>} */ row) {
   return {
     id: row.id,
     url: row.url,
@@ -29,13 +32,13 @@ function prospectView(row) {
     warnings: row.warnings,
     notices: row.notices,
     need: row.need,
-    top: parseJson(row.top_json, []),
+    top: parseJson(/** @type {string} */ (row.top_json), []),
     reportId: row.report_id || "",
     error: row.error || ""
   };
 }
 
-async function latestBatch(env, owner) {
+async function latestBatch(/** @type {Env} */ env, /** @type {string} */ owner) {
   const latest = await env.WAITLIST_DB.prepare(
     `SELECT batch_id FROM agency_prospects WHERE owner_email = ? ORDER BY created_at DESC LIMIT 1`
   )
@@ -50,14 +53,20 @@ async function latestBatch(env, owner) {
   return { batchId: latest.batch_id, prospects: rankProspects(rows.results.map(prospectView)) };
 }
 
-export async function listProspects(request, env) {
+export async function listProspects(/** @type {Request} */ request, /** @type {Env} */ env) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   return jsonNoStore({ ok: true, ...(await latestBatch(env, gate.owner)) });
 }
 
 export function startProspectsHandler({ process = processProspect } = {}) {
-  return async (request, env, _params, origin, ctx) => {
+  return async (
+    /** @type {Request} */ request,
+    /** @type {Env} */ env,
+    /** @type {unknown} */ _params,
+    /** @type {string} */ origin,
+    /** @type {ExecutionContext} */ ctx
+  ) => {
     const gate = await agencyAccess(request, env);
     if (gate.response) return gate.response;
     const parsed = await parseJsonBody(request, ProspectBody);
@@ -110,7 +119,10 @@ export function startProspectsHandler({ process = processProspect } = {}) {
 
 export const startProspects = startProspectsHandler();
 
-export async function sweepStuckProspects(env, { now = Date.now(), appOrigin = "https://seofixkit.com" } = {}) {
+export async function sweepStuckProspects(
+  /** @type {Env} */ env,
+  { now = Date.now(), appOrigin = "https://seofixkit.com" } = {}
+) {
   const at = new Date(now).toISOString();
   const giveUp = new Date(now - PROSPECT_GIVE_UP_MINUTES * 60_000).toISOString();
   const stale = new Date(now - PROSPECT_STALE_MINUTES * 60_000).toISOString();
@@ -148,8 +160,8 @@ export async function sweepStuckProspects(env, { now = Date.now(), appOrigin = "
 }
 
 export async function processProspect(
-  env,
-  id,
+  /** @type {Env} */ env,
+  /** @type {string} */ id,
   { appOrigin = "https://seofixkit.com", audit = auditUrl, isPrivate = resolvesToPrivateAddress } = {}
 ) {
   const stale = new Date(Date.now() - PROSPECT_STALE_MINUTES * 60_000).toISOString();
@@ -160,8 +172,10 @@ export async function processProspect(
     .bind(nowIso(), id, stale)
     .run();
   if (Number(claimed?.meta?.changes || 0) === 0) return;
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_prospects WHERE id = ?`).bind(id).first();
-  const fail = (error) =>
+  const row = /** @type {ProspectRow | null} */ (
+    await env.WAITLIST_DB.prepare(`SELECT * FROM agency_prospects WHERE id = ?`).bind(id).first()
+  );
+  const fail = (/** @type {string} */ error) =>
     env.WAITLIST_DB.prepare(`UPDATE agency_prospects SET status = 'failed', error = ?, updated_at = ? WHERE id = ?`)
       .bind(cleanText(error, 200), nowIso(), id)
       .run();
@@ -170,9 +184,11 @@ export async function processProspect(
   if (await isPrivate(new URL(row.url).hostname)) return fail("This site points at a private address.");
   let report;
   try {
-    report = await auditWhenBrowserFrees(() => audit(row.url, env, { maxPages: 1, appOrigin }));
+    report = /** @type {ProspectReport} */ (
+      await auditWhenBrowserFrees(() => audit(row.url, env, { maxPages: 1, appOrigin }))
+    );
   } catch (error) {
-    if (error?.code === "BROWSER_BUSY") {
+    if (/** @type {{ code?: string }} */ (error)?.code === "BROWSER_BUSY") {
       await env.WAITLIST_DB.prepare(`UPDATE agency_prospects SET status = 'queued', updated_at = ? WHERE id = ?`)
         .bind(nowIso(), id)
         .run();

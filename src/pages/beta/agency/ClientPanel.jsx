@@ -334,7 +334,7 @@ function WorkLog({ host }) {
           aria-label="Add a note"
           maxLength={500}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="Add a note, like “Sent the monthly report”"
+          placeholder="e.g. Sent the monthly report"
           required
           value={note}
         />

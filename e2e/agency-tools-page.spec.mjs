@@ -70,7 +70,7 @@ test.describe("the agency tools list in the new look", () => {
     await page.goto(`${PATH}?look=new`);
     const summary = page.locator("main .tool-summary");
     await expect(summary.getByRole("heading", { level: 2, name: "At a glance" })).toBeVisible();
-    await expect(summary.getByRole("region", { name: "At a glance" })).toBeVisible();
+    await expect(summary.getByRole("table")).toBeVisible();
     const rows = summary.locator("tbody tr");
     await expect(rows).toHaveCount(7);
     await expect(rows.first().locator("td").last()).toContainText("pricing page");

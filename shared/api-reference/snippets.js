@@ -28,13 +28,18 @@ const pythonValue = (value, depth = 0) => {
   return JSON.stringify(value);
 };
 
+export const atSlashes = (code = "") => code.split(/(?<=\/)(?=[^/\s])/);
+
 const curlSnippet = ({ method, url, body }) =>
   [
     `curl${method === "get" ? "" : ` -X ${method.toUpperCase()}`} "${url}" \\`,
     `  -H "Authorization: Bearer $${KEY}"${body === undefined ? "" : " \\"}`,
     ...(body === undefined
       ? []
-      : [`  -H "content-type: application/json" \\`, `  -d ${shellQuote(JSON.stringify(body))}`])
+      : [
+          `  -H "content-type: application/json" \\`,
+          `  -d ${shellQuote(indentAfterFirst(JSON.stringify(body, null, 2), "  "))}`
+        ])
   ].join("\n");
 
 const javascriptSnippet = ({ method, url, body, text }) => {
