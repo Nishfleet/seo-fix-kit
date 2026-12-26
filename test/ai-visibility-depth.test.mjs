@@ -2241,3 +2241,25 @@ test("a model change is marked on the trend even across a check the engine misse
   assert.equal(trendMove(trend, "mentionRate", "gemini"), null);
   assert.equal(trendMove(trend.slice(0, 2), "mentionRate").modelChanged, undefined);
 });
+
+test("an AI fix that moved answers in under three weeks says the read is early", async () => {
+  const { fixVerdict, verdictSentence, VERDICT_EARLY_DAYS } = await import("../shared/ai-fix-verdict.js");
+  const rows = (day, cited) =>
+    Array.from({ length: 24 }, (_, index) => ({
+      provider: "openai",
+      prompt: `q${index % 4}`,
+      createdAt: `${day}T10:00:00.000Z`,
+      mentioned: index < cited,
+      cited: index < cited
+    }));
+  const samples = [...rows("2026-11-01", 2), ...rows("2026-11-12", 18)];
+  const young = fixVerdict({ samples, day: "2026-11-05", today: "2026-11-15" });
+  assert.equal(young.status, "moved_up");
+  assert.equal(young.earlyDays, 10);
+  assert.match(verdictSentence(young, "acme.dev"), /Early read: 10 days since the change/);
+
+  const settled = fixVerdict({ samples, day: "2026-11-05", today: "2026-12-06" });
+  assert.equal(settled.status, "moved_up");
+  assert.equal(settled.earlyDays, undefined, `${VERDICT_EARLY_DAYS} days or more is no longer early`);
+  assert.doesNotMatch(verdictSentence(settled, "acme.dev"), /Early read/);
+});

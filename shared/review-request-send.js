@@ -13,6 +13,9 @@ export const REMIND_DAY_CHOICES = Object.freeze([0, 3, 5, 7, 10]);
 export const REASK_DAYS = 90;
 const NAME_MAX = 80;
 const SMS_MAX = 320;
+/** @description Opt-out wording a text already carries, like "Reply STOP" or "STOP to opt out". A bare "stop", as in
+ * "stop by again", does not tell the customer how to opt out. */
+const OPT_OUT = /\b(?:reply|text|send|txt)\s+["']?stop\b|\bstop["']?\s+to\s+(?:opt|end|quit|cancel|unsubscribe)/i;
 
 /** @param {unknown} value */
 export function normalizePhone(value) {
@@ -103,7 +106,7 @@ export function reviewSms({ sms, name, reviewLink, tracked, reminder = false }) 
   const base = reminder
     ? `Reminder: if you have a minute, we'd value your honest review: ${tracked}`
     : withLink(fill(sms, name), reviewLink, tracked).replace(/\n+/g, " ");
-  return /\bstop\b/i.test(base) ? base : `${base} Reply STOP to opt out.`;
+  return OPT_OUT.test(base) ? base : `${base} Reply STOP to opt out.`;
 }
 
 /** @param {{ subject?: unknown, body?: unknown, sms?: unknown, remindDays?: unknown }} [input]

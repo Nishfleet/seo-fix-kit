@@ -135,7 +135,7 @@ function stateCookie(response) {
 test("WordPress: locked until paid, then connect, preview, apply, verify by live check and re-audit, and undo", async (t) => {
   const wp = fakeWordPress();
   t.after(installFetch(wp));
-  const { db, call, queued } = world();
+  const { db, env, call, queued } = world();
 
   const locked = await (await call(`/api/reports/${REPORT}/cms-fixes`)).json();
   assert.equal(locked.unlocked, false);
@@ -278,6 +278,38 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
     404
   );
 
+  env.ADMIN_EXPORT_TOKEN = "admin-token-for-tests";
+  const controls = (body) =>
+    app.fetch(
+      new Request(`${ORIGIN}/admin/fix-apply-controls`, {
+        method: body ? "PUT" : "GET",
+        headers: {
+          authorization: "Bearer admin-token-for-tests",
+          "cf-connecting-ip": "203.0.113.9",
+          ...(body ? { "content-type": "application/json" } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+  assert.equal((await controls({ pausedProviders: ["wordpress"], reason: "Checking a plugin report." })).status, 200);
+  assert.deepEqual((await (await controls()).json()).controls.pausedProviders, ["wordpress"]);
+  const writesBeforePause = wp.calls.filter((item) => item.method !== "GET" && item.method !== "HEAD").length;
+  const pausedApply = await call(`/api/reports/${REPORT}/cms-fixes/apply`, {
+    method: "POST",
+    body: { connectionId, ops: [{ ...ops[1], value: "Written while paused" }] }
+  });
+  assert.equal(pausedApply.status, 503);
+  const paused = await pausedApply.json();
+  assert.equal(paused.code, "FIX_APPLY_PAUSED");
+  assert.match(paused.error, /WordPress are paused.*Checking a plugin report\. Undo still works\./);
+  assert.equal(
+    wp.calls.filter((item) => item.method !== "GET" && item.method !== "HEAD").length,
+    writesBeforePause,
+    "a paused platform gets no write at all"
+  );
+
   wp.posts[12].fields.description = "Hand edit after apply";
   const rollbackResponse = await call(`/api/reports/${REPORT}/cms-fixes/${application.id}/rollback`, {
     method: "POST",
@@ -304,6 +336,11 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
   assert.equal(reverted.changedSince, 1);
   assert.equal(wp.posts[12].fields.description, "Hand edit after apply", "revert-all keeps a later hand edit too");
 
+  assert.equal(
+    (await controls({})).status,
+    200,
+    "undo and revert-all above ran while WordPress was paused; switching back on clears the pause"
+  );
   wp.appPasswords.push({ uuid: "u1", app_id: "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42", name: "SEO Fix Kit" });
   const removed = await call(`/api/fix-connections/${connectionId}`, { method: "DELETE" });
   assert.deepEqual(await removed.json(), { ok: true, revoked: true });

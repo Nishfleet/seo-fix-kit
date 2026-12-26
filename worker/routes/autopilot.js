@@ -9,6 +9,8 @@ import {
 } from "../../shared/autopilot.js";
 import { previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
 import { comparableHost } from "../../shared/fix-apply/ops.js";
+import { fixKind, kindReleasedFor } from "../../shared/fix-apply/controls.js";
+import { loadFixApplyControls } from "../lib/fix-apply-controls.js";
 import { emailPreferencesFor } from "../lib/audit-emails.js";
 import { AUTOPILOT_PAUSED, buildAutopilotEmail } from "../lib/autopilot-emails.js";
 import { dictionaryFor, localizeEmail } from "../lib/email-language.js";
@@ -407,7 +409,16 @@ export async function runAutopilotSite(env, settings) {
 /** @description Writes the picked fixes, checks each on the live page, undoes what didn't show and reports back. Shared by a run that applies straight away and an approved staged run. */
 async function applyPicks(env, settings, { context, connection, adapter, picks, skipped, mark, retryLater }) {
   const now = new Date().toISOString();
-  const ops = picks.map(({ pageUrl, key, value, issueIds }) => ({ pageUrl, key, value, issueIds }));
+  const { controls } = await loadFixApplyControls(env);
+  const released = picks.filter((/** @type {{ key: string }} */ pick) =>
+    kindReleasedFor(controls, fixKind(pick.key), connection.siteHost)
+  );
+  if (!released.length) {
+    await recordRun(env, settings, context.reportId, "nothing", {}, {});
+    await mark();
+    return { status: "nothing" };
+  }
+  const ops = released.map(({ pageUrl, key, value, issueIds }) => ({ pageUrl, key, value, issueIds }));
   let applied;
   try {
     applied = await recordedApply(env, {
@@ -416,7 +427,7 @@ async function applyPicks(env, settings, { context, connection, adapter, picks, 
       connection,
       adapter,
       ops,
-      expectedBefore: expectedBeforeFor(picks),
+      expectedBefore: expectedBeforeFor(released),
       publish: Boolean(settings.publish)
     });
   } catch (error) {
@@ -432,6 +443,11 @@ async function applyPicks(env, settings, { context, connection, adapter, picks, 
     return { status: "failed", error: String(error?.message || error).slice(0, 300) };
   }
   const { result, applicationId } = applied;
+  if (!applicationId) {
+    await recordRun(env, settings, context.reportId, "paused", {}, { error: result.error || "" });
+    await retryLater();
+    return { status: "paused" };
+  }
   if (result.rateLimited && (result.rolledBack || !result.changes)) {
     await recordRun(env, settings, context.reportId, "rate_limited", { applicationId }, { error: result.error });
     await retryLater();

@@ -42,6 +42,15 @@ Queued checks use DataForSEO's standard queue (`task_post`, then
 `task_get/advanced`) at $0.0006 per 10 results, a fifth of the live price.
 Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
 
+Google checks (live, queued and the key check) send
+`resolve_poisoned_results: false`. DataForSEO otherwise re-fetches a results
+page it marks as poisoned and bills one extra page for it. The re-fetch is off
+so the plan costs in `shared/rank-plan.js` stay true. Once DataForSEO keys are
+set, compare a sample of keywords with it on and off before customers rely on
+the ranks. If positions differ, turn it on and add the extra page to
+`queuedCost` and the live price in `shared/rank-plan.js`, which roughly
+doubles the rank cost per plan.
+
 - **Live**: the busiest keywords (`live`) are checked during the audit, with
   top results, difficulty, competitors and AI Overviews.
 - **Weekly**: the other tracked keywords are posted to the queue after each

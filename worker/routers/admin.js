@@ -12,6 +12,7 @@ const load_feedback = () => import("../routes/feedback.js");
 const load_packaging = () => import("../routes/packaging.js");
 const load_reviewer_access = () => import("../routes/reviewer-access.js");
 const load_report_grants = () => import("../routes/report-grants.js");
+const load_fix_apply_controls = () => import("../routes/fix-apply-controls.js");
 const load_roadmap = () => import("../routes/roadmap.js");
 const load_shopify_refunds = () => import("../routes/shopify-refunds.js");
 
@@ -31,6 +32,8 @@ const ROUTES = [
   ["post", "/admin/data-feature-check", route, lazy(load_data_feature_check, "dataFeatureCheckAdmin")],
   ["post", "/admin/reviewer-access", route, lazy(load_reviewer_access, "grantReviewerAccess")],
   ["delete", "/admin/reviewer-access", route, lazy(load_reviewer_access, "revokeReviewerAccess")],
+  ["get", "/admin/fix-apply-controls", route, lazy(load_fix_apply_controls, "getFixApplyControls")],
+  ["put", "/admin/fix-apply-controls", route, lazy(load_fix_apply_controls, "saveFixApplyControlsRoute")],
   ["get", "/admin/report-grants", route, lazy(load_report_grants, "listReportGrants")],
   ["post", "/admin/report-grants", route, lazy(load_report_grants, "createReportGrant")],
   ["delete", "/admin/report-grants/:id", paramRoute, lazy(load_report_grants, "revokeReportGrant")],

@@ -1,3 +1,4 @@
+import { escapeHtml } from "./html.js";
 import { GITLAB_DEFAULT_SITE, cleanGitLabProject, cleanGitLabSite, gitlabIssueRequest } from "./gitlab.js";
 
 /** @typedef {{ label: string, fields: string[], optional?: string[] }} TrackerSpec */
@@ -188,7 +189,6 @@ export function notionBlocks(markdown) {
 }
 
 /** @param {string} text */
-const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** @param {string} markdown */
 export function hubspotTaskHtml(markdown) {
