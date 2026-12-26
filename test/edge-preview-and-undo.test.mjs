@@ -155,6 +155,6 @@ test("with the fixes taken out, the edge Worker serves the origin unchanged", as
 test("the script tag lists the fixes it cannot apply", () => {
   const snippet = edgeSnippetScript(EXTRA, { siteHost: HOST });
   assert.match(snippet, /\/\/ Not applied by this script \(use the Cloudflare Worker\): redirect for \/a\n/);
-  assert.doesNotThrow(() => new Function(snippet.replace(/^<script>|<\/script>\s*$/g, "")));
+  assert.doesNotThrow(() => new Function(snippet.slice(snippet.indexOf(">") + 1, snippet.lastIndexOf("</"))));
   assert.doesNotMatch(edgeSnippetScript(OPS, { siteHost: HOST }), /Not applied/);
 });
