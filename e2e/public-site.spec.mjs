@@ -2493,6 +2493,7 @@ test.describe("new public look", () => {
     test("a live tool that fails on our side says it didn't run and offers Try again, without counting a problem", async ({
       page
     }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
       let calls = 0;
       await page.route("**/api/tools/live", (route) => {
         calls += 1;

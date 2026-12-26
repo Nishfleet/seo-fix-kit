@@ -10,5 +10,6 @@ export const heardAboutQuery = {
   queryKey: ["heard-about"],
   queryFn: fetchHeardAbout,
   staleTime: Infinity,
-  retry: false
+  retry: false,
+  retryOnMount: false
 };
