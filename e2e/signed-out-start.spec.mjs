@@ -75,8 +75,10 @@ test("a signed-in start-up loads the account from the page itself, with one sess
   expect(html).not.toContain('data-session="none"');
   expect(html).toContain('data-summary="inline"');
 
+  /** The page that signed in may still be asking for its own data, which is not this start-up's. */
+  await page.goto("/robots.txt");
   const seen = watch(page);
-  await page.reload();
+  await page.goto("/beta");
   await expect(page.getByRole("region", { name: "Your sites" })).toContainText("acme-widgets.example");
   await page.waitForLoadState("networkidle");
   expect(seen.asked).not.toContain("/api/account/summary");
