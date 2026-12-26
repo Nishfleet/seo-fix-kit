@@ -35,3 +35,8 @@ export function lastPathSegment(pageUrl = "") {
 /** @param {unknown} value
  * @returns {string | null} */
 export const nullable = (value) => (value === undefined || value === null || value === "" ? null : String(value));
+
+/** @description Like nullable, but an empty string stays one, so undo can put it back.
+ * @param {unknown} value
+ * @returns {string | null} */
+export const storedText = (value) => (value === undefined || value === null ? null : String(value));

@@ -218,9 +218,8 @@ export function createGhostAdapter({ request }) {
           if (key === "jsonLd") return [key, jsonLdFromHead(item?.codeinjection_head)];
           if (isAltKey(key)) {
             const isFeature = item?.feature_image && imageSrcKey(item.feature_image) === imageSrcKey(altSource(key));
-            if (!isFeature)
-              throw new Error("Ghost can set alt text on the feature image only. Use the edge for others.");
-            return [key, nullable(item.feature_image_alt)];
+            /** @description A swapped feature image reads as no alt text, so undo still restores the page's other fields. */
+            return [key, isFeature ? nullable(item.feature_image_alt) : null];
           }
           return [key, nullable(item?.[FIELDS[key]])];
         })
@@ -232,10 +231,13 @@ export function createGhostAdapter({ request }) {
       /** @type {Record<string, unknown>} */
       const update = target.kind === "tag" ? {} : { updated_at: item.updated_at };
       for (const [key, value] of Object.entries(values)) {
-        if (key === "jsonLd") update.codeinjection_head = headWithJsonLd(item.codeinjection_head, value);
+        if (key === "jsonLd") update.codeinjection_head = headWithJsonLd(item.codeinjection_head, value) || null;
         else if (isAltKey(key) && target.kind === "tag") throw new Error("Ghost tags have no image alt text.");
-        else if (isAltKey(key)) update.feature_image_alt = value ?? null;
-        else update[FIELDS[key]] = value ?? null;
+        else if (isAltKey(key)) {
+          if (!item.feature_image || imageSrcKey(item.feature_image) !== imageSrcKey(altSource(key)))
+            throw new Error("Ghost can set alt text on the feature image only. Use the edge for others.");
+          update.feature_image_alt = value ?? null;
+        } else update[FIELDS[key]] = value ?? null;
       }
       await ghostJson(request, connection, "PUT", `/${target.kind}s/${encodeURIComponent(target.id)}/`, {
         [`${target.kind}s`]: [update]

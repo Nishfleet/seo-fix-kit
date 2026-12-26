@@ -347,6 +347,7 @@ export interface DatoConnection {
 }
 
 export interface StrapiRow {
+  updatedAt?: string;
   documentId?: string;
   title?: string;
   seo?: JsonObject | null;
