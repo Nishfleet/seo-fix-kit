@@ -213,6 +213,7 @@ const SHOT_STYLE = `
       .feature-list { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0 0 40px; padding: 0; }
       .feature-list li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; padding: 20px; }
       .feature-list h2 { font-size: 20px; margin: 0; }
+      .feature-list h2 a, .feature-see a { display: inline-block; padding: 12px 0; }
       .feature-list p { margin: 0; }
       .feature-list .feature-plan { color: var(--ink-muted); font-size: 14px; }
       .feature-list img { aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: 8px; display: block; height: auto; margin-bottom: 8px; max-width: 100%; object-fit: cover; object-position: top left; width: 100%; }
@@ -298,5 +299,5 @@ export const featuresIndexHtml = (origin) =>
         <li><img src="${page.shot.src}" width="${page.shot.width}" height="${page.shot.height}" alt="" loading="lazy" decoding="async" /><h2><a href="${origin}/features/${page.slug}">${escapeHtml(page.name)}</a></h2><p>${escapeHtml(page.summary)}</p><p class="feature-plan">Comes with ${escapeHtml(page.plans)}.</p></li>`
       ).join("")}
       </ul>
-      <p>See <a href="${origin}/pricing#plans">plans and prices</a> or <a href="${origin}/demo">a sample report</a>.</p>`
+      <p class="feature-see">See <a href="${origin}/pricing#plans">plans and prices</a> or <a href="${origin}/demo">a sample report</a>.</p>`
   });
