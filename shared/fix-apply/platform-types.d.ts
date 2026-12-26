@@ -476,6 +476,9 @@ export interface WebflowCollection {
 export interface WebflowItem {
   id?: string;
   isArchived?: boolean;
+  isDraft?: boolean;
+  lastUpdated?: string;
+  lastPublished?: string | null;
   fieldData?: Record<string, unknown> & { slug?: string; name?: string };
 }
 
