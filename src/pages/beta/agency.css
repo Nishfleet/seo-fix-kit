@@ -1589,12 +1589,28 @@
 
 :root[data-look="new"] .agency-nl-areas label {
   align-items: center;
+  cursor: pointer;
   display: flex;
   gap: 8px;
+  min-height: 24px;
 }
 
 :root[data-look="new"] .agency-nl-areas input {
   accent-color: var(--accent);
+  flex: none;
+  height: 16px;
+  margin: 0;
+  width: 16px;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"] .agency-nl-areas {
+    gap: 0;
+  }
+
+  :root[data-look="new"] .agency-nl-areas label {
+    min-height: 40px;
+  }
 }
 
 @media (max-width: 640px) {
