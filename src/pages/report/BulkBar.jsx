@@ -11,6 +11,7 @@ import { usePublishedHeight } from "../../lib/use-published-height.js";
 import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const PHONE_LAYOUT = "(max-width: 720px)";
@@ -263,7 +264,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
   ];
 
   const clearButton = (
-    <button className="text-button bulk-bar-clear" onClick={onClear} type="button">
+    <button ref={handOnFocus} className="text-button bulk-bar-clear" onClick={onClear} type="button">
       Clear
     </button>
   );

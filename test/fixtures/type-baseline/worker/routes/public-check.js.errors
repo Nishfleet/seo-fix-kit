@@ -39,7 +39,6 @@ TS7006: Parameter 'request' implicitly has an 'any' type.
 TS7006: Parameter 'run' implicitly has an 'any' type.
 TS7006: Parameter 'served' implicitly has an 'any' type.
 TS7006: Parameter 'shown' implicitly has an 'any[]' type.
-TS7006: Parameter 'signal' implicitly has an 'any' type.
 TS7006: Parameter 'targetHost' implicitly has an 'any' type.
 TS7006: Parameter 'targetHost' implicitly has an 'any' type.
 TS7006: Parameter 'teaser' implicitly has an 'any' type.

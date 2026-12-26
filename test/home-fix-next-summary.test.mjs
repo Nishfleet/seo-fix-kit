@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import { backfillReportCounts } from "../worker/lib/report-counts.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -66,6 +67,8 @@ test("Home's Fix next comes from the newest report, in its To fix order, not fro
       { title: "Accessibility barriers", scoreGain: 5 }
     ]
   });
+  db.sqlite.exec("UPDATE audit_reports SET counts_due = 1");
+  await backfillReportCounts({ WAITLIST_DB: db });
   const response = await app.fetch(
     new Request(`${ORIGIN}/api/account/summary`, { headers: { cookie: `sfk_beta_session=${token}` } }),
     { WAITLIST_DB: db },

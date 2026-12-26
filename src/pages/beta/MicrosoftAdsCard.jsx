@@ -4,6 +4,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { Badge, LoadError } from "../../components/AppStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 
 const KEY = ["microsoft-ads"];
 const OUTCOMES = {
@@ -32,6 +33,7 @@ export function MicrosoftAdsCard() {
   const [outcome] = useState(
     () => OUTCOMES[new URLSearchParams(window.location.search).get("microsoft") || ""] || null
   );
+  const heading = useFocusWhenGone(Boolean(status.data?.connection));
   const data = status.data;
   if (!status.isError && !data?.configured) return null;
   const connection = data?.connection;
@@ -41,7 +43,9 @@ export function MicrosoftAdsCard() {
     <section className="app-card" aria-labelledby="microsoft-ads-title">
       <div className="app-card-head">
         <div>
-          <h2 id="microsoft-ads-title">Microsoft Advertising</h2>
+          <h2 id="microsoft-ads-title" ref={heading} tabIndex={-1}>
+            Microsoft Advertising
+          </h2>
           <p className="app-card-subtle">
             Connect once. Every audit then checks the last 30 days of spend for searches that never convert, Quality
             Score and budgets, and suggests negative keywords. Nothing changes in your account unless you approve a

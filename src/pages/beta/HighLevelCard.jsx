@@ -7,6 +7,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSummary } from "../../lib/requests.js";
 import { highLevelStatusQuery } from "../../lib/integration-status-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const KEY = highLevelStatusQuery.queryKey;
 const OUTCOMES = {
@@ -140,7 +141,13 @@ function LocationRow({ location, hosts }) {
               {summary.isPending ? "Sending…" : "Send latest score"}
             </BusyButton>
           )}
-          <BusyButton className="text-button" disabled={remove.isPending} onClick={() => remove.mutate()} type="button">
+          <BusyButton
+            ref={handOnFocus}
+            className="text-button"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+            type="button"
+          >
             Remove
           </BusyButton>
         </div>

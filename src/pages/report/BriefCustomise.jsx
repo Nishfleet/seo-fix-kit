@@ -3,13 +3,14 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { BRIEF_NOTES_MAX } from "../../../shared/brief-overrides.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 function Removable({ items, label, onRemove, busy }) {
   if (!items.length) return null;
   return (
     <ul className="content-brief-chips" aria-label={label}>
       {items.map((item) => (
-        <li key={item}>
+        <li ref={handOnFocus} key={item}>
           <span>{item}</span>
           <BusyButton
             aria-label={`Remove “${item}”`}

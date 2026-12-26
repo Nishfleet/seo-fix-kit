@@ -5,6 +5,7 @@ import { ShareViewShape } from "../../components/AuditStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { StatusLabel } from "../../components/look/Look.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
+import { awaitingFirstAnswer } from "../../lib/queries.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
 import { agencyProposalsQuery, clientSummaryQuery, clientToolsQuery, scoreBadgeQuery } from "./report-view-queries.js";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
@@ -29,10 +30,8 @@ function useRowStates(report) {
   const opened = mine.filter((proposal) => proposal.firstViewedAt).length;
   return {
     loading:
-      tools.isPending ||
-      summary.isPending ||
-      badge.isPending ||
-      (tools.data?.agencyActive === true && proposals.isPending),
+      [tools, summary, badge].some(awaitingFirstAnswer) ||
+      (tools.data?.agencyActive === true && awaitingFirstAnswer(proposals)),
     summary: !summary.data
       ? ""
       : summary.data.summary

@@ -7,6 +7,7 @@ import { disconnectBingWebmaster, fetchBingWebmasterStatus, saveBingWebmasterKey
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 
 export function BingWebmasterCard() {
   const queryClient = useQueryClient();
@@ -24,6 +25,7 @@ export function BingWebmasterCard() {
     }
   });
   const disconnect = useMutation({ mutationFn: disconnectBingWebmaster, onSuccess: refresh });
+  const heading = useFocusWhenGone(Boolean(status.data?.connection));
   const data = status.data;
   if (status.isSuccess && !data.configured) return null;
   const connection = data?.connection;
@@ -33,7 +35,7 @@ export function BingWebmasterCard() {
     <section className="app-card" aria-labelledby="bing-webmaster-title">
       <div className="app-card-head">
         <div>
-          <h2 id="bing-webmaster-title">
+          <h2 id="bing-webmaster-title" ref={heading} tabIndex={-1}>
             Backlinks from Bing Webmaster Tools{" "}
             <HelpLink article="bing-webmaster-tools" label="Connect Bing Webmaster Tools" />
           </h2>

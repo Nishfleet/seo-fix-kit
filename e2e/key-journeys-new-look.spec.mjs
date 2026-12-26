@@ -312,6 +312,8 @@ test("in the new look problem filters live in the URL and save as a named view t
   if (!(await sortMenu.evaluate((element) => element.hasAttribute("open")))) await openSort();
   await page.getByRole("button", { name: "Delete view" }).click();
   await expect(notices.getByText("Deleted view “Critical titles”")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete view" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement === document.body), "focus stays in the menu").toBe(false);
   await notices.getByRole("button", { name: "Undo" }).click();
   await expect(notices.getByText("Deleted view “Critical titles”")).toHaveCount(0);
   if (!(await sortMenu.evaluate((element) => element.hasAttribute("open")))) await openSort();

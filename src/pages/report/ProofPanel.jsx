@@ -11,6 +11,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { proofQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const GOAL_LABELS = {
   clicks: "Google clicks a month",
@@ -397,7 +398,7 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                 ) : test.endedAt ? (
                   ""
                 ) : (
-                  <button className="action-link" onClick={() => stop.mutate(test.id)} type="button">
+                  <button ref={handOnFocus} className="action-link" onClick={() => stop.mutate(test.id)} type="button">
                     Stop test
                   </button>
                 )

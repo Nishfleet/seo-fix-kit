@@ -41,7 +41,8 @@ function ScoreChange({ value, since }) {
 
 function siteLine(site) {
   const problems = Number(site.toFix ?? site.issuesNow) || 0;
-  const count = problems === 1 ? "1 problem to fix" : `${problems.toLocaleString("en-US")} problems to fix`;
+  const counted = problems === 1 ? "1 problem to fix" : `${problems.toLocaleString("en-US")} problems to fix`;
+  const count = site.toFixPending ? "Problems being counted" : counted;
   if (site.checks > 1) return `${count} in the latest audit`;
   if (site.nextCheckAt) return `${count}. Next check ${formatShortDate(site.nextCheckAt)}`;
   return `${count}. Rerun to start your trend.`;

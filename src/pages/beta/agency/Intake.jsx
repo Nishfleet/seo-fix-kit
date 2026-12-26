@@ -12,6 +12,7 @@ import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { Link } from "../../../lib/router.jsx";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { busyControl } from "../../../lib/busy-control.js";
+import { handOnFocus } from "../../../lib/focus-revealed.js";
 
 export function AddClient({ data, onClose }) {
   return (
@@ -126,18 +127,20 @@ export function IntakeLink({ host = "", url = "", variant = "", manage = false }
   return (
     <>
       <CopyButton className={className} label={`Copy ${noun}`} value={link} />
-      <ConfirmButton
-        confirmLabel="Turn off the old link and make a new one"
-        disabled={busy}
-        label={create.isPending ? "Making a new link…" : "New link"}
-        onConfirm={() => start(true)}
-      />
-      <ConfirmButton
-        confirmLabel="Turn this link off"
-        disabled={busy || !linkId}
-        label={revoke.isPending ? "Turning off…" : "Turn off link"}
-        onConfirm={() => revoke.mutate(linkId)}
-      />
+      <span className="agency-actions" ref={handOnFocus}>
+        <ConfirmButton
+          confirmLabel="Turn off the old link and make a new one"
+          disabled={busy}
+          label={create.isPending ? "Making a new link…" : "New link"}
+          onConfirm={() => start(true)}
+        />
+        <ConfirmButton
+          confirmLabel="Turn this link off"
+          disabled={busy || !linkId}
+          label={revoke.isPending ? "Turning off…" : "Turn off link"}
+          onConfirm={() => revoke.mutate(linkId)}
+        />
+      </span>
       {create.data?.rotated && <StatusMessage>New link made. The old one no longer takes answers.</StatusMessage>}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
     </>
@@ -186,7 +189,7 @@ export function IntakeAnswers({ submission }) {
   ].filter(([, value]) => value);
   const failure = start.error || dismiss.error;
   return (
-    <div className="agency-intake">
+    <div ref={handOnFocus} className="agency-intake">
       <div className="agency-intake-head">
         <strong>{answers.businessName}</strong>
         <span className="app-card-subtle">{`Intake answers · ${formatDate(submission.createdAt)}`}</span>

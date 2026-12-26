@@ -79,7 +79,7 @@ function ReportRows({ reports, detailed = false }) {
           )}
           {detailed && (
             <span role="cell" className="app-table-num">
-              {Number(item.toFix ?? item.totalFindings ?? 0).toLocaleString("en-US")}
+              {item.toFixPending ? "–" : Number(item.toFix ?? item.totalFindings ?? 0).toLocaleString("en-US")}
             </span>
           )}
           <span role="cell" className="app-table-muted">
@@ -277,6 +277,7 @@ function KeyCapCell({ busy, onSave, token }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const checks = useFieldErrors();
+  const { opener, region, field } = useInPlaceForm(editing, setEditing);
   const used = units(token.unitsThisMonth);
   const capped = Number(token.monthlyLimit || 0) > 0;
   const nearLimit = capped && token.unitsThisMonth >= token.monthlyLimit * 0.9;
@@ -286,6 +287,7 @@ function KeyCapCell({ busy, onSave, token }) {
       <form
         {...checks.formProps}
         className="key-cap-form"
+        ref={region}
         onSubmit={checks.guard(async (event) => {
           event.preventDefault();
           const limit = value.trim() === "" ? null : Math.max(0, Math.floor(Number(value)));
@@ -301,6 +303,7 @@ function KeyCapCell({ busy, onSave, token }) {
           min="0"
           onChange={(event) => setValue(event.target.value)}
           placeholder="No cap"
+          ref={field}
           step="1"
           type="number"
           value={value}
@@ -334,6 +337,7 @@ function KeyCapCell({ busy, onSave, token }) {
           setValue(capped ? String(token.monthlyLimit) : "");
           setEditing(true);
         }}
+        ref={opener}
         type="button"
       >
         {capped ? "Change cap" : "Set cap"}
@@ -468,6 +472,11 @@ export function DeveloperApiPanel({
   );
   const busy = developerStatus === "loading";
   const [editingHook, setEditingHook] = useState("");
+  const hookOpener = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const closeHookEditor = () => {
+    setEditingHook("");
+    hookOpener.current?.focus();
+  };
   const origin = typeof window === "undefined" ? "https://seofixkit.com" : window.location.origin;
   const quickStart = [
     `curl -X POST ${origin}/v1/audits \\`,
@@ -832,7 +841,10 @@ export function DeveloperApiPanel({
                         aria-expanded={editingHook === webhook.id}
                         className="text-button"
                         disabled={busy}
-                        onClick={() => setEditingHook(editingHook === webhook.id ? "" : webhook.id)}
+                        onClick={(event) => {
+                          hookOpener.current = event.currentTarget;
+                          setEditingHook(editingHook === webhook.id ? "" : webhook.id);
+                        }}
                         type="button"
                       >
                         Edit alerts
@@ -860,9 +872,9 @@ export function DeveloperApiPanel({
                       <Suspense fallback={null}>
                         <WebhookEventsEditor
                           busy={busy}
-                          onCancel={() => setEditingHook("")}
+                          onCancel={closeHookEditor}
                           onSave={async (events) => {
-                            if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
+                            if (await onWebhookUpdate?.(webhook.id, { events })) closeHookEditor();
                           }}
                           webhook={webhook}
                         />

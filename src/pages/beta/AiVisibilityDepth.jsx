@@ -1,7 +1,7 @@
 import { listOwnerText } from "../../../shared/list-page-owner.js";
 import { Revealed } from "../../components/Revealed.jsx";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -17,6 +17,8 @@ import "./ai-visibility-depth.css";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { listStanding } from "../../../shared/ai-visibility-depth.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
+import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const engineName = (key) => CITATION_SOURCE_LABELS[key] || PROVIDER_LABELS[key] || key;
 const engineList = (keys = []) => keys.map(engineName).join(", ");
@@ -459,7 +461,7 @@ const SOURCE_LABELS = {
   forum: "Forum question"
 };
 
-function BrandedIdeas({ ideas, onAdd }) {
+function BrandedIdeas({ ideas, onAdd, actionRef }) {
   if (!ideas.length) return null;
   const open = ideas.filter((idea) => idea.source === "objection" && !idea.answered).length;
   return (
@@ -488,7 +490,7 @@ function BrandedIdeas({ ideas, onAdd }) {
                   <small>No page answers this yet: write one</small>
                 ))}
             </span>
-            <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
+            <button className="text-button" onClick={() => onAdd(idea.text)} ref={actionRef(idea.text)} type="button">
               Add
             </button>
           </li>
@@ -524,18 +526,31 @@ function IdeaList({ id, onAdd, chosen }) {
     .map((idea) => idea.text);
   const volumes = useMutation({ mutationFn: () => fetchAiPromptVolumes(id, ideaTexts) });
   const volumeOf = new Map((volumes.data?.volumes || []).map((row) => [row.prompt.toLowerCase(), row.aiSearchVolume]));
+  const box = useRef(null);
+  const removal = useRemovalFocus(
+    [...(query.data?.branded || []), ...(query.data?.ideas || [])]
+      .map((idea) => idea.text)
+      .filter((text) => !chosen.has(text.toLowerCase())),
+    box
+  );
   if (query.isPending) return <SkeletonRows rows={2} label="Finding questions" />;
   if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
+  const add = (text) => {
+    removal.removing(text);
+    onAdd(text);
+  };
   const ideas = query.data.ideas.filter((idea) => !chosen.has(idea.text.toLowerCase()));
   const branded = (query.data.branded || []).filter((idea) => !chosen.has(idea.text.toLowerCase())).slice(0, 10);
   if (!ideas.length && !branded.length)
     return (
-      <p className="app-card-subtle">No new questions found. Run an audit with Search Console connected for more.</p>
+      <div className="revealed" ref={box} tabIndex={-1}>
+        <p className="app-card-subtle">No new questions found. Run an audit with Search Console connected for more.</p>
+      </div>
     );
   const shown = ideas.slice(0, 10);
   return (
-    <>
-      <BrandedIdeas ideas={branded} onAdd={onAdd} />
+    <div className="revealed" ref={box} tabIndex={-1}>
+      <BrandedIdeas actionRef={removal.actionRef} ideas={branded} onAdd={add} />
       {shown.length > 0 && !volumes.data && (
         <BusyButton className="text-button" disabled={volumes.isPending} onClick={() => volumes.mutate()} type="button">
           {volumes.isPending ? "Loading…" : "Show how often people ask AI (about a cent each)"}
@@ -544,7 +559,12 @@ function IdeaList({ id, onAdd, chosen }) {
       {volumes.error && <LoadError error={volumes.error} onRetry={() => volumes.mutate()} />}
       {shown.length > 0 && branded.length > 0 && <h4>Questions people ask</h4>}
       {shown.length > 0 && (
-        <ul className="aiv-ideas" aria-label="Suggested questions">
+        <ul
+          aria-label="Suggested questions"
+          className="aiv-ideas"
+          ref={volumes.data ? focusIfLost : undefined}
+          tabIndex={-1}
+        >
           {shown.map((idea) => (
             <li key={idea.text}>
               <span>
@@ -557,7 +577,12 @@ function IdeaList({ id, onAdd, chosen }) {
                   </small>
                 )}
               </span>
-              <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
+              <button
+                className="text-button"
+                onClick={() => add(idea.text)}
+                ref={removal.actionRef(idea.text)}
+                type="button"
+              >
                 Add
               </button>
             </li>
@@ -570,7 +595,7 @@ function IdeaList({ id, onAdd, chosen }) {
           including the ChatGPT and Gemini apps, whose terms can let them learn from questions.
         </p>
       )}
-    </>
+    </div>
   );
 }
 

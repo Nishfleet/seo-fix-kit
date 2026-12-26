@@ -526,7 +526,10 @@ function fixesMarkdown(report, groups, codeFiles = []) {
     if (group.fix) lines.push(`- Fix: ${group.fix}`);
     const topic = fixTopic(group.title);
     const where = whereToFix(topic, guide);
-    if (where) lines.push(`- Where in ${guide.name}: ${where}`);
+    if (where)
+      lines.push(
+        `- Where in ${/** @type {{ name: string }} @description a place to change is only named with a guide */ (guide).name}: ${where}`
+      );
     if (group.acceptance) lines.push(`- Done when: ${group.acceptance}`);
     const verify = verifyCommand(topic, group.pages[0] || report.url);
     if (verify) {

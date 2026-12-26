@@ -8,6 +8,7 @@ import { formatCount, formatDay, formatPercent } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}/clarity`;
 
@@ -185,7 +186,7 @@ export default function ClarityPanel({ reportId }) {
                 {state.busy ? "Importing…" : "Import now"}
               </BusyButton>
             )}
-            <button className="action-link" onClick={disconnect} type="button">
+            <button ref={handOnFocus} className="action-link" onClick={disconnect} type="button">
               Disconnect
             </button>
           </p>

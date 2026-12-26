@@ -16,6 +16,7 @@ import { REVIEW_SOURCES } from "../../../shared/review-sources.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { reviewSourcesQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const PROMPTS = {
   tripadvisor: { placeholder: "https://www.tripadvisor.com/Restaurant_Review-g…-d12345-…", button: "Add Tripadvisor" },
@@ -90,7 +91,7 @@ function SourceRow({ row, onRemove, busy }) {
   const rating = row.rating ? `${Number(row.rating).toFixed(1)}★` : "No rating yet";
   const pace = row.velocity ? ` · ${row.velocity.perMonth} new a month` : "";
   return (
-    <article className="keyword-rank-row">
+    <article ref={handOnFocus} className="keyword-rank-row">
       <div>
         <span>
           {REVIEW_SOURCES[row.source]}
@@ -219,7 +220,7 @@ export default function ReviewSources({ reportId, standalone = false }) {
         ))}
       {open.includes("facebook") &&
         (data.facebookPages.length ? (
-          <div className="review-link-row">
+          <div ref={handOnFocus} className="review-link-row">
             <select
               aria-label="Facebook Page"
               onChange={(event) => setInputs((current) => ({ ...current, facebook: event.target.value }))}

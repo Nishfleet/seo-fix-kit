@@ -4,6 +4,7 @@ import { addDoNotContact, fetchDoNotContact, removeDoNotContact } from "../../li
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const REASON_TONES = { opted_out: "bad", refused: "warn", manual: "neutral", imported: "neutral" };
 const SHOWN = 50;
@@ -139,7 +140,7 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
       {shown.length > 0 && (
         <ul className="dnc-entries" aria-label="Do-not-contact list">
           {shown.slice(0, SHOWN).map((row) => (
-            <li key={row.entry}>
+            <li ref={handOnFocus} key={row.entry}>
               <strong>{row.entry}</strong>
               <Badge tone={REASON_TONES[row.reason]}>{row.reasonLabel}</Badge>
               <small>

@@ -7,6 +7,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchAiFollowUps, trackAiFollowUp, updateAiVisibilitySite } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const engineList = (keys) => keys.map((key) => PROVIDER_LABELS[key] || key).join(", ");
 const answersText = (count) => `${count} answer${count === 1 ? "" : "s"}`;
@@ -53,6 +54,7 @@ export function AiFollowUps({ id }) {
                 <Badge tone="good">{row.trackedBy === "auto" ? "Tracked automatically" : "Tracked"}</Badge>
               ) : (
                 <BusyButton
+                  ref={handOnFocus}
                   className="text-button"
                   disabled={track.isPending || data.room < 1}
                   onClick={() => track.mutate(row.text)}

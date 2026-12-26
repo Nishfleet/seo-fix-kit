@@ -21,6 +21,8 @@ import {
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusRevealed } from "../../lib/focus-revealed.js";
 
 const PROVIDER_LABELS = { google: "Gmail", microsoft: "Outlook" };
 
@@ -222,6 +224,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
   }
 
   const [templateName, setTemplateName] = useState(null);
+  const templateButton = useFocusWhenGone(templateName !== null);
 
   async function saveAsTemplate() {
     if (!templateName?.trim()) return;
@@ -400,7 +403,12 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
           )}
         </BusyButton>
         {templateName === null ? (
-          <button className="app-button-secondary" onClick={() => setTemplateName("")} type="button">
+          <button
+            className="app-button-secondary"
+            onClick={() => setTemplateName("")}
+            ref={templateButton}
+            type="button"
+          >
             Save as template
           </button>
         ) : (
@@ -409,6 +417,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
               aria-label="Template name"
               onChange={(event) => setTemplateName(event.target.value)}
               placeholder="Template name"
+              ref={focusRevealed}
               value={templateName}
             />
             <BusyButton

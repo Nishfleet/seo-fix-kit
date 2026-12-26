@@ -8,6 +8,7 @@ import { TableExportMenu } from "./TableExportMenu.jsx";
 import { scoreClass } from "../../lib/score-tone.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const segmentsPath = (host) => `/api/sites/${encodeURIComponent(host)}/segments`;
 
@@ -64,6 +65,7 @@ function SegmentEditor({ initial, onSave, onCancel, busy, error }) {
     setRows(rows.map((row, position) => (position === index ? { ...row, [field]: value } : row)));
   return (
     <form
+      ref={handOnFocus}
       className="segment-editor"
       onSubmit={(event) => {
         event.preventDefault();
@@ -74,7 +76,7 @@ function SegmentEditor({ initial, onSave, onCancel, busy, error }) {
         A page goes in the first segment whose pattern its path starts with. Use * for any text, like /shop/*/sale.
       </p>
       {rows.map((row, index) => (
-        <div className="segment-editor-row" key={index}>
+        <div ref={handOnFocus} className="segment-editor-row" key={index}>
           <label>
             Name
             <input
@@ -161,7 +163,7 @@ export default function SegmentsPanel({ report, pages }) {
 
   if ((rows.length < 2 || newLook) && !saved && !editing) {
     return canEdit ? (
-      <p className="segments-start">
+      <p ref={handOnFocus} className="segments-start">
         <button className="text-button" onClick={() => setEditing(true)} type="button">
           {newLook ? "Group pages into your own segments →" : "Group pages into your own segments"}
         </button>

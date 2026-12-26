@@ -163,7 +163,7 @@ export const EXTRACTION_LIMITS = {
  */
 export async function runPageExtraction(page, rules, timeoutMs = EXTRACTION_TIMEOUT_MS) {
   if (!rules?.length) return null;
-  /** @type {number | null} */
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null;
   /** @type {Promise<null>} */
   const timedOut = new Promise((resolve) => {

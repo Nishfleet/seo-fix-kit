@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { Badge, EmptyState, LoadError } from "../../../components/AppStates.jsx";
 import { SidePanel } from "../../../components/SidePanel.jsx";
@@ -283,6 +283,7 @@ export function ProspectsNew() {
   const rows = prospects.data?.prospects || [];
   const done = rows.filter((row) => row.status === "done").length;
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
+  const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const words = query.trim().toLowerCase();
   const found = rows.filter(
@@ -332,11 +333,24 @@ export function ProspectsNew() {
           {start.data?.overLimit > 0 && (
             <StatusMessage tone="info">{`${start.data.overLimit} sites over the limit of 100 were left out.`}</StatusMessage>
           )}
-          <ListSearch label="Search prospects" onChange={onQuery} placeholder="Search by site" value={query} />
+          <ListSearch
+            ref={searchBox}
+            label="Search prospects"
+            onChange={onQuery}
+            placeholder="Search by site"
+            value={query}
+          />
           {words && !found.length && (
             <NoMatches
               actions={
-                <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+                <button
+                  className="rl-text-link"
+                  onClick={() => {
+                    onQuery("");
+                    searchBox.current?.focus();
+                  }}
+                  type="button"
+                >
                   Clear search
                 </button>
               }

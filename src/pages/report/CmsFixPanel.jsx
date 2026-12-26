@@ -15,6 +15,7 @@ import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const AiFixes = lazyWithPreload(() => import("./AiFixesPanel.jsx"));
 const MoreConnect = lazyWithPreload(() => import("./MoreCmsConnect.jsx"));
@@ -573,7 +574,7 @@ function ReturnNote({ notice }) {
  *   connected CMS, with a Disconnect that asks first */
 function ConnectedLine({ provider, label, busy, onDisconnect }) {
   return (
-    <p className="cms-connected-line">
+    <p ref={handOnFocus} className="cms-connected-line">
       <span>
         Connected to {PROVIDERS[provider]}: <strong>{label}</strong>
       </span>{" "}

@@ -11,6 +11,7 @@ import { serpInsightsQuery } from "./report-view-queries.js";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 function pagePath(url) {
   try {
@@ -52,7 +53,12 @@ function GroupBar({ reportId, selected, groups, onSaved, onClear }) {
   }
 
   return (
-    <div aria-label={`${plural(keywords.length, "keyword")} selected`} className="bulk-bar" role="toolbar">
+    <div
+      ref={handOnFocus}
+      aria-label={`${plural(keywords.length, "keyword")} selected`}
+      className="bulk-bar"
+      role="toolbar"
+    >
       <strong className="bulk-bar-count">{keywords.length} selected</strong>
       <label className="bulk-bar-field">
         <span>Group</span>

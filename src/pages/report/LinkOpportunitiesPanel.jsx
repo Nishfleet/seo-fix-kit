@@ -20,6 +20,7 @@ import { DoNotContactList } from "./DoNotContactList.jsx";
 import { VideoFacts } from "./VideoFacts.jsx";
 import { recentContactNote } from "../../../shared/do-not-contact.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
 
 const MAILBOX_OUTCOMES = {
   connected: "Mailbox connected. Outreach now sends from it.",
@@ -171,7 +172,7 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
         <p className="quiet-note">
           Outreach sends from {mailbox.mailbox.email} ({mailbox.mailbox.providerName}), up to {mailbox.dailyCap} a day.
           Replies are spotted automatically and stop the follow-ups.{" "}
-          <button className="text-button" onClick={disconnect} type="button">
+          <button ref={handOnFocus} className="text-button" onClick={disconnect} type="button">
             Disconnect
           </button>
         </p>

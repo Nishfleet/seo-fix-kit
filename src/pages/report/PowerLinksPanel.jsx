@@ -7,6 +7,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { powerLinksQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { focusIfLost } from "../../lib/focus-revealed.js";
 
 const SPOT_LABELS = {
   mention: "Links the words where the page already says them",
@@ -55,7 +57,7 @@ function Suggestion({ item, checked, sentence, onToggle, onSentence }) {
   );
 }
 
-function AppliedLinks({ reportId, application, onUndone }) {
+function AppliedLinks({ fresh, reportId, application, onUndone }) {
   const [state, setState] = useState(application.status);
   const [error, setError] = useState("");
   const undo = useMutation({
@@ -67,7 +69,12 @@ function AppliedLinks({ reportId, application, onUndone }) {
     onError: (caught) => setError(caught.message)
   });
   return (
-    <div className="power-link-done" aria-live="polite">
+    <div
+      aria-live="polite"
+      className="power-link-done"
+      ref={fresh || state === "rolled_back" ? focusIfLost : undefined}
+      tabIndex={-1}
+    >
       <StatusMessage tone="success">
         {state === "rolled_back"
           ? "Undone. The links were taken out again."
@@ -93,6 +100,7 @@ export default function PowerLinksPanel({ reportId }) {
   const [selected, setSelected] = useState(/** @type {Set<string> | null} */ (null));
   const [sentences, setSentences] = useState(/** @type {Record<string, string>} */ ({}));
   const [preview, setPreview] = useState(null);
+  const previewButton = useFocusWhenGone(Boolean(preview));
   const [applied, setApplied] = useState(null);
   const [error, setError] = useState("");
   const links = useQuery({ ...powerLinksQuery(reportId), enabled: Boolean(reportId) });
@@ -204,6 +212,7 @@ export default function PowerLinksPanel({ reportId }) {
           {error && <StatusMessage tone="error">{error}</StatusMessage>}
           {applied ? (
             <AppliedLinks
+              fresh={apply.isSuccess}
               application={applied}
               onUndone={() => queryClient.invalidateQueries({ queryKey: queryKeys.cmsFixes(reportId) })}
               reportId={reportId}
@@ -211,7 +220,7 @@ export default function PowerLinksPanel({ reportId }) {
           ) : !connection ? (
             <p className="quiet-note">Connect your CMS under One-click fixes to add these links for you.</p>
           ) : preview ? (
-            <div className="power-link-preview">
+            <div className="power-link-preview" ref={focusIfLost} tabIndex={-1}>
               {changedRows.length ? (
                 <p className="quiet-note">
                   {changedRows.length} page{changedRows.length === 1 ? "" : "s"} will change. Nothing is written until
@@ -245,6 +254,7 @@ export default function PowerLinksPanel({ reportId }) {
                 className="app-button"
                 disabled={!ops.length || invalid || loadPreview.isPending}
                 onClick={() => loadPreview.mutate()}
+                ref={previewButton}
                 type="button"
               >
                 {loadPreview.isPending

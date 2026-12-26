@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useCallback, useRef } from "react";
 import { QUESTION_KIND_LABELS, questionMix, questionsFromNotes } from "../../../shared/ai-question-mix.js";
 import { focusRevealed } from "../../lib/focus-revealed.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 
 /** @param {{ texts: string[], brand: any, rivals: string[] }} props */
 export function QuestionMix({ texts, brand, rivals }) {
@@ -30,20 +31,26 @@ export function NotesToQuestions({ chosen, id, onAdd }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [found, setFound] = useState(/** @type {string[] | null} */ (null));
+  const field = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
+  const shown = (found || []).filter((text) => !chosen.has(text.toLowerCase()));
+  const removal = useRemovalFocus(shown, field);
+  const takeField = useCallback((node) => {
+    field.current = node;
+    focusRevealed(node);
+  }, []);
   if (!open)
     return (
       <button className="text-button" onClick={() => setOpen(true)} type="button">
         Find questions in call notes, tickets or reviews
       </button>
     );
-  const shown = (found || []).filter((text) => !chosen.has(text.toLowerCase()));
   return (
     <div className="aiv-notes-questions">
       <label htmlFor={`aiv-notes-${id}`}>Paste sales-call notes, support tickets or reviews</label>
       <textarea
         id={`aiv-notes-${id}`}
         onChange={(event) => setNotes(event.target.value)}
-        ref={focusRevealed}
+        ref={takeField}
         rows={5}
         value={notes}
       />
@@ -64,7 +71,15 @@ export function NotesToQuestions({ chosen, id, onAdd }) {
           {shown.map((text) => (
             <li key={text}>
               <span>{text}</span>
-              <button className="text-button" onClick={() => onAdd(text)} type="button">
+              <button
+                className="text-button"
+                onClick={() => {
+                  removal.removing(text);
+                  onAdd(text);
+                }}
+                ref={removal.actionRef(text)}
+                type="button"
+              >
                 Add
               </button>
             </li>
