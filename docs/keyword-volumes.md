@@ -121,7 +121,7 @@ raise it when Google sunsets that version.
 
 On whenever `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` are set (the same keys
 as rank tracking and research), unless `KEYWORD_VOLUME_DATAFORSEO=false`.
-`keywords_data/google_ads/search_volume/live` costs about $0.075 per call of up
+`keywords_data/google_ads/search_volume/live` costs about $0.09 per call of up
 to 1,000 keywords, taken from the owner's monthly data allowance and the daily
 spend ceiling (vendor `dataforseo-volume`). Answers are cached for 30 days per
 market, so a keyword is bought at most once a month. Keywords Google Ads would

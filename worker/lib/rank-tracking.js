@@ -83,7 +83,7 @@ const DATAFORSEO_TIMEOUT_MS = 60_000;
 const CACHE_MS = 6 * 86_400_000;
 const CONCURRENCY = 4;
 export const SERP_COST_USD = 0.001;
-export const DATAFORSEO_COST_USD = 0.003;
+export const DATAFORSEO_COST_USD = LIVE_COST_USD.dataforseo;
 export const AI_MODE_COST_USD = 0.004;
 
 /** @param {Partial<Env> | null | undefined} env @param {string} market @param {string} hl */
