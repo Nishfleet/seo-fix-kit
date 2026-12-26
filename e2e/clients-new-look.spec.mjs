@@ -191,3 +191,23 @@ test("in the new look Clients keeps a long unnamed host on one line like Sites, 
   await expect(name).toHaveAttribute("title", longHost);
   expect(await name.textContent()).toBe(longHost);
 });
+
+test("in the new look an empty Proposals tab fills the page and leads to a report", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "proposals-empty");
+  await signIn(page, request, email);
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 70, daysAgo: 1, reportUrl: "https://client.example/" }
+  });
+
+  await page.goto("/beta/agency?look=new&tab=proposals");
+  const empty = page.locator(".agency-page .app-empty-state");
+  await expect(empty.getByRole("heading", { name: "No proposals yet" })).toBeVisible();
+  await expect(empty, "an empty tab fills the page").toHaveAttribute("data-size", "page");
+  await expect(empty.locator(".app-empty-art"), "it draws a priced proposal").toHaveAttribute("data-kind", "proposal");
+  await empty.getByRole("link", { name: "Open a report" }).click();
+  await expect(page).toHaveURL(/\/beta\/reports/);
+});
