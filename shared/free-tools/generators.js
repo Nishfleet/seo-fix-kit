@@ -235,7 +235,7 @@ function twitterHandle(value) {
   if (/^\w{1,15}$/.test(name)) return { handle: `@${name}`, notes: [] };
   return {
     handle: "",
-    notes: [error(`"${typed}" is not an X username (letters, numbers and _, up to 15), so it was left out.`)]
+    notes: [error(`"${typed}" is not an X username and was left out.`)]
   };
 }
 
@@ -378,7 +378,7 @@ export function openGraph(values) {
   const shown = previewImage(image, url);
   notes.push(...twitter.notes);
   if (locale && !/^[a-z]{2,3}_[A-Z]{2}$/.test(locale))
-    notes.push(error(`"${locale}" is not a locale, so it was left out. Use language_COUNTRY, like en_US.`));
+    notes.push(error(`"${locale}" was left out. Write a locale like en_US.`));
   notes.push(...urlNote("page URL", url));
   if (image && shown && shown !== image)
     notes.push(error(`The image URL "${image}" is relative. Apps need the full address: ${shown}`));
@@ -582,7 +582,7 @@ export function schemaMarkup(values) {
           }))
       };
       if (!faq.length) notes.push(error("Add at least one question and answer."));
-      for (const { q, a } of faq) if (!a) notes.push(error(`"${q}" has no answer, so it was left out.`));
+      for (const { q, a } of faq) if (!a) notes.push(error(`"${q}" has no answer and was left out.`));
       notes.push(
         info(
           "Google stopped showing FAQ rich results on 7 May 2026. The markup still helps Google, Bing and AI answer engines read your questions and answers."
@@ -629,8 +629,8 @@ export function schemaMarkup(values) {
       need("a start date", values.startDate);
       if (!online) {
         need("a venue name", values.venue);
-        need("the venue's city or street address", clean(values.city) || clean(values.street));
-      } else need("the page URL where people join", url);
+        need("a venue address", clean(values.city) || clean(values.street));
+      } else need("the event URL", url);
       break;
     }
     case "Person":
@@ -691,7 +691,7 @@ export function schemaMarkup(values) {
   }
   const currency = clean(values.currency).toUpperCase();
   if (clean(values.price) && currency && !/^[A-Z]{3}$/.test(currency))
-    notes.push(error(`"${currency}" is not a currency code. Use three letters, like USD or EUR.`));
+    notes.push(error(`"${currency}" is not a currency code, like USD or EUR.`));
   const json = JSON.stringify({ "@context": "https://schema.org", ...compact(data) }, null, 2).replace(/</g, "\\u003c");
   return result({
     code: `<script type="application/ld+json">\n${json}\n</script>`,
@@ -736,7 +736,7 @@ export function robotsTxt(values) {
       const typed = line.replace(/^(?:dis)?allow\s*:\s*/i, "");
       let path = isAbsoluteUrl(typed) ? pathAndQuery(typed) : typed;
       if (path && !/^[/*]/.test(path)) {
-        notes.push(warn(`"${typed}" was written as "/${path}" (paths start with /).`));
+        notes.push(warn(`"${typed}" was written as "/${path}".`));
         path = `/${path}`;
       }
       return path.replace(/\s/g, "%20");
@@ -1249,7 +1249,7 @@ export function sitemapXml(values) {
       )
     );
   else if (new Set(unique.map((url) => new URL(url).protocol)).size > 1)
-    notes.push(error("The URLs mix http and https. A sitemap may only list one of them: use the https addresses."));
+    notes.push(error("Use https addresses only, not a mix."));
   if (unique.length > 50000)
     notes.push(error("A sitemap holds at most 50,000 URLs. Split it and add a sitemap index."));
   if (typed && !lastmod) notes.push(error("The last-modified date must look like 2026-10-13, so it was left out."));
@@ -1447,7 +1447,7 @@ function domainEntry(typed) {
   try {
     const { hostname } = new URL(/^https?:\/\//i.test(typed) ? typed : `http://${typed.replace(/^\*\./, "")}`);
     const host = hostname.replace(/^www\./, "").replace(/\.$/, "");
-    return /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(host) && /\.[a-z][a-z0-9-]+$/.test(host) ? `domain:${host}` : "";
+    return /^([a-z0-9_-]+\.)+[a-z][a-z0-9-]+$/.test(host) ? `domain:${host}` : "";
   } catch {
     return "";
   }
@@ -1468,7 +1468,7 @@ export function disavow(values) {
       entry = values.mode === "domain" ? domainEntry(typed) : typed.replace(/\s/g, percentEncode);
     else if (asDomain || !/[/?#@]/.test(typed)) entry = domainEntry(typed);
     if (!entry) {
-      notes.push(error(`"${line}" is neither a full URL nor a domain, so it was left out. Put one on each line.`));
+      notes.push(error(`"${line}" is not a URL or domain, so it was left out.`));
       continue;
     }
     if (seen.has(entry)) continue;

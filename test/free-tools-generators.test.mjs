@@ -411,7 +411,7 @@ test("disavow: domains are normalized and deduplicated, URLs kept, and junk line
     note: "Paid links\nfrom 2024"
   });
   assert.equal(result.code, "# Paid links from 2024\ndomain:spam.example\nhttps://bad.example/page\n");
-  assert.ok(has(result, "error", /"not a link" is neither a full URL nor a domain/));
+  assert.ok(has(result, "error", /"not a link" is not a URL or domain/));
   assert.equal(disavow({ entries: "https://www.bad.example/page", mode: "domain" }).code, "domain:bad.example\n");
 });
 
