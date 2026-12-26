@@ -1,13 +1,14 @@
 import { lastPathSegment, storedText } from "./head-html.js";
 import { languageName, localeCandidate, matchLocale, siteLocales, translatedRefusal } from "./locale.js";
+import { versionConflict } from "./ops.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
 /** @typedef {import("./types").PageFetcher} PageFetcher */
 /** @typedef {import("./types").StatusError} StatusError */
 /** @typedef {import("./types").FixConnection<{ projectId: string, dataset: string, locale?: string }, { token: string }>} SanityConnection */
-/** @typedef {import("./types").FixTarget & { id: string, paths: Record<string, string>, jsonObject?: boolean }} SanityTarget @description jsonObject: the document keeps its JSON-LD as an object, not a string */
-/** @typedef {{ result?: unknown, message?: unknown, error?: { description?: unknown } }} SanityResponse */
-/** @typedef {{ _id?: string, _type?: string, title?: unknown, name?: unknown }} SanityDoc */
+/** @typedef {import("./types").FixTarget & { id: string, paths: Record<string, string>, jsonObject?: boolean, rev?: string, own?: Record<string, string> }} SanityTarget @description jsonObject: the document keeps its JSON-LD as an object, not a string. rev: "id@_rev" as last read. own: draft fields the owner had edited themselves, which we leave alone */
+/** @typedef {{ transactionId?: string, result?: unknown, message?: unknown, error?: { description?: unknown } }} SanityResponse */
+/** @typedef {{ _id?: string, _rev?: string, _type?: string, title?: unknown, name?: unknown }} SanityDoc */
 
 export const SANITY_API_VERSION = "v2025-02-19";
 export const SANITY_PROJECT = /^[a-z0-9]{6,16}$/;
@@ -90,9 +91,10 @@ export async function sanityJson(request, connection, method, path, body = undef
 
 /** @param {SanityConnection} connection
  * @param {string} groq
- * @param {Record<string, unknown>} [params] */
-const query = (connection, groq, params = {}) => {
-  const search = new URLSearchParams({ query: groq });
+ * @param {Record<string, unknown>} [params]
+ * @param {"published" | "raw"} [perspective] raw includes drafts; this API version hides them by default */
+const query = (connection, groq, params = {}, perspective = "published") => {
+  const search = new URLSearchParams({ query: groq, perspective });
   for (const [key, value] of Object.entries(params)) search.set(`$${key}`, JSON.stringify(value));
   return `query/${encodeURIComponent(connection.meta.dataset)}?${search}`;
 };
@@ -102,8 +104,15 @@ const query = (connection, groq, params = {}) => {
 export function createSanityAdapter({ request, fetchPage }) {
   /** @param {SanityConnection} connection
    * @param {string} id */
-  const load = async (connection, id) =>
-    (await sanityJson(request, connection, "GET", query(connection, "*[_id == $id][0]", { id })))?.result || null;
+  const load = async (connection, id, perspective = /** @type {"published" | "raw"} */ ("published")) => {
+    const path = query(connection, "*[_id == $id][0]", { id }, perspective);
+    return /** @type {SanityDoc | null} @description one document or nothing */ (
+      (await sanityJson(request, connection, "GET", path))?.result || null
+    );
+  };
+  /** @description Revisions our own writes replaced, so two addresses of one document don't refuse each other.
+   * @type {Map<string, string>} */
+  const ours = new Map();
   return {
     provider: "sanity",
     label: "Sanity",
@@ -182,6 +191,7 @@ export function createSanityAdapter({ request, fetchPage }) {
     async read(connection, target, keys) {
       const doc = await load(connection, target.id);
       if (!doc) throw new Error("Sanity has no published document with that ID any more.");
+      target.rev = `${target.id}@${doc._rev}`;
       return Object.fromEntries(
         keys.map((key) => {
           const value = at(doc, target.paths[key]);
@@ -203,11 +213,58 @@ export function createSanityAdapter({ request, fetchPage }) {
         if (value === null) unset.push(path);
         else set[path] = key === "jsonLd" && target.jsonObject ? JSON.parse(value) : value;
       }
-      await sanityJson(request, connection, "POST", `mutate/${encodeURIComponent(connection.meta.dataset)}`, {
-        mutations: [
-          { patch: { id: target.id, ...(Object.keys(set).length ? { set } : {}), ...(unset.length ? { unset } : {}) } }
-        ]
+      const doc = await load(connection, target.id);
+      const current = `${target.id}@${doc?._rev}`;
+      let seen = target.rev;
+      while (seen && ours.has(seen)) seen = ours.get(seen);
+      const moved = "This Sanity document changed since we read it.";
+      if (!doc || (seen && seen !== current)) throw versionConflict(moved);
+      /** @description Publishing a draft replaces the published document, so a draft field that still matches the published one is changed with it, in one transaction. One the owner edited is theirs. */
+      const draft = await load(connection, `drafts.${target.id}`, "raw");
+      /** @type {Record<string, unknown>} */
+      const draftSet = {};
+      /** @type {string[]} */
+      const draftUnset = [];
+      for (const path of [...Object.keys(set), ...unset]) {
+        if (!draft) break;
+        const held = JSON.stringify(at(draft, path));
+        const parent = path.includes(".") ? at(draft, path.slice(0, path.lastIndexOf("."))) : draft;
+        if (target.own && Object.hasOwn(target.own, path) && target.own[path] === held) continue;
+        if (held !== JSON.stringify(at(doc, path)) || !parent || typeof parent !== "object") {
+          target.own = { ...target.own, [path]: held };
+          continue;
+        }
+        if (Object.hasOwn(set, path)) draftSet[path] = set[path];
+        else draftUnset.push(path);
+      }
+      /** @param {string} id
+       * @param {string | undefined} rev
+       * @param {Record<string, unknown>} values
+       * @param {string[]} removed */
+      const patch = (id, rev, values, removed) => ({
+        patch: {
+          id,
+          ...(rev ? { ifRevisionID: rev } : {}),
+          ...(Object.keys(values).length ? { set: values } : {}),
+          ...(removed.length ? { unset: removed } : {})
+        }
       });
+      const mutations = [patch(target.id, doc._rev, set, unset)];
+      if (draft && (Object.keys(draftSet).length || draftUnset.length))
+        mutations.push(patch(`drafts.${target.id}`, draft._rev, draftSet, draftUnset));
+      try {
+        const saved = await sanityJson(
+          request,
+          connection,
+          "POST",
+          `mutate/${encodeURIComponent(connection.meta.dataset)}`,
+          { mutations }
+        );
+        if (saved?.transactionId) ours.set(current, `${target.id}@${saved.transactionId}`);
+      } catch (error) {
+        if (/** @type {StatusError} */ (error).status === 409) throw versionConflict(moved);
+        throw error;
+      }
     }
   };
 }

@@ -13,6 +13,7 @@ import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { EdgeFixes } from "./EdgeFixes.jsx";
 import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
+import UndoLimits from "./UndoLimits.jsx";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
@@ -464,6 +465,19 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
     onSuccess: onChange,
     onError: (caught) => setError(caught.message)
   });
+  const undoCheck = useMutation({
+    mutationFn: () => cmsFixAction(reportId, `${application.id}/rollback?check=1`),
+    onSuccess: (answer) => {
+      if (!answer.limits?.length) act.mutate("rollback");
+    },
+    onError: (caught) => setError(caught.message)
+  });
+  const limits = undoCheck.data?.limits || [];
+  const undo = () => {
+    setError("");
+    undoCheck.mutate();
+  };
+  const undoing = act.isPending || undoCheck.isPending;
   const fixed = (application.rerun?.issues || []).filter((issue) => issue.fixed).length;
   const storedDifferently =
     application.status === "applied" ? application.changes.filter((change) => change.requested !== undefined) : [];
@@ -556,25 +570,36 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
           >
             Check it worked
           </BusyButton>
-          <BusyButton
-            className="app-button-secondary"
-            disabled={act.isPending}
-            onClick={() => act.mutate("rollback")}
-            type="button"
-          >
+          <BusyButton className="app-button-secondary" disabled={undoing} onClick={undo} type="button">
             Undo
           </BusyButton>
         </div>
       )}
       {(application.status === "partially_rolled_back" || application.status === "partially_applied") && (
-        <BusyButton
-          className="app-button-secondary"
-          disabled={act.isPending}
-          onClick={() => act.mutate("rollback")}
-          type="button"
-        >
+        <BusyButton className="app-button-secondary" disabled={undoing} onClick={undo} type="button">
           {application.status === "partially_applied" ? "Undo what was applied" : "Try undo again"}
         </BusyButton>
+      )}
+      {limits.length > 0 && (application.status === "applied" || application.status.startsWith("partially")) && (
+        <div>
+          <UndoLimits limits={limits} />
+          <div className="cms-actions">
+            <BusyButton
+              className="app-button-secondary"
+              disabled={act.isPending}
+              onClick={() => {
+                undoCheck.reset();
+                act.mutate("rollback");
+              }}
+              type="button"
+            >
+              Undo what can be undone
+            </BusyButton>
+            <button className="app-button-secondary" onClick={() => undoCheck.reset()} type="button">
+              Keep the changes
+            </button>
+          </div>
+        </div>
       )}
     </li>
   );

@@ -231,13 +231,16 @@ const SHOT_STYLE = `
       :root[data-look="new"] .feature-list li { align-content: start; background: #fff; border-color: #dbe2eb; }
       :root[data-look="new"] .feature-shot-frame { background: #fff; border-color: #dbe2eb; }
       @media (min-width: 901px) { :root[data-look="new"] .feature-shot-frame { background: #f5f7fa; border: 0; padding: 32px; } :root[data-look="new"] .feature-shot img { background: #fff; border-radius: 8px; } }
-      @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }`;
+      @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }
+      @media (max-width: 480px) { .feature-list img { max-width: min(100%, 296px); } }`;
 
 const PHONE_SHOT = "(max-width: 900px)";
 const SMALL_SHOT = "(max-width: 374px)";
 const CARD_SHOT = { width: 716, height: 537 };
+const PHONE_CARD = "(max-width: 480px)";
+const PHONE_CARD_SHOT = { width: 560, height: 420 };
 
-/** @param {FeatureShot} shot @param {"small" | "phone" | "card"} kind */
+/** @param {FeatureShot} shot @param {"small" | "phone" | "card" | "card-phone"} kind */
 const variant = (shot, kind) => shot.src.replace(/\.webp$/, `-${kind}.webp`);
 
 /** @param {string} src */
@@ -255,6 +258,10 @@ const shotHtml = (shot, eager) => `
         <div class="feature-shot-frame"><picture><source media="${SMALL_SHOT}" srcset="${variant(shot, "small")}" width="${shot.small.width}" height="${shot.small.height}" /><source media="${PHONE_SHOT}" srcset="${variant(shot, "phone")}" width="${shot.phone.width}" height="${shot.phone.height}" /><img src="${shot.src}" width="${shot.width}" height="${shot.height}" alt="${escapeHtml(shot.alt)}" srcset="${twice(shot.src)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></picture></div>
         <figcaption>${escapeHtml(shot.caption)}</figcaption>
       </figure>`;
+
+/** @param {FeatureShot} shot @param {boolean} first */
+const cardPicture = (shot, first) =>
+  `<picture><source media="${PHONE_CARD}" srcset="${variant(shot, "card-phone")}" width="${PHONE_CARD_SHOT.width}" height="${PHONE_CARD_SHOT.height}" /><img src="${variant(shot, "card")}" srcset="${twice(variant(shot, "card"))}" width="${CARD_SHOT.width}" height="${CARD_SHOT.height}" alt=""${first ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async" /></picture>`;
 
 /** @param {string[]} items */
 const list = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
@@ -323,8 +330,8 @@ export const featuresIndexHtml = (origin) =>
     nextSteps: false,
     body: `
       <ul class="feature-list" aria-label="Features">${FEATURE_PAGES.map(
-        (page) => `
-        <li><img src="${variant(page.shot, "card")}" srcset="${twice(variant(page.shot, "card"))}" width="${CARD_SHOT.width}" height="${CARD_SHOT.height}" alt="" loading="lazy" decoding="async" /><h2><a href="${origin}/features/${page.slug}">${escapeHtml(page.name)}</a></h2><p>${escapeHtml(page.summary)}</p><p class="feature-plan">Comes with ${escapeHtml(page.plans)}.</p></li>`
+        (page, index) => `
+        <li>${cardPicture(page.shot, index === 0)}<h2><a href="${origin}/features/${page.slug}">${escapeHtml(page.name)}</a></h2><p>${escapeHtml(page.summary)}</p><p class="feature-plan">Comes with ${escapeHtml(page.plans)}.</p></li>`
       ).join("")}
       </ul>
       <p class="feature-see">See <a href="${origin}/pricing#plans">plans and prices</a> or <a href="${origin}/demo">a sample report</a>.</p>`

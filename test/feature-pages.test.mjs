@@ -72,7 +72,8 @@ for (const page of FEATURE_PAGES) {
       [page.shot.src, { width: page.shot.width, height: page.shot.height }],
       [phone, page.shot.phone],
       [small, page.shot.small],
-      [page.shot.src.replace(/\.webp$/, "-card.webp"), { width: 716, height: 537 }]
+      [page.shot.src.replace(/\.webp$/, "-card.webp"), { width: 716, height: 537 }],
+      [page.shot.src.replace(/\.webp$/, "-card-phone.webp"), { width: 560, height: 420 }]
     ]) {
       const file = new URL(`../public${src}`, import.meta.url);
       assert.ok(existsSync(file), src);

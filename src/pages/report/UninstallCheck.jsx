@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { loadUninstallCheck, revertAllCmsFixes } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import UndoLimits from "./UndoLimits.jsx";
 
 export default function UninstallCheck({ connectionId, onReverted }) {
   const [open, setOpen] = useState(false);
@@ -37,6 +38,7 @@ export default function UninstallCheck({ connectionId, onReverted }) {
                   </li>
                 ))}
               </ul>
+              {data.limits?.length > 0 && <UndoLimits limits={data.limits} />}
               <BusyButton
                 className="app-button"
                 disabled={revert.isPending}
@@ -56,6 +58,7 @@ export default function UninstallCheck({ connectionId, onReverted }) {
                 <> {revert.data.changedSince} were edited in your CMS since, so we left them.</>
               )}
               {revert.data.publishHeld && <> {revert.data.publishHeld}</>}
+              {revert.data.stillLive && <> {revert.data.stillLive}</>}
             </p>
           )}
           {revert.error && (
