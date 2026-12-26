@@ -33,6 +33,7 @@ const nextFrames = (page) =>
 /** @description Every frame drew either nothing yet or the tab's final set of headings and rows, in final order.
  * @param {import("@playwright/test").Page} page */
 const partialDraws = async (page) => {
+  await nextFrames(page);
   const frames = /** @type {string[][]} */ (await page.evaluate(() => /** @type {any} */ (window).panelFrames));
   const final = frames.at(-1) || [];
   expect(final.length).toBeGreaterThan(0);
