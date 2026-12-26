@@ -30,7 +30,7 @@ import {
 /** @typedef {ReturnType<typeof metaTags> | ReturnType<typeof serpPreview> | ReturnType<typeof openGraph> | ReturnType<typeof schemaMarkup> | ReturnType<typeof robotsTxt> | ReturnType<typeof robotsTest> | ReturnType<typeof llmsTxt> | ReturnType<typeof hreflang> | ReturnType<typeof redirects> | ReturnType<typeof sitemapXml> | ReturnType<typeof utmLink> | ReturnType<typeof wordCount> | ReturnType<typeof keywordDensity> | ReturnType<typeof disavow> | ReturnType<typeof redirectCheck> | ReturnType<typeof headerCheck> | ReturnType<typeof indexabilityCheck> | ReturnType<typeof aiCrawlerCheck> | ReturnType<typeof structuredDataCheck> | ReturnType<typeof vitalsCheck>} ToolOutput */
 /** @typedef {(values: ToolValues, measure?: TextMeasure, data?: LiveToolData | null) => ToolOutput} ToolGenerate */
 /** @typedef {{ value: string, label: string }} ToolOption */
-/** @typedef {{ placeholder?: string, rows?: number, wide?: boolean, lines?: boolean, help?: string, showWhen?: { field: string, values: string[] } }} FieldExtra */
+/** @typedef {{ placeholder?: string, rows?: number, wide?: boolean, lines?: boolean, refusable?: boolean, help?: string, showWhen?: { field: string, values: string[] } }} FieldExtra */
 /** @typedef {{ name: string, label: string, type: string, value: string, options?: ToolOption[] } & FieldExtra} ToolField */
 /** @typedef {{ slug: string, category: string, name: string, short: string, title: string, description: string, lead: string, generate?: ToolGenerate, live?: boolean, checklist?: boolean, fields: ToolField[], howTo: string[], faq: { q: string, a: string }[], related: string[], examples?: Record<string, Record<string, string>> }} FreeTool */
 
@@ -264,12 +264,12 @@ export const FREE_TOOLS = [
         "robots",
         "Search engines may",
         opts(
-          ["index, follow", "Index and follow links"],
-          ["noindex, follow", "Not index, but follow links"],
-          ["noindex, nofollow", "Not index or follow links"]
+          ["index, follow", "Index page and links"],
+          ["noindex, follow", "Skip page, follow links"],
+          ["noindex, nofollow", "Skip page and links"]
         )
       ),
-      select("type", "Page type", opts(["website", "Website or product page"], ["article", "Article or blog post"]))
+      select("type", "Page type", opts(["website", "Web or product page"], ["article", "Article or blog post"]))
     ],
     howTo: [
       "Write a title under 60 characters that says what the page is and who it’s for.",
@@ -523,15 +523,11 @@ export const FREE_TOOLS = [
     lead: "This robots.txt generator writes rules that decide separately whether AI assistants may read your pages to answer questions and whether AI companies may use them for training.",
     generate: robotsTxt,
     fields: [
-      select(
-        "access",
-        "Search engines",
-        opts(["allow", "Allow all"], ["block", "Block everything (staging sites only)"])
-      ),
+      select("access", "Search engines", opts(["allow", "Allow all"], ["block", "Block all (staging only)"])),
       select(
         "aiSearch",
         "AI search and assistants",
-        opts(["allow", "Allow: can cite you in answers"], ["block", "Block"]),
+        opts(["allow", "Allow (can cite you)"], ["block", "Block"]),
         "allow",
         { help: "ChatGPT search, Claude, Perplexity fetching pages to answer questions." }
       ),
@@ -589,15 +585,19 @@ export const FREE_TOOLS = [
         opts(
           ["Googlebot", "Googlebot"],
           ["Bingbot", "Bingbot"],
-          ["OAI-SearchBot", "OAI-SearchBot (ChatGPT search)"],
-          ["GPTBot", "GPTBot (OpenAI training)"],
+          ["OAI-SearchBot", "OAI-SearchBot"],
+          ["GPTBot", "GPTBot (training)"],
           ["Claude-SearchBot", "Claude-SearchBot"],
-          ["ClaudeBot", "ClaudeBot (Anthropic training)"],
+          ["ClaudeBot", "ClaudeBot (training)"],
           ["PerplexityBot", "PerplexityBot"],
-          ["Google-Extended", "Google-Extended (Gemini training)"]
-        )
+          ["Google-Extended", "Google-Extended"]
+        ),
+        "Googlebot",
+        {
+          help: "OAI-SearchBot serves ChatGPT search. GPTBot (OpenAI), ClaudeBot (Anthropic) and Google-Extended (Gemini) cover model training."
+        }
       ),
-      text("path", "URL or path", "/checkout/help")
+      text("path", "URL or path", "/checkout/help", { refusable: true })
     ],
     howTo: [
       "Open yourdomain.com/robots.txt and paste its contents.",
@@ -724,7 +724,7 @@ export const FREE_TOOLS = [
         opts(
           ["apache", "Apache (.htaccess)"],
           ["nginx", "Nginx"],
-          ["netlify", "Netlify or Cloudflare Pages (_redirects)"],
+          ["netlify", "Netlify or Cloudflare"],
           ["vercel", "Vercel (vercel.json)"],
           ["nextjs", "Next.js (next.config.js)"]
         )
@@ -735,9 +735,11 @@ export const FREE_TOOLS = [
         opts(
           ["301", "301 permanent"],
           ["302", "302 temporary"],
-          ["308", "308 permanent (keeps method)"],
-          ["307", "307 temporary (keeps method)"]
-        )
+          ["308", "308 permanent (strict)"],
+          ["307", "307 temporary (strict)"]
+        ),
+        "301",
+        { help: "Strict types (307, 308) keep the request method, so a form post stays a post." }
       )
     ],
     howTo: [

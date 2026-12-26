@@ -173,7 +173,9 @@ test("every line of a generated robots.txt is a record crawlers read", () => {
 test("the robots.txt tester reads any file and matches paths however they are encoded", () => {
   fc.assert(
     fc.property(fc.record({ robots: rows(text), userAgent: text, path: address }), (values) => {
-      assert.equal(typeof robotsTest(values).preview.ok, "boolean");
+      const { preview, notes } = robotsTest(values);
+      if (preview) assert.equal(typeof preview.ok, "boolean");
+      else assert.ok(notes.some((note) => note.field === "path"));
     }),
     RUNS
   );

@@ -5,7 +5,7 @@ import { isFieldVisible } from "./catalog.js";
 /** @typedef {{ label?: unknown, value?: unknown, tone?: string, wide?: boolean }} StatRow */
 /** @typedef {Record<string, unknown>} TableRow */
 /** @typedef {{ key: string, label: string }} Column */
-/** @typedef {{ level: "fail" | "error" | "warn" | "info", text?: unknown, href?: string, retry?: boolean }} Note */
+/** @typedef {{ level: "fail" | "error" | "warn" | "info", text?: unknown, href?: string, retry?: boolean, field?: string }} Note */
 /** @typedef {{ kind: string, title?: string, description?: string, url?: string, image?: string, large?: boolean,
  *   badImage?: boolean, measurements?: Detail[], ok?: boolean, headline?: string, details?: Detail[], rows?: StatRow[],
  *   summary?: string | null, tables?: { title?: string, rows: TableRow[] }[] }} Preview */
@@ -77,7 +77,7 @@ export function renderFields(tool, values) {
       return `<div class="tool-field${wide}" data-field="${esc(field.name)}"${hidden}>
           <label for="${id}">${esc(field.label)}</label>
           ${fieldControl(field, values[field.name] ?? "", id)}
-          ${help}${tool.live ? `<p class="tool-field-error" id="${id}-error" role="alert" hidden></p>` : ""}
+          ${help}${tool.live || field.refusable ? `<p class="tool-field-error" id="${id}-error"${tool.live ? ' role="alert"' : ""} hidden></p>` : ""}
         </div>`;
     })
     .join("\n        ");

@@ -95,6 +95,9 @@ function wireTool(root, tool) {
       if (wrapper) wrapper.hidden = !isFieldVisible(field, values);
     }
     const result = tool.generate(values, measure, liveData);
+    for (const field of tool.fields)
+      if (field.refusable)
+        showFieldError(field.name, result.notes.find((note) => note.field === field.name)?.text || "");
     lastCode = result.code;
     lastFilename = result.filename;
     const html = renderOutput(result, { measure, countTips: newLook });
@@ -114,10 +117,10 @@ function wireTool(root, tool) {
             : "Updated.";
   }
 
-  function showFieldError(text) {
-    const box = form.querySelector(".tool-field-error");
+  function showFieldError(name, text) {
+    const box = form.querySelector(`#tool-${name}-error`);
     if (!box) return;
-    const input = box.parentElement.querySelector("input");
+    const input = form.elements.namedItem(name);
     box.textContent = text;
     box.hidden = !text;
     for (const [name, value] of [
@@ -165,7 +168,7 @@ function wireTool(root, tool) {
     const address = String(values.url || "").trim();
     const invalid = publicUrlError(address);
     if (invalid) {
-      showFieldError(invalid);
+      showFieldError("url", invalid);
       form.querySelector("input")?.focus();
       return invalid;
     }
@@ -214,7 +217,7 @@ function wireTool(root, tool) {
     }
     if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
-    showFieldError(liveData?.invalid ? liveData.error || "" : "");
+    showFieldError("url", liveData?.invalid ? liveData.error || "" : "");
     busy = false;
     button.removeAttribute("aria-disabled");
     button.innerHTML = label;

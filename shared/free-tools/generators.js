@@ -4,7 +4,7 @@ import { words } from "../words.js";
 export { words };
 
 /** @typedef {Record<string, unknown>} ToolValues */
-/** @typedef {{ level: "warn" | "error" | "info", text: string }} ToolNote */
+/** @typedef {{ level: "warn" | "error" | "info", text: string, field?: string }} ToolNote */
 /** @typedef {(text: string, font?: string) => number} TextMeasure */
 /** @typedef {{ type: string, path: string }} RobotsRule */
 /** @typedef {{ agents: string[], rules: RobotsRule[] }} RobotsGroup */
@@ -282,6 +282,7 @@ export function metaTags(values) {
   if (!typedImage) notes.push(info("Add a share image (1200 × 630 px) so links look good on social apps and chat."));
   if (robots.includes("noindex")) notes.push(warn("noindex keeps this page out of Google. Use it only on purpose."));
   return result({
+    unusable: !title || !description,
     code,
     language: "html",
     filename: "meta-tags.html",
@@ -392,6 +393,7 @@ export function openGraph(values) {
   else notes.push(...urlNote("image URL", typedImage));
   if (!typedUrl) notes.push(warn("Add og:url so shares of different addresses count as one page."));
   return result({
+    unusable: !title,
     code: tags.join("\n"),
     language: "html",
     filename: "open-graph.html",
@@ -521,9 +523,15 @@ export function schemaMarkup(values) {
   const sameAs = profiles.filter(isAbsoluteUrl);
   const notes = [];
   let data;
+  let incomplete = false;
+  /** @param {string} text */
+  const missing = (text) => {
+    incomplete = true;
+    notes.push(error(text));
+  };
   /** @param {string} label @param {unknown} value */
   const need = (label, value) => {
-    if (!clean(value)) notes.push(error(`${type} needs ${label} for Google to use it.`));
+    if (!clean(value)) missing(`${type} needs ${label} for Google to use it.`);
   };
   switch (type) {
     case "LocalBusiness":
@@ -581,7 +589,7 @@ export function schemaMarkup(values) {
           : null
       };
       need("a name", name);
-      if (!clean(values.price)) notes.push(error("Product rich results need a price (or reviews or a rating)."));
+      if (!clean(values.price)) missing("Product rich results need a price (or reviews or a rating).");
       notes.push(...priceNotes);
       if (!typedImage) notes.push(warn("Google recommends a product image."));
       break;
@@ -598,6 +606,7 @@ export function schemaMarkup(values) {
             acceptedAnswer: { "@type": "Answer", text: a }
           }))
       };
+      if (!faq.some(({ a }) => a)) incomplete = true;
       if (!faq.length) notes.push(error("Add at least one question and answer."));
       for (const { q, a } of faq) if (!a) notes.push(error(`"${q}" has no answer and was left out.`));
       notes.push(
@@ -618,10 +627,17 @@ export function schemaMarkup(values) {
           item: absoluteOnly(item) || undefined
         }))
       };
+      if (!crumbs.some(([crumbName]) => crumbName)) incomplete = true;
       if (crumbs.length < 2) notes.push(warn("Breadcrumbs usually have at least two levels."));
       crumbs.forEach(([crumbName, item], index) => {
         if (index < crumbs.length - 1 && !item)
-          notes.push(error(`"${crumbName}" needs a URL (only the last level may skip it).`));
+          notes.push(
+            error(
+              crumbName
+                ? `"${crumbName}" needs a URL (only the last level may skip it).`
+                : "A line has no name or URL. Write: Name | https://example.com/page"
+            )
+          );
         if (item && !isAbsoluteUrl(item)) notes.push(error(`"${item}" must be a full URL.`));
       });
       break;
@@ -712,6 +728,7 @@ export function schemaMarkup(values) {
     notes.push(error(`"${currency}" is not a currency code, like USD or EUR.`));
   const json = JSON.stringify({ "@context": "https://schema.org", ...compact(data) }, null, 2).replace(/</g, "\\u003c");
   return result({
+    unusable: incomplete,
     code: `<script type="application/ld+json">\n${json}\n</script>`,
     language: "html",
     filename: `${type.toLowerCase()}-schema.html`,
@@ -896,13 +913,25 @@ export function agentDecision(groups, agent, path) {
   return usage.matchedAgent === TRAINING_USAGE_TOKEN && !usage.allowed ? { ...usage, usageToken: true } : own;
 }
 
+/** @param {string} typed */
+function testedPath(typed) {
+  if (!typed) return "/";
+  if (isAbsoluteUrl(typed)) return pathAndQuery(typed);
+  if (typed.startsWith("/")) return typed;
+  if (/\s/.test(typed) || /^[a-z][a-z\d+.-]*:/i.test(typed)) return "";
+  return `/${typed}`;
+}
+
 /** @param {ToolValues} values */
 export function robotsTest(values) {
   const groups = parseRobots(values.robots);
   const agent = clean(values.userAgent) || "Googlebot";
-  let path = clean(values.path) || "/";
-  if (isAbsoluteUrl(path)) path = pathAndQuery(path);
-  if (!path.startsWith("/")) path = `/${path}`;
+  const path = testedPath(clean(values.path));
+  if (!path)
+    return result({
+      empty: !clean(values.robots),
+      notes: [{ ...error("Enter a path starting with / or a full http or https URL."), field: "path" }]
+    });
   const { allowed, winner, matchedAgent, usageToken } = agentDecision(groups, agent, path);
   const notes = [];
   if (usageToken)
@@ -984,7 +1013,13 @@ export function llmsTxt(values) {
     }
     const { title, url, note } = llmsLink(line.replace(/^[-*+]\s+/, ""));
     if (!isAbsoluteUrl(url)) {
-      notes.push(error(`"${title}" needs a full URL, like "${title} | https://example.com/page".`));
+      notes.push(
+        error(
+          title
+            ? `"${title}" needs a full URL, like "${title} | https://example.com/page".`
+            : "A line has no title or URL. Write: Title | https://example.com/page"
+        )
+      );
       sectionLeft += 1;
       left += 1;
       continue;
@@ -1007,7 +1042,13 @@ export function llmsTxt(values) {
       "llms.txt is a proposed standard (llmstxt.org). No major AI search engine has said it reads it yet, so treat it as cheap insurance, not a ranking lever."
     )
   );
-  return result({ code: `${out.join("\n").trim()}\n`, language: "markdown", filename: "llms.txt", notes });
+  return result({
+    code: `${out.join("\n").trim()}\n`,
+    language: "markdown",
+    filename: "llms.txt",
+    notes,
+    unusable: !name
+  });
 }
 
 /** @param {string} code @param {string} typed */
@@ -1071,7 +1112,8 @@ export function hreflang(values) {
   for (const { typed, code, valid, url } of entries) {
     const before = notes.length;
     const problem = valid && code !== "x-default" ? unknownSubtag(code, typed) : "";
-    if (!valid)
+    if (!typed) notes.push(error("A line has no language code. Write: en-GB | https://example.com/page"));
+    else if (!valid)
       notes.push(
         error(`"${typed}" is not a valid language code. Use a language, optionally with a region, like en or en-GB.`)
       );
