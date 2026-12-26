@@ -1,3 +1,4 @@
+import { wordpressPluginPhp } from "../shared/fix-apply/wordpress-plugin.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
@@ -659,4 +660,8 @@ test("a plugin that ignores the expected values still takes every write", needsP
   );
   assert.equal(applied.ok, true, applied.error);
   assert.equal((await rollbackFixes(adapter, connection, applied.changes)).ok, true);
+});
+
+test("the approved robots.txt and content signal are added after every SEO plugin has built the file", () => {
+  assert.match(wordpressPluginPhp(), /add_filter\('robots_txt', array\(__CLASS__, 'robots_txt'\), PHP_INT_MAX, 2\);/);
 });
