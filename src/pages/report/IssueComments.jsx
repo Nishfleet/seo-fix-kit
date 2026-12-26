@@ -8,6 +8,7 @@ import { toast } from "../../lib/toast.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { addComment, deleteComment, loadComments } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const NONE = [];
 const MENTION_DRAFT = /(^|[\s(])@([^\s@]*)$/u;
@@ -225,9 +226,9 @@ export default function IssueComments({ reportId, issueId }) {
               />
               Client can see this
             </label>
-            <button className="app-button-secondary" disabled={busy} type="submit">
+            <BusyButton className="app-button-secondary" disabled={busy} type="submit">
               {busy ? "Posting…" : "Comment"}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { QUESTION_KIND_LABELS, questionMix, questionsFromNotes } from "../../../shared/ai-question-mix.js";
+import { focusRevealed } from "../../lib/focus-revealed.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 /** @param {{ texts: string[], brand: any, rivals: string[] }} props */
 export function QuestionMix({ texts, brand, rivals }) {
@@ -38,18 +40,24 @@ export function NotesToQuestions({ chosen, id, onAdd }) {
   return (
     <div className="aiv-notes-questions">
       <label htmlFor={`aiv-notes-${id}`}>Paste sales-call notes, support tickets or reviews</label>
-      <textarea id={`aiv-notes-${id}`} onChange={(event) => setNotes(event.target.value)} rows={5} value={notes} />
+      <textarea
+        id={`aiv-notes-${id}`}
+        onChange={(event) => setNotes(event.target.value)}
+        ref={focusRevealed}
+        rows={5}
+        value={notes}
+      />
       <p className="app-card-subtle">
         Read here in your browser only. Nothing is sent or saved until you add a question.
       </p>
-      <button
+      <BusyButton
         className="text-button"
         disabled={!notes.trim()}
         onClick={() => setFound(questionsFromNotes(notes))}
         type="button"
       >
         Find questions
-      </button>
+      </BusyButton>
       {found && !shown.length && <p className="app-card-subtle">No new questions found in that text.</p>}
       {shown.length > 0 && (
         <ul className="aiv-ideas" aria-label="Questions from your notes">

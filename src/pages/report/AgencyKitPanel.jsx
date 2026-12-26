@@ -16,6 +16,7 @@ import "../beta/agency.css";
 import "./agency-kit-new.css";
 import Sentence from "../../components/Sentence.jsx";
 import { Link } from "../../lib/router.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const enc = encodeURIComponent;
 
@@ -172,14 +173,14 @@ export function SummaryCard({ reportId, nl = false }) {
           ))}
         </select>
         {!draft && (
-          <button
+          <BusyButton
             className={summary ? secondary : main}
             disabled={busy || !data.enabled}
             onClick={() => write.mutate()}
             type="button"
           >
             {write.isPending ? "Writing…" : summary ? "Write it again" : "Write summary"}
-          </button>
+          </BusyButton>
         )}
       </div>
       {!data.enabled && <StatusMessage tone="info">Summaries aren’t switched on yet.</StatusMessage>}
@@ -193,9 +194,9 @@ export function SummaryCard({ reportId, nl = false }) {
       )}
       {held && !sent && !summary && !draft && (
         <div className="agency-actions">
-          <button className={secondary} disabled={busy} onClick={() => sendNow.mutate()} type="button">
+          <BusyButton className={secondary} disabled={busy} onClick={() => sendNow.mutate()} type="button">
             {sendNow.isPending ? "Sending…" : "Send without a summary"}
-          </button>
+          </BusyButton>
         </div>
       )}
       {sent && (
@@ -231,41 +232,46 @@ export function SummaryCard({ reportId, nl = false }) {
           </div>
           <div className="agency-actions">
             {held && (
-              <button
+              <BusyButton
                 className={main}
                 disabled={busy}
                 onClick={() => save.mutate({ published: true, send: true })}
                 type="button"
               >
                 {save.isPending ? "Sending…" : "Approve and send"}
-              </button>
+              </BusyButton>
             )}
-            <button
+            <BusyButton
               className={held ? secondary : main}
               disabled={busy}
               onClick={() => save.mutate({ published: !data.published })}
               type="button"
             >
               {save.isPending && !held ? "Saving…" : data.published ? "Unpublish" : "Publish"}
-            </button>
-            <button className={secondary} disabled={busy} onClick={() => setDraft(summaryDraft(data))} type="button">
+            </BusyButton>
+            <BusyButton
+              className={secondary}
+              disabled={busy}
+              onClick={() => setDraft(summaryDraft(data))}
+              type="button"
+            >
               Edit
-            </button>
+            </BusyButton>
             {!held && recipients.length > 0 && !confirming && (
-              <button className="text-button" disabled={busy} onClick={() => setConfirming(true)} type="button">
+              <BusyButton className="text-button" disabled={busy} onClick={() => setConfirming(true)} type="button">
                 Email it to the client
-              </button>
+              </BusyButton>
             )}
             {confirming && (
               <span className="confirm-inline">
-                <button
+                <BusyButton
                   className="text-button accent-text"
                   disabled={busy}
                   onClick={() => sendNow.mutate()}
                   type="button"
                 >
                   {sendNow.isPending ? "Sending…" : `Send to ${recipients.join(", ")}`}
-                </button>
+                </BusyButton>
                 <button className="text-button" onClick={() => setConfirming(false)} type="button">
                   Cancel
                 </button>
@@ -309,7 +315,7 @@ export function SummaryCard({ reportId, nl = false }) {
               <legend className="agency-form-legend">Add what you did lately</legend>
               <div className="agency-work-picks">
                 {data.recentWork.map((item) => (
-                  <button
+                  <BusyButton
                     className={secondary}
                     disabled={draft.wins.includes(item.text)}
                     key={`${item.kind}-${item.createdAt}-${item.text}`}
@@ -317,7 +323,7 @@ export function SummaryCard({ reportId, nl = false }) {
                     type="button"
                   >
                     {item.text}
-                  </button>
+                  </BusyButton>
                 ))}
               </div>
             </fieldset>
@@ -325,22 +331,22 @@ export function SummaryCard({ reportId, nl = false }) {
           <label htmlFor="summary-note">Personal note (optional)</label>
           <textarea id="summary-note" maxLength={2000} rows={3} {...field("note")} />
           <div className="agency-actions">
-            <button className={main} disabled={busy} type="submit">
+            <BusyButton className={main} disabled={busy} type="submit">
               {save.isPending ? "Saving…" : data.published ? "Save and keep published" : "Save draft"}
-            </button>
+            </BusyButton>
             {!data.published && (
-              <button
+              <BusyButton
                 className={secondary}
                 disabled={busy}
                 onClick={() => save.mutate({ published: true, send: held, edits: draft })}
                 type="button"
               >
                 {held ? "Save, approve and send" : "Save and publish"}
-              </button>
+              </BusyButton>
             )}
-            <button className="text-button" disabled={busy} onClick={() => setDraft(null)} type="button">
+            <BusyButton className="text-button" disabled={busy} onClick={() => setDraft(null)} type="button">
               Cancel
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}
@@ -505,9 +511,9 @@ export function ProposalCard({ report, nl = false }) {
         </ul>
       </fieldset>
       <div className="agency-actions">
-        <button className="app-button" disabled={create.isPending || !picked.size} type="submit">
+        <BusyButton className="app-button" disabled={create.isPending || !picked.size} type="submit">
           {create.isPending ? "Creating…" : "Create proposal"}
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

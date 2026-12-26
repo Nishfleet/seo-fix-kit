@@ -6,6 +6,9 @@ import { queryKeys } from "../../../lib/queries.js";
 import { LoadingState } from "../../../components/look/Look.jsx";
 import { get, send, KEYS } from "./helpers.js";
 import { Link } from "../../../lib/router.jsx";
+import { WidgetPreview } from "../../../components/WidgetPreview.jsx";
+import { BusyButton } from "../../../components/BusyButton.jsx";
+import { busyControl } from "../../../lib/busy-control.js";
 
 export function WidgetTab() {
   const queryClient = useQueryClient();
@@ -108,7 +111,7 @@ export function WidgetNew() {
           </p>
         </div>
         <div className="agency-nl-setting-control">
-          <button
+          <BusyButton
             aria-checked={widget.data.active}
             aria-labelledby="agency-widget-title"
             className={`app-switch${widget.data.active ? " on" : ""}`}
@@ -118,7 +121,7 @@ export function WidgetNew() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
           {widget.data.active && (
             <Link className="agency-nl-text-link" to="/beta/developers/widget">
               Embed code and style
@@ -131,11 +134,12 @@ export function WidgetNew() {
         <div>
           <h2>Problems it shows</h2>
           <p>Pick the areas you sell. With none picked, visitors see their biggest problems from any area.</p>
+          <WidgetPreview areas={widget.data.areas} newLook />
         </div>
         <div className="agency-nl-setting-control">
           <div className="agency-nl-area-groups">
             {areaGroups(widget.data.allAreas).map(({ title, areas }) => (
-              <fieldset className="agency-nl-areas" disabled={save.isPending} key={title}>
+              <fieldset className="agency-nl-areas" {...busyControl(save.isPending)} key={title}>
                 <legend>{title}</legend>
                 {areas.map((area) => (
                   <label key={area}>

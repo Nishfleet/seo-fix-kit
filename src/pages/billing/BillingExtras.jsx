@@ -9,6 +9,7 @@ import { SettingsHint } from "./SettingsHint.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
 import { newLookOn } from "../../lib/new-look.js";
 import { billingExtrasQuery } from "../../lib/billing-extras-query.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const extrasKey = billingExtrasQuery.queryKey;
 
@@ -59,14 +60,14 @@ function AddonButtons({ addons, shopifyBilled = false }) {
             <strong>{addon.name}</strong>
             <p>{addon.detail}</p>
           </div>
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={checkout.isPending || checkout.isSuccess}
             onClick={() => checkout.mutate(addon.key)}
             type="button"
           >
             {checkout.isPending && checkout.variables === addon.key ? "Opening…" : "Buy"}
-          </button>
+          </BusyButton>
         </div>
       ))}
       {checkout.isError && <StatusMessage tone="error">{checkout.error.message}</StatusMessage>}
@@ -131,9 +132,9 @@ function NonprofitCard({ status }) {
             value={note}
           />
           <div>
-            <button className="app-button-secondary" disabled={send.isPending} type="submit">
+            <BusyButton className="app-button-secondary" disabled={send.isPending} type="submit">
               {send.isPending ? "Sending…" : "Ask for the discount"}
-            </button>
+            </BusyButton>
           </div>
           {send.isError && <StatusMessage tone="error">{send.error.message}</StatusMessage>}
         </form>

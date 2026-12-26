@@ -6,6 +6,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { Badge } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { postSiteClaimBulk } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const RESULT_LABELS = {
   added: ["Added", "good"],
@@ -74,9 +75,9 @@ export function BulkSites() {
       />
       {checks.errorFor("bulk-site-list")}
       <div className="bulk-sites-actions">
-        <button className="app-button" disabled={addAll.isPending} type="submit">
+        <BusyButton className="app-button" disabled={addAll.isPending} type="submit">
           {addAll.isPending ? "Adding…" : "Add all"}
-        </button>
+        </BusyButton>
         <input
           accept=".csv,.txt,text/csv,text/plain"
           className="visually-hidden"

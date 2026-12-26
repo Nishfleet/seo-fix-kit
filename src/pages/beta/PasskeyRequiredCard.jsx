@@ -4,6 +4,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSecurity, fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export default function PasskeyRequiredCard({ children = null }) {
   const queryClient = useQueryClient();
@@ -59,13 +60,13 @@ export default function PasskeyRequiredCard({ children = null }) {
         {supported && security.isSuccess && (
           <div className="app-card-actions">
             {hasPasskey ? (
-              <button className={button} disabled={busy} onClick={() => signIn.mutate()} type="button">
+              <BusyButton className={button} disabled={busy} onClick={() => signIn.mutate()} type="button">
                 {signIn.isPending ? "Waiting for your passkey…" : "Sign in with your passkey"}
-              </button>
+              </BusyButton>
             ) : (
-              <button className={button} disabled={busy} onClick={() => add.mutate()} type="button">
+              <BusyButton className={button} disabled={busy} onClick={() => add.mutate()} type="button">
                 {add.isPending ? "Waiting for your device…" : "Add a passkey"}
-              </button>
+              </BusyButton>
             )}
           </div>
         )}

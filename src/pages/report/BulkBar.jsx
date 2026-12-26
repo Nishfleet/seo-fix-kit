@@ -9,6 +9,8 @@ import { bulkReach, bulkReachNote, bulkResultMessage } from "../../lib/bulk-reac
 import { useMediaQuery } from "../../lib/media-query.js";
 import { usePublishedHeight } from "../../lib/use-published-height.js";
 import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracker } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const PHONE_LAYOUT = "(max-width: 720px)";
@@ -294,7 +296,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
           <span>Assign</span>
           <select
             aria-describedby={teamNote}
-            disabled={Boolean(busy) || !teamCount}
+            {...busyControl(Boolean(busy) || !teamCount)}
             onChange={(event) =>
               bulk("assign", { assigneeEmail: event.target.value === "none" ? "" : event.target.value })
             }
@@ -313,7 +315,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         </label>
         <label className="bulk-bar-field">
           <span>Status</span>
-          <select disabled={Boolean(busy)} onChange={(event) => changeStatus(event.target.value)} value="">
+          <select {...busyControl(Boolean(busy))} onChange={(event) => changeStatus(event.target.value)} value="">
             <option disabled value="">
               Set status…
             </option>
@@ -329,7 +331,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
               aria-describedby={[dueError ? dueErrorId : "", teamNote || ""].filter(Boolean).join(" ") || undefined}
               aria-invalid={dueError ? true : undefined}
               aria-label="Due date"
-              disabled={Boolean(busy) || !teamCount}
+              {...busyControl(Boolean(busy) || !teamCount)}
               max={dueRange.max}
               min={dueRange.min}
               onChange={(event) => {
@@ -341,16 +343,16 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
               value={dueDraft}
             />
           </label>
-          <button
+          <BusyButton
             aria-describedby={teamNote}
             className="app-button-secondary"
             disabled={Boolean(busy) || !teamCount}
             type="submit"
           >
             {busy === "due" ? "Setting…" : fewer(teamCount) ? `Set due on ${teamCount}` : "Set due"}
-          </button>
+          </BusyButton>
           {phone && (
-            <button
+            <BusyButton
               aria-describedby={noDates ? noDatesId : undefined}
               className="app-button-secondary"
               disabled={Boolean(busy) || noDates}
@@ -358,13 +360,13 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
               type="button"
             >
               {clearDueLabel}
-            </button>
+            </BusyButton>
           )}
         </form>
         {phone && connected.length > 0 && (
           <label className="bulk-bar-field">
             <span>Send to</span>
-            <select disabled={Boolean(busy)} onChange={(event) => sendTo(event.target.value)} value="">
+            <select {...busyControl(Boolean(busy))} onChange={(event) => sendTo(event.target.value)} value="">
               <option disabled value="">
                 Send to…
               </option>
@@ -379,7 +381,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         <div className="bulk-bar-actions">
           {phone ? (
             <>
-              <button
+              <BusyButton
                 aria-describedby={draftCount ? undefined : noteId}
                 className="app-button-secondary"
                 disabled={Boolean(busy) || !draftCount}
@@ -387,11 +389,11 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
                 type="button"
               >
                 {draftLabel}
-              </button>
+              </BusyButton>
               {pageUrls.length > 0 && (
-                <button className="app-button-secondary" disabled={Boolean(busy)} onClick={writeAi} type="button">
+                <BusyButton className="app-button-secondary" disabled={Boolean(busy)} onClick={writeAi} type="button">
                   {busy === "ai" ? "Writing…" : "Write AI fixes"}
-                </button>
+                </BusyButton>
               )}
               <ConfirmButton
                 className="app-button-secondary"

@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { startGoogleConnect } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const ARRIVALS = {
   connected: ["good", "Connected."],
@@ -84,14 +85,14 @@ function YouTubeSection({ reportId, youtube }) {
         </button>
       )}
       {youtube.channel && !data && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={state.busy}
           onClick={() => load(`/api/reports/${encodeURIComponent(reportId)}/channels/youtube`)}
           type="button"
         >
           {state.busy ? "Reading your channel…" : "Compare my channel with this site"}
-        </button>
+        </BusyButton>
       )}
       {(error || state.error) && <StatusMessage tone="error">{error || state.error}</StatusMessage>}
       {data && !data.channel && <p>This Google account has no YouTube channel.</p>}
@@ -165,14 +166,14 @@ function PinterestSection({ reportId, connected, available }) {
         </button>
       )}
       {available && connected && !data && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={state.busy}
           onClick={() => load(`/api/reports/${encodeURIComponent(reportId)}/channels/pinterest`)}
           type="button"
         >
           {state.busy ? "Reading your Pins…" : "Show my top pages on Pinterest"}
-        </button>
+        </BusyButton>
       )}
       {(error || state.error) && <StatusMessage tone="error">{error || state.error}</StatusMessage>}
       {data && (
@@ -250,14 +251,14 @@ function EtsySection({ reportId, connected, available }) {
         </button>
       )}
       {available && connected && !data && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={state.busy}
           onClick={() => load("/api/channels/etsy/audit")}
           type="button"
         >
           {state.busy ? "Checking listings…" : "Check my listings"}
-        </button>
+        </BusyButton>
       )}
       {(error || state.error) && <StatusMessage tone="error">{error || state.error}</StatusMessage>}
       {data && (
@@ -309,14 +310,14 @@ function AmazonSection({ reportId, connected, available, marketplaces }) {
         </div>
       )}
       {available && connected && !data && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={state.busy}
           onClick={() => load("/api/channels/amazon/audit")}
           type="button"
         >
           {state.busy ? "Checking listings…" : "Check my listings"}
-        </button>
+        </BusyButton>
       )}
       {(error || state.error) && <StatusMessage tone="error">{error || state.error}</StatusMessage>}
       {data && (

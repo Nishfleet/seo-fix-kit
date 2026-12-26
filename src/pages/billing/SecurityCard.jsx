@@ -13,6 +13,7 @@ import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { accountSecurityQuery } from "../../lib/settings-tab-queries.js";
 import { removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const ACTIVE_NOW_MS = 5 * 60_000;
 
@@ -49,9 +50,9 @@ function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm 
   const [revokeKeys, setRevokeKeys] = useState(true);
   if (!asking) {
     return (
-      <button className="text-button" disabled={disabled} onClick={() => setAsking(true)} type="button">
+      <BusyButton className="text-button" disabled={disabled} onClick={() => setAsking(true)} type="button">
         {label}
-      </button>
+      </BusyButton>
     );
   }
   return (
@@ -68,7 +69,7 @@ function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm 
         </label>
       )}
       <span className="confirm-inline">
-        <button
+        <BusyButton
           className="text-button danger-text"
           disabled={disabled}
           onClick={() => {
@@ -78,7 +79,7 @@ function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm 
           type="button"
         >
           Yes, sign out everywhere
-        </button>
+        </BusyButton>
         <button className="text-button" onClick={() => setAsking(false)} type="button">
           Cancel
         </button>
@@ -163,9 +164,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               Passkeys
             </h3>
             {supported && (
-              <button className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
+              <BusyButton className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
                 {add.isPending ? "Waiting for your device…" : "Add a passkey"}
-              </button>
+              </BusyButton>
             )}
           </div>
           {passkeys.length ? (

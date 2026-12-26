@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { connectCmsWithToken, startCmsConnection } from "../../lib/requests.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const TOKEN_FORMS = {
   ghost: {
@@ -124,9 +125,9 @@ function TokenForm({ provider, reportId }) {
           />
         </div>
       ))}
-      <button className="app-button" disabled={connect.isPending} type="submit">
+      <BusyButton className="app-button" disabled={connect.isPending} type="submit">
         {connect.isPending ? "Checking…" : <>Connect {form.title}</>}
-      </button>
+      </BusyButton>
       {error && (
         <p className="cms-note cms-error" role="alert">
           {error}
@@ -147,9 +148,9 @@ function AppButton({ provider, label, help, reportId }) {
     <div className="cms-connect-option">
       <h3>{label}</h3>
       <p>{help}</p>
-      <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
+      <BusyButton className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
         Connect {label}
-      </button>
+      </BusyButton>
       {error && (
         <p className="cms-note cms-error" role="alert">
           {error}

@@ -7,6 +7,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { BotPurposeFunnel, SilentCrawlers } from "./BotPurposeFunnel.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 
 const PLATFORMS = [
   ["cloudflare", "Cloudflare"],
@@ -214,7 +215,7 @@ function BingAiUpload({ reportId }) {
       <input
         accept=".csv,.tsv,.txt,text/csv"
         className="visually-hidden"
-        disabled={state.status === "loading"}
+        {...busyControl(state.status === "loading")}
         id="bing-ai-file"
         onChange={onFile}
         type="file"

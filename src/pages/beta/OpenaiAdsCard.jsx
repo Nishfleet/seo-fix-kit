@@ -4,6 +4,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { Badge, LoadError } from "../../components/AppStates.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const KEY = ["openai-ads"];
 
@@ -59,14 +60,14 @@ export function OpenaiAdsCard() {
             <Badge tone="bad">Needs a new key</Badge>
           )}{" "}
           {connection.accountName || "Ad account"} · key {connection.keyHint || "saved"}{" "}
-          <button
+          <BusyButton
             className="action-link"
             disabled={disconnect.isPending}
             onClick={() => disconnect.mutate()}
             type="button"
           >
             Remove key
-          </button>
+          </BusyButton>
         </p>
       )}
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
@@ -92,9 +93,9 @@ export function OpenaiAdsCard() {
           {checks.errorFor("openai-ads-key")}
           <StatusMessage tone="error">{save.error?.message}</StatusMessage>
           <div className="google-data-actions">
-            <button className="app-button" disabled={save.isPending} type="submit">
+            <BusyButton className="app-button" disabled={save.isPending} type="submit">
               {save.isPending ? "Checking with OpenAI…" : "Save key"}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}

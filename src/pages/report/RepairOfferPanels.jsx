@@ -25,6 +25,7 @@ import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from ".
 import Sentence from "../../components/Sentence.jsx";
 import { longDateTime } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 /** @param {{ fixRequest?: Record<string, any> | null, checkoutReturned?: boolean, action?: import("react").ReactNode }} props */
 export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = null }) {
@@ -192,14 +193,14 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
         </div>
         <p>{currentRepairSprint.message}</p>
         {currentRepairSprint.checkoutLive && (
-          <button
+          <BusyButton
             className="action-link paid-action"
             disabled={sprintCheckoutStatus === "submitting"}
             onClick={startRepairSprintCheckout}
             type="button"
           >
             {sprintCheckoutStatus === "submitting" ? "Opening checkout…" : "Start Repair Sprint"}
-          </button>
+          </BusyButton>
         )}
       </div>
       <StatusMessage tone={messageIsError ? "error" : "success"}>{message}</StatusMessage>
@@ -210,29 +211,29 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
           const actions = newLook ? (
             <div className="proposal-actions">
               {choices.approve && proposal.executionMode !== "unsupported" && (
-                <button
+                <BusyButton
                   className="action-link paid-action"
                   disabled={savingId === proposal.id}
                   onClick={() => updateProposal(proposal, "approve")}
                   type="button"
                 >
                   {savingId === proposal.id ? "Saving…" : "Approve"}
-                </button>
+                </BusyButton>
               )}
               {choices.dismiss && (
-                <button
+                <BusyButton
                   className="action-link"
                   disabled={savingId === proposal.id}
                   onClick={() => updateProposal(proposal, "dismiss")}
                   type="button"
                 >
                   Ignore
-                </button>
+                </BusyButton>
               )}
             </div>
           ) : (
             <div className="proposal-actions">
-              <button
+              <BusyButton
                 className="action-link paid-action"
                 disabled={
                   savingId === proposal.id ||
@@ -243,15 +244,15 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
                 type="button"
               >
                 {savingId === proposal.id ? "Saving…" : "Approve"}
-              </button>
-              <button
+              </BusyButton>
+              <BusyButton
                 className="action-link"
                 disabled={savingId === proposal.id || proposal.approvalStatus === "dismissed"}
                 onClick={() => updateProposal(proposal, "dismiss")}
                 type="button"
               >
                 Dismiss
-              </button>
+              </BusyButton>
             </div>
           );
           const proof = (
@@ -423,7 +424,7 @@ export function FixQuotePanel({ report, hasPriorityFixes, compact = false }) {
       )}
       {hasPriorityFixes ? (
         <span className="checkout-action">
-          <button
+          <BusyButton
             className="action-link paid-action"
             disabled={checkoutDisabled}
             id={compact ? "fix-pack-buy" : undefined}
@@ -445,7 +446,7 @@ export function FixQuotePanel({ report, hasPriorityFixes, compact = false }) {
             type="button"
           >
             {status === "success" ? "Request sent" : status === "submitting" ? "Opening checkout…" : "Buy Fix Pack"}
-          </button>
+          </BusyButton>
           {(message || pricing.status === "error") && (
             <small
               className={`checkout-message ${status === "error" || pricing.status === "error" ? "error" : status}`}

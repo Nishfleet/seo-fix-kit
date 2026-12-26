@@ -52,7 +52,7 @@
   transform: rotate(90deg);
 }
 
-:root[data-look="new"] .side-panel-nav .nl-icon-button:disabled {
+:root[data-look="new"] .side-panel-nav .nl-icon-button:is(:disabled, [aria-disabled="true"]) {
   cursor: default;
   opacity: 0.35;
 }

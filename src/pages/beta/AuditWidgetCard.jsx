@@ -7,28 +7,8 @@ import { formatDate, safeHostnameLabel } from "../../lib/format.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
 import { disableAuditWidget, enableAuditWidget, fetchAuditWidget } from "../../lib/requests.js";
-
-/** @param {{ newLook?: boolean }} props */
-function WidgetPreview({ newLook = false }) {
-  return (
-    <figure className="audit-widget-preview" aria-label="What visitors see">
-      <div aria-hidden="true" className="audit-widget-preview-box">
-        <strong>How healthy is your site’s SEO?</strong>
-        <span>Get a free score and the top problems to fix in about 30 seconds.</span>
-        <span className="audit-widget-preview-label">Website</span>
-        <span className="audit-widget-preview-field">yourwebsite.com</span>
-        <span className="audit-widget-preview-label">Email</span>
-        <span className="audit-widget-preview-field">you@company.com</span>
-        <span className="audit-widget-preview-button">Check my site</span>
-      </div>
-      <figcaption>
-        {newLook
-          ? "What visitors see on your site. The button takes your report brand colour."
-          : "What visitors see on your site"}
-      </figcaption>
-    </figure>
-  );
-}
+import { WidgetPreview } from "../../components/WidgetPreview.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export function AuditWidgetCard() {
   const newLook = useNewLook();
@@ -62,9 +42,14 @@ export function AuditWidgetCard() {
         )}
         {widgetQuery.isSuccess && !widget && !locked && (
           <div className="app-card-actions">
-            <button className="app-button" disabled={turnOn.isPending} onClick={() => turnOn.mutate()} type="button">
+            <BusyButton
+              className="app-button"
+              disabled={turnOn.isPending}
+              onClick={() => turnOn.mutate()}
+              type="button"
+            >
               {turnOn.isPending ? "Turning on…" : "Get the widget"}
-            </button>
+            </BusyButton>
           </div>
         )}
       </div>
@@ -80,9 +65,14 @@ export function AuditWidgetCard() {
             <a className="app-button-secondary" href={widget.url} rel="noreferrer" target="_blank">
               Preview
             </a>
-            <button className="text-button" disabled={turnOff.isPending} onClick={() => turnOff.mutate()} type="button">
+            <BusyButton
+              className="text-button"
+              disabled={turnOff.isPending}
+              onClick={() => turnOff.mutate()}
+              type="button"
+            >
               Turn off widget
-            </button>
+            </BusyButton>
           </div>
           <h3 className="audit-widget-leads-title">{`Leads (${leads.length})`}</h3>
           {leads.length ? (

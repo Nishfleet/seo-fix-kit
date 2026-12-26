@@ -9,6 +9,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useUrlState } from "../../lib/use-url-state.js";
 import "./social-leads.css";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t work. Try again." });
 const keyFor = (mode, status) => ["social-leads", mode, status];
@@ -121,9 +122,9 @@ function Settings({ data, mode, onSaved }) {
         </label>
       </fieldset>
       <div className="social-leads-actions">
-        <button className="app-button" disabled={save.isPending} type="submit">
+        <BusyButton className="app-button" disabled={save.isPending} type="submit">
           {save.isPending ? "Saving…" : "Save"}
-        </button>
+        </BusyButton>
       </div>
       {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </form>
@@ -178,9 +179,9 @@ function AddLead({ mode, onAdded }) {
         value={form.siteUrl}
       />
       <div className="social-leads-actions">
-        <button className="app-button" disabled={add.isPending} type="submit">
+        <BusyButton className="app-button" disabled={add.isPending} type="submit">
           {add.isPending ? "Checking their site…" : "Draft a reply"}
-        </button>
+        </BusyButton>
       </div>
       {add.error && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
     </form>
@@ -263,44 +264,44 @@ function LeadItem({ lead, onChanged }) {
       <div className="social-leads-actions">
         {!pending && draft.trim() && <CopyButton className="app-button-secondary" label="Copy reply" value={draft} />}
         {edited && (
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={update.isPending}
             onClick={() => update.mutate({ draft })}
             type="button"
           >
             Save edit
-          </button>
+          </BusyButton>
         )}
         {lead.status !== "replied" && (
-          <button
+          <BusyButton
             className="app-button"
             disabled={update.isPending}
             onClick={() => update.mutate({ status: "replied" })}
             type="button"
           >
             I replied
-          </button>
+          </BusyButton>
         )}
         {lead.status !== "dismissed" && (
-          <button
+          <BusyButton
             className="action-link"
             disabled={update.isPending}
             onClick={() => update.mutate({ status: "dismissed" })}
             type="button"
           >
             Dismiss
-          </button>
+          </BusyButton>
         )}
         {lead.status !== "new" && (
-          <button
+          <BusyButton
             className="action-link"
             disabled={update.isPending}
             onClick={() => update.mutate({ status: "new" })}
             type="button"
           >
             Move to new
-          </button>
+          </BusyButton>
         )}
       </div>
       {update.error && <StatusMessage tone="error">{update.error.message}</StatusMessage>}
@@ -371,14 +372,14 @@ function ModePanel({ mode }) {
           >
             Keywords
           </button>
-          <button
+          <BusyButton
             className="app-button"
             disabled={scan.isPending || !searchOn}
             onClick={() => scan.mutate()}
             type="button"
           >
             {scan.isPending ? "Scanning…" : "Scan now"}
-          </button>
+          </BusyButton>
         </div>
       </div>
       <p className="social-leads-muted">

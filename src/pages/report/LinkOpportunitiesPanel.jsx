@@ -19,6 +19,7 @@ import { OutreachComposer } from "./OutreachComposer.jsx";
 import { DoNotContactList } from "./DoNotContactList.jsx";
 import { VideoFacts } from "./VideoFacts.jsx";
 import { recentContactNote } from "../../../shared/do-not-contact.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const MAILBOX_OUTCOMES = {
   connected: "Mailbox connected. Outreach now sends from it.",
@@ -60,7 +61,7 @@ function OutreachButtons({ domain, current = "", busy, onSave, onNever }) {
   return (
     <div className="link-engine-actions">
       {STEPS.filter(([status]) => status !== current).map(([status, label]) => (
-        <button
+        <BusyButton
           key={status}
           type="button"
           className="app-button-secondary"
@@ -68,10 +69,10 @@ function OutreachButtons({ domain, current = "", busy, onSave, onNever }) {
           onClick={() => onSave(domain, status)}
         >
           {label}
-        </button>
+        </BusyButton>
       ))}
       {onNever && (
-        <button
+        <BusyButton
           className="app-button-secondary"
           disabled={busy}
           onClick={() => onNever(domain)}
@@ -79,7 +80,7 @@ function OutreachButtons({ domain, current = "", busy, onSave, onNever }) {
           type="button"
         >
           Never contact
-        </button>
+        </BusyButton>
       )}
     </div>
   );

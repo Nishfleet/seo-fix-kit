@@ -5,6 +5,7 @@ import { startGoogleConnect } from "../../lib/requests.js";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 function changeText(change) {
   if (change === null || change === undefined) return "";
@@ -79,9 +80,14 @@ function IndexingPing({ indexing, reportId }) {
             Allow Google pings
           </button>
         ) : (
-          <button className="app-button-secondary" disabled={state.status === "sending"} type="button" onClick={send}>
+          <BusyButton
+            className="app-button-secondary"
+            disabled={state.status === "sending"}
+            type="button"
+            onClick={send}
+          >
             {state.status === "sending" ? "Sending…" : "Notify Google"}
-          </button>
+          </BusyButton>
         )}
       </div>
       {state.message && (

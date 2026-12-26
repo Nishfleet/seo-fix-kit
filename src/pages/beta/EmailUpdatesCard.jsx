@@ -5,6 +5,7 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { saveEmailPreferences } from "../../lib/requests.js";
 import { emailPreferencesQuery } from "../../lib/settings-tab-queries.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 export function EmailUpdatesCard() {
   const queryClient = useQueryClient();
@@ -41,7 +42,7 @@ export function EmailUpdatesCard() {
               breaks, plus audit results and weekly checks.
             </p>
           </div>
-          <button
+          <BusyButton
             aria-checked={enabled}
             aria-labelledby="email-updates-switch-title"
             className={`app-switch${enabled ? " on" : ""}`}
@@ -51,7 +52,7 @@ export function EmailUpdatesCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         </div>
       )}
       {preferences.isSuccess && (
@@ -63,7 +64,7 @@ export function EmailUpdatesCard() {
               these off never stops site alerts.
             </p>
           </div>
-          <button
+          <BusyButton
             aria-checked={marketingEnabled}
             aria-labelledby="marketing-emails-title"
             className={`app-switch${marketingEnabled ? " on" : ""}`}
@@ -73,7 +74,7 @@ export function EmailUpdatesCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         </div>
       )}
       {preferences.isSuccess && preferences.data?.lostLinkEmails !== null && (
@@ -84,7 +85,7 @@ export function EmailUpdatesCard() {
               When a scheduled audit finds strong links to your site removed or made nofollow. Up to 10 a week per site.
             </p>
           </div>
-          <button
+          <BusyButton
             aria-checked={lostEnabled}
             aria-labelledby="lost-links-title"
             className={`app-switch${lostEnabled ? " on" : ""}`}
@@ -94,7 +95,7 @@ export function EmailUpdatesCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         </div>
       )}
       {preferences.isSuccess && preferences.data?.newLinkEmails !== null && (
@@ -106,7 +107,7 @@ export function EmailUpdatesCard() {
               site. Up to 20 a week per site.
             </p>
           </div>
-          <button
+          <BusyButton
             aria-checked={newEnabled}
             aria-labelledby="new-links-title"
             className={`app-switch${newEnabled ? " on" : ""}`}
@@ -116,7 +117,7 @@ export function EmailUpdatesCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         </div>
       )}
       {preferences.isSuccess && preferences.data?.newLinkEmails !== null && (
@@ -127,7 +128,7 @@ export function EmailUpdatesCard() {
               Include weaker new links too, in emails, chat and webhooks. Useful for spotting spam bursts.
             </p>
           </div>
-          <button
+          <BusyButton
             aria-checked={everyNewLink}
             aria-labelledby="every-new-link-title"
             className={`app-switch${everyNewLink ? " on" : ""}`}
@@ -137,7 +138,7 @@ export function EmailUpdatesCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         </div>
       )}
       {preferences.data?.teammate && (
@@ -148,7 +149,7 @@ export function EmailUpdatesCard() {
               A daily email when a fix assigned to you is overdue or due soon, in any workspace you belong to.
             </p>
           </div>
-          <button
+          <BusyButton
             aria-checked={dueEnabled}
             aria-labelledby="team-due-title"
             className={`app-switch${dueEnabled ? " on" : ""}`}
@@ -158,7 +159,7 @@ export function EmailUpdatesCard() {
             type="button"
           >
             <span aria-hidden="true" />
-          </button>
+          </BusyButton>
         </div>
       )}
       {preferences.isPending && <SkeletonRows rows={1} label="Loading email settings" />}

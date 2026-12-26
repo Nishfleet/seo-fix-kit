@@ -4,6 +4,7 @@ import { apiFetch } from "../../api.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { formatDate } from "../../lib/format.js";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const TEAM_SIGN_IN_KEY = ["team-sign-in"];
 const loadTeamSignIn = () =>
@@ -71,7 +72,7 @@ export default function TeamSignInPanel() {
             </p>
           )}
         </div>
-        <button
+        <BusyButton
           aria-checked={on}
           aria-labelledby="team-sign-in-title"
           className={`app-switch${on ? " on" : ""}`}
@@ -81,7 +82,7 @@ export default function TeamSignInPanel() {
           type="button"
         >
           <span aria-hidden="true" />
-        </button>
+        </BusyButton>
       </div>
       {held.length > 0 && (
         <div className="app-table" role="table" aria-label="Passkeys waiting for your approval">
@@ -105,14 +106,14 @@ export default function TeamSignInPanel() {
                 {formatDate(item.heldUntil)}
               </span>
               <span role="cell" className="app-table-action">
-                <button
+                <BusyButton
                   className="text-button"
                   disabled={decide.isPending}
                   onClick={() => decide.mutate({ id: item.id, decision: "approve" })}
                   type="button"
                 >
                   Approve
-                </button>
+                </BusyButton>
                 <ConfirmButton
                   confirmLabel="Block and sign out"
                   disabled={decide.isPending}

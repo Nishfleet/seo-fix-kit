@@ -14,8 +14,8 @@
   flex-wrap: wrap;
 }
 
-.keyword-trends-chips button:disabled,
-.keyword-trends-controls button:disabled {
+.keyword-trends-chips button:is(:disabled, [aria-disabled="true"]),
+.keyword-trends-controls button:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   opacity: 0.45;
 }

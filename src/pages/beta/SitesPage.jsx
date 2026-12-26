@@ -285,14 +285,14 @@ function SitesList(props) {
             <>
               {!showAdd && <StatusMessage tone={siteStatus}>{props.siteMessage}</StatusMessage>}
               {unmonitored.length > 1 && !monitoringLocked && (
-                <button
+                <BusyButton
                   className="text-button sites-all"
                   disabled={scheduleStatus === "loading"}
                   onClick={() => onScheduleAll(unmonitored.map((site) => `https://${site.host}/`))}
                   type="button"
                 >
                   Turn on weekly checks for all verified sites
-                </button>
+                </BusyButton>
               )}
               <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
             </>
@@ -328,14 +328,14 @@ function SitesList(props) {
           )}
         </div>
         {unmonitored.length > 1 && !monitoringLocked && (
-          <button
+          <BusyButton
             className="text-button sites-all"
             disabled={scheduleStatus === "loading"}
             onClick={() => onScheduleAll(unmonitored.map((site) => `https://${site.host}/`))}
             type="button"
           >
             Turn on weekly checks for all verified sites
-          </button>
+          </BusyButton>
         )}
         <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
         {!loaded ? (
@@ -700,14 +700,14 @@ function SiteSettings({ entry, accountData, ...props }) {
                 <ClientReportRecipients schedule={monitor} />
               </Suspense>
             )}
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={scheduleStatus === "loading"}
               onClick={() => onScheduleDelete(monitor.id)}
               type="button"
             >
               Pause weekly checks
-            </button>
+            </BusyButton>
           </>
         ) : !verified ? (
           <p>Verify the site first, then turn on weekly checks.</p>
@@ -721,14 +721,14 @@ function SiteSettings({ entry, accountData, ...props }) {
         ) : (
           <>
             <p>We rerun the audit every week and show what’s fixed, still open or new.</p>
-            <button
+            <BusyButton
               className="app-button-secondary"
               disabled={scheduleStatus === "loading"}
               onClick={() => onScheduleCreate(`https://${entry.host}/`)}
               type="button"
             >
               Turn on weekly checks
-            </button>
+            </BusyButton>
           </>
         )}
         {site && verified && (
@@ -742,14 +742,14 @@ function SiteSettings({ entry, accountData, ...props }) {
           <h2 id="verify-title">Verify that you own it</h2>
           <p>Add one of these to your site, then click Verify. Most people use the homepage tag.</p>
           <Verification site={site} />
-          <button
+          <BusyButton
             className="app-button-secondary"
             disabled={siteStatus === "loading"}
             onClick={() => onSiteVerify(site.id)}
             type="button"
           >
             Verify
-          </button>
+          </BusyButton>
           <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
         </section>
       )}
@@ -845,14 +845,14 @@ function SitePage({ host, ...props }) {
         actions={
           entry ? (
             unverified ? (
-              <button
+              <BusyButton
                 className="app-button"
                 disabled={siteStatus === "loading"}
                 onClick={() => onSiteVerify(entry.site.id)}
                 type="button"
               >
                 Verify
-              </button>
+              </BusyButton>
             ) : noAudit ? null : (
               <button className="app-button" onClick={runAudit} type="button">
                 Run an audit
