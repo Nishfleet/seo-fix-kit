@@ -7,6 +7,7 @@ import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { saveScheduleClients } from "../../lib/requests.js";
 import { sentences } from "../../lib/sentences.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { ClientRecipientsLine } from "./ClientRecipientsLine.jsx";
 
 const SUMMARY_MODES = [
   ["off", "Don’t write a summary"],
@@ -22,7 +23,6 @@ const SUMMARY_SAVED = {
 export function ClientReportRecipients({ schedule }) {
   const queryClient = useQueryClient();
   const saved = schedule.clientEmails || [];
-  const unsubscribed = schedule.unsubscribedEmails || [];
   const [open, setOpen] = useState(false);
   const { opener, region, field } = useInPlaceForm(open, setOpen);
   const [emails, setEmails] = useState(saved.join(", "));
@@ -64,20 +64,7 @@ export function ClientReportRecipients({ schedule }) {
 
   return (
     <div className="client-recipients">
-      {!open && (
-        <p className="site-row-uptime">
-          {saved.length ? <>Reports also go to {saved.join(", ")}. </> : ""}
-          <button className="text-button accent-text" onClick={() => setOpen(true)} ref={opener} type="button">
-            {saved.length ? "Change client emails" : "Email each report to a client"}
-          </button>
-        </p>
-      )}
-      {unsubscribed.length > 0 && (
-        <p className="field-note client-recipients-unsubscribed">
-          Unsubscribed: {unsubscribed.join(", ")}. They opted out from the report email, so reports won’t go to them
-          even if you add them again.
-        </p>
-      )}
+      <ClientRecipientsLine onOpen={() => setOpen(true)} open={open} opener={opener} schedule={schedule} />
       {open && (
         <form className="client-recipients-form" onSubmit={save} ref={region}>
           <label htmlFor={`client-emails-${schedule.id}`}>Client emails (up to 5)</label>

@@ -261,8 +261,18 @@ export function homeTitle({ now, before, checks, sites, period, problems, fallin
 
 /** @param {Array<{ host: string, nextCheckAt?: string }>} sites
  * @param {(value: string) => string} formatDay
+ * @param {number} [paused] how many weekly checks are past the plan's limit
+ * @returns {string} when the next checks run, then how many sites are paused and so have no date
  */
-export function nextCheckLine(sites, formatDay) {
+export function nextCheckLine(sites, formatDay, paused = 0) {
+  const over = paused ? `${many(paused, "site")} paused, over your plan’s limit` : "";
+  return [datedChecks(sites, formatDay), over].filter(Boolean).join(" · ");
+}
+
+/** @param {Array<{ host: string, nextCheckAt?: string }>} sites
+ * @param {(value: string) => string} formatDay
+ */
+function datedChecks(sites, formatDay) {
   const dated = sites.filter((site) => site.nextCheckAt);
   if (!dated.length) return "";
   const days = new Map();
