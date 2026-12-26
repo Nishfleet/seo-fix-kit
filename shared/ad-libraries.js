@@ -11,38 +11,61 @@ const DSA_COUNTRIES = new Set(
 const TIKTOK_COUNTRIES = new Set([...DSA_COUNTRIES, "ch", "gb"]);
 const FALLBACK_COUNTRIES = ["DE", "FR", "ES", "IT", "NL", "IE"];
 
+/** @description A Meta Ad Library, ScrapeCreators or TikTok library ad; which fields arrive depends on the source.
+ * @typedef {{
+ *   id?: unknown, ad_creative_link_captions?: unknown, page_name?: unknown, ad_delivery_start_time?: unknown,
+ *   ad_delivery_stop_time?: unknown, ad_creative_bodies?: unknown, ad_creative_link_titles?: unknown,
+ *   publisher_platforms?: unknown, ad_snapshot_url?: unknown, ad_archive_id?: unknown,
+ *   snapshot?: { page_name?: unknown, body?: { text?: unknown } | null, title?: unknown, cards?: unknown } | null,
+ *   start_date?: unknown, end_date?: unknown, publisher_platform?: unknown, is_active?: unknown, name?: unknown,
+ *   advertiser_name?: unknown, last_shown_date?: unknown, first_shown_date?: unknown, estimated_audience?: unknown,
+ *   url?: unknown
+ * }} LibraryAd
+ */
+/** @typedef {{ page_id?: unknown, page_is_deleted?: unknown, name?: unknown, ig_followers?: unknown }} MetaPage */
+/** @typedef {{ type?: unknown, url?: unknown, domain?: unknown, title?: unknown, snippet?: unknown, is_rendered?: unknown, advertiser?: { url?: unknown, name?: unknown } | null }} ChatgptItem */
+/** @typedef {{ keyword: string, ads?: ReturnType<typeof parseChatgptAds> | null }} AdSighting */
+
+/** @param {unknown} value @param {number} max */
 const text = (value, max) =>
   String(value ?? "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
+/** @param {unknown} value @returns {unknown[]} */
 const list = (value) => (Array.isArray(value) ? value : []);
 
+/** @param {unknown} value */
 function httpsUrl(value) {
   const raw = String(value || "").trim();
   return /^https:\/\/[^\s"'<>]+$/i.test(raw) ? raw.slice(0, 500) : "";
 }
 
+/** @param {unknown} value */
 function day(value) {
   const raw = String(value ?? "").trim();
   const dashed = raw.match(/^(\d{4})-?(\d{2})-?(\d{2})/);
   return dashed ? `${dashed[1]}-${dashed[2]}-${dashed[3]}` : "";
 }
 
+/** @param {unknown} domain */
 export const brandOf = (domain) => String(domain || "").split(".")[0];
 
+/** @param {unknown} value */
 const squash = (value) =>
   String(value || "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
+/** @param {unknown} market */
 export function libraryCountries(market) {
   const code = String(market || "").toLowerCase();
   if (DSA_COUNTRIES.has(code)) return { countries: [code.toUpperCase()], euOnly: false };
   return { countries: FALLBACK_COUNTRIES, euOnly: true };
 }
 
+/** @param {unknown} market */
 export function tiktokRegion(market) {
   const code = String(market || "").toLowerCase();
   const country = code === "uk" ? "gb" : code;
@@ -52,6 +75,7 @@ export function tiktokRegion(market) {
 export const TIKTOK_OUTSIDE_LIBRARY =
   "TikTok publishes only ads shown in Europe, Switzerland and the UK, so there are none to check for this site's country.";
 
+/** @param {string} domain @param {string[]} countries @param {string} token */
 export function metaArchiveQuery(domain, countries, token) {
   const params = new URLSearchParams({
     access_token: token,
@@ -76,6 +100,7 @@ export function metaArchiveQuery(domain, countries, token) {
   return `https://graph.facebook.com/${META_GRAPH_VERSION}/ads_archive?${params}`;
 }
 
+/** @param {string} domain @param {string[]} names @param {string[]} captions */
 function belongsTo(domain, names, captions) {
   const brand = squash(brandOf(domain));
   if (!brand) return false;
@@ -83,11 +108,14 @@ function belongsTo(domain, names, captions) {
   return names.some((name) => squash(name) === brand);
 }
 
+/** @param {{ data?: unknown } | null | undefined} payload @param {string} domain @param {number} [now] */
 export function parseMetaAds(payload, domain, now = Date.now()) {
   const ads = [];
-  for (const row of list(payload?.data)) {
+  for (const row of /** @type {(LibraryAd | null)[]} @description provider rows, every field optional */ (
+    list(payload?.data)
+  )) {
     const id = text(row?.id, 40);
-    if (!id) continue;
+    if (!row || !id) continue;
     const captions = list(row.ad_creative_link_captions).map((value) => text(value, 120));
     const page = text(row.page_name, 120);
     if (!belongsTo(domain, [page], captions)) continue;
@@ -113,9 +141,11 @@ export function parseMetaAds(payload, domain, now = Date.now()) {
 export const SCRAPECREATORS_COST_USD = 0.002;
 export const SCRAPECREATORS_BASE = "https://api.scrapecreators.com";
 
+/** @param {string} domain */
 export const scMetaCompaniesUrl = (domain) =>
   `${SCRAPECREATORS_BASE}/v1/facebook/adLibrary/search/companies?${new URLSearchParams({ query: brandOf(domain) })}`;
 
+/** @param {string} pageId @param {string} [country] */
 export const scMetaAdsUrl = (pageId, country) =>
   `${SCRAPECREATORS_BASE}/v1/facebook/adLibrary/company/ads?${new URLSearchParams({
     pageId,
@@ -123,12 +153,14 @@ export const scMetaAdsUrl = (pageId, country) =>
     ...(country ? { country } : {})
   })}`;
 
+/** @param {string} domain @param {string} [region] */
 export const scTiktokAdsUrl = (domain, region) =>
   `${SCRAPECREATORS_BASE}/v1/tiktok/ad-library/search?${new URLSearchParams({
     advertiser_name: brandOf(domain),
     ...(region ? { region } : {})
   })}`;
 
+/** @param {unknown} value */
 function epochDay(value) {
   if (value === null || value === undefined || value === "") return "";
   const number = Number(value);
@@ -139,10 +171,14 @@ function epochDay(value) {
   return day(value);
 }
 
+/** @param {{ searchResults?: unknown } | null | undefined} payload @param {string} domain */
 export function pickMetaPage(payload, domain) {
   const brand = squash(brandOf(domain));
-  const pages = list(payload?.searchResults)
-    .filter((row) => row?.page_id && !row.page_is_deleted)
+  const pages = /** @type {(MetaPage | null)[]} @description provider rows, every field optional */ (
+    list(payload?.searchResults)
+  )
+    .filter((row) => row !== null && row !== undefined)
+    .filter((row) => row.page_id && !row.page_is_deleted)
     .map((row) => {
       const name = squash(row.name);
       return { row, rank: name === brand ? 0 : brand && name.includes(brand) ? 1 : 2 };
@@ -153,11 +189,17 @@ export function pickMetaPage(payload, domain) {
   return best ? { id: text(best.page_id, 40), name: text(best.name, 120) } : null;
 }
 
+/** @param {{ results?: unknown } | null | undefined} payload
+ * @param {{ name?: unknown } | null | undefined} page
+ * @param {number} [now]
+ */
 export function parseScMetaAds(payload, page, now = Date.now()) {
   const ads = [];
-  for (const row of list(payload?.results)) {
+  for (const row of /** @type {(LibraryAd | null)[]} @description provider rows, every field optional */ (
+    list(payload?.results)
+  )) {
     const id = text(row?.ad_archive_id, 40);
-    if (!id) continue;
+    if (!row || !id) continue;
     const snapshot = row.snapshot || {};
     const started = epochDay(row.start_date);
     const stopped = epochDay(row.end_date);
@@ -165,7 +207,13 @@ export function parseScMetaAds(payload, page, now = Date.now()) {
       id,
       page: text(snapshot.page_name || page?.name, 120),
       body: text(snapshot.body?.text, 400),
-      title: text(snapshot.title || list(snapshot.cards)[0]?.title, 120),
+      title: text(
+        snapshot.title ||
+          /** @type {{ title?: unknown } | null | undefined} @description first card, if any */ (
+            list(snapshot.cards)[0]
+          )?.title,
+        120
+      ),
       platforms: list(row.publisher_platform)
         .map((value) => text(value, 30).toLowerCase())
         .slice(0, 6),
@@ -181,13 +229,16 @@ export function parseScMetaAds(payload, page, now = Date.now()) {
   return ads.sort((a, b) => b.started.localeCompare(a.started)).slice(0, AD_LIBRARY_ROWS);
 }
 
+/** @param {{ ads?: unknown } | null | undefined} payload @param {string} domain @param {number} [now] */
 export function parseScTiktokAds(payload, domain, now = Date.now()) {
   const brand = squash(brandOf(domain));
   const ads = [];
-  for (const row of list(payload?.ads)) {
+  for (const row of /** @type {(LibraryAd | null)[]} @description provider rows, every field optional */ (
+    list(payload?.ads)
+  )) {
     const id = text(row?.id, 40);
     const advertiser = text(row?.name || row?.advertiser_name, 120);
-    if (!id || !brand || !squash(advertiser).includes(brand)) continue;
+    if (!row || !id || !brand || !squash(advertiser).includes(brand)) continue;
     const lastShown = epochDay(row.last_shown_date);
     ads.push({
       id,
@@ -202,10 +253,13 @@ export function parseScTiktokAds(payload, domain, now = Date.now()) {
   return ads.sort((a, b) => b.lastShown.localeCompare(a.lastShown)).slice(0, AD_LIBRARY_ROWS);
 }
 
+/** @param {{ tasks?: ({ result?: ({ items?: unknown } | null)[] | null } | null)[] | null } | null | undefined} payload */
 export function parseChatgptAds(payload) {
   const result = payload?.tasks?.[0]?.result?.[0];
   const ads = [];
-  for (const item of list(result?.items)) {
+  for (const item of /** @type {(ChatgptItem | null)[]} @description provider items, every field optional */ (
+    list(result?.items)
+  )) {
     if (item?.type !== "chat_gpt_ad") continue;
     const url = httpsUrl(item.url) || httpsUrl(item.advertiser?.url);
     const domain = registrableDomain(url || (item.domain ? `https://${item.domain}/` : ""));
@@ -222,10 +276,14 @@ export function parseChatgptAds(payload) {
   return ads;
 }
 
+/** @param {AdSighting[] | null | undefined} sightings @param {unknown} [own] */
 export function chatgptAdRollup(sightings, own) {
+  /** @type {Map<string, { domain: string, advertiser: string, keywords: Set<string>, own: boolean }>} */
   const byDomain = new Map();
-  for (const sighting of list(sightings))
-    for (const ad of list(sighting.ads)) {
+  for (const sighting of /** @type {AdSighting[]} @description a list or nothing */ (list(sightings)))
+    for (const ad of /** @type {ReturnType<typeof parseChatgptAds>} @description ads parsed earlier */ (
+      list(sighting.ads)
+    )) {
       const entry = byDomain.get(ad.domain) || {
         domain: ad.domain,
         advertiser: ad.advertiser,
