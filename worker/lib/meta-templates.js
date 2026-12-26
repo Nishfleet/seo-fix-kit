@@ -12,7 +12,7 @@ const AUTO_OPS_PER_TICK = 300;
 
 /** @typedef {{ owner_email: string, site_host: string, report_id: string, templates_json: string, shop: string, brand: string, auto_apply: number, connection_id: string, last_auto_run_at: string | null, last_auto_result_json: string | null, created_at: string, updated_at: string }} TemplateSetRow A meta_template_sets row */
 /** @typedef {{ unlocked: typeof import("../routes/fix-kit.js").reportFixesUnlocked, apply: typeof import("../routes/cms-fixes.js").recordedApply }} TemplateRunHooks */
-/** @typedef {{ status: string, error?: string, reason?: string, connectionGone?: boolean, changed?: number, applicationId?: string, reportId?: unknown }} TemplateRunOutcome */
+/** @typedef {{ status: string, error?: string, reason?: string, connectionGone?: boolean, changed?: number, applicationId?: string | null, reportId?: unknown }} TemplateRunOutcome */
 
 /** @param {TemplateSetRow | null | undefined} row */
 export function publicTemplateSet(row) {
