@@ -29,6 +29,7 @@ import {
   TopicCompare
 } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.jsx";
 import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.js";
@@ -119,26 +120,64 @@ const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
 );
 
-/** @description The cold-load placeholder for the first-use page: the same drawing, title and form spaces. */
+/** @typedef {{ count: number, asked: string, every: string, status: string, lastAsked: string, paused: boolean }} Lede */
+
+/** @param {{ line: Lede }} props */
+const SiteLede = ({ line }) => (
+  <>
+    {line.count === 1
+      ? `1 question asked to ${line.asked} ${line.every}`
+      : `${line.count} questions asked to ${line.asked} ${line.every}`}
+    {" · "}
+    {line.status}
+    {line.lastAsked && ` · The last check asked ${line.lastAsked}`}
+    {line.paused && " · Paused"}
+  </>
+);
+
+/** @type {Lede} */
+const UNSEEN_LEDE = {
+  count: 20,
+  asked: "ChatGPT and Perplexity",
+  every: "every week",
+  status: "Last checked 26 December 2026",
+  lastAsked: "",
+  paused: false
+};
+
+/** @returns {Lede} the header line as it was last drawn here, so its stand-in wraps onto the same number of lines */
+const rememberedLede = () => {
+  try {
+    return JSON.parse(storageGet(`${shapeKey()}:lede`, "local")) || UNSEEN_LEDE;
+  } catch {
+    return UNSEEN_LEDE;
+  }
+};
+
+const headLoading = (shape) =>
+  shape === "sites" ? (
+    <span aria-hidden="true" className="aiv-nl-loading-lede">
+      <SiteLede line={rememberedLede()} />
+    </span>
+  ) : (
+    bar("90%")
+  );
+
+/** @description Holds the places of the header's "more" menu and primary button. */
+const HeadActionsLoading = () => (
+  <>
+    {bar("", "aiv-nl-loading-menu")}
+    {bar("", "aiv-nl-loading-primary")}
+  </>
+);
+
+/** @description The cold-load placeholder for the first-use page: the page's own drawing and form, unseen. */
 function AiFirstLoading() {
   return (
-    <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
-      <div aria-hidden="true">
-        <EmptyState
-          action={
-            <div className="aiv-nl-loading-first">
-              {bar("100%", "aiv-nl-loading-first-field")}
-              {bar("100%", "aiv-nl-loading-first-field")}
-              {bar("100%", "aiv-nl-loading-first-field")}
-            </div>
-          }
-          art="answers"
-          size="page"
-          text={bar("min(330px, 70vw)")}
-          title={bar("140px", "aiv-nl-loading-first-title")}
-          visual={<svg className="app-empty-art" viewBox="0 0 88 60" />}
-        />
-      </div>
+    <div className="aiv-nl-loading">
+      <GhostView label="Loading AI visibility">
+        <TrackFirstSite limit={10} ready />
+      </GhostView>
     </div>
   );
 }
@@ -149,7 +188,6 @@ function AiLoading() {
   return (
     <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
       <div aria-hidden="true">
-        {bar("44%", "aiv-nl-loading-sub")}
         {ask > 0 && (
           <div className="nl-ghost-block" inert>
             <SingleRunNote onOpen={() => {}} repeatLimit={ask} site={{ repeats: 1 }} />
@@ -202,14 +240,16 @@ export function AiVisibilityPage() {
   const engines = (data?.engines || []).filter((engine) => engine.on);
   const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
   const ask = shownSite?.latest?.summary && (shownSite.repeats || 1) <= 1 ? data.plan?.repeatLimit || 1 : 0;
+  const checked = Boolean(shownSite?.latest?.summary);
   useEffect(() => {
-    if (data) storageSet(`${shapeKey()}:ask`, String(ask), "local");
-  }, [data, ask]);
+    if (checked) storageSet(`${shapeKey()}:ask`, String(ask), "local");
+  }, [checked, ask]);
   if (!data)
     return (
       <div className={`app-page nl-page aiv-page aiv-nl${shape === "sites" ? "" : " aiv-first"}`}>
         <Head
-          description={newLook && query.isPending && shape !== "sites" && shape !== "locked" ? bar("90%") : null}
+          actions={newLook && query.isPending && shape === "sites" ? <HeadActionsLoading /> : null}
+          description={newLook && query.isPending && shape !== "locked" ? headLoading(shape) : null}
           title="AI visibility"
         />
         {query.isPending &&
@@ -303,15 +343,31 @@ const engineNames = (engines) =>
       .filter(Boolean)
   );
 
+const firstSiteTitle = (
+  <>
+    Track a site <HelpLink article="ai-visibility" label="AI visibility" />
+  </>
+);
+const firstSiteAbout = (limit) =>
+  `We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`;
+const CHECKS_WAITING = "Checks are not switched on yet. The first one runs as soon as they are.";
+
+/** @param {{ limit: number, ready: boolean }} props */
+function TrackFirstSite({ limit, ready }) {
+  const about = firstSiteAbout(limit);
+  return (
+    <EmptyState
+      action={<AddSiteForm />}
+      art="answers"
+      size="page"
+      text={ready ? about : `${about} ${CHECKS_WAITING}`}
+      title={firstSiteTitle}
+    />
+  );
+}
+
 function FirstSite({ engines, limit, ready }) {
   const newLook = useNewLook();
-  const title = (
-    <>
-      Track a site <HelpLink article="ai-visibility" label="AI visibility" />
-    </>
-  );
-  const about = `We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`;
-  const waiting = "Checks are not switched on yet. The first one runs as soon as they are.";
   return (
     <div className="app-page nl-page aiv-page aiv-nl aiv-first">
       <Head
@@ -319,18 +375,12 @@ function FirstSite({ engines, limit, ready }) {
         description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}
       />
       {newLook ? (
-        <EmptyState
-          action={<AddSiteForm />}
-          art="answers"
-          size="page"
-          text={ready ? about : `${about} ${waiting}`}
-          title={title}
-        />
+        <TrackFirstSite limit={limit} ready={ready} />
       ) : (
         <section className="aiv-blank aiv-start" aria-labelledby="aiv-add">
-          <h2 id="aiv-add">{title}</h2>
-          <p>{about}</p>
-          {!ready && <p className="app-card-subtle">{waiting}</p>}
+          <h2 id="aiv-add">{firstSiteTitle}</h2>
+          <p>{firstSiteAbout(limit)}</p>
+          {!ready && <p className="app-card-subtle">{CHECKS_WAITING}</p>}
           <AddSiteForm />
         </section>
       )}
@@ -466,6 +516,18 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
         : data.ready
           ? "First check starts within 15 minutes."
           : "Waiting for checks to be switched on.";
+  const lede = {
+    count,
+    asked: listText(asked),
+    every,
+    status,
+    lastAsked: lastDiffers ? listText(lastKeys.map(label)) : "",
+    paused: site.status === "paused"
+  };
+  const remembered = JSON.stringify(lede);
+  useEffect(() => {
+    storageSet(`${shapeKey()}:lede`, remembered, "local");
+  }, [remembered]);
   const [focusField, setFocusField] = useState("");
   const open = (key, field = "") => {
     setFocusField(field);
@@ -525,17 +587,7 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
             </button>
           </>
         }
-        description={
-          <>
-            {count === 1
-              ? `1 question asked to ${listText(asked)} ${every}`
-              : `${count} questions asked to ${listText(asked)} ${every}`}
-            {" · "}
-            {status}
-            {lastDiffers && ` · The last check asked ${listText(lastKeys.map(label))}`}
-            {site.status === "paused" && " · Paused"}
-          </>
-        }
+        description={<SiteLede line={lede} />}
         title="AI visibility"
       >
         {sites.length > 1 && (

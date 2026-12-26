@@ -6,6 +6,7 @@ import { SettingsHint } from "./SettingsHint.jsx";
 import { formatDate } from "../../lib/format.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
+import { useNewLook } from "../../lib/new-look.js";
 
 const TEAM_SIGN_IN_KEY = ["team-sign-in"];
 const loadTeamSignIn = () =>
@@ -35,23 +36,32 @@ export default function TeamSignInPanel() {
     mutationFn: decideHeld,
     onSuccess: (data) => queryClient.setQueryData(TEAM_SIGN_IN_KEY, data)
   });
-  const data = settings.data;
-  if (!data) {
-    if (!settings.errorUpdatedAt) return null;
+  const newLook = useNewLook();
+  const pending = !settings.data && !settings.errorUpdatedAt;
+  if (pending && !newLook) return null;
+  if (!settings.data && !pending) {
     return (
-      <>
+      <section className="app-card" aria-labelledby="team-sign-in-heading">
         <div className="app-card-head">
           <h2 id="team-sign-in-heading">Teammate sign-in</h2>
         </div>
         <LoadError error={settings.error} what="teammate sign-in settings" onRetry={() => settings.refetch()} />
-      </>
+      </section>
     );
   }
+  const data = settings.data || {};
   const held = data.heldPasskeys || [];
   const on = save.isPending ? save.variables : Boolean(data.requirePasskey);
   const missing = data.withoutPasskey || [];
   return (
-    <>
+    <section
+      aria-busy={pending || undefined}
+      aria-label={pending ? "Loading teammate sign-in" : undefined}
+      aria-labelledby={pending ? undefined : "team-sign-in-heading"}
+      className={pending ? "app-card nl-ghost" : "app-card"}
+      inert={pending}
+      role={pending ? "status" : undefined}
+    >
       <div className="app-card-head">
         <div>
           <h2 id="team-sign-in-heading">Teammate sign-in</h2>
@@ -138,6 +148,6 @@ export default function TeamSignInPanel() {
       )}
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {decide.isError && <StatusMessage tone="error">{decide.error.message}</StatusMessage>}
-    </>
+    </section>
   );
 }

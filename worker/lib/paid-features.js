@@ -244,6 +244,13 @@ export async function countFixRequestsIn(env, ownerEmail, statuses) {
 export const fixPackPaidSinceSql = (ownerColumn, sinceColumn) =>
   `EXISTS (SELECT 1 FROM fix_requests f WHERE f.owner_email = ${ownerColumn} AND f.is_test = 0 AND f.paid_at >= ${sinceColumn})`;
 
+/** @param {string} reportColumn
+ * @param {string} ownerColumn
+ * @returns {string}
+ */
+export const fixPackPaidForReportSql = (reportColumn, ownerColumn) =>
+  `EXISTS (SELECT 1 FROM fix_requests f WHERE f.report_id = ${reportColumn} AND f.owner_email = ${ownerColumn} AND f.paid_at IS NOT NULL)`;
+
 /** @param {string} idColumn
  * @returns {string}
  */
