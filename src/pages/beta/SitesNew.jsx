@@ -2,21 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
-import {
-  Card,
-  Columns,
-  EmptyState,
-  EmptyVisual,
-  Figure,
-  LoadingState,
-  NoMatches,
-  Panel
-} from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import EmptyArt from "../../components/look/EmptyArt.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useRefreshing } from "../../lib/use-refreshing.js";
+import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
@@ -158,6 +151,7 @@ export function SitesListNew({
 }) {
   const statusFor = (entry) => shortStatus(entry, monitoringLocked, weeklyOver);
   const navigate = useNavigate();
+  const heading = useArrivalHeading();
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
   const refreshing = useRefreshing(account.isFetching && loaded);
   const [query, setQuery] = useState("");
@@ -197,7 +191,9 @@ export function SitesListNew({
     <div className="app-page nl-page nl-sites">
       <header className="nl-home-head">
         <div>
-          <h1 className="nl-title">Sites</h1>
+          <h1 className="nl-title" ref={heading} tabIndex={-1}>
+            Sites
+          </h1>
           <p className="nl-lede">
             {loaded && entries.length
               ? [
@@ -234,18 +230,16 @@ export function SitesListNew({
           </Panel>
         )
       ) : !entries.length ? (
-        addPanel ? null : (
-          <Panel>
-            <Card>
-              <EmptyState
-                minHeight={200}
-                text="Add your first site above. Its first check runs straight away."
-                title="No sites yet"
-                visual={<EmptyVisual kind="rows" />}
-              />
-            </Card>
-          </Panel>
-        )
+        <Panel>
+          <Card>
+            <EmptyState
+              minHeight={addPanel ? undefined : 200}
+              text="Add your first site above. Its first check runs straight away."
+              title="No sites yet"
+              visual={<EmptyArt kind="site" />}
+            />
+          </Card>
+        </Panel>
       ) : (
         <>
           {entries.length > PAGE_SIZE && (

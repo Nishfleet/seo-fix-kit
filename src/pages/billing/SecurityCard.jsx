@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
@@ -8,6 +8,8 @@ import { shortDate } from "../../lib/look-date.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
+import { toast } from "../../lib/toast.js";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { accountSecurityQuery } from "../../lib/settings-tab-queries.js";
 import { removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
@@ -105,7 +107,13 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
     },
     onError: (error) => setNotice({ tone: "error", text: error.message })
   });
-  const remove = useMutation({ mutationFn: removePasskey, onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: removePasskey,
+    onSuccess: () => {
+      toast("Passkey removed.");
+      refresh();
+    }
+  });
   const endSession = useMutation({
     mutationFn: revokeSession,
     onSuccess: (payload) => (payload.signedOut ? onSignedOut() : refresh())
@@ -122,6 +130,11 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
   const failure = [remove, endSession, endAll].find((mutation) => mutation.isError)?.error;
   const passkeys = security.data?.passkeys || [];
   const sessions = security.data?.sessions || [];
+  const passkeysTitle = useRef(null);
+  const passkeyRemoval = useRemovalFocus(
+    passkeys.map((passkey) => passkey.id),
+    passkeysTitle
+  );
 
   return (
     <section className="app-card" aria-labelledby="security-title">
@@ -146,7 +159,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
       ) : (
         <>
           <div className="settings-subhead">
-            <h3>Passkeys</h3>
+            <h3 ref={passkeysTitle} tabIndex={-1}>
+              Passkeys
+            </h3>
             {supported && (
               <button className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
                 {add.isPending ? "Waiting for your device…" : "Add a passkey"}
@@ -182,7 +197,11 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                       confirmLabel="Remove passkey"
                       disabled={busy}
                       label="Remove"
-                      onConfirm={() => remove.mutate(passkey.id)}
+                      onConfirm={() => {
+                        passkeyRemoval.removing(passkey.id);
+                        remove.mutate(passkey.id);
+                      }}
+                      ref={passkeyRemoval.actionRef(passkey.id)}
                     />
                   </span>
                 </div>

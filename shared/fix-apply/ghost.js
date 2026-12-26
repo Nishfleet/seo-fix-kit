@@ -1,10 +1,10 @@
 import { headWithJsonLd, jsonLdFromHead, nullable } from "./head-html.js";
-import { ALT_KEYS, altSource, comparableHost, imageSrcKey, isAltKey } from "./ops.js";
+import { ALT_PREFIX, altSource, comparableHost, imageSrcKey, isAltKey } from "./ops.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
 /** @typedef {import("./types").StatusError} StatusError */
 /** @typedef {import("./types").FixConnection<{ adminUrl: string }, { adminKey: string }>} GhostConnection */
-/** @typedef {import("./types").FixTarget & { id: string, kind: string }} GhostTarget */
+/** @typedef {import("./types").FixTarget & { id: string, kind: string, featureImage?: string | null }} GhostTarget */
 /** @typedef {{ id?: string | number, title?: unknown, name?: unknown, updated_at?: unknown, codeinjection_head?: string, feature_image?: string, feature_image_alt?: unknown, [field: string]: unknown }} GhostItem */
 /** @typedef {{ [field: string]: unknown, errors?: { message?: unknown }[], site?: { url?: string, title?: string } }} GhostResponse */
 /** @typedef {{ kind: "none", slug?: undefined } | { kind: "paged", page: number, slug?: undefined } | { kind: "tag" | "author" | "content", slug: string }} GhostRoute */
@@ -18,7 +18,6 @@ const FIELDS = {
   "og:description": "og_description",
   "og:image": "og_image"
 };
-const KEYS = [...Object.keys(FIELDS), "jsonLd", ALT_KEYS];
 const TAG_KEYS = [...Object.keys(FIELDS), "jsonLd"];
 
 /** @param {string} [pageUrl]
@@ -149,7 +148,14 @@ export function createGhostAdapter({ request }) {
   return {
     provider: "ghost",
     label: "Ghost",
-    supportedKeys: (connection, target) => (target?.kind === "tag" ? TAG_KEYS : KEYS),
+    supportedKeys: (connection, target) => {
+      if (target?.kind === "tag") return TAG_KEYS;
+      return target?.featureImage ? [...TAG_KEYS, `${ALT_PREFIX}${target.featureImage}`] : TAG_KEYS;
+    },
+    handEdit: (op) =>
+      isAltKey(op.key)
+        ? { reason: "Ghost can set alt text on the feature image only. Use the edge for others." }
+        : null,
     async resolve(connection, pageUrl) {
       const route = ghostRoute(pageUrl);
       if (route.kind === "paged")
@@ -194,6 +200,7 @@ export function createGhostAdapter({ request }) {
               target: {
                 id: String(item.id),
                 kind,
+                featureImage: item.feature_image || null,
                 label: String(item.title || slug).slice(0, 200),
                 adminUrl: `${connection.meta.adminUrl}/ghost/#/editor/${kind}/${item.id}`
               }

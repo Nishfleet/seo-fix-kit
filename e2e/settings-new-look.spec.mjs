@@ -135,7 +135,10 @@ test("Sites in the new look: the add form is the empty state, an unknown host ge
 
   await page.goto("/beta/sites");
   await expect(page.getByRole("heading", { name: "Add a site" })).toBeVisible();
-  await expect(page.getByText("No sites yet")).toHaveCount(0);
+  await expect(
+    page.locator(".app-empty-art[data-kind='site']"),
+    "under the form, a small site row shows what the list fills with"
+  ).toBeVisible();
   await expect(page.getByRole("radio", { name: "One site" })).toHaveCSS("height", "28px");
 
   await page.goto("/beta/sites/nobody-owns.example");

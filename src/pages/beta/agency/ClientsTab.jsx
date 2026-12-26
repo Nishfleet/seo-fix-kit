@@ -1,4 +1,5 @@
 import { Badge } from "../../../components/AppStates.jsx";
+import EmptyArt from "../../../components/look/EmptyArt.jsx";
 import { Icon } from "../../../components/Icon.jsx";
 import { formatShortDate } from "../../../lib/format.js";
 import { scoreClass } from "../../../lib/score-tone.js";
@@ -36,6 +37,11 @@ export function ClientsTab({
   if (!activeTotal && !archivedTotal) {
     return (
       <div className="agency-empty">
+        {look && (
+          <span aria-hidden="true" className="agency-empty-visual">
+            <EmptyArt kind="client" />
+          </span>
+        )}
         <h2>No clients yet</h2>
         <p>
           Audit a client’s site, or send them the new client form. Each one shows up here with their score, portal

@@ -1685,13 +1685,25 @@
   margin-top: 8px;
 }
 
-/* A ghost of the client list the workspace fills in, in the accent, above the title. */
-:root[data-look="new"] .agency-page .agency-locked-visual {
-  --empty-ink: var(--tone-good);
-  background: var(--accent-soft);
-  border-radius: 8px;
+/* The More client options menu: each row one control high, so a row is a full tap target on a phone or any touch
+   screen. */
+:root[data-look="new"] .agency-page .agency-menu-item {
+  align-items: center;
+  display: flex;
+  min-height: var(--control-h);
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] .agency-page .agency-menu-item {
+    min-height: 40px;
+  }
+}
+
+/* A small client card the workspace fills in, above the title (and on an empty client list). */
+:root[data-look="new"] .agency-page :is(.agency-locked-visual, .agency-empty-visual) {
+  --empty-art-accent: var(--accent);
   display: block;
-  height: 52px;
+  height: 60px;
   margin-bottom: 8px;
   width: 88px;
 }

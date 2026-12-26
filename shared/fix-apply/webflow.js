@@ -1,5 +1,6 @@
 import { translatedPageReason } from "./locale.js";
 import { ALT_KEYS, altSource, comparableHost, isAltKey } from "./ops.js";
+/** @import { FetchLike, FieldValues, PrecheckResult, PublishOptions, Resolved, StatusError, WebflowAltField, WebflowAnswer, WebflowCmsField, WebflowCollection, WebflowConnection, WebflowFieldMap, WebflowImage, WebflowItem, WebflowLocale, WebflowPage, WebflowSchemaSplit, WebflowScript, WebflowSite, WebflowTarget } from "./platform-types.js" */
 
 export const WEBFLOW_SCOPES = [
   "sites:read",
@@ -15,7 +16,9 @@ export const WEBFLOW_HOSTS = {
   us: { api: "https://api.webflow.com", app: "https://webflow.com" },
   eu: { api: "https://api.eu.webflow.com", app: "https://eu.webflow.com" }
 };
+/** @param {{ meta?: { region?: unknown } | null } | null} [connection] */
 export const webflowRegion = (connection) => (connection?.meta?.region === "eu" ? "eu" : "us");
+/** @param {{ meta?: { region?: unknown } | null } | null} [connection] */
 export const webflowHosts = (connection) => WEBFLOW_HOSTS[webflowRegion(connection)];
 const KEYS = ["title", "description", "og:title", "og:description", "jsonLd"];
 const LOCALE_KEYS = ["title", "description", "og:title", "og:description"];
@@ -26,6 +29,12 @@ const JSONLD_SCRIPT = {
   sourceCode: `(function(s){var j=s&&s.getAttribute("${"data-sfk-jsonld"}");if(!j)return;var t=document.createElement("script");t.type="application/ld+json";t.text=j;document.head.appendChild(t);})(document.currentScript);`
 };
 
+/** @param {FetchLike} request
+ * @param {{ meta?: { region?: unknown } | null, credentials: { accessToken: string } }} connection
+ * @param {string} method
+ * @param {string} path
+ * @param {unknown} [body]
+ * @returns {Promise<WebflowAnswer | null>} */
 export async function webflowJson(request, connection, method, path, body = undefined) {
   const response = await request(path.startsWith("https://") ? path : `${webflowHosts(connection).api}/v2${path}`, {
     method,
@@ -36,8 +45,11 @@ export async function webflowJson(request, connection, method, path, body = unde
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  const data = await response.json().catch(() => null);
+  const data = /** @type {WebflowAnswer | null} @description parsed JSON, read defensively. */ (
+    await response.json().catch(() => null)
+  );
   if (!response.ok) {
+    /** @type {StatusError} */
     const error = new Error(`Webflow: ${String(data?.message || `HTTP ${response.status}`).slice(0, 300)}`);
     error.status = response.status;
     throw error;
@@ -45,11 +57,13 @@ export async function webflowJson(request, connection, method, path, body = unde
   return data;
 }
 
+/** @param {WebflowPage} [page] */
 function pagePath(page = {}) {
   const raw = String(page.publishedPath ?? (page.slug ? `/${page.slug}` : "/"));
   return raw === "" ? "/" : raw.replace(/\/+$/, "") || "/";
 }
 
+/** @param {string} [pageUrl] */
 function urlPath(pageUrl = "") {
   try {
     return new URL(pageUrl).pathname.replace(/\/+$/, "") || "/";
@@ -58,6 +72,7 @@ function urlPath(pageUrl = "") {
   }
 }
 
+/** @type {Record<string, string[]>} */
 const CMS_FIELDS = {
   title: ["seo-title", "meta-title", "seo-meta-title", "title-tag", "page-title"],
   description: ["meta-description", "seo-description", "seo-meta-description", "description-tag"],
@@ -74,14 +89,20 @@ const fieldKey = (value = "") =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+/** @param {WebflowCollection} [collection]
+ * @returns {WebflowFieldMap} */
 export function webflowCmsFieldMap(collection = {}) {
-  const fields = (collection.fields || []).filter((field) => field?.slug && field.isEditable !== false);
+  const fields =
+    /** @type {{ slug: string, displayName?: string, type?: string }[]} @description kept only fields with a slug. */ (
+      (collection.fields || []).filter((field) => field?.slug && field.isEditable !== false)
+    );
+  /** @type {WebflowFieldMap} */
   const map = {};
   for (const [key, names] of Object.entries(CMS_FIELDS)) {
     const types = key === "og:image" ? IMAGE_FIELD_TYPES : TEXT_FIELD_TYPES;
     for (const name of names) {
       const field = fields.find(
-        (item) => types.has(item.type) && (item.slug === name || fieldKey(item.displayName) === name)
+        (item) => types.has(String(item.type)) && (item.slug === name || fieldKey(item.displayName) === name)
       );
       if (field) {
         map[key] = { slug: field.slug, name: String(field.displayName || field.slug), image: key === "og:image" };
@@ -89,7 +110,7 @@ export function webflowCmsFieldMap(collection = {}) {
       }
     }
   }
-  const images = fields.filter((field) => ALT_FIELD_TYPES.has(field.type));
+  const images = fields.filter((field) => ALT_FIELD_TYPES.has(String(field.type)));
   if (images.length)
     map[ALT_KEYS] = {
       slugs: images.map((field) => field.slug),
@@ -108,11 +129,16 @@ const imageName = (src = "") => {
 const sameImage = (a = "", b = "") =>
   Boolean(a && b) && (a === b || (imageName(a) !== "" && imageName(a) === imageName(b)));
 
+/** @param {Record<string, unknown>} [fieldData]
+ * @param {string[]} [slugs] */
 function itemImages(fieldData = {}, slugs = []) {
+  /** @type {{ slug: string, index: number, multi: boolean, image: WebflowImage }[]} */
   const found = [];
   for (const slug of slugs) {
     const value = fieldData[slug];
-    const list = Array.isArray(value) ? value : value ? [value] : [];
+    const list = /** @type {(WebflowImage | null)[]} @description image and multi-image fields hold image objects. */ (
+      Array.isArray(value) ? value : value ? [value] : []
+    );
     list.forEach((image, index) => {
       if (image?.url) found.push({ slug, index, multi: Array.isArray(value), image });
     });
@@ -120,22 +146,34 @@ function itemImages(fieldData = {}, slugs = []) {
   return found;
 }
 
+/** @param {{ kind?: string, fields?: WebflowFieldMap } | null} [target]
+ * @param {string} [key] */
 export const webflowFieldNote = (target = {}, key = "") => {
   if (target?.kind !== "cms-item") return "";
   const field = target.fields?.[isAltKey(key) ? ALT_KEYS : key];
   return field ? `CMS field: ${field.name}` : "";
 };
 
+/** @param {unknown} value */
 const nullable = (value) => (value === undefined || value === null || value === "" ? null : String(value));
 
-const nativeUnavailable = (error) =>
-  error?.status === 501 || (error?.status >= 400 && error?.status < 500 && ![401, 429].includes(error.status));
+/** @param {StatusError | null | undefined} error */
+const nativeUnavailable = (error) => {
+  const status = error?.status;
+  return status === 501 || (status !== undefined && status >= 400 && status < 500 && ![401, 429].includes(status));
+};
 
 export const WEBFLOW_SCHEMA_TAG = "seofixkit";
 const GRAPH_TAG = `${WEBFLOW_SCHEMA_TAG}-graph`;
+/** @param {unknown} value
+ * @returns {value is Record<string, unknown>} */
 const isNode = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+/** @param {Record<string, unknown>} node
+ * @param {string[]} keys */
 const withoutKeys = (node, keys) => Object.fromEntries(Object.entries(node).filter(([key]) => !keys.includes(key)));
 
+/** @param {unknown} value
+ * @returns {Record<string, unknown>[]} */
 function documentNodes(value) {
   if (Array.isArray(value)) return value.filter(isNode).flatMap(documentNodes);
   if (!isNode(value)) return [];
@@ -144,10 +182,13 @@ function documentNodes(value) {
   return [...value["@graph"].filter(isNode), ...(Object.keys(rest).length ? [rest] : [])];
 }
 
+/** @param {{ jsonLdSchema?: unknown, rawJsonLdSchema?: unknown } | null} [data]
+ * @returns {WebflowSchemaSplit} */
 export function splitWebflowSchema(data) {
   const schema = data?.jsonLdSchema;
   if (!isNode(schema)) return { raw: nullable(data?.rawJsonLdSchema), context: undefined, owner: [], ours: [] };
   const nodes = documentNodes(schema);
+  /** @param {Record<string, unknown>} node */
   const tagged = (node) => node["@index"] === WEBFLOW_SCHEMA_TAG || node["@index"] === GRAPH_TAG;
   return {
     raw: null,
@@ -157,6 +198,7 @@ export function splitWebflowSchema(data) {
   };
 }
 
+/** @param {WebflowSchemaSplit} split */
 export function ourWebflowSchema(split) {
   if (!split.ours.length) return null;
   const context = split.ours[0]["@context"] ?? split.context;
@@ -166,6 +208,8 @@ export function ourWebflowSchema(split) {
   return JSON.stringify({ ...(context === undefined ? {} : { "@context": context }), "@graph": nodes });
 }
 
+/** @param {WebflowSchemaSplit} split
+ * @param {string | null} jsonLd */
 export function mergeWebflowSchema(split, jsonLd) {
   let parsed;
   try {
@@ -190,16 +234,23 @@ export function mergeWebflowSchema(split, jsonLd) {
   return { ...context, "@graph": nodes };
 }
 
+/** @param {WebflowSite} [site] */
 export function webflowSiteHosts(site = {}) {
   const hosts = (site.customDomains || []).map((domain) => comparableHost(domain.url || ""));
   if (site.shortName) hosts.push(comparableHost(`${site.shortName}.webflow.io`));
   return hosts.filter(Boolean);
 }
 
+/** @param {{ request: FetchLike }} options */
 export function createWebflowAdapter({ request }) {
+  /** @type {Map<WebflowConnection["id"], WebflowPage[]>} */
   const pageLists = new Map();
+  /** @param {WebflowConnection} connection
+   * @returns {Promise<WebflowPage[]>} */
   async function listPages(connection) {
-    if (pageLists.has(connection.id)) return pageLists.get(connection.id);
+    const listed = pageLists.get(connection.id);
+    if (listed) return listed;
+    /** @type {WebflowPage[]} */
     const pages = [];
     for (let offset = 0; offset < 2000; offset += 100) {
       const data = await webflowJson(
@@ -216,21 +267,30 @@ export function createWebflowAdapter({ request }) {
     return pages;
   }
 
+  /** @param {StatusError} error
+   * @returns {never} */
   const cmsHint = (error) => {
     if (error?.status === 401 || error?.status === 403)
       error.message = "Reconnect Webflow and allow CMS access so collection item pages can be fixed.";
     throw error;
   };
 
+  /** @template T
+   * @param {Map<unknown, Promise<T>>} cache
+   * @param {unknown} key
+   * @param {() => Promise<T>} load
+   * @returns {Promise<T>} */
   const cached = (cache, key, load) => {
     if (!cache.has(key)) {
       const pending = load();
       cache.set(key, pending);
       pending.catch(() => cache.delete(key));
     }
-    return cache.get(key);
+    return /** @type {Promise<T>} @description set just above when missing. */ (cache.get(key));
   };
+  /** @type {Map<unknown, Promise<WebflowCollection[]>>} */
   const collectionLists = new Map();
+  /** @param {WebflowConnection} connection */
   const collections = (connection) =>
     cached(collectionLists, connection.id, async () => {
       const listed = await webflowJson(
@@ -241,15 +301,25 @@ export function createWebflowAdapter({ request }) {
       ).catch(cmsHint);
       return listed?.collections || [];
     });
+  /** @type {Map<unknown, Promise<WebflowAnswer | null>>} */
   const schemas = new Map();
+  /** @param {WebflowConnection} connection
+   * @param {string} collectionId */
   const collectionSchema = (connection, collectionId) =>
     cached(schemas, `${connection.id}:${collectionId}`, () =>
       webflowJson(request, connection, "GET", `/collections/${encodeURIComponent(collectionId)}`).catch(cmsHint)
     );
+  /** @param {WebflowTarget} target */
   const itemPath = (target) =>
-    `/collections/${encodeURIComponent(target.collectionId)}/items/${encodeURIComponent(target.id)}`;
+    `/collections/${encodeURIComponent(String(target.collectionId))}/items/${encodeURIComponent(target.id)}`;
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target */
   const readItem = (connection, target) => webflowJson(request, connection, "GET", itemPath(target)).catch(cmsHint);
 
+  /** @param {WebflowConnection} connection
+   * @param {string} collectionId
+   * @param {string} slug
+   * @returns {Promise<WebflowItem | null>} */
   async function findItem(connection, collectionId, slug) {
     const data = await webflowJson(
       request,
@@ -260,6 +330,10 @@ export function createWebflowAdapter({ request }) {
     return (data?.items || []).find((item) => item?.fieldData?.slug === slug && !item.isArchived) || null;
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {string} path
+   * @param {WebflowPage[]} pages
+   * @returns {Promise<Resolved<WebflowTarget> | null>} */
   async function resolveItem(connection, path, pages) {
     const cut = path.lastIndexOf("/");
     const slug = path.slice(cut + 1);
@@ -273,9 +347,13 @@ export function createWebflowAdapter({ request }) {
         prefixes.add(templatePath.slice(0, templatePath.lastIndexOf("/")) || "/");
       }
       if (!prefixes.has(prefix)) continue;
-      const item = await findItem(connection, collection.id, slug);
+      const item = await findItem(connection, String(collection.id), slug);
       if (!item) continue;
-      const fields = webflowCmsFieldMap(await collectionSchema(connection, collection.id));
+      const fields = webflowCmsFieldMap(
+        /** @type {WebflowCollection} @description a failed read throws; an answer with no JSON body throws here, as it always has. */ (
+          await collectionSchema(connection, String(collection.id))
+        )
+      );
       const name = String(collection.displayName || collection.slug || "CMS");
       return {
         ok: true,
@@ -293,6 +371,15 @@ export function createWebflowAdapter({ request }) {
     return null;
   }
 
+  /** @description Only alt:* holds a list of image fields, and alt keys are handled before a key's own field is read.
+   * @param {WebflowFieldMap} fields
+   * @param {string} key */
+  const keyField = (fields, key) => /** @type {WebflowCmsField | undefined} */ (fields[key]);
+
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @param {string[]} keys
+   * @returns {Promise<FieldValues>} */
   async function readCmsItem(connection, target, keys) {
     const data = (await readItem(connection, target))?.fieldData || {};
     const fields = target.fields || {};
@@ -304,16 +391,29 @@ export function createWebflowAdapter({ request }) {
           );
           return [key, found ? nullable(found.image.alt) : null];
         }
-        const field = fields[key];
+        const field = keyField(fields, key);
         if (!field) return [key, null];
-        return [key, nullable(field.image ? data[field.slug]?.url : data[field.slug])];
+        return [
+          key,
+          nullable(
+            field.image
+              ? /** @type {WebflowImage | null | undefined} @description an image field holds an image object. */ (
+                  data[field.slug]
+                )?.url
+              : data[field.slug]
+          )
+        ];
       })
     );
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @param {FieldValues} values */
   async function writeCmsItem(connection, target, values) {
     const data = (await readItem(connection, target))?.fieldData || {};
     const fields = target.fields || {};
+    /** @type {Record<string, unknown>} */
     const fieldData = {};
     for (const [key, value] of Object.entries(values)) {
       if (isAltKey(key)) {
@@ -322,22 +422,31 @@ export function createWebflowAdapter({ request }) {
         );
         if (!found) throw new Error("This Webflow CMS item has no image field holding that image.");
         fieldData[found.slug] ??= structuredClone(data[found.slug]);
-        const image = found.multi ? fieldData[found.slug][found.index] : fieldData[found.slug];
+        const copy = fieldData[found.slug];
+        const image =
+          /** @type {WebflowImage} @description itemImages found an image object at this slug and index. */ (
+            found.multi ? /** @type {unknown[]} */ (copy)[found.index] : copy
+          );
         image.alt = value ?? "";
         continue;
       }
-      const field = fields[key];
+      const field = keyField(fields, key);
       if (!field) throw new Error(`This Webflow collection has no field for the ${key}.`);
       fieldData[field.slug] = field.image ? (value === null ? null : { url: value }) : value;
     }
     await webflowJson(request, connection, "PATCH", itemPath(target), { fieldData }).catch(cmsHint);
   }
 
+  /** @param {WebflowTarget} target */
   const pageUrlPath = (target) =>
     `/pages/${encodeURIComponent(target.id)}${target.localeId ? `?localeId=${encodeURIComponent(target.localeId)}` : ""}`;
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target */
   const readPage = async (connection, target) => webflowJson(request, connection, "GET", pageUrlPath(target));
 
+  /** @type {Map<unknown, Promise<WebflowLocale[]>>} */
   const localeLists = new Map();
+  /** @param {WebflowConnection} connection */
   const secondaryLocales = (connection) =>
     cached(localeLists, connection.id, async () => {
       const site = await webflowJson(
@@ -349,13 +458,18 @@ export function createWebflowAdapter({ request }) {
       return (site?.locales?.secondary || []).filter((locale) => locale?.id && locale?.subdirectory);
     });
 
+  /** @param {StatusError} error
+   * @returns {never} */
   const scopeHint = (error) => {
     if (error?.status === 401 || error?.status === 403)
       error.message = "Reconnect Webflow and allow custom code so structured data can be added to pages.";
     throw error;
   };
 
+  /** @param {WebflowConnection} connection */
   const scriptsPath = (connection) => `/sites/${encodeURIComponent(connection.meta.siteId)}/registered_scripts`;
+  /** @param {WebflowConnection} connection
+   * @returns {Promise<string | null>} */
   async function findJsonLdScriptId(connection) {
     const listed = await webflowJson(request, connection, "GET", scriptsPath(connection)).catch(scopeHint);
     const found = (listed?.registeredScripts || []).find(
@@ -364,14 +478,21 @@ export function createWebflowAdapter({ request }) {
     return found?.id || null;
   }
 
+  /** @param {WebflowConnection} connection
+   * @returns {Promise<string>} */
   async function jsonLdScriptId(connection) {
     const site = scriptsPath(connection);
     const found = await findJsonLdScriptId(connection);
     if (found) return found;
     const made = await webflowJson(request, connection, "POST", `${site}/inline`, JSONLD_SCRIPT).catch(scopeHint);
-    return made.id;
+    return /** @type {string} @description Webflow answers a registered script with its id. */ (
+      /** @type {WebflowAnswer} */ (made).id
+    );
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @returns {Promise<WebflowScript[]>} */
   async function pageScripts(connection, target) {
     const data = await webflowJson(
       request,
@@ -382,14 +503,22 @@ export function createWebflowAdapter({ request }) {
     return data?.scripts || [];
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @param {string} id */
   async function readScriptJsonLd(connection, target, id) {
     const ours = (await pageScripts(connection, target)).find((item) => item.id === id);
     return nullable(ours?.attributes?.[WEBFLOW_JSONLD_ATTR]);
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @param {string} id
+   * @param {string | null} jsonLd */
   async function writeScriptJsonLd(connection, target, id, jsonLd) {
     const before = await pageScripts(connection, target);
     if (jsonLd === null && !before.some((item) => item.id === id)) return;
+    /** @type {WebflowScript[]} */
     const scripts = before
       .filter((item) => item.id !== id)
       .map(({ id: scriptId, location, version, attributes }) => ({
@@ -410,25 +539,37 @@ export function createWebflowAdapter({ request }) {
     }).catch(scopeHint);
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target */
   const schemaPath = (connection, target) =>
     `${webflowHosts(connection).api}/beta/pages/${encodeURIComponent(target.id)}/schema-markup`;
+  /** @param {StatusError} error
+   * @returns {never} */
   const pageHint = (error) => {
     if (error?.status === 401)
       error.message = "Reconnect Webflow and allow page access so structured data can be written to pages.";
     throw error;
   };
 
+  /** @param {WebflowConnection} connection */
   const legacyScriptId = (connection) => findJsonLdScriptId(connection).catch(() => null);
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @returns {Promise<WebflowSchemaSplit | null>} */
   async function readNativeSchema(connection, target) {
     try {
       return splitWebflowSchema(await webflowJson(request, connection, "GET", schemaPath(connection, target)));
-    } catch (error) {
+    } catch (caught) {
+      const error = /** @type {StatusError} @description webflowJson throws Errors. */ (caught);
       if (!nativeUnavailable(error)) return pageHint(error);
       return null;
     }
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @returns {Promise<string | null>} */
   async function readJsonLd(connection, target) {
     const split = await readNativeSchema(connection, target);
     if (!split || split.raw !== null) return readScriptJsonLd(connection, target, await jsonLdScriptId(connection));
@@ -438,6 +579,10 @@ export function createWebflowAdapter({ request }) {
     return legacy ? readScriptJsonLd(connection, target, legacy).catch(() => null) : null;
   }
 
+  /** @param {WebflowConnection} connection
+   * @param {WebflowTarget} target
+   * @param {string | null} jsonLd
+   * @returns {Promise<void>} */
   async function writeJsonLd(connection, target, jsonLd) {
     const split = await readNativeSchema(connection, target);
     const viaScript = () => jsonLdScriptId(connection).then((id) => writeScriptJsonLd(connection, target, id, jsonLd));
@@ -451,7 +596,8 @@ export function createWebflowAdapter({ request }) {
       await webflowJson(request, connection, "PUT", schemaPath(connection, target), {
         jsonLdSchema: mergeWebflowSchema(split, jsonLd)
       });
-    } catch (error) {
+    } catch (caught) {
+      const error = /** @type {StatusError} @description webflowJson throws Errors. */ (caught);
       if (!nativeUnavailable(error)) return pageHint(error);
       return viaScript();
     }
@@ -462,6 +608,9 @@ export function createWebflowAdapter({ request }) {
   return {
     provider: "webflow",
     label: "Webflow",
+    /** @param {WebflowConnection} connection
+     * @param {WebflowTarget | null | undefined} target
+     * @returns {string[]} */
     supportedKeys: (connection, target) =>
       target?.kind === "static"
         ? target.localeId
@@ -470,6 +619,9 @@ export function createWebflowAdapter({ request }) {
         : target?.kind === "cms-item"
           ? target.keys || []
           : [],
+    /** @param {WebflowConnection} connection
+     * @param {string} pageUrl
+     * @returns {Promise<Resolved<WebflowTarget>>} */
     async resolve(connection, pageUrl) {
       const path = urlPath(pageUrl);
       const pages = await listPages(connection);
@@ -521,6 +673,10 @@ export function createWebflowAdapter({ request }) {
       if (item) return item;
       return { ok: false, reason: "This URL is not a Webflow page or CMS collection item on the connected site." };
     },
+    /** @param {WebflowConnection} connection
+     * @param {WebflowTarget} target
+     * @param {string[]} keys
+     * @returns {Promise<FieldValues>} */
     async read(connection, target, keys) {
       if (target.kind === "cms-item") return readCmsItem(connection, target, keys);
       let jsonLd = null;
@@ -529,6 +685,7 @@ export function createWebflowAdapter({ request }) {
         if (keys.length === 1) return { jsonLd };
       }
       const page = await readPage(connection, target);
+      /** @type {FieldValues} */
       const values = {
         title: nullable(page?.seo?.title),
         description: nullable(page?.seo?.description),
@@ -538,6 +695,10 @@ export function createWebflowAdapter({ request }) {
       };
       return Object.fromEntries(keys.map((key) => [key, values[key] ?? null]));
     },
+    /** @param {WebflowConnection} connection
+     * @param {WebflowTarget} target
+     * @param {FieldValues} values
+     * @returns {Promise<void>} */
     async write(connection, target, values) {
       if (target.kind === "cms-item") return writeCmsItem(connection, target, values);
       if ("jsonLd" in values) {
@@ -565,6 +726,10 @@ export function createWebflowAdapter({ request }) {
       }
       await webflowJson(request, connection, "PUT", pageUrlPath(target), { seo, openGraph });
     },
+    /** @param {WebflowConnection} connection
+     * @param {PublishOptions} [options]
+     * @param {(WebflowTarget | null | undefined)[]} [targets]
+     * @returns {Promise<PrecheckResult>} */
     async precheck(connection, options = {}, targets = []) {
       if (!options.publish || options.publishAll) return { ok: true };
       if (targets.length && targets.every((target) => target?.kind === "cms-item")) return { ok: true };
@@ -586,8 +751,12 @@ export function createWebflowAdapter({ request }) {
       }
       return { ok: true };
     },
+    /** @param {WebflowConnection} connection
+     * @param {(WebflowTarget | null | undefined)[]} [targets]
+     * @param {PublishOptions} [options] */
     async afterApply(connection, targets = [], options = {}) {
       if (!options.publish) return { ok: true, published: false };
+      /** @type {Map<string | undefined, Set<string>>} */
       const items = new Map();
       for (const target of targets) {
         if (target?.kind !== "cms-item") continue;
@@ -598,7 +767,7 @@ export function createWebflowAdapter({ request }) {
           request,
           connection,
           "POST",
-          `/collections/${encodeURIComponent(collectionId)}/items/publish`,
+          `/collections/${encodeURIComponent(String(collectionId))}/items/publish`,
           {
             itemIds: [...itemIds]
           }

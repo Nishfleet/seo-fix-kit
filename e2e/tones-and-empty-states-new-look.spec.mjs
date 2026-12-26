@@ -109,7 +109,11 @@ test("empty lists show a small picture of the product, tinted by their tone, wit
   await expect(empty.locator(".app-empty-title")).toHaveText("Run your first audit");
   const picture = empty.locator(".app-empty-visual");
   await expect(picture).toBeVisible();
-  await expect(picture).toHaveCSS("background-color", await tokenColour(empty, "--surface-well"));
+  await expect(
+    picture.locator("svg.app-empty-art"),
+    "the picture is a drawing of the product, not an icon in a well"
+  ).toBeVisible();
+  await expect(picture).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect((await picture.boundingBox())?.width).toBeGreaterThan(40);
   await expect(empty.locator(".app-empty-action > *")).toHaveCount(1);
   await expect(empty).toHaveCSS("border-top-style", "none");
