@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { rememberEmptyList, rememberedEmptyList } from "../../../lib/report-shape.js";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
 import { Icon } from "../../../components/Icon.jsx";
@@ -190,10 +192,15 @@ export function ProposalsNew({ ghost = false }) {
   });
   const { revoke, answer } = useProposalActions();
   const pending = ghost || proposals.isPending;
-  const rows = pending ? GHOST_PROPOSALS : proposals.data?.proposals || [];
+  const [wasEmpty] = useState(() => rememberedEmptyList("proposals"));
+  const loaded = proposals.data?.proposals;
+  useEffect(() => {
+    if (loaded) rememberEmptyList("proposals", !loaded.length);
+  }, [loaded]);
+  const rows = pending ? (wasEmpty ? [] : GHOST_PROPOSALS) : loaded || [];
   if (!pending && proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
-    return (
+    const empty = (
       <EmptyState
         action={
           <Link className="app-button-secondary" to="/beta/reports">
@@ -206,6 +213,7 @@ export function ProposalsNew({ ghost = false }) {
         title="No proposals yet"
       />
     );
+    return pending ? <GhostView label="Loading proposals">{empty}</GhostView> : empty;
   }
   const table = (
     <div className="agency-nl-scroll">

@@ -431,3 +431,199 @@ test("in the new look Insights loads with as many overview tiles as the report h
   await expect(loading.locator(".nl-skel-insights-tile")).toHaveCount(tiles);
   await overlaps(loading.locator(".nl-skel-insights-overview"), drawn, "overview");
 });
+
+test("in the new look a paid report opened from the list the first time loads with its payment strip", async ({
+  page,
+  request
+}, testInfo) => {
+  const id = await openedBusyReport(page, request, testInfo, true);
+  await page.goto("/beta/reports?look=new");
+  await expect(page.locator(`a[href$="/beta/reports/${id}"]`).first()).toBeVisible();
+  const release = await hold(page, `**/api/reports/${id}`);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const skeleton = page.getByRole("status", { name: "Loading report" });
+  await expect(skeleton.locator(".nl-skel-strip")).toHaveAttribute("data-strip", "paid");
+  const held = await top(skeleton.locator(".nl-skel-tabs"));
+  release();
+  const tabs = page.getByRole("tablist", { name: "Report sections" });
+  await expect(page.locator("#fix-pack").or(page.getByRole("link", { name: "Download fix files" }))).toBeVisible();
+  expect(Math.abs((await top(tabs)) - held), "tabs").toBeLessThanOrEqual(32);
+});
+
+for (const [tab, api, title] of /** @type {const} */ ([
+  ["prospects", "**/api/agency/prospects", "No prospects yet"],
+  ["proposals", "**/api/agency/proposals", "No proposals yet"]
+])) {
+  test(`in the new look an empty Clients ${tab} tab loads as its empty state, not a table`, async ({
+    page,
+    request
+  }, testInfo) => {
+    await agencyAccount(page, request, testInfo, `empty-${tab}`);
+    await page.goto(`/beta/agency?look=new&tab=${tab}`);
+    const emptyTitle = page.getByRole("heading", { name: title });
+    await expect(emptyTitle).toBeVisible();
+    const visual = page.locator(".app-empty-visual");
+    await expect(visual.locator("svg .ev-card, svg rect").first()).toBeVisible();
+    const drawn = [await box(visual), await box(emptyTitle)];
+
+    for (const held of [api, "**/api/agency/clients*"]) {
+      const release = await hold(page, held);
+      await page.reload();
+      const loading = page.getByRole("status", { name: /^Loading (clients|prospects|proposals)$/ }).first();
+      await expect(loading).toBeVisible();
+      if (held === api) await expect(page.getByRole("button", { name: "Add a client" })).toBeVisible();
+      await expect(page.locator(".agency-page table")).toHaveCount(0);
+      await expect(page.locator(".nl-ghost .app-empty-visual")).toBeVisible();
+      await expect(page.locator(".nl-ghost .app-empty-visual svg rect").first()).toBeAttached();
+      await overlaps(page.locator(".nl-ghost .app-empty-visual"), drawn[0], "drawing");
+      await overlaps(page.locator(".nl-ghost .app-empty-title"), drawn[1], "title");
+      release();
+      await expect(page.locator(".nl-ghost")).toHaveCount(0);
+      await page.unroute(held);
+    }
+  });
+}
+
+test("in the new look AI visibility's first-use loading shape overlaps its drawing, fields and button", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "ai-first-shape");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await page.goto("/beta/ai-visibility?look=new");
+  await expect(page.getByLabel("Your site")).toBeVisible();
+  const parts = [
+    ".app-empty-visual",
+    ".app-empty-title",
+    "#aiv-url",
+    "#aiv-competitors",
+    "#aiv-focus",
+    ".aiv-form button"
+  ];
+  await expect(page.locator(".app-empty-visual svg rect").first()).toBeVisible();
+  const drawn = [];
+  for (const part of parts) drawn.push(await box(page.locator(part)));
+
+  await hold(page, "**/api/ai-visibility");
+  await page.reload();
+  const loading = page.getByRole("status", { name: "Loading AI visibility" });
+  await expect(loading.locator(".app-empty-visual svg rect").first()).toBeAttached();
+  for (const [index, part] of parts.entries()) {
+    await expect(loading.locator(part)).toBeVisible();
+    await overlaps(loading.locator(part), drawn[index], part);
+  }
+});
+
+test("in the new look Integrations loads with only the rows this server offers on a first visit", async ({
+  page,
+  request
+}, testInfo) => {
+  await agencyAccount(page, request, testInfo, "integration-first-visit");
+  await page.goto("/beta/developers/api-keys?look=new");
+  await expect(page.getByRole("heading", { level: 1, name: "Developers" })).toBeVisible();
+  const release = await hold(page, "**/api/gohighlevel");
+  const asked = page.waitForRequest("**/api/gohighlevel");
+  await page.goto("/beta/developers/integrations?look=new");
+  await asked;
+  const loading = page.getByRole("status", { name: "Loading integrations" });
+  await expect(loading.locator("li").first()).toBeVisible();
+  const held = [];
+  for (const row of await loading.locator("li").all()) held.push(await box(row));
+  release();
+  const rows = page.locator(".integrations-list li");
+  await expect(rows.first()).toBeVisible();
+  await expect(rows).toHaveCount(held.length);
+  for (const [index, row] of (await rows.all()).entries()) {
+    const drawn = await box(row);
+    expect(Math.abs(held[index].top - drawn.top), `row ${index + 1} top`).toBeLessThanOrEqual(4);
+  }
+});
+
+test("in the new look Team loads with its teammate sign-in card drawn", async ({ page, request }, testInfo) => {
+  await agencyAccount(page, request, testInfo, "team-sign-in-shape");
+  await page.goto("/beta/settings/team?look=new");
+  const card = page.locator(".settings-panel > .app-card").filter({ hasText: "Teammate sign-in" });
+  await expect(card.getByRole("switch")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Loading teammates" })).toHaveCount(0);
+  const drawn = [await box(card.locator(".app-card-head")), await box(card.locator(".email-updates-row"))];
+
+  await hold(page, "**/api/account/team-sign-in");
+  await page.reload();
+  await expect(page.locator('.nl-ghost[aria-label="Loading teammate sign-in"]')).toBeVisible();
+  await expect(card.locator(".email-updates-row")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Loading teammates" })).toHaveCount(0);
+  await overlaps(card.locator(".app-card-head"), drawn[0], "sign-in heading");
+  await overlaps(card.locator(".email-updates-row"), drawn[1], "sign-in row");
+});
+
+test("in the new look an empty Clients tab never seen here loads as its empty state, not a table", async ({
+  page,
+  request
+}, testInfo) => {
+  await agencyAccount(page, request, testInfo, "empty-first-visit");
+  for (const tab of ["prospects", "proposals"]) {
+    const release = await hold(page, "**/api/agency/clients*");
+    await page.goto(`/beta/agency?look=new&tab=${tab}`);
+    await expect(page.locator(".agency-nl-loading .nl-ghost .app-empty-visual")).toBeVisible();
+    await expect(page.locator(".agency-page table")).toHaveCount(0);
+    release();
+    await expect(page.locator(".nl-ghost")).toHaveCount(0);
+  }
+});
+
+test("in the new look AI visibility loads with its header, note and first card where the page draws them", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "ai-head-shape");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 70, reportUrl: "https://orbitbikes.example/" }
+  });
+  await page.goto("/beta/ai-visibility?look=new");
+  await page.getByLabel("Your site").fill("orbitbikes.example");
+  await page.getByRole("button", { name: "Start tracking" }).click();
+  await expect(page.getByRole("button", { name: "Add questions" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Add questions" })).toBeVisible();
+  await expect(async () => {
+    await request.post("/__e2e/ai-visibility/tick", { data: { ownerEmail: email } });
+    await page.reload();
+    await expect(page.locator(".aiv-single-run")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  const drawn = {
+    lede: await box(page.locator(".aiv-head p")),
+    actions: await box(page.locator(".aiv-head-actions")),
+    note: await box(page.locator(".aiv-single-run")),
+    cards: await box(page.locator(".aiv-body .nl-cols").first())
+  };
+
+  await hold(page, "**/api/ai-visibility");
+  await page.reload();
+  const loading = page.getByRole("status", { name: "Loading AI visibility" });
+  await expect(loading).toBeVisible();
+  await expect(loading.locator(".nl-cols")).toBeVisible();
+  await overlaps(page.locator(".aiv-head p"), drawn.lede, "header line");
+  await overlaps(page.locator(".aiv-head-actions"), drawn.actions, "header actions");
+  await overlaps(loading.locator(".nl-ghost-block"), drawn.note, "note");
+  expect(Math.abs((await box(loading.locator(".nl-cols"))).top - drawn.cards.top), "cards").toBeLessThanOrEqual(8);
+});
+
+test("in the new look the lead widget's loading shape has no solid button", async ({ page, request }, testInfo) => {
+  await agencyAccount(page, request, testInfo, "widget-ghost-button");
+  await hold(page, "**/api/agency/widget");
+  await page.goto("/beta/agency?look=new&tab=widget");
+  const button = page.locator(".nl-ghost .audit-widget-preview-button");
+  await expect(button).toBeVisible();
+  const [fill, bar] = await button.evaluate((node) => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--surface-strong)";
+    node.append(probe);
+    const colours = [getComputedStyle(node).backgroundColor, getComputedStyle(probe).backgroundColor];
+    probe.remove();
+    return colours;
+  });
+  expect(fill).toBe(bar);
+});

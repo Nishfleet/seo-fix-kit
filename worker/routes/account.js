@@ -1,4 +1,4 @@
-import { hasAgencyExtras } from "../lib/paid-features.js";
+import { fixPackPaidForReportSql, hasAgencyExtras } from "../lib/paid-features.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { cleanLocale, cleanTimeZone } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
@@ -44,7 +44,7 @@ import { withProgressNotes } from "../lib/site-notes.js";
 /** @typedef {import("../lib/serializers.js").AuditJobRow} AuditJobRow */
 /** @typedef {import("../lib/serializers.js").AuditScheduleRow} AuditScheduleRow */
 /** @typedef {import("../lib/serializers.js").SiteClaimRow} SiteClaimRow */
-/** @typedef {{ id: string, url: string, target_host: string | null, score: number | null, summary_json: string | null, created_at: string, expires_at: string | null, served_error?: string | null, previous_score?: number | null, counts_due?: number }} ReportListRow An audit_reports row as the report lists read it */
+/** @typedef {{ id: string, url: string, target_host: string | null, score: number | null, summary_json: string | null, created_at: string, expires_at: string | null, served_error?: string | null, previous_score?: number | null, counts_due?: number, paid?: number }} ReportListRow An audit_reports row as the report lists read it */
 /** @typedef {{ url: string, score: number | null, total_findings: number | null, pages_scanned: number | null, created_at: string, report_id: string, report_exists: number }} ProgressRow A score_history row with whether its report still exists */
 /** @typedef {{ id: string, report_json: string }} ReportJsonRow */
 /** @typedef {{ id: string, summary_json: string | null, counts_due: number }} ReportSummaryRow counts_due marks a report the scheduled job has yet to count */
@@ -465,6 +465,7 @@ function reportListItem(row) {
     targetHost: row.target_host || safeHostname(row.url),
     score: row.score,
     ...(row.served_error ? { notScored: true } : {}),
+    ...(row.paid ? { paid: true } : {}),
     scoreChange:
       row.served_error || row.score == null || row.previous_score == null
         ? null
@@ -505,7 +506,8 @@ async function listReports(request, env) {
     `SELECT id, url, target_host, score, summary_json, created_at, expires_at, served_error, counts_due,
       (SELECT p.score FROM audit_reports p WHERE p.owner_email = r.owner_email AND p.target_host IS r.target_host
         AND p.url = r.url AND p.score IS NOT NULL AND p.served_error IS NULL AND (p.created_at < r.created_at OR (p.created_at = r.created_at AND p.id < r.id))
-        ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS previous_score
+        ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS previous_score,
+      ${fixPackPaidForReportSql("r.id", "r.owner_email")} AS paid
       FROM audit_reports r WHERE owner_email = ?
       AND (expires_at IS NULL OR expires_at > ?)${scope.sql}
       ${hasCursor ? "AND (created_at < ? OR (created_at = ? AND id < ?))" : ""} ORDER BY created_at DESC, id DESC

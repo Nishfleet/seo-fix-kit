@@ -1,3 +1,4 @@
+import { rememberedIntegrationRows } from "../../lib/report-shape.js";
 /** @description The rows the Integrations list draws, in order. Their names and descriptions are fixed, so the loading
  * shape can set them unseen and wrap exactly as the list will. */
 export const INTEGRATION_ROWS = /** @type {const} */ ([
@@ -14,27 +15,10 @@ export const INTEGRATION_ROWS = /** @type {const} */ ([
   { mark: "github", name: "GitHub", text: "Open a pull request from a report’s fixes." }
 ]);
 
-const SHOWN_KEY = "sfk-integrations-rows";
-
-/** @param {string[]} marks
- * Keeps which rows this server offered, so the next loading shape draws those and no others. */
-export function rememberIntegrationRows(marks) {
-  try {
-    window.localStorage.setItem(SHOWN_KEY, JSON.stringify(marks));
-  } catch {
-    return;
-  }
-}
-
-/** @returns the rows last shown here, or every row before the first look. */
+/** @returns the rows this server offers, none until the session has said, so no row is drawn and then taken away. */
 function rememberedRows() {
-  try {
-    const marks = JSON.parse(window.localStorage.getItem(SHOWN_KEY) || "null");
-    if (Array.isArray(marks)) return INTEGRATION_ROWS.filter((row) => marks.includes(row.mark));
-  } catch {
-    return INTEGRATION_ROWS;
-  }
-  return INTEGRATION_ROWS;
+  const marks = rememberedIntegrationRows();
+  return marks ? INTEGRATION_ROWS.filter((row) => marks.includes(row.mark)) : [];
 }
 
 /** @param {{ children: import("react").ReactNode, label?: string }} props
