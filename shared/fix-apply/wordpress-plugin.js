@@ -65,7 +65,7 @@ final class SEOFixKit_Connector {
 		add_action('wp_head', array(__CLASS__, 'site_schema'), 2);
 		add_action('template_redirect', array(__CLASS__, 'redirects'), 1);
 		add_filter('wp_robots', array(__CLASS__, 'robots_directives'));
-		add_filter('robots_txt', array(__CLASS__, 'robots_txt'), 999, 2);
+		add_filter('robots_txt', array(__CLASS__, 'robots_txt'), PHP_INT_MAX, 2);
 		add_action('template_redirect', array(__CLASS__, 'crawl_cleanup'), 2);
 		add_action('init', array(__CLASS__, 'crawl_cleanup_head'));
 		add_action('parse_request', array(__CLASS__, 'indexnow_key_file'), 0);
@@ -652,7 +652,8 @@ JS;
 		exit;
 	}
 
-	// Serves the approved robots.txt in place of the one WordPress or an SEO plugin builds.
+	// Serves the approved robots.txt in place of the one WordPress or an SEO plugin builds. Hooked last: All in One
+	// SEO rebuilds the file at priority 10000 and drops lines it doesn't know, the content signal among them.
 	public static function robots_txt($output, $public) {
 		$text = (string) get_option(self::ROBOTS_TXT, '');
 		$text = ('' !== trim($text) && $public) ? $text : $output;
