@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { apiFetch } from "../api.js";
-import { queryKeys } from "./queries.js";
+import { awaitingFirstAnswer, queryKeys } from "./queries.js";
 import {
   fetchAccountRecovery,
   fetchAccountSecurity,
@@ -35,10 +35,10 @@ const TAB_QUERIES = {
 
 /** @description Loads what a Settings tab's cards draw from, so the tab can wait for all of it and draw its cards in one
  * pass instead of each card growing, appearing or going away as its own answer arrives.
- * @param {string} tab @returns {boolean} true until every query the tab's cards read has answered
+ * @param {string} tab @returns {boolean} true until every query the tab's cards read has answered or failed
  */
 export function useSettingsTabPending(tab) {
   const plain = useQueries({ queries: TAB_QUERIES[tab] || [] });
   const log = useInfiniteQuery({ ...auditLogQuery, enabled: tab === "security" });
-  return plain.some((query) => query.isPending) || (tab === "security" && log.isPending);
+  return plain.some(awaitingFirstAnswer) || (tab === "security" && awaitingFirstAnswer(log));
 }

@@ -10,6 +10,11 @@ export const queryClient = new QueryClient({
   }
 });
 
+/** @description True only until a query's first answer or first failure. `isPending` alone turns true again when a
+ * failed query is asked again, so a gate built on it takes away the card that shows the error, which asks once more
+ * as it mounts, without end. @param {{ isPending: boolean, errorUpdatedAt: number }} query */
+export const awaitingFirstAnswer = (query) => query.isPending && !query.errorUpdatedAt;
+
 export const queryKeys = {
   session: ["session"],
   pendingConnect: ["pending-connect"],
