@@ -14,6 +14,7 @@ import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { checkListingStatus } from "./gbp-status.js";
 import { deleteBusinessReviewReply, replyToBusinessReview, unansweredBusinessReviews } from "./google.js";
+import { BUSINESS_PROFILE, pausedWriteHold } from "./fix-apply-controls.js";
 import { draftReviewReplies } from "./review-replies.js";
 import { checkReviewSources } from "./review-sources.js";
 import { paidPlanKey } from "./spend-budget.js";
@@ -215,7 +216,7 @@ async function alertRejectedReply(env, ownerEmail, site, reviewIds) {
 
 async function autoReply(env, watch, business, reviews, budget, now) {
   const picked = reviews.slice(0, budget);
-  if (!picked.length) return 0;
+  if (!picked.length || (await pausedWriteHold(env, BUSINESS_PROFILE.provider, BUSINESS_PROFILE.label))) return 0;
   const drafts = await draftReviewReplies(env, {
     ownerEmail: watch.owner_email,
     accessMode: "",
