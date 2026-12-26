@@ -15,10 +15,10 @@ export const INTEGRATION_ROWS = /** @type {const} */ ([
   { mark: "github", name: "GitHub", text: "Open a pull request from a report’s fixes." }
 ]);
 
-/** @returns the rows this server offers, or every row when that is not known yet. */
+/** @returns the rows this server offers, none until the session has said, so no row is drawn and then taken away. */
 function rememberedRows() {
   const marks = rememberedIntegrationRows();
-  return marks ? INTEGRATION_ROWS.filter((row) => marks.includes(row.mark)) : INTEGRATION_ROWS;
+  return marks ? INTEGRATION_ROWS.filter((row) => marks.includes(row.mark)) : [];
 }
 
 /** @param {{ children: import("react").ReactNode, label?: string }} props
