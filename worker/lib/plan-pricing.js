@@ -39,6 +39,7 @@ import { safeFetch } from "../../shared/url-safety.js";
 const PRODUCT_CACHE_SECONDS = 3600;
 const PRODUCT_MISS_SECONDS = 60;
 const ZERO_DECIMAL_CURRENCIES = new Set("BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" "));
+const THREE_DECIMAL_CURRENCIES = new Set("BHD JOD KWD OMR TND".split(" "));
 /** @type {Record<string, string | undefined>} */
 const INTERVAL_UNITS = { day: "day", week: "week", month: "month", year: "year" };
 
@@ -86,7 +87,7 @@ const PAID_PLANS = [
 export function formatMinorCurrency(amountMinor, currency, locale = "en-US") {
   try {
     return new Intl.NumberFormat(locale || "en-US", { style: "currency", currency }).format(
-      amountMinor / (ZERO_DECIMAL_CURRENCIES.has(currency) ? 1 : 100)
+      amountMinor / (ZERO_DECIMAL_CURRENCIES.has(currency) ? 1 : THREE_DECIMAL_CURRENCIES.has(currency) ? 1000 : 100)
     );
   } catch {
     return currency ? `${currency} ${amountMinor}` : String(amountMinor);
