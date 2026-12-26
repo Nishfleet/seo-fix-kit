@@ -1640,9 +1640,14 @@
 }
 
 .nh .crawl-demo-legend strong {
-  display: inline-block;
   font-variant-numeric: tabular-nums;
-  min-width: 3ch;
+}
+
+@media (min-width: 761px) {
+  .nh .crawl-demo-legend strong {
+    display: inline-block;
+    min-width: 3ch;
+  }
 }
 
 .nh .crawl-demo-badge {
