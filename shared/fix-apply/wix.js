@@ -9,7 +9,7 @@ import { LOCALE_SEGMENT, translatedPageReason } from "./locale.js";
 /** @typedef {{ type?: string, children?: string | null, props?: { name?: string, content?: string | null }, custom?: boolean, disabled?: boolean }} WixTag */
 /** @typedef {{ tags?: WixTag[], [field: string]: unknown }} WixSeoData */
 /** @typedef {{ id?: string, name?: string, revision?: unknown, seoData?: WixSeoData }} WixProduct */
-/** @typedef {{ message?: unknown, catalogVersion?: unknown, product?: WixProduct, products?: WixProduct[], draftPost?: { seoData?: WixSeoData }, post?: { id?: string, title?: string }, site?: { url?: string, siteDisplayName?: string }, instance?: { instanceId?: unknown } }} WixResponse */
+/** @typedef {{ message?: unknown, catalogVersion?: unknown, product?: WixProduct, products?: WixProduct[], draftPost?: { seoData?: WixSeoData, hasUnpublishedChanges?: boolean }, post?: { id?: string, title?: string }, site?: { url?: string, siteDisplayName?: string }, instance?: { instanceId?: unknown } }} WixResponse */
 
 const API = "https://www.wixapis.com";
 
@@ -42,12 +42,32 @@ export async function wixJson(request, connection, method, path, body = undefine
   return data;
 }
 
+/** @param {WixTag} tag */
+const isTitle = (tag) => !tag.disabled && tag.type === "title";
+/** @param {WixTag} tag */
+const isDescription = (tag) => !tag.disabled && tag.type === "meta" && tag.props?.name === "description";
+
 /** @param {WixSeoData | null} [seoData] */
 export function wixSeoValues(seoData = {}) {
   const tags = seoData?.tags || [];
-  const title = tags.find((tag) => tag.type === "title")?.children;
-  const description = tags.find((tag) => tag.type === "meta" && tag.props?.name === "description")?.props?.content;
-  return { title: title || null, description: description || null };
+  return {
+    title: tags.find(isTitle)?.children ?? null,
+    description: tags.find(isDescription)?.props?.content ?? null
+  };
+}
+
+/** @description Changes the tag in force where it stands, keeping its flags, so undo restores it as it was.
+ * Switched-off tags are left alone.
+ * @param {WixTag[]} tags
+ * @param {(tag: WixTag) => boolean} matches
+ * @param {string | null} value
+ * @param {(tag: WixTag) => WixTag} update
+ * @param {WixTag} added */
+function setTag(tags, matches, value, update, added) {
+  if (value === null) return tags.filter((tag) => !matches(tag));
+  const at = tags.findIndex(matches);
+  if (at < 0) return [...tags, { ...added, custom: true, disabled: false }];
+  return tags.map((tag, index) => (index === at ? update(tag) : tag));
 }
 
 /** @param {WixSeoData | null} [seoData]
@@ -55,21 +75,21 @@ export function wixSeoValues(seoData = {}) {
 export function wixSeoData(seoData = {}, values = {}) {
   let tags = [...(seoData?.tags || [])];
   if ("title" in values) {
-    tags = tags.filter((tag) => tag.type !== "title");
-    if (values.title !== null) tags.push({ type: "title", children: values.title, custom: true, disabled: false });
+    const children = values.title;
+    tags = setTag(tags, isTitle, children, (tag) => ({ ...tag, children }), { type: "title", children });
   }
   if ("description" in values) {
-    tags = tags.filter((tag) => !(tag.type === "meta" && tag.props?.name === "description"));
-    if (values.description !== null)
-      tags.push({
-        type: "meta",
-        props: { name: "description", content: values.description },
-        custom: true,
-        disabled: false
-      });
+    const content = values.description;
+    tags = setTag(tags, isDescription, content, (tag) => ({ ...tag, props: { ...tag.props, content } }), {
+      type: "meta",
+      props: { name: "description", content }
+    });
   }
   return { ...seoData, tags };
 }
+
+const UNPUBLISHED_EDITS =
+  "This post has unpublished edits in Wix, and saving its SEO would publish them too. Publish or discard them in Wix, then try again.";
 
 /** @param {string} pageUrl */
 const queryLanguage = (pageUrl) => {
@@ -125,18 +145,16 @@ export function createWixAdapter({ request }) {
   }
 
   /** @param {WixConnection} connection
+   * @param {string} id */
+  const draftPost = async (connection, id) =>
+    (await wixJson(request, connection, "GET", `/blog/v3/draft-posts/${encodeURIComponent(id)}?fieldsets=SEO`))
+      ?.draftPost;
+
+  /** @param {WixConnection} connection
    * @param {WixTarget} target
    * @returns {Promise<WixSeoData>} */
   async function load(connection, target) {
-    if (target.kind === "post") {
-      const data = await wixJson(
-        request,
-        connection,
-        "GET",
-        `/blog/v3/draft-posts/${encodeURIComponent(target.id)}?fieldsets=SEO`
-      );
-      return data?.draftPost?.seoData || {};
-    }
+    if (target.kind === "post") return (await draftPost(connection, target.id))?.seoData || {};
     return (await product(connection, target.id)).seoData || {};
   }
 
@@ -178,6 +196,8 @@ export function createWixAdapter({ request }) {
           "GET",
           `/blog/v3/posts/slugs/${encodeURIComponent(slug)}`
         ).catch((error) => (error.status === 404 ? null : Promise.reject(error)));
+        if (data?.post?.id && (await draftPost(connection, data.post.id))?.hasUnpublishedChanges)
+          return { ok: false, reason: UNPUBLISHED_EDITS };
         if (data?.post?.id)
           return { ok: true, target: { id: data.post.id, kind: "post", label: data.post.title || slug, adminUrl: "" } };
       }
@@ -199,11 +219,20 @@ export function createWixAdapter({ request }) {
     },
     async write(connection, target, values) {
       if (target.kind === "post") {
-        const seoData = wixSeoData(await load(connection, target), values);
-        await wixJson(request, connection, "PATCH", `/blog/v3/draft-posts/${encodeURIComponent(target.id)}`, {
-          draftPost: { id: target.id, seoData }
-        });
-        await wixJson(request, connection, "POST", `/blog/v3/draft-posts/${encodeURIComponent(target.id)}/publish`, {});
+        const draft = await draftPost(connection, target.id);
+        if (draft?.hasUnpublishedChanges) throw new Error(UNPUBLISHED_EDITS);
+        const path = `/blog/v3/draft-posts/${encodeURIComponent(target.id)}`;
+        /** @param {WixSeoData} seoData */
+        const save = (seoData) =>
+          wixJson(request, connection, "PATCH", path, { draftPost: { id: target.id, seoData } });
+        const previous = draft?.seoData || {};
+        await save(wixSeoData(previous, values));
+        try {
+          await wixJson(request, connection, "POST", `${path}/publish`, {});
+        } catch (error) {
+          await save(previous).catch(() => null);
+          throw error;
+        }
         return;
       }
       const version = await catalogVersion(connection);
