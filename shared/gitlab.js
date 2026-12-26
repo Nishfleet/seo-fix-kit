@@ -29,8 +29,11 @@ export function cleanGitLabProject(input = "") {
   return { error: "Enter the GitLab project as group/project or its project ID." };
 }
 
+/** @param {string | number} project */
 export const gitlabProjectPath = (project) => encodeURIComponent(String(project));
+/** @param {string} site @param {string} path */
 export const gitlabApi = (site, path) => `https://${site}/api/v4${path}`;
+/** @param {string} token @param {boolean} [json] @returns {Record<string, string>} */
 export const gitlabHeaders = (token, json = false) => ({
   authorization: `Bearer ${token}`,
   accept: "application/json",
@@ -38,6 +41,7 @@ export const gitlabHeaders = (token, json = false) => ({
   ...(json ? { "content-type": "application/json" } : {})
 });
 
+/** @param {{ site?: string | null, project: string | number, token: string }} config @param {string} title @param {string} description @param {string} [severity] */
 export function gitlabIssueRequest(config, title, description, severity = "") {
   return {
     url: gitlabApi(config.site || GITLAB_DEFAULT_SITE, `/projects/${gitlabProjectPath(config.project)}/issues`),
@@ -53,6 +57,7 @@ export function gitlabIssueRequest(config, title, description, severity = "") {
   };
 }
 
+/** @param {Array<{ path: string, content: string, mode?: string }>} files @param {Set<string> | Iterable<string> | null | undefined} existingPaths */
 export function gitlabCommitActions(files, existingPaths) {
   const existing = existingPaths instanceof Set ? existingPaths : new Set(existingPaths || []);
   return files.map((file) => ({
@@ -63,6 +68,7 @@ export function gitlabCommitActions(files, existingPaths) {
   }));
 }
 
+/** @param {{ title: string, body: string }} plan @param {string} branch @param {string} targetBranch */
 export function gitlabMergeRequestBody(plan, branch, targetBranch) {
   return {
     source_branch: branch,

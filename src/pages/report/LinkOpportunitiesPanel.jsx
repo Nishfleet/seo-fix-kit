@@ -1,15 +1,10 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatDay } from "../../lib/format.js";
-import {
-  addDoNotContact,
-  disconnectMailbox,
-  fetchLinkOpportunities,
-  fetchMailbox,
-  fetchOutreachMessages,
-  saveOutreach
-} from "../../lib/requests.js";
+import { addDoNotContact, disconnectMailbox, fetchLinkOpportunities, saveOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { linkOpportunitiesQuery, outreachMailboxQuery, outreachMessagesQuery } from "./report-view-queries.js";
 import {
   CheckPromisedLinks,
   LinkUrlField,
@@ -90,9 +85,12 @@ function OutreachButtons({ domain, current = "", busy, onSave, onNever }) {
 }
 
 export function LinkOpportunitiesPanel({ reportId, authority = null }) {
-  const [state, setState] = useState({ status: "loading", links: null, error: "", busy: "" });
-  const [mailbox, setMailbox] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const queryClient = useQueryClient();
+  const linksQuery = linkOpportunitiesQuery(reportId);
+  const links = useQuery(linksQuery).data;
+  const mailbox = useQuery(outreachMailboxQuery()).data || null;
+  const messages = useQuery({ ...outreachMessagesQuery(reportId), enabled: Boolean(mailbox) }).data || [];
+  const [state, setState] = useState({ error: "", busy: "" });
   const [writing, setWriting] = useState("");
   const [notice] = useState(() =>
     typeof window === "undefined"
@@ -100,53 +98,24 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
       : MAILBOX_OUTCOMES[new URLSearchParams(window.location.search).get("mailbox") || ""] || ""
   );
 
-  useEffect(() => {
-    let live = true;
-    fetchMailbox().then(
-      (payload) => {
-        if (!live || !payload.eligible) return;
-        setMailbox(payload);
-        fetchOutreachMessages(reportId).then(
-          (sent) => live && setMessages(sent.messages || []),
-          () => null
-        );
-      },
-      () => null
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
+  const refresh = async () =>
+    queryClient.setQueryData(linksQuery.queryKey, (await fetchLinkOpportunities(reportId)).links ?? null);
 
   async function afterSend() {
     setWriting("");
-    const [payload, sent] = await Promise.all([
-      fetchLinkOpportunities(reportId),
-      fetchOutreachMessages(reportId).catch(() => ({ messages }))
+    await Promise.all([
+      refresh(),
+      queryClient.refetchQueries({ queryKey: outreachMessagesQuery(reportId).queryKey, exact: true })
     ]);
-    setState({ status: "ready", links: payload.links, error: "", busy: "" });
-    setMessages(sent.messages || []);
   }
 
   async function disconnect() {
     await disconnectMailbox().catch(() => null);
-    setMailbox(await fetchMailbox().catch(() => null));
+    await queryClient.refetchQueries({ queryKey: outreachMailboxQuery().queryKey, exact: true });
   }
 
-  useEffect(() => {
-    let live = true;
-    fetchLinkOpportunities(reportId).then(
-      (payload) => live && setState({ status: "ready", links: payload.links, error: "", busy: "" }),
-      () => live && setState({ status: "hidden", links: null, error: "", busy: "" })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
-
   async function reload() {
-    const payload = await fetchLinkOpportunities(reportId).catch(() => null);
-    if (payload) setState((current) => ({ ...current, links: payload.links }));
+    await refresh().catch(() => null);
   }
 
   const [listVersion, setListVersion] = useState(0);
@@ -154,11 +123,11 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
   async function onNever(domain) {
     setState((current) => ({ ...current, busy: domain, error: "" }));
     try {
-      await addDoNotContact({ entries: domain, reason: "refused", site: state.links?.site || "" });
-      const known = state.links?.outreach.some((row) => row.domain === domain);
+      await addDoNotContact({ entries: domain, reason: "refused", site: links.site || "" });
+      const known = links.outreach.some((row) => row.domain === domain);
       if (known) await saveOutreach(reportId, { domain, status: "lost", note: "On the do-not-contact list." });
-      const payload = await fetchLinkOpportunities(reportId);
-      setState({ status: "ready", links: payload.links, error: "", busy: "" });
+      await refresh();
+      setState({ error: "", busy: "" });
       setListVersion((value) => value + 1);
       if (writing === domain) setWriting("");
     } catch (error) {
@@ -170,15 +139,14 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
     setState((current) => ({ ...current, busy: domain, error: "" }));
     try {
       await saveOutreach(reportId, { domain, status, ...(linkUrl ? { linkUrl } : {}) });
-      const payload = await fetchLinkOpportunities(reportId);
-      setState({ status: "ready", links: payload.links, error: "", busy: "" });
+      await refresh();
+      setState({ error: "", busy: "" });
     } catch (error) {
       setState((current) => ({ ...current, busy: "", error: error.message }));
     }
   }
 
-  const { links } = state;
-  if (state.status !== "ready" || !links?.site) return null;
+  if (!links?.site) return null;
   const { summary } = links;
   const active = links.outreach.filter((row) => ["contacted", "replied"].includes(row.status));
   const done = links.outreach.filter((row) => !["contacted", "replied"].includes(row.status));

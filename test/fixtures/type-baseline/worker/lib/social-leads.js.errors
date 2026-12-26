@@ -1,9 +1,0 @@
-TS2322: Type 'unknown[]' is not assignable to type 'never[]'.
-TS2322: Type 'unknown[]' is not assignable to type 'never[]'.
-TS2322: Type 'unknown[]' is not assignable to type 'never[]'.
-TS2322: Type 'unknown[]' is not assignable to type 'never[]'.
-TS2322: Type '{ short_name: string; description: string; }[]' is not assignable to type 'never[]'.
-TS2345: Argument of type 'unknown' is not assignable to parameter of type 'string | undefined'.
-TS2345: Argument of type '{ path: string; sitemaps: string[]; search: { product: string; purpose?: string | undefined; store?: boolean | undefined; languages?: 
-TS2353: Object literal may only specify known properties, and 'source' does not exist in type '{ noLinks?: boolean | undefined; }'.
-TS2353: Object literal may only specify known properties, and 'source' does not exist in type '{ noLinks?: boolean | undefined; }'.

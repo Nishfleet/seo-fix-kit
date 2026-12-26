@@ -444,6 +444,7 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
 
 export const WEBHOOK_LIMITS = Object.freeze({ agency_workspace: 100, proof_monitoring: 25, default: 5 });
 
+/** @param {unknown} value */
 const bareHost = (value) =>
   String(value || "")
     .trim()
@@ -451,6 +452,7 @@ const bareHost = (value) =>
     .replace(/^www\./, "")
     .replace(/\.$/, "");
 
+/** @param {unknown} value */
 function hostOfUrl(value) {
   try {
     return bareHost(new URL(String(value)).hostname);
@@ -459,12 +461,26 @@ function hostOfUrl(value) {
   }
 }
 
+/** @typedef {{ url?: string | null } | null | undefined} WithUrl */
+/** @typedef {object} WebhookEventData
+ * @property {string | { host?: string | null, url?: string | null } | null} [site]
+ * @property {string | null} [url]
+ * @property {WithUrl} [report]
+ * @property {WithUrl} [audit]
+ * @property {WithUrl} [lead]
+ * @property {{ site_url?: string | null, site?: string | null } | null} [traffic_drop]
+ * @property {{ url?: string | null, target_host?: string | null } | null} [large_crawl]
+ * @property {{ page_url?: string | null } | null} [repair_action]
+ */
+
+/** @param {WebhookEventData} [data] @returns {string} the bare host the event is about, or "" when the payload names none */
 export function webhookEventSite(data = {}) {
   const site = data.site;
   if (typeof site === "string" && site) return bareHost(site.includes("/") ? hostOfUrl(site) || site : site);
-  if (site?.host) return bareHost(site.host);
+  const siteObject = typeof site === "object" ? site : null;
+  if (siteObject?.host) return bareHost(siteObject.host);
   const urls = [
-    site?.url,
+    siteObject?.url,
     data.url,
     data.report?.url,
     data.audit?.url,

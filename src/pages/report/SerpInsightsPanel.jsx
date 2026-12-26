@@ -1,8 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
 import { TAG_RULE_LABELS, TAG_RULE_MATCHES, TAG_RULE_REGEX_MAX } from "../../../shared/rank-tag-rules.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatShortDate } from "../../lib/format.js";
-import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
+import { saveSerpSettings } from "../../lib/requests.js";
+import { serpInsightsQuery } from "./report-view-queries.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import TagHistoryChart from "./TagHistoryChart.jsx";
@@ -117,6 +119,7 @@ function Settings({ serp, busy, onSave }) {
   const [bands, setBands] = useState(alerts.bands.join(", "));
   const [notifyGains, setNotifyGains] = useState(alerts.notifyGains);
   const [notifyPageChanges, setNotifyPageChanges] = useState(alerts.notifyPageChanges);
+  const alertChecks = useFieldErrors();
   return (
     <>
       <div className="cms-connect">
@@ -155,8 +158,9 @@ function Settings({ serp, busy, onSave }) {
           </button>
         </form>
         <form
+          {...alertChecks.formProps}
           className="invite-form"
-          onSubmit={(event) => {
+          onSubmit={alertChecks.guard((event) => {
             event.preventDefault();
             onSave({
               dropBy: Number(dropBy),
@@ -167,12 +171,20 @@ function Settings({ serp, busy, onSave }) {
                 .filter(Boolean)
                 .map(Number)
             });
-          }}
+          })}
         >
           <label>
             Alert when a keyword falls or rises this many places
-            <input type="number" min="1" max="50" value={dropBy} onChange={(event) => setDropBy(event.target.value)} />
+            <input
+              {...alertChecks.fieldProps("serp-alert-places", "Places")}
+              type="number"
+              min="1"
+              max="50"
+              value={dropBy}
+              onChange={(event) => setDropBy(event.target.value)}
+            />
           </label>
+          {alertChecks.errorFor("serp-alert-places")}
           <label>
             Alert when a keyword enters or leaves the top
             <input
@@ -296,33 +308,25 @@ function TagRules({ rules, busy, onSave }) {
 }
 
 export default function SerpInsightsPanel({ reportId }) {
-  const [state, setState] = useState({ status: "loading", serp: null, error: "", busy: false });
-
-  useEffect(() => {
-    let live = true;
-    fetchSerpInsights(reportId).then(
-      (payload) => live && setState({ status: "ready", serp: payload.serp, error: "", busy: false }),
-      () => live && setState({ status: "hidden", serp: null, error: "", busy: false })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
+  const queryClient = useQueryClient();
+  const query = serpInsightsQuery(reportId);
+  const serp = useQuery(query).data;
+  const [state, setState] = useState({ error: "", busy: false });
 
   async function onSave(body) {
-    setState((current) => ({ ...current, busy: true, error: "" }));
+    setState({ busy: true, error: "" });
     try {
       const payload = await saveSerpSettings(reportId, body);
-      setState({ status: "ready", serp: payload.serp, error: "", busy: false });
+      queryClient.setQueryData(query.queryKey, payload.serp);
+      setState({ error: "", busy: false });
       return true;
     } catch (error) {
-      setState((current) => ({ ...current, busy: false, error: error.message }));
+      setState({ busy: false, error: error.message });
       return false;
     }
   }
 
-  const { serp } = state;
-  if (state.status !== "ready" || !serp?.site || !serp.keywords) return null;
+  if (!serp?.site || !serp.keywords) return null;
   const own = serp.shareOfVoice.rows[0];
   const entered = serp.drops.moves?.entered || [];
   const moved = [

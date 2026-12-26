@@ -247,6 +247,7 @@ export async function rotateDeveloperWebhookSecret(request, env, params = {}) {
   )
     .bind(new Date().toISOString(), row.id)
     .first();
+  if (!rotated) return jsonNoStore({ error: "Webhook not found." }, 404);
   return jsonNoStore({
     ok: true,
     signingSecret: await apiWebhookSigningSecret(env, row.id, rotated.secret_version),

@@ -75,6 +75,30 @@ async function setQueueStatus(env, access, reportId, report, issueIds, status) {
   return statements.length;
 }
 
+/** @description Sets the board status of the picked problems, both on the problems the report lists and in the repair
+ * queue. Status and Ignore both write through here, so an ignored problem leaves the Active view either way.
+ * @param {any} env @param {any} access @param {string} reportId @param {any} report
+ * @param {{ findingIds: string[], queueIds: string[], status: string }} change the problems the report lists, the
+ *   repair queue rows to move, and the status to give them
+ * @returns {Promise<{ ok: true, changed: number, notified: string[] } | { ok: false, error: string }>} */
+async function setBoardStatus(env, access, reportId, report, { findingIds, queueIds, status }) {
+  let notified = [];
+  if (findingIds.length) {
+    const saved = await savedCollaboration(env, access.ownerEmail, reportId);
+    const result = await saveIssueCollaborations(
+      env,
+      access,
+      reportId,
+      report,
+      findingIds.map((issueId) => collaborationItem(issueId, saved.get(issueId), { status: cleanIssueStatus(status) }))
+    );
+    if (!result.ok) return { ok: false, error: result.error || "The problems weren’t updated. Try again." };
+    notified = result.notified || [];
+  }
+  const changed = await setQueueStatus(env, access, reportId, report, queueIds, status);
+  return { ok: true, changed, notified };
+}
+
 export async function bulkUpdate(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -98,16 +122,23 @@ export async function bulkUpdate(request, env, ctx = null) {
   let notified = [];
   const ignored = [];
 
-  if (input.action === "assign" || input.action === "status" || input.action === "due") {
-    if (input.action === "status" && !MANUAL_STATUSES.includes(input.status || ""))
+  if (input.action === "status") {
+    if (!MANUAL_STATUSES.includes(input.status || ""))
       return jsonNoStore({ error: "Pick open, in progress or ignored." }, 400);
+    const result = await setBoardStatus(env, access, reportId, report, {
+      findingIds,
+      queueIds: wanted,
+      status: String(input.status)
+    });
+    if (!result.ok) return jsonNoStore({ error: result.error }, 400);
+    ({ changed, notified } = result);
+    skipped = wanted.length - Math.max(changed, findingIds.length);
+  } else if (input.action === "assign" || input.action === "due") {
     const saved = await savedCollaboration(env, access.ownerEmail, reportId);
-    const patches = {
-      assign: () => ({ assigneeEmail: String(input.assigneeEmail || "").toLowerCase() }),
-      status: () => ({ status: cleanIssueStatus(input.status) }),
-      due: () => ({ dueOn: input.dueOn || "" })
-    };
-    const patch = patches[input.action]();
+    const patch =
+      input.action === "assign"
+        ? { assigneeEmail: String(input.assigneeEmail || "").toLowerCase() }
+        : { dueOn: input.dueOn || "" };
     if (findingIds.length) {
       const result = await saveIssueCollaborations(
         env,
@@ -119,12 +150,8 @@ export async function bulkUpdate(request, env, ctx = null) {
       if (!result.ok) return jsonNoStore({ error: result.error }, 400);
       notified = result.notified || [];
     }
-    if (input.action === "status") {
-      changed = await setQueueStatus(env, access, reportId, report, wanted, input.status);
-    } else {
-      changed = findingIds.length;
-    }
-    skipped = wanted.length - Math.max(changed, findingIds.length);
+    changed = findingIds.length;
+    skipped = wanted.length - changed;
   } else if (input.action === "ignore") {
     if (!row.target_host) return json({ error: "Report not found." }, 404);
     const ownerEmail = row.owner_email || access.ownerEmail;
@@ -133,6 +160,12 @@ export async function bulkUpdate(request, env, ctx = null) {
       if (!(await hasIgnoreRule(env, { ownerEmail, targetHost: row.target_host, rule }))) ignored.push(issueId);
       await saveIgnoreRule(env, { ownerEmail, targetHost: row.target_host, rule, byEmail: access.ownerEmail });
     }
+    const result = await setBoardStatus(env, access, reportId, report, {
+      findingIds,
+      queueIds: findingIds,
+      status: "ignored"
+    });
+    if (!result.ok) return jsonNoStore({ error: result.error }, 400);
     changed = findingIds.length;
     skipped = wanted.length - changed;
   } else if (input.action === "unignore") {

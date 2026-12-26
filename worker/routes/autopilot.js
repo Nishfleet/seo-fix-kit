@@ -494,6 +494,7 @@ async function applyPicks(env, settings, { context, connection, adapter, picks, 
   const verify = await verifyLive(fetchLiveHtml, changes, { redirectTarget: siteRedirectTarget });
   const { kept, failed } = splitVerified(changes, verify);
   let undone = [];
+  /** @type {typeof failed} */
   let stillLive = [];
   let undoError = "";
   let publishHeld = "";

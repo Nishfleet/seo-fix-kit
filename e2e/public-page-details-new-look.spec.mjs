@@ -81,21 +81,17 @@ test("every scrolling region on the sample report has its own name", async ({ br
   await context.close();
 });
 
-test("on a phone the home crawl map's fix code can be reached and scrolled from the keyboard, and fades at its edge while more is hidden", async ({
+test("on a phone the home crawl map's fix code is a named region that shows every line whole, with nothing left to scroll", async ({
   browser,
   baseURL
 }) => {
   const { context, page } = await newLook(browser, baseURL, TOUCH(320));
   await page.goto("/");
   const code = page.getByRole("region", { name: "Fix code" });
-  await expect(code).toHaveAttribute("tabindex", "0");
+  await expect(code).toBeVisible();
   expect(await code.evaluate((node) => node.closest("[aria-hidden='true']"))).toBeNull();
-  await expect(code).toHaveAttribute("data-more", "");
-  expect(await code.evaluate((node) => getComputedStyle(node).maskImage)).toContain("linear-gradient");
-  await code.focus();
-  await page.keyboard.press("End");
-  await code.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
-  await expect(code).not.toHaveAttribute("data-more", "");
+  expect(await code.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  expect(await code.evaluate((node) => getComputedStyle(node).maskImage)).toBe("none");
   await context.close();
 });
 

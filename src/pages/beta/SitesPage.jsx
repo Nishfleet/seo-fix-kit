@@ -27,6 +27,7 @@ import Sentence from "../../components/Sentence.jsx";
 import { EmptyState as LookEmptyState } from "../../components/look/Look.jsx";
 import "./sites.css";
 import "./sites-new.css";
+import { BusyButton } from "../../components/BusyButton.jsx";
 
 const SiteConnections = lazy(() =>
   import("./SiteConnections.jsx").then((module) => ({ default: module.SiteConnections }))
@@ -177,7 +178,14 @@ function AddSite({ isFounder, onClose, fieldRef, onSiteClaim, onSiteHostChange, 
         ))}
       </div>
       {mode === "one" ? (
-        <form {...checks.formProps} className="site-claim-form" onSubmit={checks.guard(onSiteClaim)}>
+        <form
+          {...checks.formProps}
+          className="site-claim-form"
+          onSubmit={checks.guard(async (event) => {
+            const refused = await onSiteClaim(event);
+            if (refused) checks.setError("site-host", refused);
+          })}
+        >
           <p className="app-card-text">
             Enter your domain. We’ll give you a tag to paste into your homepage (or a DNS record) that shows you own it.
             {isFounder ? " Founder accounts can audit any site without verifying." : ""}
@@ -197,9 +205,9 @@ function AddSite({ isFounder, onClose, fieldRef, onSiteClaim, onSiteHostChange, 
               type="text"
               value={siteHost}
             />
-            <button disabled={siteStatus === "loading"} type="submit">
+            <BusyButton busy={siteStatus === "loading"} type="submit">
               {siteStatus === "loading" ? "Adding…" : "Add site"}
-            </button>
+            </BusyButton>
           </div>
           {checks.errorFor("site-host")}
           <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>

@@ -767,7 +767,7 @@ async function subredditRules(env, community, { fetcher, redditBearer }) {
   }
 }
 
-/** @param {Env} env @param {{ mode: string, plan: string, owner: string, brand: unknown, lead: { source: string, community: string, title: string, body: string, siteUrl: string }, findings: unknown[], rules: { short_name: string, description: string }[], noLinks: boolean, fetcher: LeadFetcher, now: number }} draft */
+/** @param {Env} env @param {{ mode: string, plan: string, owner: string, brand: import("../../shared/social-leads.js").ReplyBrand, lead: { source: string, community: string, title: string, body: string, siteUrl: string }, findings: import("../../shared/social-leads.js").LeadFinding[], rules: { short_name: string, description: string }[], noLinks: boolean, fetcher: LeadFetcher, now: number }} draft */
 async function draftReply(env, { mode, plan, owner, brand, lead, findings, rules, noLinks, fetcher, now }) {
   const judge = judgeEngine(env);
   if (!judge) return { reply: templateReply({ mode, brand, lead, findings, noLinks }), checks: [], via: "template" };

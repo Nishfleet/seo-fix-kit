@@ -91,7 +91,7 @@ test("no card grid, link row or chip row on any template ends on a lone item nex
   expect(lone).toEqual([]);
 });
 
-test("the blog index sets the posts after the featured one in full rows of narrower cards", async ({
+test("the blog index sets the posts after the featured one in full rows of narrower cards, or on a tablet as a list of wide cards", async ({
   browser,
   baseURL
 }) => {
@@ -106,8 +106,10 @@ test("the blog index sets the posts after the featured one in full rows of narro
       .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().toJSON()));
     expect(rest.length).toBeGreaterThan(1);
     const rows = Map.groupBy(rest, (box) => Math.round(box.top));
+    const list = width > 760 && width < 1024;
     for (const row of rows.values()) {
-      expect(`${width}: ${row.length}`).not.toBe(`${width}: 1`);
+      if (list) expect(Math.abs(row[0].width - featured.width), `${width}`).toBeLessThanOrEqual(2);
+      else expect(`${width}: ${row.length}`).not.toBe(`${width}: 1`);
       expect(Math.abs(Math.max(...row.map((box) => box.right)) - featured.right)).toBeLessThanOrEqual(2);
     }
   }

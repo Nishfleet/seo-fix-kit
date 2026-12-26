@@ -148,3 +148,48 @@ test("a payment that lands while checkout is being opened is not overwritten bac
   assert.notEqual(row.checkout_session_id, "cs_new");
   assert.equal(row.checkout_lock_until, null);
 });
+
+test("an admin status update on an order deleted before it is read back answers 404, not a crash", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, ADMIN_EXPORT_TOKEN: "admin-token" };
+  const id = randomUUID();
+  const then = new Date(Date.now() - 86_400_000).toISOString();
+  db.insert("fix_requests", {
+    id,
+    report_id: "r",
+    owner_email: OWNER,
+    target_url: "https://x.example.com/",
+    target_host: "x.example.com",
+    status: "paid",
+    paid_at: then,
+    payment_id: "pay_1",
+    payment_amount: 9900,
+    created_at: then,
+    updated_at: then
+  });
+  let saved = false;
+  db.beforeStatement = (sql) => {
+    if (sql.startsWith("UPDATE fix_requests SET status = ?, assigned_to = ?")) saved = true;
+    else if (saved && sql === "SELECT * FROM fix_requests WHERE id = ? LIMIT 1") {
+      saved = false;
+      db.sqlite.prepare("DELETE FROM fix_requests WHERE id = ?").run(id);
+    }
+  };
+  const response = await app.fetch(
+    new Request(`${ORIGIN}/admin/fix-requests/${id}`, {
+      method: "PATCH",
+      headers: {
+        authorization: "Bearer admin-token",
+        origin: ORIGIN,
+        "cf-connecting-ip": "203.0.113.9",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ status: "in_progress" })
+    }),
+    env,
+    ctx
+  );
+  db.beforeStatement = null;
+  assert.equal(response.status, 404, "the order went away after its status was saved");
+  assert.deepEqual(await response.json(), { error: "Fix request not found." });
+});
