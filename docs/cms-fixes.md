@@ -79,6 +79,19 @@ These have no version check, so an edit made in the moment between our read and 
 The site's platform is detected from the generator tag and asset hosts, and the report shows guided steps for
 Squarespace and Wix.
 
+### Undo and drafts (Contentful, Sanity, Ghost, Strapi, Payload, Storyblok, DatoCMS)
+
+Undo never publishes an owner's draft. On Contentful, Strapi, Payload, Storyblok and DatoCMS no API call restores the
+published copy while keeping a newer draft, so undo changes the draft only and `undoLimit` says our change is still
+live, with the publish step to finish it, until the published copy no longer shows our value. Sanity patches the
+published document and, in the same transaction, any open draft whose field still matches it, so publishing that draft
+keeps the fix; a field the owner edited in the draft is left alone. Ghost has no separate draft of a published post.
+
+Writes are refused if the page changed since it was read, using Contentful's `X-Contentful-Version`, Sanity's
+`ifRevisionID`, Ghost's `updated_at` and DatoCMS's `meta.current_version`. Strapi, Payload, Storyblok, Duda and Ghost
+tags have no version check in their API (Ghost tags compare `updated_at` just before writing). Duda also has no way to
+read its published copy, so it has no `undoLimit`.
+
 Owner steps: register a HubSpot public app (redirect `https://seofixkit.com/api/fix-connections/hubspot/callback`) and a
 Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), then set the four secrets above. The Wix app needs the v1 product permissions and, for Catalog V3 stores, "Read v3 catalog" and "Manage v3 catalog" (Stores) in its permissions page; without them V3 stores refuse product changes.
 

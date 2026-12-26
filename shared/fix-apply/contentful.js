@@ -1,10 +1,11 @@
 import { lastPathSegment, storedText } from "./head-html.js";
 import { translatedRefusal } from "./locale.js";
+import { sameFieldValue, versionConflict } from "./ops.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
 /** @typedef {import("./types").StatusError} StatusError */
 /** @typedef {import("./types").FixConnection<{ spaceId: string, environment?: string }, { token: string }>} ContentfulConnection */
-/** @typedef {import("./types").FixTarget & { id: string, kind: string, keys?: string[] }} ContentfulTarget */
+/** @typedef {import("./types").FixTarget & { id: string, kind: string, keys?: string[], version?: string }} ContentfulTarget @description version: "entry@number" as last read */
 /** @typedef {{ id: string, type?: string, linkType?: string, disabled?: boolean, omitted?: boolean }} ContentfulField */
 /** @typedef {{ sys: { id: string }, fields?: ContentfulField[] }} ContentfulContentType */
 /** @typedef {{ code?: string, default?: boolean }} ContentfulLocale */
@@ -124,6 +125,20 @@ export function createContentfulAdapter({ request }) {
     cache.set(connection.id, value);
     return value;
   }
+  /** @description Versions our own writes replaced, so a second page sharing an SEO entry isn't refused for our change.
+   * @type {Map<string, string>} */
+  const ours = new Map();
+  /** @param {ContentfulEntry} item
+   * @param {Record<string, ContentfulFieldRef>} map
+   * @param {string} locale
+   * @param {string} key */
+  const valueOf = (item, map, locale, key) => {
+    const field = map[key];
+    const value = field ? item.fields?.[field.id]?.[locale] : undefined;
+    return field?.json && value ? JSON.stringify(value) : storedText(value);
+  };
+  /** @param {ContentfulEntry} item */
+  const hasPendingEdits = (item) => item.sys.version !== Number(item.sys.publishedVersion) + 1;
   /** @param {ContentfulConnection} connection
    * @param {string} id */
   const entry = async (connection, id) =>
@@ -181,16 +196,16 @@ export function createContentfulAdapter({ request }) {
     },
     async read(connection, target, keys) {
       const { entry: item, map, locale } = await holder(connection, target);
-      return Object.fromEntries(
-        keys.map((key) => {
-          const field = map[key];
-          const value = field ? item.fields?.[field.id]?.[locale] : undefined;
-          return [key, field?.json && value ? JSON.stringify(value) : storedText(value)];
-        })
-      );
+      target.version = `${item.sys.id}@${item.sys.version}`;
+      return Object.fromEntries(keys.map((key) => [key, valueOf(item, map, locale, key)]));
     },
     async write(connection, target, values) {
       const { entry: item, map, locale } = await holder(connection, target);
+      const current = `${item.sys.id}@${item.sys.version}`;
+      let seen = target.version;
+      while (seen && ours.has(seen)) seen = ours.get(seen);
+      const moved = "This Contentful entry changed since we read it.";
+      if (seen && seen !== current) throw versionConflict(moved);
       const fields = structuredClone(item.fields || {});
       for (const [key, value] of Object.entries(values)) {
         const field = map[key];
@@ -200,16 +215,38 @@ export function createContentfulAdapter({ request }) {
           if (!Object.keys(fields[field.id] || {}).length) delete fields[field.id];
         } else fields[field.id] = { ...fields[field.id], [locale]: field.json ? JSON.parse(value) : value };
       }
-      const saved = /** @type {ContentfulEntry} @description the saved entry */ (
-        await contentfulJson(request, connection, "PUT", `/entries/${encodeURIComponent(item.sys.id)}`, {
-          body: { fields, ...(item.metadata ? { metadata: item.metadata } : {}) },
-          version: item.sys.version
-        })
-      );
-      if (item.sys.publishedVersion && item.sys.version === item.sys.publishedVersion + 1)
+      /** @type {ContentfulEntry} */
+      let saved;
+      try {
+        saved = /** @type {ContentfulEntry} @description the saved entry */ (
+          await contentfulJson(request, connection, "PUT", `/entries/${encodeURIComponent(item.sys.id)}`, {
+            body: { fields, ...(item.metadata ? { metadata: item.metadata } : {}) },
+            version: item.sys.version
+          })
+        );
+      } catch (error) {
+        if (/** @type {StatusError} */ (error).status === 409) throw versionConflict(moved);
+        throw error;
+      }
+      ours.set(current, `${item.sys.id}@${saved.sys.version}`);
+      if (hasPendingEdits(item)) return;
+      const published = /** @type {ContentfulEntry} @description the published entry */ (
         await contentfulJson(request, connection, "PUT", `/entries/${encodeURIComponent(item.sys.id)}/published`, {
           version: saved.sys.version
-        });
+        })
+      );
+      ours.set(`${item.sys.id}@${saved.sys.version}`, `${item.sys.id}@${published.sys.version}`);
+    },
+    async undoLimit(connection, target, changes) {
+      const { entry: item, map, locale } = await holder(connection, target);
+      if (!item.sys.publishedVersion || !hasPendingEdits(item)) return null;
+      const found = /** @type {{ items?: ContentfulEntry[] } | null} @description the published entries collection */ (
+        await contentfulJson(request, connection, "GET", "/public/entries", { query: { "sys.id": item.sys.id } })
+      );
+      const live = found?.items?.find((each) => each.sys.id === item.sys.id);
+      if (!live || !changes.some((each) => sameFieldValue(each.key, valueOf(live, map, locale, each.key), each.after)))
+        return null;
+      return "Our change is still live. This Contentful entry has unpublished changes, and publishing it would put those live too, so undo only changes your draft. When the draft is ready, open the entry in Contentful, check the SEO fields show the old values, and click Publish changes.";
     }
   };
 }
