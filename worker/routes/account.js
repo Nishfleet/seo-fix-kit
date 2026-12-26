@@ -49,7 +49,6 @@ import { withProgressNotes } from "../lib/site-notes.js";
 /** @typedef {any} SavedReportJson A saved report, as fix-order and fix-patterns read it */
 /** @typedef {{ row: ReportListRow, report: SavedReportJson, response: ReturnType<typeof reportListItem> }} ReportContext */
 
-const SITE_PROGRESS_LIMIT = 25;
 const HISTORY_PER_SITE = 120;
 const HISTORY_LIMIT = 3000;
 
@@ -97,7 +96,7 @@ async function getAccountSummary(request, env, ctx = null) {
       audit_reports r WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM
       ( SELECT *, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS site_rank FROM score_history
       WHERE owner_email = ? AND served_error IS NULL ) h WHERE h.site_rank <= ${HISTORY_PER_SITE} ORDER BY
-      h.created_at DESC LIMIT ${HISTORY_LIMIT}`
+      h.site_rank, h.created_at DESC LIMIT ${HISTORY_LIMIT}`
   )
     .bind(new Date().toISOString(), access.ownerEmail)
     .all();
@@ -168,8 +167,7 @@ async function getAccountSummary(request, env, ctx = null) {
           createdAt: row.created_at,
           reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
         })),
-        schedules,
-        { limit: SITE_PROGRESS_LIMIT }
+        schedules
       )
     ),
     glance
@@ -296,9 +294,9 @@ async function reportSummaries(env, ownerEmail, ids) {
   if (!ids.length) return [];
   return /** @type {Promise<D1Result<ReportSummaryRow>>} */ (
     env.WAITLIST_DB.prepare(
-      `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+      `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (SELECT value FROM json_each(?))`
     )
-      .bind(ownerEmail, ...ids)
+      .bind(ownerEmail, JSON.stringify(ids))
       .all()
   )
     .then((result) => result.results || [])
