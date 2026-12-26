@@ -1,15 +1,31 @@
 import { headWithJsonLd, jsonLdFromHead, nullable } from "./head-html.js";
 import { comparableHost } from "./ops.js";
 
+/** @typedef {import("./types").FixRequest} FixRequest */
+/** @typedef {import("./types").StatusError} StatusError */
+/** @typedef {import("./types").FieldValues} FieldValues */
+/** @typedef {import("./types").FixConnection<{ portalId?: string | number }, { accessToken: string }>} HubSpotConnection */
+/** @typedef {import("./types").FixTarget & { id: string, kind: string, pageUrl?: string }} HubSpotTarget */
+/** @typedef {{ id?: string | number, url?: string, name?: unknown, htmlTitle?: unknown, headHtml?: string, routePrefix?: string, destination?: string, domain?: string, [field: string]: unknown }} HubSpotRecord @description a page, post, redirect or domain */
+/** @typedef {HubSpotRecord & { message?: unknown, hub_domain?: string, results?: HubSpotRecord[], paging?: { next?: { after?: unknown } } }} HubSpotResponse */
+
 export const HUBSPOT_SCOPES = ["content", "oauth"];
 const API = "https://api.hubapi.com";
+/** @type {Record<string, string>} */
 const FIELDS = { title: "htmlTitle", description: "metaDescription", canonical: "linkRelCanonicalUrl" };
+/** @type {Record<string, string>} */
 const KINDS = {
   "site-page": "/cms/v3/pages/site-pages",
   "landing-page": "/cms/v3/pages/landing-pages",
   post: "/cms/v3/blogs/posts"
 };
 
+/** @param {FixRequest} request
+ * @param {Pick<HubSpotConnection, "credentials">} connection
+ * @param {string} method
+ * @param {string} path
+ * @param {unknown} [body]
+ * @returns {Promise<HubSpotResponse | null>} */
 export async function hubspotJson(request, connection, method, path, body = undefined) {
   const response = await request(`${API}${path}`, {
     method,
@@ -20,9 +36,13 @@ export async function hubspotJson(request, connection, method, path, body = unde
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  const data = await response.json().catch(() => null);
+  const data = /** @type {HubSpotResponse | null} @description HubSpot answers JSON objects */ (
+    await response.json().catch(() => null)
+  );
   if (!response.ok) {
-    const error = new Error(`HubSpot: ${String(data?.message || `HTTP ${response.status}`).slice(0, 300)}`);
+    const error = /** @type {StatusError} */ (
+      new Error(`HubSpot: ${String(data?.message || `HTTP ${response.status}`).slice(0, 300)}`)
+    );
     error.status = response.status;
     throw error;
   }
@@ -33,12 +53,17 @@ const REDIRECTS = "/cms/v3/url-redirects";
 const SITE_KIND = "site";
 const REDIRECT_PAGES = 20;
 
+/** @param {unknown} [value] */
 const routeOf = (value = "") => {
   const text = String(value || "").trim();
   const path = text.startsWith("/") ? text : text.includes("/") ? text.slice(text.indexOf("/")) : `/${text}`;
   return (path.split(/[?#]/)[0].replace(/\/+$/, "") || "/").toLowerCase();
 };
 
+/** @param {FixRequest} request
+ * @param {HubSpotConnection} connection
+ * @param {string} pageUrl
+ * @returns {Promise<HubSpotRecord | null>} */
 export async function hubspotRedirectFor(request, connection, pageUrl) {
   const route = routeOf(new URL(pageUrl).pathname);
   let after = "";
@@ -65,6 +90,8 @@ const pathOf = (url = "") => {
   }
 };
 
+/** @param {{ request: FixRequest }} deps
+ * @returns {import("./types").FixAdapter<HubSpotConnection, HubSpotTarget>} */
 export function createHubSpotAdapter({ request }) {
   return {
     provider: "hubspot",
@@ -105,8 +132,9 @@ export function createHubSpotAdapter({ request }) {
     async read(connection, target, keys) {
       if (target.kind === SITE_KIND) {
         if (!keys.includes("redirect")) return {};
-        const found = await hubspotRedirectFor(request, connection, target.pageUrl);
-        return { redirect: found?.destination ? new URL(found.destination, target.pageUrl).href : null };
+        const pageUrl = /** @type {string} @description the site target always carries its pageUrl */ (target.pageUrl);
+        const found = await hubspotRedirectFor(request, connection, pageUrl);
+        return { redirect: found?.destination ? new URL(found.destination, pageUrl).href : null };
       }
       const item = await hubspotJson(
         request,
@@ -122,7 +150,8 @@ export function createHubSpotAdapter({ request }) {
       if (target.kind === SITE_KIND) {
         for (const key of Object.keys(values)) if (key !== "redirect") throw new Error(`HubSpot cannot set ${key}.`);
         if (!("redirect" in values)) return;
-        const found = await hubspotRedirectFor(request, connection, target.pageUrl);
+        const pageUrl = /** @type {string} @description the site target always carries its pageUrl */ (target.pageUrl);
+        const found = await hubspotRedirectFor(request, connection, pageUrl);
         if (!values.redirect) {
           if (found?.id)
             await hubspotJson(request, connection, "DELETE", `${REDIRECTS}/${encodeURIComponent(found.id)}`);
@@ -135,12 +164,13 @@ export function createHubSpotAdapter({ request }) {
           });
         else
           await hubspotJson(request, connection, "POST", REDIRECTS, {
-            routePrefix: pathOf(target.pageUrl),
+            routePrefix: pathOf(pageUrl),
             destination: values.redirect,
             redirectStyle: 301
           });
         return;
       }
+      /** @type {Record<string, string | null>} */
       const update = {};
       if ("jsonLd" in values) {
         const item = await hubspotJson(

@@ -1,17 +1,27 @@
 import { validateOp } from "./ops.js";
 import { htmlToMarkdown } from "../agent-readiness.js";
 
+/** @typedef {import("./ops.js").FixOpInput} FixOpInput */
+/** @typedef {import("./types").CheckedOp} CheckedOp */
+
+/** @param {string} pageUrl */
 const pathKey = (pageUrl) => {
   const url = new URL(pageUrl);
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
   return `${path}${url.search}`;
 };
 
+/** @param {FixOpInput[]} [ops]
+ * @param {string} [siteHost] */
 export function edgeFixMap(ops = [], siteHost = "") {
+  /** @type {Record<string, Record<string, string>>} */
   const pages = {};
   const skipped = [];
   for (const raw of ops) {
-    const checked = validateOp(raw, siteHost);
+    const checked =
+      /** @type {CheckedOp} @description validateOp returns op (with a string or null value) exactly when ok is true */ (
+        validateOp(raw, siteHost)
+      );
     if (
       !checked.ok ||
       checked.op.value === null ||
@@ -31,6 +41,7 @@ export function edgeFixMap(ops = [], siteHost = "") {
   return { pages, count: Object.values(pages).reduce((sum, fields) => sum + Object.keys(fields).length, 0), skipped };
 }
 
+/** @param {unknown} value */
 const scriptJson = (value) =>
   JSON.stringify(value, null, 2)
     .replace(/</g, "\\u003c")
@@ -42,12 +53,15 @@ const PATH_OF = `function pathOf(url) {
   return FIXES[path + url.search] ? path + url.search : path;
 }`;
 
+/** @param {{ sitemaps?: string[], llmsTxt?: boolean, origin?: string }} [options] */
 export function agentLinks({ sitemaps = [], llmsTxt = false, origin = "" } = {}) {
   const links = sitemaps.slice(0, 3).map((url) => `<${url}>; rel="sitemap"`);
   if (llmsTxt && origin) links.push(`<${origin}/llms.txt>; rel="describedby"; type="text/plain"`);
   return links.join(", ");
 }
 
+/** @param {FixOpInput[]} [ops]
+ * @param {{ siteHost?: string, generatedAt?: string, markdown?: boolean, links?: string }} [options] */
 export function edgeWorkerScript(ops = [], { siteHost = "", generatedAt = "", markdown = true, links = "" } = {}) {
   const { pages, count } = edgeFixMap(ops, siteHost);
   return `// SEO Fix Kit edge fixes for ${siteHost || "your site"}${generatedAt ? `, generated ${generatedAt}` : ""}.
@@ -212,6 +226,8 @@ function rewrite(response, fields) {
 `;
 }
 
+/** @param {FixOpInput[]} [ops]
+ * @param {{ siteHost?: string }} [options] */
 export function edgeSnippetScript(ops = [], { siteHost = "" } = {}) {
   const { pages } = edgeFixMap(ops, siteHost);
   return `<script>
