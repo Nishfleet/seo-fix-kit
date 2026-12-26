@@ -2,6 +2,7 @@ import { READ_ONLY, auditId } from "./tool-kit.js";
 import { apiGetSerpInsights, apiGetTagRules, apiSaveSerpSettings } from "../serp-insights.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerSerpAndTagTools(server, { call }) {
   server.registerTool(
     "serp_insights",

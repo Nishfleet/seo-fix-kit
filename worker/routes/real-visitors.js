@@ -21,11 +21,16 @@ import { ownerReportRow } from "../lib/report-data.js";
 import { randomToken, sha256Hex } from "../lib/security.js";
 import { parseJson } from "../lib/text.js";
 
+/** @param {Request} request
+ * @param {string} suffix */
 const reportIdFrom = (request, suffix) => {
   const match = new URL(request.url).pathname.match(new RegExp(`^/api/reports/([^/]+)/${suffix}$`));
   return match ? decodeURIComponent(match[1]) : "";
 };
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {string} suffix */
 async function ownedReport(request, env, suffix) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { error: betaAccessResponse(access) };
@@ -34,6 +39,8 @@ async function ownedReport(request, env, suffix) {
   return { ownerEmail: row.owner_email || access.ownerEmail, host: row.target_host.toLowerCase() };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function createRumKey(request, env) {
   const owned = await ownedReport(request, env, "rum-key");
   if (owned.error) return owned.error;
@@ -49,6 +56,8 @@ async function createRumKey(request, env) {
   return jsonNoStore({ ok: true, key, snippet: rumSnippet({ scriptUrl, key }) });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function getRealVisitors(request, env) {
   const owned = await ownedReport(request, env, "real-visitors");
   if (owned.error) return owned.error;
@@ -95,33 +104,48 @@ async function getRealVisitors(request, env) {
     ok: true,
     connected: true,
     connectedAt: keyRow.created_at,
-    summary: summarizeRum({ buckets: buckets.results || [], pages: pages.results || [] }),
-    aiVisits: summarizeAiVisits(aiVisits.results || []),
-    missingPages: summarizeMissingPages(missing.results || []),
+    summary: summarizeRum(
+      /** @type {Parameters<typeof summarizeRum>[0]} the columns selected above */ ({
+        buckets: buckets.results || [],
+        pages: pages.results || []
+      })
+    ),
+    aiVisits: summarizeAiVisits(/** @type {Parameters<typeof summarizeAiVisits>[0]} */ (aiVisits.results || [])),
+    missingPages: summarizeMissingPages(
+      /** @type {Parameters<typeof summarizeMissingPages>[0]} */ (missing.results || [])
+    ),
     clarityAi
   });
 }
 
 const RUM_OTHER_PATH = "(other)";
 const RUM_FULL_DAYS = new Map();
+/** @param {string} key */
 const rumFullUrl = (key) => `https://rum-cap.seofixkit.internal/${key}`;
 
+/** @param {string} key */
 function rememberRumDayFull(key) {
   if (RUM_FULL_DAYS.size >= 5000) RUM_FULL_DAYS.clear();
   RUM_FULL_DAYS.set(key, true);
 }
 
+/** @param {string} key */
 async function rumDayIsFull(key) {
   if (RUM_FULL_DAYS.has(key)) return true;
-  const hit = await globalThis.caches?.default?.match(rumFullUrl(key)).catch(() => null);
+  const hit = await /** @type {{ caches?: { default?: Cache } }} */ (
+    /** @type {unknown} */ (globalThis)
+  ).caches?.default
+    ?.match(rumFullUrl(key))
+    .catch(() => null);
   if (!hit) return false;
   rememberRumDayFull(key);
   return true;
 }
 
+/** @param {string} key */
 async function markRumDayFull(key) {
   rememberRumDayFull(key);
-  await globalThis.caches?.default
+  await /** @type {{ caches?: { default?: Cache } }} */ (/** @type {unknown} */ (globalThis)).caches?.default
     ?.put(rumFullUrl(key), new Response("1", { headers: { "cache-control": "max-age=86400" } }))
     .catch(() => {});
 }
@@ -135,6 +159,7 @@ const accepted = () =>
 const RUM_IP_LIMIT_PER_MINUTE = 60;
 const rumIpCounts = new Map();
 
+/** @param {Request} request */
 function rumIpAllowed(request, nowMs = Date.now()) {
   const minute = Math.floor(nowMs / 60_000);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
@@ -145,6 +170,8 @@ function rumIpAllowed(request, nowMs = Date.now()) {
   return count <= RUM_IP_LIMIT_PER_MINUTE;
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 async function ingestRealVisitor(request, env) {
   if (!rumIpAllowed(request)) return accepted();
   if (Number(request.headers.get("content-length") || 0) > RUM_MAX_BYTES) return accepted();
@@ -194,13 +221,14 @@ async function ingestRealVisitor(request, env) {
         .bind(owner, host, day, path, view.missing)
     : null;
   if (views > RUM_VIEWS_PER_DAY) {
-    const extra = [aiVisit, missingVisit].filter(Boolean);
+    const extra = /** @type {D1PreparedStatement[]} nulls filtered out */ ([aiVisit, missingVisit].filter(Boolean));
     if (extra.length) await db.batch(extra);
     return accepted();
   }
+  /** @param {string} metric */
   const poor = (metric) => (rumRating(metric, view.metrics[metric]) === "poor" ? 1 : 0);
   const statements = Object.entries(view.metrics)
-    .filter(([metric]) => RUM_METRICS[metric])
+    .filter(([metric]) => RUM_METRICS[/** @type {keyof typeof RUM_METRICS} */ (metric)])
     .map(([metric, value]) =>
       db
         .prepare(

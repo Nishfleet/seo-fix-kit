@@ -2,13 +2,16 @@ import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../share
 import { htmlTitle, lastGoodCaptureUrl, parseLastCapture } from "../../shared/wayback.js";
 import { runBounded } from "./bounded.js";
 
+/** @typedef {import("./backlinks.js").LinkTarget} LinkTarget */
+
 export const TARGETS_CHECKED = 30;
 const ARCHIVE_LOOKUPS = 10;
 const TIMEOUT_MS = 10_000;
 const TITLE_BYTES = 200_000;
 const USER_AGENT = "SEOFixKitBot/1.0 (+https://seofixkit.com/bot)";
 
-const quietly = (worker) => async (item) => {
+/** @template T, R @param {(item: T) => Promise<R>} worker */
+const quietly = (worker) => async (/** @type {T} */ item) => {
   try {
     return await worker(item);
   } catch {
@@ -16,7 +19,11 @@ const quietly = (worker) => async (item) => {
   }
 };
 
-async function statusOf(url, fetcher, resolver) {
+async function statusOf(
+  /** @type {string} */ url,
+  /** @type {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} */ fetcher,
+  /** @type {(host: string) => Promise<boolean>} */ resolver
+) {
   const { response } = await fetchPublicUrl(
     fetcher,
     url,
@@ -31,7 +38,10 @@ async function statusOf(url, fetcher, resolver) {
   return Number(response.status) || 0;
 }
 
-async function archivedCopy(url, fetcher) {
+async function archivedCopy(
+  /** @type {string} */ url,
+  /** @type {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} */ fetcher
+) {
   const index = await fetcher(lastGoodCaptureUrl(url), {
     headers: { "user-agent": USER_AGENT },
     signal: AbortSignal.timeout(TIMEOUT_MS)
@@ -49,14 +59,14 @@ async function archivedCopy(url, fetcher) {
 }
 
 export async function brokenBacklinkTargets(
-  targetList,
-  { fetcher = safeFetch, resolver = (host) => resolvesToPrivateAddress(host, fetcher) } = {}
+  /** @type {LinkTarget[] | undefined} */ targetList,
+  { fetcher = safeFetch, resolver = (/** @type {string} */ host) => resolvesToPrivateAddress(host, fetcher) } = {}
 ) {
   const targets = (Array.isArray(targetList) ? targetList : []).slice(0, TARGETS_CHECKED);
   const statuses = await runBounded(
     targets,
     5,
-    quietly((target) => statusOf(target.url, fetcher, resolver))
+    quietly((/** @type {LinkTarget} */ target) => statusOf(/** @type {string} */ (target.url), fetcher, resolver))
   );
   const broken = targets
     .map((target, index) => ({ ...target, status: statuses[index] }))
@@ -64,7 +74,7 @@ export async function brokenBacklinkTargets(
   const archived = await runBounded(
     broken.slice(0, ARCHIVE_LOOKUPS),
     3,
-    quietly((target) => archivedCopy(target.url, fetcher))
+    quietly((/** @type {LinkTarget} */ target) => archivedCopy(/** @type {string} */ (target.url), fetcher))
   );
   return broken.map((target, index) => ({ ...target, ...(archived[index] || {}) }));
 }

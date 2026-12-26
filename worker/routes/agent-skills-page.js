@@ -15,7 +15,7 @@ const STYLE = `
       .install-steps h3 { margin: 0 0 4px; }
       .install-steps p { margin: 0; }`;
 
-export function agentSkillsHtml(origin) {
+export function agentSkillsHtml(/** @type {string} */ origin) {
   const groups = AGENT_SKILL_GROUPS.map(
     (group) => `
       <section class="band" id="${group.title.toLowerCase().replace(/[^a-z]+/g, "-")}">

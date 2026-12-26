@@ -6,9 +6,11 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 
+/** @typedef {{ rankTracking?: { keywords?: Array<{ keyword?: string, checkedAt?: string, aiOverview?: Record<string, unknown> }> } } | null} VisibilityReport */
+
 const MAX_KEYWORD = 120;
 
-function readQuery(request) {
+function readQuery(/** @type {Request} */ request) {
   const params = new URL(request.url).searchParams;
   const keyword = String(params.get("keyword") || "")
     .trim()
@@ -22,7 +24,13 @@ function readQuery(request) {
   return { keyword, url };
 }
 
-async function overviewFor(env, ownerEmail, domain, keyword, report) {
+async function overviewFor(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ domain,
+  /** @type {string} */ keyword,
+  /** @type {VisibilityReport | undefined} */ report
+) {
   const wanted = keyword.toLowerCase();
   const row = (report?.rankTracking?.keywords || []).find(
     (item) => String(item.keyword || "").toLowerCase() === wanted
@@ -40,7 +48,12 @@ async function overviewFor(env, ownerEmail, domain, keyword, report) {
   return { shown: sources.length > 0, cited: sources.includes(domain), sources, checkedAt: snapshot.checked_at };
 }
 
-export async function editorAiVisibilityView(env, ownerEmail, host, { keyword, url, report = null }) {
+export async function editorAiVisibilityView(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ host,
+  /** @type {{ keyword: string, url: string, report?: VisibilityReport }} */ { keyword, url, report = null }
+) {
   const domain = siteKey(host);
   const site = await env.WAITLIST_DB.prepare(
     `SELECT id FROM ai_visibility_sites WHERE owner_email = ? AND target_host IN (?, ?) LIMIT 1`
@@ -57,7 +70,7 @@ export async function editorAiVisibilityView(env, ownerEmail, host, { keyword, u
         .first()
     : null;
   const [samples, overview] = await Promise.all([
-    run ? runSamples(env, run.id) : [],
+    run ? runSamples(env, /** @type {string} */ (run.id)) : [],
     overviewFor(env, ownerEmail, domain, keyword, report)
   ]);
   return {
@@ -70,13 +83,15 @@ export async function editorAiVisibilityView(env, ownerEmail, host, { keyword, u
       host: domain,
       samples,
       lostCitations: parseJson(run?.summary_json, {}).lostCitations || [],
-      overview,
-      trackedAt: run?.finished_at || ""
+      overview: /** @type {null} editorAiVisibility infers only null from its default */ (
+        /** @type {unknown} */ (overview)
+      ),
+      trackedAt: /** @type {string} */ (run?.finished_at || "")
     })
   };
 }
 
-export async function getEditorAiVisibility(request, env) {
+export async function getEditorAiVisibility(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const match = new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\/content-ai-visibility$/);
@@ -90,7 +105,7 @@ export async function getEditorAiVisibility(request, env) {
   );
 }
 
-export async function apiGetEditorAiVisibility(request, env) {
+export async function apiGetEditorAiVisibility(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const site = siteKey(new URL(request.url).searchParams.get("site") || "");

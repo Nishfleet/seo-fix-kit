@@ -45,7 +45,9 @@ export async function gatherAuditInputs(env, row, { competitorUrls, importedBack
     ownerEmail: row.owner_email,
     host,
     market: host ? await siteMarket(env, row.owner_email, host) : "",
-    rows: searchData.keywordRows
+    rows: /** @type {Parameters<typeof poolSearchTerms>[1]["rows"]} Search Console rows carry no volumes */ (
+      /** @type {unknown} */ (searchData.keywordRows)
+    )
   }).catch((error) => console.error("Search term pooling failed", error));
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
   const localSeo = parseJson(row.local_seo_input_json, { enabled: false });

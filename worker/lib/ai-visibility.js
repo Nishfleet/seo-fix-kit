@@ -121,9 +121,39 @@ const OFFER_LIST = Object.keys(AI_VISIBILITY_OFFERS)
   .map((key) => `'${key}'`)
   .join(", ");
 
+/** @typedef {{
+ *   id: string, owner_email: string, access_mode: string, target_host: string, brand_json: string,
+ *   competitors_json: string, prompts_json: string, personas_json: string, places_json: string, facts: string,
+ *   auto_facts: string, repeats: number, daily_top: number, daily_next_at: string | null, engines_json: string | null,
+ *   local_json: string | null, coding_agent_json: string | null, follow_up_auto: number, status: string,
+ *   cadence_days: number, next_run_at: string, last_run_id: string | null, created_at: string, updated_at: string
+ * }} VisibilitySiteRow a row of ai_visibility_sites */
+/** @typedef {ReturnType<typeof siteFromRow>} VisibilitySite */
+/** @typedef {{
+ *   id: string, site_id: string, owner_email: string, status: string, plan_json: string, total: number,
+ *   cursor: number, summary_json: string | null, started_at: string, claimed_at: string | null,
+ *   finished_at: string | null, kind: string
+ * }} VisibilityRunRow a row of ai_visibility_runs */
+/** @typedef {Pick<VisibilityRunRow, "id" | "site_id" | "owner_email">} RunKey */
+/** @typedef {ReturnType<typeof tickClock>} Tick */
+/** @typedef {{
+ *   prompts: string[], engines: Array<{ key: string, model?: string }>,
+ *   items?: Array<{ p: number, e: number, r: number }>, variants?: Array<{ persona: string, place: string }>,
+ *   facts?: string, judge?: ReturnType<typeof judgeEngine>,
+ *   brand: { name: string, aliases?: string[], host?: string }, competitors?: Array<{ name: string, host?: string }>,
+ *   promptTags?: ReturnType<typeof promptTagOverrides>, tier?: string, areas?: Array<string | null>,
+ *   products?: ReturnType<typeof productList>, market?: string, trim?: { resumesAt?: string | null },
+ *   codingAgent?: { from?: number, readiness?: unknown, packages?: string[] }
+ * }} VisibilityPlan the plan_json frozen when a run starts */
+
+/** @param {string} alias
+ * @param {string} ownerEmail */
 const ownedBy = (alias, ownerEmail) => (ownerEmail ? ` AND ${alias}.owner_email = ?` : "");
+/** @param {string} ownerEmail */
 const ownerBinds = (ownerEmail) => (ownerEmail ? [ownerEmail] : []);
 
+/** @param {string} site
+ * @param {string} founders */
 const PLAN_SQL = (
   site,
   founders
@@ -132,9 +162,12 @@ const PLAN_SQL = (
   WHERE e.owner_email = ${site}.owner_email AND e.offer_key IN (${OFFER_LIST})
     AND e.status = 'active' AND e.revoked_at IS NULL))`;
 
+/** @param {Env} env
+ * @param {{ accessMode?: string, ownerEmail?: string }} access */
 export async function aiVisibilityPlan(env, access) {
   if (access.accessMode === "founder-override") return { included: true, siteLimit: FOUNDER_SITE_LIMIT };
   if (!access.ownerEmail) return { included: false, siteLimit: 0 };
+  /** @type {D1Result<{ offer_key: keyof typeof AI_VISIBILITY_OFFERS }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT offer_key FROM offer_entitlements WHERE owner_email = ? AND offer_key IN (${OFFER_LIST}) AND status =
       'active' AND revoked_at IS NULL`
@@ -147,6 +180,7 @@ export async function aiVisibilityPlan(env, access) {
   return { included: siteLimit > 0, siteLimit, trial };
 }
 
+/** @param {VisibilitySiteRow} row */
 export function siteFromRow(row) {
   const brand = parseJson(row.brand_json, {});
   return {
@@ -173,9 +207,18 @@ export function siteFromRow(row) {
   };
 }
 
+/** @param {string} iso
+ * @param {number} days */
 const addDays = (iso, days) => new Date(Date.parse(iso) + days * DAY_MS).toISOString();
+/** @param {string} iso
+ * @param {number} hours */
 const addHours = (iso, hours) => new Date(Date.parse(iso) + hours * 3_600_000).toISOString();
 
+/** @param {Env} env
+ * @param {VisibilitySite} site
+ * @param {string[]} prompts
+ * @param {Array<{ key: string, model?: string }>} engines
+ * @param {Array<{ p: number, e: number, r: number }>} items */
 function runPlan(env, site, prompts, engines, items, extra = {}) {
   return {
     ...extra,
@@ -193,6 +236,8 @@ function runPlan(env, site, prompts, engines, items, extra = {}) {
   };
 }
 
+/** @param {Env} env
+ * @param {VisibilitySiteRow} row */
 async function siteReport(env, row) {
   try {
     const saved = await env.WAITLIST_DB.prepare(
@@ -207,6 +252,13 @@ async function siteReport(env, row) {
   }
 }
 
+/** @param {Env} env
+ * @param {VisibilitySiteRow} row
+ * @param {VisibilitySite} site
+ * @param {Awaited<ReturnType<typeof siteReport>>} report
+ * @param {string} tier
+ * @param {string} now
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher */
 async function codingAgentQuestions(env, row, site, report, tier, now, fetcher) {
   try {
     const judge = judgeEngine(env);
@@ -216,7 +268,9 @@ async function codingAgentQuestions(env, row, site, report, tier, now, fetcher) 
         row,
         brand: site.brand,
         facts: combinedFacts(site.facts, site.autoFacts),
-        rivals: site.competitors.map((entity) => entity.name).filter(Boolean),
+        rivals: site.competitors
+          .map((/** @type {{ name: string, host?: string }} */ entity) => entity.name)
+          .filter(Boolean),
         report,
         judge,
         allowance,
@@ -247,9 +301,13 @@ export function codingAgentItems(engines, from, count) {
   return items;
 }
 
+/** @param {VisibilityPlan} plan
+ * @param {number} promptIndex */
 const codingItem = (plan, promptIndex) =>
-  Boolean(plan?.codingAgent) && promptIndex >= Number(plan.codingAgent.from ?? Infinity);
+  Boolean(plan?.codingAgent) && promptIndex >= Number(plan?.codingAgent?.from ?? Infinity);
 
+/** @param {Env} env
+ * @param {VisibilitySiteRow} row */
 async function withinSiteLimit(env, row) {
   const accessMode = await trustedAccessMode(env, row.owner_email, row.access_mode);
   const { siteLimit } = await aiVisibilityPlan(env, { ownerEmail: row.owner_email, accessMode });
@@ -282,6 +340,13 @@ export function fitQuestionsToAllowance(items, costOf, leftUsd) {
   return { items: items.filter((item) => kept.has(item.p)), planned: questions.length, asked: kept.size };
 }
 
+/** @param {Env} env
+ * @param {VisibilitySiteRow} row
+ * @param {string} tier
+ * @param {Array<{ key: string }>} siteEngines
+ * @param {Array<{ p: number, e: number, r: number }>} items
+ * @param {string} now
+ * @param {ReturnType<typeof answerCosts>} costs */
 async function trimToAllowance(env, row, tier, siteEngines, items, now, costs) {
   if (!items.length || !tier || tier === "founder") return { items, trim: null };
   const allowance = await monthlyAllowance(env, row.owner_email, tier, Date.parse(now));
@@ -302,14 +367,21 @@ async function trimToAllowance(env, row, tier, siteEngines, items, now, costs) {
   };
 }
 
+/** @param {Env} env */
 function answerCosts(env) {
   let costs = null;
   return async () => (costs ||= answerUnitCosts(env, { queued: true, measured: await recentAnswerCosts(env) }));
 }
 
+/** @param {Env} env
+ * @param {Array<{ key: string, model?: string }>} engines
+ * @param {string} now
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {Tick} tick */
 async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const founders = await founderOwnersSql(env, "ai_visibility_sites");
+  /** @type {D1Result<VisibilitySiteRow>} */
   const due = await db
     .prepare(
       `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.next_run_at <= ? AND ${PLAN_SQL("s", founders)} AND
@@ -399,9 +471,14 @@ async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
   return started;
 }
 
+/** @param {Env} env
+ * @param {Array<{ key: string, model?: string }>} engines
+ * @param {string} now
+ * @param {Tick} tick */
 async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const founders = await founderOwnersSql(env, "ai_visibility_sites");
+  /** @type {D1Result<VisibilitySiteRow>} */
   const due = await db
     .prepare(
       `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.daily_top > 0 AND (s.daily_next_at IS NULL OR
@@ -449,7 +526,7 @@ async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
       dailyRunItems({
         prompts: prompts.length,
         engines: siteEngines,
-        cap: DAILY_ANSWER_CAP[tier] || 0,
+        cap: DAILY_ANSWER_CAP[/** @type {keyof typeof DAILY_ANSWER_CAP} */ (tier)] || 0,
         day: Math.floor(Date.parse(now) / 86_400_000)
       }),
       now,
@@ -483,10 +560,16 @@ async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
   return started;
 }
 
+/** @param {VisibilityPlan["brand"] | undefined} brand */
 const brandNames = (brand) => [brand?.name, ...(brand?.aliases || []), brand?.host].filter(Boolean);
 
+/** @param {VisibilityPlan} plan */
 const rivalNames = (plan) => (plan.competitors || []).map((entity) => entity.name).filter(Boolean);
 
+/** @param {Env} env
+ * @param {VisibilityPlan} plan
+ * @param {string} text
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher */
 async function judged(env, plan, text, fetcher, allowance = null) {
   if (!plan.judge) return null;
   try {
@@ -505,12 +588,21 @@ async function judged(env, plan, text, fetcher, allowance = null) {
 
 const AI_MODE_COST_USD = 0.004;
 
+/** @param {VisibilityPlan} plan
+ * @param {number} promptIndex
+ * @param {RunKey | null} [run] */
 const askContext = (plan, promptIndex, run = null) => ({
   location: plan.areas?.[promptIndex] || plan.variants?.[promptIndex]?.place || "",
   market: askMarket(plan.market),
   ...(run ? { owner: run.owner_email || "", plan: plan.tier || "" } : {})
 });
 
+/** @param {Env} env
+ * @param {RunKey} run
+ * @param {VisibilityPlan} plan
+ * @param {number} promptIndex
+ * @param {string} prompt
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher */
 async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
   const engine = (plan.engines || []).find((item) => item.key === AI_MODE_ENGINE) || { key: AI_MODE_ENGINE };
   const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
@@ -531,6 +623,12 @@ function engineFailure(caught, engine) {
   return engineFailureText(caught);
 }
 
+/** @param {Env} env
+ * @param {RunKey} run
+ * @param {VisibilityPlan} plan
+ * @param {number} index
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {string} now */
 async function queueAnswer(env, run, plan, index, fetcher, now) {
   const { prompt, promptIndex, engine } = planItem(plan, index);
   if (!scrapedEngine(env, engine.key)) return false;
@@ -559,6 +657,12 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
   }
 }
 
+/** @param {Env} env
+ * @param {RunKey} run
+ * @param {VisibilityPlan} plan
+ * @param {number} index
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {string} now */
 async function sampleOne(env, run, plan, index, fetcher, now) {
   const { prompt, promptIndex, engine } = planItem(plan, index);
   const coding = codingItem(plan, promptIndex);
@@ -593,6 +697,13 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
   }
 }
 
+/** @param {Env} env
+ * @param {RunKey} run
+ * @param {VisibilityPlan} plan
+ * @param {number} index
+ * @param {{ answer?: Awaited<ReturnType<typeof askEngine>> | null, error?: string | null }} outcome
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {string} now */
 async function recordSample(env, run, plan, index, outcome, fetcher, now, allowance = null) {
   const empty = Boolean(outcome.answer) && !String(outcome.answer.text || "").trim();
   const answer = empty ? null : outcome.answer;
@@ -674,6 +785,8 @@ async function recordSample(env, run, plan, index, outcome, fetcher, now, allowa
   return error ? "error" : "ok";
 }
 
+/** @param {D1Database} db
+ * @param {Array<{ run: VisibilityRunRow, to: number, index: number, started: boolean }>} claims */
 async function releaseUnasked(db, claims) {
   const byRun = new Map();
   for (const claim of claims) {
@@ -689,6 +802,10 @@ async function releaseUnasked(db, claims) {
         .run();
 }
 
+/** @param {Env} env
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {string} now
+ * @param {Tick} tick */
 async function sampleRuns(env, fetcher, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const stopAt = Math.min(Date.now() + SAMPLE_WINDOW_MS, tick.deadline);
@@ -701,6 +818,7 @@ async function sampleRuns(env, fetcher, now, tick, ownerEmail = "") {
       await notePausedOnce(env, "ai-visibility", paused, now).catch(() => false);
       break;
     }
+    /** @type {D1Result<VisibilityRunRow>} */
     const runs = await db
       .prepare(
         `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id WHERE r.status = 'running'
@@ -708,6 +826,7 @@ async function sampleRuns(env, fetcher, now, tick, ownerEmail = "") {
       )
       .bind(...ownerBinds(ownerEmail))
       .all();
+    /** @type {Array<{ run: VisibilityRunRow, plan: VisibilityPlan, index: number, to: number, started: boolean }>} */
     const claims = [];
     for (const run of runs.results) {
       if (budget <= 0) break;
@@ -743,10 +862,14 @@ const ANSWER_WAIT_MS = 60_000;
 const ANSWER_GIVE_UP_MS = 2 * 3_600_000;
 const ANSWER_COLLECT_LIMIT = 120;
 
+/** @param {Env} env
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {string} now
+ * @param {Tick} tick */
 async function collectAnswers(env, fetcher, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const rows =
-    (
+    /** @type {D1Result<{ task_id: string, run_id: string, item_index: number, provider: string, posted_at: string, owner_email: string | null, site_id: string, plan_json: string | null, run_status: string | null }>} */ (
       await db
         .prepare(
           `SELECT t.task_id, t.run_id, t.item_index, t.provider, t.posted_at, r.owner_email, r.site_id, r.plan_json,
@@ -784,7 +907,11 @@ async function collectAnswers(env, fetcher, now, tick, ownerEmail = "") {
     if (!claimed.meta?.changes || !live) return;
     await recordSample(
       env,
-      { id: row.run_id, site_id: row.site_id, owner_email: row.owner_email },
+      {
+        id: row.run_id,
+        site_id: row.site_id,
+        owner_email: /** @type {string} selected with a live run, so set */ (row.owner_email)
+      },
       parseJson(row.plan_json, {}),
       Number(row.item_index),
       done
@@ -803,6 +930,10 @@ async function collectAnswers(env, fetcher, now, tick, ownerEmail = "") {
   return collected;
 }
 
+/** @param {Env} env
+ * @param {VisibilityPlan} plan
+ * @param {Array<{ source: string, prompt: string }>} lost
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher */
 async function draftWinBacks(env, plan, lost, fetcher, allowance = null) {
   if (!plan.judge || !lost.length) return lost;
   const drafted = await runBounded(lost.slice(0, WIN_BACK_LIMIT), 3, async (row) => {
@@ -823,6 +954,10 @@ async function draftWinBacks(env, plan, lost, fetcher, allowance = null) {
   return [...drafted, ...lost.slice(WIN_BACK_LIMIT)];
 }
 
+/** @param {Env} env
+ * @param {VisibilityPlan} plan
+ * @param {Array<Parameters<typeof forumReplyPrompt>[0]["thread"]>} threads
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher */
 async function draftForumReplies(env, plan, threads = [], fetcher, allowance = null) {
   if (!plan.judge || !threads.length) return threads;
   const limit = DEPTH_LIMITS.forumDrafts;
@@ -844,6 +979,8 @@ async function draftForumReplies(env, plan, threads = [], fetcher, allowance = n
   return [...drafted, ...threads.slice(limit)];
 }
 
+/** @param {Env} env
+ * @param {string} now */
 async function giveUpStalledRuns(env, now) {
   await env.WAITLIST_DB.prepare(
     `UPDATE ai_visibility_runs SET cursor = total, claimed_at = COALESCE(claimed_at, started_at) WHERE status =
@@ -853,9 +990,16 @@ async function giveUpStalledRuns(env, now) {
     .run();
 }
 
+/** @param {Env} env
+ * @param {string} now
+ * @param {import("./ai-visibility-alerts.js").PageFetcher} pageFetcher
+ * @param {import("./webhooks.js").FanOutOptions} webhookOptions
+ * @param {(input: string, init?: RequestInit) => Promise<Response>} fetcher
+ * @param {Tick} tick */
 async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
+  /** @type {D1Result<VisibilityRunRow & { answered: number }>} */
   const ready = await db
     .prepare(
       `SELECT r.*, (SELECT COUNT(*) FROM ai_visibility_samples x WHERE x.run_id = r.id) AS answered FROM
@@ -870,15 +1014,15 @@ async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, 
     if (Number(run.answered) < run.total && !(run.claimed_at && run.claimed_at <= lostBefore)) continue;
     const plan = parseJson(run.plan_json, {});
     const asked = await runSamples(env, run.id, { withCoding: true });
-    const samples = asked.filter((sample) => !sample.coding);
+    const samples = asked.filter((/** @type {ReturnType<typeof sampleFromRow>} */ sample) => !sample.coding);
     const summary = summarizeRun(samples, plan);
     summary.errors += Math.max(0, run.total - asked.length);
     if (plan.codingAgent)
       summary.codingAgent = codingAgentSummary(
-        asked.filter((sample) => sample.coding),
+        asked.filter((/** @type {ReturnType<typeof sampleFromRow>} */ sample) => sample.coding),
         plan
       );
-    summary.engines = (plan.engines || []).map((engine) => engine.key);
+    summary.engines = (plan.engines || []).map((/** @type {{ key: string }} */ engine) => engine.key);
     if (plan.market) summary.market = plan.market;
     if (plan.trim) summary.trimmed = plan.trim;
     const daily = run.kind === "daily";
@@ -896,7 +1040,9 @@ async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, 
     summary.citedSources = await checkCitedSources(
       citedSourceDomains(samples, citationHost, {
         ownHost: plan.brand?.host || "",
-        competitorHosts: (plan.competitors || []).map((entity) => entity.host).filter(Boolean)
+        competitorHosts: (plan.competitors || [])
+          .map((/** @type {{ name: string, host?: string }} */ entity) => entity.host)
+          .filter(Boolean)
       }),
       plan,
       { fetcher: daily ? undefined : pageFetcher, listPages: summary.listPages }
@@ -911,7 +1057,9 @@ async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, 
     summary.lookalikes = lookalikeDomains(
       plan.brand?.host || "",
       samples,
-      (plan.competitors || []).map((entity) => entity.host).filter(Boolean)
+      (plan.competitors || [])
+        .map((/** @type {{ name: string, host?: string }} */ entity) => entity.host)
+        .filter(Boolean)
     );
     if (!daily) summary.googleAiExclusion = await googleAiSignal(env, run, plan, now);
     summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
@@ -927,7 +1075,9 @@ async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, 
       await autoTrackFollowUps(env, run.site_id, plan, now).catch((caught) =>
         logStep(env, `auto-track:${run.id}`, caught)
       );
-      const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
+      const realLosses = summary.lostCitations.filter(
+        (/** @type {{ withinNoise?: boolean }} */ row) => !row.withinNoise
+      );
       if (realLosses.length)
         await sendCitationAlerts(env, run, plan, realLosses, webhookOptions, summary.lostCount).catch((caught) =>
           logStep(env, `alert:citation-lost:${run.id}`, caught)
@@ -950,6 +1100,10 @@ async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, 
   return finished;
 }
 
+/** @param {Env} env
+ * @param {RunKey} run
+ * @param {VisibilityPlan} plan
+ * @param {string} now */
 async function googleAiSignal(env, run, plan, now) {
   try {
     const host = plan.brand?.host || "";
@@ -970,22 +1124,28 @@ async function googleAiSignal(env, run, plan, now) {
         .bind(run.owner_email, host, `www.${host}`, since.slice(0, 10))
         .all()
     ]);
-    return googleAiExclusion({
-      domain,
-      snapshots: (snapshots.results || []).map((row) => ({
-        keyword: row.keyword,
-        market: row.market,
-        checkedAt: row.checked_at,
-        position: row.position,
-        aiSources: parseJson(row.ai_sources_json, null)
-      })),
-      aiDays: days.results?.length ? days.results : null
-    });
+    return googleAiExclusion(
+      /** @type {Parameters<typeof googleAiExclusion>[0]} */ (
+        /** @type {unknown} */ ({
+          domain,
+          snapshots: (snapshots.results || []).map((/** @type {Record<string, unknown>} */ row) => ({
+            keyword: row.keyword,
+            market: row.market,
+            checkedAt: row.checked_at,
+            position: row.position,
+            aiSources: parseJson(row.ai_sources_json, null)
+          })),
+          aiDays: days.results?.length ? days.results : null
+        })
+      )
+    );
   } catch {
     return null;
   }
 }
 
+/** @param {Env} env
+ * @param {VisibilityRunRow} run */
 async function previousSummary(env, run, market = "") {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND COALESCE(kind, 'full') =
@@ -1000,9 +1160,14 @@ async function previousSummary(env, run, market = "") {
 const LOST_ROWS = 20;
 const LOST_OVERVIEW_ROWS = 5;
 
+/** @param {Env} env
+ * @param {VisibilityRunRow} run
+ * @param {Array<ReturnType<typeof sampleFromRow>>} samples
+ * @param {VisibilityPlan} plan */
 async function findLostCitations(env, run, samples, plan) {
   try {
     const db = env.WAITLIST_DB;
+    /** @type {{ started_at: string } | null} */
     const lastFull = await db
       .prepare(
         `SELECT started_at FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND kind = 'full' AND id != ? AND
@@ -1010,6 +1175,7 @@ async function findLostCitations(env, run, samples, plan) {
       )
       .bind(run.site_id, run.id)
       .first();
+    /** @type {D1Result<{ id: string, finished_at: string }>} */
     const earlier = await db
       .prepare(
         `SELECT id, finished_at FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND id != ? AND
@@ -1020,9 +1186,14 @@ async function findLostCitations(env, run, samples, plan) {
     const previous = earlier.results?.[0] || null;
     const baseline = [];
     for (const row of earlier.results || [])
-      baseline.push((await runSamples(env, row.id)).filter((sample) => sameMarket(sample.market, plan.market || "")));
+      baseline.push(
+        (await runSamples(env, row.id)).filter((/** @type {ReturnType<typeof sampleFromRow>} */ sample) =>
+          sameMarket(/** @type {string} */ (sample.market), plan.market || "")
+        )
+      );
     const fromEngines = previous ? lostCitations(latestSamples(baseline), samples, plan.brand?.host || "") : [];
     const domain = registrableDomain(plan.brand?.host || "");
+    /** @type {ReturnType<typeof lostOverviewCitations>} */
     let fromOverviews = [];
     if (domain && previous?.finished_at) {
       const rows = await env.WAITLIST_DB.prepare(
@@ -1065,9 +1236,12 @@ export async function runSamples(env, runId, { withCoding = false } = {}) {
     .bind(runId)
     .all();
   const samples = rows.results.map(sampleFromRow);
-  return withCoding ? samples : samples.filter((sample) => !sample.coding);
+  return withCoding
+    ? samples
+    : samples.filter((/** @type {ReturnType<typeof sampleFromRow>} */ sample) => !sample.coding);
 }
 
+/** @param {Record<string, unknown>} row */
 function sampleFromRow(row) {
   const analysis = parseJson(row.analysis_json, {});
   return {
@@ -1114,10 +1288,10 @@ function tickClock(deadline) {
   };
 }
 
-/** @param {any} fetcher
+/** @param {(input: string | URL, init?: RequestInit) => Promise<Response>} fetcher
  * @param {AbortSignal} signal */
 function boundedFetcher(fetcher, signal) {
-  return (input, init = {}) =>
+  return (/** @type {string | URL} */ input, /** @type {RequestInit} */ init = {}) =>
     fetcher(input, { ...init, signal: init.signal ? AbortSignal.any([init.signal, signal]) : signal });
 }
 

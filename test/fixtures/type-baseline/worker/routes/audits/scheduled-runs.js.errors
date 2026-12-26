@@ -1,2 +1,0 @@
-TS2353: Object literal may only specify known properties, and 'startAudit' does not exist in type '{ limit?: number | undefined; now?: string | undefined; }'.
-TS7006: Parameter 'fixRequest' implicitly has an 'any' type.

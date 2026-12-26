@@ -42,6 +42,15 @@ import {
   socialImageMeta
 } from "./pages.js";
 
+/** @typedef {import("../../shared/audit/types").AuditFinding} AuditFinding */
+/** @typedef {import("../../shared/audit/types").AuditPage} AuditPage */
+/** @typedef {import("../../shared/audit/types").RepairPlanItem} RepairPlanItem */
+/** @typedef {{ search?: CrawlerBot[], ai?: CrawlerBot[] }} CrawlerAccess */
+/** @typedef {{ agent?: string, product?: string, purpose?: string, allowed?: boolean }} CrawlerBot */
+/** @typedef {{ url?: string, score?: number, scannedAt?: string, durationMs?: number, projectedScore?: unknown, crawlerAccess?: CrawlerAccess, pages?: AuditPage[], findings?: AuditFinding[], repairPlan?: RepairPlanItem[], summary?: { critical?: number, warnings?: number, notices?: number, guardedFalsePositives?: number } }} CheckReport The one-page audit report these answers are built from */
+/** @typedef {{ bucket: string, windowStart: string, resetAt: Date, error: string, limit: number, pause?: "hour" | "day", perSite?: boolean }} CheckQuota */
+/** @typedef {{ teaser?: boolean, quotaChecks?: (hostname: string) => Promise<CheckQuota[]>, audit?: typeof engineAudit, capacity?: typeof freeCheckCapacity, deadlineMs?: number }} PageCheckOptions */
+
 const PublicCheckBody = body({ url: z.string().nullish() });
 
 export const PUBLIC_CHECK_LIMITS = { ipHour: 6, ipDay: 15, ipTargetDay: 5, targetHour: 20, targetDay: 60 };
@@ -93,7 +102,7 @@ const SAFE_CHECK_MESSAGES = new Set([
 const SAFE_CHECK_PATTERNS = [/^Unsupported URL scheme "[a-z][a-z0-9+.-]{0,30}"\.$/i];
 
 /** @description The wording a customer sees when a check fails for a reason not written for them. */
-export const unexpectedCheckErrorMessage = (reference) =>
+export const unexpectedCheckErrorMessage = (/** @type {string} */ reference) =>
   `The check stopped because of a problem on our side. Try again in a minute. If it keeps happening, quote reference ${reference}.`;
 
 /** @description Turns a failed check into text that is safe to show a customer. Known messages pass through; anything
@@ -115,6 +124,8 @@ export async function friendlyCheckError(raw, { env = null, where = "check", fal
   return unexpectedCheckErrorMessage(reference);
 }
 
+/** @param {string} input
+ * @returns {{ ok: true, url: string, error?: undefined } | { ok: false, error: string | undefined, url?: undefined }} */
 export function validatePublicCheckUrl(input) {
   if (String(input ?? "").trim().length > PUBLIC_URL_MAX_LENGTH) return { ok: false, error: urlTooLongMessage() };
   let url;
@@ -130,7 +141,11 @@ export function validatePublicCheckUrl(input) {
   return { ok: true, url };
 }
 
-export async function publicCheckQuotaChecks(ipHash, targetHost, now = new Date()) {
+export async function publicCheckQuotaChecks(
+  /** @type {string} */ ipHash,
+  /** @type {string} */ targetHost,
+  now = new Date()
+) {
   const targetKey = await quotaTargetKey(targetHost);
   return quotaRules(
     "check",
@@ -178,7 +193,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost, now = new Date(
   );
 }
 
-export function freeCheckOverallChecks(env, now = new Date()) {
+export function freeCheckOverallChecks(/** @type {Env} */ env, now = new Date()) {
   const caps = freeCheckCaps(env);
   return quotaRules(
     "check",
@@ -190,7 +205,11 @@ export function freeCheckOverallChecks(env, now = new Date()) {
   );
 }
 
-export async function paidApiCheckQuotaChecks(tokenId, targetHost, now = new Date()) {
+export async function paidApiCheckQuotaChecks(
+  /** @type {string} */ tokenId,
+  /** @type {string} */ targetHost,
+  now = new Date()
+) {
   const targetKey = await quotaTargetKey(targetHost);
   return quotaRules(
     "check",
@@ -222,7 +241,7 @@ export async function paidApiCheckQuotaChecks(tokenId, targetHost, now = new Dat
   );
 }
 
-function crawlerSummary(access) {
+function crawlerSummary(/** @type {CrawlerAccess | undefined} */ access) {
   if (!access) return null;
   return [...(access.search || []), ...(access.ai || [])].map((bot) => ({
     agent: bot.agent,
@@ -232,26 +251,33 @@ function crawlerSummary(access) {
   }));
 }
 
-export function errorPageResponse(report, served) {
+export function errorPageResponse(
+  /** @type {CheckReport | undefined} */ report,
+  /** @type {{ kind: string; status: number; vendor: string; code: string; label: string; message: string; }} */ served
+) {
   return failureBody(servedPageFailure(served), {
     served: { kind: served.kind, status: served.status, vendor: served.vendor, label: served.label },
     checkedUrl: report?.url || ""
   });
 }
 
-export function shownProjection(report = {}, shown = []) {
+export function shownProjection(
+  /** @type {CheckReport} */ report = {},
+  /** @type {Parameters<typeof distinctFixes>[0]} */ shown = []
+) {
   if (!shown.length || typeof report.score !== "number") return null;
   const top = distinctFixes(shown, 3);
   return projectedScore(top, report.findings || [], report.score, top.length);
 }
 
+/** @template {{ severity?: string, scoreGain?: number }} Finding @param {Finding[]} [findings] */
 export function worstFirst(findings = []) {
   return [...findings].sort(
     (a, b) => severityRank(a.severity) - severityRank(b.severity) || (b.scoreGain || 0) - (a.scoreGain || 0)
   );
 }
 
-export function buildPublicCheckResponse(report, { teaser = false } = {}) {
+export function buildPublicCheckResponse(/** @type {CheckReport | undefined} */ report, { teaser = false } = {}) {
   const page = report?.pages?.[0];
   const points = problemPoints(report);
   const guards = (report?.findings || [])
@@ -305,7 +331,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
     },
     guards,
     findings: teaser
-      ? teaserSummary(report || {})
+      ? teaserSummary(/** @type {Parameters<typeof teaserSummary>[0]} */ (report || {}))
           .locked.slice(0, 5)
           .map(({ severity, area, scoreGain }) => ({ severity, area, scoreGain, locked: true }))
       : findings,
@@ -320,27 +346,32 @@ const BUSY_CLIENT_RETRY_SECONDS = 15;
 const DNS_RETRY_SECONDS = 30;
 const OUR_SIDE_RETRY_SECONDS = 60;
 
+/** @template T @param {() => Promise<T>} run @param {number[]} [waits] @returns {Promise<T>} */
 export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await run();
     } catch (error) {
-      if (error?.code !== "BROWSER_BUSY" || attempt >= waits.length) throw error;
+      if (/** @type {{ code?: string }} */ (error)?.code !== "BROWSER_BUSY" || attempt >= waits.length) throw error;
       await new Promise((resolve) => setTimeout(resolve, waits[attempt]));
     }
   }
 }
 
-export function checkFixPromptReport(report = {}) {
+export function checkFixPromptReport(/** @type {CheckReport} */ report = {}) {
   const titles = new Set((report.findings || []).map((finding) => finding.title));
   return { ...report, repairPlan: (report.repairPlan || []).filter((plan) => titles.has(plan.title)) };
 }
 
-export function teaserFor(env, hostname, teaser) {
+export function teaserFor(
+  /** @type {Env} */ env,
+  /** @type {string} */ hostname,
+  /** @type {boolean | undefined} */ teaser
+) {
   return Boolean(teaser) && !selfHosts(env).has(hostname);
 }
 
-export function runPublicCheck(request, env) {
+export function runPublicCheck(/** @type {Request} */ request, /** @type {Env} */ env) {
   const synthetic = opsTokenValid(request, env) || isInProcessProbe(request);
   return runPageCheck(request, env, {
     teaser: teaserReportsOn(env),
@@ -348,8 +379,11 @@ export function runPublicCheck(request, env) {
   });
 }
 
-const engineAudit = (url, env, options) =>
-  import("./audits/engine.js").then(({ auditUrl }) => auditUrl(url, env, options));
+const engineAudit = (
+  /** @type {string} */ url,
+  /** @type {Env} */ env,
+  /** @type {Record<string, unknown>} */ options
+) => import("./audits/engine.js").then(({ auditUrl }) => auditUrl(url, env, options));
 
 function busyResponse() {
   const response = jsonNoStore(
@@ -363,7 +397,7 @@ function busyResponse() {
   return response;
 }
 
-function pausedResponse(reason, resetAt = "") {
+function pausedResponse(/** @type {"hour" | "day" | "spend"} */ reason, resetAt = "") {
   return jsonNoStore(
     failureBody(
       checkFailureFor("CHECKS_PAUSED", { message: PAUSED_COPY[reason], nextStep: PAUSED_NEXT_STEP[reason] }),
@@ -375,7 +409,11 @@ function pausedResponse(reason, resetAt = "") {
   );
 }
 
-export async function runPageCheck(request, env, options) {
+export async function runPageCheck(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {PageCheckOptions} */ options
+) {
   const started = Date.now();
   const { response, outcome, host = "", detail = "" } = await pageCheck(request, env, options);
   await recordToolOutcome(env, { tool: "page-check", outcome, ms: Date.now() - started, host, detail });
@@ -383,9 +421,15 @@ export async function runPageCheck(request, env, options) {
 }
 
 async function pageCheck(
-  request,
-  env,
-  { teaser, quotaChecks, audit = engineAudit, capacity = freeCheckCapacity, deadlineMs = PUBLIC_CHECK_DEADLINE_MS }
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {PageCheckOptions} */ {
+    teaser,
+    quotaChecks,
+    audit = engineAudit,
+    capacity = freeCheckCapacity,
+    deadlineMs = PUBLIC_CHECK_DEADLINE_MS
+  }
 ) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
   if (parsed.error) return { response: jsonNoStore(parsed.error, 400), outcome: "invalid" };
@@ -426,13 +470,20 @@ async function pageCheck(
 
   const free = !quotaChecks;
 
-  const checks = quotaChecks
-    ? await quotaChecks(hostname)
-    : [
-        ...(await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname)),
-        ...freeCheckOverallChecks(env)
-      ];
-  const quota = await checkQuotaSet(env, checks);
+  const checks = /** @type {CheckQuota[]} */ (
+    quotaChecks
+      ? await quotaChecks(hostname)
+      : [
+          ...(await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname)),
+          ...freeCheckOverallChecks(env)
+        ]
+  );
+  const quota = await checkQuotaSet(
+    env,
+    /** @type {Parameters<typeof checkQuotaSet>[1]} security.js types resetAt as Date; the windows carry it as text */ (
+      /** @type {unknown} */ (checks)
+    )
+  );
   if (!quota.ok) {
     const overall = checks.find((check) => check.pause && check.bucket === quota.bucket);
     if (!overall)
@@ -441,9 +492,9 @@ async function pageCheck(
         outcome: "quota",
         host: hostname
       };
-    await alertFreeChecksPausedOnce(env, overall.pause, { limit: overall.limit });
+    await alertFreeChecksPausedOnce(env, /** @type {"hour" | "day"} */ (overall.pause), { limit: overall.limit });
     return {
-      response: pausedResponse(overall.pause, quota.resetAt),
+      response: pausedResponse(/** @type {"hour" | "day"} */ (overall.pause), quota.resetAt),
       outcome: "paused",
       host: hostname,
       detail: overall.pause
@@ -464,7 +515,7 @@ async function pageCheck(
 
   try {
     const run = await runWithin(
-      (signal) =>
+      (/** @type {AbortSignal} */ signal) =>
         auditWhenBrowserFrees(() =>
           audit(validated.url, env, {
             maxPages: 1,
@@ -484,7 +535,7 @@ async function pageCheck(
         detail: `deadline ${deadlineMs}ms`
       };
     }
-    const report = run.value;
+    const report = /** @type {CheckReport | undefined} */ (run.value);
     const served = servedErrorPage(report?.pages?.[0]);
     if (served) {
       await giveBack(checks.filter((check) => check.perSite));
@@ -497,7 +548,7 @@ async function pageCheck(
     };
   } catch (error) {
     const failure = classifyCheckFailure(error);
-    const detail = `${failure.code}: ${String(error?.message || "").slice(0, 160)}`;
+    const detail = `${failure.code}: ${String(/** @type {{ message?: string }} */ (error)?.message || "").slice(0, 160)}`;
     if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND") await giveBack();
     if (failure.code === "BROWSER_BUSY") return { response: busyResponse(), outcome: "busy", host: hostname, detail };
     const outcome = failure.siteFault ? "site" : "failed";
@@ -525,7 +576,7 @@ const CHECK_LIMITS_FAQ = { q: "Are there limits on how often I can check?", a: C
 const URL_FIELD_ERROR = `<p class="field-error" id="url-field-error" role="alert" hidden></p>`;
 const URL_INPUT = `<input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />`;
 
-const checkFaq = (teaser) => [
+const checkFaq = (/** @type {boolean} */ teaser) => [
   {
     q: "What does the one-page check measure?",
     a: `It opens one public page in a real browser and compares the raw HTML with the rendered page: static vs rendered word count, rendered H1, rendered title, and internal links. It also shows which common warnings the real page rules out, and ${teaser ? "how many real problems it finds, by severity and area. Each problem’s evidence and fix come with a Fix Pack or a plan" : "any real problems it finds, each with a fix"}. No account, no email, and no stored report.`
@@ -544,15 +595,15 @@ const checkFaq = (teaser) => [
   }
 ];
 
-const checkDescription = (teaser) =>
+const checkDescription = (/** @type {boolean} */ teaser) =>
   teaser
     ? "Check any public page in a real browser. See your score, where the real SEO problems are, and the false alarms ruled out. No account needed, and no ranking promises."
     : "Check any public page in a real browser. See real SEO problems with fixes, plus the false alarms ruled out. No account needed, and no ranking promises.";
 
-const socialDescription = (teaser) =>
+const socialDescription = (/** @type {boolean} */ teaser) =>
   `Paste a public URL and see what a real browser finds: ${teaser ? "your score, where the real SEO problems are" : "real SEO problems with fixes"}, and the false alarms ruled out. No account needed.`;
 
-export function checkJsonLd(origin, { teaser = false } = {}) {
+export function checkJsonLd(/** @type {string} */ origin, { teaser = false } = {}) {
   const url = `${origin}/check`;
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
@@ -583,7 +634,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
 
 const CHECK_TITLE = "Free SEO page check - SEO Fix Kit";
 
-export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
+export function checkHtml(/** @type {string} */ origin, { teaser = false, newLook = false } = {}) {
   const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
   return `<!doctype html>
 <html lang="en" data-theme="light">

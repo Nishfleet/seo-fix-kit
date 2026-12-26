@@ -9,6 +9,9 @@ import { isSafeUuid } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { publicProductPageHtml } from "./pages.js";
 
+/** @typedef {Awaited<ReturnType<typeof roadmapItems>>[number]} RoadmapRow */
+/** @typedef {{ id?: string, title: string, status: string, link?: { href: string, label?: string }, changelogDate?: string, summary?: string, votes?: number, voted?: boolean }} RoadmapItem */
+
 export const ROADMAP_COLUMNS = [
   { status: "planned", label: "Planned", empty: "Nothing planned is listed yet." },
   { status: "in_progress", label: "In progress", empty: "Nothing is being built right now." },
@@ -35,6 +38,7 @@ const UpdateItemBody = body({
   changelogDate: dateField()
 });
 
+/** @param {Env} env */
 async function roadmapItems(env, ownerEmail = "") {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT i.id, i.title, i.summary, i.status, i.changelog_date, i.shipped_at, i.updated_at,
@@ -60,6 +64,7 @@ async function roadmapItems(env, ownerEmail = "") {
 
 const SHIPPED_RELEASES = 3;
 
+/** @param {string} date */
 const releaseDate = (date) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -115,6 +120,9 @@ export function withProductRoadmap(items, env = {}) {
   return [...items, ...roadmapFromProduct(env).filter((item) => !filled.has(item.status))];
 }
 
+/** @param {string} origin
+ * @param {RoadmapItem} item
+ * @param {boolean} signedIn */
 function itemHtml(origin, item, signedIn) {
   if (!item.id) {
     const href = item.link ? `${origin}${item.link.href}` : `${origin}/changelog#${escapeHtml(item.changelogDate)}`;
@@ -141,10 +149,14 @@ function itemHtml(origin, item, signedIn) {
 
 const SHOWN_PER_COLUMN = 4;
 
+/** @param {string} origin
+ * @param {RoadmapItem[]} items */
 export function roadmapHtml(origin, items, { signedIn = false, newLook = false } = {}) {
   const columns = ROADMAP_COLUMNS.map((column) => {
-    const entries = items.filter((item) => item.status === column.status);
+    const entries = items.filter((/** @type {RoadmapItem} */ item) => item.status === column.status);
     const folded = newLook && entries.length > SHOWN_PER_COLUMN;
+    /** @param {RoadmapItem} item
+     * @param {number} index */
     const itemMarkup = (item, index) => {
       const html = itemHtml(origin, item, signedIn);
       return folded && index >= SHOWN_PER_COLUMN
@@ -206,16 +218,22 @@ export function roadmapHtml(origin, items, { signedIn = false, newLook = false }
   return html;
 }
 
+/** @param {string} html */
 const htmlResponse = (html) =>
   new Response(html, {
     headers: secureHeaders({ "cache-control": "private, no-store", "content-type": "text/html; charset=utf-8" })
   });
 
+/** @param {Request} request
+ * @param {Env} env */
 async function signedInEmail(request, env) {
   const access = await betaAccessStatus(request, env).catch(() => ({ ok: false }));
   return access.ok ? access.ownerEmail : "";
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ newLook?: boolean }} [look] */
 export async function showRoadmap(request, env, look = {}) {
   const origin = new URL(request.url).origin;
   const ownerEmail = await signedInEmail(request, env);
@@ -225,8 +243,12 @@ export async function showRoadmap(request, env, look = {}) {
   );
 }
 
+/** @param {string} location */
 const redirect = (location) => new Response(null, { status: 303, headers: secureHeaders({ location }) });
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function voteRoadmap(request, env, params) {
   const origin = new URL(request.url).origin;
   const ownerEmail = await signedInEmail(request, env);
@@ -249,12 +271,16 @@ export async function voteRoadmap(request, env, params) {
   return redirect(`${origin}/roadmap#item-${id}`);
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function listRoadmapAdmin(request, env) {
   const admin = await adminAccessStatus(request, env, "view-roadmap");
   if (!admin.ok) return adminDeniedJson(admin);
   return jsonNoStore({ ok: true, items: await roadmapItems(env) });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function createRoadmapItem(request, env) {
   const admin = await adminAccessStatus(request, env, "create-roadmap-item");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -274,6 +300,9 @@ export async function createRoadmapItem(request, env) {
   return jsonNoStore({ ok: true, id });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function updateRoadmapItem(request, env, params) {
   const admin = await adminAccessStatus(request, env, "update-roadmap-item");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -296,6 +325,9 @@ export async function updateRoadmapItem(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params */
 export async function deleteRoadmapItem(request, env, params) {
   const admin = await adminAccessStatus(request, env, "delete-roadmap-item");
   if (!admin.ok) return adminDeniedJson(admin);

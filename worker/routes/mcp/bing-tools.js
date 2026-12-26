@@ -15,12 +15,20 @@ import {
 import { BING_NOTE, READ_ONLY_WEB, WRITE_WEB } from "./tool-kit.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {import("./tool-kit.js").ToolCall} call */
 export function registerBingTools(server, call) {
   const site = z.string().optional().describe("Bing site (https://example.com/) or a domain; optional with one site");
   const period = z.enum(Object.keys(BING_PERIODS)).optional().describe("Last 7d, 28d (default), 90d or 6m");
   const limit = z.number().int().min(1).max(BING_API_LIMITS.rows).optional().describe("Rows, default 100");
+  /** @param {Record<string, unknown>} input */
   const query = (input) =>
-    new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== ""));
+    new URLSearchParams(
+      /** @type {[string, string][]} URLSearchParams writes a number as text */ (
+        Object.entries(input).filter(([, value]) => value !== undefined && value !== "")
+      )
+    );
+  /** @param {string} name @param {string} title @param {string} description @param {string} path
+   * @param {import("./tool-kit.js").ToolHandler} handler @param {z.ZodRawShape} shape */
   const readTool = (name, title, description, path, handler, shape) =>
     server.registerTool(
       name,
@@ -32,6 +40,8 @@ export function registerBingTools(server, call) {
       },
       (input) => call(`${path}?${query(input)}`, handler)
     );
+  /** @param {string} name @param {string} title @param {string} description @param {string} path
+   * @param {import("./tool-kit.js").ToolHandler} handler @param {z.ZodRawShape} shape @param {typeof WRITE_WEB} [hints] */
   const postTool = (name, title, description, path, handler, shape, hints = WRITE_WEB) =>
     server.registerTool(
       name,

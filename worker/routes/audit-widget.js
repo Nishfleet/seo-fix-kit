@@ -26,6 +26,12 @@ import { body, email, number, parseJsonBody, text, z } from "../lib/validation.j
 import { auditUrl } from "./audits.js";
 import { friendlyCheckError, publicCheckQuotaChecks, validatePublicCheckUrl } from "./public-check.js";
 
+/** @typedef {Awaited<ReturnType<typeof auditUrl>> & { url?: string, score?: number, summary?: { critical?: number, warnings?: number, notices?: number }, repairPlan?: import("../../shared/audit/types").RepairPlanItem[] }} WidgetReport */
+
+/** @typedef {{ id: string, owner_email: string, areas_json: string | null }} WidgetRow An audit_widgets row */
+/** @typedef {{ email: string, url: string, score: number | null, problems: number, checkFailed?: boolean }} WidgetLead */
+/** @typedef {{ severity?: string, title: string, scoreGain?: number }} LeadProblem */
+
 const WIDGET_ID = /^[a-f0-9]{20}$/;
 const LEADS_SHOWN = 50;
 const DEFAULT_COLOR = "#0f7a56";
@@ -56,28 +62,38 @@ function newWidgetId() {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function activeWidget(env, id) {
+async function activeWidget(/** @type {Env} */ env, /** @type {string | undefined} */ id) {
   if (!WIDGET_ID.test(id || "")) return null;
-  const widget = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, areas_json FROM audit_widgets WHERE id = ? AND revoked_at IS NULL`
-  )
-    .bind(id)
-    .first();
+  const widget = /** @type {WidgetRow | null} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT id, owner_email, areas_json FROM audit_widgets WHERE id = ? AND revoked_at IS NULL`
+    )
+      .bind(id)
+      .first()
+  );
   return widget && (await hasAgencyExtras(env, widget.owner_email)) ? widget : null;
 }
 
-async function ownerBranding(env, ownerEmail) {
+async function ownerBranding(/** @type {Env} */ env, /** @type {string} */ ownerEmail) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT agency_name, brand_color FROM report_branding WHERE owner_email = ?`
   )
     .bind(ownerEmail)
     .first();
-  const color = /^#[0-9a-f]{6}$/i.test(row?.brand_color || "") ? row.brand_color : DEFAULT_COLOR;
-  return { name: row?.agency_name || "", color };
+  const color = /^#[0-9a-f]{6}$/i.test(/** @type {string} */ (row?.brand_color || ""))
+    ? /** @type {string} */ (/** @type {Record<string, unknown>} */ (row).brand_color)
+    : DEFAULT_COLOR;
+  return { name: /** @type {string} */ (row?.agency_name || ""), color };
 }
 
-async function widgetPayload(env, origin, ownerEmail, unlocked) {
+async function widgetPayload(
+  /** @type {Env} */ env,
+  /** @type {string} */ origin,
+  /** @type {string} */ ownerEmail,
+  /** @type {boolean} */ unlocked
+) {
   if (!unlocked) return { ok: true, unlocked: false, widget: null, leads: [] };
+  /** @type {{ id: string } | null} */
   const widget = await env.WAITLIST_DB.prepare(
     `SELECT id FROM audit_widgets WHERE owner_email = ? AND revoked_at IS NULL`
   )
@@ -104,14 +120,24 @@ async function widgetPayload(env, origin, ownerEmail, unlocked) {
   };
 }
 
-export async function getAuditWidget(request, env, _params, origin) {
+export async function getAuditWidget(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {unknown} */ _params,
+  /** @type {string} */ origin
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const unlocked = await hasAgencyExtras(env, access.ownerEmail, access);
   return jsonNoStore(await widgetPayload(env, origin, access.ownerEmail, unlocked));
 }
 
-export async function createAuditWidget(request, env, _params, origin) {
+export async function createAuditWidget(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {unknown} */ _params,
+  /** @type {string} */ origin
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   if (!(await hasAgencyExtras(env, access.ownerEmail, access))) return paidFeatureLockedResponse();
@@ -124,7 +150,7 @@ export async function createAuditWidget(request, env, _params, origin) {
   return jsonNoStore(await widgetPayload(env, origin, access.ownerEmail, true));
 }
 
-export async function revokeAuditWidget(request, env) {
+export async function revokeAuditWidget(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   await env.WAITLIST_DB.prepare(`UPDATE audit_widgets SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL`)
@@ -138,7 +164,9 @@ export async function revokeAuditWidget(request, env) {
   });
 }
 
-export function buildWidgetLeadEmail({ origin, lead, problems }) {
+export function buildWidgetLeadEmail(
+  /** @type {{ origin: string, lead: WidgetLead, problems: LeadProblem[] }} */ { origin, lead, problems }
+) {
   const host = new URL(lead.url).hostname;
   if (lead.checkFailed) {
     return {
@@ -181,7 +209,13 @@ export function buildWidgetLeadEmail({ origin, lead, problems }) {
   };
 }
 
-async function notifyOwner(env, origin, widget, lead, problems) {
+async function notifyOwner(
+  /** @type {Env} */ env,
+  /** @type {string} */ origin,
+  /** @type {WidgetRow} */ widget,
+  /** @type {WidgetLead} */ lead,
+  /** @type {LeadProblem[]} */ problems
+) {
   if (!env.EMAIL) return;
   await sendWorkerEmail(env, {
     to: widget.owner_email,
@@ -193,12 +227,26 @@ async function notifyOwner(env, origin, widget, lead, problems) {
 const WIDGET_MIN_SUBMIT_MS = 1200;
 
 export function widgetCheckHandler({ audit = auditUrl, isPrivateHost = resolvesToPrivateAddress } = {}) {
-  return (request, env, params, origin, ctx) => checkForWidget(request, env, params, origin, ctx, audit, isPrivateHost);
+  return (
+    /** @type {Request} */ request,
+    /** @type {Env} */ env,
+    /** @type {{ id?: string }} */ params,
+    /** @type {string} */ origin,
+    /** @type {ExecutionContext} */ ctx
+  ) => checkForWidget(request, env, params, origin, ctx, audit, isPrivateHost);
 }
 
 export const runWidgetCheck = widgetCheckHandler();
 
-async function checkForWidget(request, env, params, origin, ctx, audit, isPrivateHost) {
+async function checkForWidget(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params,
+  /** @type {string} */ origin,
+  /** @type {ExecutionContext} */ ctx,
+  /** @type {typeof auditUrl} */ audit,
+  /** @type {(hostname: string, fetcher?: (input: string | URL, init?: RequestInit) => Promise<Response>) => Promise<boolean>} */ isPrivateHost
+) {
   const widget = await activeWidget(env, params.id);
   if (!widget) return jsonNoStore({ error: "This widget is turned off." }, 404);
   const parsed = await parseJsonBody(request, WidgetCheckBody);
@@ -218,7 +266,9 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   }
   const quota = await checkQuotaSet(
     env,
-    await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname)
+    /** @type {Parameters<typeof checkQuotaSet>[1]} security.js types resetAt as Date; the windows carry it as text */ (
+      /** @type {unknown} */ (await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname))
+    )
   );
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
@@ -230,15 +280,16 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     .bind(widget.id, widget.owner_email, input.email, validated.url, createdAt)
     .run();
   const leadId = saved.meta?.last_row_id;
+  /** @type {WidgetReport} */
   let report;
   try {
-    report = await audit(validated.url, env, { maxPages: 1, appOrigin: origin });
+    report = /** @type {WidgetReport} */ (await audit(validated.url, env, { maxPages: 1, appOrigin: origin }));
   } catch (error) {
     const lead = { email: input.email, url: validated.url, score: null, problems: 0, checkFailed: true };
     const sending = notifyOwner(env, origin, widget, lead, []).catch(() => {});
     if (ctx?.waitUntil) ctx.waitUntil(sending);
     else await sending;
-    if (error?.code === "BROWSER_BUSY") {
+    if (/** @type {{ code?: string }} */ (error)?.code === "BROWSER_BUSY") {
       return jsonNoStore({ error: "All check browsers are busy right now. Wait a minute and try again." }, 503);
     }
     return jsonNoStore({ error: await friendlyCheckError(error, { env, where: "widget-check" }) }, 422);
@@ -254,13 +305,15 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     .bind(lead.url, lead.score, lead.problems, leadId)
     .run();
   const areas = cleanWidgetAreas(parseJson(widget.areas_json, []));
-  const problems = areas.length
-    ? pickWidgetProblems(report?.repairPlan || [], areas, 3)
-    : distinctFixes(report?.repairPlan || [], 3).map((item) => ({
-        severity: item.severity,
-        title: item.title,
-        scoreGain: item.scoreGain || 0
-      }));
+  const problems = /** @type {LeadProblem[]} */ (
+    areas.length
+      ? pickWidgetProblems(report?.repairPlan || [], areas, 3)
+      : distinctFixes(report?.repairPlan || [], 3).map((item) => ({
+          severity: item.severity,
+          title: item.title,
+          scoreGain: item.scoreGain || 0
+        }))
+  );
   const sending = Promise.all([
     notifyOwner(env, origin, widget, lead, problems).catch(() => {}),
     deliverApiWebhooks(env, widget.owner_email, "lead.created", {
@@ -280,7 +333,10 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   });
 }
 
-export function widgetPageHtml(origin, { id, brand }) {
+export function widgetPageHtml(
+  /** @type {string} */ origin,
+  /** @type {{ id: string, brand: { name: string, color: string } }} */ { id, brand }
+) {
   const owner = brand.name ? escapeHtml(brand.name) : "";
   const colors = widgetBrandColors(brand.color);
   return `<!doctype html>
@@ -525,7 +581,12 @@ export function widgetMaintenanceResponse(retryAfterSeconds) {
   );
 }
 
-export async function showWidgetPage(request, env, params, origin) {
+export async function showWidgetPage(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ id?: string }} */ params,
+  /** @type {string} */ origin
+) {
   const widget = await activeWidget(env, params.id);
   if (!widget) {
     return new Response(

@@ -4,7 +4,7 @@ import { sha256Hex } from "./security.js";
 const CONNECTION_TABLES = Object.freeze({ google: "google_connections", bing: "bing_webmaster_connections" });
 const MAX_BODY_BYTES = 2_000_000;
 
-async function ownerFor(env, request) {
+async function ownerFor(/** @type {Env} */ env, /** @type {Request} */ request) {
   const auth = request.headers.get("authorization") || "";
   const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
   if (!token || !env?.WAITLIST_DB) return "";
@@ -17,24 +17,27 @@ async function ownerFor(env, request) {
   return row?.owner_email || "";
 }
 
-async function connectionStates(env, request, needs) {
+async function connectionStates(/** @type {Env} */ env, /** @type {Request} */ request, /** @type {string[]} */ needs) {
   if (!needs.length) return {};
   const owner = await ownerFor(env, request);
   if (!owner) return {};
+  /** @type {Record<string, string>} */
   const states = {};
   for (const key of needs) {
-    const row = await env.WAITLIST_DB.prepare(`SELECT status FROM ${CONNECTION_TABLES[key]} WHERE owner_email = ?`)
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT status FROM ${CONNECTION_TABLES[/** @type {keyof typeof CONNECTION_TABLES} */ (key)]} WHERE owner_email = ?`
+    )
       .bind(owner)
       .first()
       .catch(() => null);
-    states[key] = row?.status || "not_connected";
+    states[key] = /** @type {string} */ (row?.status) || "not_connected";
   }
   return states;
 }
 
 const AUDIT_PATH = /^\/v1\/audits\/([^/]+)(\/|$)/;
 
-async function auditedAt(env, request, path) {
+async function auditedAt(/** @type {Env} */ env, /** @type {Request} */ request, /** @type {string} */ path) {
   const id = decodeURIComponent(AUDIT_PATH.exec(path)?.[1] || "");
   if (!id) return "";
   const owner = await ownerFor(env, request);
@@ -50,10 +53,17 @@ async function auditedAt(env, request, path) {
     .bind(job?.report_id || id, owner)
     .first()
     .catch(() => null);
-  return report?.created_at || job?.completed_at || "";
+  return /** @type {string} */ (report?.created_at || job?.completed_at || "");
 }
 
-export async function withCoverage(env, request, path, body, method = request.method) {
+export async function withCoverage(
+  /** @type {Env} */ env,
+  /** @type {Request} */ request,
+  /** @type {string} */ path,
+  /** @type {unknown} */ input,
+  method = request.method
+) {
+  const body = /** @type {Record<string, unknown> | null} */ (input);
   if (!body || typeof body !== "object" || Array.isArray(body) || body.error || body.coverage) return body;
   const url = new URL(path, "https://x");
   if (!isDataAnswer(method, url.pathname)) return body;
@@ -65,12 +75,18 @@ export async function withCoverage(env, request, path, body, method = request.me
       query: Object.fromEntries(url.searchParams),
       body,
       connections,
-      auditedAt: coverageRule(url.pathname).crawlDated ? await auditedAt(env, request, url.pathname) : ""
+      auditedAt: /** @type {{ crawlDated?: boolean }} */ (coverageRule(url.pathname)).crawlDated
+        ? await auditedAt(env, request, url.pathname)
+        : ""
     })
   };
 }
 
-export async function coverageResponse(env, request, response) {
+export async function coverageResponse(
+  /** @type {Env} */ env,
+  /** @type {Request} */ request,
+  /** @type {Response} */ response
+) {
   if (!response || response.status < 200 || response.status >= 300 || response.status === 204) return response;
   if (!String(response.headers.get("content-type") || "").includes("application/json")) return response;
   if (Number(response.headers.get("content-length") || 0) > MAX_BODY_BYTES) return response;

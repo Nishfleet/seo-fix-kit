@@ -22,6 +22,9 @@ import { constantTimeEqual } from "../lib/security.js";
 const STATE_TTL_SECONDS = 600;
 const SITES_PATH = "/beta/sites";
 
+/** @param {Request} request
+ * @param {string} value
+ * @param {number} maxAge */
 const stateCookie = (request, value, maxAge) =>
   stringifySetCookie({
     name: MICROSOFT_STATE_COOKIE,
@@ -33,8 +36,11 @@ const stateCookie = (request, value, maxAge) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request */
 const redirectUri = (request) => `${new URL(request.url).origin}${MICROSOFT_CALLBACK_PATH}`;
 
+/** @param {Request} request
+ * @param {string} outcome */
 function backToSites(request, outcome) {
   const location = `${new URL(request.url).origin}${SITES_PATH}?microsoft=${encodeURIComponent(outcome)}`;
   const headers = secureHeaders({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
@@ -42,6 +48,8 @@ function backToSites(request, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function getMicrosoftAdsStatus(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -63,6 +71,8 @@ export async function getMicrosoftAdsStatus(request, env) {
   });
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function startMicrosoftAdsConnect(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -94,6 +104,9 @@ export async function startMicrosoftAdsConnect(request, env) {
   return response;
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {{ fetcher?: typeof import("../../shared/url-safety.js").safeFetch }} [options] */
 export async function finishMicrosoftAdsConnect(request, env, { fetcher } = {}) {
   if (!microsoftAdsConfigured(env)) return backToSites(request, "unavailable");
   const params = new URL(request.url).searchParams;
@@ -135,6 +148,8 @@ export async function finishMicrosoftAdsConnect(request, env, { fetcher } = {}) 
   }
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function deleteMicrosoftAdsConnection(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

@@ -890,6 +890,21 @@
   grid-template-columns: 20px minmax(0, 1fr);
 }
 
+/* A tick box is drawn at 16px; its label takes the press across 24px, and 40px on phones and touch screens. The
+   negative margins keep the box where it was drawn and the label's own column 20px wide. */
+.issue-board-tick {
+  cursor: pointer;
+  display: grid;
+  height: 24px;
+  margin: 18px 0 0 -4px;
+  place-items: center;
+  width: 24px;
+}
+
+.issue-board-tick > .issue-board-check {
+  margin: 0;
+}
+
 .issue-board-check,
 .issue-board-select-all input {
   accent-color: var(--accent);
@@ -906,6 +921,7 @@
   font-size: 13px;
   font-weight: 600;
   gap: 14px;
+  min-height: 24px;
 }
 
 .issue-board-select-all input {
@@ -918,6 +934,21 @@
   cursor: pointer;
   display: flex;
   gap: 14px;
+  min-height: 24px;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  .issue-board-tick {
+    height: 40px;
+    margin: 10px -8px 0 -12px;
+    width: 40px;
+  }
+
+  .issue-board-select-all,
+  .issue-board-select-all label,
+  .team-member-card .team-site-option {
+    min-height: 40px;
+  }
 }
 
 .issue-board-row.selected .issue-board-card {
@@ -929,6 +960,10 @@
    take a line of their own under them, so nothing reflows the actions. */
 :root {
   --bulk-bar-bottom: 76px;
+}
+
+:root:has(.bulk-bar) {
+  scroll-padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
 }
 
 /* Wherever the phone tab bar shows, the bar floats a fixed gap above it, measured from the tab bar's own height. */

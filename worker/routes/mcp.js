@@ -30,10 +30,7 @@ import { registerContentTools } from "./mcp/content-tools.js";
 
 /** @typedef {McpServer["registerTool"]} RegisterTool */
 /** @typedef {Parameters<RegisterTool>} RegisterToolArgs The raw-shape overload's arguments, which every wrapper below passes through unchanged */
-/** @typedef {{ method?: string, body?: unknown }} CallOptions */
-/** @typedef {Awaited<ReturnType<typeof toolResult>>} ToolAnswer */
-/** @typedef {(request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>} ToolHandler */
-/** @typedef {(request: Request, env: Env, params: Record<string, string>, ctx: ExecutionContext) => Promise<Response>} ToolHandlerWithParams */
+/** @typedef {import("./mcp/tool-kit.js").CallOptions} CallOptions */
 /** @typedef {(request: Request, env: Env, params: Record<string, string>, origin: string, ctx: ExecutionContext) => Promise<Response>} AgencyToolHandler */
 /** @typedef {{ name: string, title?: string, description?: string, inputSchema?: unknown, annotations?: unknown }} ListedTool A tool as tools/list describes it */
 
@@ -118,12 +115,12 @@ function createServer(request, env, ctx, readOnly = false, cms = { read: true, w
   /** @param {string} path @param {CallOptions} [options] */
   const cover = (path, options) => (/** @type {unknown} */ body) =>
     withCoverage(env, request, path, body, options?.method || "GET");
-  /** @param {string} path @param {ToolHandler} handler @param {CallOptions} [options] */
+  /** @type {import("./mcp/tool-kit.js").ToolCall} */
   const call = (path, handler, options) =>
     handler(forwardedRequest(request, path, options), env, ctx).then((response) =>
       toolResult(response, cover(path, options))
     );
-  /** @param {string} path @param {ToolHandlerWithParams} handler @param {Record<string, string>} params @param {CallOptions} [options] */
+  /** @type {import("./mcp/tool-kit.js").ToolCallWithParams} */
   const callWith = (path, handler, params, options) =>
     handler(forwardedRequest(request, path, options), env, params, ctx).then((response) =>
       toolResult(response, cover(path, options))

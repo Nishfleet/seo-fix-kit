@@ -9,10 +9,10 @@ import { paidPlanKey } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
-const reportIdFromPath = (rawUrl) =>
+const reportIdFromPath = (/** @type {string} */ rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
-async function months(env, ownerEmail, host) {
+async function months(/** @type {Env} */ env, /** @type {string} */ ownerEmail, /** @type {string} */ host) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT DISTINCT month FROM content_inventory_pages WHERE owner_email = ? AND site_host = ? ORDER BY month DESC LIMIT 24`
   )
@@ -22,17 +22,24 @@ async function months(env, ownerEmail, host) {
   return (rows.results || []).map((row) => row.month);
 }
 
-export async function contentInventoryFor(env, ownerEmail, report, wanted = "") {
+export async function contentInventoryFor(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {{ url?: string } | undefined} */ report,
+  wanted = ""
+) {
   const host = (() => {
     try {
-      return hostKey(new URL(report?.url || "").hostname);
+      return hostKey(new URL(/** @type {string} */ (report?.url || "")).hostname);
     } catch {
       return "";
     }
   })();
   if (!host) return null;
   const list = await months(env, ownerEmail, host);
-  const month = /^\d{4}-\d{2}$/.test(wanted) && list.includes(wanted) ? wanted : list[0] || inventoryMonth();
+  const month = /** @type {string} */ (
+    /^\d{4}-\d{2}$/.test(wanted) && list.includes(wanted) ? wanted : list[0] || inventoryMonth()
+  );
   const [current, previous, plan] = await Promise.all([
     inventoryRows(env, ownerEmail, host, month),
     inventoryRows(env, ownerEmail, host, previousMonth(month)),
@@ -45,7 +52,8 @@ export async function contentInventoryFor(env, ownerEmail, report, wanted = "") 
     return {
       ...row,
       previousScore,
-      change: previousScore !== null && Number.isFinite(row.score) ? row.score - previousScore : null
+      change:
+        previousScore !== null && Number.isFinite(row.score) ? /** @type {number} */ (row.score) - previousScore : null
     };
   });
   return {
@@ -53,14 +61,14 @@ export async function contentInventoryFor(env, ownerEmail, report, wanted = "") 
     month,
     previousMonth: previousMonth(month),
     months: list,
-    pagesPerMonth: INVENTORY_PAGES[plan] || 0,
+    pagesPerMonth: INVENTORY_PAGES[/** @type {keyof typeof INVENTORY_PAGES} */ (plan)] || 0,
     available: contentInventoryOn(env),
     summary: inventorySummary(current, previous),
     rows
   };
 }
 
-export async function reportContentInventory(request, env) {
+export async function reportContentInventory(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const reportId = reportIdFromPath(request.url);
@@ -74,7 +82,7 @@ export async function reportContentInventory(request, env) {
   return jsonNoStore({ ok: true, inventory });
 }
 
-export async function apiContentInventory(request, env) {
+export async function apiContentInventory(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/content-inventory");

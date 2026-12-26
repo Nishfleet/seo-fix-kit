@@ -225,6 +225,20 @@ test("a client approves a fix: state moves, decider recorded, agency emailed and
   }
 });
 
+test("a decision named like an Object property changes nothing", async () => {
+  const stub = stubWebhooks();
+  try {
+    const { db, decide } = await world();
+    for (const decision of ["constructor", "toString"]) {
+      const response = await decide({ action_id: "act-title", decision });
+      assert.match(response.headers.get("location"), /done=stale/);
+    }
+    assert.equal(action(db, "act-title").client_decision, null);
+  } finally {
+    stub.restore();
+  }
+});
+
 test("a client rejects a fix with a note, shown in the work log and the repair queue", async () => {
   const stub = stubWebhooks();
   try {

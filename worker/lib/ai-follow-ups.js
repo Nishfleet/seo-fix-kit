@@ -17,6 +17,10 @@ const UPSERT = `INSERT INTO ai_follow_up_questions (site_id, owner_email, questi
     last_seen_at = MAX(last_seen_at, excluded.last_seen_at),
     engines = CASE WHEN instr(engines, excluded.engines) > 0 THEN engines ELSE engines || substr(excluded.engines, 2) END`;
 
+/** @typedef {{ id?: unknown, owner_email?: unknown, prompts_json?: unknown }} FollowUpSite The ai_visibility_sites columns read here */
+
+/** @param {Env} env
+ * @param {{ siteId: string, owner: string, engine: string, prompt: string, questions: unknown, at: string }} input1 */
 export async function saveFollowUps(env, { siteId, owner, engine, prompt, questions, at }) {
   const clean = cleanFollowUps(questions);
   if (!siteId || !clean.length) return 0;
@@ -31,8 +35,12 @@ export async function saveFollowUps(env, { siteId, owner, engine, prompt, questi
   return clean.length;
 }
 
-const trackedKeys = (prompts) => new Set(prompts.map((prompt) => followUpKey(prompt?.text ?? prompt)));
+/** @param {Array<string | { text?: string }>} prompts */
+const trackedKeys = (prompts) =>
+  new Set(prompts.map((prompt) => followUpKey(/** @type {{ text?: string }} */ (prompt)?.text ?? prompt)));
 
+/** @param {Env} env
+ * @param {FollowUpSite} siteRow */
 export async function listFollowUps(env, siteRow) {
   const rows =
     (
@@ -50,10 +58,15 @@ export async function listFollowUps(env, siteRow) {
   };
 }
 
+/** @param {Env} env
+ * @param {FollowUpSite} siteRow
+ * @param {string[]} texts
+ * @param {string} by
+ * @param {string} at */
 async function addPrompts(env, siteRow, texts, by, at) {
   const db = env.WAITLIST_DB;
   const prompts = parseJson(siteRow.prompts_json, []);
-  const next = [...prompts, ...texts.map((text) => ({ text, source: FOLLOW_UP_SOURCE }))];
+  const next = [...prompts, ...texts.map((/** @type {string} */ text) => ({ text, source: FOLLOW_UP_SOURCE }))];
   const saved = await db
     .prepare(
       `UPDATE ai_visibility_sites SET prompts_json = ?, updated_at = ? WHERE id = ? AND owner_email = ? AND
@@ -63,7 +76,7 @@ async function addPrompts(env, siteRow, texts, by, at) {
     .run();
   if (!saved.meta?.changes) return false;
   await db.batch(
-    texts.map((text) =>
+    texts.map((/** @type {string} */ text) =>
       db
         .prepare(
           `UPDATE ai_follow_up_questions SET tracked_at = ?, tracked_by = ? WHERE site_id = ? AND question_key = ? AND
@@ -75,6 +88,9 @@ async function addPrompts(env, siteRow, texts, by, at) {
   return true;
 }
 
+/** @param {Env} env
+ * @param {FollowUpSite} siteRow
+ * @param {string} question */
 export async function trackFollowUp(env, siteRow, question, at = new Date().toISOString()) {
   const key = followUpKey(question);
   const row = key
@@ -95,11 +111,15 @@ export async function trackFollowUp(env, siteRow, question, at = new Date().toIS
       limit: AI_VISIBILITY_LIMITS.prompts,
       room: 0
     };
-  if (!(await addPrompts(env, siteRow, [row.text], "owner", at)))
+  if (!(await addPrompts(env, siteRow, [/** @type {string} */ (row.text)], "owner", at)))
     return { ok: false, status: 409, code: "CHANGED", error: "The site's questions just changed. Try again." };
   return { ok: true, tracked: true, room: room - 1 };
 }
 
+/** @param {Env} env
+ * @param {string} siteId
+ * @param {{ tier?: string } | null | undefined} plan
+ * @param {string} at */
 export async function autoTrackFollowUps(env, siteId, plan, at) {
   const db = env.WAITLIST_DB;
   const site = await db.prepare(`SELECT * FROM ai_visibility_sites WHERE id = ?`).bind(siteId).first();

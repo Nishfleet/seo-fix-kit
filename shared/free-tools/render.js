@@ -8,7 +8,7 @@ import { isFieldVisible } from "./catalog.js";
 /** @typedef {{ level: "fail" | "error" | "warn" | "info", text?: unknown, href?: string, retry?: boolean }} Note */
 /** @typedef {{ kind: string, title?: string, description?: string, url?: string, image?: string, large?: boolean,
  *   badImage?: boolean, measurements?: Detail[], ok?: boolean, headline?: string, details?: Detail[], rows?: StatRow[],
- *   summary?: string, tables?: { title?: string, rows: TableRow[] }[] }} Preview */
+ *   summary?: string | null, tables?: { title?: string, rows: TableRow[] }[] }} Preview */
 /** @typedef {import("./catalog.js").ToolField} Field */
 /** @typedef {{ slug: string, title: string, description: string, live?: unknown, fields: Field[] }} Tool */
 /** @typedef {{ empty?: boolean, unusable?: boolean, notes: Note[], code?: string, filename?: string, language?: string,

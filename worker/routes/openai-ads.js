@@ -14,9 +14,11 @@ import {
 import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 
+/** @typedef {import("../lib/openai-ads.js").OpenaiAdsConnectionRow} OpenaiAdsConnectionRow */
+
 const KeyBody = body({ apiKey: text(320) });
 
-function connectionResponse(connection) {
+function connectionResponse(/** @type {OpenaiAdsConnectionRow | null} */ connection) {
   if (!connection) return null;
   return {
     status: connection.status,
@@ -28,7 +30,7 @@ function connectionResponse(connection) {
   };
 }
 
-export async function getOpenaiAdsStatus(request, env) {
+export async function getOpenaiAdsStatus(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const configured = openaiAdsConfigured(env);
@@ -40,7 +42,11 @@ export async function getOpenaiAdsStatus(request, env) {
   });
 }
 
-export async function saveOpenaiAdsKey(request, env, { fetcher } = {}) {
+export async function saveOpenaiAdsKey(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {{ fetcher?: import("../lib/openai-ads.js").OpenaiFetcher }} */ { fetcher } = {}
+) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   if (!openaiAdsConfigured(env))
@@ -73,7 +79,7 @@ export async function saveOpenaiAdsKey(request, env, { fetcher } = {}) {
   });
 }
 
-export async function deleteOpenaiAdsKey(request, env) {
+export async function deleteOpenaiAdsKey(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   await deleteOpenaiAdsConnection(env, access.ownerEmail);

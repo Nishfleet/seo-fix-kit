@@ -23,6 +23,7 @@ import {
 } from "../ai-visibility.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {import("./tool-kit.js").ToolCall} call */
 export function registerAiVisibilityTools(server, call) {
   const siteId = z.string().uuid().optional().describe("AI visibility site id; leave out to list every tracked site");
   server.registerTool(

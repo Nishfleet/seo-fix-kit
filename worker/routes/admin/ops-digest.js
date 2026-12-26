@@ -16,7 +16,7 @@ import { paymentReconcileSnapshot } from "../../lib/payment-reconcile.js";
 
 const DIGEST_QUERY_CONCURRENCY = D1_MAX_CONCURRENCY;
 
-/** @param {{ includeTest?: boolean }} [options] */
+/** @param {Env} env @param {{ includeTest?: boolean }} [options] */
 export async function buildOpsSnapshot(env, options = {}) {
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
@@ -39,35 +39,38 @@ export async function buildOpsSnapshot(env, options = {}) {
     overdueSchedules,
     customerEmailsFailed24h,
     customerEmailsRetrying
-  ] = await runBounded(
-    [
-      () => countRows(env, "fix_requests", openWhere),
-      () => countRows(env, "fix_requests", `${fixWhere ? `${fixWhere} AND ` : ""}status = 'in_progress'`),
-      () => countRows(env, "fix_requests", `${openWhere} AND due_at IS NOT NULL AND due_at < ?`, [now]),
-      () =>
-        countRows(env, "fix_requests", `${fixWhere ? `${fixWhere} AND ` : ""}delivered_at >= ?`, [
-          `${today}T00:00:00.000Z`
+  ] =
+    /** @type {[number, number, number, number, number, number, { created_at?: string } | null, Record<string, unknown> | null, number, number, number, number, number, number]} */ (
+      await runBounded(
+        /** @type {(() => Promise<unknown>)[]} */ ([
+          () => countRows(env, "fix_requests", openWhere),
+          () => countRows(env, "fix_requests", `${fixWhere ? `${fixWhere} AND ` : ""}status = 'in_progress'`),
+          () => countRows(env, "fix_requests", `${openWhere} AND due_at IS NOT NULL AND due_at < ?`, [now]),
+          () =>
+            countRows(env, "fix_requests", `${fixWhere ? `${fixWhere} AND ` : ""}delivered_at >= ?`, [
+              `${today}T00:00:00.000Z`
+            ]),
+          () => countRows(env, "dodo_webhook_events", "status = 'error'"),
+          () => countRows(env, "fix_request_notifications", "status = 'error'"),
+          () =>
+            env.WAITLIST_DB.prepare(
+              `SELECT created_at FROM fix_requests WHERE ${openWhere} ORDER BY created_at ASC LIMIT 1`
+            ).first(),
+          () =>
+            env.WAITLIST_DB.prepare(
+              `SELECT digest_key, status, sent_at, error FROM ops_digest_runs ORDER BY created_at DESC LIMIT 1`
+            ).first(),
+          () => countRows(env, "audit_jobs", "status = 'running'"),
+          () => countRows(env, "audit_jobs", "status = 'queued'"),
+          () => countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [dayAgo]),
+          () => countRows(env, "audit_schedules", "status = 'active' AND next_run_at < ?", [hourAgo]),
+          () => countRows(env, "lifecycle_emails", "status = 'failed' AND updated_at >= ?", [dayAgo]),
+          () => countRows(env, "lifecycle_emails", "status = 'retry'")
         ]),
-      () => countRows(env, "dodo_webhook_events", "status = 'error'"),
-      () => countRows(env, "fix_request_notifications", "status = 'error'"),
-      () =>
-        env.WAITLIST_DB.prepare(
-          `SELECT created_at FROM fix_requests WHERE ${openWhere} ORDER BY created_at ASC LIMIT 1`
-        ).first(),
-      () =>
-        env.WAITLIST_DB.prepare(
-          `SELECT digest_key, status, sent_at, error FROM ops_digest_runs ORDER BY created_at DESC LIMIT 1`
-        ).first(),
-      () => countRows(env, "audit_jobs", "status = 'running'"),
-      () => countRows(env, "audit_jobs", "status = 'queued'"),
-      () => countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [dayAgo]),
-      () => countRows(env, "audit_schedules", "status = 'active' AND next_run_at < ?", [hourAgo]),
-      () => countRows(env, "lifecycle_emails", "status = 'failed' AND updated_at >= ?", [dayAgo]),
-      () => countRows(env, "lifecycle_emails", "status = 'retry'")
-    ],
-    DIGEST_QUERY_CONCURRENCY,
-    (query) => query()
-  );
+        DIGEST_QUERY_CONCURRENCY,
+        (query) => query()
+      )
+    );
   const weekAgo = isoSecondsFromNow(-7 * 24 * 60 * 60);
   const testAnd = fixWhere ? `${fixWhere} AND ` : "";
   const keptWhere = keptFixPackSql({ includeTest: Boolean(options.includeTest) });

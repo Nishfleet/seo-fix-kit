@@ -71,6 +71,7 @@ export async function toolOutcomeTotals(env, sinceMs) {
   )
     .bind(outcomeBucket(sinceMs))
     .all();
+  /** @type {Record<string, { ok: number, failed: number, other: number, outcomes: Record<string, number> }>} */
   const totals = {};
   for (const row of results) {
     const count = Number(row.count) || 0;
@@ -83,6 +84,7 @@ export async function toolOutcomeTotals(env, sinceMs) {
   return totals;
 }
 
+/** @param {Record<string, number>} outcomes */
 const failureParts = (outcomes) =>
   Object.entries(outcomes)
     .filter(([outcome, count]) => FAILED_OUTCOMES.has(outcome) && count > 0)

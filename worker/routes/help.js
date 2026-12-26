@@ -12,6 +12,12 @@ import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
 import { filterEmptyHtml } from "../lib/new-look.js";
 
+/** @typedef {NonNullable<ReturnType<typeof helpArticle>> & { video?: { youtubeId?: string, title?: string, uploaded?: string } }} HelpArticle */
+/** @typedef {import("../../shared/help-articles.js").HelpBlock & { id?: string, anchors?: boolean }} HelpBlock */
+/** @typedef {import("../../shared/help-articles.js").HelpInstalls} HelpInstalls */
+
+/** @param {string} origin
+ * @param {string | undefined} text */
 const inline = (text, origin) =>
   escapeHtml(text)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -22,11 +28,16 @@ const inline = (text, origin) =>
       return `<a href="${url}"${external ? ' rel="noopener"' : ""}>${label}</a>`;
     });
 
+/** @param {HelpBlock} block
+ * @param {string} item */
 const itemId = (block, item) => {
   const name = block.anchors && /^\*\*([^*]+)\*\*/.exec(item)?.[1];
   return name ? ` id="${name.toLowerCase().replace(/[^a-z0-9]+/g, "")}"` : "";
 };
 
+/** @param {string} origin
+ * @param {HelpBlock | string} block
+ * @param {HelpInstalls} [installs] */
 function blockHtml(block, origin, installs = {}, newLook = false) {
   if (typeof block === "string") return `<p>${inline(block, origin)}</p>`;
   if (block.heading) return `<h2${block.id ? ` id="${escapeHtml(block.id)}"` : ""}>${escapeHtml(block.heading)}</h2>`;
@@ -51,11 +62,14 @@ function blockHtml(block, origin, installs = {}, newLook = false) {
   return "";
 }
 
+/** @param {HelpArticle} article */
 const searchText = (article) =>
   [article.title, article.summary, ...(article.keywords || [])].join(" ").toLowerCase().replace(/\s+/g, " ");
 
+/** @param {HelpArticle} article */
 const bodyText = (article) => helpArticleMarkdown(article, "").toLowerCase().replace(/\s+/g, " ");
 
+/** @param {HelpArticle} article */
 const bodyWords = (article) =>
   [
     ...new Set(
@@ -66,6 +80,7 @@ const bodyWords = (article) =>
     )
   ].join(" ");
 
+/** @param {unknown} query */
 export const queryWords = (query) =>
   String(query || "")
     .toLowerCase()
@@ -79,6 +94,8 @@ export const queryWords = (query) =>
  * text, in the help center's own search script, so both rank the same way.
  */
 export function helpRank(entry, words) {
+  /** @param {string} text
+   * @param {string} word */
   const startsWord = (text, word) => {
     let at = text.indexOf(word);
     while (at > -1) {
@@ -99,9 +116,13 @@ export function helpRank(entry, words) {
   return words.length > 1 && entry.title.includes(phrase) ? score + 1000 : score;
 }
 
+/** @param {HelpArticle} article
+ * @param {string[]} words */
 const rankArticle = (article, words) =>
   helpRank({ title: article.title.toLowerCase(), summary: searchText(article), text: bodyText(article) }, words);
 
+/** @param {string} origin
+ * @param {HelpArticle} article */
 const articleCard = (article, origin) => `
           <li data-help-card data-slug="${escapeHtml(article.slug)}" data-search="${escapeHtml(searchText(article))}">
             <a href="${origin}/docs/${article.slug}"><strong>${escapeHtml(article.title)}</strong></a>
@@ -139,6 +160,7 @@ const ARTICLE_STYLE = `
       .help-meta { color: var(--ink-muted); font-size: 14px; }
       .help-crumb { font-size: 14px; margin: 0 0 12px; }`;
 
+/** @param {boolean} newLook */
 const searchScript = (newLook) => `
     <script nonce="__SFK_NONCE__">
       (() => {
@@ -232,16 +254,24 @@ const searchScript = (newLook) => `
 
 const SWITCHED_ARTICLES = { referrals: "referrals", "report-domains": "reportDomains" };
 
-/** @param {{ features?: Record<string, boolean> }} installs an article about a feature that is switched off stays
- * reachable by its link, but isn't listed or suggested.
- */
+/** @param {HelpInstalls} [installs] an article about a feature that is switched off stays
+ * reachable by its link, but isn't listed or suggested. */
 const listedArticles = (installs = {}) =>
-  HELP_ARTICLES.filter((article) => installs.features?.[SWITCHED_ARTICLES[article.slug]] !== false);
+  HELP_ARTICLES.filter(
+    (article) =>
+      installs.features?.[SWITCHED_ARTICLES[/** @type {keyof typeof SWITCHED_ARTICLES} */ (article.slug)]] !== false
+  );
 
+/** @param {number} count */
 const articleCount = (count) => `${count} ${count === 1 ? "article" : "articles"}`;
 
+/** @param {number} count */
 const matchCount = (count) => `${count} ${count === 1 ? "match" : "matches"}`;
 
+/** @param {string} origin
+ * @param {HelpArticle[]} articles
+ * @param {boolean} newLook
+ * @param {boolean} open */
 const categoryCards = (articles, origin, newLook, open) => {
   const cards = `<ul class="help-cards">${articles.map((article) => articleCard(article, origin)).join("")}
         </ul>`;
@@ -250,12 +280,16 @@ const categoryCards = (articles, origin, newLook, open) => {
     : cards;
 };
 
+/** @param {HelpArticle[]} articles */
 const sectionJumps = (articles) =>
   `
-      <nav class="help-sections" aria-label="Help sections"><ul>${HELP_CATEGORIES.map((category) => [
-        category,
-        articles.filter((article) => article.category === category.id).length
-      ])
+      <nav class="help-sections" aria-label="Help sections"><ul>${HELP_CATEGORIES.map(
+        (category) =>
+          /** @type {const} */ ([
+            category,
+            articles.filter((/** @type {HelpArticle} */ article) => article.category === category.id).length
+          ])
+      )
         .filter(([, count]) => count)
         .map(
           ([category, count]) =>
@@ -301,6 +335,8 @@ export function helpSearchIndex(installs = {}, { withBody = false } = {}) {
   ];
 }
 
+/** @param {string} origin
+ * @param {HelpInstalls} [installs] */
 export function helpIndexHtml(origin, query = "", installs = {}, { newLook = false } = {}) {
   const q = String(query || "")
     .trim()
@@ -310,13 +346,19 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
   const scores = new Map(listed.map((article) => [article, words.length ? rankArticle(article, words) : 1]));
   const shown = listed
     .filter((article) => scores.get(article))
-    .sort((a, b) => scores.get(b) - scores.get(a) || listed.indexOf(a) - listed.indexOf(b));
+    .sort(
+      (a, b) =>
+        /** @type {number} */ (scores.get(b)) - /** @type {number} */ (scores.get(a)) ||
+        listed.indexOf(a) - listed.indexOf(b)
+    );
+  /** @param {typeof HELP_CATEGORIES[number]} category */
   const best = (category) => shown.find((article) => article.category === category.id);
   const groups = words.length
     ? [...HELP_CATEGORIES].sort((a, b) => {
         const [first, second] = [best(a), best(b)];
         return (
-          (second ? scores.get(second) : 0) - (first ? scores.get(first) : 0) ||
+          /** @type {number} */ (second ? scores.get(second) : 0) -
+            /** @type {number} */ (first ? scores.get(first) : 0) ||
           HELP_CATEGORIES.indexOf(a) - HELP_CATEGORIES.indexOf(b)
         );
       })
@@ -380,11 +422,13 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
   return html;
 }
 
+/** @param {HelpArticle["video"]} video */
 const videoBlock = (video) =>
   video?.youtubeId
     ? `<iframe class="help-video" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.youtubeId)}" title="${escapeHtml(video.title)}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>`
     : "";
 
+/** @param {Partial<Env>} [env] */
 export function helpInstallLinks(env = {}) {
   const chrome = String(env.CHROME_EXTENSION_URL || "");
   return {
@@ -403,8 +447,10 @@ export function helpInstallLinks(env = {}) {
   };
 }
 
+/** @param {string} slug */
 export const helpArticleLookFinal = (slug) => Boolean(helpArticle(slug));
 
+/** @param {string[]} paragraphs */
 const eventNames = (paragraphs) => {
   const names = [];
   let prefix = "";
@@ -419,6 +465,7 @@ const eventNames = (paragraphs) => {
 
 const EVENT_HEADING = "<h2>Events</h2>";
 
+/** @param {string[]} blocks */
 const withEventGrid = (blocks) => {
   const at = blocks.indexOf(EVENT_HEADING);
   if (at < 0) return blocks;
@@ -432,6 +479,9 @@ const withEventGrid = (blocks) => {
   return [...blocks.slice(0, at + 1), grid, notes, ...blocks.slice(end)];
 };
 
+/** @param {string} origin
+ * @param {HelpArticle} current
+ * @param {HelpInstalls} installs */
 const helpSideNav = (origin, current, installs) => {
   const listed = listedArticles(installs);
   const groups = HELP_CATEGORIES.map((category) => {
@@ -452,6 +502,9 @@ const helpSideNav = (origin, current, installs) => {
         </nav>`;
 };
 
+/** @param {string} origin
+ * @param {HelpArticle} current
+ * @param {HelpInstalls} installs */
 const helpJumpNav = (origin, current, installs) => {
   const listed = listedArticles(installs);
   const category = HELP_CATEGORIES.find((item) => item.id === current.category);
@@ -474,13 +527,19 @@ const onThisPage = (body) => {
   return `${contents.body}${contents.toc}`;
 };
 
+/** @param {string} origin
+ * @param {string} slug
+ * @param {HelpInstalls} [installs] */
 export function helpArticleHtml(origin, slug, installs = {}, { newLook = false } = {}) {
-  const article = helpArticle(slug);
+  const article = /** @type {HelpArticle | null} */ (helpArticle(slug));
   if (!article) return null;
   const category = HELP_CATEGORIES.find((item) => item.id === article.category);
   const url = `${origin}/docs/${article.slug}`;
   const listed = new Set(listedArticles(installs));
-  const related = (article.related || []).map(helpArticle).filter((item) => listed.has(item));
+  const related = /** @type {HelpArticle[]} */ (
+    (article.related || []).map(helpArticle).filter((item) => listed.has(/** @type {HelpArticle} */ (item)))
+  );
+  /** @type {Array<Record<string, unknown>>} */
   const structuredData = [
     {
       "@context": "https://schema.org",
@@ -514,6 +573,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
     });
   }
   const crumbLinks = `<a href="${origin}/docs">Help center</a> · <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
+  /** @param {boolean} withCrumb */
   const articleBody = (withCrumb) => `
       <article class="band help-article">${
         withCrumb
@@ -523,11 +583,12 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       }
         ${videoBlock(article.video)}
         ${article.steps ? `<ol class="help-steps">${article.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>` : ""}
-        ${(newLook ? withEventGrid : (blocks) => blocks)(
+        ${(newLook ? withEventGrid : (/** @type {string[]} */ blocks) => blocks)(
           article.body.map((block) => blockHtml(block, origin, installs, newLook)).filter(Boolean)
         ).join("\n        ")}
         <p class="help-meta">Updated ${newLook ? `<time datetime="${escapeHtml(article.updated)}">${longDate(String(article.updated))}</time>` : escapeHtml(article.updated)} · <a href="${url}.md">Markdown</a></p>
       </article>`;
+  /** @param {string} listClass */
   const relatedBand = (listClass) =>
     related.length
       ? `
@@ -561,11 +622,16 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
   return html;
 }
 
+/** @param {string} origin
+ * @param {string} slug
+ * @param {HelpInstalls} [installs] */
 export function helpMarkdown(origin, slug, installs = {}) {
   const article = helpArticle(slug);
   return article ? helpArticleMarkdown(article, origin, installs) : null;
 }
 
+/** @param {string} origin
+ * @param {Partial<Env>} [env] */
 export const llmsFullText = (origin, env = {}) =>
   `${llmsText(origin, env)}
 # Help center (full text)

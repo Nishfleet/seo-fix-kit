@@ -1,10 +1,11 @@
 import { googleConfigured, sealingConfigured } from "./google-config.js";
 import { secretBoxConfigured } from "./secret-box.js";
 
-const on = (value) => Boolean(value);
+const on = (/** @type {unknown} */ value) => Boolean(value);
 
-/** @param {Record<string, any>} env @returns {Set<string>} */
-export function readyIntegrations(env = {}) {
+/** @param {Env | Record<string, any>} [bindings] the Worker env, or a partial one; `any` because callers pass vendor-shaped settings @returns {Set<string>} */
+export function readyIntegrations(bindings = {}) {
+  const env = /** @type {import("./outreach-mail.js").MailEnv} */ (bindings);
   const sealed = sealingConfigured(env);
   const fixBox = secretBoxConfigured(env);
   const google = googleConfigured(env);
@@ -30,7 +31,7 @@ export function readyIntegrations(env = {}) {
       ),
     mail: google || (sealed && on(microsoftMail))
   };
-  return new Set(Object.keys(ready).filter((key) => ready[key]));
+  return new Set(Object.keys(ready).filter((key) => ready[/** @type {keyof typeof ready} */ (key)]));
 }
 
 const CMS_FIXES = [
@@ -39,10 +40,10 @@ const CMS_FIXES = [
   ["webflow", "Webflow"]
 ];
 
-const joinNames = (names, word) =>
+const joinNames = (/** @type {string[]} */ names, /** @type {string} */ word) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}`;
 
-/** @param {Record<string, any>} env @returns {string[]} the CMSs whose one-click fixes are switched on */
+/** @param {Env | Record<string, any>} [env] `any` as in readyIntegrations @returns {string[]} the CMSs whose one-click fixes are switched on */
 export function liveCmsNames(env = {}) {
   const ready = readyIntegrations(env);
   return CMS_FIXES.filter(([key]) => ready.has(key)).map(([, name]) => name);
@@ -57,6 +58,7 @@ const NAMED_LISTS = [
 
 const APOS = "(?:'|&#39;|\u2019)";
 
+/** @type {[RegExp | string, string][]} */
 const SHOPIFY_ONLY = [
   [/It works with WordPress, the edge worker and Shopify\./g, "It works with WordPress and the edge worker."],
   ["WordPress, Shopify (as a URL redirect), HubSpot", "WordPress, HubSpot"],
@@ -76,13 +78,13 @@ const SHOPIFY_ONLY = [
   ]
 ];
 
-const withoutNames = (list, off) => {
+const withoutNames = (/** @type {string} */ list, /** @type {string[]} */ off) => {
   const [head, tail] = list.split(" and ");
   const kept = [...head.split(", "), tail].filter((name) => !off.includes(name));
   return joinNames(kept, "and");
 };
 
-/** @param {string} text @param {Record<string, any>} env */
+/** @param {string} text @param {Env | Record<string, any>} [env] `any` as in readyIntegrations */
 export function withLiveCmsClaims(text, env = {}) {
   const names = liveCmsNames(env);
   if (!names.length || names.length === CMS_FIXES.length) return text;

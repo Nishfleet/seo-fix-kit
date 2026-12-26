@@ -20,12 +20,20 @@ const CACHE_DAYS = 7;
 const SEARCHES_PER_DAY = 25;
 const LeadBody = body({ category: text(40), city: text(160) });
 
+/** @param {typeof import("../../shared/url-safety.js").safeFetch} fetcher
+ * @param {string} url
+ * @param {RequestInit} init */
 async function fetchJson(fetcher, url, init, ms = 30_000) {
   const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(ms) });
   if (!response.ok) throw new Error(`status ${response.status}`);
   return response.json();
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} _params
+ * @param {string} _origin
+ * @param {ExecutionContext} _ctx */
 export async function findLeads(request, env, _params, _origin, _ctx, { fetcher = safeFetch } = {}) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;

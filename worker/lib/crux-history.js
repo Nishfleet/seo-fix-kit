@@ -4,15 +4,17 @@ import { cleanText } from "../../shared/text.js";
 import { jobScope, paidPlanKey } from "./spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {{ owner_email?: string, access_mode?: string, target_url: string }} CruxJob */
+
 const ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord";
 const CACHE_MS = 3 * 86_400_000;
 const TIMEOUT_MS = 15_000;
 const MAX_SITES = 4;
 
-export const cruxKey = (env) =>
+export const cruxKey = (/** @type {Env} */ env) =>
   String(env?.CRUX_API_KEY || env?.GOOGLE_PAGESPEED_API_KEY || env?.PAGESPEED_API_KEY || "").trim();
 
-function originOf(url) {
+function originOf(/** @type {string} */ url) {
   try {
     const parsed = new URL(url);
     return /^https?:$/.test(parsed.protocol) ? parsed.origin : "";
@@ -21,7 +23,12 @@ function originOf(url) {
   }
 }
 
-async function originHistory(env, origin, fetcher, now) {
+async function originHistory(
+  /** @type {Env} */ env,
+  /** @type {string} */ origin,
+  /** @type {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} */ fetcher,
+  /** @type {number} */ now
+) {
   const key = `crux-history/${encodeURIComponent(origin)}.json`;
   const cached = await env.REPORTS?.get(key);
   if (cached) {
@@ -48,9 +55,13 @@ async function originHistory(env, origin, fetcher, now) {
 }
 
 export async function cruxHistoryForAudit(
-  env,
-  job,
-  { competitorUrls = [], fetcher = safeFetch, now = Date.now() } = {}
+  /** @type {Env} */ env,
+  /** @type {CruxJob} */ job,
+  /** @type {{ competitorUrls?: string[], fetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>, now?: number }} */ {
+    competitorUrls = [],
+    fetcher = safeFetch,
+    now = Date.now()
+  } = {}
 ) {
   if (!cruxKey(env)) return null;
   try {
@@ -90,7 +101,9 @@ export async function cruxHistoryForAudit(
   } catch (error) {
     return {
       status: "skipped",
-      warnings: [`Chrome's field speed history could not be read: ${cleanText(error?.message || "error", 200)}.`]
+      warnings: [
+        `Chrome's field speed history could not be read: ${cleanText(/** @type {{ message?: string }} */ (error)?.message || "error", 200)}.`
+      ]
     };
   }
 }

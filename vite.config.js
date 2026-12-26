@@ -74,8 +74,10 @@ function workerPageScripts() {
   };
 }
 
-// The browser's free-tools script never reads a tool's FAQ or how-to steps (the
-// Worker renders those), so the assets build leaves them out of the catalog.
+// The browser's free-tools script never reads a tool's page copy (the Worker
+// renders it), so the assets build leaves that copy out of the catalog.
+const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related"];
+
 function slimToolCatalog() {
   return {
     name: "seofixkit-slim-tool-catalog",
@@ -86,13 +88,14 @@ function slimToolCatalog() {
       const cuts = [];
       const visit = (node) => {
         if (!node || typeof node.type !== "string") return;
-        if (
-          node.type === "Property" &&
-          !node.computed &&
-          ["faq", "howTo"].includes(node.key.name) &&
-          node.value.type === "ArrayExpression"
-        )
-          cuts.push(node.value);
+        if (node.type === "ObjectExpression") {
+          const isTool = node.properties.some((property) => property.key?.name === "slug");
+          for (const { key, value } of node.properties) {
+            const name = key?.name;
+            if (["faq", "howTo"].includes(name) && value.type === "ArrayExpression") cuts.push(value);
+            else if (isTool && TOOL_PAGE_COPY.includes(name)) cuts.push(value);
+          }
+        }
         for (const value of Object.values(node)) {
           if (Array.isArray(value)) value.forEach(visit);
           else if (value && typeof value === "object") visit(value);
@@ -101,7 +104,7 @@ function slimToolCatalog() {
       visit(this.parse(code));
       let out = code;
       for (const node of cuts.sort((a, b) => b.start - a.start))
-        out = out.slice(0, node.start) + "[]" + out.slice(node.end);
+        out = out.slice(0, node.start) + '""' + out.slice(node.end);
       return { code: out, map: null };
     }
   };

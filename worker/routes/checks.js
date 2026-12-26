@@ -20,7 +20,11 @@ const STYLE = `
       .check-sev.warning { border-color: rgba(255, 200, 120, 0.5); }
       @media (max-width: 760px) { .check-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }`;
 
-const item = (check, origin, newLook) => {
+const item = (
+  /** @type {{ title: string; severity: string; area: string; source: string; issue: string; }} */ check,
+  /** @type {string} */ origin,
+  /** @type {boolean} */ newLook
+) => {
   const name = escapeHtml(check.title);
   return `
             <li${newLook ? " data-filter-item" : ""}><span class="check-sev ${check.severity}">${check.severity}</span>${
@@ -28,7 +32,7 @@ const item = (check, origin, newLook) => {
             }</li>`;
 };
 
-export function checksIndexHtml(origin, { newLook = false } = {}) {
+export function checksIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const summary = checkCatalogueSummary();
   return publicProductPageHtml({
     origin,
@@ -81,7 +85,7 @@ export function checksIndexHtml(origin, { newLook = false } = {}) {
   });
 }
 
-export function checksMarkdown(origin) {
+export function checksMarkdown(/** @type {string} */ origin) {
   const summary = checkCatalogueSummary();
   const lines = [
     `# ${summary.total} checks in an SEO Fix Kit audit`,

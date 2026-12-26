@@ -9,9 +9,10 @@ import { apiGetAiCrawlers, apiGetAiReferrals } from "../ai-traffic-api.js";
 import { apiGetClarity } from "../clarity.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {import("./tool-kit.js").ToolCall} call */
 export function registerAiTrafficTools(server, call) {
   const site = z.string().describe("The site's domain, like example.com");
-  const aiSearchPath = (host) => `/v1/sites/${encodeURIComponent(host)}/ai-search-performance`;
+  const aiSearchPath = (/** @type {string} */ host) => `/v1/sites/${encodeURIComponent(host)}/ai-search-performance`;
   server.registerTool(
     "gsc_ai_performance",
     {
@@ -80,7 +81,9 @@ export function registerAiTrafficTools(server, call) {
       })
     },
     ({ site: host, source, from, to }) => {
-      const query = new URLSearchParams(Object.entries({ source, from, to }).filter(([, value]) => value)).toString();
+      const query = new URLSearchParams(
+        /** @type {[string, string][]} */ (Object.entries({ source, from, to }).filter(([, value]) => value))
+      ).toString();
       return call(`${aiSearchPath(host)}${query ? `?${query}` : ""}`, apiDeleteAiSearchPerformance, {
         method: "DELETE"
       });

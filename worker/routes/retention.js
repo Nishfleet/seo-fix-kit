@@ -41,6 +41,10 @@ import {
 } from "../lib/retention.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {{ id: string, offer_key: string, product_id: string, subscription_id: string, status: string, provider?: string, current_period_end: string | null }} PlanRow The owner's current plan entitlement */
+/** @typedef {Awaited<ReturnType<typeof liveSubscription>>} LiveSubscription */
+
 const DAY = 86_400_000;
 
 const CancelBody = body({
@@ -55,12 +59,12 @@ const SaveBody = body({
   months: z.coerce.number().int().nullish()
 });
 
-async function signedIn(request, env) {
+async function signedIn(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   return access.ok ? { access } : { denied: betaAccessResponse(access) };
 }
 
-function saveOffersFor(env, row, used = new Set()) {
+function saveOffersFor(/** @type {Env} */ env, /** @type {PlanRow} */ row, used = new Set()) {
   const interval = intervalForProduct(env, row.offer_key, row.product_id);
   const input = {
     offerKey: row.offer_key,
@@ -79,17 +83,17 @@ function saveOffersFor(env, row, used = new Set()) {
   );
 }
 
-async function liveSubscription(env, row) {
+async function liveSubscription(/** @type {Env} */ env, /** @type {PlanRow} */ row) {
   if (!dodoRetentionReady(env)) return null;
   try {
     return await fetchDodoSubscription(env, row.subscription_id);
   } catch (error) {
-    console.error("Dodo subscription lookup failed", error?.message);
+    console.error("Dodo subscription lookup failed", /** @type {{ message?: string }} */ (error)?.message);
     return null;
   }
 }
 
-function scheduledChangeFor(env, row, live) {
+function scheduledChangeFor(/** @type {Env} */ env, /** @type {PlanRow} */ row, /** @type {LiveSubscription} */ live) {
   const change = live?.scheduledChange;
   if (!change?.productId) return null;
   const offerKey = planForProduct(env, change.productId);
@@ -101,13 +105,13 @@ function scheduledChangeFor(env, row, live) {
   };
 }
 
-async function billingLifecycle(request, env) {
+async function billingLifecycle(/** @type {Request} */ request, /** @type {Env} */ env) {
   const { access, denied } = await signedIn(request, env);
   if (denied) return denied;
   const ownerEmail = access.ownerEmail;
   const now = new Date();
   const [row, events, pause, used] = await Promise.all([
-    currentPlanRow(env, ownerEmail),
+    /** @type {Promise<PlanRow | null>} */ (currentPlanRow(env, ownerEmail)),
     ownerLifecycleEvents(env, ownerEmail, new Date(now.getTime() - 120 * DAY).toISOString()),
     openPause(env, ownerEmail),
     usedSaveOffers(env, ownerEmail, now)
@@ -172,10 +176,15 @@ async function billingLifecycle(request, env) {
   });
 }
 
-async function planForAction(request, env, statuses, { shopify = false } = {}) {
+async function planForAction(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {string[]} */ statuses,
+  { shopify = false } = {}
+) {
   const { access, denied } = await signedIn(request, env);
   if (denied) return { response: denied };
-  const row = await currentPlanRow(env, access.ownerEmail);
+  const row = /** @type {PlanRow | null} */ (await currentPlanRow(env, access.ownerEmail));
   const onShopify = row?.provider === SHOPIFY_BILLING_PROVIDER;
   if (onShopify && !shopify) {
     return {
@@ -201,7 +210,11 @@ async function planForAction(request, env, statuses, { shopify = false } = {}) {
 
 const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED"]);
 
-async function endShopifySubscription(env, ownerEmail, subscriptionId) {
+async function endShopifySubscription(
+  /** @type {Env} */ env,
+  /** @type {string} */ ownerEmail,
+  /** @type {string} */ subscriptionId
+) {
   const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
   if (!connection) return false;
   try {
@@ -210,12 +223,23 @@ async function endShopifySubscription(env, ownerEmail, subscriptionId) {
   } catch (error) {
     const current = await shopifyCharge(connection, subscriptionId).catch(() => null);
     if (current && SHOPIFY_ENDED.has(current.status)) return true;
-    console.error("Shopify plan cancel failed", error?.message);
+    console.error("Shopify plan cancel failed", /** @type {{ message?: string }} */ (error)?.message);
     return false;
   }
 }
 
-async function cancelShopifyPlan(request, env, ctx, { access, row, reason, comment, offerShown }) {
+async function cancelShopifyPlan(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {ExecutionContext} */ ctx,
+  /** @type {{ access: SignedInAccess, row: PlanRow, reason?: string | null, comment?: string | null, offerShown?: string }} */ {
+    access,
+    row,
+    reason,
+    comment,
+    offerShown
+  }
+) {
   if (!(await endShopifySubscription(env, access.ownerEmail, row.subscription_id))) {
     return jsonNoStore(
       {
@@ -255,7 +279,7 @@ async function cancelShopifyPlan(request, env, ctx, { access, row, reason, comme
     offerKey: row.offer_key,
     subscriptionId: row.subscription_id,
     reason: reason || "",
-    comment,
+    comment: /** @type {string | undefined} */ (comment),
     offerShown,
     outcome: "cancel_scheduled",
     now: at
@@ -275,15 +299,15 @@ async function cancelShopifyPlan(request, env, ctx, { access, row, reason, comme
   return jsonNoStore({ ok: true, endsAt: at, endedNow: true, graceDays: READ_ONLY_GRACE_DAYS });
 }
 
-function dodoFailed(error) {
-  console.error("Dodo plan change failed", error?.message);
+function dodoFailed(/** @type {unknown} */ error) {
+  console.error("Dodo plan change failed", /** @type {{ message?: string }} */ (error)?.message);
   return jsonNoStore(
     { error: "Dodo Payments didn't make that change. Nothing was changed. Try again, or email support@seofixkit.com." },
     502
   );
 }
 
-async function cancelPlan(request, env, ctx) {
+async function cancelPlan(/** @type {Request} */ request, /** @type {Env} */ env, /** @type {ExecutionContext} */ ctx) {
   const { access, row, response } = await planForAction(request, env, ["active", "paused"], { shopify: true });
   if (response) return response;
   const parsed = await parseJsonBody(request, CancelBody);
@@ -334,7 +358,7 @@ async function cancelPlan(request, env, ctx) {
   return jsonNoStore({ ok: true, endsAt, graceDays: READ_ONLY_GRACE_DAYS });
 }
 
-async function acceptSaveOffer(request, env) {
+async function acceptSaveOffer(/** @type {Request} */ request, /** @type {Env} */ env) {
   const { access, row, response } = await planForAction(request, env, ["active"]);
   if (response) return response;
   const parsed = await parseJsonBody(request, SaveBody);
@@ -365,7 +389,7 @@ async function acceptSaveOffer(request, env) {
       });
     } else {
       discountCode = await createDodoPercentDiscount(env, {
-        percent: allowed.percent,
+        percent: /** @type {number} */ (allowed.percent),
         name: "Stay offer",
         productIds: [row.product_id],
         ownerEmail: access.ownerEmail,
@@ -391,7 +415,7 @@ async function acceptSaveOffer(request, env) {
   return jsonNoStore({ ok: true, offer, resumeAt });
 }
 
-async function keepPlan(request, env) {
+async function keepPlan(/** @type {Request} */ request, /** @type {Env} */ env) {
   const { access, row, response } = await planForAction(request, env, ["active"]);
   if (response) return response;
   try {
@@ -409,7 +433,7 @@ async function keepPlan(request, env) {
   return jsonNoStore({ ok: true });
 }
 
-async function resumePlan(request, env) {
+async function resumePlan(/** @type {Request} */ request, /** @type {Env} */ env) {
   const { access, row, response } = await planForAction(request, env, ["paused"]);
   if (response) return response;
   const now = new Date().toISOString();
@@ -429,7 +453,7 @@ async function resumePlan(request, env) {
   return jsonNoStore({ ok: true });
 }
 
-async function retentionOutcomes(env, sinceIso) {
+async function retentionOutcomes(/** @type {Env} */ env, /** @type {string} */ sinceIso) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT offer_shown, outcome, COUNT(*) AS n FROM retention_actions
       WHERE created_at >= ? AND outcome IN ('saved', 'cancel_scheduled') AND offer_shown != ''
@@ -437,9 +461,10 @@ async function retentionOutcomes(env, sinceIso) {
   )
     .bind(sinceIso)
     .all();
+  /** @type {Record<string, { shown: number, saved: number }>} */
   const byOffer = {};
   for (const row of results) {
-    const entry = (byOffer[row.offer_shown] ||= { shown: 0, saved: 0 });
+    const entry = (byOffer[/** @type {string} */ (row.offer_shown)] ||= { shown: 0, saved: 0 });
     entry.shown += Number(row.n);
     if (row.outcome === "saved") entry.saved += Number(row.n);
   }

@@ -6,6 +6,8 @@ import { CLARITY_KEEP_DAYS } from "../../shared/clarity.js";
 import { OUTCOME_KEEP_DAYS } from "./tool-outcomes.js";
 import { SEND_LOG_KEEP_DAYS } from "./email-guard.js";
 
+/** @param {Env} env
+ * @param {D1PreparedStatement[]} [statements] */
 async function runD1BatchChunks(env, statements = [], chunkSize = 100) {
   for (let index = 0; index < statements.length; index += chunkSize) {
     const chunk = statements.slice(index, index + chunkSize);
@@ -13,6 +15,9 @@ async function runD1BatchChunks(env, statements = [], chunkSize = 100) {
   }
 }
 
+/** @param {Env} env
+ * @param {string} table
+ * @param {unknown[]} [bindings] */
 async function countRows(env, table, where = "", bindings = []) {
   const sql = `SELECT COUNT(*) AS count FROM ${table}${where ? ` WHERE ${where}` : ""}`;
   const statement = env.WAITLIST_DB.prepare(sql);
@@ -20,6 +25,7 @@ async function countRows(env, table, where = "", bindings = []) {
   return Number(row?.count || 0);
 }
 
+/** @param {Env} env */
 async function cleanupExpiredRows(env) {
   await reconcileReportRetention(env);
   const now = new Date().toISOString();
@@ -34,7 +40,8 @@ async function cleanupExpiredRows(env) {
     .all();
   await deleteReportRowsWithBlobs(env, expiredReports.results);
   const day = 24 * 60 * 60;
-  const deletes = [
+  /** @type {Array<[string, string, string[]]>} */
+  const deletes = /** @type {Array<[string, string, string[]]>} */ ([
     [
       "audit_jobs",
       `expires_at IS NOT NULL AND expires_at < ? AND NOT EXISTS ( SELECT 1 FROM fix_requests WHERE status IN ('paid',
@@ -87,7 +94,7 @@ async function cleanupExpiredRows(env) {
       "day < ?",
       [isoSecondsFromNow(-CLARITY_KEEP_DAYS * day).slice(0, 10)]
     ])
-  ];
+  ]);
   const failures = [];
   try {
     await env.WAITLIST_DB.prepare(
@@ -117,6 +124,10 @@ const OUTREACH_KEEP_DAYS = 365;
 const WEBHOOK_EVENT_KEEP_DAYS = 30;
 const CLEANUP_BATCHES_PER_TABLE = 5;
 
+/** @param {Env} env
+ * @param {string} table
+ * @param {string} where
+ * @param {unknown[]} bindings */
 async function deleteInBatches(
   env,
   table,

@@ -42,7 +42,7 @@ export const OWN_BRAND = Object.freeze({
     "server, and offers free SEO tools."
 });
 
-/** @param {object} env worker env
+/** @param {Env} env worker env
  * @returns {Promise<string>} the founder's account email: OWN_BRAND_OWNER_EMAIL, else the account that last signed in
  *   with founder access, else the last admin, else whoever verified the app's own domain; empty when none exists
  */
@@ -93,7 +93,7 @@ export async function founderEmail(env) {
   return "";
 }
 
-export async function ensureOwnBrandTracking(env, now = new Date().toISOString()) {
+export async function ensureOwnBrandTracking(/** @type {Env} */ env, now = new Date().toISOString()) {
   if (!env?.WAITLIST_DB || !env?.REPORTS) return { skipped: "storage" };
   if (String(env.OWN_BRAND_TRACKING || "").toLowerCase() === "off") return { skipped: "off" };
   if (await env.REPORTS.head(SEEDED_KEY).catch(() => null)) return { skipped: "seeded" };

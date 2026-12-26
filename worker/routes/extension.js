@@ -349,8 +349,10 @@ export async function recheckExtensionPage(request, env, executionCtx, { runAudi
   /** @type {{ findings?: ReportFinding[] } | null | undefined} */
   let fresh;
   try {
-    fresh = await auditWhenBrowserFrees(() =>
-      runAudit(url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
+    fresh = /** @type {typeof fresh} */ (
+      /** @type {unknown} */ (
+        await auditWhenBrowserFrees(() => runAudit(url, env, { maxPages: 1, appOrigin: new URL(request.url).origin }))
+      )
     );
   } catch {
     return reply({ error: "This page couldn't be checked just now. Try again in a minute." }, 502);

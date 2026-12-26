@@ -16,12 +16,14 @@ const CACHE_MS = 3_600_000;
 const EVENT_LIMIT = 400;
 let cached = { at: 0, updates: withStatedFocus(GOOGLE_UPDATES), upcoming: [] };
 
+/** @param {Env} env */
 async function storedUpdates(env) {
   const object = await env?.REPORTS?.get?.(GOOGLE_UPDATES_KEY).catch(() => null);
   if (!object) return null;
   return object.json().catch(() => null);
 }
 
+/** @param {Env} env */
 export async function loadGoogleUpdates(env, now = Date.now()) {
   if (now - cached.at < CACHE_MS) return cached.updates;
   const stored = await storedUpdates(env);
@@ -33,7 +35,7 @@ export async function loadGoogleUpdates(env, now = Date.now()) {
   return cached.updates;
 }
 
-/** @param {object} env worker env
+/** @param {Env} env worker env
  * @param {number} [now] clock
  * @returns {Promise<Array<any>>} ranking updates Google has announced but not started, never dated as started
  */
@@ -46,6 +48,7 @@ export function resetGoogleUpdatesCache() {
   cached = { at: 0, updates: withStatedFocus(GOOGLE_UPDATES), upcoming: [] };
 }
 
+/** @param {Env} env */
 export async function refreshGoogleUpdates(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!env?.REPORTS) return { refreshed: false };
   const stored = await storedUpdates(env);
@@ -79,9 +82,14 @@ export async function refreshGoogleUpdates(env, { fetcher = safeFetch, now = Dat
   return { refreshed: true, updates: updates.length };
 }
 
+/** @param {string} host */
 const hostPair = (host) => [host, `www.${host}`];
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host */
 export async function loadUserNotes(env, ownerEmail, host) {
+  /** @type {D1Result<{ id: string, day: string, text: string, created_at: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, day, text, created_at FROM site_notes WHERE owner_email = ? AND site_host = ? ORDER BY day DESC LIMIT ?`
   )
@@ -90,13 +98,17 @@ export async function loadUserNotes(env, ownerEmail, host) {
   return rows.results || [];
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host */
 export async function loadEventNotes(env, ownerEmail, host) {
   const db = env.WAITLIST_DB;
   const pair = hostPair(host);
+  /** @param {D1PreparedStatement} statement */
   const all = (statement) =>
     statement
       .all()
-      .then((rows) => rows.results || [])
+      .then((/** @type {D1Result} */ rows) => rows.results || [])
       .catch(() => []);
   const [audits, fixes, pullRequests, fixPacks] = await Promise.all([
     all(
@@ -132,9 +144,14 @@ export async function loadEventNotes(env, ownerEmail, host) {
         .bind(ownerEmail, ...pair, EVENT_LIMIT)
     )
   ]);
-  return eventNotes({ audits, fixes, pullRequests, fixPacks });
+  return eventNotes(
+    /** @type {Parameters<typeof eventNotes>[0]} */ (/** @type {unknown} */ ({ audits, fixes, pullRequests, fixPacks }))
+  );
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host */
 export async function siteNotes(env, ownerEmail, host) {
   const [google, events, own] = await Promise.all([
     loadGoogleUpdates(env),

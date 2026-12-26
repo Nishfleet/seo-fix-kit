@@ -24,7 +24,7 @@ export function isMachinePath(pathname) {
   return MACHINE_PATHS.has(pathname) || MACHINE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-function acceptQuality(accept, types) {
+function acceptQuality(/** @type {string} */ accept, /** @type {string[]} */ types) {
   let best = 0;
   for (const part of accept.split(",")) {
     const [range, ...params] = part.trim().toLowerCase().split(";");
@@ -36,7 +36,7 @@ function acceptQuality(accept, types) {
   return best;
 }
 
-export function isPageRequest(request) {
+export function isPageRequest(/** @type {Request} */ request) {
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   const { pathname } = new URL(request.url);
   if (isMachinePath(pathname) || FILE_PATH.test(pathname)) return false;
@@ -57,7 +57,7 @@ export function newReference() {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function requestReference(request) {
+export function requestReference(/** @type {Request} */ request) {
   const ray = (request.headers.get("cf-ray") || "").trim();
   if (/^[A-Za-z0-9-]{8,64}$/.test(ray)) return ray;
   return newReference();

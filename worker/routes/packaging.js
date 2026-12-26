@@ -33,17 +33,22 @@ import { createShopifyOneTimeCharge, shopifyBilledConnection } from "../lib/shop
 import { shopifyAddonChargeName } from "../lib/addons.js";
 import { rankTrackingOn } from "../lib/rank-tracking.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {import("../../shared/pricing-flags.js").AddonDefinition} AddonDefinition */
+/** @typedef {import("../lib/shopify-billing.js").ShopifyConnection} ShopifyConnection */
+/** @typedef {{ id: string, owner_email: string, kind: string, organisation: string | null, note: string | null, status: string, used_at: string | null, created_at: string, decided_at: string | null, decided_by: string | null }} DiscountRow A discount_requests row */
+
 const AddonCheckoutBody = body({ addon: text(40) });
 const NonprofitBody = body({ organisation: text(160), note: text(1000) });
 const NOTE_MIN_LENGTH = 20;
 
-async function getDataAllowance(request, env) {
+async function getDataAllowance(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return jsonNoStore({ ok: true, allowance: await dataAllowanceForOwner(env, access.ownerEmail, access.accessMode) });
 }
 
-async function addonsForOwner(env, ownerEmail) {
+async function addonsForOwner(/** @type {Env} */ env, /** @type {string} */ ownerEmail) {
   const addons = configuredAddons(env);
   if (!addons.length || !dodoApiKey(env) || !dodoBaseUrl(env)) return [];
   const [plan, entitlements] = await Promise.all([
@@ -59,7 +64,7 @@ async function addonsForOwner(env, ownerEmail) {
   });
 }
 
-async function getBillingExtras(request, env) {
+async function getBillingExtras(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const [allowance, addons, purchases, nonprofit, shopify] = await Promise.all([
@@ -93,7 +98,7 @@ async function getBillingExtras(request, env) {
   });
 }
 
-async function requestAddonCheckout(request, env) {
+async function requestAddonCheckout(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, AddonCheckoutBody);
@@ -119,14 +124,20 @@ async function requestAddonCheckout(request, env) {
     return jsonNoStore(
       {
         error: "Checkout didn’t open. You haven’t been charged. Try again.",
-        code: error?.code || "ADDON_CHECKOUT_FAILED"
+        code: /** @type {{ code?: string }} */ (error)?.code || "ADDON_CHECKOUT_FAILED"
       },
       502
     );
   }
 }
 
-async function shopifyAddonCheckout(request, env, connection, access, addon) {
+async function shopifyAddonCheckout(
+  /** @type {Request} */ request,
+  /** @type {Env} */ env,
+  /** @type {ShopifyConnection} */ connection,
+  /** @type {SignedInAccess} */ access,
+  /** @type {AddonDefinition & { productId: string; }} */ addon
+) {
   try {
     const price = await dodoListedProductPrice(env, addon.productId);
     if (!price || price.currency !== "USD") {
@@ -147,14 +158,14 @@ async function shopifyAddonCheckout(request, env, connection, access, addon) {
     return jsonNoStore(
       {
         error: "Shopify didn’t open the charge. You haven’t been charged. Try again.",
-        code: error?.code || "ADDON_CHECKOUT_FAILED"
+        code: /** @type {{ code?: string }} */ (error)?.code || "ADDON_CHECKOUT_FAILED"
       },
       502
     );
   }
 }
 
-async function createNonprofitRequest(request, env) {
+async function createNonprofitRequest(/** @type {Request} */ request, /** @type {Env} */ env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   if (!nonprofitDiscountCode(env)) return jsonNoStore({ error: "This discount isn’t offered right now." }, 404);
@@ -200,7 +211,17 @@ async function createNonprofitRequest(request, env) {
   return jsonNoStore({ ok: true, status: "pending" });
 }
 
-async function alertNonprofitRequest(env, { id, appOrigin, ownerEmail, organisation, note, eligibleDomain }) {
+async function alertNonprofitRequest(
+  /** @type {Env} */ env,
+  /** @type {{ id: string, appOrigin: string, ownerEmail: string, organisation: string, note: string, eligibleDomain: boolean }} */ {
+    id,
+    appOrigin,
+    ownerEmail,
+    organisation,
+    note,
+    eligibleDomain
+  }
+) {
   if (!env?.EMAIL || !emailSender(env)) return;
   const line = `Nonprofit discount request from ${ownerEmail}${organisation ? ` (${organisation})` : ""}`;
   const email = buildOpsAlertEmail({ appOrigin, line });
@@ -218,7 +239,7 @@ async function alertNonprofitRequest(env, { id, appOrigin, ownerEmail, organisat
   }).catch(() => {});
 }
 
-function discountRequestResponse(row) {
+function discountRequestResponse(/** @type {DiscountRow} */ row) {
   return {
     id: row.id,
     ownerEmail: row.owner_email,
@@ -232,18 +253,21 @@ function discountRequestResponse(row) {
   };
 }
 
-async function listDiscountRequests(request, env) {
+async function listDiscountRequests(/** @type {Request} */ request, /** @type {Env} */ env) {
   const admin = await adminAccessStatus(request, env, "list-discount-requests");
   if (!admin.ok) return adminDeniedJson(admin);
   const rows = await env.WAITLIST_DB.prepare(
     "SELECT * FROM discount_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100"
   ).all();
-  return jsonNoStore({ ok: true, requests: (rows.results || []).map(discountRequestResponse) });
+  return jsonNoStore({
+    ok: true,
+    requests: /** @type {DiscountRow[]} */ (rows.results || []).map(discountRequestResponse)
+  });
 }
 
-function decideDiscountRequest(status) {
+function decideDiscountRequest(/** @type {string} */ status) {
   const action = status === "approved" ? "approve-discount-request" : "decline-discount-request";
-  return async (request, env, params) => {
+  return async (/** @type {Request} */ request, /** @type {Env} */ env, /** @type {{ id?: string }} */ params) => {
     const admin = await adminAccessStatus(request, env, action);
     if (!admin.ok) return adminDeniedJson(admin);
     const id = String(params?.id || "");
@@ -255,13 +279,19 @@ function decideDiscountRequest(status) {
     await logAdminAction(request, env, action, Boolean(result.meta.changes), admin.actorEmail, id);
     if (!result.meta.changes)
       return jsonNoStore({ error: "Request not found, or its discount was already used." }, 404);
-    const row = await env.WAITLIST_DB.prepare("SELECT * FROM discount_requests WHERE id = ?").bind(id).first();
+    const row = /** @type {DiscountRow} */ (
+      await env.WAITLIST_DB.prepare("SELECT * FROM discount_requests WHERE id = ?").bind(id).first()
+    );
     await emailDiscountDecision(env, row, new URL(request.url).origin);
     return jsonNoStore({ ok: true, request: discountRequestResponse(row) });
   };
 }
 
-async function emailDiscountDecision(env, row, appOrigin) {
+async function emailDiscountDecision(
+  /** @type {Env} */ env,
+  /** @type {DiscountRow | null} */ row,
+  /** @type {string} */ appOrigin
+) {
   if (!row?.owner_email || !env?.EMAIL || !emailSender(env)) return;
   const language = await recipientLanguage(env, row.owner_email).catch(() => "en");
   const email = await localizeEmail(

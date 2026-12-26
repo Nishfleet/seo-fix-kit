@@ -35,8 +35,12 @@ const BulkBody = body({
     .optional()
 });
 
+/** @param {Request} request */
 const reportIdOf = (request) => decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} reportId */
 async function savedCollaboration(env, ownerEmail, reportId) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`
@@ -46,6 +50,9 @@ async function savedCollaboration(env, ownerEmail, reportId) {
   return new Map((rows.results || []).map((row) => [row.issue_id, row]));
 }
 
+/** @param {string} issueId
+ * @param {{ status?: string, assignee_email?: string, note?: string } | undefined} saved
+ * @param {Record<string, unknown>} patch */
 function collaborationItem(issueId, saved, patch) {
   return {
     issueId,
@@ -56,6 +63,12 @@ function collaborationItem(issueId, saved, patch) {
   };
 }
 
+/** @param {Env} env
+ * @param {Parameters<typeof ensureRepairQueueRows>[1]} access
+ * @param {string} reportId
+ * @param {Parameters<typeof ensureRepairQueueRows>[3]} report
+ * @param {string[]} issueIds
+ * @param {string} status */
 async function setQueueStatus(env, access, reportId, report, issueIds, status) {
   const items = await ensureRepairQueueRows(env, access, reportId, report);
   const now = new Date().toISOString();
@@ -100,6 +113,8 @@ async function setBoardStatus(env, access, reportId, report, { findingIds, queue
   return { ok: true, changed, notified };
 }
 
+/** @param {Request} request
+ * @param {Env} env */
 export async function bulkUpdate(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);

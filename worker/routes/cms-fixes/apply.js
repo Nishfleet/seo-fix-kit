@@ -31,6 +31,18 @@ import { reportFixesUnlocked } from "../fix-kit.js";
 import { reportServedError } from "../../../shared/served-error.js";
 import { reportContext, unlockedReportContext, repairItems, connectionForReport, cmsError } from "./common.js";
 
+/** @typedef {import("./common.js").FixContext} FixContext */
+/** @typedef {import("./common.js").FixReport} FixReport */
+/** @typedef {import("./common.js").LoadedConnection} LoadedConnection */
+/** @typedef {import("../../../shared/fix-apply/types").FixAdapter} FixAdapter */
+/** @typedef {import("../../../shared/fix-apply/types").FixChange} FixChange */
+/** @typedef {import("../../../shared/fix-apply/types").PreviewResult} PreviewResult */
+/** @typedef {{ id: string, owner_email: string, report_id: string, connection_id: string, provider: string, site_host: string,
+ *   status: string, changes_json: string, published: number, result_json: string | null, verify_json: string | null,
+ *   rerun_job_id: string | null, error: string | null, created_at: string, updated_at: string, applied_at: string | null,
+ *   rolled_back_at: string | null, verified_at: string | null }} ApplicationRow A fix_applications row */
+/** @typedef {{ access: { ownerEmail: string }, reportId: string }} QueueContext Whose repair queue to update */
+
 const OpSchema = z.object({
   pageUrl: z.string().max(2048),
   key: z.string().max(2100),
@@ -61,6 +73,7 @@ const ApplyBody = body({
   publishAll: z.boolean().optional()
 });
 
+/** @param {Env} env @param {FixContext} context */
 export const candidateOps = async (env, context) =>
   opsFromDrafts(
     await loadAiDrafts(env, context.access.ownerEmail, context.reportId),
@@ -76,6 +89,7 @@ export const candidateOps = async (env, context) =>
 
 export const SUGGESTED_CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
 
+/** @param {FixReport} report */
 async function robotsOps(report) {
   try {
     const url = new URL("/robots.txt", report.origin || report.url || report.pages?.[0]?.url).href;
@@ -101,8 +115,9 @@ async function robotsOps(report) {
   }
 }
 
+/** @param {Partial<ApplicationRow>} [row] */
 export function publicApplication(row = {}) {
-  const changes = parseJson(row.changes_json, []);
+  const changes = /** @type {FixChange[]} */ (parseJson(row.changes_json, []));
   return {
     id: row.id,
     provider: row.provider,
@@ -129,11 +144,19 @@ export function publicApplication(row = {}) {
   };
 }
 
+/** @param {Env} env
+ * @param {QueueContext} context
+ * @param {string | null} applicationId
+ * @returns {Promise<ApplicationRow | null>} */
 export const loadApplication = async (env, context, applicationId) =>
   env.WAITLIST_DB.prepare(`SELECT * FROM fix_applications WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`)
     .bind(String(applicationId || ""), context.reportId, context.access.ownerEmail)
     .first();
 
+/** @param {Env} env
+ * @param {QueueContext} context
+ * @param {string[]} issueIds
+ * @param {string} status */
 export async function setQueueStatus(env, context, issueIds, status) {
   const ids = [...new Set(issueIds.filter(Boolean))];
   if (!ids.length) return;
@@ -152,6 +175,7 @@ export async function setQueueStatus(env, context, issueIds, status) {
     .run();
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function getCmsFixes(request, env, params) {
   const context = await reportContext(request, env, params.id);
   if (context.response) return context.response;
@@ -159,6 +183,7 @@ export async function getCmsFixes(request, env, params) {
   const connections = (await listConnections(env, context.access.ownerEmail)).filter(
     (connection) => connection.siteHost === context.siteHost
   );
+  /** @type {D1Result<ApplicationRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM fix_applications WHERE report_id = ? AND owner_email = ? ORDER BY created_at DESC LIMIT 20`
   )
@@ -183,14 +208,20 @@ export async function getCmsFixes(request, env, params) {
   });
 }
 
+/** @param {Env} env
+ * @param {Pick<FixContext, "access" | "report">} context
+ * @param {ReturnType<typeof publicApplication>} application */
 export async function withRerun(env, context, application) {
   if (!application.rerunJobId) return application;
+  /** @type {{ status: string, report_id: string | null } | null} */
   const job = await env.WAITLIST_DB.prepare(
     `SELECT status, report_id FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`
   )
     .bind(application.rerunJobId, context.access.ownerEmail)
     .first();
   if (!job) return application;
+  /** @type {{ status: string, reportId: string, issues: { issueId: string, title: string, fixed: boolean }[],
+   *   servedError?: { title: string, nextStep: string } }} */
   const rerun = { status: job.status, reportId: job.report_id || "", issues: [] };
   if (job.status === "completed" && job.report_id) {
     const row = await ownerReportRow(env, job.report_id, context.access);
@@ -214,6 +245,7 @@ export async function withRerun(env, context, application) {
   return { ...application, rerun };
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function previewCmsFixes(request, env, params) {
   const context = await unlockedReportContext(request, env, params.id);
   if (context.response) return context.response;
@@ -247,13 +279,19 @@ export async function previewCmsFixes(request, env, params) {
   });
 }
 
+/** @param {Env} env @param {LoadedConnection} connection @param {PreviewResult} preview */
 async function refreshWordPressMeta(env, connection, preview) {
   if (connection.provider !== "wordpress") return;
-  const target = preview.rows.find((row) => row.target?.seoPlugin !== undefined)?.target;
+  const rows =
+    /** @type {import("../../../shared/fix-apply/types").PreviewRow<import("../../../shared/fix-apply/wordpress.js").WordPressTarget>[]} a WordPress connection previews WordPress targets */ (
+      preview.rows
+    );
+  const target = rows.find((row) => row.target?.seoPlugin !== undefined)?.target;
   const seoPlugin = target?.seoPlugin ?? "";
   const pluginVersion = target ? String(target.connectorVersion || "") : connection.meta.pluginVersion;
   const pluginInstalled =
-    preview.rows.length > 0 || !preview.unsupported.some((item) => /Connector plugin/.test(item.reason));
+    preview.rows.length > 0 ||
+    !preview.unsupported.some((item) => /Connector plugin/.test(/** @type {string} */ (item.reason)));
   if (
     pluginInstalled !== connection.meta.pluginInstalled ||
     seoPlugin !== (connection.meta.seoPlugin ?? "") ||
@@ -263,6 +301,7 @@ async function refreshWordPressMeta(env, connection, preview) {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function applyCmsFixes(request, env, params) {
   const context = await unlockedReportContext(request, env, params.id);
   if (context.response) return context.response;
@@ -307,9 +346,16 @@ export async function applyCmsFixes(request, env, params) {
   }
   if (result.noop) return jsonNoStore({ ok: true, noop: true, message: "Every field already has that value." });
   const row = await loadApplication(env, context, applicationId);
-  return jsonNoStore({ ok: true, application: publicApplication(row) }, 201);
+  const saved = /** @type {ApplicationRow} the snapshot was saved before the first write */ (row);
+  return jsonNoStore({ ok: true, application: publicApplication(saved) }, 201);
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, reportId: string, connection: LoadedConnection, adapter: FixAdapter,
+ *   ops: import("../../../shared/fix-apply/types").ValidOp[],
+ *   expectedBefore?: import("../../../shared/fix-apply/types").ApplyOptions["expectedBefore"],
+ *   publish?: boolean, publishAll?: boolean }} batch
+ * @returns {Promise<{ result: import("../../../shared/fix-apply/types").ApplyResult, applicationId: string | null }>} */
 export async function recordedApply(
   env,
   { ownerEmail, reportId, connection, adapter, ops, expectedBefore, publish = false, publishAll = false }
@@ -318,7 +364,7 @@ export async function recordedApply(
     provider: connection.provider,
     label: adapter.label,
     siteHost: connection.siteHost,
-    keys: ops.map((/** @type {{ key: string }} */ op) => op.key)
+    keys: ops.map((op) => op.key)
   });
   if (hold) {
     /** @type {import("../../../shared/fix-apply/types").ApplyResult} */
@@ -334,7 +380,7 @@ export async function recordedApply(
       expectedBefore,
       publish,
       publishAll,
-      saveSnapshot: async (changes) => {
+      saveSnapshot: async (/** @type {FixChange[]} */ changes) => {
         await env.WAITLIST_DB.prepare(
           `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status,
             changes_json, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'applying', ?, ?, ?, ?)`
@@ -357,7 +403,9 @@ export async function recordedApply(
     });
   } catch (error) {
     if (snapshotSaved)
-      await finishApplication(env, applicationId, "partially_applied", { error: String(error?.message || error) });
+      await finishApplication(env, applicationId, "partially_applied", {
+        error: String(/** @type {Error | undefined} */ (error)?.message || error)
+      });
     if (signInRefused(error)) await cmsSignInBroken(env, ownerEmail, connection, adapter);
     throw error;
   }
@@ -397,6 +445,7 @@ export async function recordedApply(
   return { result, applicationId };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {LoadedConnection} connection @param {FixAdapter} adapter */
 function cmsSignInBroken(env, ownerEmail, connection, adapter) {
   const name = adapter?.label || connection.provider;
   return markConnectionBroken(env, ownerEmail, "cms", connection.id, {

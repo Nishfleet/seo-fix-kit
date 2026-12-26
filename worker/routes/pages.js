@@ -3,6 +3,7 @@ import { publicProductPageHtml } from "./pages/layout.js";
 const ABOUT_PROOF = `
       <section class="about-proof" aria-label="Our first repair"><p class="check-example-label">tinystudio.in · the first site we fixed</p><p class="client-figure"><span>85</span><span class="about-step"> → 99 → </span><span>100</span></p><p>Our first repair was on our founder’s own site: 7 problems to 0 in two fixes, each confirmed by a rerun of the same audit. <a href="/proof">Read the case study</a></p></section>`;
 
+/** @param {string} origin */
 const aboutHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,

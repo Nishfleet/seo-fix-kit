@@ -21,6 +21,7 @@ export const AGENCY_FUNNEL_DEFINITIONS = {
   paid: "Of those who asked, accounts with a Fix Pack kept (not refunded or lost to a dispute) or an active paid plan."
 };
 
+/** @param {string} table */
 const owns = (table, column = "owner_email") => `lower(${table}.${column}) = req.owner`;
 
 const AGENCY_FUNNEL_SQL = `WITH req AS (
@@ -53,6 +54,8 @@ const CONTACTED_SQL = `SELECT COUNT(*) AS contacted,
               OR lower(COALESCE(NULLIF(m.owner_email, ''), m.email)) LIKE '%.' || o.agency_site))), 0) AS contactedAsked
   FROM (SELECT agency_site, MIN(sent_at) AS first_sent FROM agency_outreach WHERE sent_at >= ?1 GROUP BY agency_site) o`;
 
+/** @param {Env} env
+ * @param {string} sinceIso */
 export async function agencyFunnel(env, sinceIso) {
   const [row = {}, sent = {}] = await Promise.all([
     env.WAITLIST_DB.prepare(AGENCY_FUNNEL_SQL).bind(sinceIso).first(),
@@ -84,14 +87,26 @@ const PASSES_SQL = `SELECT agency_site, pass_reason, uses_instead FROM agency_ou
                        AND p.outcome = 'passed' AND p.sent_at >= ?1)
   GROUP BY agency_site`;
 
+/** @param {string[]} values */
 const tally = (values) =>
-  [...values.reduce((counts, value) => counts.set(value, (counts.get(value) || 0) + 1), new Map())]
+  [
+    ...values.reduce(
+      (/** @type {Map<string, number>} */ counts, /** @type {string} */ value) =>
+        counts.set(value, (counts.get(value) || 0) + 1),
+      new Map()
+    )
+  ]
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
-/** @description Agencies that passed in the window, counted once each by their latest answer, with why and what they use instead, most common first. @param {Record<string, string>} reasons */
+/** @description Agencies that passed in the window, counted once each by their latest answer, with why and what they use instead, most common first. @param {Record<string, string>} reasons
+ * @param {Env} env
+ * @param {string} sinceIso */
 export async function agencyPasses(env, sinceIso, reasons) {
-  const rows = (await env.WAITLIST_DB.prepare(PASSES_SQL).bind(sinceIso).all()).results || [];
+  const rows =
+    /** @type {D1Result<{ uses_instead: string | null, pass_reason: string }>} */ (
+      await env.WAITLIST_DB.prepare(PASSES_SQL).bind(sinceIso).all()
+    ).results || [];
   const named = new Map();
   for (const row of rows) {
     const tool = String(row.uses_instead || "").trim();

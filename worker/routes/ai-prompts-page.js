@@ -2,12 +2,12 @@ import { escapeHtml } from "../../shared/html.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
 import { publicProductPageHtml } from "./pages.js";
 
-const promptItem = (example, newLook) =>
+const promptItem = (/** @type {string} */ example, /** @type {boolean} */ newLook) =>
   newLook
     ? `<li><span>${escapeHtml(example)}</span><button type="button" class="prompt-copy" aria-label="Copy: ${escapeHtml(example)}">Copy</button></li>`
     : `<li>${escapeHtml(example)}</li>`;
 
-export function aiPromptsHtml(origin, { newLook = false } = {}) {
+export function aiPromptsHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const sections = PROMPT_LIBRARY.map(
     (prompt) => `
       <section class="band" id="${prompt.name}">
