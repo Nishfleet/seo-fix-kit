@@ -440,7 +440,10 @@ export function createMagentoAdapter({ request }) {
         ["category", `/categories/list?${search("url_key", slug)}`, (row) => row.id],
         ["page", `/cmsPage/search?${search("identifier", slug)}`, (row) => row.id]
       ];
-      for (const [kind, path, idOf] of attempts) {
+      const home = [view.secure_base_link_url, view.base_link_url, view.secure_base_url, view.base_url].some(
+        (url) => baseOf(url)?.path === baseOf(pageUrl)?.path
+      );
+      for (const [kind, path, idOf] of home ? attempts.slice(2) : attempts) {
         const items =
           /** @type {MagentoRecord | null} @description search paths answer a record with items. */ (
             await magentoJson(request, connection, "GET", path)

@@ -173,7 +173,7 @@ export interface ShopifyData {
 
 export interface ShopifyAnswer {
   data?: ShopifyData;
-  errors?: { message?: string }[] | string;
+  errors?: { message?: string; extensions?: { code?: string } }[] | string;
 }
 
 /* BigCommerce and Magento */
