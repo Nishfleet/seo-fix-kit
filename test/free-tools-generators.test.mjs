@@ -173,7 +173,7 @@ test("llms.txt: the name is the only H1, the summary a quote, and links are grou
   });
   assert.equal(
     result.code,
-    "# Ridgeline\n\n> Trail shoes for wet ground.\n\n## Docs\n\n- [Sizing](https://ridgeline.example/sizing): How to measure\n## Policies\n\n- [Returns](/returns)\n"
+    "# Ridgeline\n\n> Trail shoes for wet ground.\n\n## Docs\n\n- [Sizing](https://ridgeline.example/sizing): How to measure\n\n## Policies\n\n- [Returns](/returns)\n"
   );
   assert.ok(has(result, "error", /"Returns" needs a full URL/));
   const empty = llmsTxt({});
