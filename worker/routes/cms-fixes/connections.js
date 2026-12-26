@@ -1,4 +1,4 @@
-import { rollbackFixes } from "../../../shared/fix-apply/engine.js";
+import { checkUndo, rollbackFixes } from "../../../shared/fix-apply/engine.js";
 import { normalizeShopDomain } from "../../../shared/fix-apply/shopify.js";
 import { webflowHosts } from "../../../shared/fix-apply/webflow.js";
 import { revokeWordPressAppPassword } from "../../../shared/fix-apply/wordpress.js";
@@ -102,8 +102,14 @@ export async function getUninstallCheck(request, env, params) {
       })
     )
   );
+  const adapter = adapterFor(owned.connection.provider, env);
+  const applied = rows.flatMap(
+    (row) => /** @type {import("../../../shared/fix-apply/types").FixChange[]} */ (parseJson(row.changes_json, []))
+  );
+  const limits = adapter ? (await checkUndo(adapter, owned.connection, applied).catch(() => null))?.limits : null;
   return jsonNoStore({
     ok: true,
+    ...(limits?.length && { limits }),
     provider: owned.connection.provider,
     siteHost: owned.connection.siteHost,
     applications: rows.length,
