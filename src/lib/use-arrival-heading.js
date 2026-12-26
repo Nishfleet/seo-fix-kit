@@ -39,11 +39,11 @@ export function useArrivalHeading() {
 /** @param {number} since when the page opened, on the performance clock
  * @returns {boolean} whether the person put focus somewhere after the page opened, such as a menu they opened while it
  *   loaded. Focus left on the link or nav item that opened the page, or on one from an earlier page after Back, does not
- *   count, so the new heading takes it. */
+ *   count, so the new heading takes it. A tab keeps it: choosing one changes the address, not the page. */
 function focusMovedSince(since) {
   const active = document.activeElement;
   return Boolean(
-    lastFocusAt > since &&
+    (lastFocusAt > since || active?.getAttribute("role") === "tab") &&
     active &&
     active.isConnected &&
     active !== document.body &&

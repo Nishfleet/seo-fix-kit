@@ -43,3 +43,18 @@ test("Back after moving between pages from the sidebar puts focus on the page's 
   await page.goBack();
   await expect(reportsHeading).toBeFocused();
 });
+
+test("choosing a settings tab by arrow key keeps focus on the tab, not the heading", async ({
+  page,
+  request
+}, testInfo) => {
+  await signIn(page, request, testInfo, "settings-tab-focus");
+  await page.goto("/beta/settings?look=new");
+  const general = page.getByRole("tab", { name: "General" });
+  await expect(general).toHaveAttribute("aria-selected", "true");
+  await general.focus();
+  await page.keyboard.press("ArrowRight");
+  const next = page.locator('[role="tab"][aria-selected="true"]');
+  await expect(next).not.toHaveText("General");
+  await expect(next).toBeFocused();
+});
