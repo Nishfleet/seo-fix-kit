@@ -105,7 +105,7 @@
 }
 
 :root[data-look="new"] .akit-nl :is(input:not([type="checkbox"]), select, textarea) {
-  background: #ffffff;
+  background: var(--surface-field);
   border: 1px solid var(--line-1);
   border-radius: 6px;
   box-shadow: none;
@@ -178,7 +178,7 @@
   border: 0;
   border-radius: 6px;
   box-shadow: none;
-  color: #ffffff;
+  color: var(--accent-ink);
   display: inline-flex;
   filter: none;
   font-size: 14px;
@@ -198,7 +198,7 @@
 
 :root[data-look="new"] .app-shell .akit-nl .app-button-secondary {
   align-items: center;
-  background: #ffffff;
+  background: var(--surface-card);
   border: 1px solid var(--line-1);
   border-radius: 6px;
   box-shadow: none;
