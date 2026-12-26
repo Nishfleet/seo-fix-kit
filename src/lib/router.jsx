@@ -2,8 +2,10 @@ import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { LocationStoreContext, RouterContext, locationStore, useNavigate } from "./router-hooks.js";
 import { afterOverlayLeaves, overlayStep, takeOverlayPop } from "./overlay-history.js";
 
-/** @param {string} type @param {{ pathname: string, arrival: number, arrivedAt?: number } | null} [previous] @returns the browser's
- *   location; left is where this history entry was when a link or a row last opened another from it; arrival counts the navigations that opened another page by a link, Back or Forward, and stays 0 on the
+/** @param {string} type
+ * @param {{ pathname: string, arrival: number, arrivedAt?: number, returned?: { to: string, y: number } | null } | null} [previous]
+ * @returns the browser's location; returned is set when Back or Forward opened the page, saying which address was last
+ *   opened from that history entry and how far it was scrolled then, and it holds until another page opens; arrival counts the navigations that opened another page by a link, Back or Forward, and stays 0 on the
  *   first page load, so the new page's heading can take focus without the first page stealing it; arrivedAt is when
  *   the latest of those navigations happened, on the performance clock */
 function currentLocation(type, previous = null) {
@@ -11,8 +13,10 @@ function currentLocation(type, previous = null) {
   const arrived = previous && type !== "REPLACE" && pathname !== previous.pathname;
   const arrival = (previous?.arrival || 0) + (arrived ? 1 : 0);
   const arrivedAt = arrived ? performance.now() : previous?.arrivedAt || 0;
-  const { usr: state = null, left = null } = window.history.state ?? {};
-  return { pathname, search, hash, state, left, type, arrival, arrivedAt };
+  const { usr: state = null, left = { to: "", y: 0 } } = window.history.state ?? {};
+  const cameBack = type === "POP" ? left : null;
+  const returned = arrived ? cameBack : previous?.returned || null;
+  return { pathname, search, hash, state, returned, type, arrival, arrivedAt };
 }
 
 export function BrowserRouter({ children }) {

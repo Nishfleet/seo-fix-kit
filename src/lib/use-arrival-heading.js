@@ -30,9 +30,9 @@ export function useArrivalHeading() {
   const handled = useRef(/** @type {unknown} */ (undefined));
   const arrivedAt = useLocationSelector((location) => location.arrivedAt || 0);
   const byShortcut = useLocationSelector((location) => location.type === "PUSH" && Boolean(location.state?.shortcut));
-  const byHistory = useLocationSelector((location) => location.type === "POP");
-  const leftTo = useLocationSelector((location) => location.left?.to || "");
-  const leftAt = useLocationSelector((location) => location.left?.y || 0);
+  const byHistory = useLocationSelector((location) => Boolean(location.returned));
+  const leftTo = useLocationSelector((location) => location.returned?.to || "");
+  const leftAt = useLocationSelector((location) => location.returned?.y || 0);
   useEffect(() => {
     if (Object.is(handled.current, request)) return;
     if (request && !heading.current) return;
