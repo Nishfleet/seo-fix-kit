@@ -32,6 +32,10 @@ interface EnvVars {
   SEOFIXKIT_VAT_INVOICES?: string;
   SEOFIXKIT_INVOICE_BILLING_EMAIL?: string;
   AGENCY_BOOKING_URL?: string;
+  /** Extra hosts, comma-separated, that serve the app (worker/lib/text.js workerAppHost). */
+  SEOFIXKIT_APP_HOSTS?: string;
+  /** Extra hosts, comma-separated, a Dodo checkout link may point at (worker/routes/billing/dodo-client.js). */
+  DODO_SEOFIXKIT_CHECKOUT_HOST_ALLOWLIST?: string;
   /** "true" opens large crawls to every account, "false" pauses them; unset leaves them to Pro and Agency plans. */
   SEOFIXKIT_LARGE_CRAWL_ENABLED?: string;
   /** Scheduled large crawl worker limits: crawls per run, URLs per chunk, pages per run and the time budget. */
@@ -194,6 +198,12 @@ interface EnvSecrets {
   SEOFIXKIT_EMAIL_FROM?: string;
   SEOFIXKIT_REPLY_TO?: string;
   INTERNAL_EMAIL_TOKEN?: string;
+  /** The admin bearer token; worker/lib/auth.js compares it in constant time. */
+  ADMIN_EXPORT_TOKEN?: string;
+  /** Invite code for /api/beta/login that works only for founder emails. */
+  BETA_ACCESS_PASSWORD?: string;
+  /** Where billing alerts and Fix Pack admin copies go (shared/fulfillment.js adminNotificationEmail). */
+  SEOFIXKIT_ADMIN_EMAIL?: string;
   SEOFIXKIT_APP_ORIGIN?: string;
   // Web Push alerts (worker/lib/web-push.js). Push stays off until both keys are set.
   VAPID_PUBLIC_KEY?: string;

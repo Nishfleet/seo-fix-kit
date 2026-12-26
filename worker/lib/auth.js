@@ -41,8 +41,20 @@ const SECURE_SESSION_COOKIE = "__Host-sfk_session";
 const ADMIN_SESSION_COOKIE = "sfk_admin_session";
 const SECURE_ADMIN_SESSION_COOKIE = "__Secure-sfk_admin_session";
 
+/** @typedef {{ token_hash: string, owner_email: string, invite_id: string | null, access_mode: string | null, expires_at: string, revoked_at: string | null, workspace_owner: string | null, last_seen_at: string | null, sign_in_method: string | null, passkey_id: string | null }} BetaSessionRow A beta_sessions row, as betaAccessStatus reads it */
+/** @typedef {{ id: string, owner_email: string, token_hash: string, status: string, scopes_json: string, monthly_limit: number | null, last_used_at: string | null, expires_at: string | null, created_via_sso: number | null }} ApiTokenRow An api_tokens row, as apiAccessStatus reads it */
+/** @typedef {{ actor_email: string, expires_at: string, revoked_at: string | null, verified_by: string | null }} AdminSessionRow An admin_sessions row */
+/** @typedef {{ id: string, role: string }} MembershipRow */
+/** @typedef {{ ok: false, status: number, error: string, code?: string, resetAt?: string, retryAfter?: number }} ApiAccessDenied */
+/** @typedef {{ ok: false, status: number, error: string, code?: string, resetAt?: string, actorEmail?: string }} AdminAccessDenied */
+/** @typedef {{ ok: true, ownerEmail: string, accessMode: "api", sessionHash: string, apiTokenId: string, readOnly: boolean, cms: { read: boolean, write: boolean } }} ApiAccess A request signed with a live API key */
+/** @typedef {{ ok: true, actorEmail: string, verifiedBy: string }} AdminAccess */
+
+/** @param {Request} request */
 const sessionCookieName = (request) => (isHttps(request) ? SECURE_SESSION_COOKIE : SESSION_COOKIE);
+/** @param {Request} request */
 const adminCookieName = (request) => (isHttps(request) ? SECURE_ADMIN_SESSION_COOKIE : ADMIN_SESSION_COOKIE);
+/** @param {Request} request */
 const adminSessionToken = (request) =>
   cookieValue(request, SECURE_ADMIN_SESSION_COOKIE) || cookieValue(request, ADMIN_SESSION_COOKIE);
 
@@ -61,6 +73,7 @@ const adminVerifiedBy = new WeakMap();
 const claimedActor = (request, claimed = "") =>
   claimed || cleanText(request.headers.get("cf-access-authenticated-user-email") || "", 254);
 
+/** @param {Request} request @param {Env} env */
 async function createAdminSession(request, env) {
   const parsed = await parseJsonBody(request, AdminSessionBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -75,7 +88,10 @@ async function createAdminSession(request, env) {
     const quota = await adminFailureQuotaStatus(request, env);
     await logAdminAction(request, env, "create-admin-session", false, actorEmail, claimNote);
     return jsonNoStore(
-      { error: quota.ok ? "Unauthorized" : quota.error, ...(quota.resetAt ? { resetAt: quota.resetAt } : {}) },
+      {
+        error: quota.ok ? "Unauthorized" : quota.error,
+        ...(!quota.ok && quota.resetAt ? { resetAt: quota.resetAt } : {})
+      },
       quota.ok ? 401 : 429
     );
   }
@@ -110,6 +126,7 @@ async function createAdminSession(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function revokeAdminSession(request, env) {
   const token = adminSessionToken(request);
   if (token) {
@@ -133,11 +150,13 @@ async function revokeAdminSession(request, env) {
   return response;
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode?: unknown }} access @param {string} targetUrl @param {{ allowLite?: boolean }} [options] */
 async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = false } = {}) {
   if (access.accessMode === "founder-override") return { ok: true };
   const host = safeHostname(targetUrl);
   if (!host) return { ok: false, status: 400, error: "Enter a valid public website URL." };
   const siblingHost = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+  /** @type {{ id: string, host: string, status: string, verified_at: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, host, status, verified_at FROM site_claims WHERE owner_email = ? AND host IN (?, ?) AND status =
       'verified' AND revoked_at IS NULL LIMIT 1`
@@ -159,8 +178,10 @@ async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = fa
 
 const HOST_UNBOUND_PROVIDERS = ["contentful", "sanity", "strapi", "storyblok", "payload", "datocms"];
 
+/** @param {Env} env @param {string} ownerEmail @param {string[]} hosts */
 async function ownershipProof(env, ownerEmail, hosts) {
   const marks = hosts.map(() => "?").join(", ");
+  /** @type {{ host: string | null } | null} */
   const google = await env.WAITLIST_DB.prepare(
     `SELECT l.target_host AS host FROM google_site_links l JOIN google_connections c ON c.owner_email = l.owner_email
       AND c.status = 'active' WHERE l.owner_email = ? AND l.target_host IN (${marks}) AND l.gsc_site_url != '' LIMIT 1`
@@ -168,6 +189,7 @@ async function ownershipProof(env, ownerEmail, hosts) {
     .bind(ownerEmail, ...hosts)
     .first();
   if (google?.host) return { host: String(google.host), method: "search-console" };
+  /** @type {{ host: string | null, provider: string } | null} */
   const cms = await env.WAITLIST_DB.prepare(
     `SELECT site_host AS host, provider FROM fix_connections WHERE owner_email = ? AND site_host IN (${marks})
       AND provider NOT IN (${HOST_UNBOUND_PROVIDERS.map(() => "?").join(", ")}) LIMIT 1`
@@ -178,10 +200,12 @@ async function ownershipProof(env, ownerEmail, hosts) {
   return null;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {string} siblingHost */
 async function claimFromConnectedAccount(env, ownerEmail, host, siblingHost) {
   const proof = await ownershipProof(env, ownerEmail, [host, siblingHost]);
   if (!proof) return null;
   const now = new Date().toISOString();
+  /** @type {{ id: string } | null} */
   const pending = await env.WAITLIST_DB.prepare(
     `SELECT id FROM site_claims WHERE owner_email = ? AND host IN (?, ?) AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`
   )
@@ -203,14 +227,18 @@ async function claimFromConnectedAccount(env, ownerEmail, host, siblingHost) {
       .bind(id, ownerEmail, host, randomToken(), proof.method, now, now, now, now)
       .run();
   }
-  return env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(id).first();
+  /** @type {import("./serializers.js").SiteClaimRow | null} */
+  const claim = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(id).first();
+  return claim;
 }
 
+/** @param {Request} request */
 function bearerToken(request) {
   const auth = request.headers.get("authorization") || "";
   return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
 }
 
+/** @param {Request} request @param {Env} env */
 function isAdminAuthorized(request, env) {
   const expected = String(env.ADMIN_EXPORT_TOKEN || "");
   return Boolean(expected) && constantTimeEqual(bearerToken(request), expected);
@@ -218,11 +246,13 @@ function isAdminAuthorized(request, env) {
 
 const grantedAccess = new WeakMap();
 
+/** @param {Request} request @param {unknown} access the access object betaAccessStatus hands back for this request */
 function grantAccess(request, access) {
   grantedAccess.set(request, access);
   return request;
 }
 
+/** @param {Request} request env stays untyped until worker/routes/cms-fixes.js stops declaring its env as object */
 async function betaAccessStatus(request, env) {
   const granted = grantedAccess.get(request);
   if (granted) return granted;
@@ -237,6 +267,7 @@ async function betaAccessStatus(request, env) {
 
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
+  /** @type {BetaSessionRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner, last_seen_at,
       sign_in_method, passkey_id FROM beta_sessions WHERE token_hash = ? LIMIT 1`
@@ -266,7 +297,16 @@ async function betaAccessStatus(request, env) {
   let member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
 
   let blockedWorkspace = "";
-  if (member && !(await ipAccessStatus(request, env, row.workspace_owner)).ok) {
+  if (
+    member &&
+    !(
+      await ipAccessStatus(
+        request,
+        env,
+        /** @type {string} member is only set when there is a workspace_owner */ (row.workspace_owner)
+      )
+    ).ok
+  ) {
     blockedWorkspace = String(row.workspace_owner);
     member = null;
   }
@@ -322,8 +362,10 @@ async function betaAccessStatus(request, env) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} memberEmail */
 async function activeMembership(env, ownerEmail, memberEmail) {
   if (!ownerEmail || !memberEmail || ownerEmail === memberEmail) return null;
+  /** @type {MembershipRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, role FROM team_members WHERE owner_email = ? AND member_email = ? AND status = 'active' AND
       (revoked_at IS NULL OR revoked_at = '') LIMIT 1`
@@ -334,7 +376,9 @@ async function activeMembership(env, ownerEmail, memberEmail) {
   return (await workspaceSeats(env, ownerEmail)).seated.has(String(row.id)) ? row : null;
 }
 
+/** @param {Env} env @param {string} memberEmail */
 async function workspacesFor(env, memberEmail) {
+  /** @type {D1Result<{ id: string, owner_email: string, role: string | null, updated_at: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, role, updated_at FROM team_members WHERE member_email = ? AND status = 'active' AND
       (revoked_at IS NULL OR revoked_at = '') ORDER BY updated_at DESC LIMIT 20`
@@ -351,6 +395,7 @@ async function workspacesFor(env, memberEmail) {
     .map((item) => ({ owner: String(item.owner_email), role: String(item.role || "editor") }));
 }
 
+/** @param {Env} env @param {string} tokenHash @param {string} userEmail @param {unknown} workspaceOwner */
 async function setSessionWorkspace(env, tokenHash, userEmail, workspaceOwner) {
   const target = String(workspaceOwner || "")
     .trim()
@@ -363,6 +408,7 @@ async function setSessionWorkspace(env, tokenHash, userEmail, workspaceOwner) {
   return { ok: true, workspace: target && target !== userEmail ? target : "" };
 }
 
+/** @param {{ error: string, code?: string, status: number }} access a betaAccessStatus answer that is not ok */
 function betaAccessResponse(access) {
   const response = jsonNoStore({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
   if (access.status === 401) {
@@ -373,6 +419,7 @@ function betaAccessResponse(access) {
 
 const EXTENSION_API_PREFIX = "/api/extension/";
 
+/** @param {string} scopesJson */
 function extensionOnlyKey(scopesJson) {
   try {
     const scopes = JSON.parse(scopesJson || "[]");
@@ -394,6 +441,7 @@ function parseScopes(scopesJson) {
   }
 }
 
+/** @param {string} scopesJson */
 function readOnlyKey(scopesJson) {
   try {
     const scopes = JSON.parse(scopesJson || "[]");
@@ -403,12 +451,15 @@ function readOnlyKey(scopesJson) {
   }
 }
 
+/** @param {Request} request env stays untyped until worker/routes/cms-fixes.js stops declaring its env as object
+ * @returns {Promise<ApiAccess | ApiAccessDenied>} */
 async function apiAccessStatus(request, env) {
   const bearer = bearerToken(request);
   if (!bearer)
     return { ok: false, status: 401, error: "API key required. Send it as Authorization: Bearer YOUR_API_KEY." };
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
+  /** @type {ApiTokenRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at, expires_at, created_via_sso FROM
       api_tokens WHERE token_hash = ? AND status = 'active'
@@ -480,7 +531,7 @@ async function apiAccessStatus(request, env) {
         ok: false,
         status: 429,
         code: "API_KEY_MONTHLY_LIMIT",
-        error: spent.error,
+        error: /** @type {string} spendApiKeyUnit sets error whenever ok is false */ (spent.error),
         resetAt: spent.resetAt.toISOString()
       };
     await recordProductEvent(env, row.owner_email, request.headers.has(MCP_TOOL_HEADER) ? "mcp_call" : "api_call");
@@ -509,6 +560,7 @@ function withApiAccess(handler) {
   };
 }
 
+/** @param {ApiAccessDenied} access */
 function apiAccessResponse(access) {
   const response = jsonNoStore(
     {
@@ -524,6 +576,7 @@ function apiAccessResponse(access) {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 async function adminFailureQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
   const ipHash = await requestNetworkHash(request, env);
@@ -538,6 +591,7 @@ async function adminFailureQuotaStatus(request, env) {
   ]);
 }
 
+/** @param {Request} request @param {Env} env @param {string} action @returns {Promise<AdminAccess | AdminAccessDenied>} */
 async function adminAccessStatus(request, env, action) {
   const required = adminIdentityRequired(env);
   const session = await adminSessionStatus(request, env);
@@ -564,11 +618,13 @@ async function adminAccessStatus(request, env, action) {
   return { ok: false, status: 401, error: "Unauthorized", actorEmail };
 }
 
+/** @param {Request} request @param {Env} env @returns {Promise<AdminAccess | { ok: false }>} */
 async function adminSessionStatus(request, env) {
   const token = adminSessionToken(request);
   if (!token) return { ok: false };
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
+  /** @type {AdminSessionRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT actor_email, expires_at, revoked_at, verified_by FROM admin_sessions WHERE token_hash = ? LIMIT 1`
   )
@@ -581,6 +637,7 @@ async function adminSessionStatus(request, env) {
   return { ok: true, actorEmail: row.actor_email, verifiedBy: String(row.verified_by || "") };
 }
 
+/** @param {AdminAccessDenied} admin */
 const adminDeniedJson = (admin) =>
   jsonNoStore(
     {
@@ -591,6 +648,7 @@ const adminDeniedJson = (admin) =>
     admin.status
   );
 
+/** @param {Request} request @param {Env} env @param {string} action @param {boolean} success @param {string} [actorEmail] @param {string} [detail] */
 async function logAdminAction(request, env, action, success, actorEmail = "", detail = "") {
   try {
     await env.WAITLIST_DB.prepare(
@@ -626,13 +684,16 @@ const SIGN_IN_METHODS = new Set([
   "shopify"
 ]);
 
+/** @param {Request} request */
 const requestCountry = (request) => {
   const country = String(request.cf?.country || request.headers.get("cf-ipcountry") || "").toUpperCase();
   return /^[A-Z]{2}$/.test(country) && country !== "XX" && country !== "T1" ? country : "";
 };
 
+/** @param {Env} env @param {string} userEmail */
 async function defaultWorkspaceFor(env, userEmail) {
   try {
+    /** @type {{ found: number } | null} */
     const own = await env.WAITLIST_DB.prepare(`SELECT 1 AS found FROM audit_reports WHERE owner_email = ? LIMIT 1`)
       .bind(userEmail)
       .first();
@@ -703,14 +764,17 @@ async function createBetaSession(request, env, access) {
   return { expiresAt, cookie: sessionCookie(request, token, ttlSeconds) };
 }
 
+/** @param {Request} request */
 function betaSessionTokenFromRequest(request) {
   const headerToken = request.headers.get("x-beta-session") || "";
   if (headerToken) return headerToken.trim();
   return cookieValue(request, SECURE_SESSION_COOKIE) || cookieValue(request, SESSION_COOKIE);
 }
 
+/** @param {Request} request */
 const isHttps = (request) => Boolean(request) && new URL(request.url).protocol === "https:";
 
+/** @param {Request} request @param {string} token @param {number} maxAge */
 const sessionCookie = (request, token, maxAge) =>
   stringifySetCookie({
     name: sessionCookieName(request),
@@ -735,6 +799,7 @@ const clearSessionCookies = () => [
   stringifySetCookie({ name: SESSION_COOKIE, value: "", path: "/", httpOnly: true, sameSite: "strict", maxAge: 0 })
 ];
 
+/** @param {Request} request @param {string} token @param {number} maxAge */
 const adminSessionCookie = (request, token, maxAge) =>
   stringifySetCookie({
     name: adminCookieName(request),
@@ -747,23 +812,26 @@ const adminSessionCookie = (request, token, maxAge) =>
   });
 
 const revokeOwnedRoute =
+  /** @param {string} prefix @param {string} table @param {string} notFound @param {{ revokedAt?: boolean, live?: string, api?: boolean }} [options] */
   (prefix, table, notFound, { revokedAt = true, live = "status = 'active'", api = false } = {}) =>
-  async (request, env) => {
-    const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
-    if (!access.ok) return api ? apiAccessResponse(access) : betaAccessResponse(access);
-    const id = decodeURIComponent(new URL(request.url).pathname.slice(prefix.length));
-    if (!isSafeUuid(id)) return json({ error: notFound }, 404);
-    const now = new Date().toISOString();
-    const updated = await env.WAITLIST_DB.prepare(
-      `UPDATE ${table} SET status = 'revoked',${revokedAt ? " revoked_at = ?," : ""} updated_at = ? WHERE id = ? AND owner_email = ? AND ${live}`
-    )
-      .bind(...(revokedAt ? [now, now] : [now]), id, access.ownerEmail)
-      .run();
-    if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: notFound }, 404);
-    return jsonNoStore({ ok: true, id, status: "revoked" });
-  };
+    /** @param {Request} request @param {Env} env */
+    async (request, env) => {
+      const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
+      if (!access.ok) return api ? apiAccessResponse(access) : betaAccessResponse(access);
+      const id = decodeURIComponent(new URL(request.url).pathname.slice(prefix.length));
+      if (!isSafeUuid(id)) return json({ error: notFound }, 404);
+      const now = new Date().toISOString();
+      const updated = await env.WAITLIST_DB.prepare(
+        `UPDATE ${table} SET status = 'revoked',${revokedAt ? " revoked_at = ?," : ""} updated_at = ? WHERE id = ? AND owner_email = ? AND ${live}`
+      )
+        .bind(...(revokedAt ? [now, now] : [now]), id, access.ownerEmail)
+        .run();
+      if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: notFound }, 404);
+      return jsonNoStore({ ok: true, id, status: "revoked" });
+    };
 
 const SEEN_WRITE_MS = 5 * 60_000;
+/** @param {string | null} seen @param {string} now */
 const seenLongAgo = (seen, now) =>
   !seen || Date.parse(now) - Date.parse(seen) >= SEEN_WRITE_MS || !Number.isFinite(Date.parse(seen));
 

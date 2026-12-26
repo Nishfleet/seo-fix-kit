@@ -10,19 +10,10 @@ TS2339: Property 'events' does not exist on type '{ ok: boolean; status: number;
 TS2339: Property 'items' does not exist on type '{}'.
 TS2339: Property 'items' does not exist on type '{}'.
 TS2339: Property 'job' does not exist on type '{}'.
-TS2339: Property 'ownerEmail' does not exist on type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number;
 TS2339: Property 'report' does not exist on type '{}'.
 TS2339: Property 'status' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
 TS2339: Property 'status' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
 TS2339: Property 'status' does not exist on type '{ ok: boolean; } | { ok: boolean; error: any; status: number; }'.
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
-TS2345: Argument of type '{ ok: boolean; status?: undefined; code?: undefined; error?: undefined; } | { ok: boolean; status: number; code: string; error: string
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'action' implicitly has an 'any' type.
 TS7006: Parameter 'build' implicitly has an 'any' type.

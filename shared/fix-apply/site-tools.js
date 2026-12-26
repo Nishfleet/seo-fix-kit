@@ -2,7 +2,7 @@ import { brandVoice } from "../ai-page-fixes.js";
 import { normalizeRobotsTxt, siteSettingsUrl } from "./ops.js";
 
 /** @typedef {{ externalLinks?: { href: string }[], appleTouchIcon?: string, openGraph?: { image?: string }, favicon?: string, generator?: string, scripts?: { src?: string }[], stylesheets?: { href?: string }[], images?: { src?: string }[] }} PageFacts */
-/** @typedef {{ url?: string, finalUrl?: string, ok?: boolean, status?: number, static?: PageFacts, rendered?: PageFacts, linkChecks?: ({ kind?: string, status?: unknown, url?: string } | null)[], indexability?: { indexable?: boolean } }} SitePage */
+/** @typedef {{ url?: string, finalUrl?: string, ok?: boolean, status?: number, static?: PageFacts, rendered?: PageFacts, linkChecks?: ({ kind?: string, status?: unknown, url?: string } | null)[], indexability?: { indexable?: boolean, reasons?: { code?: string }[] } }} SitePage */
 /** @typedef {{ agent: string }} BlockedBot */
 /** @typedef {{ sitemaps?: string[], blockedSearch?: BlockedBot[], blockedAnswerBots?: BlockedBot[] }} CrawlerAccess */
 /** @typedef {{ url?: string, origin?: string, pages?: SitePage[], crawlerAccess?: CrawlerAccess | null, sitemapUrls?: string[], findings?: { title?: string }[], platformSeoAudit?: { checks?: { wordpressCrawlCleanup?: Record<string, unknown[] | undefined> | null } } | null }} SiteReport @description the parts of an audit report these helpers read */

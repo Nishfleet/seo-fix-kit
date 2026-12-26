@@ -28,9 +28,18 @@ import { dataForSeoOn, rankTrackingOn } from "./rank-tracking.js";
 import { proTrialDays } from "./pro-trial.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {{ amountMinor: number, currency: string, price: string, cadence: string }} ListedPrice A price as the pricing page shows it */
+/** @typedef {{ price: any, updatedAt?: string }} DodoProductFacts A Dodo product's price (vendor JSON) and last edit day */
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} FetchImpl */
+/** @typedef {{ fetchImpl?: FetchImpl, cache?: Cache }} ProductLookup */
+/** @typedef {{ price: number, regularPrice: number, days: number }} FixPackOffer */
+
+/** @typedef {typeof globalThis & { caches?: { default?: Cache } }} WorkerGlobal globalThis with the Workers cache; the declared caches global is block-scoped, so globalThis does not list it */
+
 const PRODUCT_CACHE_SECONDS = 3600;
 const PRODUCT_MISS_SECONDS = 60;
 const ZERO_DECIMAL_CURRENCIES = new Set("BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" "));
+/** @type {Record<string, string | undefined>} */
 const INTERVAL_UNITS = { day: "day", week: "week", month: "month", year: "year" };
 
 const PAID_PLANS = [
@@ -73,6 +82,7 @@ const PAID_PLANS = [
   }
 ];
 
+/** @param {number} amountMinor @param {string} currency @param {string} [locale] */
 export function formatMinorCurrency(amountMinor, currency, locale = "en-US") {
   try {
     return new Intl.NumberFormat(locale || "en-US", { style: "currency", currency }).format(
@@ -83,6 +93,7 @@ export function formatMinorCurrency(amountMinor, currency, locale = "en-US") {
   }
 }
 
+/** @param {DodoProductFacts | null | undefined} product @returns {ListedPrice | null} */
 export function dodoProductPrice(product) {
   const price = product && typeof product === "object" ? product.price : undefined;
   if (!price || typeof price !== "object" || price.pay_what_you_want) return null;
@@ -99,6 +110,7 @@ export function dodoProductPrice(product) {
   return { amountMinor, currency, price: formatMinorCurrency(amountMinor, currency).replace(/\.00$/, ""), cadence };
 }
 
+/** @param {unknown} launchDate @param {Date} now @param {FixPackOffer} [offer] @returns {ListedPrice} */
 export function fixPackScheduledPrice(launchDate, now, offer = EARLY_BIRD) {
   const launch = /^\d{4}-\d{2}-\d{2}$/.test(String(launchDate || "")) ? Date.parse(`${launchDate}T00:00:00Z`) : NaN;
   const ended = Number.isFinite(launch) && now.getTime() >= launch + offer.days * 86_400_000;
@@ -106,6 +118,7 @@ export function fixPackScheduledPrice(launchDate, now, offer = EARLY_BIRD) {
   return { amountMinor: dollars * 100, currency: "USD", price: `$${dollars}`, cadence: "One-time" };
 }
 
+/** @param {Readonly<Record<string, number>>} caps per-plan keyword caps */
 const perAudit = (caps) => ({
   fix_pack: `${caps.fix_pack} keywords, on that site for 30 days`,
   proof_monitoring: `${caps.proof_monitoring} keywords`,
@@ -115,14 +128,18 @@ const perAudit = (caps) => ({
 const fewestGridPoints = GRID_SIZES[0] ** 2;
 const mostGridPoints = GRID_SIZES[GRID_SIZES.length - 1] ** 2;
 
+/** @param {{ crawlsPerMonth: number, pagesPerCrawl: number }} plan */
 const largeCrawlValue = ({ crawlsPerMonth, pagesPerCrawl }) =>
   `${crawlsPerMonth} a month, up to ${pagesPerCrawl.toLocaleString("en-US")} pages each`;
 
+/** @param {keyof typeof MONTHLY_DATA_BUDGET_USD} plan */
 const monthlyDollars = (plan) => `$${MONTHLY_DATA_BUDGET_USD[plan]} a month`;
 
+/** @param {Env} env */
 const paidDataOn = (env) =>
   keywordVolumeProviders(env).length > 0 || rankTrackingOn(env) || dataForSeoOn(env) || localRankGridOn(env);
 
+/** @type {{ key: string, on: (env: Env) => boolean, label: string, values: Record<string, string | boolean>, engines?: (env: Env) => string, tableOnly?: boolean }[]} */
 const KEYED_FEATURES = [
   {
     key: "largeCrawls",
@@ -240,7 +257,8 @@ const KEYED_FEATURES = [
   }
 ];
 
-export function keyedPlanFeatures(env = {}) {
+/** @param {Env} [env] tests call it with no env */
+export function keyedPlanFeatures(env = /** @type {Env} */ ({})) {
   return KEYED_FEATURES.filter((feature) => feature.on(env)).map(({ key, label, values, tableOnly, engines }) => ({
     key,
     label,
@@ -250,6 +268,7 @@ export function keyedPlanFeatures(env = {}) {
   }));
 }
 
+/** @param {ListedPrice | null} monthly @param {ListedPrice | null} yearly */
 export function annualOffer(monthly, yearly) {
   if (!yearly || yearly.cadence !== "Per year") return null;
   const savePct =
@@ -260,12 +279,22 @@ export function annualOffer(monthly, yearly) {
   return { price: yearly.price, cadence: "Per year", perMonth, savePct: savePct > 0 ? savePct : 0 };
 }
 
+/** @param {string} [tier] @returns {FixPackOffer} */
 export function fixPackOfferForTier(tier = "") {
-  const regional = tier ? PRICE_TIERS[tier]?.fixPack : null;
+  const regional = tier
+    ? /** @type {Record<string, { fixPack?: { price: number, regularPrice: number } } | undefined>} */ (PRICE_TIERS)[
+        tier
+      ]?.fixPack
+    : null;
   return regional ? { ...EARLY_BIRD, ...regional } : EARLY_BIRD;
 }
 
-export function publicPlans(env = {}, { now = new Date(), products = {}, tiers = {}, country = "" } = {}) {
+/** @param {Env} [env] tests call it with no env
+ * @param {{ now?: Date, products?: Record<string, DodoProductFacts | null>, tiers?: Record<string, string>, country?: string }} [options] */
+export function publicPlans(
+  env = /** @type {Env} */ ({}),
+  { now = new Date(), products = {}, tiers = {}, country = "" } = {}
+) {
   const teaser = teaserReportsOn(env);
   const free = {
     key: "free",
@@ -341,6 +370,7 @@ export function pricesUpdatedOn(products = {}) {
   return days.at(-1) || "";
 }
 
+/** @param {Partial<Env>} env @param {string} productId @param {ProductLookup} lookup @returns {Promise<DodoProductFacts | null>} */
 async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
   const base = dodoBaseUrl(env);
   const apiKey = dodoApiKey(env);
@@ -351,6 +381,7 @@ async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
     const stored = await hit.json().catch(() => null);
     return stored?.missing ? null : stored;
   }
+  /** @param {unknown} body @param {number} seconds */
   const remember = (body, seconds) =>
     cache
       ?.put(url, Response.json(body, { headers: { "cache-control": `public, max-age=${seconds}` } }))
@@ -376,14 +407,24 @@ async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
   }
 }
 
+/** @param {Env} [env] tests call it with no env @param {ProductLookup & { now?: Date, country?: string }} [options] */
 export async function loadPublicPlans(
-  env = {},
-  { now = new Date(), fetchImpl, cache = globalThis.caches?.default, country = "" } = {}
+  env = /** @type {Env} */ ({}),
+  { now = new Date(), fetchImpl, cache = /** @type {WorkerGlobal} */ (globalThis).caches?.default, country = "" } = {}
 ) {
   await refreshEngineHealth(env);
+  /** @type {[string, { productId: string, tier?: string }][]} */
   const configured = PAID_PLANS.flatMap((plan) => [
-    [plan.key, regionalProduct(env, plan.envName, country)],
-    [`${plan.key}:year`, plan.annualEnvName ? regionalProduct(env, plan.annualEnvName, country) : { productId: "" }]
+    /** @type {[string, { productId: string, tier?: string }]} */ ([
+      plan.key,
+      regionalProduct(/** @type {Partial<Env>} */ (env), plan.envName, country)
+    ]),
+    /** @type {[string, { productId: string, tier?: string }]} */ ([
+      `${plan.key}:year`,
+      plan.annualEnvName
+        ? regionalProduct(/** @type {Partial<Env>} */ (env), plan.annualEnvName, country)
+        : { productId: "" }
+    ])
   ]).filter(([, product]) => product.productId);
   const tiers = Object.fromEntries(configured.map(([key, product]) => [key, product.tier || ""]));
   const products = Object.fromEntries(
@@ -394,15 +435,21 @@ export async function loadPublicPlans(
   return publicPlans(env, { now, products, tiers, country: String(country || "").toUpperCase() });
 }
 
-export async function dodoListedProductPrice(env, productId, { fetchImpl, cache = globalThis.caches?.default } = {}) {
+/** @param {Partial<Env>} env @param {string} productId @param {ProductLookup} [lookup] */
+export async function dodoListedProductPrice(
+  env,
+  productId,
+  { fetchImpl, cache = /** @type {WorkerGlobal} */ (globalThis).caches?.default } = {}
+) {
   const product = productId ? await dodoProduct(env, productId, { fetchImpl, cache }) : null;
   return dodoProductPrice(product);
 }
 
+/** @param {Partial<Env>} env @param {string} key @param {ProductLookup & { now?: Date }} [options] @returns {Promise<ListedPrice | null>} */
 export async function listedPlanPrice(
   env,
   key,
-  { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}
+  { now = new Date(), fetchImpl, cache = /** @type {WorkerGlobal} */ (globalThis).caches?.default } = {}
 ) {
   const plan = PAID_PLANS.find((candidate) => candidate.key === key);
   const productId = plan?.productId(env);
@@ -414,7 +461,11 @@ export async function listedPlanPrice(
 
 const LAUNCH_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export async function fixPackPriceCheck(env, { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}) {
+/** @param {Partial<Env>} env @param {ProductLookup & { now?: Date }} [options] */
+export async function fixPackPriceCheck(
+  env,
+  { now = new Date(), fetchImpl, cache = /** @type {WorkerGlobal} */ (globalThis).caches?.default } = {}
+) {
   const productId = dodoFixPackProductId(env);
   if (!productId || !LAUNCH_DATE_PATTERN.test(String(env.SEOFIXKIT_LAUNCH_DATE || ""))) {
     return { status: "not_configured" };
@@ -428,9 +479,10 @@ export async function fixPackPriceCheck(env, { now = new Date(), fetchImpl, cach
   return { status: matches ? "ok" : "mismatch", listed, scheduled, offer, endsInDays };
 }
 
+/** @param {Partial<Env>} env @param {ProductLookup & { now?: Date }} [options] */
 export async function advertisedEarlyBird(
   env,
-  { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}
+  { now = new Date(), fetchImpl, cache = /** @type {WorkerGlobal} */ (globalThis).caches?.default } = {}
 ) {
   const offer = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now);
   if (!offer) return null;

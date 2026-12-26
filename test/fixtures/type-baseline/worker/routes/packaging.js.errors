@@ -1,6 +1,5 @@
 TS2339: Property 'code' does not exist on type '{}'.
 TS2339: Property 'code' does not exist on type '{}'.
-TS2353: Object literal may only specify known properties, and 'label' does not exist in type '{ discountCodes?: never[] | undefined; email: any; metadata: any; 
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'addon' implicitly has an 'any' type.
 TS7006: Parameter 'appOrigin' implicitly has an 'any' type.
