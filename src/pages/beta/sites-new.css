@@ -500,29 +500,6 @@
   text-decoration: none;
 }
 
-/* Site page with no audit: one title, one line and the action inline, with no frame around it. */
-:root[data-look="new"] .nl-site-noaudit {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
-  padding: 8px 0 24px;
-}
-
-:root[data-look="new"] .nl-site-noaudit-title {
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0;
-}
-
-:root[data-look="new"] .nl-site-noaudit .nl-caption {
-  margin: 0 0 12px;
-}
-
-:root[data-look="new"] .nl-site-none {
-  padding: 16px 0;
-}
-
 :root[data-look="new"] .nl-site-unverified-note {
   margin: -8px 0 16px;
 }
