@@ -78,7 +78,7 @@ test("robots and redirect values are checked, read back from live HTML, and serv
     { pageUrl: `${SITE}/search`, key: "robots", value: "noindex, follow" }
   ];
   const worker = edgeWorkerScript(ops, { siteHost: "acme-widgets.example" });
-  assert.match(worker, /Response\.redirect\(fields\.redirect, 301\)/);
+  assert.match(worker, /status: 301,\s*headers: \{ location: fields\.redirect/);
   assert.match(worker, /robots: \["name", "robots"\]/);
   assert.match(edgeSnippetScript(ops, { siteHost: "acme-widgets.example" }), /\["robots", "name"\]/);
 });

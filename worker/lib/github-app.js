@@ -270,7 +270,7 @@ export async function readTextFiles(token, repo, paths, maxBytes) {
           const bytes = Uint8Array.from(atob(String(file.content || "").replace(/\s+/g, "")), (char) =>
             char.charCodeAt(0)
           );
-          files.set(path, new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+          files.set(path, new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
         } catch (error) {
           if (error instanceof GitHubError && [401, 403].includes(error.status)) throw error;
         }
